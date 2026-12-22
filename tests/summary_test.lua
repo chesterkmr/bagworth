@@ -1,5 +1,5 @@
 -- Run from the repo root: luajit tests/summary_test.lua
--- Loads Summary.lua the way the game does and checks rows, total, states, icons and shares.
+-- Loads Summary.lua the way the game does and checks rows, total, states, counted items, icons and shares.
 
 local ns = {}
 assert(loadfile("Summary.lua"))("Baggregate", ns)
@@ -98,6 +98,19 @@ expectSummary("every quality with a price switched off", {
 expectSummary("loading wins over everything switched off", {
   stack(COMMON, 1, 500), stack(nil, 1, LOADING),
 }, { [COMMON] = true }, " | 0 | 1 | nil")
+
+-- Counted items. "==" on tables is true only for the same table, not for a copy.
+
+local cloth, moreCloth, sword = stack(COMMON, 20, 13), stack(COMMON, 7, 13), stack(UNCOMMON, 1, 200)
+local counted = ns.summarize({
+  stack(POOR, 5, 10), cloth, stack(COMMON, 1, 0), sword, stack(COMMON, 1, LOADING), moreCloth,
+}, { [POOR] = true }).rows
+expectEqual("no row for the switched-off quality", #counted, 2)
+expectEqual("one item per stack, none without a price or loading", #counted[1].items, 2)
+expectEqual("the first stack itself", counted[1].items[1], cloth)
+expectEqual("the second stack itself", counted[1].items[2], moreCloth)
+expectEqual("only its own item in the other row", #counted[2].items, 1)
+expectEqual("the other row's item itself", counted[2].items[1], sword)
 
 -- Icon
 

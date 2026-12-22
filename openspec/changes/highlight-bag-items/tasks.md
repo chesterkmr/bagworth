@@ -2,7 +2,7 @@
 
 ## 1. Counted items
 
-- [ ] 1.1 Return `items` with each row in `Summary.lua` (decision 3) and extend `tests/summary_test.lua`, and verify the test covers: a row lists the same item tables that were passed in, a stack is one item, and an item without a price, an item still loading and an item of a switched-off quality are in no row's list
+- [x] 1.1 Return `items` with each row in `Summary.lua` (decision 3) and extend `tests/summary_test.lua`, and verify the test covers: a row lists the same item tables that were passed in, a stack is one item, and an item without a price, an item still loading and an item of a switched-off quality are in no row's list
 
 ## 2. Highlight
 

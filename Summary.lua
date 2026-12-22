@@ -10,7 +10,8 @@ local MIN_SHARE = 0.03
 -- still loading, 0 when there is none. quality can be nil unless price is above 0.
 -- hiddenQualities: [quality] = true for each quality that is switched off.
 -- Returns { rows, total, loading, message }:
---   rows: { quality, value, share, icon } from Poor upward; all shares add up to 1
+--   rows: { quality, value, share, icon, items } from Poor upward; all shares add up to 1
+--     items: the items counted in value, the same tables that were passed in
 --   loading: number of stacks without a price yet
 --   message: "empty", "noPrice", "allHidden", or nil when there are rows or something is loading
 function ns.summarize(items, hiddenQualities)
@@ -27,7 +28,7 @@ function ns.summarize(items, hiddenQualities)
     elseif price > 0 then
       local row = rowByQuality[quality]
       if not row then
-        row = { quality = quality, value = 0 }
+        row = { quality = quality, value = 0, items = {} }
         rowByQuality[quality] = row
         bestStackValue[quality] = 0
         table.insert(rows, row)
@@ -35,6 +36,7 @@ function ns.summarize(items, hiddenQualities)
 
       local stackValue = price * item.count
       row.value = row.value + stackValue
+      table.insert(row.items, item)
       total = total + stackValue
       if stackValue > bestStackValue[quality] then
         bestStackValue[quality] = stackValue
