@@ -1,6 +1,6 @@
 ## Context
 
-`show-bag-value` gives us the panel, its rows, and a list of bag slots with their quality and price. It also settles how a row looks when the player points at it, and has one function that sets the row pointed at, or none (its decision 13). This change adds only the glow, the dimming and the tooltip. A preview of glow and dimming is in that change's [mockup.html](../show-bag-value/mockup.html), under "Pointing at Common". Source names (UI, CF, Docs, Dump) are the same as in that change's design.md. Client build 1.60.1 (71542). Nothing here was run in game.
+`show-bag-value` gives us the panel, its rows, and a list of items with their bag, slot, quality and price. It also settles how a row looks when the player points at it. This change adds only the glow, the dimming and the tooltip. A preview of glow and dimming is in that change's [mockup.html](../show-bag-value/mockup.html), under "Pointing at Common". Source names (UI, CF, Docs, Dump) are the same as in that change's design.md, and XML is UI `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml`. Client build 1.60.1 (71542). Nothing here was run in game.
 
 The bag's item buttons are also what the player clicks to use an item. Code of ours that writes to them can make the game block those clicks in combat. That rules out most ways of changing how they look.
 
@@ -8,7 +8,7 @@ The bag's item buttons are also what the player clicks to use an item. Code of o
 
 **Goals:**
 - What glows and what the row adds up can never disagree.
-- Nothing is written to a Blizzard button.
+- Nothing is written to a bag window or an item button of the game.
 
 **Non-Goals:**
 - Windows of replacement bag addons. Each needs its own integration: other Forever addons carry separate code for Bagnon, Baganator and others.
@@ -17,51 +17,67 @@ The bag's item buttons are also what the player clicks to use an item. Code of o
 ## Decisions
 
 **1. Own frames laid over the item buttons.**
-One overlay per slot, taken from a pool that is created on first use and reused. It is parented to our panel, covers the button with `SetAllPoints(button)`, sits in a higher strata than the bags (theirs is `MEDIUM`, UI `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:229, 313`) and does not take the mouse, so clicks and tooltips reach the item. It shows either the glow or a dark layer.
-The addons ForeverLevelingBiS and Pawn use the same approach on this client (seen in their installed files).
+One overlay per slot, taken from a pool that is created on first use and reused. It is a plain frame, parented to our panel, and covers the button with `SetAllPoints(button)`. It takes no mouse, the default for a frame (UI `Blizzard_SharedXML/UI.xsd:558`), so clicks and tooltips reach the item. It shows either the glow or a dark layer.
+It stays in `MEDIUM`, the strata of panel and bags (XML:229, 313), 5 above the button's `GetFrameLevel()`. The level is set every time, because the game raises a bag window when it opens (CF:1305). That is above the button's cooldown and padlock (XML:157, CF:2036) and below the game's menus (`FULLSCREEN_DIALOG`, UI `Blizzard_Menu/Menu.lua:2248`) and tooltip (`TOOLTIP`, UI `Blizzard_SharedXML/SharedTooltipTemplates.xml:95`).
+The addons ForeverLevelingBiS and Pawn also use own frames on this client (seen in their installed files).
 *Rejected:*
 - `SetMatchesSearch` on the buttons, which is how the game dims items itself. It writes to Blizzard's buttons and can taint item use. [Inference]
 - `C_Container.SetItemSearch`. It would overwrite what the player typed in the bag search, and it cannot express "counted in this row". [Inference]
 - Textures created on the buttons. Works in other addons, but leaves our objects on Blizzard's frames.
+- The strata `HIGH`. The loot window and the split dialog are there (UI `Blizzard_UIPanels_Game/Mainline/LootFrame.xml:116`, `Blizzard_FrameXML/Camelot/StackSplitFrame.xml:3`), and the dark layer could cover them.
 
 **2. The glow is the texture the game uses itself.**
-`Interface\Store\store-item-highlight` marks the items of a bag slot the player points at in the combined bag (`BagIndicator`, UI `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:126`). The dark layer is black at 60%, a named constant. Bright against dark also works without telling colors apart.
+`Interface\Store\store-item-highlight` marks the items of a bag slot the player points at in the combined bag (`BagIndicator`, XML:126). There it has the size of its file, 64 by 64, centred on a button of 37 by 37 (XML:78), and the default blend mode `BLEND` (UI `Blizzard_SharedXML/UI.xsd:632`). Ours is the same: centred, `BLEND`, 64/37 of the overlay's `GetWidth()`. A fixed 64 would be too large when the game shrinks the bags, because the panel keeps its scale. The visible part is a light blue ring 39 wide, so it does not reach the next slot (file 902180 of this build, read at wago.tools).
+The dark layer is black at 60%, a named constant. Bright against dark also works without telling colors apart.
 *Rejected:* a glow in the quality's color. Poor would glow gray and be nearly invisible.
 
-**3. `Summary.lua` returns the counted slots with each row.**
-A slot is added to the list on the same line that adds its value to the row, so the two cannot drift apart.
+**3. `Summary.lua` returns the counted items with each row.**
+`row.items` lists the items as `Bags.lua` delivered them, each with its `bag` and `slot`. `ns.summarize` adds an item right where it adds its value to the row, so the two cannot drift apart. `drawParts` keeps the list with the row's part, where `pointAt` finds it.
 *Rejected:* comparing the quality again in `UI.lua`. It would light up items without a price.
 
 **4. Find the buttons when needed, never store them.**
-For each shown bag window, `frame:EnumerateValidItems()` gives the buttons, and `button:GetBagID()` and `button:GetID()` give bag and slot (CF:575, 1845). The game hands buttons out anew each time a bag opens (CF:1058-1085), so a stored button may later belong to another slot. Only shown windows are asked, because the size lookup behind this call writes to a window that has none yet (CF:535-541).
-Counted slots that no button matched are the number in the tooltip.
+For each window in `bagWindows` that is `IsVisible()`, `EnumerateValidItems()` gives the buttons, and `button:GetBagID()` and `button:GetID()` give bag and slot (CF:575, 1845). Not `IsShown()`: replacement bag addons keep these windows below a hidden frame, where it stays true (decision 2 of `show-bag-value`). The game hands buttons out anew each time a bag opens (CF:1058-1078), so a stored button may later belong to another slot.
+On a visible window these calls only read. The one write behind them fills in a missing window size (CF:536-544, 2938-2939), and a window gets its size before it is shown (CF:1300, 1304).
+The game shows and places every button in all kinds of bags (CF:1863, 1080-1102), except those of a bag collapsed in the controller interface: they count as shown but have no place (CF:1084). So a button gets an overlay only if it is `IsVisible()` and `GetLeft()` returns a value. Counted items without an overlay are the number in the tooltip.
 
-**5. Everything that is not counted is dimmed, empty slots included.**
+**5. Everything that is not counted is dimmed, empty slots and an open keyring included.**
 Telling empty slots apart would mean reading bag contents in `UI.lua`, for no visible gain.
 
-**6. The highlight hangs on the function that sets the row pointed at.**
-Entering, leaving, redrawing and hiding the panel already go through it, and after a redraw it looks up the row under the mouse anew. It ends with "apply the highlight for this row, or clear it". The one addition: the layout hook calls it too, because a bag that opens or closes changes which items can glow without changing any amount.
+**6. The highlight hangs on `pointAt(pointed)`.**
+Entering, leaving, `draw()` and the panel's `OnHide` already go through it, and `draw()` passes `partUnderMouse()`. It ends with "apply the highlight for this part, or clear it". The one addition: `followBags()` also calls `pointAt(partUnderMouse())` after `place()`, because a bag that opens or closes changes which items can glow without changing any amount. `bagWindows` moves above `pointAt`, which needs it now.
 *Rejected:* hooking `UpdateItems` on every bag window. It fires at the same moments and adds a hook per window.
 
-**7. Tooltip with the shared `GameTooltip`, anchored `ANCHOR_LEFT`.**
-The first line is the name of the quality. The second is "2 items are in closed bags", or that highlighting works only in the game's own bag windows. It opens above and to the left of the row and does not cover the bags. Blizzard uses the same anchor for the bag slots (CF:2068).
+**7. Tooltip with the shared `GameTooltip`, anchored `ANCHOR_LEFT` to the row.**
+Title is the name of the quality, below it one normal line, in the colors the game's helpers give them:
+- "1 item is in a closed bag." or "2 items are in closed bags."
+- "Highlighting works only in the game's own bag windows." when no window in `bagWindows` is `IsVisible()`. The keyring counts as one.
+
+It opens above and to the left of the row and does not cover the bags. Blizzard uses the same anchor for the bag slots (CF:2068).
+`pointAt` hides the tooltip only if `GameTooltip:IsOwned(row)` is true for one of our rows. It also runs while the player points at a bag item, whose tooltip must stay.
+
+**8. The highlight is tested with stand-ins for the game's frames.**
+`tests/highlight_test.lua` loads `Summary.lua` and `UI.lua` the way `bags_test.lua` loads `Bags.lua`. Our own frames accept every call. On the game's, a written field, a call not listed here, or `EnumerateValidItems` on a window that is not visible stops the test.
+- Window: `IsVisible`, `GetID`, `GetLeft`, `GetTop`, `GetEffectiveScale`, `EnumerateValidItems`
+- Button: `IsVisible`, `GetLeft`, `GetFrameLevel`, `GetBagID`, `GetID`
+
+*Rejected:* a separate Lua file for the highlight. The way to it through `followBags` and `draw` would stay untested.
 
 ## Where this departs from the project skills
 
-Nothing in the design skill. The coding skill says only `Bags.lua` reads bags. `UI.lua` here looks at the game's bag windows, not at bag contents. The skill gets one sentence that says so.
+Nothing in the design skill. The coding skill says only `Bags.lua` reads bags. `UI.lua` here looks at the game's bag windows, not at bag contents. The skill gets one sentence that says so, and one on the new test.
 
 ## Other WoW functions used
 
+Everything not listed is already in `forever-api.md`.
+
 | Name | Source |
 |---|---|
-| `SetAllPoints` | Docs `SimpleScriptRegionResizingAPIDocumentation.lua:111` |
-| `SetFrameStrata` | Docs `SimpleFrameAPIDocumentation.lua:1293` |
-| `EnableMouse` | Docs `SimpleScriptRegionAPIDocumentation.lua:73` |
-| `SetColorTexture` | Docs `SimpleTextureBaseAPIDocumentation.lua:403` |
+| `EnumerateValidItems`, `GetBagID` | CF:575, 1845 |
+| `GameTooltip:SetOwner`, `IsOwned` | Dump `WidgetAPI.lua:1213, 1204`, used in CF:2068 and UI `Blizzard_UIPanels_Game/Mainline/LootFrame.lua:465` |
+| `GameTooltip_SetTitle`, `GameTooltip_AddNormalLine` | UI `Blizzard_SharedXML/SharedTooltipTemplates.lua:128, 142` |
 
 ## Risks / Trade-offs
 
 - [One overlay per slot means a hundred or more frames with large bags] → They are made once, when a row is first pointed at. Measure with `debugprofilestop()` before changing anything.
 - [Overlays could still influence item clicks in combat in a way the sources do not show] → The combat check in the tasks. If it fails, the highlight is not shown in combat.
 - [When a row vanishes or moves under a still mouse, the game may not report it] [Unverified] → Every redraw looks up the row under the mouse anew, see decision 6.
-- [In the controller interface, bags inside the combined window can be collapsed] → Items in a collapsed bag may not be counted as hidden. Not handled in the first version.

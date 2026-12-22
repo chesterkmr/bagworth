@@ -1,24 +1,32 @@
-## 1. Counted slots
+"Decision" is a decision in `design.md`. Names in quotes are scenarios of the spec.
 
-- [ ] 1.1 Return the counted bag slots with each row in `Summary.lua` and extend `tests/summary_test.lua`, and verify the test covers: a stack is one slot, an item without a price is in no row's list, an item still loading is in no row's list
+## 1. Counted items
+
+- [ ] 1.1 Return `items` with each row in `Summary.lua` (decision 3) and extend `tests/summary_test.lua`, and verify the test covers: a row lists the same item tables that were passed in, a stack is one item, and an item without a price, an item still loading and an item of a switched-off quality are in no row's list
 
 ## 2. Highlight
 
-- [ ] 2.1 Add the overlay pool with "apply" and "clear" to `UI.lua`, and verify `luacheck .` is clean and, by reading the code, that nothing is written to a Blizzard button and only shown bag windows are asked for buttons
-- [ ] 2.2 Apply and clear from the function of `show-bag-value` that sets the row pointed at (design decision 6), without enter and leave handling of its own, and verify no overlay can stay visible once the panel is hidden
-- [ ] 2.3 Call that function after every run of the bag layout hook too, and verify by reading the code that no row under the mouse clears the highlight
-- [ ] 2.4 Add the tooltip with its two texts (items in closed bags, no game bag window open), and verify it is not shown when every counted item was matched
+- [ ] 2.1 Add the overlays with "apply" and "clear" to `UI.lua` (decisions 1, 2, 4 and 5), and verify `luacheck .` is clean and, by reading the code, that only visible windows are asked for buttons and nothing is called on windows and buttons that decision 8 does not list
+- [ ] 2.2 Apply or clear at the end of `pointAt(pointed)` (decision 6), without enter and leave handling of its own, and verify by reading the code that `pointAt(nil)` in the panel's `OnHide` hides every overlay
+- [ ] 2.3 Call `pointAt(partUnderMouse())` in `followBags()` after `place()`, and verify by reading the code that it runs only while the panel is visible and clears the highlight when no row is under the mouse
+- [ ] 2.4 Add the tooltip with its texts (decision 7) and its names to `.luacheckrc`, and verify `luacheck .` is clean and, by reading the code, that a tooltip of someone else is never hidden
+- [ ] 2.5 Write `tests/highlight_test.lua` (decision 8), and verify it passes, fails when the windows are asked `IsShown` instead of `IsVisible`, and covers:
+  - "Combined bags", "Separate bags" with the reagent bag and the keyring open as well, "Same quality without a vendor price", and "Pointing at the total": only the rows react to the mouse
+  - "Leaving the row", "Moving to another row", "Closing the bags with the keyboard"
+  - "Two items in a closed bag", the same with one item, with only the keyring open and with a button that has no place, "Everything is visible", and "Replacement bag addon" with windows that are shown but not visible
+  - "Item moved", "Bag opened", and "Row disappears" with and without another row under the mouse
+  - "Items stay usable": the tooltip of a bag item stays when the panel redraws. "Using an item in combat" can only be checked in the game, see 4.4
 
 ## 3. Documentation
 
-- [ ] 3.1 Add the newly used WoW names to `forever-api.md` and the sentence about bag windows to the `wow-addon-coding` skill, and verify each name has a source and the build number
-- [ ] 3.2 Describe the highlight in README.md, and verify the text matches what the panel does
+- [ ] 3.1 Add the newly used WoW names and the glow's file to `forever-api.md`, and to the `wow-addon-coding` skill the sentence about bag windows and the new test, and verify each name has a source and the build number
+- [ ] 3.2 Describe the highlight in README.md ("What it does" and step 4 of "Testing in the game") and add the new test to the file list in CLAUDE.md, and verify the text matches what the panel does
 
 ## 4. In-game checks by the owner
 
-- [ ] 4.1 Point at each row with combined bags and with 3 separate bags open, and verify the glowing items add up to the row, using their tooltip prices
+- [ ] 4.1 Point at each row with combined bags and with 3 separate bags open, and verify the glowing items add up to the row, using their tooltip prices. Then point at the total, and verify nothing glows or dims
 - [ ] 4.2 Close one separate bag and point at a row again, and verify the number in the tooltip matches the stacks in the closed bag
-- [ ] 4.3 Keep pointing at a row while opening a bag with a key and while loot arrives, and verify the highlight follows and nothing stays lit afterwards
+- [ ] 4.3 Keep pointing at a row while opening a bag with a key and while loot arrives, and verify the highlight follows and nothing stays lit afterwards. Then point at a bag item while loot arrives, and verify its tooltip stays
 - [ ] 4.4 Turn on `/console taintLog 1`, point at rows, then use, move and right-click items in and out of combat, and verify there is no error and no blocked action
-- [ ] 4.5 Look at the glow and the dimming at the smallest and largest interface scale and send a screenshot, which the designer compares with "Pointing at Common" in the mockup of `show-bag-value`, and verify overlays line up with the slots
-- [ ] 4.6 With no bag window open, type `/baggregate` and point at a row, and verify the tooltip says that highlighting works only in the game's own bag windows
+- [ ] 4.5 Look at the glow and the dimming at the smallest and largest interface scale and send a screenshot, which the designer compares with "Pointing at Common" in the mockup of `show-bag-value`, apart from the color of the glow if the owner accepted it, and verify overlays line up with the slots
+- [ ] 4.6 With no bag window open, type `/baggregate` and point at a row, and verify the tooltip says that highlighting works only in the game's own bag windows. If a replacement bag addon is at hand, repeat it there with its bags open
