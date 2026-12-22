@@ -2,7 +2,7 @@
 
 A World of Warcraft addon that shows what the items in your bags sell for at a vendor, totalled by item quality (gray, white, green and so on).
 
-**In development.** For now the addon only loads and answers `/baggregate`.
+**In development.** `/baggregate` opens a panel with the total, a bar with the share of each quality, and one row per quality.
 
 Supports WoW Forever 1.60.1 (Interface 16001) only.
 
@@ -32,4 +32,4 @@ luacheck .
 ## Testing in game
 
 1. Start the game, or type `/reload` if it is already running and you only edited existing Lua files.
-2. Type `/baggregate`. The chat should show `Baggregate is loaded.`
+2. Type `/baggregate`. A panel titled "Sell Price" should open above the middle of the screen and show what the items in your bags sell for. Typing the command again or pressing Escape closes it.

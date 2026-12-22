@@ -14,6 +14,7 @@ Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/A
 | `Enum.BagIndex` | Keyring -1, Backpack 0, Bag_1 to Bag_4, ReagentBag 5, bank from 6 | `Docs/BagIndexConstantsDocumentation.lua` |
 | `NUM_TOTAL_EQUIPPED_BAG_SLOTS` | Bags plus reagent bag: 5 | `Blizzard_FrameXMLBase/Constants.lua:170`; value from the client dump below |
 | `Enum.ItemQuality` | Poor 0, Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Artifact 6, Heirloom 7, WoWToken 8 | client dump, `LuaEnum.lua:5104` |
+| `Enum.ItemQualityMeta.NumValues` | How many qualities there are | read by `Blizzard_Colors/Mainline/ColorManager.lua:22` |
 
 Fields of the `GetContainerItemInfo` table: `iconFileID`, `stackCount`, `isLocked`, `quality`, `isReadable`, `hasLoot`, `hyperlink`, `isFiltered`, `hasNoValue`, `itemID`, `isBound`, `itemName`. Only `quality` can be nil.
 
@@ -40,6 +41,7 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `TextSizeManager.OnTextScaleUpdated` | `EventRegistry` callback with the new scale | `Blizzard_AccessibilityTemplates/TextSizeManager.lua:140` |
 | `EventRegistry:RegisterCallback(event, func, owner)` | `func` is called as `func(owner, ...)` | `Blizzard_SharedXMLBase/CallbackRegistry.lua:112` |
 | `GetMoneyString(money, separateThousands)` | Text with coin icons, or letters in colorblind mode | `Blizzard_SharedXML/FormattingUtil.lua:72` |
+| `COPPER_PER_SILVER`, `COPPER_PER_GOLD` | 100 and 10000 | same file, `:54, 56` |
 | `GameTooltip_AddMoneyLine(tooltip, copper)` | Adds a white money line | `Blizzard_GameTooltip/Mainline/GameTooltip.lua:320` |
 | `ITEM_QUALITY0_DESC` to `ITEM_QUALITY8_DESC`, `TOTAL`, `SELL_PRICE` | Translated by the client | client dump, `GlobalStrings/enUS.lua:13002, 23211, 19083` |
 
@@ -55,6 +57,15 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `frame:SetClampedToScreen(clamped)`, `SetMovable`, `StartMoving`, `StopMovingOrSizing`, `RegisterForDrag` | | `Docs/SimpleFrameAPIDocumentation.lua` |
 | `region:SetRoundLayoutToNearestPixel(enabled)` | | `Docs/SimpleScriptRegionAPIDocumentation.lua:701` |
 | `fontString:GetStringHeight()`, `GetStringWidth()` | | `Docs/SimpleFontStringAPIDocumentation.lua:325` |
+| `fontString:GetUnboundedStringWidth()`, `GetUnboundedStringWidthForText(text)` | The second measures a text without setting it | same file, `:398, 412` |
+| `frame:CreateFontString(name, layer, fontObject)` | | `Docs/SimpleFrameAPIDocumentation.lua:78` |
+| `frame:SetFrameStrata(strata)`, `SetToplevel(enabled)`, `SetFrameLevel(level)`, `GetFrameLevel()` | | same file, `:1293, 1496, 1281, 421` |
+| `Show()`, `Hide()`, `SetShown(shown)`, `IsShown()`, `IsVisible()` | On frames, textures and texts. `IsShown` stays true while only the parent is hidden, `IsVisible` does not | `Docs/SimpleScriptRegionAPIDocumentation.lua:751, 357, 725, 568, 582` |
+| `ClearAllPoints()`, `SetWidth(width)`, `SetHeight(height)` | On frames, textures and texts | `Docs/SimpleScriptRegionResizingAPIDocumentation.lua:22, 175, 124` |
+| `region:SetAlpha(alpha)` | | `Docs/SimpleRegionAPIDocumentation.lua:123` |
+| `statusBar:SetStatusBarTexture(asset)`, `SetMinMaxValues(min, max)`, `SetStatusBarColor(r, g, b)` | The asset can be the name of an atlas, as in `Blizzard_UnitFrame/Mainline/AlternatePowerBarBase.lua:233` | `Docs/SimpleStatusBarAPIDocumentation.lua:318, 229, 282` |
+| `panel:GetTitleText()` | The title of the `DefaultPanel` templates | `Blizzard_SharedXML/PortraitFrame.lua:4` |
+| `SlashCmdList` | Handlers of the slash commands | `Blizzard_ChatFrameBase/Shared/SlashCommandsRegistry.lua:16` |
 | `## AddonCompartmentFunc` in the TOC | Names a global function, called with the addon name and the mouse button | `Blizzard_Minimap/Mainline/AddonCompartment.lua` |
 | `C_SettingsUtil.OpenSettingsPanel` | Marked `HasRestrictions`; `Settings.OpenToCategory` calls it | `Docs/SettingsUtilDocumentation.lua:15` |
 
