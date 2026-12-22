@@ -40,13 +40,14 @@ After this group `/baggregate tracker` opens the window, and time, buttons and s
 
 - [ ] 3.1 Create `Tracker.lua` with the window and everything that stands still in it (sheet: "Parts", "Layout", "Text"; decision 11), its two buttons included. They come from `ns.createButton`, which is new in `UI.lua` (decision 8). Add the file to the TOC below `UI.lua` and to the install list in README.md. Verify all checks pass, every template, font, texture, size and color is the one the sheet names, the width is measured from every text the window can show, and no number stands in both `UI.lua` and `Tracker.lua`
 - [ ] 3.2 Draw the states of the sheet except "Only coins counted" and "Tracker on the bag panel", let the buttons start, pause, resume and reset, and add the ticker and the sounds (decision 10; sheet: "States", "Motion and sound"). Verify each row of the table in decision 10 has its place in the code, Total is always set together with coins and items, and Reset leaves no value and no note behind
-- [ ] 3.3 Save the session in `BaggregateCharacterDB`, handle logout, login, reload and other loading screens, and open the window after login and reload if there is a session (decisions 6 and 7). Add the name to the TOC and `.luacheckrc`. Verify by reading the code that the saved table is touched only after `ADDON_LOADED`
+- [ ] 3.3 Save the session in `BaggregateCharacterDB`, handle logout, login, reload and other loading screens, and open the window after login and reload if there is a session (decisions 6 and 7). Add the name to the TOC and `.luacheckrc`. Verify by reading the code that the saved table is touched only after `ADDON_LOADED`, that nothing calls `ns.getSeconds` or `ns.getPerHour` for a saved session before `ns.reopenSession` has run, and that `ns.reopenSession` runs only for a login or a reload and not on any other loading screen
 - [ ] 3.4 Add dragging, the X with its own click handler, redrawing on Text Size and colorblind mode, and `/baggregate tracker` (decisions 11 and 12), and verify by reading the code that `HideUIPanel` and `UISpecialFrames` are not used for this window, the callbacks have the tracker's own frame as owner, and `/baggregate` alone still toggles the bag panel. `tests/highlight_test.lua` now calls the command with an empty text, as the game does
 - [ ] 3.5 Write `tests/tracker_test.lua` and move the stand-ins it shares with `tests/highlight_test.lua` into `tests/own_frames.lua` (decision 13), and verify all checks pass and the new test covers:
   - no session, start, first minute, pause, resume and reset, each with the texts of all five values, the note line, the line under Items and the word on the button
+  - the clock and the tens of gold per hour with fractions of a second: 59.9 seconds are 00:00:59 and still "--"
   - the ticker runs only while a session runs and the window is visible, and again after the window was hidden and shown
   - gold per hour changes at a multiple of 10 counted seconds and not in between, also when a tick comes late
-  - login, reload while running, reload while paused, a loading screen on the way, and a character without a session. The session is never written into the account-wide `BaggregateDB`
+  - login, reload while running, reload while paused, a loading screen on the way while running, and a character without a session. After each login and reload the stand-in for `GetTime` starts at an unrelated value, once lower and once higher than the saved one, and the counted time is still right. The session is never written into the account-wide `BaggregateDB`
   - Text Size and colorblind mode changed while the window is open, and while it is closed: it is measured anew at once or when it opens, and its top left corner stays in place
   - a saved session with a waiting item, and one that is marked incomplete
   - the X closes the window, and the session goes on
@@ -84,7 +85,7 @@ Can be done at any time. Groups 1 to 4 do not wait for it.
 ## 8. Documentation
 
 - [ ] 8.1 Update the skills and CLAUDE.md as listed in the design's departure table, and verify each row of the table has its edit. In CLAUDE.md only the list under "Files" changes. That edit needs the owner's agreement, which is asked for together with this plan
-- [ ] 8.2 Add the newly used WoW names to `forever-api.md`, and verify each has a source and the build number
+- [ ] 8.2 Add the newly used WoW names to `forever-api.md`, among them `GetTime` with the reason why it is not `GetServerTime`, and verify each has a source and the build number
 - [ ] 8.3 Describe the tracker in README.md: what counts, what does not, vendor prices only, Korean counts only coins, a crash loses unsaved progress, and how to test it in the game. Verify the text matches the spec
 
 ## 9. In-game checks by the owner

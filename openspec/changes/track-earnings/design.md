@@ -4,9 +4,9 @@
 
 "GS" below is Dump `GlobalStrings/enUS.lua`. The same line numbers hold in the other languages. "Sheet" is [build-sheet.md](build-sheet.md).
 
-What the built code offers today, and what this change does with it:
+What the code offered before this change, and what this change does with it:
 
-| In the code | Today | Here |
+| In the code | Before | Here |
 |---|---|---|
 | Price lookup | Inside the bag scan, not callable from outside. The scan takes price **and** quality from it (`Bags.lua:26`) | Becomes `ns.getVendorPrice`, see decision 8 |
 | Items still loading | `missing` and `arrived` belong to one scan, and are followed only while the bag panel is open (`Bags.lua:11, 84-95`) | Not shared. The tracker keeps its own waiting list, see decision 9 |
@@ -86,11 +86,12 @@ There `LOOT_ITEM_SELF` and `LOOT_ITEM_PUSHED_SELF` are the same text. Of the ten
 **5. A hidden message is recognised with `issecretvalue(text)`** (Docs `FrameScriptDocumentation.lua:287`) before anything else touches it. The current build does not mark the two events as hidden, while it does mark `CHAT_MSG_SYSTEM` (`ChatInfoDocumentation.lua:2454-2455`), so loot should be readable in dungeons. [Unverified] The coding skill says to add no such guards for bag data. This is chat text, where the docs promise nothing. The docs mark the function itself as restricted for addon code that passes a hidden value, on Retail too, yet TradeSkillMaster calls it exactly this way on this client. The dungeon check in task 5.1 shows whether it answers or raises an error.
 
 **6. The clock stores counted seconds plus the moment it last started.**
-`activeSeconds` and `runningSince`, both based on `GetServerTime()` (Docs `SystemTimeDocumentation.lua:30`), which the player cannot change. `runningSince` is nil while paused.
+`activeSeconds` and `runningSince`. `Tracker.lua` passes `GetTime()` as "now" (Docs `SystemTimeDocumentation.lua:57`). It only runs forward, and the game's own minimap clock measures its seconds with it (UI `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua:354-360`). `runningSince` is nil while paused.
 - On `PLAYER_LOGOUT` (Docs `SystemDocumentation.lua:157`; it fires on logout and on reload) the elapsed time is added to `activeSeconds` and `runningSince` is set to that moment. That it is set at all is the sign that the session was running.
-- `PLAYER_ENTERING_WORLD` (`:134-142`) says whether this is a login or a reload. After a reload `runningSince` becomes now. After a login it becomes nil, which is "paused". Other loading screens change nothing.
+- `PLAYER_ENTERING_WORLD` (`:134-142`) says whether this is a login or a reload. After a reload `runningSince` becomes now. After a login it becomes nil, which is "paused". On any other loading screen both of its values are false, and then `ns.reopenSession` must not be called: it would pause a running session.
+- `GetTime()` may start anew between two logins, so a saved `runningSince` means nothing after loading except that it is set. **Until `ns.reopenSession` has run, nothing may call `ns.getSeconds` or `ns.getPerHour`.** So `Tracker.lua` takes the session out of the saved table only after that call. Times from two logins are then never compared.
 
-*Rejected:* storing only a start time. Offline time would count. `GetTime()` depends on the computer's uptime.
+*Rejected:* storing only a start time (offline time would count); `GetServerTime()` (reported to go back when the computer's clock is set back while the game is open, and the counted time would shrink: `github.com/Stanzilla/WoWUIBugs/issues/533`, not tried on this client).
 
 **7. The session is saved per character with `## SavedVariablesPerCharacter: BaggregateCharacterDB`.**
 Several installed addons for this client use this field. The table holds `session`, or nothing without one:
@@ -107,14 +108,14 @@ The TOC lists `Summary.lua`, `Bags.lua`, `Earnings.lua`, `UI.lua`, `Tracker.lua`
   | `ns.startSession(now)` | Returns a new running session |
   | `ns.pauseSession(session, now)`, `ns.resumeSession(session, now)` | |
   | `ns.closeSession(session, now)`, `ns.reopenSession(session, now, isReload)` | Logout, and login or reload, as in decision 6 |
-  | `ns.getSeconds(session, now)` | Counted seconds |
+  | `ns.getSeconds(session, now)` | Counted seconds, with fractions. Whoever shows or compares them rounds down first, see decision 10 |
   | `ns.getPerHour(session, now)` | Copper per hour, from 1 gold up rounded down to full silver. Nil below 60 counted seconds. The only place that knows both rules |
   | `ns.addItem(session, link, count)`, `ns.countWaiting(session, getPrice)` | Decision 9. The second returns whether the items line grew |
   | `ns.createReader(texts)` (group 6) | Returns `{ onlyCoins, readItem(text), readCoins(text) }`. `readItem` returns link and count, or nil. `readCoins` returns the copper, nil for a message that does not count, or nil and true for an own message that is not fully understood |
 
 - `Tracker.lua`: events, saved session and the window. Tested by `tests/tracker_test.lua`, see decision 13.
 - `Bags.lua` gets `ns.getVendorPrice(link)`, which returns **price and quality**. The price is that of one item, 0 for none, nil while loading. The bag scan uses it too, and it stays the only place that asks for item prices.
-- `Summary.lua` gets `ns.getShares(values)`: a list of parts of the bar that add up to 1. A value above 0 gets at least 3%, a 0 gets 0, and if all are 0, so are the parts. `ns.summarize` uses it for its rows.
+- `Summary.lua` gets `ns.getShares(values)`: a list of parts of the bar that add up to 1. A value above 0 is first raised to at least 3%, then all are scaled to add up to 1, so a tiny part ends slightly below 3%. The bag panel has always done the same. A 0 gets 0, and if all are 0, so are the parts. `ns.summarize` uses it for its rows.
 - `UI.lua` hands over the following. All of it except the button exists in the file today, in the lines named, and task 2.1 moves it into functions without writing it anew. The button comes in group 3, so group 2 changes nothing about the bag panel:
 
   | Handed over | Taken from | What changes |
@@ -149,7 +150,8 @@ The two loot events are registered while a session runs, also with the window cl
 | Start, Pause, Resume, Reset | set | worked out anew | may come |
 | Window opens, after everything is measured anew | set | worked out anew | may come |
 
-"Passed a multiple of 10" compares the tens of the counted seconds with those of the last drawing. A plain test for `seconds % 10 == 0` would miss a ten when a tick comes late. It also makes the first number appear as soon as the minute is full.
+The counted seconds have fractions. They are rounded down once per drawing, and that whole number serves both the clock and the comparison of tens, so the two change at the same moment.
+"Passed a multiple of 10" compares the tens of these whole seconds with those of the last drawing. A plain test for `seconds % 10 == 0` would miss a ten when a tick comes late. It also makes the first number appear as soon as the minute is full.
 Coins, items and Total are drawn together with every amount that changes, so Total can never lag behind.
 *Rejected:* working the number out every second. Its silver would run down all the time and draw the eye.
 
@@ -228,5 +230,5 @@ A screenshot of the chat for each point is enough. **This repo is public:** whoe
 - [A hidden message may be about another group member] → The note says "could not be counted" and may appear needlessly. Better than a silent gap.
 - [An item has a price but vendors refuse it] → It is counted. The bag panel has a flag for such items, a loot message does not.
 - [The game crashes] → The session falls back to its last saved state. `PLAYER_LOGOUT` is the last chance to save.
-- [Ticker and server time are not in step, so the clock may now and then skip a second on screen] → The counted time is right all the same. Accepted.
+- [A ticker may fire a little late, so the clock may now and then skip a second on screen] → The counted time is right all the same. Accepted.
 - [The test file needs the client's texts] → It holds only the few short lines it checks, with their source, for English, Russian, Korean and French.
