@@ -1,0 +1,31 @@
+schema: spec-driven
+
+# Quote an entry that contains ": " or " #", or starts with a backtick. A YAML slip drops rules with only a warning on stderr.
+# To check this file, run `openspec instructions design --change <name> --json` and look for context and rules.
+context: |
+  Baggregate is a small World of Warcraft addon in Lua for the "WoW Forever" client only.
+  It shows the vendor price of the items in the player's bags, grouped by item quality.
+  The client loads the files listed in Baggregate.toc. There is no build step.
+  Load the matching project skill before that kind of work, also while exploring:
+  - wow-addon-design: anything the player sees, reads or clicks
+  - wow-addon-coding: Lua code and WoW API choices
+  - wow-addon-development: TOC, API lookup, testing in game and releasing
+  Do not state that a WoW API exists or how it behaves unless a skill or a source confirms it for this client.
+
+rules:
+  specs:
+    - Describe only what a player can observe in game. No Lua, API or event names.
+  design:
+    - Load the wow-addon-design skill before writing. Load wow-addon-coding too when choosing a WoW API or event.
+    - Write design.md for every change to what the player sees. Otherwise skip it unless the instruction calls for it.
+    - Name the source that confirms each WoW API and event the design relies on.
+  tasks:
+    - Load the wow-addon-development skill before writing and take the verification steps from it.
+    - After writing tasks.md, run `openspec validate <change-name> --strict` and fix every error and warning.
+
+operations:
+  apply:
+    guidance:
+      - Load the wow-addon-coding skill before editing any .lua file, and wow-addon-development before editing the .toc file.
+      - Load the wow-addon-design skill too for tasks that change what the player sees.
+      - Leave a task unchecked until its verification has been done. Say which in-game checks are left to the user.
