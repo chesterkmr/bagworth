@@ -45,6 +45,7 @@ local FILTER_ART_OVERHANG = 4
 local FILTER_LOWER = 4 -- than the row of buttons
 local GAP_BEFORE_MARKS, MARK_WIDTH, GAP_BETWEEN_MARKS = 10, 4, 4
 local MARK_HEIGHT, MARK_HEIGHT_OFF, MARK_EDGE = 10, 2, 1
+local GAP_BEFORE_TRACKER = 16 -- from the marks
 local MENU_ART_OVERHANG, MENU_RAISE = 10, 4
 local MIN_ENTRY_HEIGHT = 20
 
@@ -331,6 +332,29 @@ for index, quality in ipairs(QUALITIES) do
   markByQuality[quality] = mark
 end
 
+-- Opens and closes the tracker window, and looks pressed in while that window is open.
+local trackerButton = ns.createButton(panel, { "Tracker" })
+trackerButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+trackerButton:SetScript("OnClick", function()
+  ns.toggleTracker() -- from Tracker.lua, which loads after this file
+end)
+
+local isTrackerOpen = false
+local function drawTrackerButton()
+  local file = isTrackerOpen and "Interface\\Buttons\\UI-Panel-Button-Down" or "Interface\\Buttons\\UI-Panel-Button-Up"
+  trackerButton.Left:SetTexture(file)
+  trackerButton.Middle:SetTexture(file)
+  trackerButton.Right:SetTexture(file)
+end
+-- The template puts its normal art back in both, so ours has to follow.
+trackerButton:HookScript("OnMouseUp", drawTrackerButton)
+trackerButton:HookScript("OnShow", drawTrackerButton)
+
+function ns.setTrackerButton(isOpen)
+  isTrackerOpen = isOpen
+  drawTrackerButton()
+end
+
 -- One part per quality: its row and its piece of the bar. Created once, then reused.
 local parts = {} -- from the lowest quality up
 local partByQuality = {}
@@ -478,7 +502,9 @@ end
 local function measureAnew()
   widths = ns.measureColumns(parts[1].row)
   filter:SetText(FILTER) -- also sets its width from the text
-  grow("content", filter:GetWidth() + GAP_BEFORE_MARKS + markBox:GetWidth())
+  ns.fitButton(trackerButton)
+  grow("content", filter:GetWidth() + GAP_BEFORE_MARKS + markBox:GetWidth()
+    + GAP_BEFORE_TRACKER + trackerButton:GetWidth())
 end
 
 local function drawParts(rows, isLoading, isOpening)

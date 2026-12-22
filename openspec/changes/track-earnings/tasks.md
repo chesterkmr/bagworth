@@ -56,8 +56,8 @@ After this group `/baggregate tracker` opens the window, and time, buttons and s
 
 After this group the owner can take a first look in the game, see 9.1, 9.2 and 9.6.
 
-- [ ] 4.1 Add the "Tracker" button to the bag panel with `ns.createButton`, at the place its [build sheet](../show-bag-value/build-sheet.md) keeps free, include it in the width of the panel, and let it open and close the window. Verify all checks pass, with the new names added to the stand-ins of `tests/highlight_test.lua`, and by reading the code that the Filter button and its marks keep their place
-- [ ] 4.2 Let the button look pressed in while the window is open (decision 11; sheet: "Tracker on the bag panel"), and verify `tests/tracker_test.lua` covers the look after a click on the button, after the X, after the command, and after the bag panel was closed and opened with the tracker open
+- [x] 4.1 Add the "Tracker" button to the bag panel with `ns.createButton`, at the place its [build sheet](../show-bag-value/build-sheet.md) keeps free, include it in the width of the panel, and let it open and close the window. Verify all checks pass, with the new names added to the stand-ins of `tests/highlight_test.lua`, and by reading the code that the Filter button and its marks keep their place
+- [x] 4.2 Let the button look pressed in while the window is open (decision 11; sheet: "Tracker on the bag panel"), and verify `tests/tracker_test.lua` covers the look after a click on the button, after the X, after the command, and after the bag panel was closed and opened with the tracker open
 
 ## 5. What the game prints
 

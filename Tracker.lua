@@ -269,6 +269,7 @@ end)
 
 function ns.toggleTracker()
   tracker:SetShown(not tracker:IsShown())
+  ns.setTrackerButton(tracker:IsShown()) -- OnHide does not run if the player has hidden the whole interface
   PlaySound(tracker:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
 end
 
@@ -282,8 +283,12 @@ local function measureAndDraw()
   end
 end
 
-tracker:SetScript("OnShow", measureAndDraw)
+tracker:SetScript("OnShow", function()
+  ns.setTrackerButton(tracker:IsShown())
+  measureAndDraw()
+end)
 tracker:SetScript("OnHide", function()
+  ns.setTrackerButton(tracker:IsShown()) -- still true if only the whole interface was hidden
   stopTicker()
   tracker:StopMovingOrSizing() -- in case it is hidden in the middle of a drag
 end)

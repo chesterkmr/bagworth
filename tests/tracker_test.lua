@@ -63,7 +63,6 @@ local function newGame(saved, now, arrival, texts)
     return text
   end
   function Own:SetNormalFontObject(font) self.Text.font = font end
-  function Own:GetFontString() return self.Text end
   function Own:SetFontHeight(height) self.fontHeight = height end
   function Own:GetStringHeight()
     local scale = self.font:find("^UserScaled") and game.scale or 1
@@ -243,10 +242,21 @@ local function newGame(saved, now, arrival, texts)
     end)
   end
 
-  function game.press(word)
+  -- In which order the game calls the last two handlers is not confirmed, so the button has to be right in both.
+  function game.press(word, isClickFirst)
     local button = buttonWith(word)
     assert(button:IsVisible() and not button.isDisabled, word .. " cannot be pressed")
-    button.scripts.OnClick(button, "LeftButton", false)
+    button.scripts.OnMouseDown(button, "LeftButton")
+    if isClickFirst then button.scripts.OnClick(button, "LeftButton", false) end
+    button.scripts.OnMouseUp(button, "LeftButton")
+    if not isClickFirst then button.scripts.OnClick(button, "LeftButton", false) end
+  end
+
+  -- Presses the button and lets go beside it, which is no click.
+  function game.pressAndLeave(word)
+    local button = buttonWith(word)
+    button.scripts.OnMouseDown(button, "LeftButton")
+    button.scripts.OnMouseUp(button, "LeftButton")
   end
 
   function game.close()
@@ -256,6 +266,7 @@ local function newGame(saved, now, arrival, texts)
   end
 
   function game.type(text) slashCommands.BAGGREGATE(text) end
+  function game.showInterface(shown) uiParent:SetShown(shown) end
 
   -- When the mouse is released, the game picks the anchor. Here it is the lower right corner.
   function game.drag(left, top)
@@ -325,7 +336,18 @@ local function newGame(saved, now, arrival, texts)
     return table.concat({ smallTextIn(window.content).text, smallTextIn(items).text, game.mainWord() }, " | ")
   end
   function game.mainWord()
-    return find("first button", function(object) return object.template == "UIPanelButtonTemplate" end).text
+    return find("first button", function(object)
+      return object.template == "UIPanelButtonTemplate" and object.parent == window.content
+    end).text
+  end
+
+  -- How the Tracker button on the bag panel looks: "Up" or "Down"
+  function game.trackerButton()
+    local button = buttonWith("Tracker")
+    assert(button.parent == game.BaggregatePanel.content and button:IsVisible(), "the bag panel is closed")
+    expectEqual("art in the middle of the button", button.Middle.file, button.Left.file)
+    expectEqual("art at the right of the button", button.Right.file, button.Left.file)
+    return button.Left.file:match("^Interface\\Buttons\\UI%-Panel%-Button%-(%a+)$")
   end
 
   -- Everything that is not a text, in words
@@ -722,6 +744,65 @@ do
   game.pass(60)
   game.type("tracker")
   expect("the session went on after the X", game, "0c | 00:01:05 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
+end
+
+-- The Tracker button on the bag panel
+
+for _, isClickFirst in ipairs({ false, true }) do
+  local at = isClickFirst and ", click before mouse-up" or ", mouse-up before click"
+  local game = newGame(nil, 1000, "login")
+  game.type("")
+  expectEqual("button at first", game.trackerButton(), "Up")
+  game.press("Tracker", isClickFirst)
+  expectEqual("the button opens the window" .. at, game.isOpen(), true)
+  expectEqual("button after a click" .. at, game.trackerButton(), "Down")
+  game.press("Tracker", isClickFirst)
+  expectEqual("the button closes the window" .. at, game.isOpen(), false)
+  expectEqual("button after a second click" .. at, game.trackerButton(), "Up")
+  expectEqual("one sound per click" .. at, table.concat(game.sounds, " "), "on quit")
+end
+
+do
+  local game = newGame(nil, 1000, "login")
+  game.type("")
+  game.type("tracker")
+  expectEqual("button after the command", game.trackerButton(), "Down")
+  game.pressAndLeave("Tracker")
+  expectEqual("button after letting go beside it, window open", game.trackerButton(), "Down")
+  game.close()
+  expectEqual("button after the X", game.trackerButton(), "Up")
+  game.pressAndLeave("Tracker")
+  expectEqual("button after letting go beside it, window closed", game.trackerButton(), "Up")
+  game.type("tracker")
+  game.type("tracker")
+  expectEqual("button after the command has closed the window", game.trackerButton(), "Up")
+
+  game.type("tracker")
+  game.type("")
+  game.type("")
+  expectEqual("button after the bag panel was closed and opened", game.trackerButton(), "Down")
+  game.type("")
+  game.close()
+  game.type("")
+  expectEqual("button after the X while the bag panel was closed", game.trackerButton(), "Up")
+
+  game.type("tracker")
+  game.BaggregateTracker:Hide()
+  expectEqual("button after another addon has closed the window", game.trackerButton(), "Up")
+end
+
+do
+  local game = newGame(farmed(), 1000, "login")
+  game.type("")
+  expectEqual("button when the window has opened by itself", game.trackerButton(), "Down")
+  game.showInterface(false)
+  game.showInterface(true)
+  expectEqual("button after the interface was hidden", game.trackerButton(), "Down")
+  game.showInterface(false)
+  game.type("tracker")
+  game.showInterface(true)
+  expectEqual("window closed while the interface was hidden: open", game.isOpen(), false)
+  expectEqual("button after that", game.trackerButton(), "Up")
 end
 
 print("tracker_test: ok")
