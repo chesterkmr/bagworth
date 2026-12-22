@@ -26,7 +26,7 @@ Run from the repo root. CI runs the same two commands.
 
 ```sh
 luacheck .
-luajit tests/toc_test.lua
+(for test in tests/*_test.lua; do luajit "$test" || exit 1; done)
 ```
 
 ## Testing in game

@@ -42,7 +42,7 @@ The loop:
 
 ```sh
 luacheck .
-luajit tests/toc_test.lua
+(for test in tests/*_test.lua; do luajit "$test" || exit 1; done)
 ```
 
 CI runs both after a push. If a tool is not installed here, say that the check was not run, never that it passed. That alone does not block a commit.

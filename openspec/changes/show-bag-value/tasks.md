@@ -2,12 +2,12 @@
 
 ## 1. Calculation and checks
 
-- [ ] 1.1 Write `ns.summarize` in `Summary.lua` (decision 9 and the table "States") with `tests/summary_test.lua`, and verify `luajit tests/summary_test.lua` passes for:
+- [x] 1.1 Write `ns.summarize` in `Summary.lua` (decision 9 and the table "States") with `tests/summary_test.lua`, and verify `luajit tests/summary_test.lua` passes for:
   - rows and total: several qualities, stacks, a price of zero, a switched-off quality, a quality outside the six, a total of 1,234,567,890 copper
   - states: some items loading, two stacks of one item that is still loading, only loading items, empty bags, only items without a price, the same while their quality is switched off, an item without a price and a loading item that both have no quality, every quality with a price switched off
   - icon: the most valuable stack and not the most valuable single item, and the first one on a tie
   - shares: in proportion, a tiny one raised by the 3% minimum, and all adding up to 1 apart from rounding
-- [ ] 1.2 Replace the test command in README.md and CLAUDE.md with the line from decision 11 and update "Tests" in the `wow-addon-coding` skill, and verify the line runs both test files and that `bash -c` with it returns an error when only the first file is made to fail
+- [x] 1.2 Replace the test command in README.md and CLAUDE.md with the line from decision 11 and update "Tests" in the `wow-addon-coding` skill, and verify the line runs both test files and that `bash -c` with it returns an error when only the first file is made to fail
 - [ ] 1.3 **Owner, on github.com:** in `.github/workflows/ci.yml` replace the line `- run: luajit tests/toc_test.lua` with `- run: (for test in tests/*_test.lua; do luajit "$test" || exit 1; done)`, and verify the next CI run lists `toc_test: ok` and the summary test. This is the only CI edit for all four changes
 
 ## 2. Reading the bags

@@ -114,7 +114,7 @@ Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemI
 - Test `Summary.lua` in `tests/summary_test.lua` with plain `assert`. No framework.
 - Load the file the way the game does: `assert(loadfile("Summary.lua"))("Baggregate", ns)` with an empty table as `ns`.
 - Cover several qualities, stacks, a price of zero, pending items and empty bags.
-- When you add a test file, add its command to `.github/workflows/ci.yml`, README.md and CLAUDE.md.
+- Name a new test file `tests/<name>_test.lua`. The test line under "Checks" in CLAUDE.md runs every such file and stops at the first that fails, so adding one needs no edit in README.md, CLAUDE.md or CI.
 
 ## Done when
 
