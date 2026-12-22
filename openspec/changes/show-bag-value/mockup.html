@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Baggregate: show-bag-value, mockup</title>
+<title>Baggregate: show-bag-value, mockup in the game's own look</title>
 <style>
-/* One CSS pixel is one UI unit. --t is the player's Text Size: only text grows with it. */
-:root { --t: 1; --gold: #ffd36b; --cream: #fff4dc; --soft: #d9cbb4; --label: #d0ae72; }
+/* One CSS pixel is one UI unit. --t is the player's Text Size: only text grows with it. --tt is the title, which grows half as fast. */
+:root { --t: 1; --gold: #ffd100; }
 * { box-sizing: border-box; }
 body { margin: 0; padding: 28px 32px 48px; width: 1200px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
 h1 { font-size: 24px; margin: 0 0 4px; }
@@ -14,78 +14,103 @@ p { margin: 0 0 10px; max-width: 860px; }
 .warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
 .stage { background: linear-gradient(170deg, #5f7a63, #4a5a48 45%, #6e5e44); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 24px 28px; align-items: flex-end; }
 figure { margin: 0; }
-figcaption { font: 600 12px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-bottom: 8px; max-width: 440px; }
+figcaption { font: 600 12px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-bottom: 10px; max-width: 440px; }
 figcaption small { font-weight: 400; font-size: 12px; display: block; }
 .beside { display: flex; align-items: flex-end; gap: 11px; }
 .replay { font: 600 13px system-ui, sans-serif; padding: 6px 12px; margin: 0 6px 6px 0; }
 
-/* ---------- things of the game ---------- */
-.ui { font-family: Optima, Candara, "Gill Sans", sans-serif; line-height: 1; color: var(--cream); text-shadow: 1px 1px 0 #000; font-size: calc(12px * var(--t)); white-space: nowrap; user-select: none; }
-.coin { display: inline-block; width: .92em; height: .92em; border-radius: 50%; margin-left: 2px; vertical-align: -.12em; box-shadow: inset 0 0 0 .08em rgba(0,0,0,.35), 0 0 1px #000; }
+/* ---------- drawn after the game's parts ---------- */
+.ui { font-family: "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif; font-weight: 600; line-height: 1; color: #fff; text-shadow: 1px 1px 0 #000; font-size: calc(12px * var(--t)); white-space: nowrap; user-select: none; }
+.num { font-family: "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", sans-serif; font-weight: 700; font-size: calc(14px * var(--t)); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
+.coin { display: inline-block; width: .93em; height: .93em; border-radius: 50%; margin-left: .1em; vertical-align: -.13em; box-shadow: inset 0 0 0 .08em rgba(0,0,0,.35), 0 0 1px #000; }
 .coin.g { background: linear-gradient(150deg, #fff0a0, #f2b81f 45%, #a96a08); }
 .coin.s { background: linear-gradient(150deg, #fff, #b9c0c7 45%, #6d757d); }
 .coin.c { background: linear-gradient(150deg, #ffcf9f, #c9723a 45%, #7a3a14); }
 
-.bag { width: 178px; padding: 0 7px 9px; background: linear-gradient(#35322f, #211f1d); border: 1px solid #000; box-shadow: inset 0 0 0 1px #6b6358; }
-.bag .title { height: 48px; padding: 9px 0 0 44px; color: #ffd100; }
+/* one metal frame for the bag and for our panel, as in the game */
+.win { position: relative; isolation: isolate; }
+.win::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 3px;
+  background: linear-gradient(#5a5854, #34322f 12px, #262422 19px, #0b0a0a 19px, #0b0a0a 20px, rgba(15,14,13,.97) 20px);
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #a09a8e, inset 0 0 0 3px #55524d, inset 0 0 0 4px #0b0a0a; }
+.titlebar { position: absolute; top: 0; left: 0; right: 0; height: 21px; display: flex; align-items: center; justify-content: center; padding-top: 2px; color: var(--gold); font-size: calc(12px * (1 + (var(--t) - 1) / 2)); }
+.x { position: absolute; right: 3px; top: 2px; width: 17px; height: 17px; border-radius: 3px; background: linear-gradient(#b3271b, #5b0b06); box-shadow: inset 0 0 0 1px #d9a26a, 0 0 0 1px #000; }
+.x::before, .x::after { content: ""; position: absolute; left: 4px; top: 7px; width: 9px; height: 2px; background: #ffd77a; transform: rotate(45deg); }
+.x::after { transform: rotate(-45deg); }
+
+.bag { width: 178px; padding: 62px 7px 8px; --t: 1; }
+.bag .titlebar { left: 34px; right: 18px; }
+.bag .face { position: absolute; left: -6px; top: -7px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #a5773f, #59371a 70%); box-shadow: 0 0 0 1px #000, 0 0 0 3px #7d786f, 0 0 0 4px #000; }
+.bag .face::after { content: ""; position: absolute; left: 11px; top: 13px; width: 18px; height: 15px; border-radius: 3px 3px 7px 7px; background: #c99a5b; box-shadow: inset 0 5px 0 #8b5e2d; }
+.bag .search { position: absolute; left: 42px; top: 34px; width: 96px; height: 17px; border-radius: 4px; background: #0a0909; box-shadow: inset 0 0 0 1px #55514b; color: #8f8a82; font-weight: 400; font-size: 10px; padding: 4px 8px; }
 .bag .grid { display: grid; grid-template-columns: repeat(4, 37px); gap: 5px; }
+.bag .purse-row { margin-top: 8px; height: 17px; border-radius: 5px; background: #0a0909; box-shadow: inset 0 0 0 1px #55514b; display: flex; justify-content: flex-end; align-items: center; gap: 4px; padding-right: 5px; }
 .slot { position: relative; width: 37px; height: 37px; background: #131211; box-shadow: inset 0 0 0 1px #4b463f; }
-.icon { position: absolute; inset: 0; border-radius: 3px; overflow: hidden; background: var(--q); padding: 1px; }
-.icon svg { display: block; width: 100%; height: 100%; border-radius: 2px; }
-.count { position: absolute; right: 4px; bottom: 3px; font-size: 13px; font-weight: 700; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+.icon { position: absolute; inset: 0; overflow: hidden; box-shadow: 0 0 0 1px #000; }
+.icon svg { display: block; width: 100%; height: 100%; }
+.icon::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--q), inset 0 0 0 3px rgba(0,0,0,.45); }
+.icon.plain::after { display: none; }
+.count { position: absolute; right: 4px; bottom: 3px; }
 .slot.dim::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.6); }
 .slot.glow { box-shadow: 0 0 0 2px #ffe9a8, 0 0 9px 3px #ffcf5a; z-index: 1; }
 
+/* the game's filter button and its plain button */
+.fbtn, .rbtn { position: relative; border: 0; font: inherit; color: var(--gold); text-shadow: inherit; cursor: default; padding: 0; min-height: max(22px, calc(12px * var(--t) + 8px)); }
+.fbtn { width: calc(30px * var(--t) + 48px); border-radius: 4px; background: linear-gradient(#45423e, #2a2826 50%, #1b1a18); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #7d776c, inset 0 2px 0 1px rgba(255,255,255,.10); }
+.fbtn::after { content: ""; position: absolute; right: 9px; top: 50%; margin-top: -2px; border: 4px solid transparent; border-top: 5px solid #d8a93a; border-bottom: 0; }
+.fbtn:hover, .fbtn.is-hover { background: linear-gradient(#6a655c, #45413b 50%, #2d2a27); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #c9b98f, inset 0 2px 0 1px rgba(255,255,255,.18); }
+.fbtn:active, .fbtn.is-down { background: linear-gradient(#141312, #23211f); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #9b8a5c, inset 0 2px 3px 1px #000; }
+.fbtn:active > span, .fbtn.is-down > span { transform: translate(2px, 1px); display: inline-block; }
+.rbtn { padding: 0 14px; border-radius: 3px; background: linear-gradient(#a3221a, #7a130d 45%, #4e0805); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #b9846a, inset 0 0 0 2px #3a0402; }
+.rbtn:hover, .rbtn.is-hover { color: #fff; background: linear-gradient(#d23b2d, #9c1c14 45%, #6b0d08); }
+.rbtn:active, .rbtn.is-down { background: linear-gradient(#4e0805, #7a130d); }
+.is-off { color: #808080 !important; filter: grayscale(1); }
+
 /* ---------- the panel ---------- */
-.panel { position: relative; width: max-content; min-width: 236px; }
-.warm { background: linear-gradient(#2c231a, #15110d); border: 1px solid #000; box-shadow: inset 0 0 0 1px rgba(201,161,90,.5); }
-.caption { color: var(--label); font-size: calc(10px * var(--t)); }
-.hero { display: flex; align-items: baseline; gap: 8px; color: var(--gold); font-size: calc(25px * var(--t)); }
-.hero .rest { font-size: calc(16px * var(--t)); display: flex; gap: 8px; color: var(--cream); }
-.loading .hero { color: var(--cream); opacity: .65; }
-.chip { display: inline-flex; align-items: center; gap: 8px; min-height: max(24px, calc(10px * var(--t) + 12px)); padding: 0 8px; font: inherit; font-size: calc(10px * var(--t)); color: var(--soft); text-shadow: inherit; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); cursor: default; }
-.chip:hover, .chip.is-hover { background: rgba(224,176,80,.24); border-color: #e0b050; color: #fff; }
-.chip:active, .chip.is-down { background: #0c0a08; border-color: #8d6c30; color: #fff; }
-.chip:active > *, .chip.is-down > * { transform: translate(1px, 1px); }
-.chip.is-off { background: none; border-color: rgba(255,255,255,.08); color: #948b7e; }
-.pips { display: flex; gap: 4px; align-items: flex-end; height: 10px; }
-.pips i { width: 4px; height: 10px; background: var(--q); }
-.pips i.off { height: 2px; background: #8d857a; }
-.is-off .pips i { background: #5a544c; }
-.msg { font-size: calc(12px * var(--t)); color: var(--soft); white-space: normal; line-height: 1.25; }
-
-.tile { display: inline-block; padding: 12px; }
-
-.purse { padding: 12px; }
-.purse::before { content: ""; position: absolute; left: 2px; right: 2px; top: 2px; height: 64px; background: linear-gradient(rgba(224,176,80,.20), rgba(224,176,80,0)); }
-.purse::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, #f0c669, #7a5a24); }
-.purse > * { position: relative; }
-.flash { position: absolute; inset: 0 -11px -7px; z-index: -1; background: linear-gradient(rgba(255,211,107,0), #ffd36b); opacity: 0; }
-.purse .hero { margin-top: 4px; isolation: isolate; }
-.bar { display: flex; gap: 2px; height: 10px; margin-top: 8px; padding: 1px; background: #070605; box-shadow: 0 0 0 1px rgba(255,255,255,.10); }
-.bar i { position: relative; background: var(--q); transition: width .25s ease-out, filter .1s; min-width: 4px; }
-.bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.08), rgba(0,0,0,.42)); }
+.panel { width: max-content; min-width: 252px; padding: 32px 14px 14px 18px; }
+.panel::before { left: 4px; }
+.panel .titlebar { left: 4px; }
+.hero { position: relative; isolation: isolate; text-align: center; font-size: calc(24px * var(--t)); padding: 1px 0; }
+.hero .coin { margin-right: .28em; } .hero span span:last-child .coin { margin-right: 0; } .hero.cb b { margin-right: .3em; font-weight: inherit; } .hero.cb b:last-child { margin-right: 0; }
+.hero::before, .flash { content: ""; position: absolute; inset: -3px 0; z-index: -1; background: radial-gradient(50% 60% at 50% 50%, rgba(214,190,146,.30), rgba(214,190,146,.12) 60%, transparent); }
+.flash { background: radial-gradient(50% 60% at 50% 50%, #ffe28a, rgba(255,209,0,.5) 55%, transparent); opacity: 0; }
+.loading .hero > span { opacity: .65; }
+.track { height: 29px; margin: 4px -4px 0; padding: 7px 6px; border-radius: 6px; position: relative; }
+.track::before { content: ""; position: absolute; inset: 5px 2px; border-radius: 5px; background: #060505; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #7b756a, inset 0 0 0 2px #2d2a26; }
+.bar { position: relative; display: flex; gap: 2px; height: 15px; border-radius: 3px; overflow: hidden; }
+.bar i { position: relative; background: var(--q); transition: width .25s ease-out; min-width: 4px; }
+.bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,.18), rgba(0,0,0,.20) 35%, rgba(0,0,0,.52)); }
 .bar i.far { filter: brightness(.32); }
-.bar i.open { background: #332d26; box-shadow: inset 0 0 0 1px #7d7364; flex: 0 0 24px; }
-.bar i.open::after { display: none; }
-.note { margin-top: 4px; font-size: calc(10px * var(--t)); color: var(--soft); }
-.purse .rows { display: grid; grid-template-columns: 24px 1fr auto auto auto; margin-top: 16px; }
-.purse .row { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: max(28px, calc(12px * var(--t) + 8px)); margin: 0 -8px; padding: 2px 8px; }
-.purse .row .pic { position: relative; width: 24px; height: 24px; }
-.purse .row .name { padding: 0 8px; color: var(--soft); }
-.purse .row .m { text-align: right; padding-left: 8px; }
-.purse .row:hover, .purse .row.is-hover { background: linear-gradient(90deg, rgba(255,255,255,.17), rgba(255,255,255,.05)); }
-.purse .row:hover::before, .purse .row.is-hover::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--q); }
-.purse .row:hover .name, .purse .row.is-hover .name { color: #fff; }
-.purse .msg { margin-top: 16px; width: 210px; }
-.purse .foot { display: flex; justify-content: space-between; margin-top: 16px; gap: 16px; }
+.note { margin-top: 0; font-size: calc(10px * var(--t)); text-align: center; }
+.rows { display: grid; grid-template-columns: 24px auto 1fr auto auto; margin-top: 12px; }
+.row { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: max(28px, calc(14px * var(--t) + 8px)); margin: 0 -6px; padding: 0 6px; }
+.row .pic { position: relative; width: 24px; height: 24px; }
+.row .name { padding: 0 16px 0 8px; min-width: calc(62px * var(--t) + 24px); color: var(--gold); }
+.row .m { text-align: right; }
+.row .m + .m { padding-left: 8px; min-width: calc(29px * var(--t) + 8px); }
+.row:hover, .row.is-hover { background: linear-gradient(90deg, transparent, rgba(255,255,255,.20) 6px, rgba(255,255,255,.20) calc(100% - 6px), transparent); }
+.row:hover .name, .row.is-hover .name { color: #fff; }
+.msg { margin: 12px auto 0; width: calc(160px * (1 + (var(--t) - 1) / 2)); white-space: normal; line-height: 1.25; text-align: center; }
+.foot { display: flex; align-items: center; margin-top: 16px; gap: 8px; }
+.foot .rbtn { margin-left: auto; }
+.pips { display: flex; gap: 4px; align-items: flex-end; height: 10px; }
+.pips i { width: 4px; height: 10px; background: var(--q); box-shadow: 0 0 0 1px #000; }
+.pips i.off { height: 2px; background: #9b9b9b; }
+.tile { display: inline-flex; align-items: center; gap: 8px; padding: 14px; background: #0f0e0d; }
 
-/* ---------- the game's own menu ---------- */
-.menu { background: rgba(14,13,12,.94); border: 1px solid #4a443b; border-radius: 4px; padding: 8px 14px 12px 8px; color: #fff; width: max-content; }
-.menu div { display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 4px; cursor: default; }
-.menu div:hover, .menu div.is-hover { background: rgba(255,255,255,.13); }
-.menu .box { width: 12px; height: 12px; border: 1px solid #a08c60; position: relative; }
-.menu .on .box::after { content: ""; position: absolute; left: 3px; top: -2px; width: 4px; height: 9px; border: solid #ffd100; border-width: 0 2px 2px 0; transform: rotate(40deg); }
+/* ---------- the game's menu ---------- */
+.menu { background: rgba(16,15,14,.94); border-radius: 5px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6b665d; padding: 8px 14px 12px 10px; width: max-content; }
+.menu div { display: flex; align-items: center; gap: 7px; height: 20px; padding: 0 4px; cursor: default; font-weight: 600; }
+.menu div:hover { background: rgba(255,255,255,.13); }
+.menu .box { width: 12px; height: 12px; background: #0a0909; box-shadow: inset 0 0 0 1px #8d8778; position: relative; }
+.menu .on .box::after { content: ""; position: absolute; left: 4px; top: -2px; width: 4px; height: 9px; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(40deg); }
+
+/* ---------- numbers on the parts ---------- */
+.key { position: absolute; z-index: 5; width: 17px; height: 17px; border-radius: 50%; background: #fff; color: #222; font: 700 11px/17px system-ui, sans-serif; text-align: center; text-shadow: none; box-shadow: 0 0 0 1px #000, 0 1px 3px #000; }
+.parts { background: #fff; border-collapse: collapse; font-size: 12.5px; line-height: 1.35; width: 720px; border-radius: 4px; }
+.parts td, .parts th { padding: 5px 9px; text-align: left; vertical-align: top; border-top: 1px solid #ddd6cb; }
+.parts tr:first-child th { border-top: 0; }
+.parts td:first-child { font-weight: 700; }
+.own { color: #a04a00; font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 </style>
@@ -114,8 +139,8 @@ figcaption small { font-weight: 400; font-size: 12px; display: block; }
 
 <header>
   <h1>Baggregate: what the bags sell for</h1>
-  <p>Change <code>show-bag-value</code>, direction "Purse", picked by the owner. The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the bag slots are drawn at their real 37.</p>
-  <p class="warn"><b>This is an approximation.</b> Fonts, item art, coins, the bag window and exact colors look different in the game. All art here is drawn for this page.</p>
+  <p>Change <code>show-bag-value</code>, layout "Purse", built from the game's own window parts. The owner approved it on 2026-12-22. The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the bag slots are drawn at their real 37.</p>
+  <p class="warn"><b>This is an approximation.</b> The game's frame, buttons, coins, icons and fonts are not copied here. They are redrawn by hand, so shapes and sizes are close and the finish is not. In the game, bag and panel use the same frame art, so they match by themselves.</p>
 </header>
 <main id="page"></main>
 
@@ -150,15 +175,12 @@ console.assert(total(MAIN) === 219195 && total(SIX) === 416815 && total(HUGE) ==
 const coin = (unit, cb) => cb ? unit : `<span class="coin ${unit}"></span>`;
 const parts = copper => [["g", Math.floor(copper / 10000)], ["s", Math.floor(copper / 100) % 100], ["c", copper % 100]];
 const amount = ([unit, value], cb) => value.toLocaleString("en-US") + coin(unit, cb);
-const cells = (copper, cb) => parts(copper).map(part => `<span class="m">${part[1] ? amount(part, cb) : ""}</span>`).join("");
-const hero = (copper, cb) => {
-  const [first, ...rest] = parts(copper).filter(part => part[1]);
-  return `<div class="hero"><i class="flash"></i><span>${amount(first, cb)}</span>${rest.length ? `<span class="rest">${rest.map(part => `<span>${amount(part, cb)}</span>`).join("")}</span>` : ""}</div>`;
-};
-const art = name => `<span class="icon"><svg><use href="#${name}"/></svg></span>`;
-const tint = q => `style="--q:${Q[q][1]}"`;
+const cells = (copper, cb) => parts(copper).map(part => `<span class="m num">${part[1] ? amount(part, cb) : ""}</span>`).join("");
+const hero = (copper, cb) => `<div class="hero num ${cb ? "cb" : ""}"><i class="flash"></i><span>${parts(copper).filter(part => part[1]).map(part => `<${cb ? "b" : "span"}>${amount(part, cb)}</${cb ? "b" : "span"}>`).join("")}</span></div>`;
+const art = (name, plain) => `<span class="icon ${plain ? "plain" : ""}"><svg><use href="#${name}"/></svg></span>`;
+const tint = (q, inBag) => `style="--q:${inBag && q === 1 ? "#a8a8a8" : Q[q][1]}"`;
 const pips = hidden => `<span class="pips">${Q.map((_, q) => `<i class="${hidden.includes(q) ? "off" : ""}" ${tint(q)}></i>`).join("")}</span>`;
-const filter = (hidden = [], cls = "") => `<button class="chip filter ${cls}"><span>Filter</span>${hidden.length ? pips(hidden) : ""}</button>`;
+const filter = (hidden = [], cls = "") => `<button class="fbtn ${cls}"><span>Filter</span></button>${hidden.length ? pips(hidden) : ""}`;
 
 // Every visible share gets at least 3%, so a small one can still be seen.
 const shares = rows => {
@@ -167,56 +189,71 @@ const shares = rows => {
 };
 
 const purse = ({ rows = [], hidden = [], hover, loading, msg, cb, t = 1, tracker, chip }) => {
-  const share = shares(rows), width = loading && rows.length ? "calc((100% - 26px) * " : "calc(100% * ";
-  return `<div class="ui panel warm purse ${loading ? "loading" : ""}" style="--t:${t}">
-    <div class="caption">Sell Price</div>
+  const share = shares(rows), width = `calc((100% - ${loading ? 26 : 0}px) * `;
+  return `<div class="ui win panel ${loading ? "loading" : ""}" style="--t:${t}"><div class="titlebar">Sell Price</div>
     ${rows.length ? hero(total(rows), cb) : ""}
-    <div class="bar">${rows.map((item, index) => `<i data-q="${item.q}" class="${hover !== undefined && hover !== item.q ? "far" : ""}" style="--q:${Q[item.q][1]};width:${width}${share[index]})"></i>`).join("")}
-      ${loading ? `<i class="open" ${rows.length ? "" : 'style="flex:1"'}></i>` : ""}</div>
+    <div class="track"><div class="bar">${rows.map((item, index) => `<i data-q="${item.q}" class="${hover !== undefined && hover !== item.q ? "far" : ""}" style="--q:${Q[item.q][1]};width:${width}${share[index]})"></i>`).join("")}</div></div>
     ${loading ? `<div class="note">Retrieving item information</div>` : ""}
     ${msg ? `<div class="msg">${msg}</div>` : ""}
     ${rows.length ? `<div class="rows">${rows.map(item => `<div class="row ${hover === item.q ? "is-hover" : ""}" data-q="${item.q}" ${tint(item.q)}>
       <span class="pic">${art(item.art)}</span><span class="name">${Q[item.q][0]}</span>${cells(item.copper, cb)}</div>`).join("")}</div>` : ""}
-    <div class="foot">${filter(hidden, chip)}${tracker ? `<button class="chip">Tracker</button>` : ""}</div></div>`;
+    <div class="foot">${filter(hidden, chip)}${tracker ? `<button class="rbtn">Tracker</button>` : ""}</div></div>`;
 };
 
-const bag = (hover, items = BAG) => `<div class="ui bag"><div class="title">Backpack</div><div class="grid">${items.map(item => {
+const bag = (hover, items = BAG) => `<div class="ui win bag"><i class="face"></i><div class="titlebar">Backpack</div><i class="x"></i><div class="search">Search</div><div class="grid">${items.map(item => {
   const state = hover === undefined ? "" : item && item[1] === hover && item[3] ? "glow" : "dim";
-  return `<span class="slot ${state}" ${item ? `data-q="${item[3] ? item[1] : -1}" ${tint(item[1])}` : ""}>${item ? art(item[0]) + (item[2] > 1 ? `<span class="count">${item[2]}</span>` : "") : ""}</span>`;
-}).join("")}</div></div>`;
+  return `<span class="slot ${state}" ${item ? `data-q="${item[3] ? item[1] : -1}" ${tint(item[1], true)}` : ""}>${item ? art(item[0], item[1] === 0) + (item[2] > 1 ? `<span class="count num">${item[2]}</span>` : "") : ""}</span>`;
+}).join("")}</div><div class="purse-row num">${parts(120488).map(part => `<span>${amount(part)}</span>`).join("")}</div></div>`;
 const menu = hidden => `<div class="ui menu">${Q.map(([name], q) => `<div data-q="${q}" class="${hidden.includes(q) ? "" : "on"}"><span class="box"></span>${name}</div>`).join("")}</div>`;
-
 const fig = (title, body, text = "") => `<figure><figcaption>${title}${text ? `<small>${text}</small>` : ""}</figcaption>${body}</figure>`;
 const beside = (panel, hover) => `<div class="beside">${panel}${bag(hover)}</div>`;
 const section = (id, title, text, body) => `<section id="${id}"><h2>${title}</h2><p>${text}</p><div class="stage">${body}</div></section>`;
+const tile = body => `<span class="ui tile">${body}</span>`;
 const GLOW = "The glow in the bag arrives with the next change, highlight-bag-items.";
 
+// [x, y, part, what the game shows there, ours?]
+const KEYS = [
+  [-6, 40, "Frame and background", "The metal frame and flat dark background that the bag windows have, without the round picture. The game's Loot Rolls window is the same."],
+  [44, 2, "Title", "The game's gold window title. It says what the number is, so no second label is needed."],
+  [20, 36, "Number", "The number font of all money in the game, white, with the game's coins. The soft light behind it is the one behind Item Level in the character window."],
+  [244, 71, "Bar", "Frame and filling of the bar for skills and reputation on Forever. <span class=own>Ours:</span> several colors in one bar. The game has no such bar."],
+  [-6, 113, "Item picture", "The item's own icon with the border texture of the bag slots, in the quality color."],
+  [122, 113, "Row", "Gold name and white value, as in the character window. Pointed at: the light strip of the reputation, skills and currency lists."],
+  [244, 113, "Amounts", "The game's money font and coins. <span class=own>Ours:</span> one column per coin, so that they line up."],
+  [-6, 234, "Filter button", "The game's filter button, as at a class trainer and in the auction house, with the game's checkbox menu."],
+  [154, 234, "Marks", "<span class=own>Ours:</span> only there while a quality is switched off."],
+];
+
 document.getElementById("page").innerHTML = [
-  section("main", "The panel beside the bags", "The amount comes first. One bar below it shows which qualities make it up, and each row carries the picture of its most valuable stack. The button sits at the bottom, where it never moves.",
+  section("main", "The panel beside the bags", "Same frame, same title, same coins as the bag next to it. The amount comes first. The bar shows which qualities make it up, and each row carries the picture of its most valuable stack.",
     fig("Main state", beside(purse({ rows: MAIN }))) + fig("Pointing at Common", beside(purse({ rows: MAIN, hover: 1 }), 1), GLOW)),
+  `<section id="parts"><h2>What the game shows in each place</h2><p>Everything not marked as ours is the game's own part.</p><div class="stage" style="align-items:flex-start">
+    <div style="position:relative;margin-top:8px">${purse({ rows: MAIN, hidden: [4, 5] })}${KEYS.map(([x, y], index) => `<span class="key" style="left:${x}px;top:${y}px">${index + 1}</span>`).join("")}</div>
+    <table class="parts"><tr><th></th><th>Part</th><th>In the game</th></tr>${KEYS.map(([, , part, text], index) => `<tr><td>${index + 1}</td><td><b>${part}</b></td><td>${text}</td></tr>`).join("")}</table></div></section>`,
   section("states", "Every state", "Point at rows and buttons here as well: they answer.",
     fig("All six qualities", purse({ rows: SIX })) +
     fig("Only one quality", purse({ rows: [row(1, 351, "cloth")] })) +
     fig("Very large total", purse({ rows: HUGE })) +
-    fig("Poor and Common switched off", purse({ rows: sum(BAG, [0, 1]), hidden: [0, 1] }), "The button shows six marks. The two that are off lie flat.") +
-    fig("Some items still loading", purse({ rows: [row(0, 18420, "blade"), row(1, 40245, "cloth")], loading: true }), "The number is dimmed and the bar has an open end.") +
+    fig("Poor and Common switched off", purse({ rows: sum(BAG, [0, 1]), hidden: [0, 1] }), "Six marks beside the button. The two that are off lie flat.") +
+    fig("Some items still loading", purse({ rows: [row(0, 18420, "blade"), row(1, 40245, "cloth")], loading: true }), "The number is dimmed and the bar is not full.") +
     fig("All items still loading", purse({ loading: true })) +
     fig("Bags are empty", purse({ msg: "Your bags are empty." })) +
     fig("Nothing has a price", purse({ msg: "Nothing in your bags has a vendor price." })) +
     fig("Everything present is switched off", purse({ msg: "Every quality in your bags is switched off.", hidden: [0, 1, 2, 3] }))),
-  section("access", "Colorblind mode and 200% text", "Only the text grows. The panel becomes as wide as the longest amount needs.",
+  section("access", "Colorblind mode and 200% text", "Only the text grows. The title grows half as fast, because the title bar cannot grow. The panel becomes as wide as the longest amount needs.",
     fig("Colorblind mode", purse({ rows: MAIN, cb: true }), "Letters for coins. Every row has its name.") +
     fig("Text Size 200%", purse({ rows: MAIN, t: 2 })) +
     fig("Text Size 200%, very large total", purse({ rows: HUGE, t: 2 })) +
-    fig("Text Size 200%, loading", purse({ rows: [row(0, 18420, "blade"), row(1, 40245, "cloth")], loading: true, t: 2 }))),
-  section("buttons", "The button and the menu", "The menu is the game's own. It opens beside the panel, so the rows stay in view while boxes are ticked.",
-    fig("Rest", `<span class="ui warm tile">${filter()}</span>`) + fig("Rest, two switched off", `<span class="ui warm tile">${filter([0, 1])}</span>`) + fig("Pointed at", `<span class="ui warm tile">${filter([], "is-hover")}</span>`) +
-    fig("Pressed, or menu open", `<span class="ui warm tile">${filter([], "is-down")}</span>`) + fig("Disabled", `<span class="ui warm tile">${filter([], "is-off")}</span>`, "For later buttons.") +
+    fig("Text Size 200%, nothing has a price", purse({ msg: "Nothing in your bags has a vendor price.", t: 2 })) +
+    fig("Text Size 200%, loading, Poor off", purse({ rows: [row(1, 40245, "cloth"), row(2, 97530, "sword")], loading: true, hidden: [0], t: 2 }))),
+  section("buttons", "The buttons and the menu", "Buttons and menu are the game's own, with its own states and sounds. The menu opens beside the panel, so the rows stay in view while boxes are ticked.",
+    fig("Filter at rest", tile(filter())) + fig("Pointed at", tile(filter([], "is-hover"))) + fig("Pressed, or menu open", tile(filter([], "is-down"))) + fig("Disabled", tile(filter([], "is-off")), "Not used so far.") +
+    fig("Tracker at rest", tile(`<button class="rbtn">Tracker</button>`), "Comes with track-earnings.") + fig("Pointed at", tile(`<button class="rbtn is-hover">Tracker</button>`)) + fig("Pressed", tile(`<button class="rbtn is-down">Tracker</button>`)) + fig("Disabled", tile(`<button class="rbtn is-off">Tracker</button>`)) +
     fig("Menu open, Poor switched off", `<div class="beside" style="gap:4px">${menu([0])}${purse({ rows: sum(BAG, [0]), hidden: [0], chip: "is-down" })}</div>`)),
-  section("place", "Above the bags, and with the tracker button", "The bottom edge is the fixed one in every place. When a quality comes or goes, the panel grows or shrinks at the top.",
+  section("place", "Above the bags, and with the tracker button", "The bottom edge is the fixed one in every place, beside the bags also the right edge. When a quality comes or goes, the panel grows or shrinks at the top.",
     fig("No room on the left", `<div style="display:grid;justify-items:end;gap:8px">${purse({ rows: MAIN })}${bag()}</div>`) +
-    fig("With the change track-earnings", beside(purse({ rows: MAIN, tracker: true })), "The Tracker button takes the free corner. Nothing else moves.")),
-  `<section id="live"><h2>Try it</h2><p>Point at the rows, open Filter, tick boxes. The buttons below replay the only motion the panel has: the bar glides for 0.25 seconds and light rises behind the number for 0.3 seconds. The new amount is there at once.</p>
+    fig("With the change track-earnings", beside(purse({ rows: sum(BAG, [0]), hidden: [0], tracker: true })), "The Tracker button takes the free corner. Nothing else moves.")),
+  `<section id="live"><h2>Try it</h2><p>Point at the rows, open Filter, tick boxes. The buttons below replay the only motion the panel has: the bar glides for 0.25 seconds and the light behind the number flares for 0.3 seconds. The new amount is there at once.</p>
     <button class="replay" id="sell">Sell the Poor items</button><button class="replay" id="reset">Put them back</button>
     <div class="stage" style="min-height:330px"><div class="beside" id="live-box" style="margin-left:150px"></div></div></section>`,
 ].join("");
@@ -226,18 +263,18 @@ const live = { items: BAG, hidden: [], open: false };
 const box = document.getElementById("live-box");
 const draw = () => {
   const old = Object.fromEntries([...box.querySelectorAll(".bar i")].map(bar => [bar.dataset.q, bar.getBoundingClientRect().width]));
-  const rows = sum(live.items, live.hidden), before = box.dataset.total;
+  const rows = sum(live.items, live.hidden), last = box.dataset.total;
   const msg = rows.length ? "" : "Every quality in your bags is switched off.";
   box.innerHTML = `<div style="position:relative">${purse({ rows, hidden: live.hidden, msg, chip: live.open ? "is-down" : "" })}<div id="live-menu" style="position:absolute;right:calc(100% + 4px);bottom:0">${live.open ? menu(live.hidden) : ""}</div></div>${bag(undefined, live.items)}`;
   box.dataset.total = total(rows);
-  if (before === undefined) return;
+  if (last === undefined) return;
   for (const bar of box.querySelectorAll(".bar i")) {
     const target = bar.style.width;
     bar.style.width = `${old[bar.dataset.q] ?? 0}px`;
     bar.getBoundingClientRect();
     bar.style.width = target;
   }
-  if (before !== box.dataset.total) box.querySelector(".flash")?.animate([{ opacity: .25 }, { opacity: 0 }], { duration: 300, easing: "ease-out" });
+  if (last !== box.dataset.total) box.querySelector(".flash")?.animate([{ opacity: .3 }, { opacity: 0 }], { duration: 300, easing: "ease-out" });
 };
 draw();
 box.addEventListener("click", event => {
@@ -245,7 +282,7 @@ box.addEventListener("click", event => {
   if (entry) {
     const q = Number(entry.dataset.q);
     live.hidden = live.hidden.includes(q) ? live.hidden.filter(other => other !== q) : [...live.hidden, q];
-  } else if (event.target.closest(".filter")) live.open = !live.open;
+  } else if (event.target.closest(".fbtn")) live.open = !live.open;
   else return;
   draw();
 });

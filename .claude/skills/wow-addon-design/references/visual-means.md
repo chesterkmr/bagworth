@@ -48,7 +48,7 @@ Each is in `Dump/AtlasInfo.lua` and used by a Blizzard window that loads on Fore
 ## Text
 
 - Text Size runs from 86% to 200% (`Blizzard_SettingsDefinitions_Shared/Mainline/Text.lua:73`). A 12 point label becomes 24 high and twice as wide. This decides the layout more than anything else.
-- The largest font that follows it is 16. For a bigger number take `GameFontHighlightHuge` (20) and set `fontString:SetFontHeight(TextSizeManager:GetScaledValue(20))` on every redraw and on `TextSizeManager.OnTextScaleUpdated` (`Docs/SimpleFontStringAPIDocumentation.lua:519`, `Blizzard_AccessibilityTemplates/TextSizeManager.lua:125`).
+- The largest font that follows it is 16. For a bigger amount take `NumberFontNormalLarge` (16) and set `fontString:SetFontHeight(TextSizeManager:GetScaledValue(24))` on every redraw and on `TextSizeManager.OnTextScaleUpdated` (`Docs/SimpleFontStringAPIDocumentation.lua:519`, `Blizzard_AccessibilityTemplates/TextSizeManager.lua:125`).
 - Emphasis comes from size and color. There are no font weights to choose from, no letter spacing and no colored gradient in text. A text shadow is one hard copy with an offset.
 - A player can pick a dark quality color. On a bar or an edge beside white text that is harmless; text in that color may become unreadable.
 

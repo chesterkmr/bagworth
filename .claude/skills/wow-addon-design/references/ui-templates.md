@@ -23,7 +23,7 @@ In `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml` unless a path is giv
 | `PanelDragBarTemplate` | Drag handle | 1628 |
 | `PanelResizeButtonTemplate` | Resize corner | 1642 |
 
-`SetTitle()` comes from `TitledPanelMixin` (`Blizzard_SharedXML/PortraitFrame.lua:12`), which `DefaultPanelTemplate` includes.
+`SetTitle()` comes from `TitledPanelMixin` (`Blizzard_SharedXML/PortraitFrame.lua:12`), which both `DefaultPanel` templates include.
 
 ## Fonts
 

@@ -1,80 +1,80 @@
-# Build sheet: bag panel, direction "Purse"
+# Build sheet: bag panel, layout "Purse" in the game's own look
 
-Picked by the owner on 2026-12-22 from three directions. `mockup.html` shows it. Where the two differ, the numbers here win. Sizes in UI units, colors as r, g, b, alpha from 0 to 1.
-"VM" is `visual-means.md` in the design skill. Other paths are below `Interface/AddOns/` in the UI source it names, build 1.60.1 (71542). Nothing here was run in game.
+Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two differ, the numbers here win. Sizes in UI units. "Scaled 14" is `TextSizeManager:GetScaledValue(14)`. Paths are below `Interface/AddOns/` in the UI source named in `visual-means.md` ("VM"), build 1.60.1 (71542). SUP = `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml`, FS = `Blizzard_Fonts_Shared/Shared/FontStyles.xml`, CC = `Blizzard_UIPanels_Game/Camelot/`, MT = `Blizzard_Menu/MenuTemplates.lua`. Nothing here was run in game.
 
-## What differs from the first plan (accepted by the owner)
-| Plan | Here | Why |
+## Parts
+**Content** is the area 18 from the left edge of the frame, 14 from the right and bottom, 20 from the top. The background starts 6 inside the frame on the left and 2 on the right (SUP:551), so this leaves 12 on both sides.
+
+| Part | Made of | Layer, place, size |
 |---|---|---|
-| Total is the last row, labelled "Total" | Large number at the top, labelled "Sell Price". The word "Total" is not used | It is what the player opens the bags for |
-| Filter button top right | Bottom left | The bottom edge is fixed, so the button stays under the mouse when a row disappears |
-| Menu opens at the mouse | Opens left of the panel | The rows stay in view while boxes are ticked |
-| No hint that rows are switched off (assumption 4) | The button then shows six marks, flat for off | A choice made weeks ago is easily forgotten. No amount is shown |
-| Text rows | Bar with each quality's share, and the icon of the most valuable stack per row | Answers "what makes up the money" without reading |
-| One money text per row | One column each for gold, silver and copper | Coins line up, and a zero leaves a gap |
-| Tracker button below the total | Bottom right, in line with Filter | Nothing moves when `track-earnings` adds it |
+| Frame | `BaggregatePanel`, child of `UIParent`, template `DefaultPanelFlatTemplate` (SUP:549): metal corners and flat background of the bags (SUP:670), without portrait and close button. Not in `UIPanelWindows`, no bag template | Strata `MEDIUM`, toplevel, takes mouse clicks, all like the bags (`Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:313`). Clamped to the screen, hidden at first. The template sets the levels: background 0, border 500, title 510. Ours lie between |
+| Title | The template's `TitleContainer.TitleText`, set with `SetTitle` | Clear its points, then `LEFT` and `RIGHT` of its container. From the template it hangs 5 below the top, which is too low for larger text |
+| Light behind the number, and its flare | Twice the atlas `UI-Character-Info-ItemLevel-Bounce`, behind Item Level in CC`CharacterFrame.xml:507` | Light: `BACKGROUND`, no tint, content width, 3 more than the number's row above and below. Flare: `BORDER`, same place, blend mode `ADD`, tint 1, .82, 0, alpha 0 except in motion |
+| Number | One text | `ARTWORK`, centred on the content, one line |
+| Bar box | Atlas `common-stat-bar-BG`, `Blizzard_SharedXML/Camelot/ProgressBars/ColoredProgressBar.xml:16` | `BACKGROUND` of an own frame, content width + 8 (4 beyond on each side), 29 high |
+| Bar | One `StatusBar` per quality, texture `common-stat-bar-white` | Children of the box: 6 from its left and right, 15 high, centred. Poor has the highest frame level, each next quality one less |
+| Bar mask, bar edges | Mask: `CreateMaskTexture`, atlas `common-stat-bar-Mask`, both wrap modes `CLAMPTOBLACKADDITIVE` (same file `:25`). Edge: black, 2 wide | One mask covers the box and is added to the texture of every bar. Edge: `OVERLAY` of each bar, at the inner right end of its filling (`GetStatusBarTexture()`) |
+| Loading note, sentence | One text each | `ARTWORK`, centred on the content. The sentence wraps at `GetScaledValueWeighted(160, { useScaleWeight = true })`, 240 at 200% |
+| Row | Frame with `EnableMouseMotion`, no clicks | Content width + 12 (6 beyond on each side) |
+| Light strip | Atlases `charactercreate-customize-dropdown-linemouseover-side` (6 wide, right one mirrored with texture coordinates 1, 0, 0, 1) and `-middle`, CC`SkillsFrame.xml:70-95` | `BACKGROUND` of the row, all of it. White, alpha .20, only while pointed at |
+| Item picture | Item icon, over it `Interface\Common\WhiteIconFrame`, `Blizzard_ItemButton/Shared/ItemButtonTemplate.xml:43` | 24 by 24 at the left end of the content, centred in the row. Icon `ARTWORK`, border `OVERLAY`, same size |
+| Name, coins | Four texts in the row | `ARTWORK`, one line. Name 8 right of the icon. Copper ends at the right end of the content, silver 8 left of the copper column, gold 8 left of the silver column |
+| Filter | `WowStyle1FilterDropdownTemplate`, `Blizzard_Menu/Mainline/MenuTemplates.xml:66` | Left end of the content, H - 4 high, centred in the button row. Its art reaches 4 beyond it, so `SetHitRectInsets(-4, -4, -4, -4)` makes all of it clickable (26 high) |
+| Marks | Six flat textures, each on a black one 1 larger on every side | `ARTWORK` over `BORDER`. First one 10 right of Filter, 4 wide, 4 apart. Lower ends on one line, 5 below the middle of the button row |
+| Tracker (`track-earnings` only) | `UIPanelButtonTemplate`, SUP:315 | Right end of the content, H high, text + 28 wide, `SetHitRectInsets(0, 0, -1, -1)` |
 
-## Frame and layout
-Own plain frame, own flat textures (VM "Drawing"). No Blizzard frame art. All gaps come from 4, 8, 12, 16: at most 8 inside a group, 16 between groups.
-
-| Part | Position and size | Look |
+## Layout
+| From top to bottom | Height | Gap above |
 |---|---|---|
-| Panel | At least 236 wide. Grows to the widest of number, rows, buttons. 251 high with four rows. Content starts 13 from every edge: 1 border and 12 | Vertical gradient .173, .137, .102 (top) to .082, .067, .051, alpha 1 |
-| Border | 1 black outside, 1 inside it. Along the top edge 2 high | Inside .788, .631, .353, .5. Top: horizontal gradient .941, .776, .412 to .478, .353, .141 |
-| Light behind the number | From the top edge, 64 high, 2 in from the sides | Vertical gradient .878, .690, .314, alpha .20 to 0 |
-| Label, number | Label at the top of the content, number 4 below it | Large part, then the smaller coins, all 8 apart, on one baseline |
-| Bar | 8 below the number, 10 high: groove with 8 high fill inside | Groove .027, .024, .020 with a 1 wide outline, white at .10 |
-| Rows | 16 below the bar, or below the loading note, which sits 4 below the bar. Row height: the larger of 28 and text height + 8. No gap between rows | |
-| Buttons | 16 below the rows. Height: the larger of 24 and text height + 12. 8 padding left and right | Filter left, right side free for Tracker |
+| Title bar | 20, fixed | |
+| Number | scaled 24 + 2 | 12 |
+| Bar box | 29, its art has about 5 empty above and below | 4, without number 16 |
+| Loading note | scaled 10 | 0 |
+| Rows, no gap between them. Or the sentence | each row the larger of 28 and scaled 14 + 8. Sentence: its text | 12 |
+| Buttons | H = larger of 22 and scaled 12 + 8 | 16 |
 
-Place: left of the bags with a gap of 11 as planned. Above them with a gap of 8 (`CONTAINER_SPACING`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:25, 1404`). With `/baggregate` alone: bottom edge 400 below the top of the screen, centred. **Always anchored at the bottom edge**, so it grows upward.
+**Width** = 32 + the widest of 220, number, row and buttons. Row = 24 + 8 + name + 16 + gold + 8 + silver + 8 + copper. Buttons = Filter + 10 + 44 for the marks, whether shown or not, with Tracker + 16 + Tracker. With four rows the panel is **252 wide and 267 high**.
+
+The name column fits the longest of the six names, shown or not. Silver and copper always fit two digits with their coin. While the panel is open, the gold column, the number and the panel only grow. Opening it, a new text size and colorblind mode measure anew.
+
+**Place.** Left of the bags with 11 between the frames, above them with 8, Blizzard's gaps between two bags (`Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1400, 1404`). Panel and bags have the same border art with the same offset. `/baggregate` alone: bottom edge **440** below the top of the screen, centred. The tallest panel is 425 high: six rows, 200% text, loading. Always anchored at the bottom edge.
 
 ## Text
 | Text | Font object | Color | Wording |
 |---|---|---|---|
-| Label | `UserScaledFontGameNormalSmall` (10) | .816, .682, .447 | `SELL_PRICE` |
-| Number, largest coin | `GameFontNormalHuge3` (25, `Blizzard_Fonts_Shared/Shared/FontStyles.xml:302`), height set to the scaled 25 as in VM "Text" | 1, .827, .420 | `GetMoneyString` of the largest coin that is not zero |
-| Number, other coins | `UserScaledFontGameHighlightLarge` (16) | 1, .957, .863 | `GetMoneyString` of each, zero left out |
-| Quality name | `UserScaledFontGameHighlight` (12) | .851, .796, .706, pointed at: white. Never the quality color: Rare is too dark to read | `ITEM_QUALITY0_DESC` to `5_DESC` |
-| Row amounts | `UserScaledFontGameHighlightRight` (12) | 1, .957, .863 | `GetMoneyString(part, true)` for gold, silver, copper. Zero stays empty |
-| Loading note | `UserScaledFontGameHighlightSmall` (10) | .851, .796, .706 | `RETRIEVING_ITEM_INFO` |
-| Sentences | `UserScaledFontGameHighlight` (12), wraps | .851, .796, .706 | "Your bags are empty." / "Nothing in your bags has a vendor price." / "Every quality in your bags is switched off." |
-| Button | `UserScaledFontGameHighlightSmall` (10) | see Buttons | `FILTER`. Later "Tracker" (ours) |
+| Title | `GameFontNormal` from the template. It does not follow Text Size: `SetFontHeight(TextSizeManager:GetScaledValueWeighted(12, { useScaleWeight = true }))`, 18 at 200%, because the title bar cannot grow | gold, from the font | `SELL_PRICE` |
+| Number | `NumberFontNormalLarge`, FS:393, then `SetFontHeight` with the scaled 24 (VM "Text") | white, from the font | `GetMoneyString(total, true)` |
+| Quality name | `UserScaledFontGameNormal` (12), left | gold, pointed at `HIGHLIGHT_FONT_COLOR`. Never the quality color: Rare and Epic are too dark to read | `_G["ITEM_QUALITY" .. quality .. "_DESC"]` |
+| Row amounts | `UserScaledFontNumberNormalRight` (14), FS:461, right | white, from the font | `GetMoneyString(part, true)` per coin, `part` in copper: 21 gold is 210000. Zero is an empty text, `GetMoneyString(0)` would show "0" |
+| Loading note | `UserScaledFontGameHighlightSmall` (10) | white | `RETRIEVING_ITEM_INFO` |
+| Sentences | `UserScaledFontGameHighlight` (12) | white | "Your bags are empty." / "Nothing in your bags has a vendor price." / "Every quality in your bags is switched off." |
+| Filter | `UserScaledFontGameNormal`, disabled `UserScaledFontGameDisable`. After creating it: set both as `baseFontObject` and `disableFontObject`, put the first on `Text`, `resizeToTextPadding` = 48, `Text` height 0 and only `CENTER` (Blizzard: `Blizzard_SocialUIShared/SocialUISharedTemplates.lua:127`), then `SetText(FILTER)`. That last call sets the width (MT:740), so repeat it after a new text size | gold | `FILTER` |
+| Menu | Does not follow Text Size by itself. `AddInitializer` per checkbox: `button.fontString` gets `UserScaledFontGameHighlight`, the larger of 20 and scaled 12 + 8 as height, then `SetTextToFit`. Return nothing, then the menu measures the entry (`Blizzard_Menu/Menu.lua:1031-1050`) | white | the quality names |
+| Tracker | `UserScaledFontGameNormal`, `-Highlight`, `-Disable` as normal, highlight and disabled font | gold, pointed at white | "Tracker" (ours) |
 
-Each amount column is as wide as its widest text, 8 apart. At least 16 between the longest name and the gold column. Lowest text contrast in the mockup: 5.0 to 1. Passing whole coins to `GetMoneyString` returns only that coin (`Blizzard_SharedXML/FormattingUtil.lua:72`), so letters in colorblind mode work by themselves.
-
-## Bar, rows, states
-- **Bar:** one `StatusBar` per row, all the same size and place, range 0 to 1. Each shows its own share plus all shares above it, and the first row's bar lies on top. A 2 wide line in groove color ends every bar except the last. Every share is at least 3%, then all are scaled to 1. Texture `Interface\TargetingFrame\UI-StatusBar` (`Blizzard_UnitFrame/Mainline/UnitFrame.lua:425`), tinted with `ColorManager.GetColorDataForItemQuality`, white if that returns nothing.
-- **Icon:** 24 square, 8 before the name. Behind it a 24 square in the quality color, the item icon on it at 22, both cut with `Interface\Common\common-iconmask` (VM "Item icon"). It shows the stack worth most in that row; on a tie the first one in the bags.
-- **Row pointed at:** at once, from 8 left to 8 right of the content: horizontal gradient white .17 to .05, a 3 wide strip in the quality color at the left, name white. The other parts of the bar drop to 32% brightness. Change the color, not the alpha: the bar below would shine through. Rows are not clickable.
-
+## States
 | State | Changes |
 |---|---|
-| Some loading | Number in 1, .957, .863 at alpha .65, coins included. The bar ends 26 earlier; there an empty box 24 wide, .200, .176, .149, outline .490, .451, .392. Note below |
-| All loading | No number, no rows. The empty box fills the bar. Note below |
-| Empty, no price, all switched off | No number, no rows. Groove stays empty. Sentence 16 below it |
-| Very large, 200% text | The panel gets wider, nothing is cut. 413 wide in the mockup with both |
+| Normal | Range of every bar 0 to 1, value = its own share plus all shares before it. A quality without a row has the value of the bar before it. Bar edges hidden on the last visible bar and on bars without a row. Tint of bar, icon border and mark: `ColorManager.GetColorDataForItemQuality`, white if it returns nothing. Same color as in the row's bar, even though the bags draw Common darker and Poor without a border |
+| Row pointed at, at once | Light strip, name white, all other bars at 32% of their color (color, not alpha) |
+| Some loading | Number with its coins at alpha .65. All bars end 26 earlier (32 from the right edge of the box) and show the empty bar. Note |
+| All loading | No number, light or rows. All bars 0, note |
+| Empty, no price, all switched off | No number, light or rows. All bars 0, sentence |
+| A quality is switched off | All six marks appear. On: 10 high in the quality color. Off: 2 high in `DISABLED_FONT_COLOR`. None is off: no marks |
+| Colorblind mode | `GetMoneyString` writes letters by itself. Draw and measure anew with `CVarCallbackRegistry:RegisterCallback("colorblindMode", ...)`: it fires after the value `GetMoneyString` reads is updated (`Blizzard_SharedXMLBase/CvarUtil.lua:132-143`) |
+| Filter, Tracker | Pointed at, pressed, disabled, menu open: from the templates |
 
-## Buttons
-| State | Fill | Border 1 | Text |
-|---|---|---|---|
-| Rest | white .07 | white .14 | .851, .796, .706 |
-| Pointed at | .878, .690, .314, .24 | .878, .690, .314 | white |
-| Pressed, or menu open | .047, .039, .031 | .553, .424, .188 | white, moved 1 right and 1 down |
-| Disabled (later buttons) | none | white .08 | .580, .545, .494 |
-
-- **Marks:** only when a quality is switched off. Six, 4 wide, 4 apart, 8 after the word. On: 10 high in the quality color. Off: 2 high at the bottom, .553, .522, .478.
-- **Menu:** the game's checkbox menu, six quality names. The button is a `DropdownButton` without a template (`Blizzard_Menu/DropdownButton.xml:3`) with `SetupMenu` and `SetMenuAnchor` (`DropdownButton.lua:237, 170`), so the menu's bottom right corner meets the panel's bottom left, 4 apart. A second click closes it. Blizzard's damage meter builds on the same bare button (`Blizzard_DamageMeter/DamageMeterSettingsDropdownButton.xml:3`).
+- **No red X on Filter.** The template has a hidden reset button (`Blizzard_Menu/Mainline/MenuTemplates.xml:83`). Only `ValidateResetState` shows it, and only if an is-default callback was set (MT:953-957). So never call `SetIsDefaultCallback` and never show `ResetButton`. The marks are the only sign.
+- **Menu:** `SetMenuAnchor(AnchorUtil.CreateAnchor("BOTTOMRIGHT", panel, "BOTTOMLEFT", -10, 4))` (`Blizzard_Menu/DropdownButton.lua:170`). Its art reaches 10 beyond it (`Blizzard_Menu/Mainline/MenuTemplates.lua:57`). `CreateCheckbox` keeps it open while boxes are ticked (MT:369-380). A second click on Filter closes it (`DropdownButton.lua:100-106`), and so does hiding the panel (`Blizzard_Menu/Menu.lua:2542-2554`): no code of ours.
 
 ## Motion and sound
-- **Amounts change while the panel is open:** the bars glide with `ExponentialEaseOut`. The client sets the speed; the mockup shows 0.25 s.
-- **The total changes while the panel is open:** the new number is there at once. Behind it a light in 1, .827, .420 fades from alpha .25 to 0 in 0.3 s, `OUT`. It reaches from the top of the number, where it is clear, down to the bar, where it is strongest, 2 in from the sides. Not while items load.
-- **Opening, closing, pointing:** no motion. **Sound:** only what the menu plays itself (`Blizzard_Menu/MenuVariants.lua:64, 68`).
+- **Amounts change while the panel is open:** `SetValue(value, Enum.StatusBarInterpolation.ExponentialEaseOut)`. The client sets the speed; the mockup shows 0.25 s. Not on opening: then the values are set at once.
+- **The total changes:** the new number is there at once. The flare fades from alpha .3 to 0 in 0.3 s, `OUT`. Not on opening, not while items load. Opening, closing and pointing have no motion. **Sound:** only what the menu plays itself.
 
 ## To look at in the game
 | What | How to see it | If it fails |
 |---|---|---|
-| Bar: gloss and tint, clean edges between the parts, speed of the glide | Sell an item with the panel open | Atlas `UI-HUD-CoolDownManager-Bar` (VM "Atlases"). Glide too slow: `Immediate` |
-| Number: both sizes on one baseline, coins sit right | Text Size 100% and 200% | One named offset for the smaller coins, times the text scale |
-| `common-iconmask` on a 24 icon, `UserScaledFont*` in our own window | Open the bags, change Text Size | Square icon, edges cut off like `Blizzard_DamageMeter/DamageMeterEntry.xml:14`. Fonts: the fixed twins, scaled like the number |
-| Menu opens left of the panel | Beside the bags, above them, at the left screen edge | `MenuUtil.CreateCheckboxContextMenu` at the mouse, as first planned |
+| Frame, title and edges line up with the bag | `/loot` opens a game window with the same template. Then our panel beside combined and separate bags | Change 18 and 14, or the title's offset |
+| Bar: art stretched to 228, edges between parts, tint not louder than the number, glide | Skills in the character window. Then sell an item | Colors times .8. Glide too slow: `Immediate` |
+| Light behind the number, at rest and flaring | Item Level in the character window | Leave it out at rest |
+| Filter: arrow clear of the word at 48, art at 28 high, left edge under the bar's; menu place | Filter at a class trainer. Then 100% and 200% | 60 instead of 48, panel at least 264 wide |
