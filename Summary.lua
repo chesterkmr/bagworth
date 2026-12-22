@@ -3,8 +3,28 @@
 
 local _, ns = ...
 
--- The least a row gets of the bar, so that a tiny share can still be seen.
+-- The least a value above 0 gets of the bar, so that a tiny share can still be seen.
 local MIN_SHARE = 0.03
+
+-- Returns the part of the bar for each value, in the same order. They add up to 1, or are all 0 if every value is 0.
+function ns.getShares(values)
+  local total = 0
+  for _, value in ipairs(values) do
+    total = total + value
+  end
+
+  local shares, shareSum = {}, 0
+  for index, value in ipairs(values) do
+    shares[index] = value > 0 and math.max(value / total, MIN_SHARE) or 0
+    shareSum = shareSum + shares[index]
+  end
+  if shareSum > 0 then
+    for index, share in ipairs(shares) do
+      shares[index] = share / shareSum
+    end
+  end
+  return shares
+end
 
 -- items: list of { quality, count, price, icon }. price is copper for one item, nil while it is
 -- still loading, 0 when there is none. quality can be nil unless price is above 0.
@@ -47,13 +67,12 @@ function ns.summarize(items, hiddenQualities)
 
   table.sort(rows, function(left, right) return left.quality < right.quality end)
 
-  local shareSum = 0
-  for _, row in ipairs(rows) do
-    row.share = math.max(row.value / total, MIN_SHARE)
-    shareSum = shareSum + row.share
+  local values = {}
+  for index, row in ipairs(rows) do
+    values[index] = row.value
   end
-  for _, row in ipairs(rows) do
-    row.share = row.share / shareSum
+  for index, share in ipairs(ns.getShares(values)) do
+    rows[index].share = share
   end
 
   local message

@@ -12,6 +12,12 @@ local missing, arrived = {}, {}
 
 local queueScan
 
+-- Returns the price of one item in copper, nil while it is still loading, 0 when there is none, and its quality.
+function ns.getVendorPrice(link)
+  local _, _, quality, _, _, _, _, _, _, _, price = C_Item.GetItemInfo(link)
+  return price, quality
+end
+
 local function scan()
   scanQueued = false
   missing, arrived = {}, {}
@@ -21,9 +27,9 @@ local function scan()
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
       local slotInfo = C_Container.GetContainerItemInfo(bag, slot)
       if slotInfo then
-        local _, quality, price = nil, slotInfo.quality, 0
+        local price, quality = 0, slotInfo.quality
         if not slotInfo.hasNoValue then
-          _, _, quality, _, _, _, _, _, _, _, price = C_Item.GetItemInfo(slotInfo.hyperlink)
+          price, quality = ns.getVendorPrice(slotInfo.hyperlink)
           if not price then
             missing[slotInfo.itemID] = true
           end

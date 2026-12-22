@@ -151,4 +151,15 @@ for _, row in ipairs(ns.summarize({
 end
 expectNear("all shares add up to 1", shareSum, 1)
 
+local withZero = ns.getShares({ 0, 100, 300 })
+expectEqual("a list with one 0, number of shares", #withZero, 3)
+expectEqual("a list with one 0, the 0", withZero[1], 0)
+expectNear("a list with one 0, second value", withZero[2], 0.25)
+expectNear("a list with one 0, third value", withZero[3], 0.75)
+
+local onlyZeros = ns.getShares({ 0, 0 })
+expectEqual("a list of only 0, number of shares", #onlyZeros, 2)
+expectEqual("a list of only 0, first value", onlyZeros[1], 0)
+expectEqual("a list of only 0, second value", onlyZeros[2], 0)
+
 print("summary_test: ok")

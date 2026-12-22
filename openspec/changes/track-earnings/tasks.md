@@ -23,9 +23,9 @@ From group 3 until group 7 the window counts no loot, so no version is released 
 
 ## 1. Session and prices
 
-- [ ] 1.1 Move the price lookup in `Bags.lua` into `ns.getVendorPrice` (decision 8) and use it in the bag scan, extend `tests/bags_test.lua` by a direct call for an item with a price, without one, and still loading, and verify all checks pass and `Bags.lua` is the only file that calls `C_Item.GetItemInfo`
-- [ ] 1.2 Move the rule for the parts of the bar in `Summary.lua` into `ns.getShares` (decision 8), extend `tests/summary_test.lua` by a list with one 0 and a list of only 0, and verify all checks pass with the older cases unchanged
-- [ ] 1.3 Write the session, gold per hour and the waiting list in `Earnings.lua` (decisions 6, 7, 8 and 9), without the message reader, with `tests/earnings_test.lua`. Add the file to the TOC above `UI.lua` and to the install list in README.md. Verify all checks pass and the test covers:
+- [x] 1.1 Move the price lookup in `Bags.lua` into `ns.getVendorPrice` (decision 8) and use it in the bag scan, extend `tests/bags_test.lua` by a direct call for an item with a price, without one, and still loading, and verify all checks pass and `Bags.lua` is the only file that calls `C_Item.GetItemInfo`
+- [x] 1.2 Move the rule for the parts of the bar in `Summary.lua` into `ns.getShares` (decision 8), extend `tests/summary_test.lua` by a list with one 0 and a list of only 0, and verify all checks pass with the older cases unchanged
+- [x] 1.3 Write the session, gold per hour and the waiting list in `Earnings.lua` (decisions 6, 7, 8 and 9), without the message reader, with `tests/earnings_test.lua`. Add the file to the TOC above `UI.lua` and to the install list in README.md. Verify all checks pass and the test covers:
   - time: a pause and 8 hours offline are not counted, login pauses, reload while running goes on, reload while paused stays paused, and closing twice in a row counts the time once
   - gold per hour: 30 minutes with 1 gold 50 silver give 3 gold; 00:42:17 with 3 gold 40 silver 15 copper give 4 gold 82 silver; 30 minutes with 40 silver 5 copper give 80 silver 10 copper; nothing at 59 seconds and a number at 60
   - waiting list: a price that is there at once, one that comes later, price 0, several of one item with one price call, one item that arrives while another keeps waiting, and no item counted twice

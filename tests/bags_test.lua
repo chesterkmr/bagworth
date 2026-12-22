@@ -49,6 +49,8 @@ local function newGame(bags, items, respond)
 
   function game.stop() ns.stopBagWatch() end
 
+  function game.getVendorPrice(link) return ns.getVendorPrice(link) end
+
   local function createFrame(frameType)
     assert(frameType == "Frame", "unexpected frame type")
     local registered, handler = {}, nil
@@ -284,6 +286,27 @@ do
   game.fire("BAG_UPDATE", 0)
   game.play()
   expectEqual("an event from before a scan does not count for it", #game.lists, 2)
+end
+
+-- The price lookup on its own, without watching the bags
+
+do
+  local items = {
+    sword = sword(true),
+    letter = { id = 400, quality = 0, price = 0, icon = 504, loaded = true },
+    cloth = cloth(false),
+  }
+  local game = newGame({}, items)
+  local function expectPrice(name, link, expectedPrice, expectedQuality)
+    local price, quality = game.getVendorPrice(link)
+    expectEqual(name .. ", price", price, expectedPrice)
+    expectEqual(name .. ", quality", quality, expectedQuality)
+  end
+  expectPrice("an item with a price", "sword", 200, 2)
+  expectPrice("an item without a price", "letter", 0, 0)
+  expectPrice("an item that is still loading", "cloth", nil, nil)
+  items.cloth.loaded = true
+  expectPrice("the same item once it is loaded", "cloth", 13, 1)
 end
 
 -- Bag changes, stopping and starting
