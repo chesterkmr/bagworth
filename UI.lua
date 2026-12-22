@@ -20,18 +20,30 @@ local HALF_SCALED = { useScaleWeight = true } -- for what grows half as fast as 
 
 local LIGHT_OVERHANG = 3
 local LOADING_ALPHA = 0.65
+local FLARE_ALPHA, FLARE_SECONDS = 0.3, 0.3
 
 local BAR_BOX_HEIGHT, BAR_BOX_OVERHANG = 29, 4
 local BAR_HEIGHT, BAR_INSET = 15, 6
 local BAR_OPEN_END = 26 -- stays empty while something is loading
 local BAR_EDGE_WIDTH = 2
+local BAR_DARKENED = 0.32 -- of its color, while another row is pointed at
 
 local ROW_OVERHANG = 6
 local ICON_SIZE, GAP_BEFORE_NAME, GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = 24, 8, 16, 8
 local WIDEST_TWO_DIGITS = 88
+local STRIP_END_WIDTH, STRIP_ALPHA = 6, 0.2
+
+local FILTER_TEXT_PADDING = 48
+local FILTER_ART_OVERHANG = 4
+local FILTER_LOWER = 4 -- than the row of buttons
+local GAP_BEFORE_MARKS, MARK_WIDTH, GAP_BETWEEN_MARKS = 10, 4, 4
+local MARK_HEIGHT, MARK_HEIGHT_OFF, MARK_EDGE = 10, 2, 1
+local MENU_ART_OVERHANG, MENU_RAISE = 10, 4
+local MIN_ENTRY_HEIGHT = 20
 
 local BLACK = { r = 0, g = 0, b = 0 }
 local WHITE = { r = 1, g = 1, b = 1 }
+local FLARE_COLOR = { r = 1, g = 0.82, b = 0 }
 
 local QUALITIES = {
   Enum.ItemQuality.Poor, Enum.ItemQuality.Common, Enum.ItemQuality.Uncommon,
@@ -44,19 +56,14 @@ local SENTENCES = {
   allHidden = "Every quality in your bags is switched off.",
 }
 
--- The saved choice does not exist before ADDON_LOADED.
-local eventFrame = CreateFrame("Frame")
-eventFrame:RegisterEvent("ADDON_LOADED")
-eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
-  if loadedAddonName ~= addonName then return end
-  if BaggregateDB == nil then
-    BaggregateDB = {}
-  end
-  -- [quality] = true for each quality that is switched off. Empty means all are on.
-  if BaggregateDB.hiddenQualities == nil then
-    BaggregateDB.hiddenQualities = {}
-  end
-end)
+local function nameOf(quality)
+  return _G["ITEM_QUALITY" .. quality .. "_DESC"]
+end
+
+-- Asked for on every redraw, because the player can change these colors.
+local function colorOf(quality)
+  return ColorManager.GetColorDataForItemQuality(quality) or WHITE
+end
 
 -- The frame
 
@@ -83,6 +90,20 @@ content:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PADDING_RIGHT, PADDING_BO
 local light = content:CreateTexture(nil, "BACKGROUND")
 light:SetAtlas("UI-Character-Info-ItemLevel-Bounce")
 
+-- A second light on top of the first, seen only while it fades after the total has changed.
+local flare = content:CreateTexture(nil, "BORDER")
+flare:SetAtlas("UI-Character-Info-ItemLevel-Bounce")
+flare:SetAllPoints(light)
+flare:SetBlendMode("ADD")
+flare:SetVertexColor(FLARE_COLOR.r, FLARE_COLOR.g, FLARE_COLOR.b)
+flare:SetAlpha(0)
+local flareMotion = flare:CreateAnimationGroup()
+local flareFade = flareMotion:CreateAnimation("Alpha")
+flareFade:SetFromAlpha(FLARE_ALPHA)
+flareFade:SetToAlpha(0)
+flareFade:SetDuration(FLARE_SECONDS)
+flareFade:SetSmoothing("OUT")
+
 -- The texts have no width of their own, except the sentence, so the client never cuts them off.
 local number = content:CreateFontString(nil, "ARTWORK", "NumberFontNormalLarge")
 number:SetPoint("CENTER", light, "CENTER", 0, 0)
@@ -98,9 +119,75 @@ local barMask = barBox:CreateMaskTexture()
 barMask:SetAtlas("common-stat-bar-Mask", false, nil, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 barMask:SetAllPoints(barBox)
 
+-- Never give Filter an is-default callback: it would show the template's red reset button.
+-- The template has read its font settings by now, so its text is set again in measureAnew.
+local filter = CreateFrame("DropdownButton", nil, content, "WowStyle1FilterDropdownTemplate")
+filter:SetHitRectInsets(-FILTER_ART_OVERHANG, -FILTER_ART_OVERHANG, -FILTER_ART_OVERHANG, -FILTER_ART_OVERHANG)
+filter.baseFontObject = "UserScaledFontGameNormal"
+filter.disableFontObject = "UserScaledFontGameDisable"
+filter.resizeToTextPadding = FILTER_TEXT_PADDING
+filter.Text:SetFontObject(filter.baseFontObject)
+filter.Text:SetHeight(0)
+filter.Text:ClearAllPoints()
+filter.Text:SetPoint("CENTER", filter, "CENTER", 0, 0)
+filter:SetMenuAnchor(AnchorUtil.CreateAnchor("BOTTOMRIGHT", panel, "BOTTOMLEFT", -MENU_ART_OVERHANG, MENU_RAISE))
+-- The template does not redraw when its menu closes, so Filter would keep its "menu open" look.
+filter:RegisterCallback(DropdownButtonMixin.Event.OnMenuClose, filter.OnButtonStateChanged, filter)
+
+-- One mark per quality beside Filter, shown while any quality is switched off.
+local markBox = CreateFrame("Frame", nil, content)
+markBox:SetSize(#QUALITIES * (MARK_WIDTH + GAP_BETWEEN_MARKS) - GAP_BETWEEN_MARKS, MARK_HEIGHT)
+markBox:SetPoint("LEFT", filter, "RIGHT", GAP_BEFORE_MARKS, 0)
+local markByQuality = {}
+for index, quality in ipairs(QUALITIES) do
+  local mark = markBox:CreateTexture(nil, "ARTWORK")
+  mark:SetWidth(MARK_WIDTH)
+  mark:SetPoint("BOTTOMLEFT", markBox, "BOTTOMLEFT", (index - 1) * (MARK_WIDTH + GAP_BETWEEN_MARKS), 0)
+  local edge = markBox:CreateTexture(nil, "BORDER")
+  edge:SetColorTexture(BLACK.r, BLACK.g, BLACK.b)
+  edge:SetPoint("TOPLEFT", mark, "TOPLEFT", -MARK_EDGE, MARK_EDGE)
+  edge:SetPoint("BOTTOMRIGHT", mark, "BOTTOMRIGHT", MARK_EDGE, -MARK_EDGE)
+  markByQuality[quality] = mark
+end
+
 -- One part per quality: its row and its piece of the bar. Created once, then reused.
 local parts = {} -- from the lowest quality up
 local partByQuality = {}
+
+-- The only place that sets how the row pointed at and all others look. pointed: its part, or nil for none.
+local function pointAt(pointed)
+  for _, part in ipairs(parts) do
+    local isPointed = part == pointed
+    for _, texture in ipairs(part.strip) do
+      texture:SetAlpha(isPointed and STRIP_ALPHA or 0)
+    end
+    local nameColor = isPointed and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
+    part.name:SetTextColor(nameColor.r, nameColor.g, nameColor.b)
+    local color = colorOf(part.quality)
+    local brightness = (isPointed or not pointed) and 1 or BAR_DARKENED
+    part.bar:SetStatusBarColor(color.r * brightness, color.g * brightness, color.b * brightness)
+  end
+end
+
+-- The light strip of the game's own lists: two ends and a middle that stretches.
+local function createStrip(row)
+  local left = row:CreateTexture(nil, "BACKGROUND")
+  left:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
+  left:SetWidth(STRIP_END_WIDTH)
+  left:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+  local right = row:CreateTexture(nil, "BACKGROUND")
+  right:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
+  right:SetTexCoord(1, 0, 0, 1) -- mirrored
+  right:SetWidth(STRIP_END_WIDTH)
+  right:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+  local middle = row:CreateTexture(nil, "BACKGROUND")
+  middle:SetAtlas("charactercreate-customize-dropdown-linemouseover-middle")
+  middle:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+  middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+  return { left, middle, right }
+end
 
 local function createPart(quality)
   local part = { quality = quality }
@@ -121,6 +208,10 @@ local function createPart(quality)
   part.edge:SetPoint("BOTTOMRIGHT", filling, "BOTTOMRIGHT", 0, 0)
 
   part.row = CreateFrame("Frame", nil, content)
+  part.row:EnableMouseMotion(true)
+  part.row:SetScript("OnEnter", function() pointAt(part) end)
+  part.row:SetScript("OnLeave", function() pointAt(nil) end)
+  part.strip = createStrip(part.row)
   part.icon = part.row:CreateTexture(nil, "ARTWORK")
   part.icon:SetSize(ICON_SIZE, ICON_SIZE)
   part.icon:SetPoint("LEFT", part.row, "LEFT", ROW_OVERHANG, 0)
@@ -129,7 +220,7 @@ local function createPart(quality)
   part.border:SetAllPoints(part.icon)
   part.name = part.row:CreateFontString(nil, "ARTWORK", "UserScaledFontGameNormal")
   part.name:SetPoint("LEFT", part.icon, "RIGHT", GAP_BEFORE_NAME, 0)
-  part.name:SetText(_G["ITEM_QUALITY" .. quality .. "_DESC"])
+  part.name:SetText(nameOf(quality))
   for _, coin in ipairs(COINS) do
     part[coin] = part.row:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
     part[coin]:SetPoint("RIGHT", part.row, "RIGHT", -ROW_OVERHANG, 0)
@@ -147,6 +238,7 @@ end
 -- Drawing
 
 local items -- the last list from the bags, for redraws without a scan
+local shownTotal -- what the number shows, nil until the first drawing after opening
 
 -- Widths of the columns and of the content. They only grow until they are measured anew,
 -- so that the open panel never gets narrower.
@@ -158,6 +250,8 @@ end
 
 local function measureAnew()
   widths = { name = 0, gold = 0, silver = 0, copper = 0, content = MIN_CONTENT_WIDTH }
+  filter:SetText(FILTER) -- also sets its width from the text
+  grow("content", filter:GetWidth() + GAP_BEFORE_MARKS + markBox:GetWidth())
   local part = parts[1]
   grow("silver", part.silver:GetUnboundedStringWidthForText(GetMoneyString(WIDEST_TWO_DIGITS * COPPER_PER_SILVER)))
   grow("copper", part.copper:GetUnboundedStringWidthForText(GetMoneyString(WIDEST_TWO_DIGITS)))
@@ -169,7 +263,7 @@ local function coinText(copper)
   return GetMoneyString(copper, true)
 end
 
-local function drawParts(rows, isLoading)
+local function drawParts(rows, isLoading, isOpening)
   local rowByQuality = {}
   for _, row in ipairs(rows) do
     rowByQuality[row.quality] = row
@@ -182,7 +276,7 @@ local function drawParts(rows, isLoading)
   local shareSum = 0
   for _, part in ipairs(parts) do
     local row = rowByQuality[part.quality]
-    local color = ColorManager.GetColorDataForItemQuality(part.quality) or WHITE
+    local color = colorOf(part.quality)
 
     if row then
       shareSum = shareSum + row.share
@@ -199,9 +293,21 @@ local function drawParts(rows, isLoading)
     part.border:SetVertexColor(color.r, color.g, color.b)
 
     part.bar:SetPoint("RIGHT", barBox, "RIGHT", -barRight, 0)
-    part.bar:SetStatusBarColor(color.r, color.g, color.b)
-    part.bar:SetValue(shareSum)
+    part.bar:SetValue(shareSum, Enum.StatusBarInterpolation.ExponentialEaseOut)
+    if isOpening then
+      part.bar:SetToTargetValue() -- no gliding, and none left over from before the panel was closed
+    end
     part.edge:SetShown(row ~= nil and row ~= rows[#rows])
+  end
+end
+
+local function drawMarks()
+  local hidden = BaggregateDB.hiddenQualities
+  markBox:SetShown(next(hidden) ~= nil)
+  for quality, mark in pairs(markByQuality) do
+    local color = hidden[quality] and DISABLED_FONT_COLOR or colorOf(quality)
+    mark:SetColorTexture(color.r, color.g, color.b)
+    mark:SetHeight(hidden[quality] and MARK_HEIGHT_OFF or MARK_HEIGHT)
   end
 end
 
@@ -246,9 +352,21 @@ local function layOut(rows, isLoading)
     top = top + sentence:GetStringHeight()
   end
 
-  top = top + GAP_ABOVE_BUTTONS
-    + math.max(MIN_BUTTON_HEIGHT, TextSizeManager:GetScaledValue(BUTTON_TEXT) + BUTTON_PADDING)
+  -- Filter hangs on the bottom edge, so that it stays where it is when the rows change.
+  local buttonHeight = math.max(MIN_BUTTON_HEIGHT, TextSizeManager:GetScaledValue(BUTTON_TEXT) + BUTTON_PADDING)
+  filter:SetHeight(buttonHeight - FILTER_LOWER)
+  filter:SetPoint("LEFT", content, "BOTTOMLEFT", 0, buttonHeight / 2)
+  top = top + GAP_ABOVE_BUTTONS + buttonHeight
   panel:SetSize(PADDING_LEFT + widths.content + PADDING_RIGHT, TITLE_BAR_HEIGHT + top + PADDING_BOTTOM)
+end
+
+-- The rows may have changed their places under a mouse that did not move.
+local function partUnderMouse()
+  for _, part in ipairs(parts) do
+    if part.row:IsShown() and part.row:IsMouseOver() then
+      return part
+    end
+  end
 end
 
 -- Sets everything every time, so that nothing is left over from the state before.
@@ -256,6 +374,7 @@ local function draw()
   local summary = ns.summarize(items, BaggregateDB.hiddenQualities)
   local rows = summary.rows
   local hasRows, isLoading = #rows > 0, summary.loading > 0
+  local isOpening = shownTotal == nil
 
   -- These two fonts do not follow the Text Size by themselves.
   title:SetFontHeight(TextSizeManager:GetScaledValueWeighted(TITLE_TEXT, HALF_SCALED))
@@ -266,25 +385,44 @@ local function draw()
   light:SetShown(hasRows)
   note:SetText(isLoading and RETRIEVING_ITEM_INFO or "")
   sentence:SetText(SENTENCES[summary.message] or "")
-  drawParts(rows, isLoading)
+  drawParts(rows, isLoading, isOpening)
+  drawMarks()
 
   grow("content", number:GetUnboundedStringWidth())
   grow("content", note:GetUnboundedStringWidth())
   grow("content", ICON_SIZE + GAP_BEFORE_NAME + widths.name + GAP_BEFORE_GOLD + widths.gold
     + GAP_BETWEEN_COINS + widths.silver + GAP_BETWEEN_COINS + widths.copper)
   layOut(rows, isLoading)
+  pointAt(partUnderMouse())
+
+  if isOpening or isLoading or not hasRows then
+    flareMotion:Stop()
+  elseif summary.total ~= shownTotal then
+    flareMotion:Restart()
+  end
+  shownTotal = summary.total
 end
 
 -- Opening, closing and changed settings
 
 panel:SetScript("OnShow", function()
+  -- If the panel was hidden while Filter was held down, it would still look pressed, with its text shifted.
+  -- Not in OnHide: a mouse-up that comes after it would shift the text the other way.
+  filter:Disable()
+  filter:Enable()
+  filter.Text:ClearPointsOffset()
+
+  shownTotal = nil
   measureAnew()
   ns.startBagWatch(function(list)
     items = list
     draw()
   end)
 end)
-panel:SetScript("OnHide", ns.stopBagWatch)
+panel:SetScript("OnHide", function()
+  ns.stopBagWatch()
+  pointAt(nil)
+end)
 
 -- Not IsShown: with the interface hidden the panel can count as shown before OnShow ever ran.
 local function redraw()
@@ -303,6 +441,47 @@ end
 EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", redraw, ns)
 EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", measureAndRedraw, ns)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndRedraw, ns)
+
+-- The saved choice and its menu
+
+local function isSwitchedOn(quality)
+  return not BaggregateDB.hiddenQualities[quality]
+end
+
+-- Returns nothing: a returned value would tell the menu what to do, and it should stay open.
+local function switchQuality(quality)
+  BaggregateDB.hiddenQualities[quality] = isSwitchedOn(quality) or nil
+  redraw()
+end
+
+-- The menu does not follow the Text Size by itself. Returns nothing, so that the menu measures the entry.
+local function fitEntry(entry)
+  local text = entry.fontString
+  text:SetFontObject("UserScaledFontGameHighlight")
+  text:SetHeight(math.max(MIN_ENTRY_HEIGHT, TextSizeManager:GetScaledValue(BUTTON_TEXT) + BUTTON_PADDING))
+  text:SetTextToFit(text:GetText())
+end
+
+local function fillMenu(_, menu)
+  for _, quality in ipairs(QUALITIES) do
+    menu:CreateCheckbox(nameOf(quality), isSwitchedOn, switchQuality, quality):AddInitializer(fitEntry)
+  end
+end
+
+-- The saved choice does not exist before ADDON_LOADED, and Filter asks for it as soon as it has its menu.
+local eventFrame = CreateFrame("Frame")
+eventFrame:RegisterEvent("ADDON_LOADED")
+eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
+  if loadedAddonName ~= addonName then return end
+  if BaggregateDB == nil then
+    BaggregateDB = {}
+  end
+  -- [quality] = true for each quality that is switched off. Empty means all are on.
+  if BaggregateDB.hiddenQualities == nil then
+    BaggregateDB.hiddenQualities = {}
+  end
+  filter:SetupMenu(fillMenu)
+end)
 
 SLASH_BAGGREGATE1 = "/baggregate"
 SlashCmdList.BAGGREGATE = function()

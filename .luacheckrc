@@ -8,6 +8,7 @@ globals = {
   "SlashCmdList",
 }
 read_globals = {
+  "AnchorUtil",
   "C_Container",
   "C_Item",
   "C_Timer",
@@ -16,9 +17,14 @@ read_globals = {
   "COPPER_PER_SILVER",
   "CreateFrame",
   "CVarCallbackRegistry",
+  "DISABLED_FONT_COLOR",
+  "DropdownButtonMixin",
   "Enum",
   "EventRegistry",
+  "FILTER",
   "GetMoneyString",
+  "HIGHLIGHT_FONT_COLOR",
+  "NORMAL_FONT_COLOR",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS",
   "RETRIEVING_ITEM_INFO",
   "SELL_PRICE",

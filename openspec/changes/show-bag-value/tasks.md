@@ -32,9 +32,9 @@ After this group the owner can install the addon and look at it: `/baggregate` o
 
 ## 4. Pointing, motion and the Filter button
 
-- [ ] 4.1 Add the look of the row pointed at (sheet: "States"; decision 13), and verify entering, leaving, redrawing and hiding all go through the one function
-- [ ] 4.2 Add the gliding bar and the light behind the number (sheet: "Motion and sound"), and verify by reading the code that the new number is set before either starts, neither runs when the panel opens, and the light does not run while items load
-- [ ] 4.3 Add the "Filter" button with its states, marks and menu (sheet: Filter, marks and menu; decision 7), and verify by reading the code that each point of decision 7 is met, a change is saved and redraws the panel, and the menu is not set up before `ADDON_LOADED`
+- [x] 4.1 Add the look of the row pointed at (sheet: "States"; decision 13), and verify entering, leaving, redrawing and hiding all go through the one function
+- [x] 4.2 Add the gliding bar and the light behind the number (sheet: "Motion and sound"), and verify by reading the code that the new number is set before either starts, neither runs when the panel opens, and the light does not run while items load
+- [x] 4.3 Add the "Filter" button with its states, marks and menu (sheet: Filter, marks and menu; decision 7), and verify by reading the code that each point of decision 7 is met, a change is saved and redraws the panel, and the menu is not set up before `ADDON_LOADED`
 
 ## 5. Beside the bags
 

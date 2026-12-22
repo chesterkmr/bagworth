@@ -43,6 +43,7 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `GetMoneyString(money, separateThousands)` | Text with coin icons, or letters in colorblind mode | `Blizzard_SharedXML/FormattingUtil.lua:72` |
 | `COPPER_PER_SILVER`, `COPPER_PER_GOLD` | 100 and 10000 | same file, `:54, 56` |
 | `GameTooltip_AddMoneyLine(tooltip, copper)` | Adds a white money line | `Blizzard_GameTooltip/Mainline/GameTooltip.lua:320` |
+| `NORMAL_FONT_COLOR`, `HIGHLIGHT_FONT_COLOR`, `DISABLED_FONT_COLOR` | Tables with `r`, `g`, `b`: the gold, white and gray of the game's texts. The values come from the client | created by `Blizzard_SharedXMLBase/Color.lua:80`, used in `Blizzard_Menu/MenuTemplates.lua:224, 493` |
 | `ITEM_QUALITY0_DESC` to `ITEM_QUALITY8_DESC`, `TOTAL`, `SELL_PRICE` | Translated by the client | client dump, `GlobalStrings/enUS.lua:13002, 23211, 19083` |
 
 ## Frames and timing
@@ -58,12 +59,23 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `region:SetRoundLayoutToNearestPixel(enabled)` | | `Docs/SimpleScriptRegionAPIDocumentation.lua:701` |
 | `fontString:GetStringHeight()`, `GetStringWidth()` | | `Docs/SimpleFontStringAPIDocumentation.lua:325` |
 | `fontString:GetUnboundedStringWidth()`, `GetUnboundedStringWidthForText(text)` | The second measures a text without setting it | same file, `:398, 412` |
+| `fontString:SetFontObject(font)`, `SetTextColor(r, g, b)`, `GetText()`, `SetTextToFit(text)` | The font can be given by name. The last one also sets the width | same file, `:529, 675, 353, 709` |
 | `frame:CreateFontString(name, layer, fontObject)` | | `Docs/SimpleFrameAPIDocumentation.lua:78` |
 | `frame:SetFrameStrata(strata)`, `SetToplevel(enabled)`, `SetFrameLevel(level)`, `GetFrameLevel()` | | same file, `:1293, 1496, 1281, 421` |
 | `Show()`, `Hide()`, `SetShown(shown)`, `IsShown()`, `IsVisible()` | On frames, textures and texts. `IsShown` stays true while only the parent is hidden, `IsVisible` does not | `Docs/SimpleScriptRegionAPIDocumentation.lua:751, 357, 725, 568, 582` |
 | `ClearAllPoints()`, `SetWidth(width)`, `SetHeight(height)` | On frames, textures and texts | `Docs/SimpleScriptRegionResizingAPIDocumentation.lua:22, 175, 124` |
+| `region:ClearPointsOffset()` | Takes back every `AdjustPointsOffset`, which button templates use to shift their text while pressed | same file, `:43` |
+| `GetWidth()` | On frames, textures and texts | `Docs/SimpleScriptRegionAPIDocumentation.lua:323` |
+| `frame:SetHitRectInsets(left, right, top, bottom)` | Below 0 makes the clickable area larger than the frame | `Docs/SimpleFrameAPIDocumentation.lua:1315` |
 | `region:SetAlpha(alpha)` | | `Docs/SimpleRegionAPIDocumentation.lua:123` |
 | `statusBar:SetStatusBarTexture(asset)`, `SetMinMaxValues(min, max)`, `SetStatusBarColor(r, g, b)` | The asset can be the name of an atlas, as in `Blizzard_UnitFrame/Mainline/AlternatePowerBarBase.lua:233` | `Docs/SimpleStatusBarAPIDocumentation.lua:318, 229, 282` |
+| `statusBar:SetToTargetValue()` | Ends a running glide at its target | same file, `:346` |
+| `texture:SetTexCoord(left, right, top, bottom)` | `1, 0, 0, 1` mirrors it, also with an atlas, as in `Blizzard_OrderHallUI/Blizzard_OrderHallTalents.lua:936` | `Docs/SimpleTextureBaseAPIDocumentation.lua:580` |
+| `animationGroup:Restart()`, `Stop()` | | `Docs/SimpleAnimGroupAPIDocumentation.lua:295, 359` |
+| `alphaAnimation:SetFromAlpha(alpha)`, `SetToAlpha(alpha)` | | `Docs/SimpleAnimAlphaAPIDocumentation.lua:38, 49` |
+| `button:Disable()`, `Enable()` | On a dropdown button they also clear the pressed and pointed-at look, `Blizzard_SharedXMLBase/ButtonStateBehavior.lua:102` | `Docs/SimpleButtonAPIDocumentation.lua:54, 63` |
+| `DropdownButtonMixin.Event.OnMenuClose` | Callback of a dropdown button: `button:RegisterCallback(event, func, owner)`. The menu is already gone when it runs | `Blizzard_Menu/DropdownButton.lua:85, 320` |
+| `AnchorUtil.CreateAnchor(point, relativeTo, relativePoint, x, y)` | For `SetMenuAnchor` of a dropdown button | `Blizzard_SharedXMLBase/AnchorUtil.lua:112` |
 | `panel:GetTitleText()` | The title of the `DefaultPanel` templates | `Blizzard_SharedXML/PortraitFrame.lua:4` |
 | `SlashCmdList` | Handlers of the slash commands | `Blizzard_ChatFrameBase/Shared/SlashCommandsRegistry.lua:16` |
 | `## AddonCompartmentFunc` in the TOC | Names a global function, called with the addon name and the mouse button | `Blizzard_Minimap/Mainline/AddonCompartment.lua` |
