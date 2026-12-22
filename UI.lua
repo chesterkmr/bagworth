@@ -30,6 +30,10 @@ local BAR_OPEN_END = 26 -- stays empty while something is loading
 local BAR_EDGE_WIDTH = 2
 local BAR_DARKENED = 0.32 -- of its color, while another row is pointed at
 
+local OVERLAY_RAISE = 5 -- above the item button, so that its cooldown and padlock are covered too
+local GLOW_SIZE = 64 / 37 -- of the slot, as in the game's own bags
+local DARK_ALPHA = 0.6
+
 local ROW_OVERHANG = 6
 local ICON_SIZE, GAP_BEFORE_NAME, GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = 24, 8, 16, 8
 local WIDEST_TWO_DIGITS = 88
@@ -155,7 +159,95 @@ end
 local parts = {} -- from the lowest quality up
 local partByQuality = {}
 
--- The only place that sets how the row pointed at and all others look. pointed: its part, or nil for none.
+-- The game's bag windows, in the order in which it lays them out. The keyring has one of them too.
+-- Ask them IsVisible, not IsShown: replacement bag addons keep them below a hidden frame, where they still
+-- count as shown.
+local bagWindows = { ContainerFrameCombinedBags }
+for index = 1, NUM_CONTAINER_FRAMES do
+  table.insert(bagWindows, _G["ContainerFrame" .. index])
+end
+
+-- What lies over the slots of the open bags: one frame per slot, created on first use, then reused.
+local overlays = {}
+
+local function createOverlay()
+  local overlay = CreateFrame("Frame", nil, panel)
+  overlay.glow = overlay:CreateTexture(nil, "ARTWORK")
+  overlay.glow:SetTexture("Interface\\Store\\store-item-highlight")
+  overlay.glow:SetPoint("CENTER", overlay, "CENTER", 0, 0)
+  overlay.dark = overlay:CreateTexture(nil, "ARTWORK")
+  overlay.dark:SetColorTexture(BLACK.r, BLACK.g, BLACK.b, DARK_ALPHA)
+  overlay.dark:SetAllPoints(overlay)
+  table.insert(overlays, overlay)
+  return overlay
+end
+
+local function clearHighlight()
+  for _, overlay in ipairs(overlays) do
+    overlay:Hide()
+  end
+  -- The tooltip is shared: while the player points at a bag item, it belongs to that item.
+  for _, part in ipairs(parts) do
+    if GameTooltip:IsOwned(part.row) then
+      GameTooltip:Hide()
+    end
+  end
+end
+
+local function explainMissing(part, count, isAnyWindowOpen)
+  local text = count .. " items are in closed bags."
+  if not isAnyWindowOpen then
+    text = "Highlighting works only in the game's own bag windows."
+  elseif count == 1 then
+    text = "1 item is in a closed bag."
+  end
+  GameTooltip:SetOwner(part.row, "ANCHOR_LEFT")
+  GameTooltip_SetTitle(GameTooltip, nameOf(part.quality))
+  GameTooltip_AddNormalLine(GameTooltip, text)
+  GameTooltip:Show()
+end
+
+-- Lets the items counted in the row glow and darkens every other slot. Never write to a bag window or an item
+-- button, and never hook one: the game could then block using items in combat. Never store a button either,
+-- because the game hands them out anew each time a bag opens.
+local function highlight(part)
+  local isCounted = {}
+  for _, item in ipairs(part.items) do
+    isCounted[item.bag .. ":" .. item.slot] = true
+  end
+
+  local used, missing, isAnyWindowOpen = 0, #part.items, false
+  for _, window in ipairs(bagWindows) do
+    if window:IsVisible() then
+      isAnyWindowOpen = true
+      for _, button in window:EnumerateValidItems() do
+        -- The slots of a bag collapsed in the controller interface count as visible but have no place.
+        if button:IsVisible() and button:GetLeft() then
+          used = used + 1
+          local overlay = overlays[used] or createOverlay()
+          local glows = isCounted[button:GetBagID() .. ":" .. button:GetID()] or false
+          if glows then
+            missing = missing - 1
+          end
+          overlay:SetAllPoints(button)
+          overlay:SetFrameLevel(button:GetFrameLevel() + OVERLAY_RAISE)
+          local glowSize = overlay:GetWidth() * GLOW_SIZE
+          overlay.glow:SetSize(glowSize, glowSize)
+          overlay.glow:SetShown(glows)
+          overlay.dark:SetShown(not glows)
+          overlay:Show()
+        end
+      end
+    end
+  end
+
+  if missing > 0 then
+    explainMissing(part, missing, isAnyWindowOpen)
+  end
+end
+
+-- The only place that sets how the row pointed at, all others and the bag items look.
+-- pointed: the part of the row, or nil for none.
 local function pointAt(pointed)
   for _, part in ipairs(parts) do
     local isPointed = part == pointed
@@ -167,6 +259,10 @@ local function pointAt(pointed)
     local color = colorOf(part.quality)
     local brightness = (isPointed or not pointed) and 1 or BAR_DARKENED
     part.bar:SetStatusBarColor(color.r * brightness, color.g * brightness, color.b * brightness)
+  end
+  clearHighlight()
+  if pointed and pointed.items then
+    highlight(pointed)
   end
 end
 
@@ -278,6 +374,7 @@ local function drawParts(rows, isLoading, isOpening)
   for _, part in ipairs(parts) do
     local row = rowByQuality[part.quality]
     local color = colorOf(part.quality)
+    part.items = row and row.items -- nil without a row, so that nothing old can glow
 
     if row then
       shareSum = shareSum + row.share
@@ -363,14 +460,6 @@ end
 
 -- The place on the screen
 
--- The game's bag windows, in the order in which it lays them out. The keyring has one of them too.
--- Ask them IsVisible, not IsShown: replacement bag addons keep them below a hidden frame, where they still
--- count as shown.
-local bagWindows = { ContainerFrameCombinedBags }
-for index = 1, NUM_CONTAINER_FRAMES do
-  table.insert(bagWindows, _G["ContainerFrame" .. index])
-end
-
 -- getEdge: "GetLeft", "GetRight" or "GetTop". Frames answer in units of their own scale, and the game shrinks
 -- the bags but not the panel, so this converts to the panel's units. Nil while the frame has no place yet.
 local function edgeOf(frame, getEdge)
@@ -411,8 +500,16 @@ local function place()
   end
 end
 
--- The rows may have changed their places under a mouse that did not move.
+-- Asks for the focus and for the place, because each alone can be wrong. A row below another window has its place
+-- under the mouse but not the focus. It gets no OnEnter, so no OnLeave would ever end its highlight. And when the
+-- rows have just changed their places under a mouse that did not move, the focus may still be on the old row.
 local function partUnderMouse()
+  local isOnRows = false
+  for _, part in ipairs(parts) do
+    isOnRows = isOnRows or part.row:IsMouseMotionFocus()
+  end
+  if not isOnRows then return end
+
   for _, part in ipairs(parts) do
     if part.row:IsShown() and part.row:IsMouseOver() then
       return part
@@ -511,6 +608,7 @@ local function followBags()
   end
   if panel:IsVisible() then
     place()
+    pointAt(partUnderMouse()) -- other items can glow now, although no amount has changed
   end
 end
 
