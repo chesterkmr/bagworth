@@ -25,12 +25,18 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 ## Read the bags
 
 ```lua
+asked = {} -- a local of the file, because the event handler looks item IDs up in it
 for bag = Enum.BagIndex.Backpack, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
   for slot = 1, C_Container.GetContainerNumSlots(bag) do
     local slotInfo = C_Container.GetContainerItemInfo(bag, slot)
-    if slotInfo and not slotInfo.hasNoValue then
-      local _, _, quality, _, _, _, _, _, _, _, sellPrice = C_Item.GetItemInfo(slotInfo.hyperlink)
-      -- sellPrice == nil: still loading. Otherwise the stack is worth sellPrice * slotInfo.stackCount.
+    if slotInfo then
+      local _, quality, sellPrice = nil, slotInfo.quality, 0
+      if not slotInfo.hasNoValue then
+        asked[slotInfo.itemID] = true -- before the call, see "Items that are still loading"
+        _, _, quality, _, _, _, _, _, _, _, sellPrice = C_Item.GetItemInfo(slotInfo.hyperlink)
+      end
+      -- Hand over every item. sellPrice == nil: still loading. 0: no price.
+      -- Otherwise the stack is worth sellPrice * slotInfo.stackCount.
     end
   end
 end
@@ -38,16 +44,19 @@ end
 
 - The range is the backpack, four bags and the reagent bag. The bank starts after it and the keyring is -1, so neither is read.
 - An empty slot returns nothing.
-- Take `quality` from `C_Item.GetItemInfo`. The one in `slotInfo` can be nil.
+- An item with `hasNoValue` is handed over with a price of 0, and its price is not asked for. If it were skipped, bags that hold only such items would count as empty.
+- Take `quality` from `C_Item.GetItemInfo`. The one in `slotInfo` can be nil, so it only serves items with `hasNoValue`.
 - Take the count from `slotInfo.stackCount`. Return 8 of `C_Item.GetItemInfo` is the largest possible stack, not the count.
 - Pass the hyperlink, not the item ID. The link describes this exact item, including a random suffix that may change its price (inferred, not confirmed).
 - `sellPrice` is in copper, for one item.
 
 ## Items that are still loading
 
-- `C_Item.GetItemInfo` returns nothing until the client has the item. That means unknown, never zero. Count it as pending and pass the pending count on, so the window can mark the total as incomplete.
+- `C_Item.GetItemInfo` returns nothing until the client has the item. That means unknown, never zero. Hand the item over as pending, without a price, so the window can mark the total as incomplete.
+- Note the item ID before the call, not after it returned nothing. `GET_ITEM_INFO_RECEIVED` is marked synchronous, so it might fire inside the call, and an ID noted later would miss it.
+- One item ID can fill several slots, and the event names only the ID. Track pending items as a set of IDs, never as a count of slots, and take no ID out during a scan.
 - The same call starts the load. `GET_ITEM_INFO_RECEIVED` reports the end with `itemID, success`. Do not also call `C_Item.RequestLoadItemDataByID`: it answers with a different event.
-- The event fires for every item that any addon or tooltip loads. Rescan only when `itemID` is one of ours that is pending.
+- The event fires for every item that any addon or tooltip loads. Queue a scan only when `itemID` is in our set. Never scan in the handler itself: it might be running inside a scan.
 - Do not rescan when `success` is false. The rescan would ask for the same item again and could repeat forever. Leave the item pending.
 
 ## Events
