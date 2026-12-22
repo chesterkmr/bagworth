@@ -6,6 +6,7 @@ context: |
   Baggregate is a small World of Warcraft addon in Lua for the "WoW Forever" client only.
   It shows the vendor price of the items in the player's bags, grouped by item quality.
   The client loads the files listed in Baggregate.toc. There is no build step.
+  Who does the work: the main session hands planning and archiving to the planner agent and tasks to the coder agent, as CLAUDE.md describes. If you are that agent, do it yourself.
   Load the matching project skill before that kind of work, also while exploring:
   - wow-addon-design: anything the player sees, reads or clicks
   - wow-addon-coding: Lua code and WoW API choices

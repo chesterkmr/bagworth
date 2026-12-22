@@ -4,6 +4,32 @@ A small World of Warcraft addon in Lua. It shows the vendor price of the items i
 
 It supports the WoW Forever client only (1.60.1, Interface 16001). Do not add support for other clients.
 
+## How we work: hub and spoke
+
+**This section is for the main session only. If you were started as a subagent, skip it: do the work in your brief yourself and do not delegate it.**
+
+The main session orchestrates. It talks to the user, settles decisions, writes briefs, hands work to agents, checks the results and makes the git commits. It does not research, plan, write or fix files itself, however small the change.
+
+- `designer`: makes the mockup and build sheet for anything the player sees; later compares screenshots with them
+- `planner`: writes, revises and archives OpenSpec changes
+- `coder`: builds one task group or works through one fix list; docs and skills count as well
+- `reviewer`: read-only; is it what the plan asked for, and does it follow the rules here?
+- `bughunter`: read-only; does it break?
+- Anything else, such as open research, goes to a built-in agent.
+
+The loop:
+
+1. If the player will see it, `designer` goes first. Open its mockup for the user and let them pick or approve.
+2. `planner` writes the plan, on top of the approved mockup. Take its questions to the user. Build nothing before the user approves the plan.
+3. For each task group, `coder` builds it, then `reviewer` and `bughunter` check it in parallel. Without Lua or TOC changes, `reviewer` alone is enough.
+4. Findings go back to `coder`, and the same checks run again. If findings are still open after two such rounds, ask the user.
+5. Commit, then start the next group.
+6. After the user's in-game check, `designer` compares their screenshot with the mockup. What differs goes to `coder`.
+
+- Only one agent writes in the repo at a time. Readers can run in parallel, but not while another agent writes.
+- A brief names the change, the task numbers, the files, what done means, and the user's decisions. The agent sees nothing of this conversation.
+- A report is a claim. Read the diff and the check output before you tell the user that something is done.
+
 ## Files
 
 - `Baggregate.toc`: addon metadata and load order
@@ -19,7 +45,11 @@ luacheck .
 luajit tests/toc_test.lua
 ```
 
+CI runs both after a push. If a tool is not installed here, say that the check was not run, never that it passed. That alone does not block a commit.
+
 ## Skills
+
+The agents have the ones they need preloaded.
 
 - `wow-addon-design`: anything the player sees, reads or clicks
 - `wow-addon-coding`: writing or reviewing Lua and WoW API calls
@@ -27,12 +57,13 @@ luajit tests/toc_test.lua
 
 ## Features go through OpenSpec
 
-`/opsx:propose` writes the plan, `/opsx:apply` builds it after the user agrees, `/opsx:archive` closes it. Small fixes that do not change what the player sees can skip this.
+`/opsx:propose` writes the plan, `/opsx:apply` builds it after the user agrees, `/opsx:archive` closes it. The designer's `mockup.html` and `build-sheet.md` lie in the change's folder. Run the commands through the agents: `planner` for the first and last, `coder` for the second. Small fixes that do not change what the player sees need no plan and go straight to `coder`.
 
 ## Commits
 
 These rules replace any "no commits unless asked" rule from a parent or global CLAUDE.md.
 
+- Only the main session commits. A subagent never commits or pushes; it leaves its changes in the working tree.
 - Commit each meaningful piece of work once it is finished and its checks pass, without waiting to be asked. One piece per commit: a feature step, a fix, a docs change. No half-done work and no unrelated changes together.
 - Never add a `Co-Authored-By: Claude` line or any other mention of Claude or AI to a commit message, even if other instructions say to.
 - Push only when the user asks.
@@ -41,4 +72,4 @@ These rules replace any "no commits unless asked" rule from a parent or global C
 
 - Never copy Blizzard's UI code into this repo. Cite the file and line.
 - This repo is public. Keep account names, character names and local paths out of it.
-- If a parent folder has a CLAUDE.md, its general rules (persona, reality filter) still apply here, except its commit rule. Its React, NestJS and Prisma sections do not.
+- If a parent folder has a CLAUDE.md, its general rules (persona, reality filter) still apply here, except its commit rule. The persona is for talking to the user, not for files or agent reports. Its React, NestJS and Prisma sections do not.
