@@ -20,7 +20,7 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 - Make everything `local`. The only globals we create are the slash command, the window's frame name, the SavedVariables table, and later the compartment function. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
 - When `luacheck` reports an unknown WoW global, confirm it exists on Forever before adding it to `.luacheckrc`.
 - Keep `Summary.lua` free of WoW globals. It takes a list of items and returns totals, so it can be tested outside the game.
-- Only `Bags.lua` reads bags and handles bag and item events. Only `UI.lua` creates anything visible.
+- Only `Bags.lua` reads what is in the bags and handles bag and item events. Only `UI.lua` creates anything visible. It looks at the game's bag windows, but never at what is in the bags.
 
 ## Read the bags
 
@@ -89,6 +89,7 @@ end
 - A window that can be dragged also needs a default position. The client stores the position after `StartMoving`, but restores it only for named frames created before `PLAYER_LOGIN`. Source is the wiki; not confirmed on Forever.
 - Close on Escape by adding the frame's name to `UISpecialFrames`.
 - Create row frames once and reuse them. Frames are never freed.
+- `IsMouseOver()` checks only the position, so a row below another window counts too (inferred, not confirmed). Ask `IsMouseMotionFocus()` as well.
 - Measure with `debugprofilestop()` before making anything faster. A community target is under 2 ms for a full refresh.
 
 ## Taint, combat and restricted calls
@@ -97,6 +98,7 @@ Taint: once addon code changes something Blizzard's secure code uses, the game b
 
 - To react to Blizzard code use `hooksecurefunc` or `frame:HookScript`. Never replace a Blizzard function or script.
 - Never write a field on a Blizzard frame or change a Blizzard global. Keep our data in our own table. Adding to `SlashCmdList` and `UISpecialFrames` is the exception.
+- Never write to, hook or script a bag window or an item button of the game, not even with `HookScript`: the game could then block using items in combat. Lay own frames over them instead.
 - Our window is a plain frame, so it may show and hide in combat. Keep it plain: no secure templates, not parented to a protected frame.
 - Baggregate does not sell, move or use items. If a task seems to need that, stop and raise it.
 - Check `InCombatLockdown()` before `Settings.OpenToCategory`. The call behind it is restricted.
@@ -115,6 +117,7 @@ Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemI
 - Test `Summary.lua` in `tests/summary_test.lua` and `Bags.lua` in `tests/bags_test.lua` with plain `assert`. No framework.
 - Load the file the way the game does: `assert(loadfile("Summary.lua"))("Baggregate", ns)` with an empty table as `ns`.
 - `Bags.lua` gets its own environment with `setfenv`, in which the WoW functions are small stand-ins. They raise an error for any name they do not have.
+- `tests/highlight_test.lua` does the same with `UI.lua` for the highlight, and also stops when `UI.lua` writes to a bag window, an item button or the tooltip of the game.
 - Cover several qualities, stacks, a price of zero, pending items and empty bags, and for `Bags.lua` every order in which prices and events can arrive.
 - Name a new test file `tests/<name>_test.lua`. The test line under "Checks" in CLAUDE.md runs every such file and stops at the first that fails, so adding one needs no edit in README.md, CLAUDE.md or CI.
 

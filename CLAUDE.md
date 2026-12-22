@@ -39,6 +39,7 @@ The loop:
 - `tests/toc_test.lua`: checks that the TOC and the Lua files match and compile
 - `tests/summary_test.lua`: checks the totals, shares and messages of `Summary.lua`
 - `tests/bags_test.lua`: checks `Bags.lua` with stand-ins for the game's functions
+- `tests/highlight_test.lua`: checks the highlight in `UI.lua` with stand-ins for the game's frames
 
 ## Checks
 

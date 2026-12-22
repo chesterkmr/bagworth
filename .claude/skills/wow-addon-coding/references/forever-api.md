@@ -46,6 +46,8 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `GetMoneyString(money, separateThousands)` | Text with coin icons, or letters in colorblind mode | `Blizzard_SharedXML/FormattingUtil.lua:72` |
 | `COPPER_PER_SILVER`, `COPPER_PER_GOLD` | 100 and 10000 | same file, `:54, 56` |
 | `GameTooltip_AddMoneyLine(tooltip, copper)` | Adds a white money line | `Blizzard_GameTooltip/Mainline/GameTooltip.lua:320` |
+| `GameTooltip:SetOwner(frame, anchor)`, `IsOwned(frame)` | We use the anchor `ANCHOR_LEFT`. The whole interface shares this tooltip, so hide it only if `IsOwned` is true for a frame of ours | client dump, `WidgetAPI.lua:1213, 1204`; used in `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:2068`, `Blizzard_UIPanels_Game/Mainline/LootFrame.lua:465` |
+| `GameTooltip_SetTitle(tooltip, text)`, `GameTooltip_AddNormalLine(tooltip, text)` | The first empties the tooltip and writes a line in `HIGHLIGHT_FONT_COLOR`, the second adds one in `NORMAL_FONT_COLOR` | `Blizzard_SharedXML/SharedTooltipTemplates.lua:128, 142` |
 | `NORMAL_FONT_COLOR`, `HIGHLIGHT_FONT_COLOR`, `DISABLED_FONT_COLOR` | Tables with `r`, `g`, `b`: the gold, white and gray of the game's texts. The values come from the client | created by `Blizzard_SharedXMLBase/Color.lua:80`, used in `Blizzard_Menu/MenuTemplates.lua:224, 493` |
 | `ITEM_QUALITY0_DESC` to `ITEM_QUALITY8_DESC`, `TOTAL`, `SELL_PRICE`, `FILTER`, `RETRIEVING_ITEM_INFO` | Translated by the client | client dump, `GlobalStrings/enUS.lua:13002, 23211, 19083, 9517, 18751` |
 
@@ -57,7 +59,8 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `UIParent` | The parent of our windows | client dump, `Frames.lua:365` |
 | `frame:RegisterEvent(event)`, `UnregisterAllEvents()` | | `Docs/SimpleFrameAPIDocumentation.lua:1019, 1588` |
 | `frame:SetScript(script, handler)` | We use `OnEvent`, `OnShow`, `OnHide`, `OnEnter` and `OnLeave` | `Docs/SimpleScriptRegionAPIDocumentation.lua:712`; `Blizzard_SharedXML/UI.xsd:402-411` |
-| `EnableMouse(enable)`, `EnableMouseMotion(enable)`, `IsMouseOver()` | The second is for pointing only, without clicks | `Docs/SimpleScriptRegionAPIDocumentation.lua:73, 84, 507` |
+| `EnableMouse(enable)`, `EnableMouseMotion(enable)` | The second is for pointing only, without clicks | `Docs/SimpleScriptRegionAPIDocumentation.lua:73, 84` |
+| `IsMouseOver()`, `IsMouseMotionFocus()` | Inferred: the first checks only the position, so it is true below another window too, the second is not | same file, `:507, 493`; the second used in `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1290` |
 | `C_Timer.After(seconds, callback)` | 0 means the next frame | `Docs/UITimerDocumentation.lua:11` |
 | `UISpecialFrames` | List of global frame names that Escape hides | `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:21` |
 | `frame:SetClampedToScreen(clamped)`, `SetMovable`, `StartMoving`, `StopMovingOrSizing`, `RegisterForDrag` | | `Docs/SimpleFrameAPIDocumentation.lua` |
@@ -75,7 +78,7 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `region:SetAlpha(alpha)`, `SetVertexColor(r, g, b)` | The second tints a texture | `Docs/SimpleRegionAPIDocumentation.lua:123, 191` |
 | `statusBar:SetStatusBarTexture(asset)`, `SetMinMaxValues(min, max)`, `SetStatusBarColor(r, g, b)` | The asset can be the name of an atlas, as in `Blizzard_UnitFrame/Mainline/AlternatePowerBarBase.lua:233` | `Docs/SimpleStatusBarAPIDocumentation.lua:318, 229, 282` |
 | `statusBar:SetValue(value, interpolation)`, `SetToTargetValue()`, `GetStatusBarTexture()` | With `Enum.StatusBarInterpolation.ExponentialEaseOut` the bar glides to the value. The second ends a running glide at its target | same file, `:355, 346, 136`; `Docs/SimpleStatusBarConstantsDocumentation.lua:28` |
-| `texture:SetTexture(file)`, `SetAtlas(name, useAtlasSize, filterMode, resetTexCoords, wrapModeHorizontal, wrapModeVertical)`, `SetColorTexture(r, g, b)`, `SetBlendMode(mode)` | `SetTexture` takes a path or an item's `iconFileID` | `Docs/SimpleTextureBaseAPIDocumentation.lua:604, 368, 403, 383`; `Blizzard_ItemButton/Mainline/ItemButtonTemplate.lua:93` |
+| `texture:SetTexture(file)`, `SetAtlas(name, useAtlasSize, filterMode, resetTexCoords, wrapModeHorizontal, wrapModeVertical)`, `SetColorTexture(r, g, b, alpha)`, `SetBlendMode(mode)` | `SetTexture` takes a path or an item's `iconFileID`. The `alpha` of `SetColorTexture` can be left out | `Docs/SimpleTextureBaseAPIDocumentation.lua:604, 368, 403, 383`; `Blizzard_ItemButton/Mainline/ItemButtonTemplate.lua:93` |
 | `texture:AddMaskTexture(mask)` | | `Docs/SimpleTextureAPIDocumentation.lua:10` |
 | `texture:SetTexCoord(left, right, top, bottom)` | `1, 0, 0, 1` mirrors it, also with an atlas, as in `Blizzard_OrderHallUI/Blizzard_OrderHallTalents.lua:936` | `Docs/SimpleTextureBaseAPIDocumentation.lua:580` |
 | `region:CreateAnimationGroup()` | | `Docs/SimpleAnimatableObjectAPIDocumentation.lua:10` |
@@ -91,10 +94,12 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `AnchorUtil.CreateAnchor(point, relativeTo, relativePoint, x, y)` | For `SetMenuAnchor` of a dropdown button | `Blizzard_SharedXMLBase/AnchorUtil.lua:112` |
 | `panel:SetTitle(title)`, `GetTitleText()`, field `TitleContainer` | The title of the `DefaultPanel` templates and the frame it hangs in | `Blizzard_SharedXML/PortraitFrame.lua:12, 4`, `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:486` |
 | `GetLeft()`, `GetRight()`, `GetTop()` | In units of the frame's own scale, so multiply by `GetEffectiveScale()` to compare two frames. Return nothing while the frame has no place | `Docs/SimpleScriptRegionAPIDocumentation.lua:178, 211, 308` |
-| `frame:GetEffectiveScale()`, `GetID()` | A bag window's ID is its `Enum.BagIndex` | `Docs/SimpleFrameAPIDocumentation.lua:381, 495`; `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:863` |
+| `frame:GetEffectiveScale()`, `GetID()` | A bag window's ID is its `Enum.BagIndex`, an item button's ID is its slot | `Docs/SimpleFrameAPIDocumentation.lua:381, 495`; `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:863, 1861` |
 | `hooksecurefunc(name, func)` | Runs `func` after the global function `name` and leaves that one untouched | client dump, `GlobalAPI.lua:6888` |
 | `UpdateContainerFrameAnchors()` | The game's layout of its bag windows. Runs after one opens or closes, but not when the bank opens while bags are open. Inferred: also when the interface hides, because the `OnHide` of each open window runs it | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1380, 808, 1314, 2155` |
 | `ContainerFrameCombinedBags`, `ContainerFrame1` to `ContainerFrame7`, `NUM_CONTAINER_FRAMES` | The bag windows, one for combined bags and the others for separate bags, reagent bag and keyring, and how many of the others there are | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:298-304, 313`; `ContainerFrame.lua:8` |
+| `bagWindow:EnumerateValidItems()` | For a `for` loop: index and item button of every slot, empty ones included. Ask only visible windows, because the call writes the size into a window that has none yet. Never store a button: the game hands them out anew each time a bag opens | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:575, 535-541, 1058-1078` |
+| `itemButton:GetBagID()` | The bag its slot belongs to, also in the window for combined bags | same file, `:1845` |
 | `BankFrame` | The bank window. Has its place before it is shown, but its final width only after its `OnShow` has opened the bags | `Blizzard_UIPanels_Game/Camelot/BankFrame.xml:59, 92`, `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:494-498`, `Blizzard_UIPanels_Game/Mainline/BankFrameTemplates.lua:97-102, 1115` |
 | `SlashCmdList` | Handlers of the slash commands | `Blizzard_ChatFrameBase/Shared/SlashCommandsRegistry.lua:16` |
 | `## AddonCompartmentFunc` in the TOC | Names a global function, called with the addon name and the mouse button | `Blizzard_Minimap/Mainline/AddonCompartment.lua` |
@@ -113,6 +118,7 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | Atlases `common-stat-bar-BG`, `common-stat-bar-white`, `common-stat-bar-Mask` | `Blizzard_SharedXML/Camelot/ProgressBars/ColoredProgressBar.xml:16, 19, 25` |
 | Atlases `charactercreate-customize-dropdown-linemouseover-side`, `charactercreate-customize-dropdown-linemouseover-middle` | `Blizzard_UIPanels_Game/Camelot/SkillsFrame.xml:73, 88` |
 | File `Interface\Common\WhiteIconFrame` | `Blizzard_ItemButton/Shared/ItemButtonTemplate.xml:43` |
+| File `Interface\Store\store-item-highlight` | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:126` |
 | Values for `layer`, `point`, frame strata, blend mode, wrap mode and smoothing | `Blizzard_SharedXML/UI.xsd:32, 4, 18, 42, 178, 1503` |
 
 ## Not on Forever

@@ -93,7 +93,7 @@ Add the states the feature brings with it, such as a paused session.
 ## Tooltips
 
 - `GameTooltip:SetOwner(row, anchor)`, add the lines, then `GameTooltip:Show()`.
-- `GameTooltip:Hide()` on `OnLeave`.
+- Call `GameTooltip:Hide()` only while `GameTooltip:IsOwned(row)` is true for a row of ours. The game shares this tooltip, so a redraw would otherwise close the one of a bag item.
 - Do not create tooltip frames of your own.
 
 ## Accessibility check

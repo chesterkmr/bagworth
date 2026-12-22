@@ -19,8 +19,8 @@
 
 ## 3. Documentation
 
-- [ ] 3.1 Add the newly used WoW names and the glow's file to `forever-api.md`, and to the `wow-addon-coding` skill the sentence about bag windows and the new test, and verify each name has a source and the build number
-- [ ] 3.2 Describe the highlight in README.md ("What it does" and step 4 of "Testing in the game") and add one line for `tests/highlight_test.lua` to the file list in CLAUDE.md, which the owner has approved, and verify the text matches what the panel does
+- [x] 3.1 Add the newly used WoW names and the glow's file to `forever-api.md`, and to the `wow-addon-coding` skill the sentence about bag windows and the new test, and verify each name has a source and the build number
+- [x] 3.2 Describe the highlight in README.md ("What it does" and step 4 of "Testing in the game") and add one line for `tests/highlight_test.lua` to the file list in CLAUDE.md, which the owner has approved, and verify the text matches what the panel does
 
 ## 4. In-game checks by the owner
 
