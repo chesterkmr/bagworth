@@ -8,7 +8,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 | Part | Made of | Place, size |
 |---|---|---|
 | Frame | `BaggregateTracker`, child of `UIParent`, `DefaultPanelFlatTemplate` (SUP:549). The game's own loot window is the same template, movable (`Blizzard_FrameXML/Mainline/LootHistory.xml:193`) | Strata `MEDIUM`, toplevel, takes the mouse, movable, clamped, dragged with the left button anywhere outside the buttons. First place: `LEFT` of `UIParent`, 16, 0, clear of the bags |
-| Title, close button | `TitleContainer.TitleText`, anchored as Purse. `UIPanelCloseButtonDefaultAnchors` (SUP:153) with **an `OnClick` of our own** that hides the frame, as the stopwatch does (TM:585). The template's own calls `HideUIPanel`, which an addon may not do in combat (`Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:854`) | Button 24 by 24, top right, from the template |
+| Title, close button | `TitleContainer.TitleText`, anchored as Purse. `UIPanelCloseButtonDefaultAnchors` (SUP:153) with **an `OnClick` of our own** that hides the frame, as the stopwatch does (TM:585). The template's own calls `HideUIPanel`, which an addon may not do in combat (`Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:854`) | Size and place of the button come from the template, we set neither. On Forever 28 by 28 at `TOPRIGHT` 0, 3: `Blizzard_SharedXML/Camelot/SharedUIPanelTemplates.lua:1-5` replaces the 24 by 24 of the Mainline file. It ends 25 below the top edge, the number starts at 28 |
 | Light | Atlas `UI-Character-Info-ItemLevel-Bounce`, as Purse, no flare | Content width, behind number and clock, 3 more above and below |
 | Number, clock | One text each | Number centred on the content. Clock: left-aligned in a box as wide as "00:00:00", the box centred, so only the digits that change move |
 | Bar box, bar, mask, edge | As Purse: `common-stat-bar-BG`, `-white`, `-Mask`. Two `StatusBar`s, coins above items | Box content width + 8, 29 high |
@@ -16,7 +16,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 | Row, light strip, icon border, columns | As Purse. No mouse on the rows. The strip here is the flash, on an own frame inside the row | Content width + 12 |
 | Row icons | Coins `Interface\Icons\inv_misc_coin_01` (`Blizzard_UIPanels_Game/Mainline/QuestInfo.xml:715`), items `Interface\Icons\Inv_misc_bag_08`, the backpack (`Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:938`). Over both `Interface\Common\WhiteIconFrame` in the color of the bar | 24 by 24 |
 | Divider | Atlas `Options_HorizontalDivider` (`Blizzard_Settings_Shared/Blizzard_SettingsList.xml:19`) | Content width, 1 high |
-| Start / Pause / Resume, Reset | **One** `UIPanelButtonTemplate` (SUP:315) that changes its word. Reset: a second one | Left end of the content, H high, widest of the three words + 28 wide. Reset 8 right of it, text + 28 wide |
+| Start / Pause / Resume, Reset | **One** `UIPanelButtonTemplate` (SUP:315) that changes its word. Reset: a second one | Left end of the content, H high, widest of the three words + 28 wide. Reset 8 right of it, text + 28 wide. Both `SetHitRectInsets(0, 0, -1, -1)` as Tracker, so 24 high to click |
 | History, **later** (`keep-session-history`) | `UIPanelButtonTemplate` | Right end of the content, as Tracker on the bag panel. Until then the place stays empty; it needs 16 to Reset |
 
 ## Layout
@@ -33,7 +33,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 | Total: no icon, name in line with the other names | the larger of 24 and scaled 14 + 8 | 1 |
 | Buttons | H = larger of 22 and scaled 12 + 8. Then 14 to the edge | 12 |
 
-**252 wide, 254 high** at the normal Text Size, 352 high at 200%. **Width** = 32 + the widest of 220, a row, the buttons, the note line, 32 + the line under Items. Measure every text this window can show and a gold column for 88,888, whether shown or not. Then no state and no amount moves a button. Measure anew only for a new text size or colorblind mode; keep the top left corner in place then.
+**252 wide, 254 high** at the normal Text Size, 352 high at 200%. **Width** = 32 + the widest of 220, a row, the buttons, the note line, 32 + the line under Items. Measure every text this window can show and a gold column for 88,888, whether shown or not. Then no state and no amount moves a button. Measure anew each time the window opens, for a new text size and for colorblind mode: a change of either while it is closed would be missed otherwise. The top left corner stays in place each time.
 
 ## Text
 | Text | Font object | Color | Wording |
@@ -65,7 +65,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 - **Loot:** the new amount is there at once. The strip of the row that grew fades from alpha .2 to 0 in 0.3 s, `OUT`. Total does not flash. The bars glide with `Enum.StatusBarInterpolation.ExponentialEaseOut`. Nothing moves on opening. No sound for loot.
 - **Sound,** as the stopwatch (TM:240-247, 585-588, 698-711): Start, Resume and opening with Tracker `IG_MAINMENU_OPTION_CHECKBOX_ON`, Pause and Reset `..._CHECKBOX_OFF`, closing `IG_MAINMENU_QUIT`.
 
-**Shared with `UI.lua`:** frame with title, light, number font, bar box with mask and edge, strip, row with icon and coin columns, column measuring, `coinText` (with a zero), button height, the size constants, redraw on Text Size and colorblind mode.
+**Shared with `UI.lua`:** frame with title, light, number font, bar box with mask and edge, strip, row with icon and coin columns, column measuring, `coinText` (with a zero), button height, the size constants. Not shared: the redraw on Text Size and colorblind mode, each window has its own (design decision 11).
 
 ## To look at in the game
 | What | How to see it | If it fails |

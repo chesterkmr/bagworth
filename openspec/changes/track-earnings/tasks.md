@@ -1,47 +1,107 @@
-## 1. Find out what the game prints
+"Decision" is a decision in `design.md`, "sheet" is `build-sheet.md`. "All checks" means `luacheck .` and every test in `tests/`.
 
-- [ ] 1.1 **Owner, in game, before anything is built:** go through the eight points in design.md under "What the first task must record" with `/etrace`, including the dungeon check, and verify each point has a noted event and wording, or "nothing appears"
-- [ ] 1.2 Compare the result with the table in design decision 1 and write the confirmed texts into `forever-api.md` with the build number, and verify every row marked [Unverified] there is now confirmed or corrected. **If a counted row is wrong, or a row that must not count uses a counted text, stop and correct this change with `/opsx:update` before going on**
+**Order.** Each group ends with something finished that is checked and committed.
 
-## 2. Maths and messages
+| Group | Needs | Needs the look at the game's messages (group 5)? |
+|---|---|---|
+| 1 Session and prices | nothing | no |
+| 2 Shared window parts | nothing | no |
+| 3 Tracker window | 1 and 2 | no |
+| 4 Tracker button | 3 | no |
+| 5 What the game prints | nothing: **the owner can do it at any time, best before group 3** | is the look |
+| 6 Reading the messages | 1 and 5 | **yes** |
+| 7 Counting the loot | 3 and 6 | **yes** |
+| 8 Documentation | 4 and 7 | yes, through 7 |
+| 9 Checks in the game | 8, but 9.1, 9.2 and 9.6 already after 4 | those three do not |
 
-- [ ] 2.1 Write the pattern building and message reading in `Earnings.lua` with `tests/earnings_test.lua`, and verify the test covers: one item, several items, coins alone, own share, another player's coins and item, bought, crafted, refund, a coin amount that cannot be fully read, Russian plural forms, the Korean share, and that Korean is recognised as "coins only"
-- [ ] 2.2 Write the session functions in `Earnings.lua` (start, pause, resume, stop for logout, continue after reload, add coins, add item, gold per hour), and verify the test covers: pause excluded, 8 hours offline excluded, reload while running and while paused, 30 minutes with 1 gold 50 silver gives 3 gold, and no rate before 60 seconds
+From group 3 until group 7 the window counts no loot, so no version is released in between.
 
-## 3. Tracking
+## 0. Look of the window
 
-- [ ] 3.1 Share the price lookup in `Bags.lua` as `ns.getVendorPrice`, use it in the bag scan too, and verify all tests pass and `Bags.lua` is the only file that calls `C_Item.GetItemInfo`
-- [ ] 3.2 Add `Earnings.lua` and `Tracker.lua` to the TOC and `BaggregateCharacterDB` to the TOC and `.luacheckrc`, and verify `luacheck .` and all tests pass
-- [ ] 3.3 Handle the loot messages, hidden messages and waiting items in `Tracker.lua`, and verify by reading the code that the hidden-value check comes before any other use of the text and that the loot events are registered only while a session runs
-- [ ] 3.4 Handle logout, login, reload and other loading screens, and verify by reading the code that each of the four cases follows design decision 6
+- [x] 0.1 **Designer:** make `mockup.html` and `build-sheet.md` in this folder for the tracker window, and verify they follow "Chosen direction" in the `wow-addon-design` skill, use the game's own art, and show every state in the design's "What the window shows"
+- [x] 0.2 **Owner:** look at the mockup and approve it, and verify the build sheet names the date of the approval. Approved on 2026-12-22: layout "Ledger" with a Total line
 
-## 4. Look of the window
+## 1. Session and prices
 
-Can be done at any time before group 5.
+- [ ] 1.1 Move the price lookup in `Bags.lua` into `ns.getVendorPrice` (decision 8) and use it in the bag scan, extend `tests/bags_test.lua` by a direct call for an item with a price, without one, and still loading, and verify all checks pass and `Bags.lua` is the only file that calls `C_Item.GetItemInfo`
+- [ ] 1.2 Move the rule for the parts of the bar in `Summary.lua` into `ns.getShares` (decision 8), extend `tests/summary_test.lua` by a list with one 0 and a list of only 0, and verify all checks pass with the older cases unchanged
+- [ ] 1.3 Write the session, gold per hour and the waiting list in `Earnings.lua` (decisions 6, 7, 8 and 9), without the message reader, with `tests/earnings_test.lua`. Add the file to the TOC above `UI.lua` and to the install list in README.md. Verify all checks pass and the test covers:
+  - time: a pause and 8 hours offline are not counted, login pauses, reload while running goes on, reload while paused stays paused, and closing twice in a row counts the time once
+  - gold per hour: 30 minutes with 1 gold 50 silver give 3 gold; 00:42:17 with 3 gold 40 silver 15 copper give 4 gold 82 silver; 30 minutes with 40 silver 5 copper give 80 silver 10 copper; nothing at 59 seconds and a number at 60
+  - waiting list: a price that is there at once, one that comes later, price 0, several of one item with one price call, one item that arrives while another keeps waiting, and no item counted twice
 
-- [ ] 4.1 **Designer:** make `mockup.html` and `build-sheet.md` in this folder for the tracker window, and verify they follow "Chosen direction" in the `wow-addon-design` skill, use the game's own art, and show every state in the design's "What the window shows"
-- [ ] 4.2 **Owner:** look at the mockup and approve it, and verify the build sheet names the date of the approval. If it contradicts this plan, correct the plan with `/opsx:update` before group 5
+## 2. Shared window parts
 
-## 5. Window
+- [ ] 2.1 Move the parts both windows draw alike into the functions of the table in decision 8, all in `UI.lua`, and use them for the bag panel. Verify all checks pass with `tests/highlight_test.lua` unchanged. Then compare before and after with a throwaway script outside the repo: with stand-ins like those of `tests/highlight_test.lua` that write down every call on our own frames, the bag panel ends up with the same sizes, anchors, textures, fonts, colors and texts for four qualities, for some items loading, for only loading items and for empty bags
 
-- [ ] 5.1 Build the tracker window as in `build-sheet.md`, taking from `UI.lua` what both windows draw alike (design decision 8), and verify `luacheck .` is clean, each state in the design's "What the window shows" has its branch, and every template, font, texture, size and color is the one the build sheet names
-- [ ] 5.2 Add dragging, the one-second redraw while running, and opening after login when a session exists, and verify the redraw stops when the window is hidden or the session is paused
-- [ ] 5.3 Add the "Tracker" button to the bag panel, at the place its build sheet keeps free, and `/baggregate tracker` to the command, and verify `/baggregate` alone still toggles the bag panel
+## 3. Tracker window
 
-## 6. Documentation
+After this group `/baggregate tracker` opens the window, and time, buttons and saving work. It counts no loot yet.
 
-- [ ] 6.1 Update the skills and CLAUDE.md as listed in the design's departure table, and verify each row of the table has its edit
-- [ ] 6.2 Add the newly used WoW names to `forever-api.md`, and verify each has a source and the build number
-- [ ] 6.3 Describe the tracker in README.md: what counts, what does not, vendor prices only, Korean counts only coins, a crash loses unsaved progress, and verify the text matches the spec
+- [ ] 3.1 Create `Tracker.lua` with the window and everything that stands still in it (sheet: "Parts", "Layout", "Text"; decision 11), its two buttons included. They come from `ns.createButton`, which is new in `UI.lua` (decision 8). Add the file to the TOC below `UI.lua` and to the install list in README.md. Verify all checks pass, every template, font, texture, size and color is the one the sheet names, the width is measured from every text the window can show, and no number stands in both `UI.lua` and `Tracker.lua`
+- [ ] 3.2 Draw the states of the sheet except "Only coins counted" and "Tracker on the bag panel", let the buttons start, pause, resume and reset, and add the ticker and the sounds (decision 10; sheet: "States", "Motion and sound"). Verify each row of the table in decision 10 has its place in the code, Total is always set together with coins and items, and Reset leaves no value and no note behind
+- [ ] 3.3 Save the session in `BaggregateCharacterDB`, handle logout, login, reload and other loading screens, and open the window after login and reload if there is a session (decisions 6 and 7). Add the name to the TOC and `.luacheckrc`. Verify by reading the code that the saved table is touched only after `ADDON_LOADED`
+- [ ] 3.4 Add dragging, the X with its own click handler, redrawing on Text Size and colorblind mode, and `/baggregate tracker` (decisions 11 and 12), and verify by reading the code that `HideUIPanel` and `UISpecialFrames` are not used for this window, the callbacks have the tracker's own frame as owner, and `/baggregate` alone still toggles the bag panel. `tests/highlight_test.lua` now calls the command with an empty text, as the game does
+- [ ] 3.5 Write `tests/tracker_test.lua` and move the stand-ins it shares with `tests/highlight_test.lua` into `tests/own_frames.lua` (decision 13), and verify all checks pass and the new test covers:
+  - no session, start, first minute, pause, resume and reset, each with the texts of all five values, the note line, the line under Items and the word on the button
+  - the ticker runs only while a session runs and the window is visible, and again after the window was hidden and shown
+  - gold per hour changes at a multiple of 10 counted seconds and not in between, also when a tick comes late
+  - login, reload while running, reload while paused, a loading screen on the way, and a character without a session. The session is never written into the account-wide `BaggregateDB`
+  - Text Size and colorblind mode changed while the window is open, and while it is closed: it is measured anew at once or when it opens, and its top left corner stays in place
+  - a saved session with a waiting item, and one that is marked incomplete
+  - the X closes the window, and the session goes on
 
-## 7. In-game checks by the owner
+## 4. Tracker button
 
-- [ ] 7.1 Start a session, loot coins and items alone and in a group, gather, and verify coins and items grow by exactly the amounts in the chat and the tooltips
-- [ ] 7.2 With a session running, buy, craft, hand in a quest, take mail, trade, use the bank and sell the loot, and verify neither line changes
-- [ ] 7.3 Pause, loot, resume, `/reload` while running and while paused, log out for some minutes and log in, and verify the time and the state after each step
-- [ ] 7.4 Drag the window, `/reload`, restart the game, and verify it opens where it was left. If not, save the position as in design decision 12 and check again
-- [ ] 7.5 Open and close the bags, press Escape, get stunned, and verify the window stays
-- [ ] 7.6 Run a dungeon with a session, and verify the loot is counted, or the note about loot that could not be counted appears
-- [ ] 7.7 Run the accessibility check in the `wow-addon-design` skill on the window, except the Escape point, and verify every point
-- [ ] 7.8 If the game can be switched to Russian: loot 1 to 5 coins of a kind, and verify the amounts are right. If not tested, README.md says so
-- [ ] 7.9 Send a screenshot of the window beside the bag panel. The designer compares it with `mockup.html` and `build-sheet.md`. Verify the designer reports a match, or that each difference is fixed or accepted by the owner
+After this group the owner can take a first look in the game, see 9.1, 9.2 and 9.6.
+
+- [ ] 4.1 Add the "Tracker" button to the bag panel with `ns.createButton`, at the place its [build sheet](../show-bag-value/build-sheet.md) keeps free, include it in the width of the panel, and let it open and close the window. Verify all checks pass, with the new names added to the stand-ins of `tests/highlight_test.lua`, and by reading the code that the Filter button and its marks keep their place
+- [ ] 4.2 Let the button look pressed in while the window is open (decision 11; sheet: "Tracker on the bag panel"), and verify `tests/tracker_test.lua` covers the look after a click on the button, after the X, after the command, and after the bag panel was closed and opened with the tracker open
+
+## 5. What the game prints
+
+Can be done at any time. Groups 1 to 4 do not wait for it.
+
+- [ ] 5.1 **Owner, in the game:** paste the line from design.md, "What the first look must record", go through its eight points, and verify each has a screenshot or a note of the `BG` line, or "nothing appears". Points 1, 2 and 4 are enough to know whether the plan holds, so do them first
+- [ ] 5.2 Compare the result with the table in decision 1, write the confirmed texts into `forever-api.md` with the build number and without character names, and verify every row marked [Unverified] there is confirmed, corrected or named as not tested. **If a counted row is wrong, if a row that must not count uses a counted text, or if hidden messages cannot be recognised, stop and correct this change with `/opsx:update` before group 6**
+
+## 6. Reading the messages
+
+- [ ] 6.1 Write `ns.createReader` in `Earnings.lua` (decisions 2, 3, 4 and 8) and extend `tests/earnings_test.lua`, and verify all checks pass and the test covers:
+  - the raw texts recorded in 5.1, as they are
+  - counted: one item, several items, coins alone, own share
+  - ignored: another player's coins and item, bought, crafted, refund, a won roll, and whatever 5.1 recorded for an item that stays on the corpse because the bags are full
+  - a coin amount that cannot be fully read
+  - Russian plural forms, the Korean share, and that Korean is recognised as "only coins"
+
+## 7. Counting the loot
+
+- [ ] 7.1 Listen to the two loot messages while a session runs, count coins and items, and mark the session for a hidden or unreadable one (decisions 1, 3, 5 and 10), and verify by reading the code that the check for a hidden text comes before any other use of it, and `tests/tracker_test.lua` covers: coins and an item with the window open and closed, loot while paused and without a session, a hidden message, an unreadable coin message, a Poor item while Poor is switched off in the bag panel, sums that stay when the bags or the player's money change afterwards (loot destroyed or sold), and that nothing is listened to without a running session
+- [ ] 7.2 Ask for missing prices again when they arrive, also after login (decision 9), and verify the test covers: a price before the next tick, which shows no note; one after it, which shows the note and takes it away; one that arrives inside the price call; one that arrives while paused; Reset while a pass is queued for the next frame, which counts nothing and raises no error; a failed load; and that the event is listened to only while something waits
+- [ ] 7.3 Add the state "Only coins counted" (decision 4; sheet: "States"), and verify the test covers it with the Korean texts: Total equals the coins, and an item changes nothing
+- [ ] 7.4 Add the flash of the row that grew and the gliding bar (sheet: "Motion and sound"), and verify by reading the code that the new amounts are set before either starts, neither runs when the window opens, and Total does not flash
+
+## 8. Documentation
+
+- [ ] 8.1 Update the skills and CLAUDE.md as listed in the design's departure table, and verify each row of the table has its edit. In CLAUDE.md only the list under "Files" changes. That edit needs the owner's agreement, which is asked for together with this plan
+- [ ] 8.2 Add the newly used WoW names to `forever-api.md`, and verify each has a source and the build number
+- [ ] 8.3 Describe the tracker in README.md: what counts, what does not, vendor prices only, Korean counts only coins, a crash loses unsaved progress, and how to test it in the game. Verify the text matches the spec
+
+## 9. In-game checks by the owner
+
+- [ ] 9.1 **Can be done after group 4, before any loot is counted.** Compare the bag panel with how it looked before: only the Tracker button is new. Start, pause, resume and reset, drag the window, `/reload` while running and while paused, restart the game, and verify the time and the state after each step, and that the window opens where it was left. If it does not, save the position as in decision 12 and check again
+- [ ] 9.2 In combat: open the window with the button and with `/baggregate tracker`, press all its buttons, drag it and close it with the X, and verify there is no "action blocked" message. Report one if it comes, do not work around it
+- [ ] 9.3 Start a session, loot coins and items alone and in a group, gather, and verify coins and items grow by exactly the amounts in the chat and the tooltips, and Total is their sum
+- [ ] 9.4 With a session running, buy, craft, hand in a quest, take mail, trade, use the bank and sell the loot, and verify coins, items and Total do not change
+- [ ] 9.5 Pause, loot, resume, then log out, log in with another character for some minutes and return, and verify the other character has no session, and the time, the amounts and the state of the first after each step
+- [ ] 9.6 Open and close the bags, press Escape, get stunned, and verify the window stays
+- [ ] 9.7 Run a dungeon with a session, and verify the loot is counted, or the note about loot that could not be counted appears
+- [ ] 9.8 Go through every point under "To look at in the game" in the sheet, and verify each is fine or has its fallback built:
+  - gray and gold bar quieter than the number, "Paused" readable in it
+  - light on and off seen from the corner of the eye, and the flash not disturbing in a fight
+  - only the digits of the clock that change move
+  - the Tracker button stays pressed in after a click, after closing the bags, and is up again after the X
+  - coin icon, bag icon and divider beside the bag panel
+- [ ] 9.9 Run the accessibility check in the `wow-addon-design` skill on the window, except the Escape point, with 200% text and colorblind mode together as well, and verify every point
+- [ ] 9.10 If the game can be switched to Russian: loot 1 to 5 coins of a kind, and verify the amounts are right. If not tested, README.md says so
+- [ ] 9.11 Send a screenshot of the window beside the bag panel. The designer compares it with `mockup.html` and `build-sheet.md`. Verify the designer reports a match, or that each difference is fixed or accepted by the owner
