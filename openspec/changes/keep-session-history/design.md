@@ -12,28 +12,19 @@
 - Statistics, sorting and filtering.
 - Storing single items. An entry is one line.
 
-## Layout
+## What the window shows
 
-```
- Tracker window                  History window
- +----------------------------+  +------------------------------------------+
- | Tracker                [x] |  | History                              [x] |
- | ...                        |  |                                          |
- | [ Pause ]        [ Reset ] |  | Stranglethorn Vale      2g 68s 94c / h ^ |
- |                            |  | 12/21/2026  Name  00:34:12  [ Delete ] # |
- | [History]                  |  | ---------------------------------------- |
- +----------------------------+  | Westfall                   98s 10c / h # |
-                                 | 12/20/2026  Name  01:12:05  [ Delete ] | |
- Nothing saved                   | Incomplete: some loot was not counted. | |
- +----------------------------+  | ---------------------------------------- |
- | History                [x] |  | Duskwood                1g 40s 00c / h | |
- |                            |  | 12/20/2026  Alt   00:20:44  [ Delete ] v |
- | No sessions yet. Reset in  |  +------------------------------------------+
- | the tracker saves one.     |
- +----------------------------+
-```
+How it looks is not settled here. The designer makes `mockup.html` and `build-sheet.md` in this folder and the owner approves them before the window is built (task group 2). The window has to look like Blizzard's own interface, as the owner decided for all windows on 2026-12-22. Which frame, buttons and art of the game it uses is left to the mockup. Mockup and build sheet follow "Chosen direction" in the `wow-addon-design` skill and cover:
 
-Two lines per entry, so that a long zone name has nearly the full width and the amount is never cut off. "History", "Delete" and "Unknown" are the client's words (Dump `GlobalStrings/enUS.lua:11144, 5776, 24148`).
+| Part or state | Shown |
+|---|---|
+| Entry | Zone, gold per hour, date, character, length and a Delete button. The longest zone name and a very large amount both fit without being cut |
+| Incomplete entry | The same, and "Incomplete: some loot was not counted." |
+| Long list | Scrolls, see decision 5 |
+| Nothing saved | "No sessions yet. Reset in the tracker saves one." |
+| Tracker window | Its new "History" button |
+
+"History", "Delete" and "Unknown" are the client's words (Dump `GlobalStrings/enUS.lua:11144, 5776, 24148`).
 
 ## Decisions
 
@@ -56,9 +47,9 @@ The new entry is added and the list sorted by `startedAt`, newest first. Without
 `WowScrollBoxList` and `MinimalScrollBar`, connected with `ScrollUtil.InitScrollBoxListWithScrollBar` (UI `Blizzard_SharedXML/Shared/Scroll/ScrollUtil.lua:137`), a view from `CreateScrollBoxListLinearView` (`ScrollBoxLinearView.lua:246`) with `SetElementInitializer` (`ScrollBoxListView.lua:496`), and the data from `CreateDataProvider` (Dump `FrameXML.lua:1188`). It creates frames only for the visible entries and reuses them.
 *Rejected:* one frame per entry (frames are never freed), and pages with buttons (own code for something the client has).
 
-**6. The window is `DefaultPanelTemplate` with `SetTitle` and `UIPanelCloseButtonDefaultAnchors`,** as the design skill says for a window with a title bar. It is named `BaggregateHistory`, movable, and in `UISpecialFrames`, so Escape closes it. It is a window to look something up in. The tracker is one to keep open, and stays out of that list.
+**6. The window.** Frame, close button and look are in the build sheet. The window is named `BaggregateHistory`, movable, and in `UISpecialFrames`, so Escape closes it. It is a window to look something up in. The tracker is one to keep open, and stays out of that list.
 
-**7. Delete is a small `UIPanelButtonTemplate` button in each entry.**
+**7. Delete is a small button in each entry.** Its look is in the build sheet.
 It removes that entry's table from the list, not a position, so a list that changed in between cannot lose the wrong one.
 *Rejected:* a right-click menu (nothing would show that deleting is possible), and a confirmation (a click more for every entry; the loss is one line). If the owner wants the confirmation, it is one added step.
 
@@ -76,7 +67,7 @@ It removes that entry's table from the list, not a position, so a list that chan
 |---|---|
 | `UnitName("player")` | Docs `UnitDocumentation.lua:2489`. Its result can be hidden for other units, but by the docs not for player-controlled ones |
 | `date` | Dump `GlobalAPI.lua:6944` |
-| `DefaultPanelTemplate`, `UIPanelCloseButtonDefaultAnchors`, `UIPanelButtonTemplate` | in the design skill's `ui-templates.md` |
+| Everything that draws the window and its buttons | the build sheet |
 
 ## Risks / Trade-offs
 

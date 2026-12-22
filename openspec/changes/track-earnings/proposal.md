@@ -29,6 +29,7 @@ Not part of this change:
 
 - Two new Lua files, `Earnings.lua` and `Tracker.lua`, and a test file, `tests/earnings_test.lua`.
 - `Bags.lua` shares its price lookup. `UI.lua` gets a button and passes `tracker` on from the command.
+- How the window looks is not settled yet, only that it looks like a part of the game's own interface. The designer makes a mockup, and the owner approves it before the window is built.
 - The addon saves the running session per character, so the TOC gains a second saved variable.
 - **The plan rests on which messages the game prints for loot.** That is known from the game's texts, not from watching it. The first task checks it in game. If the result differs from the table in design.md, the plan is corrected before anything is built.
 

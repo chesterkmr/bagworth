@@ -23,6 +23,7 @@ Not part of this change: averages and comparisons, filters, sorting by column, e
 ## Impact
 
 - One new Lua file, `History.lua`, for the window. The rule for what is saved goes into `Earnings.lua` and its test.
+- How the window looks is not settled yet, only that it looks like a part of the game's own interface. The designer makes a mockup, and the owner approves it before the window is built.
 - The account-wide saved data grows by one small entry per session. Nothing is removed automatically.
 
 ## Assumptions to confirm

@@ -1,6 +1,6 @@
 ## Purpose
 
-Shows the player what the items in their bags sell for at a vendor, as one row per item quality and a total, next to the open bags.
+Shows the player what the items in their bags sell for at a vendor, next to the open bags: the total, the share of each item quality in it, and one row per quality.
 
 ## ADDED Requirements
 
@@ -24,8 +24,34 @@ The panel SHALL show one row for each item quality that is switched on and has a
 - **WHEN** the bags hold priced items of all six qualities and all are switched on
 - **THEN** six rows are shown in the order Poor, Common, Uncommon, Rare, Epic, Legendary
 
+### Requirement: Picture of the most valuable stack
+Each row SHALL show the picture of the stack that is worth most in that row. When several stacks are worth the same, it SHALL be the first of them in the bags.
+
+#### Scenario: Stack against single item
+- **WHEN** the Common row counts a stack of 20 cloth worth 10 copper each and one ore worth 1 silver
+- **THEN** the row shows the picture of the cloth
+
+#### Scenario: Equal worth
+- **WHEN** the two most valuable stacks of a row are both worth 2 silver
+- **THEN** the row shows the picture of the one that comes first in the bags
+
+### Requirement: Share of each quality
+The panel SHALL show a bar in which every visible row has a part, in the order of the rows and in the color of its quality. Each part SHALL be as wide as the row's share of the total, and the parts together SHALL fill the bar. A very small share SHALL still get a part that can be seen.
+
+#### Scenario: Two qualities
+- **WHEN** the Poor row shows 1 silver and the Common row shows 3 silver
+- **THEN** the first quarter of the bar is the Poor part and the rest is the Common part
+
+#### Scenario: Very small share
+- **WHEN** the Poor row shows 1 copper and the Rare row shows 10 gold
+- **THEN** the Poor part can still be seen, and the bar is exactly full
+
+#### Scenario: Only one quality
+- **WHEN** only the Common row is visible
+- **THEN** its part fills the whole bar
+
 ### Requirement: Total of the visible rows
-The panel SHALL show a total that equals the sum of the rows that are visible.
+The panel SHALL show a total that equals the sum of the rows that are visible. The total SHALL stand at the top, under the label "Sell Price", and be the largest text on the panel.
 
 #### Scenario: All rows visible
 - **WHEN** the rows show 50 copper and 2 silver
@@ -43,6 +69,18 @@ The panel SHALL show a total that equals the sum of the rows that are visible.
 - **WHEN** the total is 123,456 gold 78 silver 90 copper
 - **THEN** the whole amount is readable, with nothing cut off or overlapping
 
+### Requirement: Pointing at a row
+While the player points at a row, that row SHALL stand out and its part of the bar SHALL stay bright while the other parts darken. Clicking a row SHALL do nothing.
+
+#### Scenario: Pointing at Common
+- **WHEN** the player points at the Common row
+- **THEN** the Common row stands out, and only the Common part of the bar stays bright
+- **AND** everything looks as before once the mouse leaves the row
+
+#### Scenario: Rows move under the mouse
+- **WHEN** the player points at a row, and a change in the bags puts another row or none under the mouse
+- **THEN** only the row that is now under the mouse stands out, if there is one
+
 ### Requirement: Items without a vendor price
 The panel MUST NOT count items that have no vendor price in any row or in the total.
 
@@ -53,6 +91,10 @@ The panel MUST NOT count items that have no vendor price in any row or in the to
 #### Scenario: Nothing has a price
 - **WHEN** the bags hold items but none of them has a vendor price
 - **THEN** the panel says that nothing in the bags has a vendor price, and shows no rows and no total
+
+#### Scenario: Nothing has a price and its quality is switched off
+- **WHEN** the bags hold only a hearthstone, a Common item, and Common is switched off
+- **THEN** the panel says that nothing in the bags has a vendor price, and not that a quality is switched off
 
 ### Requirement: Which items are counted
 The panel SHALL count the items in all of the player's equipped bags, whether or not each bag is open on screen. It MUST NOT count items in the bank, in the keyring, or worn by the character.
@@ -66,11 +108,20 @@ The panel SHALL count the items in all of the player's equipped bags, whether or
 - **THEN** there is no Rare row
 
 ### Requirement: Quality switches
-The player SHALL be able to switch each of the six qualities on and off from the panel. All six MUST be on when the addon is used for the first time. The choice SHALL be kept between sessions and apply to every character on the account.
+The player SHALL be able to switch each of the six qualities on and off from the panel. All six MUST be on when the addon is used for the first time. The choice SHALL be kept between sessions and apply to every character on the account. While a quality is switched off, the panel SHALL show which one, without an amount.
 
 #### Scenario: First use
 - **WHEN** a player opens the bags for the first time with the addon installed
-- **THEN** all six qualities are switched on
+- **THEN** all six qualities are switched on, and nothing hints at a switched-off quality
+
+#### Scenario: Several at once
+- **WHEN** the player opens the switches and switches off Poor and then Common
+- **THEN** the switches stay open, and the rows stay in view and follow each click
+
+#### Scenario: Hint
+- **WHEN** Poor is switched off
+- **THEN** beside the Filter button there is a mark for each of the six qualities, and the one for Poor differs in shape from the others
+- **AND** the marks disappear when Poor is switched on again
 
 #### Scenario: Choice is kept
 - **WHEN** the player switches Poor off, logs out, and logs in with another character on the same account
@@ -81,19 +132,30 @@ The player SHALL be able to switch each of the six qualities on and off from the
 - **THEN** the Poor row appears with 50 copper and the total grows by 50 copper
 
 #### Scenario: Everything present is switched off
-- **WHEN** the bags hold only Common items and Common is switched off
+- **WHEN** the bags hold only Common items with a vendor price and Common is switched off
 - **THEN** the panel says that every quality in the bags is switched off, and the switches can still be reached
 
+### Requirement: Buttons stay put
+The buttons SHALL be at the bottom edge of the panel, and that edge SHALL keep its place when rows appear or disappear. While the panel is open, a change of rows or amounts MUST NOT make it narrower.
+
+#### Scenario: A row disappears
+- **WHEN** the player switches Poor off and the Poor row disappears
+- **THEN** the panel gets lower from the top, and the Filter button is exactly where it was
+
 ### Requirement: Items still loading
-While the game has not yet delivered the price of an item, the panel SHALL show that item information is still loading and SHALL mark the total as not final. It MUST NOT treat such an item as worth nothing without saying so.
+While the game has not yet delivered the price of an item, the panel SHALL show that item information is still loading and SHALL mark the total as not final by dimming it. It MUST NOT treat such an item as worth nothing without saying so.
 
 #### Scenario: Right after login
 - **WHEN** the player opens the bags right after login and the prices of 3 items are not known yet
-- **THEN** the rows show the items that are known, and the panel shows that item information is still loading
+- **THEN** the rows show the items that are known, the total is dimmed, and the panel shows that item information is still loading
 
 #### Scenario: Prices arrive
 - **WHEN** the missing prices arrive while the panel is open
-- **THEN** the rows and the total update and the loading note disappears, without the player doing anything
+- **THEN** the rows and the total update, the total is no longer dimmed and the loading note disappears, without the player doing anything
+
+#### Scenario: Two stacks of one item
+- **WHEN** a stack of 20 and a stack of 7 of one Common item are both still loading, and its price of 13 copper arrives
+- **THEN** the Common row includes 3 silver 51 copper for them and the loading note disappears
 
 #### Scenario: Nothing known yet
 - **WHEN** no price in the bags is known yet
@@ -110,6 +172,10 @@ The panel SHALL say that the bags are empty when they hold no items.
 - **WHEN** the player opens bags that hold no items
 - **THEN** the panel says the bags are empty, and shows no rows and no total
 
+#### Scenario: An item without a price arrives
+- **WHEN** the panel says that the bags are empty and the player gets a hearthstone
+- **THEN** the panel says that nothing in the bags has a vendor price
+
 ### Requirement: Opens and closes with the bags
 The panel SHALL appear when the player opens any of their bags in the game's own bag windows and disappear when the last one is closed. This SHALL work with combined and with separate bags.
 
@@ -120,6 +186,10 @@ The panel SHALL appear when the player opens any of their bags in the game's own
 #### Scenario: Separate bags
 - **WHEN** the player uses separate bags, has 3 of them open and closes 2
 - **THEN** the panel stays until the third is closed
+
+#### Scenario: Escape
+- **WHEN** the panel is shown beside open bags and the player presses Escape
+- **THEN** the bags and the panel close together
 
 #### Scenario: Only the keyring
 - **WHEN** the player opens only the keyring
@@ -160,21 +230,29 @@ The command `/baggregate` SHALL show the panel when it is hidden and hide it whe
 - **THEN** the panel is hidden, and it appears again the next time the bags are opened
 
 ### Requirement: Stays up to date
-While it is open, the panel SHALL follow every change to the contents of the bags.
+While it is open, the panel SHALL follow every change to the contents of the bags. New amounts SHALL be readable at once. Movement in the panel SHALL only follow a changed amount, never the opening of the panel or the mouse.
 
 #### Scenario: Selling an item
 - **WHEN** the panel shows Poor 50 copper and the player sells a Poor item worth 10 copper
-- **THEN** the Poor row shows 40 copper and the total drops by 10 copper
+- **THEN** the Poor row shows 40 copper and the total drops by 10 copper at once
+- **AND** a short light behind the total and the gliding bar show that something changed
 
 #### Scenario: Moving an item
 - **WHEN** the player moves an item from one bag to another
 - **THEN** no row and no total changes
 
+### Requirement: Looks like the game's own interface
+The panel SHALL look like a window of the game itself. Its frame, button, menu, text and item pictures SHALL match those of the game's own windows.
+
+#### Scenario: Beside a bag
+- **WHEN** the panel is shown beside an open bag of the game
+- **THEN** both look as if they belong to the same interface
+
 ### Requirement: Readable for every player
 Every row SHALL be understandable without telling colors apart. The panel SHALL follow the player's colorblind mode, text size and item quality colors.
 
 #### Scenario: Colorblind mode
-- **WHEN** colorblind mode is on
+- **WHEN** colorblind mode is on, or the player turns it on while the panel is open
 - **THEN** each row shows the name of its quality, and amounts use letters for gold, silver and copper instead of coin icons
 
 #### Scenario: Largest text size
@@ -183,4 +261,4 @@ Every row SHALL be understandable without telling colors apart. The panel SHALL 
 
 #### Scenario: Changed quality color
 - **WHEN** the player changes the color of Uncommon in the game's options
-- **THEN** the Uncommon row uses the new color without reloading the interface
+- **THEN** everything on the panel that shows the color of Uncommon, such as its part of the bar, uses the new color without reloading the interface

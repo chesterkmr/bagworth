@@ -66,7 +66,8 @@ While the player keeps pointing at a row, the highlight SHALL follow changes in 
 
 #### Scenario: Row disappears
 - **WHEN** the last counted item of the row leaves the bags while the player points at the row
-- **THEN** the row disappears and nothing glows or is dimmed
+- **THEN** the row disappears and its highlight ends
+- **AND** if another row is now under the mouse, the items counted in that row glow instead
 
 ### Requirement: Items stay usable
 The highlight MUST NOT change what happens when the player clicks, drags or points at an item, in and out of combat.

@@ -15,25 +15,33 @@
 - [ ] 3.3 Handle the loot messages, hidden messages and waiting items in `Tracker.lua`, and verify by reading the code that the hidden-value check comes before any other use of the text and that the loot events are registered only while a session runs
 - [ ] 3.4 Handle logout, login, reload and other loading screens, and verify by reading the code that each of the four cases follows design decision 6
 
-## 4. Window
+## 4. Look of the window
 
-- [ ] 4.1 Build the tracker window with its lines, buttons, placeholder and notes, and verify `luacheck .` is clean and each state in the design's layout has its branch
-- [ ] 4.2 Add dragging, the one-second redraw while running, and opening after login when a session exists, and verify the redraw stops when the window is hidden or the session is paused
-- [ ] 4.3 Add the "Tracker" button to the bag panel and `/baggregate tracker` to the command, and verify `/baggregate` alone still toggles the bag panel
+Can be done at any time before group 5.
 
-## 5. Documentation
+- [ ] 4.1 **Designer:** make `mockup.html` and `build-sheet.md` in this folder for the tracker window, and verify they follow "Chosen direction" in the `wow-addon-design` skill, use the game's own art, and show every state in the design's "What the window shows"
+- [ ] 4.2 **Owner:** look at the mockup and approve it, and verify the build sheet names the date of the approval. If it contradicts this plan, correct the plan with `/opsx:update` before group 5
 
-- [ ] 5.1 Update the skills and CLAUDE.md as listed in the design's departure table, and verify each row of the table has its edit
-- [ ] 5.2 Add the newly used WoW names to `forever-api.md`, and verify each has a source and the build number
-- [ ] 5.3 Describe the tracker in README.md: what counts, what does not, vendor prices only, Korean counts only coins, a crash loses unsaved progress, and verify the text matches the spec
+## 5. Window
 
-## 6. In-game checks by the owner
+- [ ] 5.1 Build the tracker window as in `build-sheet.md`, taking from `UI.lua` what both windows draw alike (design decision 8), and verify `luacheck .` is clean, each state in the design's "What the window shows" has its branch, and every template, font, texture, size and color is the one the build sheet names
+- [ ] 5.2 Add dragging, the one-second redraw while running, and opening after login when a session exists, and verify the redraw stops when the window is hidden or the session is paused
+- [ ] 5.3 Add the "Tracker" button to the bag panel, at the place its build sheet keeps free, and `/baggregate tracker` to the command, and verify `/baggregate` alone still toggles the bag panel
 
-- [ ] 6.1 Start a session, loot coins and items alone and in a group, gather, and verify coins and items grow by exactly the amounts in the chat and the tooltips
-- [ ] 6.2 With a session running, buy, craft, hand in a quest, take mail, trade, use the bank and sell the loot, and verify neither line changes
-- [ ] 6.3 Pause, loot, resume, `/reload` while running and while paused, log out for some minutes and log in, and verify the time and the state after each step
-- [ ] 6.4 Drag the window, `/reload`, restart the game, and verify it opens where it was left. If not, save the position as in design decision 12 and check again
-- [ ] 6.5 Open and close the bags, press Escape, get stunned, and verify the window stays
-- [ ] 6.6 Run a dungeon with a session, and verify the loot is counted, or the note about loot that could not be counted appears
-- [ ] 6.7 Run the accessibility check in the `wow-addon-design` skill on the window, except the Escape point, and verify every point
-- [ ] 6.8 If the game can be switched to Russian: loot 1 to 5 coins of a kind, and verify the amounts are right. If not tested, README.md says so
+## 6. Documentation
+
+- [ ] 6.1 Update the skills and CLAUDE.md as listed in the design's departure table, and verify each row of the table has its edit
+- [ ] 6.2 Add the newly used WoW names to `forever-api.md`, and verify each has a source and the build number
+- [ ] 6.3 Describe the tracker in README.md: what counts, what does not, vendor prices only, Korean counts only coins, a crash loses unsaved progress, and verify the text matches the spec
+
+## 7. In-game checks by the owner
+
+- [ ] 7.1 Start a session, loot coins and items alone and in a group, gather, and verify coins and items grow by exactly the amounts in the chat and the tooltips
+- [ ] 7.2 With a session running, buy, craft, hand in a quest, take mail, trade, use the bank and sell the loot, and verify neither line changes
+- [ ] 7.3 Pause, loot, resume, `/reload` while running and while paused, log out for some minutes and log in, and verify the time and the state after each step
+- [ ] 7.4 Drag the window, `/reload`, restart the game, and verify it opens where it was left. If not, save the position as in design decision 12 and check again
+- [ ] 7.5 Open and close the bags, press Escape, get stunned, and verify the window stays
+- [ ] 7.6 Run a dungeon with a session, and verify the loot is counted, or the note about loot that could not be counted appears
+- [ ] 7.7 Run the accessibility check in the `wow-addon-design` skill on the window, except the Escape point, and verify every point
+- [ ] 7.8 If the game can be switched to Russian: loot 1 to 5 coins of a kind, and verify the amounts are right. If not tested, README.md says so
+- [ ] 7.9 Send a screenshot of the window beside the bag panel. The designer compares it with `mockup.html` and `build-sheet.md`. Verify the designer reports a match, or that each difference is fixed or accepted by the owner

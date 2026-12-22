@@ -15,37 +15,18 @@
 - An automatic pause while away. `UnitIsAFK` is hidden from addons in instances (Docs `UnitDocumentation.lua:1778-1780`).
 - A history. Reset throws the session away until `keep-session-history` is built.
 
-## Layout
+## What the window shows
 
-```
- No session                      Running
- +----------------------------+  +----------------------------+
- | Tracker                [x] |  | Tracker                [x] |
- |                            |  |                            |
- | Time                   --  |  | Time             00:34:12  |
- | Coins                  --  |  | Coins             48s 20c  |
- | Items                  --  |  | Items         1g 05s 10c   |
- | Per hour               --  |  | Per hour      2g 68s 94c   |
- |                            |  |                            |
- | [ Start ]        ( Reset ) |  | [ Pause ]        [ Reset ] |
- +----------------------------+  +----------------------------+
+How it looks is not settled here. The designer makes `mockup.html` and `build-sheet.md` in this folder and the owner approves them before the window is built (task group 4). The window has to look like Blizzard's own interface, as the owner decided for all windows on 2026-12-22. Which frame, buttons and art of the game it uses is left to the mockup. Mockup and build sheet follow "Chosen direction" in the `wow-addon-design` skill and cover:
 
- Paused, with every note         Bag panel with the new button
- +----------------------------+  +------------------------------+
- | Tracker                [x] |  | Sell Price          [Filter] |
- |                            |  | ...                          |
- | Time     Paused  00:34:12  |  | Total            3g 65s 45c  |
- | Coins             48s 20c  |  |                              |
- | Items         1g 05s 10c   |  | [Tracker]                    |
- | Per hour      2g 68s 94c   |  +------------------------------+
- |                            |
- | Some loot could not be     |  ( Reset ) = cannot be pressed
- | counted.                   |  --        = placeholder
- | Retrieving item information|
- |                            |
- | [ Resume ]       [ Reset ] |
- +----------------------------+
-```
+| State | Shown |
+|---|---|
+| No session | "--" in place of time, coins, items and gold per hour. Start, and a Reset that cannot be pressed |
+| Running | Time, coins, items, gold per hour. Pause and Reset |
+| Paused | The same values and the word "Paused". Resume and Reset |
+| Notes, as far as they apply | "Some loot could not be counted.", the client's loading text, and that only coins are counted in this language |
+
+The "Tracker" button on the bag panel is settled already: bottom right, in line with Filter, see the [build sheet](../show-bag-value/build-sheet.md) of `show-bag-value`.
 
 `START`, `RESET`, `ITEMS` and `RETRIEVING_ITEM_INFO` are the client's words (GS:22262, 18682, 12661, 18751). "Tracker", "Coins", "Per hour", "Pause", "Resume", "Paused" and the notes are ours, in English. The client's `INCOMPLETE` is not used: in Russian and Korean it reads as "not completed", as for a task.
 
@@ -100,17 +81,17 @@ Several installed addons for this client use this field.
 
 **8. Two new files.**
 - `Earnings.lua`: patterns, reading a message, session time and gold per hour. No WoW functions; time and texts are passed in. Tested by `tests/earnings_test.lua`.
-- `Tracker.lua`: events, saved session and the window.
+- `Tracker.lua`: events, saved session and the window. It is listed below `UI.lua`, which hands over what both windows draw alike. What that is follows from the two build sheets.
 
 `Bags.lua` offers `ns.getVendorPrice(link)`, which returns the price, 0 for none, or nil while loading, and uses it itself. It stays the only place that asks for item prices.
-*Rejected:* a separate file for the window (one more file for about 100 lines), and putting the tracker into `UI.lua` (the two windows share nothing but the button).
+*Rejected:* a separate file for the window (one more file for about 100 lines), and putting the tracker into `UI.lua` (the bag panel and a session with its events in one file).
 
 **9. Price at pickup, with a waiting list.**
-An item whose price is unknown goes into `session.pending` with its link and count and is added when `GET_ITEM_INFO_RECEIVED` reports it. The list is saved with the session and asked for again after login. As in `show-bag-value`, a failed load is not repeated.
+An item whose price is unknown goes into `session.pending` with its link and count and is added when `GET_ITEM_INFO_RECEIVED` reports it. That event may already fire while the price is being asked for (decision 12 of `show-bag-value`), so the item goes into the list before the call, and whichever has the price first, the call or the event, takes it out and counts it once. The list is saved with the session and asked for again after login. As in `show-bag-value`, a failed load is not repeated.
 
 **10. Events only while needed.** The two loot events are registered while a session runs. A one-second `C_Timer.NewTicker` (Docs `UITimerDocumentation.lua:22`) redraws the window only while a session runs and the window is shown. No `OnUpdate`, as the coding skill demands.
 
-**11. The window.** `BackdropTemplate` with `UIPanelCloseButton`, named `BaggregateTracker`, created while the file loads, movable with the left button, kept on screen, colors and text size as in the bag panel. It is **not** in `UISpecialFrames`: that list is closed by Escape and also when the player loses control of the character (UI `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1106-1190`), which would hide the tracker in the middle of a fight.
+**11. The window.** Frame, close button and look are in the build sheet. The window is named `BaggregateTracker`, created while the file loads, movable with the left button and kept on screen. It is **not** in `UISpecialFrames`: that list is closed by Escape and also when the player loses control of the character (UI `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1106-1190`), which would hide the tracker in the middle of a fight.
 
 **12. Position.** The client is said to store the place of a named window by itself. [Unverified, from the wiki] The owner's check decides. If it fails, the position goes into `BaggregateCharacterDB`.
 

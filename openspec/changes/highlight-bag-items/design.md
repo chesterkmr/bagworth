@@ -1,6 +1,6 @@
 ## Context
 
-`show-bag-value` gives us the panel, its rows, and a list of bag slots with their quality and price. Source names (UI, CF, Docs, Dump) are the same as in that change's design.md. Client build 1.60.1 (71542). Nothing here was run in game.
+`show-bag-value` gives us the panel, its rows, and a list of bag slots with their quality and price. It also settles how a row looks when the player points at it, and has one function that sets the row pointed at, or none (its decision 13). This change adds only the glow, the dimming and the tooltip. A preview of glow and dimming is in that change's [mockup.html](../show-bag-value/mockup.html), under "Pointing at Common". Source names (UI, CF, Docs, Dump) are the same as in that change's design.md. Client build 1.60.1 (71542). Nothing here was run in game.
 
 The bag's item buttons are also what the player clicks to use an item. Code of ours that writes to them can make the game block those clicks in combat. That rules out most ways of changing how they look.
 
@@ -13,26 +13,6 @@ The bag's item buttons are also what the player clicks to use an item. Code of o
 **Non-Goals:**
 - Windows of replacement bag addons. Each needs its own integration: other Forever addons carry separate code for Bagnon, Baganator and others.
 - Animation.
-
-## Layout
-
-```
- +------------------------------+   +-----------------------------+
- | Sell Price          [Filter] |   |  [ ## ] [ ## ] [*24*] [ ## ]|
- |                              |   |  [ ## ] [*12*] [ ## ] [ ## ]|
- | Poor                 3s 40c  |   |  [*05*] [ ## ] [ ## ] [ ## ]|
- |>Common          1g 12s 05c  <|   +-----------------------------+
- | Uncommon        2g 50s 00c   |     *..*  glows    ##  dimmed
- | ---------------------------- |
- | Total           3g 65s 45c   |
- +------------------------------+
-
- Tooltip, left of the row, only when needed:
- +--------------------------------+
- | Common                         |
- | 2 items are in closed bags     |
- +--------------------------------+
-```
 
 ## Decisions
 
@@ -59,12 +39,12 @@ Counted slots that no button matched are the number in the tooltip.
 **5. Everything that is not counted is dimmed, empty slots included.**
 Telling empty slots apart would mean reading bag contents in `UI.lua`, for no visible gain.
 
-**6. Redraw the highlight in the two places that already exist.**
-The panel redraws after every scan, and the layout hook runs after every bag opens or closes. Both end with "apply the highlight for the row under the mouse, or clear it". The row, not the quality, is remembered, because after a redraw the same row can show another quality.
+**6. The highlight hangs on the function that sets the row pointed at.**
+Entering, leaving, redrawing and hiding the panel already go through it, and after a redraw it looks up the row under the mouse anew. It ends with "apply the highlight for this row, or clear it". The one addition: the layout hook calls it too, because a bag that opens or closes changes which items can glow without changing any amount.
 *Rejected:* hooking `UpdateItems` on every bag window. It fires at the same moments and adds a hook per window.
 
 **7. Tooltip with the shared `GameTooltip`, anchored `ANCHOR_LEFT`.**
-It opens above and to the left of the row and does not cover the bags. Blizzard uses the same anchor for the bag slots (CF:2068).
+The first line is the name of the quality. The second is "2 items are in closed bags", or that highlighting works only in the game's own bag windows. It opens above and to the left of the row and does not cover the bags. Blizzard uses the same anchor for the bag slots (CF:2068).
 
 ## Where this departs from the project skills
 
@@ -83,5 +63,5 @@ Nothing in the design skill. The coding skill says only `Bags.lua` reads bags. `
 
 - [One overlay per slot means a hundred or more frames with large bags] → They are made once, when a row is first pointed at. Measure with `debugprofilestop()` before changing anything.
 - [Overlays could still influence item clicks in combat in a way the sources do not show] → The combat check in the tasks. If it fails, the highlight is not shown in combat.
-- [When a row vanishes under the mouse, the game may not report that the mouse left it] [Unverified] → Decision 6 clears it on every redraw anyway.
+- [When a row vanishes or moves under a still mouse, the game may not report it] [Unverified] → Every redraw looks up the row under the mouse anew, see decision 6.
 - [In the controller interface, bags inside the combined window can be collapsed] → Items in a collapsed bag may not be counted as hidden. Not handled in the first version.

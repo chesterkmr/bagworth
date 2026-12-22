@@ -2,6 +2,8 @@
 
 The three Lua files hold only comments and a test command. Nothing is saved yet. The coding skill fixes who does what: `Summary.lua` calculates without WoW functions, `Bags.lua` reads bags, `UI.lua` shows.
 
+**Everything visible is settled in [mockup.html](mockup.html) and [build-sheet.md](build-sheet.md), not here.** That covers frame, background, buttons, menu, bar, fonts, colors and sizes, and which templates and art of the game they use. Where the two differ, the build sheet wins. The owner approved both on 2026-12-22. This file says how the panel works and links to the sheet instead of repeating its numbers.
+
 Sources used below, all for client build 1.60.1 (71542), branch `forever`, read on 2026-12-22. Nothing here was run in game.
 
 - **UI** = `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/`
@@ -21,41 +23,20 @@ Which bag mode a player has depends on the preset they picked at first login: th
 - Support for the windows of replacement bag addons. They get `/baggregate`.
 - An options page, a minimap entry, translations of our own sentences.
 
-## Layout
+## States
 
-```
- +------------------------------+  +---------------------
- | Sell Price          [Filter] |  | (the game's bags)
- |                              |  |
- | Poor                 3s 40c  |  |
- | Common           1g 12s 05c  |  |
- | Uncommon         2g 50s 00c  |  |
- | ---------------------------- |  |
- | Total            3g 65s 45c  |  |
- +------------------------------+  +---------------------
+| State | When | What the panel shows |
+|---|---|---|
+| Normal | At least one row, nothing loading | Total, bar, rows |
+| Some loading | At least one row, something loading | The same, with the total dimmed, an open end on the bar, and the loading note under the bar |
+| All loading | No row yet, something loading | The open bar and the loading note. No total |
+| Bags empty | No items | "Your bags are empty." No total |
+| Nothing has a price | Items, but none with a price, whatever is switched off | "Nothing in your bags has a vendor price." No total |
+| All switched off | Items with a price, all of them in switched-off qualities | "Every quality in your bags is switched off." No total |
 
- Filter menu         Still loading                     No rows
- +---------------+   +------------------------------+  +-----------------------------+
- | [x] Poor      |   | Poor                 3s 40c  |  | Sell Price         [Filter] |
- | [x] Common    |   | ---------------------------- |  |                             |
- | [ ] Uncommon  |   | Total     (gray)     3s 40c  |  | Your bags are empty.        |
- | [x] Rare      |   | Retrieving item information  |  +-----------------------------+
- | [x] Epic      |   +------------------------------+
- | [x] Legendary |
- +---------------+
-```
+Loading wins over the three sentences: as long as something is loading, none of them is certain.
 
-| State | What the panel shows |
-|---|---|
-| Bags empty | "Your bags are empty." No total |
-| Nothing has a price | "Nothing in your bags has a vendor price." No total |
-| Every quality present is switched off | "Every quality in your bags is switched off." No total |
-| Some items loading | Known rows, the total in gray, and the client's `RETRIEVING_ITEM_INFO` text below it |
-| All items loading | Only the `RETRIEVING_ITEM_INFO` text |
-
-The loading text wins over the three sentences: as long as something is loading, none of them is certain.
-
-Title, button and total use the client's words `SELL_PRICE`, `FILTER` and `TOTAL` (Dump `GlobalStrings/enUS.lua:19083, 9517, 23211`). `RETRIEVING_ITEM_INFO` is at `:18751`.
+Label, button and loading note use the client's words `SELL_PRICE`, `FILTER` and `RETRIEVING_ITEM_INFO` (Dump `GlobalStrings/enUS.lua:19083, 9517, 18751`). `TOTAL` is not used.
 
 ## Decisions
 
@@ -69,49 +50,85 @@ Blizzard lays out the bags with this global function (CF:1380). Every way to ope
 
 **3. Position.**
 Take the shown window with the smallest left edge.
-- Left: our bottom right corner to its bottom left corner, 11 apart. That is the gap Blizzard uses between bag columns (CF:1400).
+- Left: our bottom right corner to its bottom left corner.
 - The left side has room when the panel's left edge stays right of the screen edge and, while `BankFrame` is shown, right of the bank window. Blizzard's layout respects the same limit (CF:1335).
 - Otherwise above: our bottom right corner to the top right corner of the highest window in that column.
 - `SetClampedToScreen(true)` keeps the panel on screen in the remaining cases.
+
+The distances are in the sheet under ["Place"](build-sheet.md#layout).
+
+The panel is held at its bottom edge in every place, so it grows upward and the buttons stay where they are. Beside the bags its right edge is fixed as well, and a narrower panel would pull the Filter button sideways. So the columns are fixed or only grow while the panel is open, as the sheet says under ["Width"](build-sheet.md#layout). It also names what measures them anew. The place is worked out after each run of the hook and whenever the panel gets wider.
 
 Our frame is anchored to theirs, never the other way round, so their layout never depends on us.
 *Rejected:* being a child of a bag window, or joining Blizzard's bag list.
 
 **4. The panel keeps its own scale.**
-Blizzard shrinks bags to as little as 75% when space is short (CF:1328-1378). Copying that would push our 12 point text below the skill's minimum of 10.
+Blizzard shrinks bags to as little as 75% when space is short (CF:1328-1378). Copying that would push our text below the skill's minimum size.
 *Rejected:* `SetScale(bag:GetScale())`.
 
 **5. `/baggregate` toggles the panel; bags opening or closing overrides it.**
-One flag remembers whether the panel is attached to open bags. Opening the bags shows and attaches it, closing them hides it, the command flips it at any time. Without bag windows it goes to a fixed point at the top centre of the screen: bags sit at the bottom right and the game's own windows on the left.
+One flag remembers whether the panel is attached to open bags. Opening the bags shows and attaches it, closing them hides it, the command flips it at any time. Without bag windows it goes to the fixed place from the sheet's ["Place"](build-sheet.md#layout), centred: bags sit at the bottom right and the game's own windows on the left.
 *Rejected:* a different meaning for the command with and without a replacement addon. It would need detection code per addon.
 
 **6. Escape.**
 The panel has the global name `BaggregatePanel` and is listed in `UISpecialFrames`. Escape runs `CloseAllWindows`, which closes the bags and then these frames (UI `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1175-1190`), so one press closes both.
 
 **7. The switches are a checkbox menu on a "Filter" button.**
-A `UIPanelButtonTemplate` button calls `MenuUtil.CreateCheckboxContextMenu(button, isOn, toggle, {name, quality}, ...)` (UI `Blizzard_Menu/MenuUtil.lua:382`; Blizzard's example for exactly this is in `Blizzard_Menu/11_0_0_MenuImplementationGuide.lua:391`). The Camelot build loads this folder (`Blizzard_Menu.toc`). The menu stays open while boxes are ticked (`MenuTemplates.lua:369-382`), so several can be changed at once.
+Which button and menu of the game are used is in the build sheet. The menu must:
+- have one checkbox per quality, with the game's name for it
+- open to the left of the panel, so that the rows stay in view
+- stay open while boxes are ticked
+- close with a second click on the button, and when the panel hides
+- show on the button that it is open, which the button's template does by itself
+
+**Set the menu up only after `ADDON_LOADED`.** The game's dropdown button asks for every tick as soon as it gets its menu (UI `Blizzard_Menu/DropdownButton.lua:237-250, 279-286, 32`), and before that event the saved choice does not exist.
 *Rejected:* six checkboxes always on the panel (doubles its height); a Settings page (far from the panel, and out of scope).
 
 **8. Save only what is switched off.**
-`BaggregateDB.hiddenQualities[quality] = true`, removed again when switched on. Nothing stored means everything is on, so no defaults have to be filled in.
+`BaggregateDB.hiddenQualities[quality] = true`, removed again when switched on. Nothing stored means everything is on. On `ADDON_LOADED`, `UI.lua` creates the two tables if they are missing, so a first start works too.
 *Rejected:* six true/false values. They need default handling, and a saved `false` is easy to lose.
 
 **9. Data flow.**
-`Bags.lua` scans as the coding skill describes and hands over a list of `{ bag, slot, quality, count, price }`, where `price` is nil while loading and 0 for an item without a price. `Summary.lua` takes the list and `hiddenQualities` and returns the rows, the total, the number still loading, and which of the three sentences applies. `UI.lua` draws the result. No price or quality is decided in `UI.lua`.
+- `Bags.lua`: `ns.startBagWatch(onItems)` and `ns.stopBagWatch()`. Starting scans at once. While it watches, it calls `onItems(items)` after every scan. `items` is a list of `{ bag, slot, quality, count, price, icon }` in the order of the bags. `price` is nil while loading and 0 for an item without a price. `icon` is the `iconFileID` of the bag scan. An item the game marks as without value stays in the list with price 0, and its price is not asked for. `quality` can be nil when `price` is nil or 0: a loading item has none yet, and for an item without value the docs allow nil (Docs `ContainerDocumentation.lua:773`).
+- `Summary.lua`: `ns.summarize(items, hiddenQualities)` returns `{ rows, total, loading, message }`. It looks at the price first: nil counts as loading, 0 only means that there is an item. It uses `quality` only for a price above 0, because nil as a table key is a Lua error. A row is `{ quality, value, share, icon }`. `share` is its part of the bar: at least 3%, then all are scaled so that they add up to 1. `icon` is that of the stack with the highest price times count, on a tie the first in the list. `loading` is the number of stacks without a price yet. `message` is `"empty"`, `"noPrice"`, `"allHidden"` or nil, as in the table above.
+- `UI.lua` draws the result. It keeps the last list, so a switch, a new color or a new text size redraws without another scan. No price, share or quality is decided in `UI.lua`.
 
-**10. Panel look.** `BackdropTemplate` as in the design skill, `UserScaledFontGame*` fonts, money through `GetMoneyString(copper, true)`, no close button because the bags and Escape close it.
+**10. Panel look.** As in the build sheet. The one thing decided here: no close button, because the bags, `/baggregate` and Escape close the panel.
 
-**11. All checks run through one loop.**
-`for test in tests/*_test.lua; do luajit "$test"; done` in README.md, CLAUDE.md and CI. GitHub runs steps with `bash -e`, so the first failing file fails the job. Later test files need no CI edit.
-*Rejected:* one CI line per test file (a permission-bound edit for each), and a runner script (another file for one line of shell).
+**11. All checks run through one line.**
+`(for test in tests/*_test.lua; do luajit "$test" || exit 1; done)`, the same in README.md, CLAUDE.md and CI. It stops at the first failing file and reports the failure. Tried on 2026-12-22 in sh, bash, `bash -e` and zsh with a failing first and a passing last file. The outer brackets keep `exit` from closing the terminal it is pasted into. Later test files need no CI edit.
+*Rejected:* the loop without `|| exit 1` (it reports success when only an earlier file fails, unless the shell runs with `-e`), one CI line per test file (a permission-bound edit for each), and a runner script (another file for one line of shell).
+
+**12. Only an item without a price starts another scan.**
+`GET_ITEM_INFO_RECEIVED` is marked `SynchronousEvent` (Docs `ItemDocumentation.lua:1813-1816`), which the source does not explain. Two things are not known:
+- Can it fire inside `C_Item.GetItemInfo`? Blizzard's loader for the sister event expects just that (UI `Blizzard_ObjectAPI/Mainline/AsyncCallbackSystem.lua:47-60`).
+- Does it also fire for items the client already has? Probably not: the wiki names only items that had to be fetched, and Blizzard's loot journal asks for known items again on every event, which would never end (UI `Blizzard_EncounterJournal/Mainline/Blizzard_LootJournalItems.lua:203-221`). [Inference]
+
+This rule is right in every case:
+- A scan starts with two empty lists, "missing" and "arrived". Each ID whose call gave no price goes into "missing".
+- The event handler acts only if `success` is true. It puts the ID into "arrived", and if the ID is in "missing", it queues a scan for the next frame. It never scans itself, because it may be running inside a scan.
+- At its end, a scan queues another one if an ID is in both lists. That catches an event that fired inside the call, before the ID was in "missing".
+
+A model of all orders, with two stacks of one item and with a failed load, ended after at most two scans.
+*Rejected:* a scan for every ID that was asked for, as the coding skill has it now (if the event also fires for known items, each scan queues the next; the model did not end); looking only at "missing" (an event inside the call would be missed, and the loading note would stay).
+
+**13. One row and one bar part per quality, created once.**
+A part that belongs to a quality keeps its color, so only its edge moves when the bar glides. A quality outside the six gets its row and part when it first turns up. Rows change their place on the screen when another one comes or goes, so after every redraw the row under the mouse is looked up again with `IsMouseOver`. One function sets the row pointed at, or none. Entering, leaving, redrawing and hiding all go through it, and `highlight-bag-items` builds on it.
+*Rejected:* rows by position. Colors would jump between the parts of the bar while it glides.
+
+**14. `Bags.lua` is tested with stand-ins for the game's functions.**
+`tests/bags_test.lua` loads the file into its own environment with `setfenv`, where `CreateFrame`, `C_Container`, `C_Item` and `C_Timer` are small tables of the test. The orders in decision 12 cannot be brought about on purpose in the game.
+*Rejected:* checking this only by reading the code.
 
 ## Where this departs from the project skills
 
 | Skill says | This change | Skill is updated |
 |---|---|---|
-| The summary is a small movable panel with a close button | Attached to the bags, not movable, no close button | design, "Pick the surface" and "Layout" |
 | Smoke test: drag the window, reload, position is kept | Does not apply to this panel | development, "Smoke test" |
-| Add each test file's command to CI, README and CLAUDE.md | One loop for all | coding, "Tests" |
+| Every item ID that was asked for can queue a scan | Only one whose price is missing, see decision 12 | coding, the example in "Read the bags" and "Items that are still loading" |
+| `GET_ITEM_INFO_RECEIVED` is listed without its mark | It is marked `SynchronousEvent` | `forever-api.md`, "Events" |
+| Only `Summary.lua` has a test | `Bags.lua` has one too, with stand-ins | coding, "Tests" |
+| Add each test file's command to CI, README and CLAUDE.md | One line for all | coding, "Tests" |
 | No saved settings yet | `BaggregateDB` | development, "Saved settings" |
 
 ## Other WoW functions used
@@ -119,17 +136,19 @@ A `UIPanelButtonTemplate` button calls `MenuUtil.CreateCheckboxContextMenu(butto
 | Name | Source |
 |---|---|
 | Bag scanning, `C_Item.GetItemInfo`, `BAG_UPDATE`, `GET_ITEM_INFO_RECEIVED`, `ColorManager`, `TextSizeManager`, `GetMoneyString` | already in `forever-api.md` |
+| Everything that draws the panel, its button, its menu and its motion | the build sheet, and `visual-means.md` and `ui-templates.md` in the design skill |
+| `CVarCallbackRegistry` with `"colorblindMode"` | UI `Blizzard_SharedXMLBase/CvarUtil.lua:132-143` |
 | `ADDON_LOADED` | Docs `AddOnsDocumentation.lua:391` |
 | `hooksecurefunc` | Dump `GlobalAPI.lua:6888` |
-| `GetLeft`, `GetRight`, `GetTop` | Docs `SimpleScriptRegionAPIDocumentation.lua:178, 211, 308` |
+| `EnableMouseMotion`, `IsMouseOver`, `GetLeft`, `GetRight`, `GetTop` | Docs `SimpleScriptRegionAPIDocumentation.lua:84, 507, 178, 211, 308` |
 | `GetEffectiveScale` | Docs `SimpleRegionAPIDocumentation.lua:38` |
 | `SetClampedToScreen` | Docs `SimpleFrameAPIDocumentation.lua:1207` |
-| `UIPanelButtonTemplate` | UI `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:315` |
 
 ## Risks / Trade-offs
 
+- [The listed price may not be what a vendor pays] → The owner checks it at the first look in game, see task 7.1. Another result stops the change until the plan is corrected. The text says "Sell Price", the game's own word for it.
+- [Some parts of the look can only be judged in game] → The build sheet lists them with a fallback each, see task 7.5.
 - [The tooltip of a bag item opens up and to the left of the item (CF:1624-1634), so it covers the panel while the player hovers over bag items] → Accepted. The tooltip goes away with the mouse. Whether it always draws on top is part of the in-game check.
 - [Both the left side and the space above are full, for example many separate bags on a small screen with the bank open] → The panel stays on screen and overlaps a bag. `/baggregate` hides it.
 - [A replacement bag addon may still trigger Blizzard's layout function] → We only react to windows that are really shown. [Unverified]
-- [The listed price may not be what a vendor pays] → The text says "Sell Price", the game's own word for it. Settled once in game, see tasks.
 - [Another addon hides the panel's place with its own window] → Not handled.

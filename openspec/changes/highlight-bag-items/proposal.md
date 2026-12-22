@@ -6,6 +6,7 @@ A row in the bag panel says what a quality is worth, but not which items make up
 
 - Pointing at a quality row makes the items counted in it glow and dims everything else in the open bags.
 - If some counted items are in a closed bag, a tooltip on the row says how many.
+- How the row itself looks when pointed at already comes with `show-bag-value` and does not change.
 - Works with the game's own bags, combined and separate.
 
 Not part of this change: highlighting inside the windows of replacement bag addons, selecting or selling items, highlighting in the bank.
