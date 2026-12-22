@@ -9,10 +9,12 @@ globals = {
 }
 read_globals = {
   "AnchorUtil",
+  "BankFrame",
   "C_Container",
   "C_Item",
   "C_Timer",
   "ColorManager",
+  "ContainerFrameCombinedBags",
   "COPPER_PER_GOLD",
   "COPPER_PER_SILVER",
   "CreateFrame",
@@ -24,7 +26,9 @@ read_globals = {
   "FILTER",
   "GetMoneyString",
   "HIGHLIGHT_FONT_COLOR",
+  "hooksecurefunc",
   "NORMAL_FONT_COLOR",
+  "NUM_CONTAINER_FRAMES",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS",
   "RETRIEVING_ITEM_INFO",
   "SELL_PRICE",

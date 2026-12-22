@@ -8,6 +8,8 @@ local TITLE_BAR_HEIGHT = 20
 local PADDING_LEFT, PADDING_RIGHT, PADDING_BOTTOM = 18, 14, 14
 local MIN_CONTENT_WIDTH = 220
 local COMMAND_PLACE = 440 -- from the top of the screen down to the bottom edge of the panel
+local GAP_BESIDE_BAGS, GAP_ABOVE_BAGS = 11, 8
+local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand in one column
 
 local GAP_ABOVE_NUMBER, GAP_ABOVE_BAR, GAP_ABOVE_BAR_ALONE = 12, 4, 16
 local GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 12, 16
@@ -73,7 +75,6 @@ panel:SetFrameStrata("MEDIUM")
 panel:SetToplevel(true)
 panel:EnableMouse(true)
 panel:SetClampedToScreen(true)
-panel:SetPoint("BOTTOM", UIParent, "TOP", 0, -COMMAND_PLACE)
 panel:SetTitle(SELL_PRICE)
 table.insert(UISpecialFrames, "BaggregatePanel") -- Escape closes it
 
@@ -360,6 +361,56 @@ local function layOut(rows, isLoading)
   panel:SetSize(PADDING_LEFT + widths.content + PADDING_RIGHT, TITLE_BAR_HEIGHT + top + PADDING_BOTTOM)
 end
 
+-- The place on the screen
+
+-- The game's bag windows, in the order in which it lays them out. The keyring has one of them too.
+-- Ask them IsVisible, not IsShown: replacement bag addons keep them below a hidden frame, where they still
+-- count as shown.
+local bagWindows = { ContainerFrameCombinedBags }
+for index = 1, NUM_CONTAINER_FRAMES do
+  table.insert(bagWindows, _G["ContainerFrame" .. index])
+end
+
+-- getEdge: "GetLeft", "GetRight" or "GetTop". Frames answer in units of their own scale, and the game shrinks
+-- the bags but not the panel, so this converts to the panel's units. Nil while the frame has no place yet.
+local function edgeOf(frame, getEdge)
+  local edge = frame[getEdge](frame)
+  return edge and edge * frame:GetEffectiveScale() / panel:GetEffectiveScale()
+end
+
+-- Left of the bags, above them when there is no room, or at the fixed place when no bag window is shown.
+-- Always held at the bottom edge, so that the panel grows upward and the buttons stay where they are.
+local function place()
+  -- The leftmost column. The game fills a column from the bottom up, so the first window found is the lowest.
+  local lowest, highest, columnLeft, columnTop
+  for _, window in ipairs(bagWindows) do
+    local left, top = edgeOf(window, "GetLeft"), edgeOf(window, "GetTop")
+    if window:IsVisible() and left and top then
+      if not lowest or left < columnLeft - SAME_COLUMN then
+        lowest, highest, columnLeft, columnTop = window, window, left, top
+      elseif left < columnLeft + SAME_COLUMN and top > columnTop then
+        highest, columnTop = window, top
+      end
+    end
+  end
+
+  panel:ClearAllPoints()
+  if not lowest then
+    panel:SetPoint("BOTTOM", UIParent, "TOP", 0, -COMMAND_PLACE)
+    return
+  end
+
+  local leftLimit = 0 -- the edge of the screen
+  if BankFrame:IsVisible() then
+    leftLimit = edgeOf(BankFrame, "GetRight") or leftLimit
+  end
+  if columnLeft - GAP_BESIDE_BAGS - panel:GetWidth() >= leftLimit then
+    panel:SetPoint("BOTTOMRIGHT", lowest, "BOTTOMLEFT", -GAP_BESIDE_BAGS, 0)
+  else
+    panel:SetPoint("BOTTOMRIGHT", highest, "TOPRIGHT", 0, GAP_ABOVE_BAGS)
+  end
+end
+
 -- The rows may have changed their places under a mouse that did not move.
 local function partUnderMouse()
   for _, part in ipairs(parts) do
@@ -393,6 +444,7 @@ local function draw()
   grow("content", ICON_SIZE + GAP_BEFORE_NAME + widths.name + GAP_BEFORE_GOLD + widths.gold
     + GAP_BETWEEN_COINS + widths.silver + GAP_BETWEEN_COINS + widths.copper)
   layOut(rows, isLoading)
+  place() -- whether there is room beside the bags depends on the new width
   pointAt(partUnderMouse())
 
   if isOpening or isLoading or not hasRows then
@@ -442,6 +494,26 @@ EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", redraw, ns)
 EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", measureAndRedraw, ns)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndRedraw, ns)
 
+-- Runs after the game has laid out its bag windows, which it does whenever one opens, closes or moves.
+-- Only the first bag opens the panel and only the last one closes it. If the player closes the panel
+-- in between, it stays closed until the bags are opened anew.
+local bagsWereOpen = false
+local function followBags()
+  local bagsAreOpen = false
+  for _, window in ipairs(bagWindows) do
+    if window:IsVisible() and window:GetID() ~= Enum.BagIndex.Keyring then
+      bagsAreOpen = true
+    end
+  end
+  if bagsAreOpen ~= bagsWereOpen then
+    bagsWereOpen = bagsAreOpen
+    panel:SetShown(bagsAreOpen)
+  end
+  if panel:IsVisible() then
+    place()
+  end
+end
+
 -- The saved choice and its menu
 
 local function isSwitchedOn(quality)
@@ -469,6 +541,7 @@ local function fillMenu(_, menu)
 end
 
 -- The saved choice does not exist before ADDON_LOADED, and Filter asks for it as soon as it has its menu.
+-- The bags open the panel, which needs the saved choice too, so they are followed only from then on.
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("ADDON_LOADED")
 eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
@@ -481,6 +554,13 @@ eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
     BaggregateDB.hiddenQualities = {}
   end
   filter:SetupMenu(fillMenu)
+  hooksecurefunc("UpdateContainerFrameAnchors", followBags)
+  -- Open bags are not laid out again when the bank opens, which may take the room beside them.
+  -- The bank window opens at this event and has its final width only at the end of it, so look a frame later.
+  panel:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+  panel:SetScript("OnEvent", function()
+    C_Timer.After(0, followBags)
+  end)
 end)
 
 SLASH_BAGGREGATE1 = "/baggregate"

@@ -38,8 +38,8 @@ After this group the owner can install the addon and look at it: `/baggregate` o
 
 ## 5. Beside the bags
 
-- [ ] 5.1 Open and close the panel with the game's bags (decisions 1, 2 and 5), and verify by reading the code that no Blizzard function is replaced, no field of a Blizzard frame is written and none of the two rejected functions is called
-- [ ] 5.2 Place it left of the bags or above them (sheet: "Place"; decisions 3 and 4), and verify every anchor holds the panel at its bottom edge and different scales of bag and panel are taken into account
+- [x] 5.1 Open and close the panel with the game's bags (decisions 1, 2 and 5), and verify by reading the code that no Blizzard function is replaced, no field of a Blizzard frame is written and none of the two rejected functions is called
+- [x] 5.2 Place it left of the bags or above them (sheet: "Place"; decisions 3 and 4), and verify every anchor holds the panel at its bottom edge and different scales of bag and panel are taken into account
 
 ## 6. Documentation
 

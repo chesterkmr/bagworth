@@ -29,6 +29,7 @@ Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 l
 | `ADDON_LOADED` | `addOnName, containsBindings` | `Docs/AddOnsDocumentation.lua:391` |
 | `MERCHANT_SHOW` | none | `Docs/MerchantFrameDocumentation.lua:112` |
 | `MERCHANT_CLOSED` | none | `Docs/MerchantFrameDocumentation.lua:96` |
+| `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` | `type`, from `Enum.PlayerInteractionType`. Opens the bank window, for three types of banker. `BANKFRAME_OPENED` exists too, but the window does not depend on it | `Docs/PlayerInteractionManagerDocumentation.lua:113`, `Blizzard_UIPanels_Game/Shared/PlayerInteractionFrameManager.lua:171`, `Blizzard_UIPanels_Game/Mainline/BankFrameTemplates.lua:111-135`, `Docs/BankDocumentation.lua:398` |
 
 That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoadItemDataByID` only by `ITEM_DATA_LOAD_RESULT`, was observed on 1.60.1 by the author of the QuestieTrace addon.
 
@@ -77,6 +78,12 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `DropdownButtonMixin.Event.OnMenuClose` | Callback of a dropdown button: `button:RegisterCallback(event, func, owner)`. The menu is already gone when it runs | `Blizzard_Menu/DropdownButton.lua:85, 320` |
 | `AnchorUtil.CreateAnchor(point, relativeTo, relativePoint, x, y)` | For `SetMenuAnchor` of a dropdown button | `Blizzard_SharedXMLBase/AnchorUtil.lua:112` |
 | `panel:GetTitleText()` | The title of the `DefaultPanel` templates | `Blizzard_SharedXML/PortraitFrame.lua:4` |
+| `GetLeft()`, `GetRight()`, `GetTop()` | In units of the frame's own scale, so multiply by `GetEffectiveScale()` to compare two frames. Return nothing while the frame has no place | `Docs/SimpleScriptRegionAPIDocumentation.lua:178, 211, 308` |
+| `frame:GetEffectiveScale()`, `GetID()` | A bag window's ID is its `Enum.BagIndex` | `Docs/SimpleFrameAPIDocumentation.lua:381, 495`; `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:863` |
+| `hooksecurefunc(name, func)` | Runs `func` after the global function `name` and leaves that one untouched | client dump, `GlobalAPI.lua:6888` |
+| `UpdateContainerFrameAnchors()` | The game's layout of its bag windows. Runs after one opens or closes, but not when the bank opens while bags are open. Inferred: also when the interface hides, because the `OnHide` of each open window runs it | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1380, 808, 1314, 2155` |
+| `ContainerFrameCombinedBags`, `ContainerFrame1` to `ContainerFrame7`, `NUM_CONTAINER_FRAMES` | The bag windows, one for combined bags and the others for separate bags, reagent bag and keyring, and how many of the others there are | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:298-304, 313`; `ContainerFrame.lua:8` |
+| `BankFrame` | The bank window. Has its place before it is shown, but its final width only after its `OnShow` has opened the bags | `Blizzard_UIPanels_Game/Camelot/BankFrame.xml:59, 92`, `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:494-498`, `Blizzard_UIPanels_Game/Mainline/BankFrameTemplates.lua:97-102, 1115` |
 | `SlashCmdList` | Handlers of the slash commands | `Blizzard_ChatFrameBase/Shared/SlashCommandsRegistry.lua:16` |
 | `## AddonCompartmentFunc` in the TOC | Names a global function, called with the addon name and the mouse button | `Blizzard_Minimap/Mainline/AddonCompartment.lua` |
 | `C_SettingsUtil.OpenSettingsPanel` | Marked `HasRestrictions`; `Settings.OpenToCategory` calls it | `Docs/SettingsUtilDocumentation.lua:15` |
