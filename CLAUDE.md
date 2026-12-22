@@ -71,5 +71,6 @@ These rules replace any "no commits unless asked" rule from a parent or global C
 ## Rules
 
 - Never copy Blizzard's UI code into this repo. Cite the file and line.
+- Agents never read or use code from the ElvUI repository (`tukui-org/ElvUI`). Its AGENTS.md forbids using it as AI input, and its license reserves all rights.
 - This repo is public. Keep account names, character names and local paths out of it.
 - If a parent folder has a CLAUDE.md, its general rules (persona, reality filter) still apply here, except its commit rule. The persona is for talking to the user, not for files or agent reports. Its React, NestJS and Prisma sections do not.
