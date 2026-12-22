@@ -1,0 +1,102 @@
+---
+name: wow-addon-development
+description: Runs the development workflow of the Baggregate addon on the WoW Forever client, covering the TOC file and load order, adding saved settings, looking up APIs in Blizzard's UI source, the /reload loop, in-game debugging, smoke tests, and packaging and release. Use when adding, renaming or removing files, editing Baggregate.toc, saving data between sessions, checking whether an API exists on Forever, testing or debugging in game, or preparing a release.
+---
+
+# Baggregate development workflow
+
+Covers which files exist, how they load, and how a change is proven in game. Writing the Lua is in `wow-addon-coding`. Look and layout are in `wow-addon-design`.
+
+Read [references/release.md](references/release.md) before packaging, tagging or publishing, and before renaming the addon.
+
+## Look up an API before using it
+
+Forever runs the Mainline (Retail) client family. Blizzard's internal name for it is Camelot. Retail examples are leads to check. Classic examples are usually wrong here.
+
+Check in this order and stop at the first clear answer:
+
+1. The running client. Ask the user for a `/dump`.
+2. Blizzard's UI source, `github.com/Gethe/wow-ui-source`, branch `forever`. If both a `Camelot/` and a `Mainline/` file exist, read both: Camelot can override Mainline.
+3. The generated docs in that branch, `Interface/AddOns/Blizzard_APIDocumentationGenerated/`. They give arguments, returns and restrictions. An API missing there is unknown, not absent.
+4. Globals, enums, templates and strings dumped from a running client: `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`. It can be a build behind.
+5. [warcraft.wiki.gg](https://warcraft.wiki.gg), then other addons.
+
+Rules:
+
+- Fetch raw files and search them. GitHub code search only covers the default branch, which is not Forever.
+
+  ```sh
+  curl -s https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua \
+    | grep -A32 'Name = "GetItemInfo"'
+  ```
+
+- Compare `version.txt` on the branch with `/dump GetBuildInfo()`, and note the build next to every fact you record.
+- Treat anything in a `Blizzard_Deprecated*` folder as absent.
+- If nothing confirms an API, say so. Do not write code that assumes it.
+
+## TOC and files
+
+- Keep one `Baggregate.toc` without a suffix. Its name must match the addon folder's name.
+- Files load from top to bottom. List a new file below the files it uses. A file that is not listed never loads, and `tests/toc_test.lua` fails on it.
+- Lines are read up to 1,024 characters.
+- Add a field only when something needs it: `AddonCompartmentFunc` with the minimap entry, `SavedVariables` with the first setting, `X-Curse-Project-ID` at release.
+- No libraries and no Ace3. The client already covers what this addon needs.
+
+## Saved settings
+
+There are none yet. When the first real setting arrives:
+
+1. Add `## SavedVariables: BaggregateDB` to the TOC and `BaggregateDB` to `globals` in `.luacheckrc`.
+2. Wait for `ADDON_LOADED` with our own addon name. Saved data is not there before that.
+3. Create the table if it is nil, then fill each missing default behind its own `== nil` check. `x = x or true` turns a saved `false` back on.
+4. Add no version field and no migration code until the shape of the table changes for the first time.
+
+Do not add a saved setting for window position yet. The wiki says the client restores it; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the position in `BaggregateDB`.
+
+## Work loop
+
+1. Edit.
+2. Run `luacheck .` and every test in `tests/`.
+3. Ask the user to type `/reload` and check the result in game.
+
+- `/reload` should also pick up new files and TOC edits, according to the wiki. One Forever author reports it did not. If a new file does not load, restart the game.
+- Renaming or deleting a TOC file that is already loaded needs a full restart.
+- The user links the repo into the game folder; README.md has the command. Do not write to the game folder yourself.
+
+## Debugging in game
+
+| Command | Shows |
+|---|---|
+| `/console scriptErrors 1` | Lua errors on screen |
+| `/dump <expression>` | The value of an expression |
+| `/etrace` | Events as they fire, with arguments |
+| `/fstack` | The frames under the mouse |
+| `/tinspect` | The contents of a table or frame |
+| `/console taintLog 1`, then `/reload` | Writes blocked actions to a log file |
+
+Fix the first error first. Later ones are often caused by it.
+
+## Smoke test
+
+You cannot see the game. Give the user the steps that match the change, wait for the results, and list what was not tested as untested.
+
+- [ ] Log in, open the window straight away: loading items are marked and then resolve
+- [ ] `/reload`, open, close, drag, `/reload` again: the position is kept
+- [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag
+- [ ] Open the window with empty bags, or as close to that as possible
+- [ ] Open and close it in combat
+- [ ] Compare one row with the tooltip prices of its items, stacks included
+- [ ] For a visible change, the accessibility check in `wow-addon-design`
+
+Open questions to settle once in game, then record in `wow-addon-coding`:
+
+- [ ] A vendor pays exactly the listed price. Try a gray item, damaged armor, an item with used charges, and an item the vendor refuses. The whole addon depends on this.
+- [ ] `/dump issecretvalue(C_Container.GetContainerItemInfo(0,1).stackCount)` prints `false` in combat and in a dungeon, with an item in the first backpack slot.
+- [ ] `/dump C_Container.GetContainerNumSlots(5)` is ever above 0, meaning players can equip a reagent bag.
+
+## Privacy
+
+The game's `WTF`, `Logs`, `Cache` and `Screenshots` folders contain account and character names. Read them only when the user asks, and never copy those names into the repo.
+
+---
+Adapts ideas from (MIT): toresoysal/wow-forever-addon-creator, danieldichterheineman/wow-addon-skills, Wafhi3n/wow-addon-workspace, elithrar/dotfiles, V2-VanishsVault/VaultUI, bdbch/wow-skills.

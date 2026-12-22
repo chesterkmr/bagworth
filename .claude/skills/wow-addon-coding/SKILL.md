@@ -1,0 +1,118 @@
+---
+name: wow-addon-coding
+description: Lua 5.1 and WoW API coding rules for the Baggregate addon on the WoW Forever client, covering globals, bag scanning, vendor sell price lookup, items that are still loading, events, frames, taint, combat lockdown, secret values, and tests that run outside the game. Use when writing, reviewing or fixing any .lua file, calling a WoW API, handling an event, hooking Blizzard code, or adding a test.
+---
+
+# Baggregate Lua and WoW API rules
+
+Covers what is written inside a `.lua` file. What the player sees is in `wow-addon-design`. TOC, API lookup, in-game testing and release are in `wow-addon-development`.
+
+Read [references/forever-api.md](references/forever-api.md) before calling a WoW API. If a name is not in it, look it up as `wow-addon-development` describes, then add it there with its source.
+
+## Language
+
+- Lua 5.1. There is no `goto`, `//`, bitwise operator, `require`, `io` or `os` in the game. `luajit` accepts `goto`, so `tests/toc_test.lua` does not catch it.
+- `condition and a or b` gives `b` when `a` is false or nil. Use `if` when `a` can be either.
+
+## Globals and files
+
+- Share between files only through the addon table: `local _, ns = ...` at the top of the file. Name the first value `addonName` only where it is used, or `luacheck` complains.
+- Make everything `local`. The only globals we create are the slash command, the window's frame name, and later the compartment function and the SavedVariables table. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
+- When `luacheck` reports an unknown WoW global, confirm it exists on Forever before adding it to `.luacheckrc`.
+- Keep `Summary.lua` free of WoW globals. It takes a list of items and returns totals, so it can be tested outside the game.
+- Only `Bags.lua` reads bags and handles bag and item events. Only `UI.lua` creates anything visible.
+
+## Read the bags
+
+```lua
+for bag = Enum.BagIndex.Backpack, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
+  for slot = 1, C_Container.GetContainerNumSlots(bag) do
+    local slotInfo = C_Container.GetContainerItemInfo(bag, slot)
+    if slotInfo and not slotInfo.hasNoValue then
+      local _, _, quality, _, _, _, _, _, _, _, sellPrice = C_Item.GetItemInfo(slotInfo.hyperlink)
+      -- sellPrice == nil: still loading. Otherwise the stack is worth sellPrice * slotInfo.stackCount.
+    end
+  end
+end
+```
+
+- The range is the backpack, four bags and the reagent bag. The bank starts after it and the keyring is -1, so neither is read.
+- An empty slot returns nothing.
+- Take `quality` from `C_Item.GetItemInfo`. The one in `slotInfo` can be nil.
+- Take the count from `slotInfo.stackCount`. Return 8 of `C_Item.GetItemInfo` is the largest possible stack, not the count.
+- Pass the hyperlink, not the item ID. The link describes this exact item, including a random suffix that may change its price (inferred, not confirmed).
+- `sellPrice` is in copper, for one item.
+
+## Items that are still loading
+
+- `C_Item.GetItemInfo` returns nothing until the client has the item. That means unknown, never zero. Count it as pending and pass the pending count on, so the window can mark the total as incomplete.
+- The same call starts the load. `GET_ITEM_INFO_RECEIVED` reports the end with `itemID, success`. Do not also call `C_Item.RequestLoadItemDataByID`: it answers with a different event.
+- The event fires for every item that any addon or tooltip loads. Rescan only when `itemID` is one of ours that is pending.
+- Do not rescan when `success` is false. The rescan would ask for the same item again and could repeat forever. Leave the item pending.
+
+## Events
+
+- Use one event frame. Register `BAG_UPDATE` and `GET_ITEM_INFO_RECEIVED` when the window shows, unregister them when it hides, and scan once on show. A hidden window then costs nothing. Do not scan at login.
+- One action can fire `BAG_UPDATE` several times. Join them into one scan on the next frame:
+
+  ```lua
+  local scanQueued = false
+
+  local function queueScan()
+    if scanQueued then return end
+    scanQueued = true
+    C_Timer.After(0, function()
+      scanQueued = false
+      scan()
+    end)
+  end
+  ```
+
+  The window can close before the timer runs, so `scan` must cope with that.
+- Do not use `BAG_UPDATE_DELAYED`. It has failed to fire for bags other than the backpack before, and TradeSkillMaster avoids it on Forever.
+- Scan every bag each time. Tracking single slots is not worth the bugs.
+- No `OnUpdate`.
+- `ColorManager.OnColorDataUpdated` and `TextSizeManager.OnTextScaleUpdated` are not game events. Use `EventRegistry:RegisterCallback(name, handler, owner)` with a table of ours as `owner`; the handler receives `owner` first. `EventRegistry:UnregisterCallback(name, owner)` removes it.
+
+## Window
+
+- Create the window while `UI.lua` loads, with a global name, a default position and hidden. The client stores the position after `StartMoving`, but restores it only for named frames created before `PLAYER_LOGIN`. Source is the wiki; not confirmed on Forever.
+- Close on Escape by adding the frame's name to `UISpecialFrames`.
+- Create row frames once and reuse them. Frames are never freed.
+- Measure with `debugprofilestop()` before making anything faster. A community target is under 2 ms for a full refresh.
+
+## Taint, combat and restricted calls
+
+Taint: once addon code changes something Blizzard's secure code uses, the game blocks protected actions and blames the addon.
+
+- To react to Blizzard code use `hooksecurefunc` or `frame:HookScript`. Never replace a Blizzard function or script.
+- Never write a field on a Blizzard frame or change a Blizzard global. Keep our data in our own table. Adding to `SlashCmdList` and `UISpecialFrames` is the exception.
+- Our window is a plain frame, so it may show and hide in combat. Keep it plain: no secure templates, not parented to a protected frame.
+- Baggregate does not sell, move or use items. If a task seems to need that, stop and raise it.
+- Check `InCombatLockdown()` before `Settings.OpenToCategory`. The call behind it is restricted.
+- `pcall` does not make a protected call legal.
+
+## Secret values
+
+Forever hides some combat data from addons as "secret" values. Blizzard's docs do not mark any bag, item or timer function used here as returning them, so add no guards. If one ever turns out to be secret, keep it out of comparisons, sums and table keys, and tell the user.
+
+## No compatibility code
+
+Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemInfo or GetItemInfo`: the old globals do not exist on Forever. Guard only what could not be confirmed, and say so in a comment.
+
+## Tests
+
+- Test `Summary.lua` in `tests/summary_test.lua` with plain `assert`. No framework.
+- Load the file the way the game does: `assert(loadfile("Summary.lua"))("Baggregate", ns)` with an empty table as `ns`.
+- Cover several qualities, stacks, a price of zero, pending items and empty bags.
+- When you add a test file, add its command to `.github/workflows/ci.yml`, README.md and CLAUDE.md.
+
+## Done when
+
+- [ ] `luacheck .` is clean and every test in `tests/` passes
+- [ ] Every WoW API used is in `forever-api.md` with a source
+- [ ] No new global beyond the ones listed above
+- [ ] The in-game checks left for the user are named
+
+---
+Adapts ideas from (MIT): toresoysal/wow-forever-addon-creator, danieldichterheineman/wow-addon-skills, Wafhi3n/wow-addon-workspace, elithrar/dotfiles, V2-VanishsVault/VaultUI, bdbch/wow-skills.
