@@ -47,6 +47,15 @@ local MARK_HEIGHT, MARK_HEIGHT_OFF, MARK_EDGE = 10, 2, 1
 local MENU_ART_OVERHANG, MENU_RAISE = 10, 4
 local MIN_ENTRY_HEIGHT = 20
 
+-- What the other windows of the addon need of these, so that no number is written in two files.
+ns.sizes = {
+  NOTE_TEXT = NOTE_TEXT, ROW_TEXT = ROW_TEXT, NUMBER_PADDING = NUMBER_PADDING, MIN_ROW_HEIGHT = MIN_ROW_HEIGHT,
+  LIGHT_OVERHANG = LIGHT_OVERHANG, LOADING_ALPHA = LOADING_ALPHA,
+  BAR_BOX_HEIGHT = BAR_BOX_HEIGHT, BAR_BOX_OVERHANG = BAR_BOX_OVERHANG,
+  BAR_INSET = BAR_INSET, BAR_DARKENED = BAR_DARKENED,
+  ICON_SIZE = ICON_SIZE, GAP_BEFORE_NAME = GAP_BEFORE_NAME, STRIP_ALPHA = STRIP_ALPHA,
+}
+
 local BLACK = { r = 0, g = 0, b = 0 }
 local WHITE = { r = 1, g = 1, b = 1 }
 local FLARE_COLOR = { r = 1, g = 0.82, b = 0 }
@@ -71,29 +80,175 @@ local function colorOf(quality)
   return ColorManager.GetColorDataForItemQuality(quality) or WHITE
 end
 
--- The frame
+-- The parts that every window of the addon draws alike. Never hand them a frame of the game.
 
-local panel = CreateFrame("Frame", "BaggregatePanel", UIParent, "DefaultPanelFlatTemplate")
-panel:Hide()
-panel:SetFrameStrata("MEDIUM")
-panel:SetToplevel(true)
-panel:EnableMouse(true)
-panel:SetClampedToScreen(true)
-panel:SetTitle(SELL_PRICE)
+-- Returns the hidden frame with its parts in the fields title, content, light and number.
+-- Each window places its light and its number itself.
+function ns.createWindow(name, title)
+  local window = CreateFrame("Frame", name, UIParent, "DefaultPanelFlatTemplate")
+  window:Hide()
+  window:SetFrameStrata("MEDIUM")
+  window:SetToplevel(true)
+  window:EnableMouse(true)
+  window:SetClampedToScreen(true)
+  window:SetTitle(title)
+
+  -- The template hangs the title from the top, which is too low for larger text.
+  window.title = window:GetTitleText()
+  window.title:ClearAllPoints()
+  window.title:SetPoint("LEFT", window.TitleContainer, "LEFT", 0, 0)
+  window.title:SetPoint("RIGHT", window.TitleContainer, "RIGHT", 0, 0)
+
+  window.content = CreateFrame("Frame", nil, window)
+  window.content:SetPoint("TOPLEFT", window, "TOPLEFT", PADDING_LEFT, -TITLE_BAR_HEIGHT)
+  window.content:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -PADDING_RIGHT, PADDING_BOTTOM)
+  window.light = window.content:CreateTexture(nil, "BACKGROUND")
+  window.light:SetAtlas("UI-Character-Info-ItemLevel-Bounce")
+  window.number = window.content:CreateFontString(nil, "ARTWORK", "NumberFontNormalLarge")
+  return window
+end
+
+-- Returns the box of the bar with its background. The window gives it its size and place.
+function ns.createBarBox(window)
+  local barBox = CreateFrame("Frame", nil, window.content)
+  local background = barBox:CreateTexture(nil, "BACKGROUND")
+  background:SetAtlas("common-stat-bar-BG")
+  background:SetAllPoints(barBox)
+  barBox.mask = barBox:CreateMaskTexture()
+  barBox.mask:SetAtlas("common-stat-bar-Mask", false, nil, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+  barBox.mask:SetAllPoints(barBox)
+  return barBox
+end
+
+-- Every bar starts at the left end, and the one with the higher level covers the others.
+-- The window sets the right end. The field edge is the dark line at the end of the filling.
+function ns.createBar(barBox, level)
+  local bar = CreateFrame("StatusBar", nil, barBox)
+  bar:SetFrameLevel(barBox:GetFrameLevel() + level)
+  bar:SetHeight(BAR_HEIGHT)
+  bar:SetPoint("LEFT", barBox, "LEFT", BAR_INSET, 0)
+  bar:SetMinMaxValues(0, 1)
+  bar:SetStatusBarTexture("common-stat-bar-white")
+  local filling = bar:GetStatusBarTexture()
+  filling:AddMaskTexture(barBox.mask)
+  bar.edge = bar:CreateTexture(nil, "OVERLAY")
+  bar.edge:SetColorTexture(BLACK.r, BLACK.g, BLACK.b)
+  bar.edge:SetWidth(BAR_EDGE_WIDTH)
+  bar.edge:SetPoint("TOPRIGHT", filling, "TOPRIGHT", 0, 0)
+  bar.edge:SetPoint("BOTTOMRIGHT", filling, "BOTTOMRIGHT", 0, 0)
+  return bar
+end
+
+-- The light strip of the game's own lists: two ends and a middle that stretches.
+function ns.createStrip(parent)
+  local left = parent:CreateTexture(nil, "BACKGROUND")
+  left:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
+  left:SetWidth(STRIP_END_WIDTH)
+  left:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+  local right = parent:CreateTexture(nil, "BACKGROUND")
+  right:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
+  right:SetTexCoord(1, 0, 0, 1) -- mirrored
+  right:SetWidth(STRIP_END_WIDTH)
+  right:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+  local middle = parent:CreateTexture(nil, "BACKGROUND")
+  middle:SetAtlas("charactercreate-customize-dropdown-linemouseover-middle")
+  middle:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+  middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+  return { left, middle, right }
+end
+
+-- Returns the row with its parts in the fields icon, border, name, gold, silver and copper.
+function ns.createRow(window, name)
+  local row = CreateFrame("Frame", nil, window.content)
+  row.content = window.content -- for placeRow
+  row.icon = row:CreateTexture(nil, "ARTWORK")
+  row.icon:SetSize(ICON_SIZE, ICON_SIZE)
+  row.icon:SetPoint("LEFT", row, "LEFT", ROW_OVERHANG, 0)
+  row.border = row:CreateTexture(nil, "OVERLAY")
+  row.border:SetTexture("Interface\\Common\\WhiteIconFrame")
+  row.border:SetAllPoints(row.icon)
+  row.name = row:CreateFontString(nil, "ARTWORK", "UserScaledFontGameNormal")
+  row.name:SetPoint("LEFT", row.icon, "RIGHT", GAP_BEFORE_NAME, 0)
+  row.name:SetText(name)
+  for _, coin in ipairs(COINS) do
+    row[coin] = row:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
+    row[coin]:SetPoint("RIGHT", row, "RIGHT", -ROW_OVERHANG, 0)
+  end
+  return row
+end
+
+-- copper: the amount of one kind of coin. GetMoneyString would write "0" for none.
+local function coinText(copper)
+  if copper == 0 then return "" end
+  return GetMoneyString(copper, true)
+end
+
+-- Writes the amount into the coin columns, 0 as "0" with the copper coin.
+function ns.setAmount(row, copper)
+  row.gold:SetText(coinText(copper - copper % COPPER_PER_GOLD))
+  row.silver:SetText(coinText(copper % COPPER_PER_GOLD - copper % COPPER_PER_SILVER))
+  row.copper:SetText(copper == 0 and GetMoneyString(0, true) or coinText(copper % COPPER_PER_SILVER))
+end
+
+-- Returns the widths a window starts with when it is measured anew: name, gold, silver, copper and content.
+-- name and gold are 0 until the window adds its own texts. row: any of its rows, for the font.
+function ns.measureColumns(row)
+  local silver = row.silver:GetUnboundedStringWidthForText(GetMoneyString(WIDEST_TWO_DIGITS * COPPER_PER_SILVER))
+  local copper = row.copper:GetUnboundedStringWidthForText(GetMoneyString(WIDEST_TWO_DIGITS))
+  return { name = 0, gold = 0, silver = math.ceil(silver), copper = math.ceil(copper), content = MIN_CONTENT_WIDTH }
+end
+
+function ns.getRowWidth(widths)
+  return ICON_SIZE + GAP_BEFORE_NAME + widths.name + GAP_BEFORE_GOLD + widths.gold
+    + GAP_BETWEEN_COINS + widths.silver + GAP_BETWEEN_COINS + widths.copper
+end
+
+-- top: from the upper edge of the content down to the row.
+function ns.placeRow(row, widths, top, height)
+  row:SetSize(widths.content + 2 * ROW_OVERHANG, height)
+  row:SetPoint("TOP", row.content, "TOP", 0, -top)
+  local right = ROW_OVERHANG + widths.copper + GAP_BETWEEN_COINS
+  row.silver:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+  right = right + widths.silver + GAP_BETWEEN_COINS
+  row.gold:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+end
+
+-- height: of the content.
+function ns.fitWindow(window, widths, height)
+  window:SetSize(PADDING_LEFT + widths.content + PADDING_RIGHT, TITLE_BAR_HEIGHT + height + PADDING_BOTTOM)
+end
+
+-- Heights that follow the player's Text Size, that of the title half as fast.
+
+function ns.getTitleHeight()
+  return TextSizeManager:GetScaledValueWeighted(TITLE_TEXT, HALF_SCALED)
+end
+
+function ns.getNumberHeight()
+  return TextSizeManager:GetScaledValue(NUMBER_TEXT) + NUMBER_PADDING
+end
+
+function ns.getRowHeight(minHeight)
+  return math.max(minHeight, TextSizeManager:GetScaledValue(ROW_TEXT) + ROW_PADDING)
+end
+
+function ns.getButtonHeight()
+  return math.max(MIN_BUTTON_HEIGHT, TextSizeManager:GetScaledValue(BUTTON_TEXT) + BUTTON_PADDING)
+end
+
+-- The fonts of title and number do not follow the Text Size by themselves.
+function ns.fitTexts(window)
+  window.title:SetFontHeight(ns.getTitleHeight())
+  window.number:SetFontHeight(TextSizeManager:GetScaledValue(NUMBER_TEXT))
+end
+
+-- The bag panel
+
+local panel = ns.createWindow("BaggregatePanel", SELL_PRICE)
+local content, light, number = panel.content, panel.light, panel.number
 table.insert(UISpecialFrames, "BaggregatePanel") -- Escape closes it
-
--- The template hangs the title from the top, which is too low for larger text.
-local title = panel:GetTitleText()
-title:ClearAllPoints()
-title:SetPoint("LEFT", panel.TitleContainer, "LEFT", 0, 0)
-title:SetPoint("RIGHT", panel.TitleContainer, "RIGHT", 0, 0)
-
-local content = CreateFrame("Frame", nil, panel)
-content:SetPoint("TOPLEFT", panel, "TOPLEFT", PADDING_LEFT, -TITLE_BAR_HEIGHT)
-content:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -PADDING_RIGHT, PADDING_BOTTOM)
-
-local light = content:CreateTexture(nil, "BACKGROUND")
-light:SetAtlas("UI-Character-Info-ItemLevel-Bounce")
 
 -- A second light on top of the first, seen only while it fades after the total has changed.
 local flare = content:CreateTexture(nil, "BORDER")
@@ -110,19 +265,12 @@ flareFade:SetDuration(FLARE_SECONDS)
 flareFade:SetSmoothing("OUT")
 
 -- The texts have no width of their own, except the sentence, so the client never cuts them off.
-local number = content:CreateFontString(nil, "ARTWORK", "NumberFontNormalLarge")
 number:SetPoint("CENTER", light, "CENTER", 0, 0)
 local sentence = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlight")
 
-local barBox = CreateFrame("Frame", nil, content)
+local barBox = ns.createBarBox(panel)
 local note = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
 note:SetPoint("TOP", barBox, "BOTTOM", 0, 0)
-local barBackground = barBox:CreateTexture(nil, "BACKGROUND")
-barBackground:SetAtlas("common-stat-bar-BG")
-barBackground:SetAllPoints(barBox)
-local barMask = barBox:CreateMaskTexture()
-barMask:SetAtlas("common-stat-bar-Mask", false, nil, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-barMask:SetAllPoints(barBox)
 
 -- Never give Filter an is-default callback: it would show the template's red reset button.
 -- The template has read its font settings by now, so its text is set again in measureAnew.
@@ -255,7 +403,7 @@ local function pointAt(pointed)
       texture:SetAlpha(isPointed and STRIP_ALPHA or 0)
     end
     local nameColor = isPointed and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
-    part.name:SetTextColor(nameColor.r, nameColor.g, nameColor.b)
+    part.row.name:SetTextColor(nameColor.r, nameColor.g, nameColor.b)
     local color = colorOf(part.quality)
     local brightness = (isPointed or not pointed) and 1 or BAR_DARKENED
     part.bar:SetStatusBarColor(color.r * brightness, color.g * brightness, color.b * brightness)
@@ -266,62 +414,16 @@ local function pointAt(pointed)
   end
 end
 
--- The light strip of the game's own lists: two ends and a middle that stretches.
-local function createStrip(row)
-  local left = row:CreateTexture(nil, "BACKGROUND")
-  left:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
-  left:SetWidth(STRIP_END_WIDTH)
-  left:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
-  left:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
-  local right = row:CreateTexture(nil, "BACKGROUND")
-  right:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
-  right:SetTexCoord(1, 0, 0, 1) -- mirrored
-  right:SetWidth(STRIP_END_WIDTH)
-  right:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
-  right:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
-  local middle = row:CreateTexture(nil, "BACKGROUND")
-  middle:SetAtlas("charactercreate-customize-dropdown-linemouseover-middle")
-  middle:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
-  middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
-  return { left, middle, right }
-end
-
 local function createPart(quality)
   local part = { quality = quality }
 
-  -- Every bar starts at the left end and the lower quality covers the higher one.
-  part.bar = CreateFrame("StatusBar", nil, barBox)
-  part.bar:SetFrameLevel(barBox:GetFrameLevel() + Enum.ItemQualityMeta.NumValues - quality)
-  part.bar:SetHeight(BAR_HEIGHT)
-  part.bar:SetPoint("LEFT", barBox, "LEFT", BAR_INSET, 0)
-  part.bar:SetMinMaxValues(0, 1)
-  part.bar:SetStatusBarTexture("common-stat-bar-white")
-  local filling = part.bar:GetStatusBarTexture()
-  filling:AddMaskTexture(barMask)
-  part.edge = part.bar:CreateTexture(nil, "OVERLAY")
-  part.edge:SetColorTexture(BLACK.r, BLACK.g, BLACK.b)
-  part.edge:SetWidth(BAR_EDGE_WIDTH)
-  part.edge:SetPoint("TOPRIGHT", filling, "TOPRIGHT", 0, 0)
-  part.edge:SetPoint("BOTTOMRIGHT", filling, "BOTTOMRIGHT", 0, 0)
-
-  part.row = CreateFrame("Frame", nil, content)
+  -- The lower quality covers the higher one.
+  part.bar = ns.createBar(barBox, Enum.ItemQualityMeta.NumValues - quality)
+  part.row = ns.createRow(panel, nameOf(quality))
   part.row:EnableMouseMotion(true)
   part.row:SetScript("OnEnter", function() pointAt(part) end)
   part.row:SetScript("OnLeave", function() pointAt(nil) end)
-  part.strip = createStrip(part.row)
-  part.icon = part.row:CreateTexture(nil, "ARTWORK")
-  part.icon:SetSize(ICON_SIZE, ICON_SIZE)
-  part.icon:SetPoint("LEFT", part.row, "LEFT", ROW_OVERHANG, 0)
-  part.border = part.row:CreateTexture(nil, "OVERLAY")
-  part.border:SetTexture("Interface\\Common\\WhiteIconFrame")
-  part.border:SetAllPoints(part.icon)
-  part.name = part.row:CreateFontString(nil, "ARTWORK", "UserScaledFontGameNormal")
-  part.name:SetPoint("LEFT", part.icon, "RIGHT", GAP_BEFORE_NAME, 0)
-  part.name:SetText(nameOf(quality))
-  for _, coin in ipairs(COINS) do
-    part[coin] = part.row:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
-    part[coin]:SetPoint("RIGHT", part.row, "RIGHT", -ROW_OVERHANG, 0)
-  end
+  part.strip = ns.createStrip(part.row)
 
   partByQuality[quality] = part
   table.insert(parts, part)
@@ -346,18 +448,9 @@ local function grow(key, width)
 end
 
 local function measureAnew()
-  widths = { name = 0, gold = 0, silver = 0, copper = 0, content = MIN_CONTENT_WIDTH }
+  widths = ns.measureColumns(parts[1].row)
   filter:SetText(FILTER) -- also sets its width from the text
   grow("content", filter:GetWidth() + GAP_BEFORE_MARKS + markBox:GetWidth())
-  local part = parts[1]
-  grow("silver", part.silver:GetUnboundedStringWidthForText(GetMoneyString(WIDEST_TWO_DIGITS * COPPER_PER_SILVER)))
-  grow("copper", part.copper:GetUnboundedStringWidthForText(GetMoneyString(WIDEST_TWO_DIGITS)))
-end
-
--- copper: the amount of one kind of coin. GetMoneyString would write "0" for none.
-local function coinText(copper)
-  if copper == 0 then return "" end
-  return GetMoneyString(copper, true)
 end
 
 local function drawParts(rows, isLoading, isOpening)
@@ -378,24 +471,22 @@ local function drawParts(rows, isLoading, isOpening)
 
     if row then
       shareSum = shareSum + row.share
-      part.icon:SetTexture(row.icon)
-      part.gold:SetText(coinText(row.value - row.value % COPPER_PER_GOLD))
-      part.silver:SetText(coinText(row.value % COPPER_PER_GOLD - row.value % COPPER_PER_SILVER))
-      part.copper:SetText(coinText(row.value % COPPER_PER_SILVER))
+      part.row.icon:SetTexture(row.icon)
+      ns.setAmount(part.row, row.value)
       for _, coin in ipairs(COINS) do
-        grow(coin, part[coin]:GetUnboundedStringWidth())
+        grow(coin, part.row[coin]:GetUnboundedStringWidth())
       end
     end
-    grow("name", part.name:GetUnboundedStringWidth())
+    grow("name", part.row.name:GetUnboundedStringWidth())
     part.row:SetShown(row ~= nil)
-    part.border:SetVertexColor(color.r, color.g, color.b)
+    part.row.border:SetVertexColor(color.r, color.g, color.b)
 
     part.bar:SetPoint("RIGHT", barBox, "RIGHT", -barRight, 0)
     part.bar:SetValue(shareSum, Enum.StatusBarInterpolation.ExponentialEaseOut)
     if isOpening then
       part.bar:SetToTargetValue() -- no gliding, and none left over from before the panel was closed
     end
-    part.edge:SetShown(row ~= nil and row ~= rows[#rows])
+    part.bar.edge:SetShown(row ~= nil and row ~= rows[#rows])
   end
 end
 
@@ -409,20 +500,11 @@ local function drawMarks()
   end
 end
 
-local function placeRow(part, top, height)
-  part.row:SetSize(widths.content + 2 * ROW_OVERHANG, height)
-  part.row:SetPoint("TOP", content, "TOP", 0, -top)
-  local right = ROW_OVERHANG + widths.copper + GAP_BETWEEN_COINS
-  part.silver:SetPoint("RIGHT", part.row, "RIGHT", -right, 0)
-  right = right + widths.silver + GAP_BETWEEN_COINS
-  part.gold:SetPoint("RIGHT", part.row, "RIGHT", -right, 0)
-end
-
 -- Stacks everything from the title bar down and gives the panel its size.
 local function layOut(rows, isLoading)
   local top = GAP_ABOVE_BAR_ALONE
   if #rows > 0 then
-    local numberHeight = TextSizeManager:GetScaledValue(NUMBER_TEXT) + NUMBER_PADDING
+    local numberHeight = ns.getNumberHeight()
     light:SetSize(widths.content, numberHeight + 2 * LIGHT_OVERHANG)
     light:SetPoint("TOP", content, "TOP", 0, LIGHT_OVERHANG - GAP_ABOVE_NUMBER)
     top = GAP_ABOVE_NUMBER + numberHeight + GAP_ABOVE_BAR
@@ -437,10 +519,10 @@ local function layOut(rows, isLoading)
   end
 
   if #rows > 0 then
-    local rowHeight = math.max(MIN_ROW_HEIGHT, TextSizeManager:GetScaledValue(ROW_TEXT) + ROW_PADDING)
+    local rowHeight = ns.getRowHeight(MIN_ROW_HEIGHT)
     top = top + GAP_ABOVE_ROWS
     for _, row in ipairs(rows) do
-      placeRow(partByQuality[row.quality], top, rowHeight)
+      ns.placeRow(partByQuality[row.quality].row, widths, top, rowHeight)
       top = top + rowHeight
     end
   elseif not isLoading then
@@ -451,11 +533,11 @@ local function layOut(rows, isLoading)
   end
 
   -- Filter hangs on the bottom edge, so that it stays where it is when the rows change.
-  local buttonHeight = math.max(MIN_BUTTON_HEIGHT, TextSizeManager:GetScaledValue(BUTTON_TEXT) + BUTTON_PADDING)
+  local buttonHeight = ns.getButtonHeight()
   filter:SetHeight(buttonHeight - FILTER_LOWER)
   filter:SetPoint("LEFT", content, "BOTTOMLEFT", 0, buttonHeight / 2)
   top = top + GAP_ABOVE_BUTTONS + buttonHeight
-  panel:SetSize(PADDING_LEFT + widths.content + PADDING_RIGHT, TITLE_BAR_HEIGHT + top + PADDING_BOTTOM)
+  ns.fitWindow(panel, widths, top)
 end
 
 -- The place on the screen
@@ -524,10 +606,7 @@ local function draw()
   local hasRows, isLoading = #rows > 0, summary.loading > 0
   local isOpening = shownTotal == nil
 
-  -- These two fonts do not follow the Text Size by themselves.
-  title:SetFontHeight(TextSizeManager:GetScaledValueWeighted(TITLE_TEXT, HALF_SCALED))
-  number:SetFontHeight(TextSizeManager:GetScaledValue(NUMBER_TEXT))
-
+  ns.fitTexts(panel)
   number:SetText(hasRows and GetMoneyString(summary.total, true) or "")
   number:SetAlpha(isLoading and LOADING_ALPHA or 1)
   light:SetShown(hasRows)
@@ -538,8 +617,7 @@ local function draw()
 
   grow("content", number:GetUnboundedStringWidth())
   grow("content", note:GetUnboundedStringWidth())
-  grow("content", ICON_SIZE + GAP_BEFORE_NAME + widths.name + GAP_BEFORE_GOLD + widths.gold
-    + GAP_BETWEEN_COINS + widths.silver + GAP_BETWEEN_COINS + widths.copper)
+  grow("content", ns.getRowWidth(widths))
   layOut(rows, isLoading)
   place() -- whether there is room beside the bags depends on the new width
   pointAt(partUnderMouse())

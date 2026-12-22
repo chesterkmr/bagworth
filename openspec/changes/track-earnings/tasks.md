@@ -32,7 +32,7 @@ From group 3 until group 7 the window counts no loot, so no version is released 
 
 ## 2. Shared window parts
 
-- [ ] 2.1 Move the parts both windows draw alike into the functions of the table in decision 8, all in `UI.lua`, and use them for the bag panel. Verify all checks pass with `tests/highlight_test.lua` unchanged. Then compare before and after with a throwaway script outside the repo: with stand-ins like those of `tests/highlight_test.lua` that write down every call on our own frames, the bag panel ends up with the same sizes, anchors, textures, fonts, colors and texts for four qualities, for some items loading, for only loading items and for empty bags
+- [x] 2.1 Move the parts both windows draw alike into the functions of the table in decision 8, all in `UI.lua`, and use them for the bag panel. Verify all checks pass with `tests/highlight_test.lua` unchanged. Then compare before and after with a throwaway script outside the repo: with stand-ins like those of `tests/highlight_test.lua` that write down every call on our own frames, the bag panel ends up with the same sizes, anchors, textures, fonts, colors and texts for four qualities, for some items loading, for only loading items and for empty bags
 
 ## 3. Tracker window
 
