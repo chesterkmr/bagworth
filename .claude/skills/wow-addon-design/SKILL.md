@@ -11,7 +11,19 @@ Read [references/ui-templates.md](references/ui-templates.md) when choosing a te
 
 ## Chosen direction
 
-None yet. The owner picks one from the designer's mockups. The designer then replaces this paragraph with at most 15 lines that every window follows: frame, colors by source, fonts, spacing scale, corner and border, motion, and the change whose mockup shows it. Until then, choose no style on your own.
+**"Purse":** a warm, dark panel with a gold edge, picked by the owner on 2026-12-22. `mockup.html` and `build-sheet.md` of the change `show-bag-value` show it and hold every value. Every window follows this:
+
+- **Order:** at the top the one number the player came for, under a small label. Below it what the number is made of, at the bottom the buttons. Whatever appears or disappears never moves the buttons.
+- **Frame:** own plain frame, flat opaque textures, square corners. Vertical gradient .173, .137, .102 to .082, .067, .051. A border of 1 black and, inside it, 1 gold (.788, .631, .353, alpha .5). A gold line of 2 along the top and a soft gold light behind the number.
+- **Text colors:** number 1, .827, .420. Amounts 1, .957, .863. Other text .851, .796, .706. Labels .816, .682, .447.
+- **Quality colors** come from `ColorManager` and appear on shapes only, such as bars, marks and icon edges. Never on text.
+- **Fonts:** `UserScaledFontGame*`, 10 for labels, notes and buttons, 12 for rows, 16 for the smaller coins. The number is `GameFontNormalHuge3` at the scaled 25.
+- **Money:** in the number, the largest coin is large and the others small. In a list, gold, silver and copper have a column each.
+- **Pictures before words:** a share is a bar, an item is its icon at 24 with an edge in its quality color.
+- **Spacing:** 4, 8, 12, 16. 12 inside the border, 16 between groups, at most 8 inside one. Rows at least 28 high, buttons at least 24.
+- **Buttons:** own flat buttons with the states of the build sheet. A window that stands on its own can be dragged and has a `UIPanelCloseButton` at the top right.
+- **A value that is not final** is dimmed to alpha .65 as a whole, coins included.
+- **Motion and sound:** new values show at once. Bars glide, and a light behind the number fades in 0.3 seconds. Nothing moves on opening, closing or pointing. No sounds of our own.
 
 ## Quality bar
 
