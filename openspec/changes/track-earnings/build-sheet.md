@@ -40,7 +40,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 |---|---|---|---|
 | Title | As Purse: 12, grows half as fast | gold | "Gold per Hour" (ours) |
 | Number | `NumberFontNormalLarge` (FS:393), scaled 24 | white | `GetMoneyString(perHour, true)`. From 1 gold up rounded down to full silver, so the copper does not twitch. "--" |
-| Clock | `UserScaledFontNumberNormalRight` (14, FS:461), left-aligned | white | `SecondsToClock(seconds, true)` (`Blizzard_SharedXML/TimeUtil.lua:333`), or "--", centred |
+| Clock | `UserScaledFontNumberNormalRight` (14, FS:461), left-aligned | white | `HOURS_MINUTES_SECONDS` (GS:11207), filled with hours that go on past 24, minutes and seconds, or "--", centred. Not `SecondsToClock`: it leaves out whole days (`Blizzard_SharedXML/TimeUtil.lua:316-333`) |
 | Paused | `GameFontHighlight`, 12, grows half as fast, 18 at 200% | white | `QUEUED_STATUS_SUSPENDED` = "Paused" (GS:17929) |
 | Note line | `UserScaledFontGameHighlightSmall` (10), centred | white | "Some loot could not be counted." Without that, in the first minute: "Shown after one minute." (ours) |
 | Row names | `UserScaledFontGameNormal` (12) | gold | "Coins" (ours), `ITEMS` (GS:12661), `TOTAL` (GS:23211) |

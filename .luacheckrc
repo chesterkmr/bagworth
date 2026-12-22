@@ -3,6 +3,7 @@ std = "lua51"
 -- When luacheck reports an undefined WoW global, check that it exists on Forever, then add it.
 -- Names the addon only reads go in a read_globals list; names it sets, or sets fields on, go here.
 globals = {
+  "BaggregateCharacterDB",
   "BaggregateDB",
   "SLASH_BAGGREGATE1",
   "SlashCmdList",
@@ -28,14 +29,23 @@ read_globals = {
   "GameTooltip_AddNormalLine",
   "GameTooltip_SetTitle",
   "GetMoneyString",
+  "GetTime",
   "HIGHLIGHT_FONT_COLOR",
   "hooksecurefunc",
+  "HOURS_MINUTES_SECONDS",
+  "ITEMS",
   "NORMAL_FONT_COLOR",
   "NUM_CONTAINER_FRAMES",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS",
+  "PlaySound",
+  "QUEUED_STATUS_SUSPENDED",
+  "RESET",
   "RETRIEVING_ITEM_INFO",
   "SELL_PRICE",
+  "SOUNDKIT",
+  "START",
   "TextSizeManager",
+  "TOTAL",
   "UIParent",
   "UISpecialFrames",
 }

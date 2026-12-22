@@ -53,7 +53,7 @@ The new entry is added and the list sorted by `startedAt`, newest first. Without
 It removes that entry's table from the list, not a position, so a list that changed in between cannot lose the wrong one.
 *Rejected:* a right-click menu (nothing would show that deleting is possible), and a confirmation (a click more for every entry; the loss is one line). If the owner wants the confirmation, it is one added step.
 
-**8. Date and length use the client's formats.** `FormatShortDate(day, month, year)` and `SecondsToClock(seconds, true)` (UI `Blizzard_SharedXML/TimeUtil.lua:485, 333`), with the date taken from `date("*t", startedAt)`, the player's local time.
+**8. Date and length use the client's formats.** `FormatShortDate(day, month, year)` (UI `Blizzard_SharedXML/TimeUtil.lua:485`), with the date taken from `date("*t", startedAt)`, the player's local time. The length fills `HOURS_MINUTES_SECONDS` (Dump `GlobalStrings/enUS.lua:11207`) as the tracker's clock does, because `SecondsToClock` leaves out whole days.
 
 **9. File.** `History.lua` holds the window only. It follows `Tracker.lua` in the TOC.
 

@@ -22,7 +22,7 @@ The prices are the ones the game lists. Whether a vendor always pays exactly tha
 ## Install
 
 1. In the game's folder for WoW Forever, open `Interface/AddOns` and create a folder named `Baggregate`.
-2. Copy these five files into it: `Baggregate.toc`, `Summary.lua`, `Bags.lua`, `Earnings.lua` and `UI.lua`.
+2. Copy these six files into it: `Baggregate.toc`, `Summary.lua`, `Bags.lua`, `Earnings.lua`, `UI.lua` and `Tracker.lua`.
 3. Start the game. If it is already running, restart it.
 
 ## Development

@@ -1,4 +1,4 @@
--- Everything the player sees or types: the panel and the /baggregate command.
+-- The bag panel, the parts that every window of the addon draws alike, and the /baggregate command.
 -- Shows totals from Summary.lua. Does not read bags or decide prices, shares or qualities.
 
 local addonName, ns = ...
@@ -17,6 +17,7 @@ local GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 12, 16
 local TITLE_TEXT, NUMBER_TEXT, NOTE_TEXT, ROW_TEXT, BUTTON_TEXT = 12, 24, 10, 14, 12
 local NUMBER_PADDING, ROW_PADDING, BUTTON_PADDING = 2, 8, 8 -- added to the height of the text
 local MIN_ROW_HEIGHT, MIN_BUTTON_HEIGHT = 28, 22
+local BUTTON_TEXT_PADDING, BUTTON_CLICK_OVERHANG = 28, 1
 local SENTENCE_WIDTH = 160
 local HALF_SCALED = { useScaleWeight = true } -- for what grows half as fast as the Text Size
 
@@ -242,6 +243,33 @@ end
 function ns.fitTexts(window)
   window.title:SetFontHeight(ns.getTitleHeight())
   window.number:SetFontHeight(TextSizeManager:GetScaledValue(NUMBER_TEXT))
+end
+
+-- Returns how much room the widest of the texts needs in the font of fontString, without writing any of them.
+function ns.measureWidest(fontString, texts)
+  local width = 0
+  for _, text in ipairs(texts) do
+    width = math.max(width, math.ceil(fontString:GetUnboundedStringWidthForText(text)))
+  end
+  return width
+end
+
+-- The game's red button. words: every text it can show. It starts with the first.
+function ns.createButton(window, words)
+  local button = CreateFrame("Button", nil, window.content, "UIPanelButtonTemplate")
+  button:SetNormalFontObject("UserScaledFontGameNormal")
+  button:SetHighlightFontObject("UserScaledFontGameHighlight")
+  button:SetDisabledFontObject("UserScaledFontGameDisable")
+  button:SetHitRectInsets(0, 0, -BUTTON_CLICK_OVERHANG, -BUTTON_CLICK_OVERHANG)
+  button:SetText(words[1])
+  button.words = words
+  return button
+end
+
+-- Wide enough for each of its words, so that the button keeps its width when the word changes.
+function ns.fitButton(button)
+  local width = ns.measureWidest(button:GetFontString(), button.words) + BUTTON_TEXT_PADDING
+  button:SetSize(width, ns.getButtonHeight())
 end
 
 -- The bag panel
@@ -740,6 +768,11 @@ eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
 end)
 
 SLASH_BAGGREGATE1 = "/baggregate"
-SlashCmdList.BAGGREGATE = function()
-  panel:SetShown(not panel:IsShown())
+-- text: what the player typed after the command. The game has already trimmed it.
+SlashCmdList.BAGGREGATE = function(text)
+  if text:lower() == "tracker" then
+    ns.toggleTracker()
+  else
+    panel:SetShown(not panel:IsShown())
+  end
 end

@@ -1,7 +1,10 @@
 -- Run from the repo root: luajit tests/highlight_test.lua
 -- Loads Summary.lua and UI.lua with stand-ins for the game's frames, points at rows and looks at what lies over
--- the bag slots. Our own frames accept every call. The game's bag windows, item buttons and tooltip stop the
--- test at a written field and at any call they do not have.
+-- the bag slots. Our own frames, from own_frames.lua, accept every call. The game's bag windows, item buttons and
+-- tooltip stop the test at a written field and at any call they do not have.
+
+local standIns = dofile("tests/own_frames.lua")
+local strict = standIns.strict
 
 local COMBINED, REAGENT_WINDOW, KEYRING_WINDOW = 0, 6, 7 -- 1 to 5 are the windows of separate bags
 local KEYRING, LAST_BAG = -1, 5
@@ -23,26 +26,6 @@ local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
 end
 
--- Stays empty itself, so that writing over a member is noticed too. writable: [name] = true for names that may
--- be written, and read while they are nil.
-local function strict(label, members, writable)
-  writable = writable or {}
-  return setmetatable({}, {
-    __index = function(_, name)
-      if members[name] == nil and not writable[name] then
-        error(("UI.lua reads %s.%s, which this test does not know"):format(label, tostring(name)), 2)
-      end
-      return members[name]
-    end,
-    __newindex = function(_, name, value)
-      if not writable[name] then
-        error(("UI.lua sets %s.%s"):format(label, tostring(name)), 2)
-      end
-      members[name] = value
-    end,
-  })
-end
-
 local function newGame(bags)
   local game = { bags = bags }
   local mouseOver -- the row under the mouse, also when a window covers it
@@ -53,60 +36,10 @@ local function newGame(bags)
 
   -- Our own frames, textures and texts
 
-  local created, Own = {}, {}
-
-  local function newOwn(parent)
-    local object = setmetatable({ parent = parent, shown = true, scripts = {}, events = {} }, {
-      __index = function(_, name)
-        return Own[name] or name:find("^%u") and function() end or nil
-      end,
-    })
-    table.insert(created, object)
-    return object
-  end
-
-  for _, name in ipairs({ "CreateTexture", "CreateFontString", "CreateMaskTexture", "CreateAnimationGroup",
-    "CreateAnimation", "GetStatusBarTexture", "GetTitleText" }) do
-    Own[name] = newOwn
-  end
-  for _, name in ipairs({ "GetUnboundedStringWidth", "GetUnboundedStringWidthForText", "GetStringHeight",
-    "GetFrameLevel", "GetEffectiveScale" }) do
-    Own[name] = function() return 1 end
-  end
+  local created, Own, createFrame = standIns.newFrames(game)
   function Own.GetWidth() return SLOT_SIZE end
-  function Own:SetSize(width, height) self.size = width .. " " .. height end
-  function Own:SetScript(script, handler) self.scripts[script] = handler end
-  function Own:RegisterEvent(event) self.events[event] = true end
-  function Own:EnableMouse() self.takesMouse = true end
-  function Own:EnableMouseMotion() self.takesMouse = true end
   function Own:IsMouseOver() return self == mouseOver or self == vanished end
   function Own:IsMouseMotionFocus() return self == focus end
-  function Own:SetText(text) self.text = text end
-  function Own:SetTexture(file) self.file = file end
-  function Own:SetColorTexture(...) self.color = table.concat({ ... }, " ") end
-  function Own:SetVertexColor() self.isTinted = true end
-  function Own:SetAllPoints(region) self.covers = region end
-  function Own:SetFrameLevel(level) self.level = level end
-  function Own:IsShown() return self.shown end
-  function Own:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
-  function Own:SetShown(shown)
-    assert(type(shown) == "boolean", "SetShown needs true or false")
-    if self.shown == shown then return end
-    self.shown = shown
-    local handler = self.scripts[shown and "OnShow" or "OnHide"]
-    if handler then handler(self) end
-  end
-  function Own:Show() self:SetShown(true) end
-  function Own:Hide() self:SetShown(false) end
-
-  local function createFrame(_, name, parent, template)
-    local frame = newOwn(parent)
-    if name then game[name] = frame end
-    if template then
-      frame.Text, frame.TitleContainer = newOwn(frame), newOwn(frame)
-    end
-    return frame
-  end
 
   local function rowOf(name)
     for _, object in ipairs(created) do
@@ -254,7 +187,8 @@ local function newGame(bags)
         assert(not look, "an overlay shows the glow and the dark layer at once")
         if texture.file then
           expectEqual("file of the glow", texture.file, GLOW_FILE)
-          expectEqual("size of the glow", texture.size, GLOW_SIZE .. " " .. GLOW_SIZE)
+          expectEqual("width of the glow", texture.width, GLOW_SIZE)
+          expectEqual("height of the glow", texture.height, GLOW_SIZE)
           expectEqual("the glow is tinted", texture.isTinted, nil)
           look = "*"
         else
@@ -329,7 +263,7 @@ local function newGame(bags)
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, table = table, math = math,
     CreateFrame = createFrame,
-    UIParent = newOwn(),
+    UIParent = createFrame(),
     UISpecialFrames = {},
     SlashCmdList = slashCommands,
     ContainerFrameCombinedBags = windows[COMBINED].window,
@@ -375,7 +309,7 @@ local function newGame(bags)
     local frame = created[index]
     if frame.events.ADDON_LOADED then frame.scripts.OnEvent(frame, "ADDON_LOADED", "Baggregate") end
   end
-  game.typeCommand = slashCommands.BAGGREGATE
+  function game.typeCommand() slashCommands.BAGGREGATE("") end
   return game
 end
 

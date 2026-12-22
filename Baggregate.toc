@@ -6,8 +6,10 @@
 ## Category: Inventory
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## SavedVariables: BaggregateDB
+## SavedVariablesPerCharacter: BaggregateCharacterDB
 
 Summary.lua
 Bags.lua
 Earnings.lua
 UI.lua
+Tracker.lua

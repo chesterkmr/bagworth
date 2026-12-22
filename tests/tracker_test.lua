@@ -1,0 +1,727 @@
+-- Run from the repo root: luajit tests/tracker_test.lua
+-- Loads Summary.lua, Earnings.lua, UI.lua and Tracker.lua with stand-ins for the game's functions, plays logging in
+-- and out, the clock, the mouse and the settings, and looks at what the tracker window shows. What the game saves
+-- is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
+
+local standIns = dofile("tests/own_frames.lua")
+local strict = standIns.strict
+
+local SCREEN_WIDTH, SCREEN_HEIGHT = 1600, 900
+local SIZE = "252 254" -- of the window, from the build sheet
+-- 352 is from the build sheet. At 200% "Not counted in this language", 28 letters, is the widest text.
+local SIZE_AT_200 = 32 + 32 + 28 * 20 * 0.5 .. " 352"
+local FIRST_CORNER = "16 577" -- 16 from the left, in the middle: 900 / 2 + 254 / 2
+local LETTER_WIDTH = 0.5 -- of the height of the font
+
+-- Those that start with UserScaled follow the Text Size.
+local FONT_HEIGHTS = {
+  NumberFontNormalLarge = 16, GameFontHighlight = 12, UserScaledFontGameNormal = 12,
+  UserScaledFontGameHighlight = 12, UserScaledFontGameHighlightSmall = 10, UserScaledFontNumberNormalRight = 14,
+}
+
+-- Where a point of a frame lies, as parts of its width and height from its lower left corner.
+local POINTS = { LEFT = { 0, 0.5 }, TOPLEFT = { 0, 1 }, BOTTOMLEFT = { 0, 0 }, BOTTOMRIGHT = { 1, 0 } }
+
+local FIRST_MINUTE, INCOMPLETE = "Shown after one minute.", "Some loot could not be counted."
+local LOADING = "Retrieving item information"
+local NOTHING = "-- | -- | -- | -- | --"
+
+local function expectEqual(name, actual, expected)
+  assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
+end
+
+-- What the game writes to the disk and reads again: other tables with the same values.
+local function copy(value)
+  if type(value) ~= "table" then return value end
+  local result = {}
+  for key, member in pairs(value) do result[key] = copy(member) end
+  return result
+end
+
+local function savedSession(fields)
+  local session = { activeSeconds = 0, coins = 0, items = 0, waiting = {}, isIncomplete = false }
+  for key, value in pairs(fields) do session[key] = value end
+  return { character = { session = session } }
+end
+
+-- saved: { character, account }, the two saved tables. now: what GetTime starts at.
+-- arrival: "login", "reload", or "loading" for a game that is still behind its first loading screen.
+-- texts: texts of the client to use instead of the usual ones.
+local function newGame(saved, now, arrival, texts)
+  local game = { sounds = {}, scale = 1, isColorblind = false }
+  local tickers, callbacks = {}, {}
+
+  -- Our own frames, with sizes, places and texts that can be measured
+
+  local created, Own, createFrame = standIns.newFrames(game)
+  local uiParent = createFrame()
+
+  local createText = Own.CreateFontString
+  function Own:CreateFontString(_, _, font)
+    local text = createText(self)
+    text.font = font
+    return text
+  end
+  function Own:SetNormalFontObject(font) self.Text.font = font end
+  function Own:GetFontString() return self.Text end
+  function Own:SetFontHeight(height) self.fontHeight = height end
+  function Own:GetStringHeight()
+    local scale = self.font:find("^UserScaled") and game.scale or 1
+    return self.fontHeight or FONT_HEIGHTS[self.font] * scale
+  end
+  function Own:GetUnboundedStringWidthForText(text) return #text * self:GetStringHeight() * LETTER_WIDTH end
+
+  function Own:GetWidth() return self.width or 0 end
+  function Own:SetAlpha(alpha) self.alpha = alpha end
+  function Own:SetEnabled(enabled) self.isDisabled = not enabled end
+  function Own:SetValue(value) self.value = value end
+  function Own:SetStatusBarColor(...) self.barColor = table.concat({ ... }, " ") end
+
+  function Own:ClearAllPoints() self.points = nil end
+  function Own:SetPoint(point, relativeTo, relativePoint, x, y)
+    self.points = self.points or {}
+    self.points[point] = { relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
+  end
+
+  -- The left and the upper edge of a window that hangs on one point of the screen.
+  local function cornerOf(window)
+    local point, anchor = next(window.points)
+    assert(anchor.relativeTo == uiParent and not next(window.points, point), "the window has another anchor")
+    local own, screen = POINTS[point], POINTS[anchor.relativePoint]
+    return anchor.x + screen[1] * SCREEN_WIDTH - own[1] * window.width,
+      anchor.y + screen[2] * SCREEN_HEIGHT + (1 - own[2]) * window.height
+  end
+  function Own:GetLeft() return (cornerOf(self)) end
+  function Own:GetTop() return select(2, cornerOf(self)) end
+
+  function Own:SetMovable(movable) self.isMovable = movable end
+  function Own:RegisterForDrag(button) self.dragButton = button end
+  function Own:StartMoving(fromMouse)
+    assert(self.isMovable and fromMouse == nil, "this window cannot be moved")
+    self.isMoving = true
+  end
+  function Own:StopMovingOrSizing() self.isMoving = false end
+
+  -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
+  local function getMoneyString(copper, separatesThousands)
+    local units = game.isColorblind and { " gold", " silver", " copper" } or { "g", "s", "c" }
+    local gold, silver, rest = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    if gold > 0 then
+      local digits = tostring(gold)
+      if separatesThousands then digits = digits:gsub("^(%d+)(%d%d%d)$", "%1,%2") end
+      table.insert(parts, digits .. units[1])
+    end
+    if silver > 0 then table.insert(parts, silver .. units[2]) end
+    if rest > 0 or #parts == 0 then table.insert(parts, rest .. units[3]) end
+    return table.concat(parts, " ")
+  end
+
+  -- An owner has one callback per event, so a second one ends the first.
+  local function registerCallback(_, event, func, owner)
+    callbacks[event] = callbacks[event] or {}
+    callbacks[event][owner] = func
+  end
+
+  local function newTicker(seconds, callback)
+    expectEqual("seconds between two ticks", seconds, 1)
+    local ticker = {}
+    tickers[ticker] = callback
+    function ticker.Cancel() tickers[ticker] = nil end
+    return ticker
+  end
+
+  local function doNothing() end
+  local gold = { r = 1, g = 0.8, b = 0 }
+  local slashCommands, specialFrames = {}, {}
+  local globals = {
+    ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
+    CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
+    GetTime = function() return now end,
+    C_Timer = { NewTicker = newTicker },
+    PlaySound = function(sound) table.insert(game.sounds, sound) end,
+    SOUNDKIT = strict("SOUNDKIT", {
+      IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
+    }),
+    GetMoneyString = getMoneyString, HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d",
+    TextSizeManager = {
+      GetScaledValue = function(_, value) return value * game.scale end,
+      GetScaledValueWeighted = function(_, value) return value * (1 + (game.scale - 1) / 2) end,
+    },
+    EventRegistry = { RegisterCallback = registerCallback },
+    CVarCallbackRegistry = { RegisterCallback = registerCallback },
+    COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
+    NORMAL_FONT_COLOR = gold,
+    START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", SELL_PRICE = "Sell Price",
+    RETRIEVING_ITEM_INFO = LOADING, QUEUED_STATUS_SUSPENDED = "Paused",
+
+    -- Only for the bag panel
+    ContainerFrameCombinedBags = strict("bag window", {
+      IsVisible = function() return false end, GetLeft = doNothing, GetTop = doNothing,
+    }),
+    NUM_CONTAINER_FRAMES = 0,
+    Enum = strict("Enum", {
+      ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
+      ItemQualityMeta = { NumValues = 9 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+    }),
+    ColorManager = { GetColorDataForItemQuality = function() return gold end },
+    GameTooltip = { IsOwned = function() return false end },
+    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
+    hooksecurefunc = doNothing,
+  }
+  for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
+  for name, text in pairs(texts or {}) do globals[name] = text end
+
+  -- Loading. The saved tables are there only when the files have run, and nothing may ask for them before.
+
+  local writable = { SLASH_BAGGREGATE1 = true }
+  local environment = strict("_G", globals, writable)
+  globals._G = environment
+  local ns = { startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing }
+  for _, file in ipairs({ "Summary.lua", "Earnings.lua" }) do assert(loadfile(file))("Baggregate", ns) end
+  for _, file in ipairs({ "UI.lua", "Tracker.lua" }) do
+    setfenv(assert(loadfile(file)), environment)("Baggregate", ns)
+  end
+
+  function game.fire(event, ...)
+    for index = 1, #created do
+      local frame = created[index]
+      if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
+    end
+  end
+
+  writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
+  globals.BaggregateDB = copy(saved and saved.account)
+  globals.BaggregateCharacterDB = copy(saved and saved.character)
+  game.fire("ADDON_LOADED", "Baggregate")
+
+  local window = game.BaggregateTracker
+  if arrival ~= "loading" then
+    game.fire("PLAYER_ENTERING_WORLD", arrival == "login", arrival == "reload")
+  end
+
+  -- Logout or reload. Returns what the game has saved.
+  function game.leave()
+    game.fire("PLAYER_LOGOUT")
+    return { character = copy(globals.BaggregateCharacterDB), account = copy(globals.BaggregateDB) }
+  end
+
+  -- The session itself, for what only loot can change.
+  function game.session() return globals.BaggregateCharacterDB.session end
+
+  -- Time
+
+  function game.pass(seconds) now = now + seconds end
+  function game.tick()
+    for _, callback in pairs(copy(tickers)) do callback() end
+  end
+  function game.wait(seconds)
+    for _ = 1, seconds do
+      game.pass(1)
+      game.tick()
+    end
+  end
+  function game.countTickers()
+    local count = 0
+    for _ in pairs(tickers) do count = count + 1 end
+    return count
+  end
+
+  -- The player
+
+  local function find(what, accepts)
+    for _, object in ipairs(created) do
+      if accepts(object) then return object end
+    end
+    error("there is no " .. what)
+  end
+
+  local function buttonWith(word)
+    return find("button " .. word, function(object)
+      return object.template == "UIPanelButtonTemplate" and object.text == word
+    end)
+  end
+
+  function game.press(word)
+    local button = buttonWith(word)
+    assert(button:IsVisible() and not button.isDisabled, word .. " cannot be pressed")
+    button.scripts.OnClick(button, "LeftButton", false)
+  end
+
+  function game.close()
+    local button = find("X", function(object) return object.template == "UIPanelCloseButtonDefaultAnchors" end)
+    assert(button.parent == window and button:IsVisible(), "the X is not on the window")
+    button.scripts.OnClick(button, "LeftButton", false)
+  end
+
+  function game.type(text) slashCommands.BAGGREGATE(text) end
+
+  -- When the mouse is released, the game picks the anchor. Here it is the lower right corner.
+  function game.drag(left, top)
+    window.scripts.OnDragStart(window, window.dragButton)
+    assert(window.isMoving and window.dragButton == "LeftButton", "the window does not follow the mouse")
+    window.points = { BOTTOMRIGHT = {
+      relativeTo = uiParent, relativePoint = "BOTTOMRIGHT",
+      x = left + window.width - SCREEN_WIDTH, y = top - window.height,
+    } }
+    window.scripts.OnDragStop(window)
+    assert(not window.isMoving, "the window still follows the mouse")
+  end
+
+  -- setting: "scale" or "isColorblind"
+  function game.set(setting, value)
+    game[setting] = value
+    local event = setting == "scale" and "TextSizeManager.OnTextScaleUpdated" or "colorblindMode"
+    local count = 0
+    for owner, func in pairs(callbacks[event]) do
+      count = count + 1
+      func(owner)
+    end
+    expectEqual("windows that listen to " .. event, count, 2)
+  end
+
+  -- What the window shows
+
+  local function rowOf(name)
+    return find("row " .. name, function(object)
+      return object.text == name and object.parent.copper and object.parent.parent == window.content
+    end).parent
+  end
+  local function smallTextIn(parent)
+    return find("small text", function(object)
+      return object.font == "UserScaledFontGameHighlightSmall" and object.parent == parent
+    end)
+  end
+  local coins, items, total = rowOf("Coins"), rowOf(globals.ITEMS), rowOf(globals.TOTAL)
+  local clock = find("clock", function(object)
+    return object.font == "UserScaledFontNumberNormalRight" and object.parent.parent == window.content
+      and not object.parent.copper
+  end)
+  local pausedText = find("word in the bar", function(object) return object.text == "Paused" end)
+  local bars = {}
+  for _, object in ipairs(created) do
+    if object.edge and object.parent.parent == window.content then table.insert(bars, object) end
+  end
+
+  local function amountOf(row)
+    local parts = {}
+    for _, coin in ipairs({ "gold", "silver", "copper" }) do
+      if row[coin].text ~= "" then table.insert(parts, row[coin].text) end
+    end
+    return table.concat(parts, " ")
+  end
+
+  function game.isOpen() return window:IsVisible() end
+
+  -- Gold per hour, time, coins, items, Total
+  function game.values()
+    assert(game.isOpen(), "the window is closed")
+    return table.concat({ window.number.text, clock.text, amountOf(coins), amountOf(items), amountOf(total) }, " | ")
+  end
+
+  -- The note line, the line under Items, the word on the first button
+  function game.words()
+    return table.concat({ smallTextIn(window.content).text, smallTextIn(items).text, game.mainWord() }, " | ")
+  end
+  function game.mainWord()
+    return find("first button", function(object) return object.template == "UIPanelButtonTemplate" end).text
+  end
+
+  -- Everything that is not a text, in words
+  function game.signs()
+    local signs = {}
+    local function add(isTrue, word)
+      if isTrue then table.insert(signs, word) end
+    end
+    add(window.light:IsVisible(), "light")
+    add(pausedText:IsVisible(), "Paused")
+    local bright, dark = "1 0.8 0, 0.7 0.7 0.7", "0.32 0.256 0, 0.224 0.224 0.224"
+    local colors = bars[1].barColor .. ", " .. bars[2].barColor
+    assert(colors == bright or colors == dark, "colors of the bars: " .. colors)
+    add(colors == dark, "dark bars")
+    local alpha = window.number.alpha
+    for _, row in ipairs({ items, total }) do
+      for _, coin in ipairs({ "gold", "silver", "copper" }) do
+        expectEqual("alpha of the amounts", row[coin].alpha, alpha)
+      end
+    end
+    expectEqual("alpha of the coins", coins.copper.alpha, nil)
+    assert(alpha == 1 or alpha == 0.65, "alpha of the number")
+    add(alpha == 0.65, "dimmed")
+    add(buttonWith(globals.RESET).isDisabled, "no Reset")
+    return table.concat(signs, ", ")
+  end
+
+  -- The right end of both parts of the bar, and whether there is a line between them
+  function game.bar()
+    assert(#bars == 2 and not bars[2].edge:IsShown(), "the last part has no line")
+    return ("%.2f %.2f %s"):format(bars[1].value, bars[2].value, bars[1].edge:IsShown() and "line" or "no line")
+  end
+
+  function game.size() return window.width .. " " .. window.height end
+  function game.corner() return table.concat({ cornerOf(window) }, " ") end
+
+  -- Size and place of the window and of both buttons
+  function game.layout()
+    local places = { game.size(), game.corner() }
+    for _, word in ipairs({ game.mainWord(), globals.RESET }) do
+      local button = buttonWith(word)
+      local point, anchor = next(button.points)
+      table.insert(places, table.concat({ button.width, button.height, point, anchor.x, anchor.y }, " "))
+    end
+    return table.concat(places, ", ")
+  end
+
+  function game.escapeCloses() return table.concat(specialFrames, " ") end
+
+  return game
+end
+
+local function expect(name, game, values, words, signs)
+  expectEqual(name .. ", values", game.values(), values)
+  expectEqual(name .. ", words", game.words(), words)
+  expectEqual(name .. ", signs", game.signs(), signs)
+end
+
+-- 00:42:17 with 1 gold 22 silver 35 copper in coins and 2 gold 17 silver 80 copper in items
+local FARMED = "1g 22s 35c | 2g 17s 80c | 3g 40s 15c"
+local function farmed(fields)
+  local saved = savedSession({ activeSeconds = 2537, coins = 12235, items = 21780 })
+  for key, value in pairs(fields or {}) do saved.character.session[key] = value end
+  return saved
+end
+
+-- The states, one after the other
+
+do
+  local game = newGame(nil, 1000, "login")
+  expectEqual("no session after login: open", game.isOpen(), false)
+  game.type("tracker")
+  expect("no session", game, NOTHING, " | Sell Price | Start", "no Reset")
+  expectEqual("no session, bar", game.bar(), "0.00 0.00 no line")
+
+  game.press("Start")
+  expect("start", game, "-- | 00:00:00 | 0c | 0c | 0c", FIRST_MINUTE .. " | Sell Price | Pause", "light")
+  expectEqual("start, bar", game.bar(), "0.00 0.00 no line")
+  game.wait(40)
+  expect("first minute", game, "-- | 00:00:40 | 0c | 0c | 0c", FIRST_MINUTE .. " | Sell Price | Pause", "light")
+  game.press("Pause")
+  expect("first minute, paused", game, "-- | 00:00:40 | 0c | 0c | 0c", FIRST_MINUTE .. " | Sell Price | Resume",
+    "Paused, dark bars")
+  game.pass(300)
+  game.tick()
+  expectEqual("time while paused", game.values(), "-- | 00:00:40 | 0c | 0c | 0c")
+  game.press("Resume")
+  expect("resume", game, "-- | 00:00:40 | 0c | 0c | 0c", FIRST_MINUTE .. " | Sell Price | Pause", "light")
+  game.wait(20)
+  expect("the minute is full", game, "0c | 00:01:00 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
+  game.press("Reset")
+  expect("reset while running", game, NOTHING, " | Sell Price | Start", "no Reset")
+  expectEqual("sounds", table.concat(game.sounds, " "), "on on off on off")
+  expectEqual("nothing is saved after reset", next(game.leave().character), nil)
+end
+
+do
+  local game = newGame(farmed(), 1000, "login")
+  expect("paused with loot", game, "4g 82s | 00:42:17 | " .. FARMED, " | Sell Price | Resume", "Paused, dark bars")
+  expectEqual("paused with loot, bar", game.bar(), "0.36 1.00 line")
+  game.press("Resume")
+  expect("running with loot", game, "4g 82s | 00:42:17 | " .. FARMED, " | Sell Price | Pause", "light")
+  game.press("Pause")
+  game.press("Reset")
+  expect("reset while paused", game, NOTHING, " | Sell Price | Start", "no Reset")
+  expectEqual("reset, bar", game.bar(), "0.00 0.00 no line")
+  game.press("Start")
+  expectEqual("a new session starts at zero", game.values(), "-- | 00:00:00 | 0c | 0c | 0c")
+end
+
+do
+  local game = newGame(savedSession({ activeSeconds = 1800, coins = 4005 }), 1000, "login")
+  expectEqual("below one gold", game.values(), "80s 10c | 00:30:00 | 40s 5c | 0c | 40s 5c")
+  expectEqual("only coins, bar", game.bar(), "1.00 1.00 no line")
+  game = newGame(savedSession({ activeSeconds = 1800, items = 1234567889 }), 1000, "login")
+  expectEqual("large amounts", game.values(),
+    "246,913g 57s | 00:30:00 | 0c | 123,456g 78s 89c | 123,456g 78s 89c")
+  expectEqual("only items, bar", game.bar(), "0.00 1.00 no line")
+end
+
+-- The clock and the tens of gold per hour
+
+do
+  local game = newGame(nil, 1000.3, "login")
+  game.type("tracker")
+  game.press("Start")
+  game.pass(59.9)
+  game.tick()
+  expect("59.9 seconds", game, "-- | 00:00:59 | 0c | 0c | 0c", FIRST_MINUTE .. " | Sell Price | Pause", "light")
+  game.pass(0.2)
+  game.tick()
+  expect("60.1 seconds", game, "0c | 00:01:00 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
+end
+
+do
+  local game = newGame(savedSession({ activeSeconds = 100, coins = 10000, runningSince = 7 }), 1000, "reload")
+  expectEqual("100 seconds", game.values(), "36g | 00:01:40 | 1g | 0c | 1g")
+  game.wait(9)
+  expectEqual("109 seconds", game.values(), "36g | 00:01:49 | 1g | 0c | 1g")
+  game.wait(1)
+  expectEqual("110 seconds", game.values(), "32g 72s | 00:01:50 | 1g | 0c | 1g")
+  game.wait(9)
+  expectEqual("119 seconds", game.values(), "32g 72s | 00:01:59 | 1g | 0c | 1g")
+  game.pass(2.5)
+  game.tick()
+  expectEqual("a late tick, 121.5 seconds", game.values(), "29g 62s | 00:02:01 | 1g | 0c | 1g")
+  game.pass(3)
+  game.press("Pause")
+  expectEqual("a button between two tens, 124.5 seconds", game.values(), "28g 91s | 00:02:04 | 1g | 0c | 1g")
+end
+
+do
+  local game = newGame(savedSession({ activeSeconds = 25 * 3600 + 61 }), 1000, "login")
+  expectEqual("more than a day", game.values(), "0c | 25:01:01 | 0c | 0c | 0c")
+end
+
+-- The ticker
+
+do
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  expectEqual("tickers without a session", game.countTickers(), 0)
+  game.press("Start")
+  expectEqual("tickers while running", game.countTickers(), 1)
+  game.press("Pause")
+  expectEqual("tickers while paused", game.countTickers(), 0)
+  game.type("tracker")
+  game.type("tracker")
+  expectEqual("tickers while paused, opened again", game.countTickers(), 0)
+  game.press("Resume")
+  expectEqual("tickers after resume", game.countTickers(), 1)
+  game.set("scale", 2)
+  expectEqual("tickers after another text size", game.countTickers(), 1)
+  game.type("tracker")
+  expectEqual("tickers while closed", game.countTickers(), 0)
+  game.pass(75)
+  game.type("tracker")
+  expectEqual("tickers after opening again", game.countTickers(), 1)
+  expectEqual("time went on while closed", game.values(), "0c | 00:01:15 | 0c | 0c | 0c")
+  game.wait(1)
+  expectEqual("the clock moves again", game.values(), "0c | 00:01:16 | 0c | 0c | 0c")
+  game.press("Reset")
+  expectEqual("tickers after reset", game.countTickers(), 0)
+end
+
+-- Logout, reload and loading screens. What GetTime says starts anew, below or above the saved value.
+
+for _, later in ipairs({ 3, 500000 }) do
+  local at = ", GetTime from " .. later
+  local game = newGame(farmed({ activeSeconds = 2500 }), 9000, "login")
+  game.press("Resume")
+  game.wait(20)
+  local saved = game.leave()
+
+  game = newGame(saved, later, "login")
+  expect("login" .. at, game, "4g 85s | 00:42:00 | " .. FARMED, " | Sell Price | Resume", "Paused, dark bars")
+  expectEqual("opening by itself has no sound", #game.sounds, 0)
+  game.pass(100)
+  game.press("Resume")
+  game.wait(17)
+  game.press("Pause")
+  expectEqual("resumed after login" .. at, game.values(), "4g 82s | 00:42:17 | " .. FARMED)
+
+  game = newGame(saved, later, "reload")
+  expect("reload while running" .. at, game, "4g 85s | 00:42:00 | " .. FARMED, " | Sell Price | Pause", "light")
+  game.wait(17)
+  game.press("Pause")
+  expectEqual("the clock goes on after a reload" .. at, game.values(), "4g 82s | 00:42:17 | " .. FARMED)
+
+  game = newGame(game.leave(), later, "reload")
+  game.pass(50)
+  expect("reload while paused" .. at, game, "4g 82s | 00:42:17 | " .. FARMED, " | Sell Price | Resume",
+    "Paused, dark bars")
+end
+
+do
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  game.press("Start")
+  game.wait(30)
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  game.wait(40)
+  expect("a loading screen on the way", game, "0c | 00:01:10 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
+  game.type("tracker")
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  expectEqual("a loading screen opens the window", game.isOpen(), false)
+
+  local saved = game.leave()
+  local names = {}
+  for name in pairs(saved.account) do table.insert(names, name) end
+  expectEqual("saved for the whole account", table.concat(names, " "), "hiddenQualities")
+  expectEqual("saved for the character", saved.character.session.activeSeconds, 70)
+
+  game = newGame({ account = saved.account }, 1000, "login")
+  expectEqual("another character: open", game.isOpen(), false)
+  game.type("tracker")
+  expectEqual("another character", game.values(), NOTHING)
+end
+
+do
+  local game = newGame(farmed({ runningSince = 9000 }), 5, "loading")
+  game.set("scale", 2)
+  local saved = game.leave()
+  expectEqual("logout behind the loading screen, seconds", saved.character.session.activeSeconds, 2537)
+  expectEqual("logout behind the loading screen, clock", saved.character.session.runningSince, 9000)
+end
+
+-- Text Size, colorblind mode and the place of the window
+
+do
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  expectEqual("size", game.size(), SIZE)
+  expectEqual("first place", game.corner(), FIRST_CORNER)
+
+  for _, corner in ipairs({ FIRST_CORNER, "1000 400" }) do
+    if corner ~= FIRST_CORNER then game.drag(1000, 400) end
+    local at = ", window at " .. corner
+    expectEqual("before the change" .. at, game.corner(), corner)
+
+    game.set("scale", 2)
+    expectEqual("size at 200%" .. at, game.size(), SIZE_AT_200)
+    expectEqual("corner at 200%" .. at, game.corner(), corner)
+    game.close()
+    game.set("scale", 1)
+    game.type("tracker")
+    expectEqual("size after a change while closed" .. at, game.size(), SIZE)
+    expectEqual("corner after a change while closed" .. at, game.corner(), corner)
+
+    game.press("Start")
+    game.set("isColorblind", true)
+    expectEqual("colorblind mode" .. at, game.values(), "-- | 00:00:00 | 0 copper | 0 copper | 0 copper")
+    assert(game.size() ~= SIZE, "words need more room than icons")
+    expectEqual("corner in colorblind mode" .. at, game.corner(), corner)
+    game.close()
+    game.set("isColorblind", false)
+    expectEqual("tickers after a change while closed", game.countTickers(), 0)
+    game.type("tracker")
+    expectEqual("size after colorblind mode ended while closed" .. at, game.size(), SIZE)
+    expectEqual("corner after colorblind mode ended while closed" .. at, game.corner(), corner)
+    expectEqual("money after colorblind mode" .. at, game.values(), "-- | 00:00:00 | 0c | 0c | 0c")
+    game.press("Reset")
+  end
+
+  game.drag(1000, 400)
+  game.BaggregateTracker:StartMoving()
+  game.type("tracker")
+  expectEqual("closed in the middle of a drag, moving", game.BaggregateTracker.isMoving, false)
+end
+
+do
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  local layout = game.layout()
+  for _, word in ipairs({ "Start", "Pause", "Resume" }) do
+    game.press(word)
+    expectEqual("size and places after " .. word, game.layout(), layout)
+  end
+  game.session().items = 1234567889
+  game.session().waiting.link = 1
+  game.session().isIncomplete = true
+  game.wait(1)
+  expect("large amounts and both notes", game, "-- | 00:00:01 | 0c | 123,456g 78s 89c | 123,456g 78s 89c",
+    INCOMPLETE .. " | " .. LOADING .. " | Pause", "light, dimmed")
+  expectEqual("size and places with large amounts and both notes", game.layout(), layout)
+  game.press("Reset")
+  expectEqual("size and places after Reset", game.layout(), layout)
+end
+
+-- Each text counts for the width, shown or not. 32: the edges of the window. A text has 100 letters.
+for name, expected in pairs({
+  START = 32 + (600 + 28) + 8 + (30 + 28), RESET = 32 + (36 + 28) + 8 + (600 + 28),
+  ITEMS = 32 + 24 + 8 + 600 + 16 + 49 + 8 + 21 + 8 + 21, TOTAL = 32 + 24 + 8 + 600 + 16 + 49 + 8 + 21 + 8 + 21,
+  SELL_PRICE = 32 + 32 + 500, RETRIEVING_ITEM_INFO = 32 + 32 + 500,
+}) do
+  local game = newGame(nil, 1000, "login", { [name] = ("x"):rep(100) })
+  game.type("tracker")
+  expectEqual("width with a long " .. name, game.BaggregateTracker.width, expected)
+end
+
+-- Saved sessions that wait for a price, are incomplete or damaged
+
+do
+  local game = newGame(farmed({ waiting = { link = 2 } }), 1000, "login")
+  expect("a waiting item", game, "4g 82s | 00:42:17 | " .. FARMED, " | " .. LOADING .. " | Resume",
+    "Paused, dark bars, dimmed")
+  game.press("Resume")
+  game.wait(1)
+  game.session().waiting = {}
+  game.wait(1)
+  expect("the last price has arrived", game, "4g 82s | 00:42:19 | " .. FARMED, " | Sell Price | Pause", "light")
+  game.session().waiting = { link = 1 }
+  expectEqual("the note does not come before the next tick", game.signs(), "light")
+  game.wait(1)
+  expect("a price is missing", game, "4g 82s | 00:42:20 | " .. FARMED, " | " .. LOADING .. " | Pause",
+    "light, dimmed")
+  game.press("Reset")
+  expect("reset with a waiting item", game, NOTHING, " | Sell Price | Start", "no Reset")
+end
+
+do
+  local game = newGame(farmed({ isIncomplete = true }), 1000, "login")
+  expect("incomplete", game, "4g 82s | 00:42:17 | " .. FARMED, INCOMPLETE .. " | Sell Price | Resume",
+    "Paused, dark bars")
+  game = newGame(game.leave(), 1000, "reload")
+  expectEqual("incomplete after a reload", game.words(), INCOMPLETE .. " | Sell Price | Resume")
+  game.press("Reset")
+  expect("reset of an incomplete session", game, NOTHING, " | Sell Price | Start", "no Reset")
+  game = newGame(savedSession({ activeSeconds = 20, isIncomplete = true }), 1000, "login")
+  expectEqual("incomplete in the first minute", game.words(), INCOMPLETE .. " | Sell Price | Resume")
+end
+
+do
+  local damaged = { "text", { session = 5 }, { session = {} } }
+  for _, field in ipairs({ "activeSeconds", "coins", "items", "waiting" }) do
+    local character = farmed({ runningSince = 9000 }).character
+    character.session[field] = nil
+    table.insert(damaged, character)
+    character = farmed().character
+    character.session[field] = "text"
+    table.insert(damaged, character)
+  end
+  for index, character in ipairs(damaged) do
+    for _, arrival in ipairs({ "login", "reload" }) do
+      local game = newGame({ character = character }, 1000, arrival)
+      expectEqual("damaged session " .. index .. ": open", game.isOpen(), false)
+      game.type("tracker")
+      expectEqual("damaged session " .. index, game.values(), NOTHING)
+      game.press("Start")
+      expectEqual("saved after damaged session " .. index, game.leave().character.session.activeSeconds, 0)
+    end
+  end
+end
+
+-- Opening and closing
+
+do
+  local game = newGame(nil, 1000, "login")
+  game.type("")
+  expectEqual("/baggregate opens the bag panel", game.BaggregatePanel:IsShown(), true)
+  expectEqual("/baggregate opens the tracker", game.isOpen(), false)
+  game.type("Tracker")
+  expectEqual("/baggregate Tracker opens the tracker", game.isOpen(), true)
+  game.type("something else")
+  expectEqual("any other word closes the bag panel", game.BaggregatePanel:IsShown(), false)
+  expectEqual("any other word closes the tracker", game.isOpen(), true)
+  expectEqual("windows that Escape closes", game.escapeCloses(), "BaggregatePanel")
+
+  game.press("Start")
+  game.wait(5)
+  game.close()
+  expectEqual("open after the X", game.isOpen(), false)
+  expectEqual("sounds of the window", table.concat(game.sounds, " "), "on on quit")
+  game.pass(60)
+  game.type("tracker")
+  expect("the session went on after the X", game, "0c | 00:01:05 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
+end
+
+print("tracker_test: ok")
