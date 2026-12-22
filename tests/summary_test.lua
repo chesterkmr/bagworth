@@ -109,11 +109,21 @@ expectEqual("icon of the first stack on a tie", ns.summarize({
   stack(COMMON, 1, 50, "herb"), stack(COMMON, 2, 100, "ore"), stack(COMMON, 1, 200, "hide"),
 }, {}).rows[1].icon, "ore")
 
+local swordAndFang = ns.summarize({ stack(UNCOMMON, 1, 200, "sword"), stack(POOR, 5, 10, "fang") }, {}).rows
+expectEqual("each row has its own icon, Poor", swordAndFang[1].icon, "fang")
+expectEqual("each row has its own icon, Uncommon", swordAndFang[2].icon, "sword")
+
 -- Shares
 
 local inProportion = ns.summarize({ stack(POOR, 1, 100), stack(COMMON, 3, 100) }, {}).rows
 expectNear("shares in proportion, first row", inProportion[1].share, 0.25)
 expectNear("shares in proportion, second row", inProportion[2].share, 0.75)
+
+local besideHidden = ns.summarize({
+  stack(POOR, 1, 100), stack(COMMON, 1, 300), stack(EPIC, 1, 1000000),
+}, { [EPIC] = true }).rows
+expectNear("shares without the switched-off quality, first row", besideHidden[1].share, 0.25)
+expectNear("shares without the switched-off quality, second row", besideHidden[2].share, 0.75)
 
 -- 1 of 100,000 copper is raised to 0.03, then both are divided by 0.03 + 0.99999.
 local withTiny = ns.summarize({ stack(POOR, 1, 1), stack(RARE, 1, 99999) }, {}).rows
