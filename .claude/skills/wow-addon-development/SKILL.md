@@ -39,19 +39,18 @@ Rules:
 - Keep one `Baggregate.toc` without a suffix. Its name must match the addon folder's name.
 - Files load from top to bottom. List a new file below the files it uses. A file that is not listed never loads, and `tests/toc_test.lua` fails on it.
 - Lines are read up to 1,024 characters.
-- Add a field only when something needs it: `AddonCompartmentFunc` with the minimap entry, `SavedVariables` with the first setting, `X-Curse-Project-ID` at release.
+- Add a field only when something needs it: `AddonCompartmentFunc` with the minimap entry, `X-Curse-Project-ID` at release.
 - No libraries and no Ace3. The client already covers what this addon needs.
 
 ## Saved settings
 
-There are none yet. When the first real setting arrives:
+`BaggregateDB` is saved for the whole account. It holds `hiddenQualities`, with `[quality] = true` for each quality that is switched off. For another setting:
 
-1. Add `## SavedVariables: BaggregateDB` to the TOC and `BaggregateDB` to `globals` in `.luacheckrc`.
-2. Wait for `ADDON_LOADED` with our own addon name. Saved data is not there before that.
-3. Create the table if it is nil, then fill each missing default behind its own `== nil` check. `x = x or true` turns a saved `false` back on.
-4. Add no version field and no migration code until the shape of the table changes for the first time.
+1. Read and write it only after `ADDON_LOADED` with our own addon name. Saved data is not there before that.
+2. Fill the missing default where `UI.lua` creates the table, behind its own `== nil` check. `x = x or true` turns a saved `false` back on.
+3. Add no version field and no migration code until the shape of the table changes for the first time.
 
-Do not add a saved setting for window position yet. The wiki says the client restores it; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the position in `BaggregateDB`.
+The bag panel cannot be dragged, so it has no position to save. For a window that can, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the position in `BaggregateDB`.
 
 ## Work loop
 
@@ -61,7 +60,7 @@ Do not add a saved setting for window position yet. The wiki says the client res
 
 - `/reload` should also pick up new files and TOC edits, according to the wiki. One Forever author reports it did not. If a new file does not load, restart the game.
 - Renaming or deleting a TOC file that is already loaded needs a full restart.
-- The user links the repo into the game folder; README.md has the command. Do not write to the game folder yourself.
+- The user puts the addon into the game folder as README.md describes. If it is a copy, the changed files have to be copied again before `/reload`. Do not write to the game folder yourself.
 
 ## Debugging in game
 
@@ -81,7 +80,7 @@ Fix the first error first. Later ones are often caused by it.
 You cannot see the game. Give the user the steps that match the change, wait for the results, and list what was not tested as untested.
 
 - [ ] Log in, open the window straight away: loading items are marked and then resolve
-- [ ] `/reload`, open, close, drag, `/reload` again: the position is kept
+- [ ] Only for a window that can be dragged: `/reload`, open, close, drag, `/reload` again: the position is kept
 - [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag
 - [ ] Open the window with empty bags, or as close to that as possible
 - [ ] Open and close it in combat

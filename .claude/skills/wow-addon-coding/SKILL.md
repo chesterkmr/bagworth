@@ -17,7 +17,7 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 ## Globals and files
 
 - Share between files only through the addon table: `local _, ns = ...` at the top of the file. Name the first value `addonName` only where it is used, or `luacheck` complains.
-- Make everything `local`. The only globals we create are the slash command, the window's frame name, and later the compartment function and the SavedVariables table. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
+- Make everything `local`. The only globals we create are the slash command, the window's frame name, the SavedVariables table, and later the compartment function. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
 - When `luacheck` reports an unknown WoW global, confirm it exists on Forever before adding it to `.luacheckrc`.
 - Keep `Summary.lua` free of WoW globals. It takes a list of items and returns totals, so it can be tested outside the game.
 - Only `Bags.lua` reads bags and handles bag and item events. Only `UI.lua` creates anything visible.
@@ -25,15 +25,15 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 ## Read the bags
 
 ```lua
-asked = {} -- a local of the file, because the event handler looks item IDs up in it
+missing, arrived = {}, {} -- locals of the file, because the event handler uses them too
 for bag = Enum.BagIndex.Backpack, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
   for slot = 1, C_Container.GetContainerNumSlots(bag) do
     local slotInfo = C_Container.GetContainerItemInfo(bag, slot)
     if slotInfo then
       local _, quality, sellPrice = nil, slotInfo.quality, 0
       if not slotInfo.hasNoValue then
-        asked[slotInfo.itemID] = true -- before the call, see "Items that are still loading"
         _, _, quality, _, _, _, _, _, _, _, sellPrice = C_Item.GetItemInfo(slotInfo.hyperlink)
+        if not sellPrice then missing[slotInfo.itemID] = true end -- see "Items that are still loading"
       end
       -- Hand over every item. sellPrice == nil: still loading. 0: no price.
       -- Otherwise the stack is worth sellPrice * slotInfo.stackCount.
@@ -53,15 +53,16 @@ end
 ## Items that are still loading
 
 - `C_Item.GetItemInfo` returns nothing until the client has the item. That means unknown, never zero. Hand the item over as pending, without a price, so the window can mark the total as incomplete.
-- Note the item ID before the call, not after it returned nothing. `GET_ITEM_INFO_RECEIVED` is marked synchronous, so it might fire inside the call, and an ID noted later would miss it.
-- One item ID can fill several slots, and the event names only the ID. Track pending items as a set of IDs, never as a count of slots, and take no ID out during a scan.
+- Let the event queue a scan only for an item whose price is missing, not for every item that was asked for. It might also fire for items the client already has, and then each scan would queue the next.
+- Keep two sets of item IDs and empty both when a scan starts: `missing`, those whose call gave no price, and `arrived`, those the event reported with `success`. One item ID can fill several slots, so never count slots.
+- The handler puts the ID into `arrived` and queues a scan if it is in `missing`. A scan queues another at its end if an ID is in both: `GET_ITEM_INFO_RECEIVED` is marked synchronous, so it might fire inside the call, before the ID is in `missing`.
 - The same call starts the load. `GET_ITEM_INFO_RECEIVED` reports the end with `itemID, success`. Do not also call `C_Item.RequestLoadItemDataByID`: it answers with a different event.
-- The event fires for every item that any addon or tooltip loads. Queue a scan only when `itemID` is in our set. Never scan in the handler itself: it might be running inside a scan.
+- Never scan in the handler itself: it might be running inside a scan.
 - Do not rescan when `success` is false. The rescan would ask for the same item again and could repeat forever. Leave the item pending.
 
 ## Events
 
-- Use one event frame. Register `BAG_UPDATE` and `GET_ITEM_INFO_RECEIVED` when the window shows, unregister them when it hides, and scan once on show. A hidden window then costs nothing. Do not scan at login.
+- Use one event frame per file. A frame of ours may also handle an event of its own. Register `BAG_UPDATE` and `GET_ITEM_INFO_RECEIVED` when the window shows, unregister them when it hides, and scan once on show. A hidden window then costs nothing. Do not scan at login.
 - One action can fire `BAG_UPDATE` several times. Join them into one scan on the next frame:
 
   ```lua
@@ -71,13 +72,12 @@ end
     if scanQueued then return end
     scanQueued = true
     C_Timer.After(0, function()
-      scanQueued = false
-      scan()
+      if scanQueued then scan() end
     end)
   end
   ```
 
-  The window can close before the timer runs, so `scan` must cope with that.
+  `scan` sets `scanQueued` back to false when it starts, and so does closing the window, so nothing is scanned once it is closed.
 - Do not use `BAG_UPDATE_DELAYED`. It has failed to fire for bags other than the backpack before, and TradeSkillMaster avoids it on Forever.
 - Scan every bag each time. Tracking single slots is not worth the bugs.
 - No `OnUpdate`.
@@ -85,7 +85,8 @@ end
 
 ## Window
 
-- Create the window while `UI.lua` loads, with a global name, a default position and hidden. The client stores the position after `StartMoving`, but restores it only for named frames created before `PLAYER_LOGIN`. Source is the wiki; not confirmed on Forever.
+- Create the window while `UI.lua` loads, with a global name and hidden. The bag panel gets its place each time it is drawn.
+- A window that can be dragged also needs a default position. The client stores the position after `StartMoving`, but restores it only for named frames created before `PLAYER_LOGIN`. Source is the wiki; not confirmed on Forever.
 - Close on Escape by adding the frame's name to `UISpecialFrames`.
 - Create row frames once and reuse them. Frames are never freed.
 - Measure with `debugprofilestop()` before making anything faster. A community target is under 2 ms for a full refresh.
@@ -111,9 +112,10 @@ Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemI
 
 ## Tests
 
-- Test `Summary.lua` in `tests/summary_test.lua` with plain `assert`. No framework.
+- Test `Summary.lua` in `tests/summary_test.lua` and `Bags.lua` in `tests/bags_test.lua` with plain `assert`. No framework.
 - Load the file the way the game does: `assert(loadfile("Summary.lua"))("Baggregate", ns)` with an empty table as `ns`.
-- Cover several qualities, stacks, a price of zero, pending items and empty bags.
+- `Bags.lua` gets its own environment with `setfenv`, in which the WoW functions are small stand-ins. They raise an error for any name they do not have.
+- Cover several qualities, stacks, a price of zero, pending items and empty bags, and for `Bags.lua` every order in which prices and events can arrive.
 - Name a new test file `tests/<name>_test.lua`. The test line under "Checks" in CLAUDE.md runs every such file and stops at the first that fails, so adding one needs no edit in README.md, CLAUDE.md or CI.
 
 ## Done when
