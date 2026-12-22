@@ -5,6 +5,7 @@
 ## Version: @project-version@
 ## Category: Inventory
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
+## SavedVariables: BaggregateDB
 
 Summary.lua
 Bags.lua

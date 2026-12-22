@@ -25,6 +25,7 @@ Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 l
 |---|---|---|
 | `BAG_UPDATE` | `bagID` | `Docs/ContainerDocumentation.lua:661` |
 | `GET_ITEM_INFO_RECEIVED` | `itemID, success` | `Docs/ItemDocumentation.lua:1815` |
+| `ADDON_LOADED` | `addOnName, containsBindings` | `Docs/AddOnsDocumentation.lua:391` |
 | `MERCHANT_SHOW` | none | `Docs/MerchantFrameDocumentation.lua:112` |
 | `MERCHANT_CLOSED` | none | `Docs/MerchantFrameDocumentation.lua:96` |
 
@@ -46,6 +47,9 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 
 | Name | Facts | Source |
 |---|---|---|
+| `CreateFrame(frameType)` | | client dump, `GlobalAPI.lua:5156` |
+| `frame:RegisterEvent(event)`, `UnregisterAllEvents()` | | `Docs/SimpleFrameAPIDocumentation.lua:1019, 1588` |
+| `frame:SetScript(script, handler)` | | `Docs/SimpleScriptRegionAPIDocumentation.lua:712` |
 | `C_Timer.After(seconds, callback)` | 0 means the next frame | `Docs/UITimerDocumentation.lua:11` |
 | `UISpecialFrames` | List of global frame names that Escape hides | `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:21` |
 | `frame:SetClampedToScreen(clamped)`, `SetMovable`, `StartMoving`, `StopMovingOrSizing`, `RegisterForDrag` | | `Docs/SimpleFrameAPIDocumentation.lua` |

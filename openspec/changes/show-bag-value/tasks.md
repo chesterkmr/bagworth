@@ -12,14 +12,14 @@
 
 ## 2. Reading the bags
 
-- [ ] 2.1 Write the scan and the watching in `Bags.lua` (decisions 9 and 12) with `tests/bags_test.lua` (decision 14), and verify `luacheck .` is clean, every API used has a source in `forever-api.md`, and the test covers:
+- [x] 2.1 Write the scan and the watching in `Bags.lua` (decisions 9 and 12) with `tests/bags_test.lua` (decision 14), and verify `luacheck .` is clean, every API used has a source in `forever-api.md`, and the test covers:
   - the item event during the price call, after it, and with a failed load, which must not start another scan
   - the item event also for items whose price is already there, during the call and after it: the scans come to an end
   - two stacks of one item that is still loading: both have their price after the event
   - an item without value and without a quality: it is in the list with price 0
   - several bag changes in one frame give one scan, and none after `ns.stopBagWatch`
   - only the backpack, the four bags and the reagent bag are read
-- [ ] 2.2 Add `BaggregateDB` to the TOC and `.luacheckrc` and create it with an empty `hiddenQualities` on `ADDON_LOADED` when it is missing (decision 8), and verify `luacheck .` and all tests pass and, by reading the code, that a first start without saved data leaves both tables in place
+- [x] 2.2 Add `BaggregateDB` to the TOC and `.luacheckrc` and create it with an empty `hiddenQualities` on `ADDON_LOADED` when it is missing (decision 8), and verify `luacheck .` and all tests pass and, by reading the code, that a first start without saved data leaves both tables in place
 
 ## 3. Panel, opened by command
 
