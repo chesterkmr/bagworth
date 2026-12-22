@@ -43,8 +43,8 @@ local function newGame(bags, items, respond)
     for _ = 1, FRAMES_TO_PLAY do game.nextFrame() end
   end
 
-  function game.start()
-    ns.startBagWatch(function(list) table.insert(game.lists, list) end)
+  function game.start(callback)
+    ns.startBagWatch(callback or function(list) table.insert(game.lists, list) end)
   end
 
   function game.stop() ns.stopBagWatch() end
@@ -344,6 +344,39 @@ do
   game.fire("BAG_UPDATE", 0)
   game.play()
   expectEqual("starting twice gives one scan per change", #game.lists, 3)
+end
+
+do
+  local game = newGame(bagsWith(CLOTH), { cloth = cloth(true) })
+  local later = 0
+  game.start()
+  game.start(function() later = later + 1 end)
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual("starting twice, scans handed to the first callback", #game.lists, 1)
+  expectEqual("starting twice, scans handed to the second callback", later, 2)
+end
+
+do
+  local bags = bagsWith(CLOTH)
+  local game = newGame(bags, { cloth = cloth(true), sword = sword(true) })
+  game.start()
+  bags[0][1] = SWORD
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual("a list handed over earlier keeps its items", pricesOf(game.lists[1]), "13")
+end
+
+do
+  local game = newGame(bagsWith(CLOTH), { cloth = cloth(false) }, missingDuringCall)
+  local prices = {}
+  local worked = pcall(game.start, function(list)
+    table.insert(prices, pricesOf(list))
+    assert(#prices > 1, "an error while drawing the first list")
+  end)
+  expectEqual("an error in the callback is not swallowed", worked, false)
+  game.play()
+  expectEqual("an error in the callback does not lose the scan that is due", table.concat(prices, ", "), "nil, 13")
 end
 
 do
