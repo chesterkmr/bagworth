@@ -20,13 +20,16 @@
 ## 3. Documentation
 
 - [ ] 3.1 Add the newly used WoW names and the glow's file to `forever-api.md`, and to the `wow-addon-coding` skill the sentence about bag windows and the new test, and verify each name has a source and the build number
-- [ ] 3.2 Describe the highlight in README.md ("What it does" and step 4 of "Testing in the game") and add the new test to the file list in CLAUDE.md, and verify the text matches what the panel does
+- [ ] 3.2 Describe the highlight in README.md ("What it does" and step 4 of "Testing in the game") and add one line for `tests/highlight_test.lua` to the file list in CLAUDE.md, which the owner has approved, and verify the text matches what the panel does
 
 ## 4. In-game checks by the owner
 
 - [ ] 4.1 Point at each row with combined bags and with 3 separate bags open, and verify the glowing items add up to the row, using their tooltip prices. Then point at the total, and verify nothing glows or dims
 - [ ] 4.2 Close one separate bag and point at a row again, and verify the number in the tooltip matches the stacks in the closed bag
-- [ ] 4.3 Keep pointing at a row while opening a bag with a key and while loot arrives, and verify the highlight follows and nothing stays lit afterwards. Then point at a bag item while loot arrives, and verify its tooltip stays
+- [ ] 4.3 Keep pointing at a row while opening a bag with a key and while loot arrives, and verify the highlight follows and nothing stays lit afterwards. Then point at a bag item while loot arrives, and verify its tooltip stays. Then verify each of these:
+  - Rest the mouse where a row will appear and open the bags with the key: the row and its items light up
+  - Point at a row that has another row above it and holds a single item, and use that item up from an action bar with its key, without moving the mouse: the row that takes its place lights up, and so do its items
+  - Have a profession window or the auction house over the panel, and craft or post something while the mouse rests on that window where it covers a row: the bags stay as they are, and so does the tooltip
 - [ ] 4.4 Turn on `/console taintLog 1`, point at rows, then use, move and right-click items in and out of combat, and verify there is no error and no blocked action
-- [ ] 4.5 Look at the glow and the dimming at the smallest and largest interface scale and send a screenshot, which the designer compares with "Pointing at Common" in the mockup of `show-bag-value`, apart from the color of the glow if the owner accepted it, and verify overlays line up with the slots
+- [ ] 4.5 Look at the glow and the dimming at the smallest and largest interface scale and send a screenshot, which the designer compares with "Pointing at Common" in the mockup of `show-bag-value`, apart from the color of the glow, which is light blue as confirmed, and verify overlays line up with the slots. Then click a row while another window lies over the bags, and verify neither the glow nor the dimming comes to lie over that window
 - [ ] 4.6 With no bag window open, type `/baggregate` and point at a row, and verify the tooltip says that highlighting works only in the game's own bag windows. If a replacement bag addon is at hand, repeat it there with its bags open

@@ -32,7 +32,4 @@ Not part of this change: highlighting inside the windows of replacement bag addo
 3. Pointing at the total does nothing.
 4. The tooltip appears only when there is something to say, meaning when not every counted item can glow.
 5. If none of the game's bag windows is open, or a replacement bag addon is used, nothing glows and the tooltip says that this works only in the game's own bag windows.
-
-## Assumptions to confirm
-
-1. The glow is light blue, because the game's own highlight for bag slots is. The mockup of `show-bag-value` draws it in gold.
+6. The glow is light blue, like the game's own highlight for bag slots, and not gold as in the mockup of `show-bag-value`.

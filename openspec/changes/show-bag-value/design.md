@@ -128,7 +128,7 @@ A model of all orders, with two stacks of one item and with a failed load, ended
 *Rejected:* a scan for every ID that was asked for, as the coding skill has it now (if the event also fires for known items, each scan queues the next; the model did not end); looking only at "missing" (an event inside the call would be missed, and the loading note would stay).
 
 **13. One row and one bar part per quality, created once.**
-A part that belongs to a quality keeps its color, so only its edge moves when the bar glides. A quality outside the six gets its row and part when it first turns up. Rows change their place on the screen when another one comes or goes, so after every redraw the row under the mouse is looked up again with `IsMouseOver`. One function sets the row pointed at, or none. Entering, leaving, redrawing and hiding all go through it, and `highlight-bag-items` builds on it.
+A part that belongs to a quality keeps its color, so only its edge moves when the bar glides. A quality outside the six gets its row and part when it first turns up. Rows change their place on the screen when another one comes or goes, so after every redraw the row under the mouse is looked up again: only if one of our rows has `IsMouseMotionFocus()`, and then by its place with `IsMouseOver()`. Decision 6 of `highlight-bag-items` says why it takes both. One function sets the row pointed at, or none. Entering, leaving, redrawing and hiding all go through it, and `highlight-bag-items` builds on it.
 *Rejected:* rows by position. Colors would jump between the parts of the bar while it glides.
 
 **14. `Bags.lua` is tested with stand-ins for the game's functions.**
@@ -168,5 +168,4 @@ A part that belongs to a quality keeps its color, so only its edge moves when th
 - [Some parts of the look can only be judged in game] → The build sheet lists them with a fallback each, see task 7.5.
 - [The tooltip of a bag item opens up and to the left of the item (CF:1624-1634), so it covers the panel while the player hovers over bag items] → Accepted. The tooltip goes away with the mouse. Whether it always draws on top is part of the in-game check.
 - [A replacement bag addon may still trigger Blizzard's layout function] → We only react to windows that are visible (`IsVisible`). [Unverified] until task 7.12 has passed with such an addon.
-- [A row can stay lit while another window covers the panel, because `IsMouseOver` ignores windows on top [Inference]] → Accepted. It ends at the latest with the first redraw after the mouse has moved away.
 - [Another addon hides the panel's place with its own window] → Not handled.

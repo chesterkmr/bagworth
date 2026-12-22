@@ -44,8 +44,15 @@ The game shows and places every button in all kinds of bags (CF:1863, 1080-1102)
 Telling empty slots apart would mean reading bag contents in `UI.lua`, for no visible gain.
 
 **6. The highlight hangs on `pointAt(pointed)`.**
-Entering, leaving, `draw()` and the panel's `OnHide` already go through it, and `draw()` passes `partUnderMouse()`. It ends with "apply the highlight for this part, or clear it". The one addition: `followBags()` also calls `pointAt(partUnderMouse())` after `place()`, because a bag that opens or closes changes which items can glow without changing any amount. `bagWindows` moves above `pointAt`, which needs it now.
-*Rejected:* hooking `UpdateItems` on every bag window. It fires at the same moments and adds a hook per window.
+Entering, leaving, `draw()` and the panel's `OnHide` already go through it, and `draw()` passes `partUnderMouse()`. It ends with "apply the highlight for this part, or clear it". `bagWindows` moves above `pointAt`, which needs it now. `followBags()` also calls `pointAt(partUnderMouse())` after `place()`, because a bag that opens or closes changes which items can glow without changing any amount.
+
+`partUnderMouse()` returns a row only if one of our rows has `IsMouseMotionFocus()`, and then finds it by its place with `IsMouseOver()`. Each alone can be wrong:
+- A row below another window has its place under the mouse but not the focus [Inference]. It gets no `OnEnter`, so no `OnLeave` would end its highlight, and the bags would stay dark. An example is crafting in a profession window that lies over the panel.
+- Right after rows have shifted under a still mouse, the focus may still be on the old row.
+
+*Rejected:*
+- The place alone, or the focus alone. With either one `tests/highlight_test.lua` fails, at "a window covers the row" and at "row disappears, another row under the mouse".
+- Hooking `UpdateItems` on every bag window. It fires at the same moments and adds a hook per window.
 
 **7. Tooltip with the shared `GameTooltip`, anchored `ANCHOR_LEFT` to the row.**
 Title is the name of the quality, below it one normal line, in the colors the game's helpers give them:
@@ -73,6 +80,7 @@ Everything not listed is already in `forever-api.md`.
 | Name | Source |
 |---|---|
 | `EnumerateValidItems`, `GetBagID` | CF:575, 1845 |
+| `IsMouseMotionFocus` | Docs `SimpleScriptRegionAPIDocumentation.lua:493`, used in CF:1290 |
 | `GameTooltip:SetOwner`, `IsOwned` | Dump `WidgetAPI.lua:1213, 1204`, used in CF:2068 and UI `Blizzard_UIPanels_Game/Mainline/LootFrame.lua:465` |
 | `GameTooltip_SetTitle`, `GameTooltip_AddNormalLine` | UI `Blizzard_SharedXML/SharedTooltipTemplates.lua:128, 142` |
 
@@ -80,4 +88,5 @@ Everything not listed is already in `forever-api.md`.
 
 - [One overlay per slot means a hundred or more frames with large bags] → They are made once, when a row is first pointed at. Measure with `debugprofilestop()` before changing anything.
 - [Overlays could still influence item clicks in combat in a way the sources do not show] → The combat check in the tasks. If it fails, the highlight is not shown in combat.
-- [When a row vanishes or moves under a still mouse, the game may not report it] [Unverified] → Every redraw looks up the row under the mouse anew, see decision 6.
+- [If the game does not report the new focus while the mouse is still, the row now under it can stay unlit until the mouse moves. That also goes for a panel that opens below the mouse] [Unverified] → Low, see task 4.3.
+- [If the panel redraws or a bag opens or closes while the mouse is exactly on the border of two rows, for example after a Text Size change, the wrong one of the two can be lit until the mouse leaves the row] [Inference] → Accepted.
