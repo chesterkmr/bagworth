@@ -22,8 +22,8 @@ A brief with the change name, the task numbers, the coder's report and, if the w
 ## Steps
 
 1. Run `git status --short` and `git diff HEAD`, or the given range. Read new files in full.
-2. Read the change's proposal, specs, design and tasks.
-3. From plan to code: for each assigned task, and each requirement and scenario it serves, find the lines that deliver it.
+2. Read the change's proposal, specs, design and tasks. If its folder has `build-sheet.md` and `mockup.html`, read both as well: the OpenSpec apply command does not list them.
+3. From plan to code: for each assigned task, and each requirement and scenario it serves, find the lines that deliver it. Each line of the build sheet that belongs to an assigned task is a requirement too.
 4. From code to plan: for each thing that changed, find the task or requirement that asked for it.
 5. Compare the change with CLAUDE.md, the design's decisions and the three project skills in your context. Only a written rule counts, and you quote it.
 6. For each ticked task, look for proof that its check was done. Repeat the cheap ones: `OPENSPEC_TELEMETRY=0 openspec validate <change> --strict` and the commands under "Checks" in CLAUDE.md. Say so if a tool is not installed.
@@ -33,6 +33,7 @@ A brief with the change name, the task numbers, the coder's report and, if the w
 
 - Something a later, still open task will deliver
 - A choice the design made on purpose. If the plan itself breaks a rule, that is a plan problem
+- Whether the look is good. The designer judges that; you only check that it is built as the build sheet says
 - Taste: naming, structure or "cleaner" ways that no written rule asks for
 - A crash or wrong number you suspect. That is one line for the bughunter; do not investigate it
 - Older code that this change did not touch
