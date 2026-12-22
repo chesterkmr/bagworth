@@ -1,0 +1,7 @@
+package-as: Baggregate
+
+ignore:
+  - tests
+  - openspec
+  - README.md
+  - CLAUDE.md

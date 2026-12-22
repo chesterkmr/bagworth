@@ -1,0 +1,35 @@
+# Baggregate
+
+A World of Warcraft addon that shows what the items in your bags sell for at a vendor, totalled by item quality (gray, white, green and so on).
+
+**In development.** For now the addon only loads and answers `/baggregate`.
+
+Supports WoW Forever 1.60.1 (Interface 16001) only.
+
+## Development setup
+
+```sh
+brew install luacheck luajit
+```
+
+Link your clone into the game's addon folder. The link must be named `Baggregate`, like the `.toc` file:
+
+```sh
+ln -s /path/to/bagworth "/Applications/World of Warcraft/_forever_/Interface/AddOns/Baggregate"
+```
+
+Not yet confirmed: whether the Forever client loads an addon through a symlink. If it doesn't, copy the folder instead.
+
+## Checks
+
+Run from the repo root. CI runs the same two commands.
+
+```sh
+luacheck .
+luajit tests/toc_test.lua
+```
+
+## Testing in game
+
+1. Start the game, or type `/reload` if it is already running and you only edited existing Lua files.
+2. Type `/baggregate`. The chat should show `Baggregate is loaded.`

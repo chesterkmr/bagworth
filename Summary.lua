@@ -1,0 +1,2 @@
+-- Turns a list of items into vendor value totals per quality.
+-- Pure Lua: no WoW globals here, so the money maths can be tested outside the game.

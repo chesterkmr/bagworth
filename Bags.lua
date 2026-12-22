@@ -1,0 +1,2 @@
+-- Reads the player's bags and listens for bag and item data events.
+-- The only file that reads bags. It collects items; adding them up belongs to Summary.lua.
