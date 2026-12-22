@@ -35,8 +35,10 @@ The loop:
 - `Baggregate.toc`: addon metadata and load order
 - `Summary.lua`: turns a list of items into totals per quality; no WoW API, so it can be tested
 - `Bags.lua`: the only file that reads bags and item data
-- `UI.lua`: the window and the `/baggregate` command
+- `UI.lua`: the bag panel, its place beside the game's bags, the saved choice in `BaggregateDB`, and the `/baggregate` command
 - `tests/toc_test.lua`: checks that the TOC and the Lua files match and compile
+- `tests/summary_test.lua`: checks the totals, shares and messages of `Summary.lua`
+- `tests/bags_test.lua`: checks `Bags.lua` with stand-ins for the game's functions
 
 ## Checks
 
@@ -73,4 +75,5 @@ These rules replace any "no commits unless asked" rule from a parent or global C
 - Never copy Blizzard's UI code into this repo. Cite the file and line.
 - Agents never read or use code from the ElvUI repository (`tukui-org/ElvUI`). Its AGENTS.md forbids using it as AI input, and its license reserves all rights.
 - This repo is public. Keep account names, character names and local paths out of it.
+- Agents keep temporary files in a new folder from `mktemp -d` and delete nothing they did not create.
 - If a parent folder has a CLAUDE.md, its general rules (persona, reality filter) still apply here, except its commit rule. The persona is for talking to the user, not for files or agent reports. Its React, NestJS and Prisma sections do not.

@@ -45,7 +45,7 @@ After this group the owner can install the addon and look at it: `/baggregate` o
 
 - [x] 6.1 Update the skills as listed in the design's departure table, and verify each row of the table has its edit
 - [x] 6.2 Add the newly used WoW names to `forever-api.md`, among them the colorblind callback of `CVarCallbackRegistry`, and verify each has a source and the build number
-- [ ] 6.3 Update README.md (what the addon does, how to test it) and the file list in CLAUDE.md, and verify neither still says that the addon only loads
+- [x] 6.3 Update README.md (what the addon does, how to test it) and the file list in CLAUDE.md, and verify neither still says that the addon only loads
 
 ## 7. In-game checks by the owner
 
