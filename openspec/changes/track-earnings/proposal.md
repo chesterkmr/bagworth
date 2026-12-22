@@ -34,9 +34,9 @@ Not part of this change:
 - **The plan rests on which messages the game prints for loot.** That is known from the game's texts, not from watching it, so the owner checks it in game (task group 5). Only reading and counting the loot depends on the answer (groups 6 and 7). The session, the window and its button come first and do not. If the result differs from the table in design.md, the plan is corrected before group 6.
 - **From group 3 until group 7 is built, the window measures time but counts no loot.** No version is released in between.
 
-## Assumptions to confirm
+## Assumptions, all but the first confirmed
 
-These were chosen to fill gaps. The owner has not confirmed them, except where it says so.
+These were chosen to fill gaps. The owner confirmed 4 to 13 as they stand on 2026-12-22; 2 and 3 say themselves how they were settled. 1 stays open until task group 5.
 
 1. Herbs, ore, skins, fish, items from opened containers and items won by a roll count as loot, because the game appears to announce them the same way. Task group 5 checks this.
 2. **Decided on 2026-12-22:** coins and items are shown on separate lines, with a Total line below them.
