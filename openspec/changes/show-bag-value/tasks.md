@@ -57,8 +57,8 @@ After this group the owner can install the addon and look at it: `/baggregate` o
 - [ ] 7.6 Compare the Poor and the Common row with the prices in the item tooltips, stacks included, then sell, split, move and loot an item with the panel open, and verify every change shows at once
 - [ ] 7.7 Open the bags straight after login, and verify loading items are marked, the total is dimmed, and both resolve without a click
 - [ ] 7.8 Switch qualities off, `/reload`, then log in with another character, and verify the choice is kept, the marks on the button and the total match it, and the button did not move while switching
-- [ ] 7.9 Open the bags at the bank, a merchant and the mailbox, with the interface scale at its minimum and maximum, and verify the panel stays on screen and readable and the tooltip of a bag item draws on top of it
+- [ ] 7.9 Open the bags at the bank, a merchant and the mailbox, and open the bank while the bags are already open, with the interface scale at its minimum and maximum. Verify the panel stays on screen and readable, keeps clear of the bank window apart from the limits in decision 3, and the tooltip of a bag item draws on top of it
 - [ ] 7.10 Turn on `/console taintLog 1`, open and close bags in combat, right-click an item in combat, and verify there is no error and no blocked action
 - [ ] 7.11 Run the accessibility check in the `wow-addon-design` skill and verify every point
-- [ ] 7.12 With the bags closed type `/baggregate`, and verify the panel opens at its fixed place with the right numbers and closes with Escape and with the command. If a replacement bag addon is at hand, repeat it there
+- [ ] 7.12 With the bags closed type `/baggregate`, and verify the panel opens at its fixed place with the right numbers and closes with Escape and with the command. If a replacement bag addon is at hand, repeat it there: the bags key must not open the panel, and `/baggregate` must
 - [ ] 7.13 Settle the two remaining open questions in the `wow-addon-development` skill (is bag data readable in a dungeon, can a reagent bag be equipped), and verify the answers are written into the skill

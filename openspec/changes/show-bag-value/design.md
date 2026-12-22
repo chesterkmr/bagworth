@@ -1,6 +1,6 @@
 ## Context
 
-The three Lua files hold only comments and a test command. Nothing is saved yet. The coding skill fixes who does what: `Summary.lua` calculates without WoW functions, `Bags.lua` reads bags, `UI.lua` shows.
+Before this change the three Lua files held only comments and a test command, and nothing was saved. The coding skill fixes who does what: `Summary.lua` calculates without WoW functions, `Bags.lua` reads bags, `UI.lua` shows.
 
 **Everything visible is settled in [mockup.html](mockup.html) and [build-sheet.md](build-sheet.md), not here.** That covers frame, background, buttons, menu, bar, fonts, colors and sizes, and which templates and art of the game they use. Where the two differ, the build sheet wins. The owner approved both on 2026-12-22. This file says how the panel works and links to the sheet instead of repeating its numbers.
 
@@ -40,24 +40,33 @@ Label, button and loading note use the client's words `SELL_PRICE`, `FILTER` and
 
 ## Decisions
 
-**1. One hook on `UpdateContainerFrameAnchors` for opening, closing and moving.**
-Blizzard lays out the bags with this global function (CF:1380). Every way to open or close a bag ends there: closing in `ContainerFrame_OnHide` (CF:785-808), which the combined bag also reaches (CF:2875, 2739), and opening in `ContainerFrame_GenerateFrame` (CF:1295-1314). After each run we check which bag windows are shown, then show, move or hide the panel. `hooksecurefunc` runs our code after theirs and leaves theirs untouched.
-*Rejected:* the `ContainerFrame.OpenBag` and `CloseBag` callbacks (CF:814, 786). They fire before the layout is done, so the position would need this hook anyway.
+**1. One hook on `UpdateContainerFrameAnchors`, and one moment it misses.**
+Blizzard lays out the bags with this global function (CF:1380). Opening or closing a bag while the interface is visible ends there: closing in `ContainerFrame_OnHide` (CF:785-808), which the combined bag also reaches (CF:2875, 2739), and opening in `ContainerFrame_GenerateFrame` (CF:1295-1314). After each run we check which bag windows are visible, then show, move or hide the panel. `hooksecurefunc` runs our code after theirs and leaves theirs untouched. The hook is set at `ADDON_LOADED`, because the panel needs the saved choice.
+
+It misses the bank opening while bags are already open: `OpenAllBags` then returns early (CF:2158). So `PLAYER_INTERACTION_MANAGER_FRAME_SHOW`, the event that opens the bank window, makes us look again. It fires for every kind of interaction, not only for bankers. We look one frame later, because the window gets its final width only at the end of its `OnShow` (UI `Blizzard_UIPanels_Game/Mainline/BankFrameTemplates.lua:63, 97-102`). Closing the bank runs the layout by itself (same file, `:108`).
+
+Hiding the interface needs nothing extra: the `OnHide` of each open bag window runs the layout [Inference], and the game closes all windows when the interface returns (UI `Blizzard_UIParent/UIParent.lua:5`, `Blizzard_Game/Shared/Game.lua:91`).
+*Rejected:* the `ContainerFrame.OpenBag` and `CloseBag` callbacks (CF:814, 786), which fire before the layout is done, so the position would need this hook anyway; `BANKFRAME_OPENED`, because the bank window does not depend on it; a script hook on `BankFrame`, which is not needed.
 
 **2. Find bag windows by name.**
-`ContainerFrameCombinedBags`, and `_G["ContainerFrame" .. index]` for 1 to `NUM_CONTAINER_FRAMES` (CF:8). A window counts as "bags open" when it is shown and its `GetID()` is not the keyring. For the position every shown window counts, the keyring too.
+`ContainerFrameCombinedBags`, and `_G["ContainerFrame" .. index]` for 1 to `NUM_CONTAINER_FRAMES` (CF:8). A window counts as "bags open" when it is visible and its `GetID()` is not the keyring. For the position every visible window counts, the keyring too. Visible means `IsVisible()`, for the bank as well: replacement bag addons keep the game's windows below a hidden frame, where `IsShown()` stays true. Bagnon, which lists this client as supported, does so (`github.com/Jaliborc/BagBrother`, `core/features/uiOverrides.lua:60-68`).
 *Rejected:* `ContainerFrameUtil_EnumerateContainerFrames` and `ContainerFrameSettingsManager:GetBagsShown()`. They fill a cache on first use, and a cache first filled by an addon can taint Blizzard's bag code. [Inference from CF:2316-2380, 2615-2629]
 
 **3. Position.**
-Take the shown window with the smallest left edge.
-- Left: our bottom right corner to its bottom left corner.
-- The left side has room when the panel's left edge stays right of the screen edge and, while `BankFrame` is shown, right of the bank window. Blizzard's layout respects the same limit (CF:1335).
+Take the leftmost column of visible bag windows.
+- Left: our bottom right corner to the bottom left corner of the lowest window in it.
+- The left side has room when the panel's left edge stays right of the screen edge and, while `BankFrame` is visible, right of the bank window. Blizzard's layout respects the same limit (CF:1335).
 - Otherwise above: our bottom right corner to the top right corner of the highest window in that column.
 - `SetClampedToScreen(true)` keeps the panel on screen in the remaining cases.
 
 The distances are in the sheet under ["Place"](build-sheet.md#layout).
 
-The panel is held at its bottom edge in every place, so it grows upward and the buttons stay where they are. Beside the bags its right edge is fixed as well, and a narrower panel would pull the Filter button sideways. So the columns are fixed or only grow while the panel is open, as the sheet says under ["Width"](build-sheet.md#layout). It also names what measures them anew. The place is worked out after each run of the hook and whenever the panel gets wider.
+The panel is held at its bottom edge in every place, so it grows upward and the buttons stay where they are. Beside the bags its right edge is fixed as well, and a narrower panel would pull the Filter button sideways. So the columns are fixed or only grow while the panel is open, as the sheet says under ["Width"](build-sheet.md#layout). It also names what measures them anew. The place is worked out after each run of the hook, one frame after the event in decision 1, and at every redraw.
+
+Known limits:
+- With no room on the left or above, for example many separate bags on a small screen with the bank open, the panel covers a bag. `/baggregate` hides it.
+- On a very small screen the panel can stick out over the bank.
+- When another window pushes the bank to the right, the panel moves only at the next layout or redraw.
 
 Our frame is anchored to theirs, never the other way round, so their layout never depends on us.
 *Rejected:* being a child of a bag window, or joining Blizzard's bag list.
@@ -66,8 +75,10 @@ Our frame is anchored to theirs, never the other way round, so their layout neve
 Blizzard shrinks bags to as little as 75% when space is short (CF:1328-1378). Copying that would push our text below the skill's minimum size.
 *Rejected:* `SetScale(bag:GetScale())`.
 
-**5. `/baggregate` toggles the panel; bags opening or closing overrides it.**
-One flag remembers whether the panel is attached to open bags. Opening the bags shows and attaches it, closing them hides it, the command flips it at any time. Without bag windows it goes to the fixed place from the sheet's ["Place"](build-sheet.md#layout), centred: bags sit at the bottom right and the game's own windows on the left.
+**5. `/baggregate` toggles the panel; the first bag opening and the last one closing override it.**
+One flag remembers whether any bag window other than the keyring was visible at the last look. From no to yes shows the panel, from yes to no hides it, and in between bag changes only move it. The command shows or hides the panel and leaves the flag alone, so a panel hidden by command stays hidden until all bags are closed and one is opened again. "Open all bags" with only some open brings it back, because the game closes those first (CF:2173-2212).
+
+With only the keyring open, the command puts the panel beside it. Without any bag window it goes to the fixed place from the sheet's ["Place"](build-sheet.md#layout), centred: bags sit at the bottom right and the game's own windows on the left.
 *Rejected:* a different meaning for the command with and without a replacement addon. It would need detection code per addon.
 
 **6. Escape.**
@@ -79,7 +90,11 @@ Which button and menu of the game are used is in the build sheet. The menu must:
 - open to the left of the panel, so that the rows stay in view
 - stay open while boxes are ticked
 - close with a second click on the button, and when the panel hides
-- show on the button that it is open, which the button's template does by itself
+- show on the button that it is open
+
+Two things the button's template does not do by itself:
+- It keeps the look of an open menu after the menu has closed. So Filter redraws on its own `OnMenuClose` event.
+- It still looks pressed if the panel was hidden while Filter was held down. So the panel's `OnShow` disables and enables it and clears the offset of its text.
 
 **Set the menu up only after `ADDON_LOADED`.** The game's dropdown button asks for every tick as soon as it gets its menu (UI `Blizzard_Menu/DropdownButton.lua:237-250, 279-286, 32`), and before that event the saved choice does not exist.
 *Rejected:* six checkboxes always on the panel (doubles its height); a Settings page (far from the panel, and out of scope).
@@ -130,6 +145,8 @@ A part that belongs to a quality keeps its color, so only its edge moves when th
 | Only `Summary.lua` has a test | `Bags.lua` has one too, with stand-ins | coding, "Tests" |
 | Add each test file's command to CI, README and CLAUDE.md | One line for all | coding, "Tests" |
 | No saved settings yet | `BaggregateDB` | development, "Saved settings" |
+| Use one event frame | One per file, plus the panel's own event from decision 1 | coding, "Events": one event frame per file, and a frame of ours may handle an event of its own |
+| Create the window with a default position | The panel gets its place at the first drawing | coding, "Window": the default position is only for windows that can be dragged |
 
 ## Other WoW functions used
 
@@ -139,6 +156,7 @@ A part that belongs to a quality keeps its color, so only its edge moves when th
 | Everything that draws the panel, its button, its menu and its motion | the build sheet, and `visual-means.md` and `ui-templates.md` in the design skill |
 | `CVarCallbackRegistry` with `"colorblindMode"` | UI `Blizzard_SharedXMLBase/CvarUtil.lua:132-143` |
 | `ADDON_LOADED` | Docs `AddOnsDocumentation.lua:391` |
+| `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` | Docs `PlayerInteractionManagerDocumentation.lua:113` |
 | `hooksecurefunc` | Dump `GlobalAPI.lua:6888` |
 | `EnableMouseMotion`, `IsMouseOver`, `GetLeft`, `GetRight`, `GetTop` | Docs `SimpleScriptRegionAPIDocumentation.lua:84, 507, 178, 211, 308` |
 | `GetEffectiveScale` | Docs `SimpleRegionAPIDocumentation.lua:38` |
@@ -149,6 +167,6 @@ A part that belongs to a quality keeps its color, so only its edge moves when th
 - [The listed price may not be what a vendor pays] → The owner checks it at the first look in game, see task 7.1. Another result stops the change until the plan is corrected. The text says "Sell Price", the game's own word for it.
 - [Some parts of the look can only be judged in game] → The build sheet lists them with a fallback each, see task 7.5.
 - [The tooltip of a bag item opens up and to the left of the item (CF:1624-1634), so it covers the panel while the player hovers over bag items] → Accepted. The tooltip goes away with the mouse. Whether it always draws on top is part of the in-game check.
-- [Both the left side and the space above are full, for example many separate bags on a small screen with the bank open] → The panel stays on screen and overlaps a bag. `/baggregate` hides it.
-- [A replacement bag addon may still trigger Blizzard's layout function] → We only react to windows that are really shown. [Unverified]
+- [A replacement bag addon may still trigger Blizzard's layout function] → We only react to windows that are visible (`IsVisible`). [Unverified] until task 7.12 has passed with such an addon.
+- [A row can stay lit while another window covers the panel, because `IsMouseOver` ignores windows on top [Inference]] → Accepted. It ends at the latest with the first redraw after the mouse has moved away.
 - [Another addon hides the panel's place with its own window] → Not handled.
