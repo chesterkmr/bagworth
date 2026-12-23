@@ -64,7 +64,7 @@ Measuring goes over all entries (sheet: "Layout"), not only the visible ones.
 *Rejected:* a window of our own for the question, and `exclusive`, which would close an open question of the game.
 
 **8. One row at a time is pointed at.**
-The sheet goes by `IsMouseOver()`, because the row loses the mouse to its own X. When another window covers the row, that stays true, and the row stays lit. One function therefore lights a row and first puts out the one before, so at most one is left over until the player points at the next. Nothing can be clicked through the other window.
+The sheet goes by `IsMouseOver()` of the row, because the row loses the mouse to its own X. The code asks the list too, because a row that is cut off reaches beyond it. When another window covers the row, both stay true, and the row stays lit. One function therefore lights a row and first puts out the one before, so at most one is left over until the player points at the next. Nothing can be clicked through the other window.
 
 **9. The place follows the sheet ("Place").**
 The window starts out anchored to the middle of the screen, because without any anchor `GetLeft` returns nothing. One function sets the top left corner and keeps the window on the screen. Opening uses it with the place beside the tracker unless `IsUserPlaced()`, and measuring anew with the present corner. `ns.makeMovable` calls `StopMovingOrSizing` only while a drag is running, because the call alone may already mark the window as placed. If the client does not remember a dragged window (task 7.6), its corner is saved in `BaggregateDB`.

@@ -21,7 +21,7 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 - When `luacheck` reports an unknown WoW global, confirm it exists on Forever before adding it to `.luacheckrc`.
 - Keep `Summary.lua` and `Earnings.lua` free of WoW globals, so that they can be tested outside the game. The first takes a list of items and returns totals. The second gets the time, the client's texts and the price lookup passed in.
 - Only `Bags.lua` reads what is in the bags, asks for item prices and handles bag events. Item events also go to `Tracker.lua`, but only while a looted item waits for its price.
-- Only `UI.lua` and `Tracker.lua` create anything visible. What both windows draw alike comes from `UI.lua`. That file looks at the game's bag windows, but never at what is in the bags.
+- Only `UI.lua`, `Tracker.lua` and `History.lua` create anything visible. What several windows draw alike comes from `UI.lua`. That file looks at the game's bag windows, but never at what is in the bags.
 
 ## Read the bags
 
@@ -90,7 +90,7 @@ end
 - A window that can be dragged also needs a default position. The client stores the position after `StartMoving`, but restores it only for named frames created before `PLAYER_LOGIN`. Source is the wiki; not confirmed on Forever.
 - Close on Escape by adding the frame's name to `UISpecialFrames`. Not the tracker: the game also closes that list when the player loses control of the character, in the middle of a fight.
 - Create row frames once and reuse them. Frames are never freed.
-- `IsMouseOver()` checks only the position, so a row below another window counts too (inferred, not confirmed). Ask `IsMouseMotionFocus()` as well.
+- `IsMouseOver()` checks only the position, so a row below another window counts too (inferred, not confirmed). Ask `IsMouseMotionFocus()` as well. Not for the rows of the history: they lose the mouse to their own X, so there one function lights a row and first puts out the one before (decision 8 of `keep-session-history`).
 - Measure with `debugprofilestop()` before making anything faster. A community target is under 2 ms for a full refresh.
 
 ## Taint, combat and restricted calls
@@ -98,7 +98,7 @@ end
 Taint: once addon code changes something Blizzard's secure code uses, the game blocks protected actions and blames the addon.
 
 - To react to Blizzard code use `hooksecurefunc` or `frame:HookScript`. Never replace a Blizzard function or script.
-- Never write a field on a Blizzard frame or change a Blizzard global. Keep our data in our own table. Adding to `SlashCmdList` and `UISpecialFrames` is the exception.
+- Never write a field on a Blizzard frame or change a Blizzard global. Keep our data in our own table. Adding to `SlashCmdList`, `UISpecialFrames` and `StaticPopupDialogs` is the exception. The last is the client's own way to ask a question.
 - Never write to, hook or script a bag window or an item button of the game, not even with `HookScript`: the game could then block using items in combat. Lay own frames over them instead.
 - Our window is a plain frame, so it may show and hide in combat. Keep it plain: no secure templates, not parented to a protected frame.
 - Baggregate does not sell, move or use items. If a task seems to need that, stop and raise it.
@@ -121,8 +121,8 @@ Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemI
 - Load the file the way the game does: `assert(loadfile("Summary.lua"))("Baggregate", ns)` with an empty table as `ns`.
 - `Bags.lua` gets its own environment with `setfenv`, in which the WoW functions are small stand-ins. They raise an error for any name they do not have.
 - `tests/highlight_test.lua` does the same with `UI.lua` for the highlight, and also stops when `UI.lua` writes to a bag window, an item button or the tooltip of the game.
-- `tests/panel_test.lua` and `tests/tracker_test.lua` look at what the two windows show. The first loads every file of the TOC, the second all but `Bags.lua`.
-- `tests/own_frames.lua` is no test. It holds what several tests share: the stand-ins for our own frames and the client's loot texts.
+- `tests/panel_test.lua`, `tests/tracker_test.lua` and `tests/history_test.lua` look at what the three windows show. The first loads every file of the TOC, the other two all but `Bags.lua`.
+- `tests/own_frames.lua` is no test. It holds what several tests share: the stand-ins for our own frames, everything of the game that only the history needs, and the client's loot texts.
 - Cover several qualities, stacks, a price of zero, pending items and empty bags, and for `Bags.lua` every order in which prices and events can arrive.
 - Name a new test file `tests/<name>_test.lua`. The test line under "Checks" in CLAUDE.md runs every such file and stops at the first that fails, so adding one needs no edit in README.md, CLAUDE.md or CI.
 

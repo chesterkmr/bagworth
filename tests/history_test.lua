@@ -415,6 +415,7 @@ local function newGame(entries, session, texts)
     for index, row in ipairs(list.getRows()) do
       assert(row:IsVisible(), "a row is hidden")
       assert(not row.takesClicks, "the window cannot be dragged by this row")
+      assert(row.takesMouse, "this row does not notice the mouse")
       local color = ({ ["1 0.8 0"] = "gold", ["0.7 0.7 0.7"] = "gray" })[row.bar.barColor]
       rows[index] = ("%s | %s | %s | %s | %s %.0f%%"):format(row.zone.text, row.largerCoin.text, row.smallerCoin.text,
         factsIn(row.facts), assert(color, "color of the bar"), row.bar.value * 100)

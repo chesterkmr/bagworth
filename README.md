@@ -1,6 +1,6 @@
 # Baggregate
 
-A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on. A second window tracks how much gold per hour you loot.
+A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on. A second window tracks how much gold per hour you loot, and a third one keeps your finished sessions and shows the best.
 
 For WoW Forever 1.60.1 (Interface 16001) only. **In development**, not yet fully tested in the game.
 
@@ -23,7 +23,7 @@ The prices are the ones the game lists. Whether a vendor always pays exactly tha
 
 The tracker measures a farming session: what you loot, and how much gold per hour that makes. Open and close it with the **Tracker** button on the panel or with `/baggregate tracker`. The counting has not been tried in the game yet.
 
-- **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** throws it away without asking. Only time and loot of a running session count.
+- **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [history](#the-history) and clears the tracker. Only time and loot of a running session count.
 - **The number at the top** is coins and items divided by the counted time, as gold per hour. It appears after one minute. From 1 gold up it is rounded down to full silver.
 - **Coins** are the coins you loot, in a group only your own share.
 - **Items** is the vendor price of every item you loot, whatever its quality and whatever Filter says. There is no other source of prices. An item counts once, when you loot it. Selling, using or destroying it later changes nothing.
@@ -37,13 +37,28 @@ The tracker reads the game's loot messages. In Korean, looted and bought items h
 
 You can drag the window. It stays open when the bags close and when you press Escape, and a session goes on while the window is closed. Each character has its own session. After logging out it is paused until you press Resume, and after `/reload` it goes on by itself. If the game crashes, everything since your last login or `/reload` is lost.
 
+## The history
+
+The history keeps your finished farming sessions, so that you can compare places and days. Open and close it with the **History** button in the tracker. It has not been tried in the game yet.
+
+- **Reset** in the tracker is what saves a session. One that you never reset stays in the tracker, also when you log out, and is not in the list.
+- **Not saved** are sessions with less than one minute of counted time, and those that made nothing, such as one without loot. Reset clears them without a message.
+- **The number at the top** is your best gold per hour, with the place, day, length and character of that session. Every saved session counts, however short.
+- **Each row** is one session: where and on which day you pressed Start, its length without pauses, the character, and its gold per hour. The one started last is on top. The bar compares it with the best session.
+- **Incomplete** means that some loot was not counted: the tracker said so during the session, or the price of an item was still loading when you pressed Reset. In Korean, and in any other language where only coins count, every session is incomplete.
+- **To delete a session**, point at its row and click the red X. The game asks first. A deleted session cannot be brought back.
+
+All your characters share one list, and nothing leaves it unless you delete it.
+
+You can drag the window. It closes with its X and with Escape, and stays open when the tracker closes. If the game crashes, the sessions saved since your last login, logout or `/reload` are lost.
+
 ## Install
 
 1. Open the [Releases page](https://github.com/chesterkmr/bagworth/releases) and download the zip whose name starts with `Baggregate` under Assets of the newest version, not "Source code".
 2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
 3. Start the game. If it is already running, restart it.
 
-To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc` and the five `.lua` files beside it into that folder.
+To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc` and the six `.lua` files beside it into that folder.
 
 ## Development
 
@@ -78,6 +93,7 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 8. With the session running, buy something, craft, hand in a quest, take gold and an item from the mail, and sell the loot. Coins, Items and Total stay as they are.
 9. Press Pause and loot something: nothing changes. Press Resume and type `/reload`: the session goes on. Log out and in again: it is paused, with the same time and amounts.
 10. Close the bags and press Escape: the tracker stays open. Close it with the X, also in a fight. The session goes on, and there is no "action blocked" message.
+11. Loot for more than a minute with a session running, press Reset, then History. The session is in the list, with the place and day of its start, its length, your character and its gold per hour. Point at its row and click the X: Cancel keeps it. Click the X again: Delete removes it, and it is still gone after `/reload`.
 
 ## License
 

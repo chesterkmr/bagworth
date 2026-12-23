@@ -15,7 +15,7 @@ Read [references/ui-templates.md](references/ui-templates.md) when choosing a te
 
 - **Order:** one number first, then what it is made of as a picture, then the rows, buttons at the bottom edge. Whatever appears or disappears never moves the buttons.
 - **The game's part before our own.** Look for the place where Blizzard shows the same thing on Forever and use its template or atlas. Draw our own shape only where there is none, and say so in the build sheet. Never use templates that belong to bag or panel management.
-- **Frame:** `DefaultPanelFlatTemplate`, the bags' metal frame without a portrait. The title says what the number is. Content keeps 12 from the background: 18 from the frame on the left, 14 on the right and bottom.
+- **Frame:** `DefaultPanelFlatTemplate`, the bags' metal frame without a portrait. The title says what the number is. Content keeps 12 from the background: 18 from the frame on the left, 14 on the right and bottom. In a window with a scroll bar, the bar and the lines around its list end 12 from the frame on the right: `ns.createWindow` and `ns.fitWindow` keep 14, so they reach 2 past the content.
 - **Text colors as Blizzard uses them:** gold for titles, labels and buttons, white for values and sentences, gray only for disabled. No tones of our own.
 - **Fonts:** money in the number font of the bags, everything else in `UserScaledFontGame*`. Where the game's font does not follow Text Size, set its height from `TextSizeManager`.
 - **Quality color** on borders, bars and marks, never on text.
@@ -105,7 +105,7 @@ Run for every change to what the player sees:
 - [ ] One quality color changed in the game options: the row follows without `/reload`
 - [ ] Text Size at maximum, which is 200%: nothing overlaps or is cut off
 - [ ] UI scale at minimum and at maximum
-- [ ] Escape closes the bag panel, but not the tracker
+- [ ] Escape closes every window, such as the bag panel and the history, except one that has to stay open in a fight, such as the tracker
 - [ ] The longest labels fit
 
 ## Screenshot review

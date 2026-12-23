@@ -1,6 +1,7 @@
 ## v0.0.2-alpha (unreleased)
 
 - **Point at a row** and its items now glow in the color of their quality, which makes them easier to see.
+- **History**, a new button in the tracker, opens a list of your finished farming sessions, with your best gold per hour on top. Reset now saves the session there instead of throwing it away. Sessions under a minute or without loot are left out.
 
 ## v0.0.1-alpha
 
