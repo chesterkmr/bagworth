@@ -1,7 +1,8 @@
 -- The XP window: the XP per hour of a session that the player starts, pauses and resets, where that XP came from, and
 -- how long the next level will take.
--- Keeps and draws the XP session of this character and takes the readings of the game's XP bar. Earnings.lua does the
--- counting, and the parts that look as in the other windows come from UI.lua. Reset throws the session away.
+-- Keeps and draws the XP session of this character, takes the readings of the game's XP bar and listens to the messages
+-- that name the source of XP. Earnings.lua reads them and does the counting, and the parts that look as in the other
+-- windows come from UI.lua. Reset throws the session away.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -21,6 +22,8 @@ local MIN_HOURS_ALONE, MAX_HOURS = 100, 999 -- from the first on minutes are lef
 
 local COLUMNS = { "value" }
 local FILLING, RESTED_FILLING = "UI-HUD-ExperienceBar-Fill-Experience", "UI-HUD-ExperienceBar-Fill-Rested"
+
+local readKill = ns.createKillReader(_G) -- the client keeps its texts there under their names
 
 local window = ns.createSessionWindow("BaggregateXP", "XP per Hour")
 local barBox = window.barBox
@@ -283,6 +286,8 @@ local function listen()
   ns.listen(eventFrame, {
     PLAYER_XP_UPDATE = isRunning or isVisible,
     PLAYER_LEVEL_CHANGED = isRunning or isVisible,
+    CHAT_MSG_COMBAT_XP_GAIN = isRunning,
+    QUEST_TURNED_IN = isRunning,
     UPDATE_EXHAUSTION = isVisible,
   })
 end
@@ -291,7 +296,7 @@ local function takeReading()
   ns.readXP(session, GetTime(), UnitLevel("player"), UnitXP("player"), UnitXPMax("player"), isHighest())
 end
 
--- For each of the three events.
+-- For each of the three events about the bar.
 local function follow()
   if session then
     takeReading()
@@ -305,6 +310,26 @@ local function follow()
   end
   if isHighest() then
     drawState()
+  end
+end
+
+-- row: "kills" or "quests". If the XP was already waiting for its name, it gets into that row here.
+local function nameXP(row, amount)
+  local now = GetTime()
+  ns.nameXP(session, now, row, amount)
+  if window:IsVisible() and hasGrown() then
+    drawAmounts(now)
+  end
+end
+
+-- XP of any other message than one about a kill, also of a hidden one, ends up in Other, unless a finished quest names
+-- it. Total is right either way.
+local function onXPMessage(text)
+  -- Before anything else touches the text: a hidden one must not even be compared.
+  if issecretvalue(text) then return end
+  local xp = readKill(text)
+  if xp then
+    nameXP("kills", xp)
   end
 end
 
@@ -396,6 +421,11 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       ns.settleXP(session) -- without a reading: at this moment the client may say 0 XP
       ns.closeSession(session, GetTime())
     end
+  elseif event == "CHAT_MSG_COMBAT_XP_GAIN" then
+    onXPMessage(...)
+  elseif event == "QUEST_TURNED_IN" then
+    local _, xp = ...
+    nameXP("quests", xp)
   else
     follow()
   end

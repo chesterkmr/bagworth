@@ -374,6 +374,7 @@ function standIns.newXPGlobals()
     end
   end
   return {
+    unpack = unpack, -- for the reader of kill messages
     UnitLevel = get("level"), UnitXP = get("xp"), UnitXPMax = get("xpMax"),
     GetXPExhaustion = function() return character.rested end,
     GameRulesUtil = standIns.strict("GameRulesUtil", {

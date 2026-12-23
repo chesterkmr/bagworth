@@ -26,7 +26,15 @@ local FIRST_MINUTE = "Shown after one minute."
 local NOTHING = "-- | -- | -- | 0 | -- | -- | -- | --"
 local NO_SESSION = " |  | Start | no Reset" -- as game.words() says it
 
-local XP_EVENTS = "PLAYER_LEVEL_CHANGED PLAYER_XP_UPDATE"
+-- As game.listens() says it. The first: a session runs and the window is closed. The second: the window is open and no
+-- session runs. With both, UPDATE_EXHAUSTION joins the first.
+local RUNNING_EVENTS = "CHAT_MSG_COMBAT_XP_GAIN PLAYER_LEVEL_CHANGED PLAYER_XP_UPDATE QUEST_TURNED_IN"
+local VISIBLE_EVENTS = "PLAYER_LEVEL_CHANGED PLAYER_XP_UPDATE UPDATE_EXHAUSTION"
+
+local KILL = "Young Wolf dies, you gain 50 experience."
+
+-- Stands for a text that the game hides from addons.
+local HIDDEN = setmetatable({}, { __index = function() error("the addon looks into a hidden message", 2) end })
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
@@ -136,6 +144,7 @@ local function newGame(saved, arrival, fields, texts)
     ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = function() return now end,
+    issecretvalue = function(value) return value == HIDDEN end,
     C_Timer = { NewTicker = newTicker },
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
@@ -159,7 +168,7 @@ local function newGame(saved, arrival, fields, texts)
 
     -- Only for the gold tracker and the bag panel
     GetServerTime = function() return 5000 end, GetRealZoneText = function() return "Duskwood" end,
-    UnitName = function() return "Anna" end, issecretvalue = function() return false end,
+    UnitName = function() return "Anna" end,
     GetMoneyString = function(copper) return copper .. "c" end, COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     ITEMS = "Items", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = "Retrieving item information",
     ContainerFrameCombinedBags = strict("bag window", {
@@ -252,6 +261,9 @@ local function newGame(saved, arrival, fields, texts)
     game.fire("PLAYER_XP_UPDATE", "player")
     game.fire("PLAYER_XP_UPDATE", "player")
   end
+  -- What the client says about XP. The bar moves on its own.
+  function game.say(text) game.fire("CHAT_MSG_COMBAT_XP_GAIN", text) end
+  function game.turnIn(xp) game.fire("QUEST_TURNED_IN", 33, xp, 0) end
   function game.rest(rested)
     character.rested = rested
     game.fire("UPDATE_EXHAUSTION")
@@ -262,7 +274,7 @@ local function newGame(saved, arrival, fields, texts)
     local events = {}
     for _, frame in ipairs(created) do
       for event in pairs(frame.events) do
-        if XP_EVENTS:find(event, 1, true) or event == "UPDATE_EXHAUSTION" then table.insert(events, event) end
+        if (RUNNING_EVENTS .. VISIBLE_EVENTS):find(event, 1, true) then table.insert(events, event) end
       end
     end
     table.sort(events)
@@ -832,6 +844,151 @@ do
   expectEqual("a new level while paused", game.amounts(), " 0 | 0 | 1,220 | 1,220")
 end
 
+-- Kills and quests. The first two as recorded in the client, see "Context" in openspec/changes/track-xp/design.md
+
+do
+  local game = start()
+  local texts = game.texts
+  game.say(KILL)
+  expectEqual("texts written by a message whose XP is on its way", game.texts, texts)
+  game.pass(0.42)
+  game.gain(50)
+  expectEqual("a kill", game.amounts(), " 50 | 0 | 0 | 50")
+  expectEqual("a kill lights up its row", game.motion(), "bright from 0.20, Kills")
+
+  game.pass(10)
+  game.say(KILL)
+  game.gain(50)
+  game.fire("PLAYER_XP_UPDATE", "targettarget")
+  expectEqual("a kill in the same frame", game.amounts(), " 100 | 0 | 0 | 100")
+
+  game.pass(10)
+  game.say("You gain 170 experience.")
+  game.pass(0.05)
+  game.fire("CHAT_MSG_SYSTEM", "Experience gained: 170.")
+  game.turnIn(170)
+  game.pass(0.14)
+  game.gain(170)
+  expectEqual("a quest", game.amounts(), " 100 | 170 | 0 | 270")
+  expectEqual("a quest lights up its row", game.motion(), "bright from 0.30, Quests")
+
+  game.pass(1)
+  game.say("You gain 60 experience.")
+  game.gain(60)
+  expectEqual("a discovery waits for its name", game.amounts(), " 100 | 170 | 0 | 270")
+  game.wait(1)
+  expectEqual("a discovery right after a quest", game.amounts(), " 100 | 170 | 60 | 330")
+  expectEqual("a discovery lights up its row", game.motion(), "Other")
+end
+
+do
+  local game = start(nil, "login", { xp = 353, xpMax = 400 })
+  game.say(KILL)
+  game.fire("PLAYER_LEVEL_UP", 21)
+  expectEqual("a kill for a new level, all values still old", game.amounts(), " 0 | 0 | 0 | 0")
+  game.pass(0.33)
+  game.reachLevel(3, 900)
+  expectEqual("a kill for a new level", game.amounts(), " 50 | 0 | 0 | 50")
+  expectEqual("a kill for a new level, motion", game.motion(), "bright from 0.00, Kills")
+end
+
+do
+  local game = start()
+  game.say("Young Wolf dies, you gain 98 experience. (+49 exp Rested bonus)")
+  game.pass(0.25)
+  game.gain(49)
+  expectEqual("the first step of a rested bonus", game.amounts(), " 49 | 0 | 0 | 49")
+  game.pass(0.25)
+  game.gain(49)
+  game.wait(2)
+  expectEqual("the second step of a rested bonus", game.amounts(), " 98 | 0 | 0 | 98")
+
+  game.say(KILL)
+  game.turnIn(170)
+  game.gain(220)
+  expectEqual("a kill and a quest at once", game.amounts(), " 148 | 170 | 0 | 318")
+  expectEqual("a kill and a quest light up both rows", game.motion(), "bright from 0.30, Kills, Quests")
+end
+
+do
+  local game = start()
+  for step, isQuest in ipairs({ false, true }) do
+    game.gain(50)
+    game.pass(0.25)
+    game.tick()
+    expectEqual("the bar moves before the message, step " .. step, game.amounts(),
+      isQuest and " 50 | 0 | 0 | 50" or " 0 | 0 | 0 | 0")
+    game.pass(0.25)
+    if isQuest then game.turnIn(50) else game.say(KILL) end
+    expectEqual("the message after the bar, step " .. step, game.amounts(),
+      isQuest and " 50 | 50 | 0 | 100" or " 50 | 0 | 0 | 50")
+    expectEqual("the message lights up its row, step " .. step, game.motion(),
+      isQuest and "bright from 0.25, Quests" or "bright from 0.20, Kills")
+    game.pass(1)
+  end
+
+  game.close()
+  game.gain(50)
+  local texts = game.texts
+  game.say(KILL)
+  expectEqual("the message after the bar while closed", game.session().kills, 100)
+  expectEqual("texts written by a message while closed", game.texts, texts)
+  game.type("xp")
+  expectEqual("the message after the bar, opened again", game.amounts(), " 100 | 50 | 0 | 150")
+  expectEqual("nothing lights up on opening after a kill", game.motion(), "")
+end
+
+do
+  local game = start()
+  game.gain(170)
+  game.wait(60)
+  game.turnIn(170)
+  expectEqual("a quest reported too late", game.amounts(), " 0 | 0 | 170 | 170")
+  expectEqual("a quest reported too late, motion", game.motion(), "")
+end
+
+for name, text in pairs({
+  ["a hidden message"] = HIDDEN, ["an empty message"] = "", ["a message cut off"] = "Young Wolf dies, you gain 50",
+  ["a message without its number"] = "Young Wolf dies, you gain experience.",
+  ["a message in another language"] = "Kobold stirbt, Ihr bekommt 50 Erfahrung.",
+}) do
+  local game = start()
+  game.say(text)
+  game.gain(50)
+  game.wait(2)
+  expectEqual(name, game.amounts(), " 0 | 0 | 50 | 50")
+end
+
+for language, text in pairs({
+  German = "Kobold stirbt, Ihr bekommt 1234 Erfahrung. (+617 Erf. Ausgeruht Bonus)",
+  Russian = "Кобольд погибает, вы получаете 1234 очка опыта (Отдых: +617).",
+  Korean = "코볼트가 죽었습니다. 1234의 경험치를 획득했습니다. (휴식 경험치 보너스 +617)",
+}) do
+  local game = start(nil, "login", { xpMax = 5000 }, standIns.texts[language])
+  game.say(text)
+  game.gain(1234)
+  expectEqual("a kill in " .. language, game.amounts(), " 1,234 | 0 | 0 | 1,234")
+end
+
+do
+  local game = open()
+  local function earn()
+    game.say(KILL)
+    game.turnIn(50)
+    game.gain(100)
+  end
+  earn()
+  expect("a kill and a quest without a session", game, NOTHING, NO_SESSION)
+  game.press("Start")
+  game.press("Pause")
+  earn()
+  expectEqual("a kill and a quest while paused", game.amounts(), " 0 | 0 | 0 | 0")
+  game.press("Resume")
+  game.gain(10)
+  game.wait(1)
+  expectEqual("messages from the pause name nothing after Resume", game.amounts(), " 0 | 0 | 10 | 10")
+end
+
 -- The clock and the tens of XP per hour
 
 do
@@ -902,23 +1059,31 @@ end
 -- What the window listens to
 
 do
-  local WITH_RESTED = XP_EVENTS .. " UPDATE_EXHAUSTION"
+  local BOTH = RUNNING_EVENTS .. " UPDATE_EXHAUSTION"
   local game = newGame(nil, "login")
   expectEqual("listens to while closed", game.listens(), "")
   game.type("xp")
-  expectEqual("listens to while open", game.listens(), WITH_RESTED)
+  expectEqual("listens to while open", game.listens(), VISIBLE_EVENTS)
   game.press("Start")
   game.close()
-  expectEqual("listens to while closed and running", game.listens(), XP_EVENTS)
+  expectEqual("listens to while closed and running", game.listens(), RUNNING_EVENTS)
   game.type("xp")
-  expectEqual("listens to while open and running", game.listens(), WITH_RESTED)
+  expectEqual("listens to while open and running", game.listens(), BOTH)
   game.showInterface(false)
-  expectEqual("listens to while the interface is hidden", game.listens(), XP_EVENTS)
+  expectEqual("listens to while the interface is hidden", game.listens(), RUNNING_EVENTS)
   game.gain(40)
   game.pass(2)
   game.showInterface(true)
   expectEqual("the interface comes back", game.amounts(), " 0 | 0 | 40 | 40")
+  game.press("Pause")
+  expectEqual("listens to while open and paused", game.listens(), VISIBLE_EVENTS)
+  game.press("Resume")
+  expectEqual("listens to after Resume", game.listens(), BOTH)
+  local saved = game.leave()
+  expectEqual("listens to after a reload", newGame(saved, "reload").listens(), BOTH)
+  expectEqual("listens to after a login", newGame(saved, "login").listens(), VISIBLE_EVENTS)
   game.press("Reset")
+  expectEqual("listens to after Reset", game.listens(), VISIBLE_EVENTS)
   game.close()
   expectEqual("listens to after Reset, closed", game.listens(), "")
 end
@@ -1084,17 +1249,18 @@ for _, isClosed in ipairs({ false, true }) do
   local game = resume({ level = 59, xp = 700, runningSince = 7 }, "reload", { rested = 100 })
   game.wait(5)
   if isClosed then game.close() end
+  game.turnIn(500)
   game.pass(0.5)
   game.reachLevel(200, 2000)
   if not isClosed then
-    expectEqual("the row that grew lights up at the last level", game.motion(), "Other")
+    expectEqual("the row that grew lights up at the last level", game.motion(), "Quests")
   end
   expectEqual("listens to at level 60" .. at, game.listens(),
-    isClosed and "" or XP_EVENTS .. " UPDATE_EXHAUSTION")
+    isClosed and "" or VISIBLE_EVENTS)
   expectEqual("tickers at level 60" .. at, game.countTickers(), 0)
   game.wait(30)
   if isClosed then game.type("xp") end
-  local values, words = "6,290 | 01:00:05 | -- | -- | 4,000 | 1,500 | 800 | 6,300", " | Max Level | Resume disabled"
+  local values, words = "6,290 | 01:00:05 | -- | -- | 4,000 | 1,800 | 500 | 6,300", " | Max Level | Resume disabled"
   expect("reached during a session" .. at, game, values, words, "no lines")
 
   game = newGame(game.leave(), "login", { level = 60, xp = 0, xpMax = 2000 })
@@ -1148,10 +1314,11 @@ end
 do
   local game = start()
   game.close()
+  game.say(KILL)
   game.gain(50)
   game.pass(65)
   game.type("xp")
-  expectEqual("closed while running", game.values(), "2,760 | 00:01:05 | 16 Min | 0 | 0 | 0 | 50 | 50")
+  expectEqual("closed while running", game.values(), "2,760 | 00:01:05 | 16 Min | 0 | 50 | 0 | 0 | 50")
 end
 
 -- The place
