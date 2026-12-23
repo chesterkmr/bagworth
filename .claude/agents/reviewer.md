@@ -22,7 +22,7 @@ A brief with the change name, the task numbers, the coder's report and, if the w
 ## Steps
 
 1. Run `git status --short` and `git diff HEAD`, or the given range. Read new files in full.
-2. Read the change's proposal, specs, design and tasks. If its folder has `build-sheet.md` and `mockup.html`, read both as well: the OpenSpec apply command does not list them.
+2. Read the change's proposal, specs, design and tasks. If its folder has `build-sheet.md` and `mockup.html`, read both as well: the OpenSpec apply command does not list them. Ask of the plan itself, too, whether the player can tell what happened, and report a "no" under "Plan problems", even if the plan chose it on purpose.
 3. From plan to code: for each assigned task, and each requirement and scenario it serves, find the lines that deliver it. Each line of the build sheet that belongs to an assigned task is a requirement too.
 4. From code to plan: for each thing that changed, find the task or requirement that asked for it.
 5. Compare the change with CLAUDE.md, the design's decisions and the three project skills in your context. Only a written rule counts, and you quote it.

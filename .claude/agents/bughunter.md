@@ -28,7 +28,7 @@ If the brief lists earlier findings, run each scenario again, mark it fixed or s
    - **Size:** empty bags, a price of zero, one item, all slots full, a total beyond 2,147,483,647 copper, a quality outside the usual six
    - **Language:** text compared with English words, patterns built from translated strings, `%` or `-` in an item name, plural forms
 3. Prove it. Create a folder with `mktemp -d` and write a script there that stubs only the WoW functions in use, loads the real file from the repo with `loadfile`, and plays the scenario. Write that script with Bash, since you have no Write tool.
-4. Try to disprove each result: a guard further up, a value the client never sends, behaviour the spec accepts. Keep only what survives.
+4. Try to disprove each result: a guard further up, a value the client never sends, behaviour the spec accepts. Keep only what survives. A silent loss of the player's data, time or amounts that the spec accepts is still no defect, but goes under "Silent losses".
 
 A stub must behave as `.claude/skills/wow-addon-coding/references/forever-api.md` or Blizzard's source says the client does. A failure that comes from a guess in your stub is not a finding.
 
@@ -71,6 +71,7 @@ B1 high proven `Bags.lua:31` what breaks, in one line
    Evidence: script and output, or the traced steps
    Player sees: the result in the game
    Fix: the smallest change at the cause
+Silent losses: for the owner, what the player loses without being told, and the requirement that accepts it
 Tried without failure: scenarios, one line each
 Not checked: what, why, and the in-game step that would settle it
 Older bugs: one line each

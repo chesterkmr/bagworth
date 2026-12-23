@@ -9,6 +9,8 @@ Covers which files exist, how they load, and how a change is proven in game. Wri
 
 Read [references/release.md](references/release.md) before packaging, tagging or publishing, and before renaming the addon.
 
+Read [references/lessons.md](references/lessons.md) when a report comes in from the game.
+
 ## Look up an API before using it
 
 Forever runs the Mainline (Retail) client family. Blizzard's internal name for it is Camelot. Retail examples are leads to check. Classic examples are usually wrong here.
@@ -80,6 +82,11 @@ Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every
 | `/console taintLog 1`, then `/reload` | Writes blocked actions to a log file |
 
 Fix the first error first. Later ones are often caused by it.
+
+## Reports from testers
+
+- Ask first for the version, the language of the game, the steps, and a screenshot of the chat line.
+- Until it is reproduced, every text calls it "reported", the release notes too.
 
 ## Smoke test
 

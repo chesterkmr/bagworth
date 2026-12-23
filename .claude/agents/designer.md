@@ -34,6 +34,7 @@ When the owner has picked a direction, remove the others from the mockup, finish
 - One HTML file that opens by itself: no libraries, no links to other files, no downloads. One CSS pixel stands for one UI unit.
 - At the top it says that it is an approximation and that fonts, art and colors differ in the game.
 - It holds each state from the skill and each one the feature adds, side by side and labelled, with believable amounts that add up. Add colorblind mode and 200% text; there only text grows, not the padding.
+- Whatever throws away or leaves out something of the player, such as a session, gets a state of its own with its text.
 - Hover, pressed and disabled stand still beside the others. In the live window they also work with the mouse, and motion can be played again with a button.
 - A few empty bag slots, 37 wide, show the real size.
 - It uses only what `visual-means.md` confirms. This repo is public, so draw your own CSS shapes in place of Blizzard's art and fonts, and name the atlas you mean in the build sheet.

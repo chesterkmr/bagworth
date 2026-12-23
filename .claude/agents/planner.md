@@ -35,6 +35,9 @@ A brief with the feature in the player's terms and the decisions the user has ma
 - A task group is one coder run and leaves the addon working. Groups are in the order they can be built.
 - Each task ends with a check the coder can do without the game. In-game checks form the last group. Anything only the owner can do is marked **Owner**.
 - An open point that changes what the player gets is a question. For a smaller one, take the choice that is easiest to change later and list it in the proposal under "Assumptions to confirm".
+- What the player loses or is not told is never a smaller point: it is a question of its own for the owner.
+- An assumption keeps its full wording when it becomes a confirmed decision.
+- Two scenarios with different results that can happen at the same moment need a third one that says what then holds.
 
 ## Limits
 

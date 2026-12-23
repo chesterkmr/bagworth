@@ -126,6 +126,8 @@ Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemI
 - `tests/panel_test.lua`, `tests/tracker_test.lua`, `tests/history_test.lua` and `tests/xp_test.lua` look at what the four windows show. The first loads every file of the TOC, the other three all but `Bags.lua`.
 - `tests/own_frames.lua` is no test. It holds what several tests share: the stand-ins for our own frames, everything of the game that only the history or only the XP window needs, and the client's texts about loot and kills.
 - Cover several qualities, stacks, a price of zero, pending items and empty bags, and for `Bags.lua` every order in which prices and events can arrive.
+- Play whole situations, not only single messages, with recorded lines where there are any, such as a group in which another member loots, and give other players other names than the player's.
+- Expect no value on a rounding tie, such as 1/8 with `%.2f`: not every `luajit` rounds it the same way.
 - Name a new test file `tests/<name>_test.lua`. The test line under "Checks" in CLAUDE.md runs every such file and stops at the first that fails, so adding one needs no edit in README.md, CLAUDE.md or CI.
 
 ## Done when

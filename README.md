@@ -21,11 +21,11 @@ The prices are the ones the game lists. Whether a vendor always pays exactly tha
 
 ## The gold tracker
 
-The gold tracker measures a farming session: what you loot, and how much gold per hour that makes. Open and close it with the **Gold** button on the panel or with `/baggregate tracker`. The counting has not been tried in the game yet.
+The gold tracker measures a farming session: what you loot, and how much gold per hour that makes. Open and close it with the **Gold** button on the panel or with `/baggregate tracker`. A tester has used it in the game, but whether it counts correctly is not confirmed yet.
 
 - **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [history](#the-history) and clears the tracker. Only time and loot of a running session count.
 - **The number at the top** is coins and items divided by the counted time, as gold per hour. It appears after one minute. From 1 gold up it is rounded down to full silver.
-- **Coins** are the coins you loot, in a group only your own share.
+- **Coins** are the coins you loot, in a group only your own share, whoever loots the corpse.
 - **Items** is the vendor price of every item you loot, whatever its quality and whatever Filter says. There is no other source of prices. An item counts once, when you loot it. Selling, using or destroying it later changes nothing.
 - **Total** is both together.
 
@@ -39,7 +39,7 @@ You can drag the window. Windows that you have never dragged open side by side, 
 
 ## The history
 
-The history keeps your finished farming sessions, so that you can compare places and days. Open and close it with the **History** button in the gold tracker. It has not been tried in the game yet.
+The history keeps your finished farming sessions, so that you can compare places and days. Open and close it with the **History** button in the gold tracker. A tester has used it in the game too, but whether it works as it should is not confirmed yet.
 
 - **Reset** in the gold tracker is what saves a session. One that you never reset stays in the tracker, also when you log out, and is not in the list.
 - **Not saved** are sessions with less than one minute of counted time, and those that made nothing, such as one without loot. Reset clears them without a message.

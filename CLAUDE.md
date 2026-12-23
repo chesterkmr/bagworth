@@ -31,6 +31,8 @@ The loop:
 - Only one agent writes in the repo at a time. Readers can run in parallel, but not while another agent writes.
 - A brief names the change, the task numbers, the files, what done means, and the user's decisions. The agent sees nothing of this conversation.
 - A report is a claim. Read the diff and the check output before you tell the user that something is done.
+- When asking the user to confirm an assumption, quote it in full, above all what the player loses or isn't told.
+- A tester's report stays "reported" until it is reproduced. Ask for version, language, steps and a screenshot first.
 
 ## Files
 
