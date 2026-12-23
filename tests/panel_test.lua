@@ -96,7 +96,9 @@ local function newGame(stacks, saved)
     }),
     NineSliceUtil = { UpdateCornerCropping = function(window, height) croppedHeights[window] = height end },
     ColorManager = { GetColorDataForItemQuality = function() return game.color end },
-    TextSizeManager = { GetScaledValue = sameValue, GetScaledValueWeighted = sameValue },
+    TextSizeManager = {
+      GetScaledValue = sameValue, GetScaledValueWeighted = sameValue, GetFontBaseHeight = function() return 10 end,
+    },
     EventRegistry = { RegisterCallback = function(_, event, func) callbacks[event] = func end },
     CVarCallbackRegistry = { RegisterCallback = doNothing },
     GameTooltip = { IsOwned = function() return false end },

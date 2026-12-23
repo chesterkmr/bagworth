@@ -147,6 +147,7 @@ local function newGame(saved, now, arrival, texts)
     TextSizeManager = {
       GetScaledValue = function(_, value) return value * game.scale end,
       GetScaledValueWeighted = function(_, value) return value * (1 + (game.scale - 1) / 2) end,
+      GetFontBaseHeight = function(_, font) return FONT_HEIGHTS[font] or 0 end,
     },
     EventRegistry = { RegisterCallback = registerCallback },
     CVarCallbackRegistry = { RegisterCallback = registerCallback },
@@ -659,6 +660,17 @@ do
   expectEqual("size and places with large amounts and both notes", game.layout(), layout)
   game.press("Reset")
   expectEqual("size and places after Reset", game.layout(), layout)
+end
+
+-- In Chinese the small font is 15 high instead of 10. The window has two lines of it.
+do
+  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 15
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  expectEqual("height with a higher small font", game.BaggregateTracker.height, 254 + 2 * 5)
+  game.set("scale", 2)
+  expectEqual("height with a higher small font at 200%", game.BaggregateTracker.height, 352 + 2 * 10)
+  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 10
 end
 
 -- Each text of the client counts for the width, shown or not. 32: the edges of the window. A text has 100 letters.

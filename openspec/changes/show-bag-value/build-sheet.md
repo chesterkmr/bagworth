@@ -29,7 +29,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 | Title bar | 20, fixed | |
 | Number | scaled 24 + 2 | 12 |
 | Bar box | 29, its art has about 5 empty above and below | 4, without number 16 |
-| Loading note | scaled 10 | 0 |
+| Loading note | the base height of the small font, scaled: 10 for Latin and Cyrillic, 11 for Korean, 15 for Chinese | 0 |
 | Rows, no gap between them. Or the sentence | each row the larger of 28 and scaled 14 + 8. Sentence: its text | 12 |
 | Buttons | H = larger of 22 and scaled 12 + 8 | 16 |
 

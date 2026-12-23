@@ -26,9 +26,9 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 | Number | scaled 24 + 2 | 8 |
 | Clock | scaled 14 + 2 | 0 |
 | Bar box | 29 | 0 |
-| Note line, **always reserved** | scaled 10 | 0 |
+| Note line, **always reserved** | the base height of the small font, scaled: 10 for Latin and Cyrillic, 11 for Korean, 15 for Chinese | 0 |
 | Coins, Items | each the larger of 28 and scaled 14 + 8 | 4, then 0 |
-| Line under Items, always there | scaled 10. Starts at the name, 3 below its lower edge | |
+| Line under Items, always there | as the note line. Starts at the name, 3 below its lower edge | |
 | Divider | 1 | 6 |
 | Total: no icon, name in line with the other names | the larger of 24 and scaled 14 + 8 | 1 |
 | Buttons | H = larger of 22 and scaled 12 + 8. Then 14 to the edge | 12 |

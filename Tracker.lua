@@ -107,7 +107,7 @@ local function layOut()
 
   local numberHeight = ns.getNumberHeight()
   local clockHeight = TextSizeManager:GetScaledValue(sizes.ROW_TEXT) + sizes.NUMBER_PADDING
-  local noteHeight = TextSizeManager:GetScaledValue(sizes.NOTE_TEXT)
+  local noteHeight = ns.getNoteHeight()
   local rowHeight, totalHeight = ns.getRowHeight(sizes.MIN_ROW_HEIGHT), ns.getRowHeight(MIN_TOTAL_HEIGHT)
 
   local top = GAP_ABOVE_NUMBER

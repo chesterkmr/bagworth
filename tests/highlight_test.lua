@@ -278,7 +278,9 @@ local function newGame(bags)
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return color end },
-    TextSizeManager = { GetScaledValue = sameValue, GetScaledValueWeighted = sameValue },
+    TextSizeManager = {
+      GetScaledValue = sameValue, GetScaledValueWeighted = sameValue, GetFontBaseHeight = function() return 10 end,
+    },
     EventRegistry = { RegisterCallback = doNothing },
     CVarCallbackRegistry = { RegisterCallback = doNothing },
     AnchorUtil = { CreateAnchor = doNothing },

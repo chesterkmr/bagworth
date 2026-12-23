@@ -14,7 +14,7 @@ local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand
 local GAP_ABOVE_NUMBER, GAP_ABOVE_BAR, GAP_ABOVE_BAR_ALONE = 12, 4, 16
 local GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 12, 16
 
-local TITLE_TEXT, NUMBER_TEXT, NOTE_TEXT, ROW_TEXT, BUTTON_TEXT = 12, 24, 10, 14, 12
+local TITLE_TEXT, NUMBER_TEXT, ROW_TEXT, BUTTON_TEXT = 12, 24, 14, 12
 local NUMBER_PADDING, ROW_PADDING, BUTTON_PADDING = 2, 8, 8 -- added to the height of the text
 local MIN_ROW_HEIGHT, MIN_BUTTON_HEIGHT = 28, 22
 local BUTTON_TEXT_PADDING, BUTTON_CLICK_OVERHANG = 28, 1
@@ -51,7 +51,7 @@ local MIN_ENTRY_HEIGHT = 20
 
 -- What the other windows of the addon need of these, so that no number is written in two files.
 ns.sizes = {
-  NOTE_TEXT = NOTE_TEXT, ROW_TEXT = ROW_TEXT, NUMBER_PADDING = NUMBER_PADDING, MIN_ROW_HEIGHT = MIN_ROW_HEIGHT,
+  ROW_TEXT = ROW_TEXT, NUMBER_PADDING = NUMBER_PADDING, MIN_ROW_HEIGHT = MIN_ROW_HEIGHT,
   LIGHT_OVERHANG = LIGHT_OVERHANG, LOADING_ALPHA = LOADING_ALPHA,
   BAR_BOX_HEIGHT = BAR_BOX_HEIGHT, BAR_BOX_OVERHANG = BAR_BOX_OVERHANG,
   BAR_INSET = BAR_INSET, BAR_DARKENED = BAR_DARKENED,
@@ -233,6 +233,11 @@ end
 
 function ns.getNumberHeight()
   return TextSizeManager:GetScaledValue(NUMBER_TEXT) + NUMBER_PADDING
+end
+
+-- Of a line in the small font. Asked for, because that font is higher in some languages.
+function ns.getNoteHeight()
+  return TextSizeManager:GetScaledValue(TextSizeManager:GetFontBaseHeight("UserScaledFontGameHighlightSmall"))
 end
 
 function ns.getRowHeight(minHeight)
@@ -575,7 +580,7 @@ local function layOut(rows, isLoading)
   top = top + BAR_BOX_HEIGHT
 
   if isLoading then
-    top = top + TextSizeManager:GetScaledValue(NOTE_TEXT)
+    top = top + ns.getNoteHeight()
   end
 
   if #rows > 0 then
