@@ -1,6 +1,6 @@
 # Build sheet: tracker window, layout "Ledger" with Total
 
-Approved by the owner on 2026-12-22. **What is marked "Added" came after a report from a tester and waits for approval.** `mockup.html` shows it. Where the two differ, the numbers here win. Sizes in UI units. "Scaled 14" is `TextSizeManager:GetScaledValue(14)`. Paths are below `Interface/AddOns/`, build 1.60.1 (71542). SUP = `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml`, FS = `Blizzard_Fonts_Shared/Shared/FontStyles.xml`, TM = `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua`, GS = `GlobalStrings/enUS.lua` of the dump. "As Purse" = as in the [build sheet of the bag panel](../show-bag-value/build-sheet.md), same art, same source line. Nothing here was run in game.
+Approved by the owner on 2026-12-22. What is marked "Added" came after a report from a tester and was approved on 2026-12-23. `mockup.html` shows it. Where the two differ, the numbers here win. Sizes in UI units. "Scaled 14" is `TextSizeManager:GetScaledValue(14)`. Paths are below `Interface/AddOns/`, build 1.60.1 (71542). SUP = `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml`, FS = `Blizzard_Fonts_Shared/Shared/FontStyles.xml`, TM = `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua`, GS = `GlobalStrings/enUS.lua` of the dump. "As Purse" = as in the [build sheet of the bag panel](../show-bag-value/build-sheet.md), same art, same source line. Nothing here was run in game.
 
 ## Parts
 **Content** as Purse: 18 from the left edge of the frame, 14 from the right and bottom, 20 from the top.

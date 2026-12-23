@@ -42,7 +42,7 @@ A tester reported that the tracker counted loot of another group member. It coul
 - "In a group the tracker says "Coins: your share, whoever loots." until Reset. Playing alone you never see it."
 - What is counted and what is saved does not change. No window changes its size.
 
-The look is in [build-sheet.md](build-sheet.md) and [mockup.html](mockup.html), in the parts marked "Added". **Their note that these parts wait for approval is outdated:** this approval covers them.
+The look is in [build-sheet.md](build-sheet.md) and [mockup.html](mockup.html), in the parts marked "Added".
 
 **It is built in group 8 of `keep-session-history` and checked in the game in group 9 there,** together with what Reset says from now on. That is described in `keep-session-history`, because it is about the history. This change is archived only after that.
 

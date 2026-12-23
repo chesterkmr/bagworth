@@ -59,7 +59,7 @@ A tester missed a session in the history. Most likely it was one that Reset does
 - "The history shows that second sentence too, but only while it holds fewer than five sessions. After that only Reset says it."
 - What is counted and what is saved does not change. No window changes its size.
 
-The look is in [build-sheet.md](build-sheet.md) and [mockup.html](mockup.html), in the parts marked "Added". **Their note that these parts wait for approval is outdated:** this approval covers them.
+The look is in [build-sheet.md](build-sheet.md) and [mockup.html](mockup.html), in the parts marked "Added".
 
 **Two things differ from these words on a Chinese client,** where the small letters are higher. The main session has told the owner about both. Neither is the owner's own decision.
 

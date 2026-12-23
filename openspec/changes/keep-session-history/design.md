@@ -98,12 +98,6 @@ It hangs on the lower edge of the list (sheet: "Text", "States"). `layOut` sets 
 **Why it goes by the room and not only by the number of entries:** on a Chinese client the small font is 15 high instead of 10, and with four sessions the sentence ran into the fourth entry. Found in the bug hunt of group 8. Pointing at Reset still says the same.
 *Rejected:* a higher window or a smaller font for this one sentence.
 
-## Where this departs from the sheet
-
-The sheet shows what is left out whenever there are fewer than five sessions. Here it also needs the room, see decision 13.
-
-The sheet says of the tooltip "Only in the gold tracker, not in the XP tracker". The owner has decided otherwise since: see decision 13 of `track-xp`.
-
 ## Where this departs from the project skills
 
 | Rule | Here |

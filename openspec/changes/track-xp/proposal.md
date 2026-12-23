@@ -83,7 +83,7 @@ Reset throws an XP session away, and the window did not say so. **The owner appr
 - XP tracker, pointing at its Reset: "Ends the session. XP sessions are not saved yet." It goes away once XP sessions have a history.
 - What is counted and what is saved does not change. No window changes its size.
 
-The build sheets do not show it. It is of the same kind, in the same place and in the same font as the tooltip of the gold tracker. **It is built in group 8 of `keep-session-history` and checked in the game in 9.3 there.** This change is archived only after that. The change that brings the XP history takes the sentence out again.
+The build sheet of this change does not show it, that of the history names it. It is of the same kind, in the same place and in the same font as the tooltip of the gold tracker. **It is built in group 8 of `keep-session-history` and checked in the game in 9.3 there.** This change is archived only after that. The change that brings the XP history takes the sentence out again.
 
 ## Assumptions to confirm
 
