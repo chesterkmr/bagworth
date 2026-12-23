@@ -1,45 +1,31 @@
 -- The tracker window: the gold per hour of a farming session that the player starts, pauses and resets.
 -- Keeps and draws the session of this character and listens to the loot messages. Earnings.lua reads them and counts
--- time and gold, and the parts that look as on the bag panel come from UI.lua. Reset saves the session to the history.
+-- time and gold, and the parts that look as in the other windows come from UI.lua. Reset saves the session to the
+-- history.
 
 local _, ns = ...
 local sizes = ns.sizes
 
--- Sizes in UI units. Only what the bag panel does not have; the rest is in ns.sizes.
-local FIRST_PLACE = 16 -- from the left edge of the screen
-local GAP_ABOVE_NUMBER, GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 8, 4, 12
+-- Sizes in UI units. Only what the other windows do not have; the rest is in UI.lua.
 local GAP_ABOVE_ITEMS_NOTE = 3 -- from the lower edge of the name
-local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
-local MIN_TOTAL_HEIGHT = 24
-local GAP_BETWEEN_BUTTONS, GAP_BEFORE_HISTORY = 8, 16
+local GAP_BEFORE_HISTORY = 16
 
--- The widest texts there is room for.
-local WIDEST_CLOCK = "00:00:00"
-local WIDEST_GOLD = 88888
+local WIDEST_GOLD = 88888 -- the widest amount there is room for
 
 local NUMBER_SECONDS = 10 -- how long the number stays as it is while nothing is looted
 
 local ITEMS_COLOR = { r = 0.7, g = 0.7, b = 0.7 }
 
-local COINS, PAUSE, RESUME = "Coins", "Pause", "Resume"
-local NO_VALUE = "--"
+local COINS = "Coins"
 local FIRST_MINUTE = "Shown after one minute."
 local INCOMPLETE = "Some loot could not be counted."
 local ONLY_COINS = "Not counted in this language"
 
 local reader = ns.createReader(_G) -- the client keeps its texts there under their names
 
-local tracker = ns.createWindow("BaggregateTracker", "Gold per Hour")
-local content, light, number = tracker.content, tracker.light, tracker.number
-tracker:SetPoint("LEFT", UIParent, "LEFT", FIRST_PLACE, 0)
-local closeButton = CreateFrame("Button", nil, tracker, "UIPanelCloseButtonDefaultAnchors")
-
-local clockBox = CreateFrame("Frame", nil, content)
-local clock = clockBox:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
-
-local barBox = ns.createBarBox(tracker)
-local note = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
-note:SetPoint("TOP", barBox, "BOTTOM", 0, 0)
+local tracker = ns.createSessionWindow("BaggregateTracker", "Gold per Hour")
+local number, clock, barBox, note = tracker.number, tracker.clock, tracker.barBox, tracker.note
+local mainButton, resetButton = tracker.mainButton, tracker.resetButton
 
 -- One of the two parts of Total: its row and its piece of the bar.
 local function createPart(name, icon, color, level)
@@ -47,13 +33,7 @@ local function createPart(name, icon, color, level)
   part.row.icon:SetTexture(icon)
   part.row.border:SetVertexColor(color.r, color.g, color.b)
   part.bar:SetPoint("RIGHT", barBox, "RIGHT", -sizes.BAR_INSET, 0)
-
-  -- The strip that lights up when the amount grows, behind the row. On an own frame, so that it fades as one.
-  local strip = CreateFrame("Frame", nil, part.row)
-  strip:SetAllPoints(part.row)
-  strip:SetFrameLevel(part.row:GetFrameLevel() - 1)
-  ns.createStrip(strip)
-  part.flash = ns.createFade(strip, sizes.STRIP_ALPHA)
+  part.flash = ns.createFade(ns.createStripFrame(part.row), sizes.STRIP_ALPHA) -- for when the amount grows
   return part
 end
 
@@ -69,31 +49,17 @@ pausedText:SetText(QUEUED_STATUS_SUSPENDED)
 local itemsNote = items.row:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
 itemsNote:SetPoint("TOPLEFT", items.row.name, "BOTTOMLEFT", 0, -GAP_ABOVE_ITEMS_NOTE)
 
-local divider = content:CreateTexture(nil, "ARTWORK")
-divider:SetAtlas("Options_HorizontalDivider")
-
 local totalRow = ns.createRow(tracker, TOTAL)
 totalRow.border:Hide()
 
-local mainButton = ns.createButton(tracker, { START, PAUSE, RESUME })
-mainButton:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 0, 0)
-local resetButton = ns.createButton(tracker, { RESET })
-resetButton:SetPoint("LEFT", mainButton, "RIGHT", GAP_BETWEEN_BUTTONS, 0)
 local historyButton = ns.createSwitch(tracker, HISTORY)
-historyButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+historyButton:SetPoint("BOTTOMRIGHT", tracker.content, "BOTTOMRIGHT", 0, 0)
 
 local dimmedWhileLoading = {
   number, items.row.gold, items.row.silver, items.row.copper, totalRow.gold, totalRow.silver, totalRow.copper,
 }
 
 -- Measuring
-
--- Anchors the window at its top left corner, so that this corner stays in place when the size changes.
-local function holdCorner()
-  local left, top = tracker:GetLeft(), tracker:GetTop()
-  tracker:ClearAllPoints()
-  tracker:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-end
 
 -- Measures every text the window can show, whether shown or not, so that no state and no amount changes its size.
 local function layOut()
@@ -109,46 +75,21 @@ local function layOut()
   widths.content = math.max(
     widths.content,
     ns.getRowWidth(widths),
-    mainButton:GetWidth() + GAP_BETWEEN_BUTTONS + resetButton:GetWidth()
+    mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + resetButton:GetWidth()
       + GAP_BEFORE_HISTORY + historyButton:GetWidth(),
     ns.measureWidest(note, { FIRST_MINUTE, INCOMPLETE }),
     sizes.ICON_SIZE + sizes.GAP_BEFORE_NAME
       + ns.measureWidest(itemsNote, { SELL_PRICE, RETRIEVING_ITEM_INFO, ONLY_COINS })
   )
 
-  local numberHeight = ns.getNumberHeight()
-  local clockHeight = TextSizeManager:GetScaledValue(sizes.ROW_TEXT) + sizes.NUMBER_PADDING
-  local noteHeight = ns.getNoteHeight()
-  local rowHeight, totalHeight = ns.getRowHeight(sizes.MIN_ROW_HEIGHT), ns.getRowHeight(MIN_TOTAL_HEIGHT)
-
-  local top = GAP_ABOVE_NUMBER
-  light:SetSize(widths.content, numberHeight + clockHeight + 2 * sizes.LIGHT_OVERHANG)
-  light:SetPoint("TOP", content, "TOP", 0, sizes.LIGHT_OVERHANG - top)
-  number:SetPoint("CENTER", content, "TOP", 0, -top - numberHeight / 2)
-  top = top + numberHeight
-  clockBox:SetSize(ns.measureWidest(clock, { WIDEST_CLOCK }), clockHeight)
-  clockBox:SetPoint("TOP", content, "TOP", 0, -top)
-  top = top + clockHeight
-
-  barBox:SetSize(widths.content + 2 * sizes.BAR_BOX_OVERHANG, sizes.BAR_BOX_HEIGHT)
-  barBox:SetPoint("TOP", content, "TOP", 0, -top)
-  top = top + sizes.BAR_BOX_HEIGHT + noteHeight + GAP_ABOVE_ROWS
-
+  local top = ns.layOutTop(tracker, widths)
+  local rowHeight = ns.getRowHeight(sizes.MIN_ROW_HEIGHT)
   ns.placeRow(coins.row, widths, top, rowHeight)
   top = top + rowHeight
   ns.placeRow(items.row, widths, top, rowHeight)
   -- The line under Items begins within the row, because it hangs from the name in the middle of it.
-  top = top + (rowHeight + items.row.name:GetStringHeight()) / 2 + GAP_ABOVE_ITEMS_NOTE + noteHeight
-
-  top = top + GAP_ABOVE_DIVIDER
-  divider:SetSize(widths.content, DIVIDER_HEIGHT)
-  divider:SetPoint("TOP", content, "TOP", 0, -top)
-  top = top + DIVIDER_HEIGHT + GAP_ABOVE_TOTAL
-  ns.placeRow(totalRow, widths, top, totalHeight)
-  top = top + totalHeight + GAP_ABOVE_BUTTONS + ns.getButtonHeight()
-
-  ns.fitWindow(tracker, widths, top)
-  holdCorner()
+  top = top + (rowHeight + items.row.name:GetStringHeight()) / 2 + GAP_ABOVE_ITEMS_NOTE + ns.getNoteHeight()
+  ns.layOutBottom(tracker, totalRow, widths, top)
 end
 
 -- Drawing
@@ -174,7 +115,7 @@ local function setAmount(row, copper)
   else
     row.gold:SetText("")
     row.silver:SetText("")
-    row.copper:SetText(NO_VALUE)
+    row.copper:SetText(ns.NO_VALUE)
   end
 end
 
@@ -182,7 +123,7 @@ end
 -- The bars glide to a new value. Whoever wants them to stand still ends that afterwards.
 local function drawAmounts(now)
   local perHour = session and ns.getPerHour(session, now)
-  number:SetText(perHour and GetMoneyString(perHour, true) or NO_VALUE)
+  number:SetText(perHour and GetMoneyString(perHour, true) or ns.NO_VALUE)
   local coinsAmount = session and session.coins
   local itemsAmount = session and not reader.onlyCoins and session.items or nil
   setAmount(coins.row, coinsAmount)
@@ -225,24 +166,14 @@ end
 -- Sets everything, so that nothing is left over from the state before, no motion either. Only while the window is
 -- visible.
 local function draw()
-  local isRunning = session ~= nil and session.runningSince ~= nil
-  local isPaused = session ~= nil and not isRunning
-
-  light:SetShown(isRunning)
+  local isRunning, isPaused = ns.drawSession(tracker, session)
   pausedText:SetShown(isPaused)
-  mainButton:SetText(isRunning and PAUSE or isPaused and RESUME or START)
-  resetButton:SetEnabled(session ~= nil)
-
-  -- The time starts at the left end of its box, so that only the digits that change move.
-  local point = session and "LEFT" or "CENTER"
-  clock:ClearAllPoints()
-  clock:SetPoint(point, clockBox, point, 0, 0)
 
   shownTens, showsLoading = nil, false
   if session then
     drawTime()
   else
-    clock:SetText(NO_VALUE)
+    clock:SetText(ns.NO_VALUE)
     drawAmounts()
   end
 
@@ -404,7 +335,7 @@ function ns.toggleTracker()
 end
 
 -- Instead of the template's own handler, which calls HideUIPanel. An addon may not do that in combat.
-closeButton:SetScript("OnClick", ns.toggleTracker)
+tracker.closeButton:SetScript("OnClick", ns.toggleTracker)
 
 local function measureAndDraw()
   if tracker:IsVisible() then
@@ -421,7 +352,7 @@ tracker:SetScript("OnHide", function()
   ns.setTrackerButton(tracker:IsShown()) -- still true if only the whole interface was hidden
   stopTicker()
 end)
-ns.makeMovable(tracker, holdCorner)
+ns.makeMovable(tracker, ns.holdCorner)
 
 -- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
 EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", measureAndDraw, tracker)
@@ -443,9 +374,6 @@ local function openSaved(isLogin, isReload)
   -- Any other loading screen: the session just goes on.
   if not isLogin and not isReload then return end
 
-  if type(BaggregateCharacterDB) ~= "table" then
-    BaggregateCharacterDB = {}
-  end
   local saved = BaggregateCharacterDB.session
   if isUsable(saved) then
     ns.reopenSession(saved, GetTime(), isReload)
@@ -455,7 +383,7 @@ local function openSaved(isLogin, isReload)
   end
 end
 
--- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so the saved table is there by then.
+-- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so UI.lua has seen to the saved table by then.
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("PLAYER_LOGOUT") -- also before a reload
 eventFrame:SetScript("OnEvent", function(_, event, ...)

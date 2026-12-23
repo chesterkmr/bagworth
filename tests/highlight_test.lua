@@ -271,7 +271,7 @@ local function newGame(bags)
   local color = { r = 1, g = 1, b = 1 }
   local slashCommands = {}
   local globals = {
-    ipairs = ipairs, pairs = pairs, next = next, table = table, math = math,
+    ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
     CreateFrame = createFrame,
     UIParent = uiParent,
     UISpecialFrames = {},
@@ -309,7 +309,8 @@ local function newGame(bags)
   }
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   for index = 1, KEYRING_WINDOW do globals["ContainerFrame" .. index] = windows[index].window end
-  local environment = strict("_G", globals, { BaggregateDB = true, SLASH_BAGGREGATE1 = true })
+  local environment = strict("_G", globals,
+    { BaggregateDB = true, BaggregateCharacterDB = true, SLASH_BAGGREGATE1 = true })
   globals._G = environment
 
   local ns = {

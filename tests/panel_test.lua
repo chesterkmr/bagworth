@@ -78,7 +78,7 @@ local function newGame(stacks, saved)
   local function doNothing() end
   local function sameValue(_, value) return value end
   local globals = {
-    ipairs = ipairs, pairs = pairs, next = next, table = table, math = math,
+    ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
     CreateFrame = createFrame, UIParent = createFrame(), UISpecialFrames = {}, SlashCmdList = {},
     ContainerFrameCombinedBags = newWindow("combined bags"), BankFrame = newWindow("bank"),
     ContainerFrame1 = newWindow("bag 1"), ContainerFrame2 = newWindow("bag 2"), ContainerFrame3 = newWindow("bag 3"),
@@ -116,7 +116,8 @@ local function newGame(stacks, saved)
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end -- only for the tracker window
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
-  local environment = strict("_G", globals, { BaggregateDB = true, SLASH_BAGGREGATE1 = true })
+  local environment = strict("_G", globals,
+    { BaggregateDB = true, BaggregateCharacterDB = true, SLASH_BAGGREGATE1 = true })
   globals._G = environment
 
   local ns = {}

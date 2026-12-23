@@ -1,4 +1,4 @@
--- The bag panel, the parts that every window of the addon draws alike, and the /baggregate command.
+-- The bag panel, the parts that the windows of the addon draw alike, the saved tables, and the /baggregate command.
 -- Shows totals from Summary.lua. Does not read bags or decide prices, shares or qualities.
 
 local addonName, ns = ...
@@ -50,16 +50,25 @@ local GAP_BEFORE_TRACKER = 16 -- from the marks
 local MENU_ART_OVERHANG, MENU_RAISE = 10, 4
 local MIN_ENTRY_HEIGHT = 20
 
+-- Of the windows with a session. Those named SESSION differ from the bag panel.
+local FIRST_PLACE = 16 -- from the left edge of the screen
+local SESSION_GAP_ABOVE_NUMBER, SESSION_GAP_ABOVE_ROWS, SESSION_GAP_ABOVE_BUTTONS = 8, 4, 12
+local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
+local MIN_TOTAL_HEIGHT = 24
+local GAP_BETWEEN_BUTTONS = 8
+local WIDEST_CLOCK = "00:00:00" -- the widest time there is room for
+
 -- What the other windows of the addon need of these, so that no number is written in two files.
 ns.sizes = {
-  ROW_TEXT = ROW_TEXT, NUMBER_PADDING = NUMBER_PADDING, MIN_ROW_HEIGHT = MIN_ROW_HEIGHT,
+  ROW_TEXT = ROW_TEXT, MIN_ROW_HEIGHT = MIN_ROW_HEIGHT,
   LIGHT_OVERHANG = LIGHT_OVERHANG, LOADING_ALPHA = LOADING_ALPHA,
-  BAR_BOX_HEIGHT = BAR_BOX_HEIGHT, BAR_BOX_OVERHANG = BAR_BOX_OVERHANG,
   BAR_INSET = BAR_INSET, BAR_DARKENED = BAR_DARKENED,
   ROW_OVERHANG = ROW_OVERHANG, STRIP_ALPHA = STRIP_ALPHA,
   ICON_SIZE = ICON_SIZE, GAP_BEFORE_NAME = GAP_BEFORE_NAME,
   GAP_BEFORE_GOLD = GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = GAP_BETWEEN_COINS, WIDEST_TWO_DIGITS = WIDEST_TWO_DIGITS,
+  GAP_BETWEEN_BUTTONS = GAP_BETWEEN_BUTTONS,
 }
+ns.NO_VALUE = "--" -- what the other windows show for an amount they do not have
 
 local BLACK = { r = 0, g = 0, b = 0 }
 local WHITE = { r = 1, g = 1, b = 1 }
@@ -70,6 +79,7 @@ local QUALITIES = {
   Enum.ItemQuality.Rare, Enum.ItemQuality.Epic, Enum.ItemQuality.Legendary,
 }
 local COINS = { "gold", "silver", "copper" }
+local PAUSE, RESUME = "Pause", "Resume"
 local SENTENCES = {
   empty = "Your bags are empty.",
   noPrice = "Nothing in your bags has a vendor price.",
@@ -113,8 +123,8 @@ function ns.createWindow(name, title)
   return window
 end
 
--- Lets the player drag the window with the left button. onMoved runs when the drag has ended, also when the window was
--- hidden in the middle of it.
+-- Lets the player drag the window with the left button. onMoved(window) runs when the drag has ended, also when the
+-- window was hidden in the middle of it.
 -- Call this after the window has set its own OnHide, which would otherwise replace the one here.
 function ns.makeMovable(window, onMoved)
   local isMoving = false
@@ -123,7 +133,7 @@ function ns.makeMovable(window, onMoved)
     if not isMoving then return end
     isMoving = false
     window:StopMovingOrSizing()
-    onMoved()
+    onMoved(window)
   end
 
   window:SetMovable(true)
@@ -134,6 +144,23 @@ function ns.makeMovable(window, onMoved)
   end)
   window:SetScript("OnDragStop", stop)
   window:HookScript("OnHide", stop)
+end
+
+-- Anchored to the screen, so that the window does not follow another one that is dragged.
+-- left, top: of its upper left corner, which moves as far as needed to keep the window on the screen.
+function ns.moveTo(window, left, top)
+  left = math.max(0, math.min(left, UIParent:GetWidth() - window:GetWidth()))
+  top = math.max(top, window:GetHeight())
+  window:ClearAllPoints()
+  window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
+-- Anchors the window at its top left corner, so that this corner stays in place when the size changes.
+-- Unlike ns.moveTo it does not push the window onto the screen.
+function ns.holdCorner(window)
+  local left, top = window:GetLeft(), window:GetTop()
+  window:ClearAllPoints()
+  window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
 end
 
 -- Returns the box of the bar with its background. The window gives it its size and place.
@@ -150,13 +177,14 @@ end
 
 -- Every bar starts at the left end, and the one with the higher level covers the others.
 -- The window sets the right end. The field edge is the dark line at the end of the filling.
-function ns.createBar(barBox, level)
+-- atlas: of the filling, the plain white one if left out.
+function ns.createBar(barBox, level, atlas)
   local bar = CreateFrame("StatusBar", nil, barBox)
   bar:SetFrameLevel(barBox:GetFrameLevel() + level)
   bar:SetHeight(BAR_HEIGHT)
   bar:SetPoint("LEFT", barBox, "LEFT", BAR_INSET, 0)
   bar:SetMinMaxValues(0, 1)
-  bar:SetStatusBarTexture("common-stat-bar-white")
+  bar:SetStatusBarTexture(atlas or "common-stat-bar-white")
   local filling = bar:GetStatusBarTexture()
   filling:AddMaskTexture(barBox.mask)
   bar.edge = bar:CreateTexture(nil, "OVERLAY")
@@ -187,6 +215,15 @@ function ns.createStrip(parent)
   return { left, middle, right }
 end
 
+-- A light strip behind the whole row, on an own frame, so that it shows and fades as one.
+function ns.createStripFrame(row)
+  local strip = CreateFrame("Frame", nil, row)
+  strip:SetAllPoints(row)
+  strip:SetFrameLevel(row:GetFrameLevel() - 1)
+  ns.createStrip(strip)
+  return strip
+end
+
 -- Keeps the region invisible and returns the motion that lets it light up with this alpha and fade away.
 function ns.createFade(region, alpha)
   region:SetAlpha(0)
@@ -199,10 +236,11 @@ function ns.createFade(region, alpha)
   return motion
 end
 
--- Returns the row with its parts in the fields icon, border, name, gold, silver and copper.
-function ns.createRow(window, name)
+-- columns: the names of its columns from the left, the three coins if left out.
+-- Returns the row with its parts in the fields icon, border, name and one for each column.
+function ns.createRow(window, name, columns)
   local row = CreateFrame("Frame", nil, window.content)
-  row.content = window.content -- for placeRow
+  row.content, row.columns = window.content, columns or COINS -- for placeRow
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(ICON_SIZE, ICON_SIZE)
   row.icon:SetPoint("LEFT", row, "LEFT", ROW_OVERHANG, 0)
@@ -212,9 +250,9 @@ function ns.createRow(window, name)
   row.name = row:CreateFontString(nil, "ARTWORK", "UserScaledFontGameNormal")
   row.name:SetPoint("LEFT", row.icon, "RIGHT", GAP_BEFORE_NAME, 0)
   row.name:SetText(name)
-  for _, coin in ipairs(COINS) do
-    row[coin] = row:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
-    row[coin]:SetPoint("RIGHT", row, "RIGHT", -ROW_OVERHANG, 0)
+  for _, column in ipairs(row.columns) do
+    row[column] = row:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
+    row[column]:SetPoint("RIGHT", row, "RIGHT", -ROW_OVERHANG, 0)
   end
   return row
 end
@@ -251,14 +289,15 @@ function ns.getRowWidth(widths)
     + GAP_BETWEEN_COINS + widths.silver + GAP_BETWEEN_COINS + widths.copper
 end
 
--- top: from the upper edge of the content down to the row.
+-- top: from the upper edge of the content down to the row. The last column stays at the right end.
 function ns.placeRow(row, widths, top, height)
   row:SetSize(widths.content + 2 * ROW_OVERHANG, height)
   row:SetPoint("TOP", row.content, "TOP", 0, -top)
-  local right = ROW_OVERHANG + widths.copper + GAP_BETWEEN_COINS
-  row.silver:SetPoint("RIGHT", row, "RIGHT", -right, 0)
-  right = right + widths.silver + GAP_BETWEEN_COINS
-  row.gold:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+  local right = ROW_OVERHANG
+  for index = #row.columns - 1, 1, -1 do
+    right = right + widths[row.columns[index + 1]] + GAP_BETWEEN_COINS
+    row[row.columns[index]]:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+  end
 end
 
 -- height: of the content.
@@ -344,6 +383,87 @@ end
 function ns.setSwitch(button, isOpen)
   button.isOpen = isOpen
   drawSwitch(button)
+end
+
+-- The parts that every window with a session has as well
+
+-- Returns a window from ns.createWindow with more parts, in the fields closeButton, clockBox, clock, barBox, note,
+-- divider, mainButton and resetButton. The window sets what the three buttons do.
+function ns.createSessionWindow(name, title)
+  local window = ns.createWindow(name, title)
+  local content = window.content
+  window:SetPoint("LEFT", UIParent, "LEFT", FIRST_PLACE, 0)
+  window.closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButtonDefaultAnchors")
+
+  window.clockBox = CreateFrame("Frame", nil, content)
+  window.clock = window.clockBox:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
+
+  window.barBox = ns.createBarBox(window)
+  window.note = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
+  window.note:SetPoint("TOP", window.barBox, "BOTTOM", 0, 0)
+
+  window.divider = content:CreateTexture(nil, "ARTWORK")
+  window.divider:SetAtlas("Options_HorizontalDivider")
+
+  window.mainButton = ns.createButton(window, { START, PAUSE, RESUME })
+  window.mainButton:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 0, 0)
+  window.resetButton = ns.createButton(window, { RESET })
+  window.resetButton:SetPoint("LEFT", window.mainButton, "RIGHT", GAP_BETWEEN_BUTTONS, 0)
+  return window
+end
+
+-- Places everything from the title bar down to the note line. Returns where the rows begin, from the upper edge of the
+-- content.
+function ns.layOutTop(window, widths)
+  local content = window.content
+  local numberHeight = ns.getNumberHeight()
+  local clockHeight = TextSizeManager:GetScaledValue(ROW_TEXT) + NUMBER_PADDING
+
+  local top = SESSION_GAP_ABOVE_NUMBER
+  window.light:SetSize(widths.content, numberHeight + clockHeight + 2 * LIGHT_OVERHANG)
+  window.light:SetPoint("TOP", content, "TOP", 0, LIGHT_OVERHANG - top)
+  window.number:SetPoint("CENTER", content, "TOP", 0, -top - numberHeight / 2)
+  top = top + numberHeight
+  window.clockBox:SetSize(ns.measureWidest(window.clock, { WIDEST_CLOCK }), clockHeight)
+  window.clockBox:SetPoint("TOP", content, "TOP", 0, -top)
+  top = top + clockHeight
+
+  window.barBox:SetSize(widths.content + 2 * BAR_BOX_OVERHANG, BAR_BOX_HEIGHT)
+  window.barBox:SetPoint("TOP", content, "TOP", 0, -top)
+  return top + BAR_BOX_HEIGHT + ns.getNoteHeight() + SESSION_GAP_ABOVE_ROWS
+end
+
+-- Places everything from the divider down to the buttons and gives the window its size. Its top left corner stays.
+-- top: where the rows above end, from the upper edge of the content.
+function ns.layOutBottom(window, totalRow, widths, top)
+  local content = window.content
+  top = top + GAP_ABOVE_DIVIDER
+  window.divider:SetSize(widths.content, DIVIDER_HEIGHT)
+  window.divider:SetPoint("TOP", content, "TOP", 0, -top)
+  top = top + DIVIDER_HEIGHT + GAP_ABOVE_TOTAL
+  local totalHeight = ns.getRowHeight(MIN_TOTAL_HEIGHT)
+  ns.placeRow(totalRow, widths, top, totalHeight)
+  top = top + totalHeight + SESSION_GAP_ABOVE_BUTTONS + ns.getButtonHeight()
+
+  ns.fitWindow(window, widths, top)
+  ns.holdCorner(window)
+end
+
+-- Sets light, both buttons and the side on which the clock is held. session: nil without one.
+-- Returns whether the session runs and whether it is paused.
+function ns.drawSession(window, session)
+  local isRunning = session ~= nil and session.runningSince ~= nil
+  local isPaused = session ~= nil and not isRunning
+
+  window.light:SetShown(isRunning)
+  window.mainButton:SetText(isRunning and PAUSE or isPaused and RESUME or START)
+  window.resetButton:SetEnabled(session ~= nil)
+
+  -- The time starts at the left end of its box, so that only the digits that change move.
+  local point = session and "LEFT" or "CENTER"
+  window.clock:ClearAllPoints()
+  window.clock:SetPoint(point, window.clockBox, point, 0, 0)
+  return isRunning, isPaused
 end
 
 -- The bag panel
@@ -836,6 +956,10 @@ local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("ADDON_LOADED")
 eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
   if loadedAddonName ~= addonName then return end
+  -- The session of this character. First, so that a damaged BaggregateDB cannot keep it from being there.
+  if type(BaggregateCharacterDB) ~= "table" then
+    BaggregateCharacterDB = {}
+  end
   if BaggregateDB == nil then
     BaggregateDB = {}
   end

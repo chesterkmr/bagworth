@@ -26,7 +26,6 @@ local INTO_MARGIN = 2 -- how far scroll bar and lines reach beyond the content t
 
 local OTHER_COLOR = { r = 0.7, g = 0.7, b = 0.7 } -- of the bars that are not the best
 
-local NO_VALUE = "--"
 local NOTHING_SAVED = "No sessions yet. Reset in the tracker saves one."
 local WHY_INCOMPLETE = "Incomplete: some loot was not counted."
 local DELETE_ART = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
@@ -231,15 +230,6 @@ local function setFacts(facts, entry)
   facts:SetSize(getFactsWidth(entry), heights.facts)
 end
 
--- A light strip behind the whole row, on an own frame, so that it shows and fades as one.
-local function createStripFrame(row)
-  local strip = CreateFrame("Frame", nil, row)
-  strip:SetAllPoints(row)
-  strip:SetFrameLevel(row:GetFrameLevel() - 1)
-  ns.createStrip(strip)
-  return strip
-end
-
 local function createRowParts(row)
   row.zone = row:CreateFontString(nil, "ARTWORK", "UserScaledFontGameNormal")
   row.largerCoin = row:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
@@ -261,8 +251,8 @@ local function createRowParts(row)
     art:SetPoint("BOTTOMRIGHT", row.bar, "BOTTOMRIGHT", BAR_ART_OVERHANG, -BAR_ART_OVERHANG)
   end
 
-  row.flash = ns.createFade(createStripFrame(row), sizes.STRIP_ALPHA) -- for a new entry
-  row.strip = createStripFrame(row)
+  row.flash = ns.createFade(ns.createStripFrame(row), sizes.STRIP_ALPHA) -- for a new entry
+  row.strip = ns.createStripFrame(row)
   row.strip:SetAlpha(sizes.STRIP_ALPHA)
   row.strip:Hide()
   row.delete = createDeleteButton(row)
@@ -351,20 +341,11 @@ end
 
 -- The place on the screen
 
--- Anchored to the screen, so that the window does not follow a tracker that is dragged.
--- left, top: of its upper left corner, which moves as far as needed to keep the window on the screen.
-local function moveTo(left, top)
-  left = math.max(0, math.min(left, UIParent:GetWidth() - window:GetWidth()))
-  top = math.max(top, window:GetHeight())
-  window:ClearAllPoints()
-  window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-end
-
 local function holdCorner()
-  moveTo(window:GetLeft(), window:GetTop())
+  ns.moveTo(window, window:GetLeft(), window:GetTop())
 end
 
--- On the side with more room. Without enough of it, moveTo pushes the window over a part of the tracker.
+-- On the side with more room. Without enough of it, ns.moveTo pushes the window over a part of the tracker.
 local function placeBeside(tracker)
   local left, right = tracker:GetLeft(), tracker:GetRight()
   if left + right <= UIParent:GetWidth() then -- its middle is in the left half of the screen
@@ -372,7 +353,7 @@ local function placeBeside(tracker)
   else
     left = left - GAP_BESIDE_TRACKER - window:GetWidth()
   end
-  moveTo(left, tracker:GetTop())
+  ns.moveTo(window, left, tracker:GetTop())
 end
 
 -- Opening, closing, new and deleted entries, and changed settings
@@ -395,7 +376,7 @@ local function update(keepsPlace)
   holdCorner()
 
   light:SetShown(best ~= nil)
-  number:SetText(best and GetMoneyString(bestRate, true) or NO_VALUE)
+  number:SetText(best and GetMoneyString(bestRate, true) or ns.NO_VALUE)
   bestZone:SetText(best and zoneOf(best) or "")
   bestFacts:SetShown(best ~= nil)
   if best then

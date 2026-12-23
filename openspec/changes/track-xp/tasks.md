@@ -34,7 +34,7 @@ Nothing the player sees changes.
 
 Nothing the player sees changes.
 
-- [ ] 2.1 Move the parts of the last table in decision 7 to `UI.lua` and use them in `Tracker.lua` and `History.lua`. Create `BaggregateCharacterDB` in `UI.lua` (decision 9). Verify all checks pass, no constant stands in two files, and the tests are unchanged but for one thing: `tests/highlight_test.lua:312` and `tests/panel_test.lua:119` know neither `type` nor `BaggregateCharacterDB`, which `UI.lua` now uses, so both names are allowed there. Then compare before and after with a throwaway script outside the repo, as for 2.1 of `track-earnings`: the gold tracker without a session, in the first minute, running and paused, and the history with three entries, end up with the same sizes, anchors, textures, fonts, colors and texts, at 100% and at 200%
+- [x] 2.1 Move the parts of the last table in decision 7 to `UI.lua` and use them in `Tracker.lua` and `History.lua`. Create `BaggregateCharacterDB` in `UI.lua` (decision 9). Verify all checks pass, no constant stands in two files, and the tests are unchanged but for one thing: `tests/highlight_test.lua:312` and `tests/panel_test.lua:119` know neither `type` nor `BaggregateCharacterDB`, which `UI.lua` now uses, so both names are allowed there. Then compare before and after with a throwaway script outside the repo, as for 2.1 of `track-earnings`: the gold tracker without a session, in the first minute, running and paused, and the history with three entries, end up with the same sizes, anchors, textures, fonts, colors and texts, at 100% and at 200%
 
 ## 3. Places of the windows
 
