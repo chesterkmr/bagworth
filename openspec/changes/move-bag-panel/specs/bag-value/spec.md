@@ -145,6 +145,10 @@ While the player carries the panel, nothing else SHALL move it. Its numbers SHAL
 - **WHEN** the player gets an item while carrying the panel
 - **THEN** the rows and the total change at once, and the panel stays under the mouse
 
+#### Scenario: Picked up below the bags
+- **WHEN** the panel stands below the bags, the player carries it to the left of them, and a row disappears on the way
+- **THEN** the panel keeps the height of six rows while it is carried and still has room below, and gets the height of its rows when it lands on the left
+
 #### Scenario: The bank opens during a drag
 - **WHEN** the bank opens during a drag and takes the room of the side with the blue place
 - **THEN** the blue place moves to a side with room, or above the bags if there is none
@@ -224,11 +228,11 @@ While no game bag window is open, the player SHALL be able to drag the panel any
 - **THEN** the panel stands at the chosen side of the bags, and the saved place is used only when the panel is opened with closed bags
 
 ### Requirement: The panel and our other windows
-Wherever the panel stands, a window of ours that was never dragged SHALL open beside it and not over it, as long as the screen has room. Moving the panel MUST NOT move another window.
+Wherever the panel stands, a window of ours that was never dragged SHALL open beside it and not over it, as long as there is a free place on its way: for the trackers from the left edge of the screen to the right, for the history on both sides of the gold tracker. Moving the panel MUST NOT move another window.
 
 #### Scenario: A tracker opens
 - **WHEN** the panel stands above, right of or below the bags, or at a free place, and the player opens the gold tracker, the XP tracker or the history for the first time
-- **THEN** that window covers neither the panel nor the bags, as long as there is a free place
+- **THEN** that window covers neither the panel nor the bags, as long as there is a free place on its way
 
 #### Scenario: Landing on a tracker
 - **WHEN** the gold tracker is open and the panel lands where it stands

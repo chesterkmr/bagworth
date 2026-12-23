@@ -50,12 +50,12 @@ With bags moved by another addon the result can differ from today's. The owner a
 **3. When the panel looks for a side.**
 At a look, `place()` measures the bags, the bank, and the height the panel has now. Looks happen on opening, in `followBags`, in `measureAndRedraw` (Text Size, colorblind mode), during and at the end of a drag, and on reset.
 **A redraw that is no look measures the bags, the bank and the width anew as well. Only the height is that of the last look.** So a row never changes the side, and an amount that makes the panel too wide still makes it step aside, as today. Widths only grow while the panel is open, so an amount cannot make it jump back and forth. And the panel leaves the bank, as today, when the game has moved that window without laying out the bags, for example because the character window opened (UI `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:300-426`).
-Another addon may move the bags after our hook on `UpdateContainerFrameAnchors`. So each layout is followed by a second look one frame later. The second look runs `followBags` again. That is harmless: it only shows or hides the panel when the bags have opened or closed since.
+Another addon may move the bags after our hook on `UpdateContainerFrameAnchors`. So each layout is followed by a second look one frame later. The second look runs `followBags` again. That is harmless: it only shows or hides the panel when the bags have opened or closed since. `followBags` places nothing until the panel has been drawn once (`contentHeight`), because the game can lay out its windows, the keyring among them, before that. The first drawing is a look anyway.
 `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` waits a frame already. It also comes at a vendor or a mailbox, where open bags are not laid out again (CF:2153-2164). There it must not be a look: with above chosen and a fifth row, the panel would jump to the left. So that frame later it counts only while `BankFrame` is visible. One queue serves both: the look happens if the bags were laid out or the bank is visible by then.
 A new UI scale or resolution lays out the bags again (CF:620-621), which is a look.
 
 **4. Below, the height is the larger one of the content and six rows with the loading note.**
-`layOut` keeps the natural height for the other sides. The fixed one is built from the same functions (`ns.getNumberHeight`, `ns.getNoteHeight`, `ns.getRowHeight`, `ns.getButtonHeight`), so it follows Text Size: 333, at 200% 425. Content hangs from the top and the buttons from the bottom already, so only the frame gets taller. A seventh quality makes it taller than that, as an exception.
+`layOut` keeps the natural height for the other sides. The fixed one is built from the same functions (`ns.getNumberHeight`, `ns.getNoteHeight`, `ns.getRowHeight`, `ns.getButtonHeight`), so it follows Text Size: 333, at 200% 425. Content hangs from the top and the buttons from the bottom already, so only the frame gets taller. A seventh quality makes it taller than that, as an exception. If it arrives while the panel is below, the panel grows over the lower edge of the bags until their next layout, by 10 units and by more with more rows. Accepted, because it is very rare.
 The side is known before the size: the test for below uses the fixed height, the tests for the other sides the natural one.
 
 **5. Filter's menu.**
@@ -70,12 +70,15 @@ The title bar is a `PanelDragBarTemplate` (SUP`.xml:1628`). Its callbacks (SUP`.
 `SetDontSavePosition(true)` keeps the client from storing the place too. Blizzard does the same for frames whose place it keeps itself (UI `Blizzard_EditMode/Shared/EditModeManager.xml:4`).
 
 **7. While the panel is carried,** a ticker of `C_Timer.NewTicker(0.05, ...)` looks at the bags and moves the blue place. It also sets the cursor each time, because the template resets it when the mouse slips off the title (SUP`.lua:1621-1634`). No `OnUpdate`.
-- `place()` returns at once. `draw()` still updates rows and numbers, and the size may grow.
+- `place()` still sets the height of the panel and the anchor of the menu, but gives it no new place. `draw()` still updates rows and numbers.
+- **The height is that of the side where the panel would stand now** (decision 2), as in the mockup (`scene`, `home.tall`). So a panel picked up from below keeps its six rows in the hand, wherever the blue place is, and gets its natural height when it lands elsewhere. Only if below loses its room during the drag does it get it earlier. *Rejected:* the natural height for every carried panel. It would shrink in the hand at the next redraw and grow again when it lands below.
+- Each tick calls `place(true)`. That makes it a look and sets `heightAtLook`, which the four places are measured with.
 - `pointAt` treats every row as not pointed at. `putDown()` ends with `pointAt(partUnderMouse())`.
 - Tooltip of the title: hidden, and not shown again until the panel is put down.
 - Strata `HIGH`, then `MEDIUM` again.
 
 **8. The nearest side** is the one with room whose middle is nearest to the middle of the carried panel. On a tie the first in the order of decision 2 wins. When no side has room it is above. The first look happens in `pickUp()`, so the blue place is there at once.
+Both this and the blue place need the edges of a spot. `spotAt` works them out already and returns them from now on: `left`, `bottom`, `width` and `height`, **held on the screen in both directions**. For a spot on the left, and for above without room, only the client holds the panel today, and the blue place would hang over the edge of the screen. They are held after the test for room, which for above needs the height that sticks out.
 
 **9. Landing compares with the side of now, not with the side at the start of the drag.**
 `putDown()` takes the side of a last look. If it differs from the side that decision 2 gives at that moment with the present choice, it becomes the choice; left is saved as nothing. If it is the same, the choice stays. This one comparison covers the bank opening or closing during the drag, "no side has room", and dropping the panel where it was.
@@ -100,7 +103,7 @@ Whether a drag is "without bags" is what its **last look** saw, not what is visi
 | `panelSide` | `"above"`, `"right"` or `"below"`. Missing: left |
 | `panelPlace` | `{ left = number, bottom = number }` in units of `UIParent`. Missing: the middle |
 
-No default is written and no version field is added. A `panelSide` that is none of the three words counts as missing, also for the tooltip and the right click. A `panelPlace` counts only if it is a table with two numbers. Neither is deleted when it is not understood. The two never influence each other.
+No default is written and no version field is added. A `panelSide` that is none of the three words counts as missing, also for the tooltip and the right click. That check stands inside `spotNow` so far. It becomes a function of its own, which all three ask. A `panelPlace` counts only if it is a table with two numbers. Neither is deleted when it is not understood. The two never influence each other.
 
 ### What meets
 
@@ -118,7 +121,7 @@ No default is written and no version field is added. A `panelSide` that is none 
 | Combined and separate bags are switched | The game closes the bags and opens them again in one go (CF:2474-2499). The panel hides and shows again with the same choice. A drag ends |
 | Text Size changes | Measured anew, then a look. During a drag only the blue place moves |
 | UI scale or resolution changes | The game lays out open bags again, which is a look. A place without bags is held on the screen |
-| A row comes or goes | Same side (decision 3). During a drag the panel changes its height and the blue place follows |
+| A row comes or goes | Same side (decision 3). During a drag the panel changes its height and the blue place follows. Picked up from below it keeps its height (decision 7) |
 | The menu of Filter is open | Pressing the mouse outside it closes it (UI `Blizzard_Menu/Menu.lua:2007-2019`), so a drag never has it open. If the panel steps aside with an open menu, the menu goes along and opens in the new direction the next time |
 | A tooltip is open | That of the title and of a row are hidden on picking up. A tooltip of a bag item is not ours and stays |
 | A highlight is on | Off while carried. Afterwards on again only if the mouse is on a row |
@@ -127,7 +130,10 @@ No default is written and no version field is added. A `panelSide` that is none 
 | An unknown saved word | Left (decision 13) |
 | Right click during a drag | Nothing |
 
-**15. Our other windows need no change.** `findPlace` asks the visible panel for its real edges, wherever it stands. The panel stays out of the list of windows that line up (decision 6). An open window never moves because of another one, as `ns.placeWindow` says since `track-xp`, so the panel can land on one and lies over it.
+**15. Our other windows: one small fix in `findPlace`.** It asks the visible panel for its real edges, wherever it stands. The panel stays out of the list of windows that line up (decision 6). An open window never moves because of another one, as `ns.placeWindow` says since `track-xp`, so the panel can land on one and lies over it.
+**The fix:** the history opens on the side of the gold tracker with more room. When the walk to the left leads off the screen, it is held at the left edge, even if the panel or a bag is there and the right side is free. From now on it walks to the right in that case, with the rules `findPlace` has for that already. It is about five lines after the first walk: if `left` is below 0, take 0, and if the window touches the panel or a bag there, walk again to the right.
+Tried in a throwaway copy with the bug hunter's rig: in 3,000 random games with moved bags in two thirds of them, 48 histories lay over the panel or a bag beside a free place before, none afterwards. In 1,500 games with only the game's own bags the counts were the same before and after. All tests of today pass with unchanged values.
+*Rejected:* going to the other side also when the history would only lie over our other windows. `track-xp` decided that it does, and `tests/history_test.lua` has a case for it. *Rejected:* a narrower promise in the spec. The fix is shorter than the exception would be.
 
 **16. Combat.** `StartMoving`, `StopMovingOrSizing`, `SetFrameStrata`, `Raise`, `SetPoint` and `ClearAllPoints` are marked as protected functions (Docs `SimpleFrameAPIDocumentation.lua:1548, 1571, 1293, 1000`; `SimpleScriptRegionResizingAPIDocumentation.lua:135, 22`). They are blocked in combat only on a protected frame. A frame is protected when it was created so, or when a protected frame is its child or is anchored to it ([wiki](https://warcraft.wiki.gg/wiki/API_ScriptRegion_IsProtected)). None of this holds for the panel, its title bar, the blue place and the light: they are plain frames, and only our own frames hang on them. The panel is anchored to a bag window, never the other way round, and the bag windows and the bank are only read. **Never anchor anything of the game to the panel.** That nothing is blocked is our conclusion until 5.3.
 
@@ -151,12 +157,13 @@ The designer has accepted the last three. The one before them came from the revi
 Only as a sketch, names may change:
 
 ```
-measureBags()         -> the windows and edges that the four places need, or nil without a bag window
-spotAt(side, bags)    -> where the panel would stand at that side: anchor, edges, hasRoom
-sideNow(bags)         -> the side of decision 2
-nearestSide(bags)     -> the side of decision 8
-place(isLook)         -> puts the panel there, sets its height and the anchor of the menu
-pickUp(), putDown()
+measureBags()         -> built: the windows and edges that the four places need, or nil without a bag window
+spotAt(side, bags)    -> built: where the panel would stand at that side: anchor, hasRoom. New: its edges (decision 8)
+spotNow(bags)         -> built: the spot of decision 2
+place(isLook)         -> built: puts the panel there, sets its height and the anchor of the menu. New: no place while carried
+chosenSide()          -> new: the saved side, or nil for left (decision 13)
+nearestSpot(bags)     -> new: the spot of decision 8
+pickUp(), putDown()   -> new
 ```
 
 ## Other WoW functions used
@@ -182,5 +189,5 @@ The frames there accept every method they do not know and do nothing. A forgotte
 - [The panel jumps at the first moment of a drag, because it was anchored to a bag] → Task 5.1. If so, try the argument of `StartMoving` named in the sheet.
 - [Bags dragged by another addon while the panel is open take the panel along, even off its side] → Known limit from the sheet. The next opening or layout corrects it.
 - [Right and below can only be tried with an addon that moves the bags] → The tests cover the rule, task 5.6 the look.
-- [Right action bars that hide or show in combat, a setting of Edit Mode (`EditModeSettingDisplayInfo.lua:98-100`), move the right end while the bags stay where they are] → Only with bars wider than the panel, open bags and no room on the left can the panel then go right instead of above, at the next redraw. The next layout of the bags corrects it. Accepted: found by reading the source, not seen.
+- [Right action bars that hide or show in combat, a setting of Edit Mode (`EditModeSettingDisplayInfo.lua:98-100`), move the right end while the bags stay where they are] → Only with bars wider than the panel, open bags and no room on the left can the panel then go right instead of above, at the next redraw. And because the middle moves with the right end, a panel above can line up with the left edges of the bags instead of the right ones. The next layout of the bags corrects both. Accepted: found by reading the source, not seen.
 - [Going back to an older version] → It ignores the two fields. Nothing else changes.

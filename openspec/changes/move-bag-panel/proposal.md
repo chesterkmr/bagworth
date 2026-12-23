@@ -10,13 +10,14 @@ It replaces the owner's first decision that the panel cannot be dragged.
 - When the chosen side has no room, for example with the bank open, the panel steps aside and comes back later. The tooltip of its title says why.
 - Right-clicking the title puts it back on the left. All characters share the choice.
 - When no bag window of the game is open, because another addon replaces them or the bags are closed, the panel can be dragged anywhere and opens there next time. Right-clicking the title puts it back in the middle.
+- The history never opens over the bag panel or a bag any more while the other side of the gold tracker is free. That was an older bug, seen only with bags that another addon had moved.
 - **With the game's own bags, nothing changes for a player who never drags,** apart from the cursor and the tooltip at the title. If another addon has moved the bags, point 9 and assumption 1 below say what can change.
 
 Not part of this change:
 - An option, a lock, or a command for the side.
 - A distance from the bags that the player can set, or a place that depends on the character, on the bank, or on combined and separate bags.
 - Moving the panel while another addon drags the open bags. It stands right again at the next opening or change of the bags.
-- Making room for our other windows. They already go past the panel when they open.
+- Moving our other windows out of the way while they are open. They go past the panel when they open.
 
 **Builds on `show-bag-value` and on group 8 of `keep-session-history`,** which brings a helper for tooltips and changes the same file. That group is committed and v0.0.4-alpha is tagged, so this change can be built now.
 
@@ -28,14 +29,17 @@ None.
 
 ### Modified Capabilities
 - `bag-value`: the panel can be dragged, stands at one of four sides, and keeps its place without bag windows
+- `session-history`: the history goes to the other side of the gold tracker before it lies over the bag panel or a bag
 
 ## Order of archiving
 
 `bag-value` does not exist in `openspec/specs/` yet. It comes from `show-bag-value`, so that change is archived first. It stays as it was approved, with "SHALL NOT be draggable" in it, and the newer rule replaces that one.
 
+`session-history` comes from `keep-session-history` and is changed by `track-xp`. This change takes over the wording of `track-xp`, so it is archived **after all five other changes,** as the last one.
+
 ## Impact
 
-- `UI.lua` and its tests. No new file, and no change to the counting, the trackers or the history.
+- `UI.lua` and its tests. No new file, and no change to the counting or to what the trackers and the history show. Only the place where the history opens changes in one case.
 - `BaggregateDB` gets two more fields. Everything saved so far stays as it is.
 - README.md, CHANGELOG.md and three skills say today that the panel cannot be dragged, or only name two sides.
 - CLAUDE.md needs no change: its lines about `UI.lua` and `tests/panel_test.lua` still hold.
