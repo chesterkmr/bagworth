@@ -23,6 +23,22 @@ function standIns.strict(label, members, writable)
   })
 end
 
+-- What Baggregate.toc tells the game. Returns { files, account, character }: the files in their order, and
+-- [name] = true for each table saved for the whole account and for each character.
+function standIns.readToc()
+  local toc = { files = {}, account = {}, character = {} }
+  local saved = { SavedVariables = toc.account, SavedVariablesPerCharacter = toc.character }
+  for line in io.lines("Baggregate.toc") do
+    local field, names = line:match("^## (%a+): (.*)")
+    if saved[field] then
+      for name in names:gmatch("[%w_]+") do saved[field][name] = true end
+    end
+    local file = line:match("^%s*([^#%s].-)%s*$")
+    if file then table.insert(toc.files, file) end
+  end
+  return toc
+end
+
 -- named: gets every frame that has a name, under that name.
 -- Returns a list of everything created, the methods, to which a test can add its own, and CreateFrame.
 function standIns.newFrames(named)

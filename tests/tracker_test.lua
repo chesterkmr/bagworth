@@ -1,10 +1,11 @@
 -- Run from the repo root: luajit tests/tracker_test.lua
--- Loads Summary.lua, Earnings.lua, UI.lua and Tracker.lua with stand-ins for the game's functions, plays logging in
--- and out, the clock, the mouse and the settings, and looks at what the tracker window shows. What the game saves
--- is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
+-- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, plays logging in
+-- and out, the clock, the mouse and the settings, and looks at what the tracker window shows. What the TOC lets the
+-- game save is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
+local toc = standIns.readToc()
 
 local SCREEN_WIDTH, SCREEN_HEIGHT = 1600, 900
 local SIZE = "252 254" -- of the window, from the build sheet
@@ -179,9 +180,8 @@ local function newGame(saved, now, arrival, texts)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local ns = { startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing }
-  for _, file in ipairs({ "Summary.lua", "Earnings.lua" }) do assert(loadfile(file))("Baggregate", ns) end
-  for _, file in ipairs({ "UI.lua", "Tracker.lua" }) do
-    setfenv(assert(loadfile(file)), environment)("Baggregate", ns)
+  for _, file in ipairs(toc.files) do
+    if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
   end
 
   function game.fire(event, ...)
@@ -192,8 +192,8 @@ local function newGame(saved, now, arrival, texts)
   end
 
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
-  globals.BaggregateDB = copy(saved and saved.account)
-  globals.BaggregateCharacterDB = copy(saved and saved.character)
+  if toc.account.BaggregateDB then globals.BaggregateDB = copy(saved and saved.account) end
+  if toc.character.BaggregateCharacterDB then globals.BaggregateCharacterDB = copy(saved and saved.character) end
   game.fire("ADDON_LOADED", "Baggregate")
 
   local window = game.BaggregateTracker
@@ -204,7 +204,10 @@ local function newGame(saved, now, arrival, texts)
   -- Logout or reload. Returns what the game has saved.
   function game.leave()
     game.fire("PLAYER_LOGOUT")
-    return { character = copy(globals.BaggregateCharacterDB), account = copy(globals.BaggregateDB) }
+    return {
+      account = toc.account.BaggregateDB and copy(globals.BaggregateDB),
+      character = toc.character.BaggregateCharacterDB and copy(globals.BaggregateCharacterDB),
+    }
   end
 
   -- The session itself, for what only loot can change.
@@ -658,7 +661,7 @@ do
   expectEqual("size and places after Reset", game.layout(), layout)
 end
 
--- Each text counts for the width, shown or not. 32: the edges of the window. A text has 100 letters.
+-- Each text of the client counts for the width, shown or not. 32: the edges of the window. A text has 100 letters.
 for name, expected in pairs({
   START = 32 + (600 + 28) + 8 + (30 + 28), RESET = 32 + (36 + 28) + 8 + (600 + 28),
   ITEMS = 32 + 24 + 8 + 600 + 16 + 49 + 8 + 21 + 8 + 21, TOTAL = 32 + 24 + 8 + 600 + 16 + 49 + 8 + 21 + 8 + 21,
