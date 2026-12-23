@@ -34,7 +34,4 @@ Not part of this change: highlighting inside the windows of replacement bag addo
 4. The tooltip appears only when there is something to say, meaning when not every counted item can glow.
 5. If none of the game's bag windows is open, or a replacement bag addon is used, nothing glows and the tooltip says that this works only in the game's own bag windows.
 6. Changed on 2026-12-23, because the light blue glow was barely visible in the game: the glow has the color of the item quality, like the game's own glow on new items. It stays at full strength while the row is pointed at and does not pulse.
-
-## Assumptions to confirm
-
-1. If a player has changed a quality's color in the game options, the row shows that color, but the glow keeps the game's standard one. The game's own glow on new items does the same.
+7. Confirmed on 2026-12-23: if a player has changed a quality's color in the game options, the row shows that color, but the glow keeps the game's standard one. The game's own glow on new items does the same.
