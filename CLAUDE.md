@@ -10,21 +10,23 @@ It supports the WoW Forever client only (1.60.1, Interface 16001). Do not add su
 
 The main session orchestrates. It talks to the user, settles decisions, writes briefs, hands work to agents, checks the results and makes the git commits. It does not research, plan, write or fix files itself, however small the change.
 
+- `researcher`: read-only; before a new feature, how do popular addons solve it, which bugs did they meet, and what does this client allow?
 - `designer`: makes the mockup and build sheet for anything the player sees; later compares screenshots with them
 - `planner`: writes, revises and archives OpenSpec changes
 - `coder`: builds one task group or works through one fix list; docs and skills count as well
 - `reviewer`: read-only; is it what the plan asked for, and does it follow the rules here?
 - `bughunter`: read-only; does it break?
-- Anything else, such as open research, goes to a built-in agent.
+- Anything else goes to a built-in agent.
 
 The loop:
 
-1. If the player will see it, `designer` goes first. Open its mockup for the user and let them pick or approve.
-2. `planner` writes the plan, on top of the approved mockup. Take its questions to the user. Build nothing before the user approves the plan.
-3. For each task group, `coder` builds it, then `reviewer` and `bughunter` check it in parallel. Without Lua or TOC changes, `reviewer` alone is enough.
-4. Findings go back to `coder`, and the same checks run again. If findings are still open after two such rounds, ask the user.
-5. Commit, then start the next group.
-6. After the user's in-game check, `designer` compares their screenshot with the mockup. What differs goes to `coder`.
+1. For a new feature, `researcher` goes first, before you interview the user. Pass its findings on to `designer` and `planner`, marked as findings, not decisions. Small fixes skip this.
+2. If the player will see it, `designer` goes next. Open its mockup for the user and let them pick or approve.
+3. `planner` writes the plan, on top of the approved mockup. Take its questions to the user. Build nothing before the user approves the plan.
+4. For each task group, `coder` builds it, then `reviewer` and `bughunter` check it in parallel. Without Lua or TOC changes, `reviewer` alone is enough.
+5. Findings go back to `coder`, and the same checks run again. If findings are still open after two such rounds, ask the user.
+6. Commit, then start the next group.
+7. After the user's in-game check, `designer` compares their screenshot with the mockup. What differs goes to `coder`.
 
 - Only one agent writes in the repo at a time. Readers can run in parallel, but not while another agent writes.
 - A brief names the change, the task numbers, the files, what done means, and the user's decisions. The agent sees nothing of this conversation.
