@@ -1,7 +1,7 @@
 -- Run from the repo root: luajit tests/panel_test.lua
 -- Loads every file of Baggregate.toc with stand-ins for the game's functions, opens bags with a few items in them,
--- and looks at what the bag panel shows and where it stands. The stand-ins stop the test at any global name they
--- do not have.
+-- drags the bag panel, and looks at what it shows and where it stands. The stand-ins stop the test at any global name
+-- they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -33,13 +33,14 @@ end
 -- Logs in and opens a bag. stacks: a list of { item, count }, all in the backpack.
 -- saved: what game.save returned at the last logout. staysClosed: true for a game without an open bag.
 local function newGame(stacks, saved, staysClosed)
-  local game = { color = { r = 1, g = 1, b = 1 }, textSize = 1 }
+  local game = { color = { r = 1, g = 1, b = 1 }, textSize = 1, sounds = {} }
   game.barWidth = 0 -- of the game's action bars at the right edge of the screen
-  local timers, callbacks, croppedHeights = {}, {}, {}
+  local timers, tickers, callbacks, croppedHeights = {}, {}, {}, {}
   local fillMenu -- what UI.lua fills the menu of Filter with
   local afterLayout -- what UI.lua runs after the game has laid out its bag windows
 
   local created, Own, createFrame = standIns.newFrames(game)
+  game.created = created
   function Own:UnregisterAllEvents() self.events = {} end
   function Own.GetUnboundedStringWidthForText(_, text) return #text * LETTER_WIDTH * game.textSize end
   function Own:GetUnboundedStringWidth() return self:GetUnboundedStringWidthForText(self.text) end
@@ -49,13 +50,17 @@ local function newGame(stacks, saved, staysClosed)
   Own.SetVertexColor = Own.SetStatusBarColor
   function Own.SetupMenu(_, fill) fillMenu = fill end
   function Own:SetMenuAnchor(anchor) self.menuAnchor = anchor end
+  function Own:GetFrameLevel() return self.level or 1 end
+  function Own:Restart() self.starts = (self.starts or 0) + 1 end
+  function Own:IsMouseMotionFocus() return self == game.focus and self:IsVisible() end
+  function Own:IsMouseOver() return self == game.focus end
   local uiParent = createFrame()
   uiParent:SetSize(1365, 768)
-  standIns.addPlaces(game, Own, uiParent)
+  game.edgesOf = standIns.addPlaces(game, Own, uiParent)
 
   -- The windows of the game: three bags, the keyring and the bank. edges: [name] = { left, top, right, bottom } since
   -- it was first opened, because a closed window keeps its place.
-  local edges, isOpen, names = {}, {}, {}
+  local edges, isOpen, names = {}, {}, { [uiParent] = "the screen" }
   local function newWindow(name)
     local function get(edge) return function() return edges[name] and edges[name][edge] end end
     local window = strict(name, {
@@ -80,6 +85,13 @@ local function newGame(stacks, saved, staysClosed)
   end
 
   local function doNothing() end
+  local function newTicker(seconds, callback)
+    local ticker = {}
+    tickers[ticker] = { seconds = seconds, callback = callback }
+    function ticker.Cancel() tickers[ticker] = nil end
+    return ticker
+  end
+  local tooltipGlobals, tooltip = standIns.newTooltip(game.color)
   local function createAnchor(point, relativeTo, relativePoint, x, y)
     return { point = point, relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
   end
@@ -94,14 +106,22 @@ local function newGame(stacks, saved, staysClosed)
       GetContainerItemInfo = getContainerItemInfo,
     },
     C_Item = { GetItemInfo = getItemInfo },
-    C_Timer = { After = function(_, callback) table.insert(timers, callback) end },
+    C_Timer = { After = function(_, callback) table.insert(timers, callback) end, NewTicker = newTicker },
+    SetCursor = function(name) game.cursor = name end,
+    PlaySound = function(sound) table.insert(game.sounds, sound) end,
+    SOUNDKIT = strict("SOUNDKIT", {
+      IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
+    }),
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
-    NineSliceUtil = { UpdateCornerCropping = function(window, height) croppedHeights[window] = height end },
+    NineSliceUtil = {
+      UpdateCornerCropping = function(window, height) croppedHeights[window] = height end,
+      ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
+    },
     ColorManager = { GetColorDataForItemQuality = function() return game.color end },
     TextSizeManager = {
       GetScaledValue = function(_, value) return value * game.textSize end,
@@ -114,7 +134,6 @@ local function newGame(stacks, saved, staysClosed)
     end },
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return game.barWidth end }),
     CVarCallbackRegistry = { RegisterCallback = doNothing },
-    GameTooltip = { IsOwned = function() return false end },
     AnchorUtil = { CreateAnchor = createAnchor }, DropdownButtonMixin = { Event = {} },
     NORMAL_FONT_COLOR = game.color, DISABLED_FONT_COLOR = game.color,
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
@@ -123,18 +142,21 @@ local function newGame(stacks, saved, staysClosed)
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
     hooksecurefunc = function(_, func) afterLayout = func end,
 
-    -- Only for the tracker window
+    -- Only for our other windows
+    GetTime = function() return 1000 end,
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
   }
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end -- only for the tracker window
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
+  for name, value in pairs(tooltipGlobals) do globals[name] = value end
   local environment = strict("_G", globals,
     { BaggregateDB = true, BaggregateCharacterDB = true, SLASH_BAGGREGATE1 = true })
   globals._G = environment
 
   local ns = {}
+  game.ns = ns
   for _, file in ipairs(toc.files) do setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
 
   local function nextFrame()
@@ -240,7 +262,11 @@ local function newGame(stacks, saved, staysClosed)
 
   local panel = game.BaggregatePanel
   local rows, bars = {}, {} -- both from Poor upward
+  -- The bar for dragging, and the outlines of the blue place and of the light on the panel
+  local title, blue, light
   for _, object in ipairs(created) do
+    if object.template == "PanelDragBarTemplate" then title = object end
+    if object.kit and object.parent == panel then light = object elseif object.kit then blue = object end
     if object.copper and object.parent == panel.content then table.insert(rows, object) end
     if object.edge and object.parent.parent == panel.content then table.insert(bars, object) end
     if object.template == "WowStyle1FilterDropdownTemplate" then game.filter = object end
@@ -309,6 +335,74 @@ local function newGame(stacks, saved, staysClosed)
   function game.width() return panel.width end
   function game.height() return panel.height end
   function game.croppedHeight() return croppedHeights[panel] end
+
+  -- Dragging. The player takes the panel by its title or by any other part of it.
+  local grip
+  function game.pickUp(byTitle)
+    grip = byTitle and title or panel
+    assert(grip:IsVisible() and grip.dragButton == "LeftButton", "nothing here can be dragged")
+    if byTitle then game.focus = title end
+    grip.scripts.OnDragStart(grip, "LeftButton")
+  end
+  function game.tick()
+    for _, ticker in pairs(tickers) do ticker.callback() end
+  end
+  -- left, bottom: where the lower left corner of the panel is now.
+  function game.carry(left, bottom)
+    assert(panel.isMoving, "the panel does not follow the mouse")
+    panel.points = { BOTTOMLEFT = { relativeTo = uiParent, relativePoint = "BOTTOMLEFT", x = left, y = bottom } }
+    game.tick()
+  end
+  -- Afterwards the panel jumps away from under the mouse.
+  function game.letGo()
+    grip.scripts.OnDragStop(grip)
+    if game.focus == title then game.leaveTitle() end
+  end
+  function game.drag(left, bottom, byTitle)
+    game.pickUp(byTitle)
+    game.carry(left, bottom)
+    game.letGo()
+  end
+
+  -- Left, bottom, width and height of the place that the blue one stands around, "" while it is hidden.
+  function game.landing()
+    if not blue:IsVisible() then return "" end
+    local left, right, top, bottom = game.edgesOf(blue.Center)
+    return ("%g %g %g %g"):format(left - 4, bottom + 2, right - left + 4, top - bottom - 5)
+  end
+  -- What a drag may not leave behind.
+  function game.leftovers()
+    local leftovers = {}
+    if next(tickers) then table.insert(leftovers, "ticker") end
+    if blue.parent.shown then table.insert(leftovers, "blue place") end
+    if panel.isMoving then table.insert(leftovers, "moving") end
+    if panel.strata ~= "MEDIUM" then table.insert(leftovers, panel.strata) end
+    if game.cursor then table.insert(leftovers, game.cursor) end
+    return table.concat(leftovers, ", ")
+  end
+  -- How often the light on the panel has started.
+  function game.lights()
+    for _, object in ipairs(created) do
+      if object.parent == light and object.starts then return object.starts end
+    end
+    return 0
+  end
+  function game.art() return blue, light, title, tickers end
+
+  -- The mouse on the title
+  function game.pointAtTitle()
+    game.focus = title
+    title.scripts.OnEnter(title, true)
+  end
+  function game.leaveTitle()
+    game.focus = nil
+    title.scripts.OnLeave(title, true)
+  end
+  function game.rightClick()
+    expectEqual("clicks that the title takes", title.clicks, "RightButtonUp")
+    title.scripts.OnClick(title, "RightButton", false)
+  end
+  game.tooltip, game.takeTooltip = tooltip.read, tooltip.take
 
   if not staysClosed then game.openBag(1, 1000, 300) end
   return game
@@ -678,6 +772,522 @@ do
   expectEqual("the menu of Filter with the panel right", game.menuPlace(), "BOTTOMLEFT at BOTTOMRIGHT 10 4")
   game.openBag(1, 1000, 400)
   expectEqual("the menu of Filter afterwards", game.menuPlace(), "BOTTOMRIGHT at BOTTOMLEFT -10 4")
+end
+
+-- Dragging
+
+-- A bag of 178 by 258 with room left of it, above it and right of it, and one with room below instead of above.
+local MIDDLE, HIGH = { 600, 400 }, { 600, 700 }
+local AT_LEFT, AT_ABOVE, AT_RIGHT = { 337, 142 }, { 526, 408 }, { 789, 142 } -- where the panel stands beside MIDDLE
+local BANK = { 16, 650, 915, 150 } -- takes the room left of the game's own bag, which stands here:
+local OWN_BAG = { 1177, 343 }
+
+-- side: the saved choice. bank: its edges.
+local function dragGame(bag, side, bank, stacks)
+  local _, game = placeOf({ side = side, bags = { bag }, bank = bank }, stacks)
+  return game
+end
+local function expectSide(name, game, place, side)
+  expectEqual(name .. ", place", game.place(), place .. "bag 1")
+  expectEqual(name .. ", saved", game.save().panelSide, side)
+  expectEqual(name .. ", left over", game.leftovers(), "")
+end
+
+for _, byTitle in ipairs({ false, true }) do
+  local at = byTitle and ", by the title" or ", by the panel"
+  local game = dragGame(MIDDLE)
+  expectEqual("the client keeps the place" .. at, game.BaggregatePanel.isNotSaved, true)
+  game.pickUp(byTitle)
+  expectEqual("the blue place at once" .. at, game.landing(), "337 142 252 183")
+  expectEqual("the cursor at once" .. at, game.cursor, "UI_MOVE_CURSOR")
+  expectEqual("strata" .. at, game.BaggregatePanel.strata, "HIGH")
+  local blue, _, _, tickers = game.art()
+  expectEqual("the blue place is raised" .. at, game.raised, blue.parent)
+  expectEqual("strata of the blue place" .. at, blue.parent.strata, "MEDIUM")
+  local _, ticker = next(tickers)
+  expectEqual("seconds between two looks" .. at, ticker.seconds, 0.05)
+  game.cursor = nil -- the mouse has slipped off the title
+  game.carry(500, 420)
+  expectEqual("the cursor while carried" .. at, game.cursor, "UI_MOVE_CURSOR")
+  expectEqual("the blue place above" .. at, game.landing(), "526 408 252 183")
+  expectEqual("the panel under the mouse" .. at, game.place(), "BOTTOMLEFT at BOTTOMLEFT 500 420 of the screen")
+  expectEqual("nothing saved before the drop" .. at, game.save().panelSide, nil)
+  game.letGo()
+  expectSide("to another side" .. at, game, ABOVE, "above")
+  expectEqual("raised after landing" .. at, game.raised, game.BaggregatePanel)
+
+  game.closeBag(1)
+  game.openBag(1, unpack(MIDDLE))
+  expectSide("opened again" .. at, game, ABOVE, "above")
+  local other = newGame({ { SWORD, 1 } }, game.save())
+  other.openBag(1, unpack(MIDDLE))
+  expectSide("another character" .. at, other, ABOVE, "above")
+
+  game.drag(300, 100, byTitle)
+  expectSide("back to the left" .. at, game, LEFT_OF, nil)
+end
+
+for name, case in pairs({
+  ["let go far away"] = { RIGHT_OF, "right", { 1113, 585 } },
+  ["let go in the other corner"] = { LEFT_OF, nil, { 0, 0 } },
+  ["dropped where it was"] = { LEFT_OF, nil, AT_LEFT },
+  ["dropped where it was, above is chosen"] = { ABOVE, "above", AT_ABOVE, side = "above" },
+  ["dropped at the right"] = { RIGHT_OF, "right", AT_RIGHT, side = "above" },
+  ["as near to the left as to the right"] = { LEFT_OF, nil, { 563, 0 } },
+  ["as near to the left as to the right, which is chosen"] = { RIGHT_OF, "right", { 563, 0 }, side = "right" },
+  ["an unknown word is replaced"] = { ABOVE, "above", AT_ABOVE, side = "middle" },
+  ["an unknown word stays"] = { LEFT_OF, "middle", AT_LEFT, side = "middle" },
+}) do
+  local game = dragGame(MIDDLE, case.side)
+  game.drag(unpack(case[3]))
+  expectSide(name, game, case[1], case[2])
+end
+
+-- The bank
+
+do
+  local game = dragGame(OWN_BAG, nil, BANK)
+  game.drag(1103, 351)
+  expectSide("dropped where it has stepped aside to", game, ABOVE, nil)
+  game.closeBank()
+  expectSide("then the bank closes", game, LEFT_OF, nil)
+
+  game.openBank(unpack(BANK))
+  game.pickUp()
+  expectEqual("above before the bank closes", game.landing(), "1103 351 252 183")
+  game.closeBank()
+  game.carry(1103, 351)
+  game.letGo()
+  expectSide("the bank closes before the drop", game, ABOVE, "above")
+end
+
+do
+  local game = dragGame(OWN_BAG)
+  game.pickUp()
+  expectEqual("left before the bank opens", game.landing(), "914 85 252 183")
+  game.putBank(unpack(BANK)) -- the ticks alone notice it
+  game.tick()
+  expectEqual("the bank opens during a drag", game.landing(), "1103 351 252 183")
+  game.letGo()
+  expectSide("dropped after the bank has opened", game, ABOVE, nil)
+
+  -- The bank opens above the bag, and above is chosen. Then left is full too, because the bank reaches beyond it.
+  game = dragGame(MIDDLE, "above")
+  game.pickUp()
+  game.carry(500, 420)
+  expectEqual("before the bank takes the chosen side", game.landing(), "526 408 252 183")
+  game.openBank(500, 700, 800, 410)
+  game.tick()
+  expectEqual("the bank takes the chosen side", game.landing(), "789 142 252 183")
+  game.letGo()
+  expectSide("dropped where the panel would stand anyway", game, RIGHT_OF, "above")
+  game.pickUp()
+  game.closeBank()
+  game.carry(unpack(AT_ABOVE))
+  game.letGo()
+  expectSide("the bank leaves the chosen side during a drag", game, ABOVE, "above")
+
+  -- The bank opens left of the bag. Right comes next, but the player drops the panel below.
+  game = dragGame(HIGH)
+  game.pickUp()
+  game.openBank(16, 650, 500, 150)
+  game.carry(526, 101)
+  game.letGo()
+  expectSide("another side than the one the panel would step aside to", game, BELOW, "below")
+end
+
+for _, side in ipairs({ "left", "above", "right", "below" }) do
+  local saved = side ~= "left" and side or nil
+  local game = newGame({ { RAG, 5 } }, { panelSide = saved })
+  game.putBag(1, 1177, 768)
+  game.putBank(16, 768, 1177, 0)
+  game.layOut()
+  game.pickUp()
+  for left = 0, 1113, 371 do
+    game.carry(left, 100)
+    expectEqual("no side has room, blue place", game.landing(), "1103 585 252 183")
+  end
+  game.letGo()
+  expectSide("no side has room, chosen: " .. side, game, ABOVE, saved)
+end
+
+-- Beside the game's own bags, wherever the panel is carried
+for bars, case in pairs({ [0] = { 1177, 915 }, [288] = { 889, 740 }, [720] = { 457, 440 } }) do
+  for _, isBankOpen in ipairs({ false, true }) do
+    local bagLeft, bankRight = unpack(case)
+    local at = (", bars of %d, bank %s"):format(bars, isBankOpen and "open" or "closed")
+    local _, game = placeOf({
+      bags = { { bagLeft, 343 } }, bars = bars, bank = isBankOpen and { 16, 650, bankRight, 150 } or nil,
+    })
+    local isSeen = {}
+    game.pickUp()
+    for left = 0, 1365 - WIDTH, 53 do
+      for bottom = 0, 768 - HEIGHT, 45 do
+        game.carry(left, bottom)
+        isSeen[game.landing()] = true
+      end
+    end
+    -- Straight right of the bag and below it
+    for _, corner in ipairs({ { bagLeft + 178 + 11, 85 }, { bagLeft + 178 - WIDTH, 85 - 341 } }) do
+      game.carry(unpack(corner))
+      isSeen[game.landing()] = true
+    end
+    local above = ("%d 351 252 183"):format(bagLeft + 178 - WIDTH)
+    expectEqual("above" .. at, isSeen[above], true)
+    expectEqual("left" .. at, isSeen[("%d 85 252 183"):format(bagLeft - ROOM)], not isBankOpen or nil)
+    local count = 0
+    for _ in pairs(isSeen) do count = count + 1 end
+    expectEqual("number of blue places" .. at, count, isBankOpen and 1 or 2)
+  end
+end
+
+-- What goes on during a drag
+
+do
+  local game = dragGame(MIDDLE)
+  game.pickUp()
+  game.carry(500, 300)
+  local place = game.place()
+  game.change({ { RAG, 5 }, { SWORD, 1 } })
+  expect("loot during a drag", game, "250", "Poor 50 20%, Uncommon 200 80%", "")
+  expectEqual("loot during a drag, place", game.place(), place)
+  expectEqual("loot during a drag, height", game.height(), HEIGHT + ROW)
+  game.layOut()
+  game.setTextSize(1.1)
+  game.setTextSize(1)
+  game.meet()
+  expectEqual("everything else that places the panel", game.place(), place)
+  game.tick()
+  expectEqual("the blue place has the new height", game.landing(), "526 408 252 211")
+end
+
+do
+  local TOP = 768 - HEIGHT - 8 -- of a bag with just enough room above it for one row
+  local game = dragGame({ 600, TOP })
+  game.pickUp()
+  game.carry(526, TOP + 8)
+  expectEqual("room above for one row", game.landing(), "526 585 252 183")
+  game.change({ { RAG, 5 }, { SWORD, 1 } })
+  game.tick()
+  expectEqual("no room above for two rows", game.landing(), ("337 %d 252 211"):format(TOP - 258))
+end
+
+do
+  local game = dragGame(HIGH, "below", nil, { { RAG, 5 }, { SWORD, 1 } })
+  game.pickUp()
+  expectEqual("picked up below", game.landing(), "526 101 252 333")
+  game.carry(337, 442)
+  expectEqual("height in the hand", game.height(), FULL_HEIGHT)
+  expectEqual("from below to the left", game.landing(), "337 442 252 211")
+  game.click("Poor")
+  game.tick()
+  expectEqual("height in the hand after a row has gone", game.height(), FULL_HEIGHT)
+  expectEqual("the blue place after a row has gone", game.landing(), "337 442 252 183")
+  game.carry(526, 101)
+  expectEqual("back below", game.landing(), "526 101 252 333")
+  game.putBank(16, 400, 1300, 16)
+  game.tick()
+  expectEqual("the bank takes the room below, height", game.height(), HEIGHT)
+  expectEqual("the bank takes the room below, blue place", game.landing(), "789 442 252 183")
+  game.putBank(nil)
+  game.carry(337, 442)
+  expectEqual("the bank has gone, height", game.height(), FULL_HEIGHT)
+  game.letGo()
+  expectSide("landed on the left", game, LEFT_OF, nil)
+  expectEqual("height after landing on the left", game.height(), HEIGHT)
+end
+
+-- The panel disappears in the middle of a drag, over another side than its own.
+for name, disappear in pairs({
+  ["the bags close"] = function(game) game.closeBag(1) end,
+  ["Escape"] = function(game) game.BaggregatePanel:Hide() end,
+  ["the command"] = function(game) game.typeCommand() end,
+  ["the interface is hidden"] = function(game) game.showInterface(false) end,
+}) do
+  for _, side in ipairs({ "left", "above" }) do
+    local saved = side ~= "left" and side or nil
+    local at = name .. " during a drag, chosen: " .. side
+    local game = dragGame(MIDDLE, saved)
+    game.pickUp(true)
+    game.carry(unpack(AT_RIGHT))
+    expectEqual(at .. ", before", game.landing(), "789 142 252 183")
+    disappear(game)
+    expectEqual(at .. ", shown", game.BaggregatePanel:IsVisible(), false)
+    expectEqual(at .. ", left over", game.leftovers(), "")
+    game.letGo()
+    expectEqual(at .. ", left over after a late end", game.leftovers(), "")
+    expectEqual(at .. ", saved", game.save().panelSide, saved)
+    expectEqual(at .. ", light", game.lights(), 0)
+    game.showInterface(true)
+    if not game.BaggregatePanel:IsShown() then game.typeCommand() end
+    game.openBag(1, unpack(MIDDLE))
+    game.letGo()
+    expectSide(at .. ", opened again", game, side == "left" and LEFT_OF or ABOVE, saved)
+  end
+end
+
+-- The client has no place to tell for the carried panel.
+for _, side in ipairs({ "left", "above" }) do
+  local saved = side ~= "left" and side or nil
+  local game = dragGame(MIDDLE, saved)
+  game.pickUp()
+  game.carry(unpack(AT_RIGHT))
+  for _, edge in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom" }) do
+    game.BaggregatePanel[edge] = function() end
+  end
+  game.tick()
+  expectEqual("no place to tell, blue place, chosen: " .. side, game.landing(),
+    saved and "526 408 252 183" or "337 142 252 183")
+  game.letGo()
+  expectSide("no place to tell, chosen: " .. side, game, saved and ABOVE or LEFT_OF, saved)
+end
+
+-- Without a bag window there is no blue place yet, and a drag does nothing.
+do
+  local game = newGame({ { RAG, 5 } }, nil, true)
+  game.typeCommand()
+  local place = game.place()
+  game.pickUp()
+  expectEqual("a drag without bags", game.leftovers(), "")
+  game.letGo()
+  expectEqual("a drag without bags, place", game.place(), place)
+
+  game.openBag(-1, unpack(MIDDLE)) -- the keyring does not close the panel with it
+  game.pickUp()
+  game.carry(unpack(AT_ABOVE))
+  expectEqual("a drag beside the keyring", game.landing(), "526 408 252 183")
+  game.closeBag(-1)
+  game.tick()
+  expectEqual("the keyring closes during a drag", game.landing(), "")
+  game.letGo()
+  expectEqual("the keyring has closed, place", game.place(), place)
+  expectEqual("the keyring has closed, saved", game.save().panelSide, nil)
+  expectEqual("the keyring has closed, left over", game.leftovers(), "")
+  expectEqual("the keyring has closed, light", game.lights(), 0)
+end
+
+do
+  local game = newGame({ { RAG, 5 } }, { panelSide = "above" }, true)
+  game.typeCommand()
+  game.rightClick()
+  expectEqual("a right click without bags, saved", game.save().panelSide, "above")
+  expectEqual("a right click without bags, light and sound", game.lights() + #game.sounds, 0)
+end
+
+do
+  local game = dragGame(MIDDLE)
+  local _, _, title = game.art()
+  local handles = {}
+  for _, object in ipairs(game.created) do
+    local top = object
+    while top.parent and top ~= game.BaggregatePanel do top = top.parent end
+    if object.dragButton and top == game.BaggregatePanel then table.insert(handles, object) end
+  end
+  expectEqual("number of parts that can be dragged", #handles, 2)
+  expectEqual("the first part", handles[1], game.BaggregatePanel)
+  expectEqual("the second part", handles[2], title)
+  expectEqual("height of the title", title.height, 24)
+  expectEqual("width of the title", title:GetRight() - title:GetLeft(), WIDTH)
+end
+
+-- The blue place and the light
+
+for name, case in pairs({
+  -- Edges of the blue place from the left and from below: left, right, bottom, top
+  ["left"] = { "341 589 140 328", MIDDLE, AT_LEFT },
+  ["above"] = { "530 778 406 594", MIDDLE, AT_ABOVE },
+  ["right"] = { "793 1041 140 328", MIDDLE, AT_RIGHT },
+  ["below"] = { "530 778 99 437", HIGH, { 526, 101 } },
+  ["left, held at the top of the screen"] = { "341 589 583 771", { 600, 868 }, { 337, 585 } },
+  ["above, held on the screen"] = { "1107 1355 583 771", { 1177, 768 }, { 0, 0 }, { 16, 768, 1177, 0 } },
+}) do
+  local game = dragGame(case[2], nil, case[4])
+  local blue, light = game.art()
+  expectEqual("no blue place without a drag, " .. name, game.landing(), "")
+  game.pickUp()
+  game.carry(unpack(case[3]))
+  local left, right, top, bottom = game.edgesOf(blue.Center)
+  expectEqual("the blue place " .. name, ("%g %g %g %g"):format(left, right, bottom, top), case[1])
+  for _, object in ipairs(game.created) do
+    if object.parent == blue.parent and object ~= blue then
+      local groundLeft, groundRight, groundTop, groundBottom = game.edgesOf(object)
+      expectEqual("color of the ground", object.color, "0 0 0 0.4")
+      expectEqual("the ground around it", ("%g %g %g %g"):format(left - groundLeft, groundRight - right,
+        groundTop - top, bottom - groundBottom), "3 3 3 3")
+    end
+  end
+  expectEqual("no light before landing, " .. name, game.lights(), 0)
+  game.letGo()
+  expectEqual("no blue place after landing, " .. name, game.landing(), "")
+  expectEqual("light after landing, " .. name, game.lights(), 1)
+  expectEqual("sounds of a drag, " .. name, #game.sounds, 0)
+  if not name:find("held") then -- there only the client holds the panel, which the test does not do
+    left, right, top, bottom = game.edgesOf(light.Center)
+    expectEqual("the light " .. name, ("%g %g %g %g"):format(left, right, bottom, top), case[1])
+  end
+end
+
+do
+  local game = dragGame(MIDDLE)
+  local blue, light, title = game.art()
+  game.pickUp()
+  for name, outline in pairs({ ["blue place"] = blue, light = light }) do
+    expectEqual("art of the " .. name, outline.kit, "editmode-actionbar-highlight")
+    -- The corners, 16 wide, lie half outside the filling, so that the line stands around it.
+    local left, right, top, bottom = game.edgesOf(outline)
+    local fillLeft, fillRight, fillTop, fillBottom = game.edgesOf(outline.Center)
+    expectEqual("the art around the filling of the " .. name, ("%g %g %g %g"):format(fillLeft - left,
+      right - fillRight, top - fillTop, fillBottom - bottom), "8 8 8 8")
+  end
+  assert(light.level > title.level, "the light lies below the title")
+  expectEqual("the light at first", light.alpha, 0)
+  for _, object in ipairs(game.created) do
+    assert(object.template ~= "NineSliceCodeTemplate", "this template takes over the metal frame of the panel")
+  end
+end
+
+-- The title
+
+local DRAG = "ANCHOR_TOP Drag to another side of your bags"
+local RESET = "\n<Right-click to reset> (green)"
+local function noRoom(where) return ("\nDoes not fit %s at the moment. (gold)"):format(where) end
+for name, case in pairs({
+  ["never dragged, room on the left"] = { DRAG, MIDDLE },
+  ["stepped aside"] = { DRAG .. noRoom("on the left"), OWN_BAG, nil, BANK },
+  ["above is chosen"] = { DRAG .. RESET, MIDDLE, "above" },
+  ["right is chosen"] = { DRAG .. RESET, MIDDLE, "right" },
+  ["below is chosen"] = { DRAG .. RESET, HIGH, "below" },
+  ["above is chosen and full"] = { DRAG .. noRoom("above") .. RESET, HIGH, "above" },
+  ["right is chosen and full"] = { DRAG .. noRoom("on the right") .. RESET, OWN_BAG, "right" },
+  ["below is chosen and full"] = { DRAG .. noRoom("below") .. RESET, MIDDLE, "below" },
+  ["above is chosen, and no side has room"] = {
+    DRAG .. noRoom("above") .. RESET, { 1177, 768 }, "above", { 16, 768, 1177, 0 },
+  },
+  ["an unknown word"] = { DRAG, MIDDLE, "middle" },
+}) do
+  local game = dragGame(case[2], case[3], case[4])
+  expectEqual(name .. ", cursor before", game.cursor, nil)
+  game.pointAtTitle()
+  expectEqual(name .. ", cursor", game.cursor, "UI_MOVE_CURSOR")
+  expectEqual(name .. ", tooltip", game.tooltip(), case[1])
+  game.leaveTitle()
+  expectEqual(name .. ", cursor afterwards", game.cursor, nil)
+  expectEqual(name .. ", tooltip afterwards", game.tooltip(), "")
+end
+
+-- What takes the tooltip away. The stand-in stops the test if that of someone else is hidden.
+for name, act in pairs({
+  ["picked up"] = function(game) game.pickUp(true) end,
+  ["picked up below the title"] = function(game) game.pickUp() end,
+  ["reset"] = function(game) game.rightClick() end,
+  ["the panel steps aside"] = function(game) game.openBank(500, 700, 800, 410) end,
+  ["no side has room any more"] = function(game) game.openBank(0, 768, 1365, 0) end,
+  ["the bags close"] = function(game) game.closeBag(1) end,
+  ["the interface is hidden"] = function(game) game.showInterface(false) end,
+}) do
+  local game = dragGame(MIDDLE, "above")
+  game.pointAtTitle()
+  act(game)
+  expectEqual("tooltip after: " .. name, game.tooltip(), "")
+  if game.BaggregatePanel.isMoving then
+    game.pointAtTitle()
+    expectEqual("tooltip during a drag: " .. name, game.tooltip(), "")
+  end
+  game.leaveTitle()
+
+  game = dragGame(MIDDLE, "above")
+  game.pointAtTitle()
+  game.takeTooltip()
+  act(game)
+  game.leaveTitle()
+  expectEqual("the tooltip of someone else after: " .. name, game.tooltip(), "Hearthstone")
+end
+
+do
+  local game = dragGame(MIDDLE, "above")
+  game.pointAtTitle()
+  game.rightClick()
+  game.leaveTitle()
+  expectSide("back to the left by a right click", game, LEFT_OF, nil)
+  expectEqual("light after a reset", game.lights(), 1)
+  expectEqual("sound of a reset", table.concat(game.sounds, " "), "off")
+  game.rightClick()
+  expectEqual("light after nothing to reset", game.lights(), 1)
+  expectEqual("sound after nothing to reset", #game.sounds, 1)
+
+  game = dragGame(OWN_BAG, "above", BANK)
+  game.pointAtTitle()
+  game.rightClick()
+  expectEqual("tooltip after a reset while left is full", game.tooltip(), "")
+  game.leaveTitle()
+  expectSide("reset while left is full", game, ABOVE, nil)
+  expectEqual("light after a reset while left is full", game.lights(), 1)
+  expectEqual("sound of a reset while left is full", table.concat(game.sounds, " "), "off")
+  game.closeBank()
+  expectSide("the bank closes after a reset", game, LEFT_OF, nil)
+
+  game = dragGame(MIDDLE, "middle")
+  game.rightClick()
+  expectSide("an unknown word is not reset", game, LEFT_OF, "middle")
+  expectEqual("light and sound for an unknown word", game.lights() + #game.sounds, 0)
+
+  game = dragGame(MIDDLE, "above")
+  game.pickUp(true)
+  game.carry(500, 300)
+  game.rightClick()
+  expectEqual("a right click during a drag, saved", game.save().panelSide, "above")
+  expectEqual("a right click during a drag, light and sound", game.lights() + #game.sounds, 0)
+  game.letGo()
+  expectSide("dropped after a right click", game, ABOVE, "above")
+end
+
+-- Our other windows
+
+-- Opens a window that was never dragged. bagLeft: where the bag stands, so that the window would lie over the panel if
+-- it only went past the bag. The trackers come from the left edge of the screen, the history from the gold tracker.
+local OTHERS = {
+  BaggregateTracker = { bagLeft = 100, open = function(game) game.ns.toggleTracker() end },
+  BaggregateXP = { bagLeft = 100, open = function(game) game.ns.toggleXP() end },
+  BaggregateHistory = { bagLeft = 420, open = function(game)
+    game.ns.toggleTracker()
+    for _, object in ipairs(game.created) do
+      local click = object.text == "History" and object.scripts.OnClick
+      if click then click(object, "LeftButton", false) end
+    end
+  end },
+}
+for side, case in pairs({
+  above = { ABOVE_IN_LEFT_HALF, 400 }, right = { RIGHT_OF, 400 }, below = { BELOW_IN_LEFT_HALF, 700 },
+}) do
+  for name, other in pairs(OTHERS) do
+    local at = (", %s, panel %s"):format(name, side)
+    local bagLeft, bagTop = other.bagLeft, case[2]
+    local game = dragGame({ bagLeft, bagTop }, side)
+    other.open(game)
+    expectEqual("the panel stays" .. at, game.place(), case[1] .. "bag 1")
+    local left, right, top, bottom = game.edgesOf(game[name])
+    assert(game[name]:IsVisible() and right <= 1365, "not completely on the screen" .. at)
+    local function expectFree(what, otherLeft, otherRight, otherTop, otherBottom)
+      assert(left >= otherRight or right <= otherLeft or bottom >= otherTop or top <= otherBottom, what .. at)
+    end
+    expectFree("the bag is covered", bagLeft, bagLeft + 178, bagTop, bagTop - 258)
+    expectFree("the panel is covered", game.edgesOf(game.BaggregatePanel))
+  end
+end
+
+do
+  local game = dragGame({ 300, 400 }) -- the panel is on the left, where the trackers would be
+  game.drag(489, 142)
+  expectEqual("before the tracker opens", game.place(), RIGHT_OF .. "bag 1")
+  game.ns.toggleTracker()
+  local tracker = game.BaggregateTracker
+  local function getCorner() return tracker:GetLeft() .. " " .. tracker:GetTop() end
+  local corner = getCorner()
+  assert(tracker:GetRight() > 37 and tracker:GetTop() > 142 and tracker:GetBottom() < 325, "not where the panel lands")
+  game.drag(37, 142)
+  expectSide("landing on a tracker", game, LEFT_OF, nil)
+  expectEqual("the tracker does not move", getCorner(), corner)
+  expectEqual("the panel lies over the tracker", game.raised, game.BaggregatePanel)
 end
 
 print("panel_test: ok")

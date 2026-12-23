@@ -110,8 +110,6 @@ local function newGame(saved, now, arrival, texts, prices)
   function Own:Stop() self.motion = nil end
   function Own:SetStatusBarColor(...) self.barColor = table.concat({ ... }, " ") end
 
-  function Own:RegisterForDrag(button) self.dragButton = button end
-
   -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
   local function getMoneyString(copper, separatesThousands)
     local units = game.isColorblind and { " gold", " silver", " copper" } or { "g", "s", "c" }
@@ -191,7 +189,9 @@ local function newGame(saved, now, arrival, texts, prices)
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    NineSliceUtil = { UpdateCornerCropping = doNothing },
+    NineSliceUtil = {
+      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
+    },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
     hooksecurefunc = doNothing,

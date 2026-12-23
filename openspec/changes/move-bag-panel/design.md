@@ -86,7 +86,7 @@ It has one result that may surprise: the panel has stepped aside to above, is pi
 *Rejected:* comparing with the side at the start. If the bank opens during a drag, the panel would lose its choice although the player had no other side to drop it on.
 So a drop where the panel has only stepped aside to is not remembered, and nothing says so. The owner decided that (point 14 in the proposal).
 
-**10. Blue place and light** are plain frames with `NineSliceUtil.ApplyLayout(container, layout, textureKit)` (UI `Blizzard_SharedXML/NineSlice.lua:160`), made by one local function. The layout table is ours: atlas names and offsets as in UI `Blizzard_EditMode/Shared/EditModeSystemTemplates.lua:3304-3315`, kit `editmode-actionbar-highlight`.
+**10. Blue place and light** are plain frames with `NineSliceUtil.ApplyIdenticalCornersLayout(container, textureKit)` (UI `Blizzard_SharedXML/NineSlice.lua:156`, layout in `Mainline/NineSliceLayouts.lua:386`), made by one local function, kit `editmode-actionbar-highlight`. The layout is the client's own, so no table of Blizzard is copied. It lacks the 8 units by which Edit Mode moves the corners outside. So the frame is 8 larger on every side, and afterwards the two points of its filling, `Center`, are set 8 inside it. The picture is that of Edit Mode.
 *Rejected:* `NineSliceCodeTemplate`, as in the sheet. Without a layout of its own it takes that of its parent when it is created (`NineSlice.lua:304-318`). On the panel this is the metal window frame.
 The blue place is a child of `UIParent`, anchored to the screen by the edges of the landing place. The light is a child of the panel, so it goes along. Its motion is `ns.createFade`.
 

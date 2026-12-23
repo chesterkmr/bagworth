@@ -1,7 +1,7 @@
 -- Run from the repo root: luajit tests/highlight_test.lua
--- Loads Summary.lua and UI.lua with stand-ins for the game's frames, points at rows and looks at what lies over
--- the bag slots. Our own frames, from own_frames.lua, accept every call. The game's bag windows, item buttons and
--- tooltip stop the test at a written field and at any call they do not have.
+-- Loads Summary.lua and UI.lua with stand-ins for the game's frames, points at rows, drags the panel, and looks at
+-- what lies over the bag slots. Our own frames, from own_frames.lua, accept every call. The game's bag windows, item
+-- buttons and tooltip stop the test at a written field and at any call they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -44,6 +44,7 @@ local function newGame(bags)
   local created, Own, createFrame = standIns.newFrames(game)
   local uiParent = createFrame()
   uiParent:SetSize(1365, 768)
+  standIns.addPlaces(game, Own, uiParent)
   function Own:GetWidth() return self.width or SLOT_SIZE end
   function Own:GetHeight() return self.height or SLOT_SIZE end
   function Own:IsMouseOver() return self == mouseOver or self == vanished end
@@ -176,6 +177,10 @@ local function newGame(bags)
     tip.owner, tip.lines, tip.isShown = {}, { text }, true
   end
 
+  -- The player takes the panel where the mouse is, and it stays there: a row under the mouse goes along.
+  function game.pickUp() game.BaggregatePanel.scripts.OnDragStart(game.BaggregatePanel, "LeftButton") end
+  function game.letGo() game.BaggregatePanel.scripts.OnDragStop(game.BaggregatePanel) end
+
   -- Changes the bags. rowUnderMouse: the row that takes the place of the one pointed at.
   function game.change(changedBags, rowUnderMouse)
     for bag, letters in pairs(changedBags) do game.bags[bag] = letters end
@@ -293,7 +298,11 @@ local function newGame(bags)
     NUM_CONTAINER_FRAMES = KEYRING_WINDOW,
     BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
-    C_Timer = { After = function(_, callback) table.insert(timers, callback) end },
+    C_Timer = {
+      After = function(_, callback) table.insert(timers, callback) end,
+      NewTicker = function() return { Cancel = doNothing } end,
+    },
+    SetCursor = doNothing,
     GameTooltip = gameTooltip, GameTooltip_SetTitle = addLine, GameTooltip_AddNormalLine = addLine,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
@@ -311,7 +320,9 @@ local function newGame(bags)
     EventRegistry = { RegisterCallback = doNothing },
     CVarCallbackRegistry = { RegisterCallback = doNothing },
     AnchorUtil = { CreateAnchor = doNothing },
-    NineSliceUtil = { UpdateCornerCropping = doNothing },
+    NineSliceUtil = {
+      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
+    },
     DropdownButtonMixin = { Event = {} },
     NORMAL_FONT_COLOR = color, HIGHLIGHT_FONT_COLOR = color, DISABLED_FONT_COLOR = color,
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
@@ -446,6 +457,27 @@ for name, disappear in pairs({
   expectEqual("no overlay is left after " .. name, game.countOverlays(), "3 0")
   game.reportEnter("Common")
   expectEqual("the row is reported as pointed at after " .. name, game.countOverlays(), "3 0")
+end
+
+-- The panel is dragged by a row
+do
+  local game = newGame({ [0] = "cuc", [1] = "c" })
+  game.open(1, { 0 })
+  game.pointAt("Common")
+  expect("before the drag", game, "0:*.*", "Common: 1 item is in a closed bag.")
+  game.pickUp()
+  expect("picked up by a row", game, "0:___")
+  game.reportEnter("Uncommon")
+  game.change({ [0] = "cuu" })
+  expect("rows under the mouse during the drag", game, "0:___")
+  game.open(2, { 1 })
+  expect("a bag opens during the drag", game, "0:___ 1:_")
+  game.letGo()
+  expect("let go with the mouse on the row", game, "0:*.. 1:*")
+  game.pickUp()
+  game.pointAt(nil)
+  game.letGo()
+  expect("let go with the mouse beside the rows", game, "0:___ 1:_")
 end
 
 -- Items that cannot be shown

@@ -223,7 +223,9 @@ local function newGame(entries, session, texts)
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    NineSliceUtil = { UpdateCornerCropping = doNothing },
+    NineSliceUtil = {
+      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
+    },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
     hooksecurefunc = doNothing,
@@ -1082,6 +1084,12 @@ for name, case in pairs({
   ["a bag above the history"] = { bag = { 300, 478, 0, 139 }, place = "276 to 580, 139 to 511" },
   ["a bag below a hidden frame"] = { bag = { 300, 478, 400, 658, 1, true }, place = "276 to 580, 139 to 511" },
   ["a bag without a place"] = { bag = {}, place = "276 to 580, 139 to 511" },
+  ["the other side is free"] = {
+    tracker = { 700, 257 }, bag = { 300, 478, 400, 658 }, place = "960 to 1264, 139 to 511",
+  },
+  ["a bag on the left and no room on the right"] = {
+    tracker = { 900, 257 }, bag = { 300, 778, 400, 658 }, place = "1061 to 1365, 139 to 511",
+  },
   ["a bag that is touched only because the screen ends"] = {
     tracker = { 16, 50 }, bag = { 300, 478, 320, 578 }, place = "486 to 790, 0 to 372",
   },

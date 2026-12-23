@@ -100,7 +100,6 @@ local function newGame(saved, arrival, fields, texts)
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:UnregisterEvent(event) self.events[event] = nil end
   function Own:SetVertexColor(...) self.tint = table.concat({ ... }, " ") end
-  function Own:RegisterForDrag(button) self.dragButton = button end
 
   -- A bar keeps its texture, and with it the mask, when it gets another atlas.
   function Own:GetStatusBarTexture()
@@ -177,7 +176,9 @@ local function newGame(saved, arrival, fields, texts)
     }),
     NUM_CONTAINER_FRAMES = 0,
     NORMAL_FONT_COLOR = gold, ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    NineSliceUtil = { UpdateCornerCropping = doNothing },
+    NineSliceUtil = {
+      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
+    },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
     hooksecurefunc = doNothing,
   }

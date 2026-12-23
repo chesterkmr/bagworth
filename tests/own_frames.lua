@@ -41,7 +41,8 @@ function standIns.readToc()
   return toc
 end
 
--- named: gets every frame that has a name, under that name.
+-- named: gets every frame that has a name, under that name. named.cursor is the picture of the cursor, nil for the
+-- normal one.
 -- Returns a list of everything created, the methods, to which a test can add its own, and CreateFrame.
 function standIns.newFrames(named)
   local created, Own = {}, {}
@@ -83,6 +84,10 @@ function standIns.newFrames(named)
   function Own:SetVertexColor() self.isTinted = true end
   function Own:SetAllPoints(region) self.covers = region end
   function Own:SetFrameLevel(level) self.level = level end
+  function Own:SetFrameStrata(strata) self.strata = strata end
+  function Own:RegisterForDrag(button) self.dragButton = button end
+  function Own:RegisterForClicks(...) self.clicks = table.concat({ ... }, " ") end
+  function Own:SetDontSavePosition(isNotSaved) self.isNotSaved = isNotSaved end
   function Own:IsShown() return self.shown end
   function Own:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
   -- As in the game, the handlers run for everything that appears or disappears: also for what lies in a window that
@@ -121,6 +126,36 @@ function standIns.newFrames(named)
       frame.scripts.OnMouseUp = setArt("Interface\\Buttons\\UI-Panel-Button-Up")
       frame.scripts.OnShow = frame.scripts.OnMouseUp
       frame.scripts.OnShow()
+    end
+    -- The game's bar for dragging: Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:1538-1634. It moves the
+    -- window itself unless the callback returns nothing.
+    if template == "PanelDragBarTemplate" then
+      frame:RegisterForDrag("LeftButton")
+      frame.showCursorOnHover, frame.isMovingTarget = false, false
+      function frame:SetOnDragStartCallback(callback) self.onDragStart = callback end
+      function frame:SetOnDragStopCallback(callback) self.onDragStop = callback end
+      function frame:UpdateCursor()
+        local showsMove = self.isMovingTarget or self.showCursorOnHover and self:IsMouseMotionFocus()
+        named.cursor = showsMove and "UI_MOVE_CURSOR" or nil
+      end
+      local function updateOnHover()
+        if frame.showCursorOnHover then frame:UpdateCursor() end
+      end
+      frame.scripts.OnEnter, frame.scripts.OnLeave = updateOnHover, updateOnHover
+      function frame.scripts.OnDragStart()
+        if not frame.onDragStart or frame.onDragStart(frame) then
+          frame.isMovingTarget = true
+          parent:StartMoving()
+        end
+        frame:UpdateCursor()
+      end
+      function frame.scripts.OnDragStop()
+        if not frame.onDragStop or frame.onDragStop(frame) then
+          frame.isMovingTarget = false
+          parent:StopMovingOrSizing()
+        end
+        frame:UpdateCursor()
+      end
     end
     return frame
   end
@@ -194,6 +229,15 @@ function standIns.addPlaces(game, Own, uiParent)
   return edgesOf
 end
 
+-- For NineSliceUtil.ApplyIdenticalCornersLayout. Of the nine pieces only the filling, which the addon moves. In the
+-- game it begins where the corners end, which are 16 wide: Blizzard_SharedXML/NineSlice.lua:114-133
+function standIns.applyIdenticalCorners(container, kit)
+  assert(not container.template, "a template may bring art of its own")
+  container.kit, container.Center = kit, container:CreateTexture()
+  container.Center:SetPoint("TOPLEFT", container, "TOPLEFT", 16, -16)
+  container.Center:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -16, 16)
+end
+
 -- Opens a window that stands where the XP window will, with nothing in it.
 -- tracker: as for ns.placeWindow.
 function standIns.openPlain(ns, width, height, tracker)
@@ -219,7 +263,7 @@ function standIns.newTooltip(gold)
   end
 
   function tooltip.take() tooltip.owner, tooltip.text = "someone else", "Hearthstone" end
-  -- One of the addon with its anchor and with a mark on every gold line. Without a tooltip an empty text.
+  -- One of the addon with its anchor and with a mark on every gold or green line. Without a tooltip an empty text.
   function tooltip.read()
     if not tooltip.text then return "" end
     if tooltip.owner == "someone else" then return tooltip.text end
@@ -234,6 +278,7 @@ function standIns.newTooltip(gold)
       tooltip.text = text .. (color and " (gold)" or "")
     end,
     GameTooltip_AddNormalLine = function(_, text) tooltip.text = tooltip.text .. "\n" .. text .. " (gold)" end,
+    GameTooltip_AddInstructionLine = function(_, text) tooltip.text = tooltip.text .. "\n" .. text .. " (green)" end,
   }, tooltip
 end
 

@@ -51,6 +51,14 @@ local GAP_AFTER_MARKS = 16
 local MENU_ART_OVERHANG, MENU_RAISE = 10, 4
 local MIN_ENTRY_HEIGHT = 20
 
+-- Of the bag panel while the player drags it
+local TITLE_GRIP_HEIGHT = 24
+local SECONDS_BETWEEN_LOOKS = 0.05
+local OUTLINE_LEFT, OUTLINE_TOP, OUTLINE_BOTTOM = 4, 3, 2 -- inside, above and below the panel, where its metal ends
+local OUTLINE_ART = 8 -- how far the art of the line reaches beyond its filling
+local GROUND_OVERHANG, GROUND_ALPHA = 3, 0.4
+local LANDING_ALPHA = 0.6
+
 -- Of the windows that the player can drag, until that happens
 local FIRST_PLACE = 16 -- from the left edge of the screen
 local GAP_BETWEEN_WINDOWS = 8
@@ -88,6 +96,12 @@ local QUALITIES = {
 }
 local COINS = { "gold", "silver", "copper" }
 local SIDES = { "left", "above", "right", "below" } -- of the bags, in the order in which the panel tries them
+local NO_ROOM = { -- in the tooltip of the title, by the chosen side
+  left = "Does not fit on the left at the moment.",
+  above = "Does not fit above at the moment.",
+  right = "Does not fit on the right at the moment.",
+  below = "Does not fit below at the moment.",
+}
 local PAUSE, RESUME = "Pause", "Resume"
 local SENTENCES = {
   empty = "Your bags are empty.",
@@ -641,6 +655,51 @@ ns.xpButton = ns.createSwitch(panel, XP)
 ns.xpButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
 ns.goldButton:SetPoint("RIGHT", ns.xpButton, "LEFT", -GAP_BETWEEN_BUTTONS, 0)
 
+-- Not ns.makeMovable: the other windows would line up with the panel, and it has to land beside the bags.
+panel:SetMovable(true)
+panel:RegisterForDrag("LeftButton")
+panel:SetDontSavePosition(true)
+
+-- The game's own bar for dragging, over the title. It has handlers of its own, so ours are hooked to them.
+local titleGrip = CreateFrame("Button", nil, panel, "PanelDragBarTemplate")
+titleGrip:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
+titleGrip:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
+titleGrip:SetHeight(TITLE_GRIP_HEIGHT)
+titleGrip:SetFrameLevel(panel.TitleContainer:GetFrameLevel() + 1)
+titleGrip:RegisterForClicks("RightButtonUp")
+titleGrip.showCursorOnHover = true
+
+-- The blue line and filling that Edit Mode draws around what can be moved. The filling, in the field Center, ends where
+-- the metal of the panel does, and the line lies just outside it.
+-- Not NineSliceCodeTemplate: on the panel it would take over the metal frame.
+local function createOutline(parent)
+  local outline = CreateFrame("Frame", nil, parent)
+  outline:SetPoint("TOPLEFT", parent, "TOPLEFT", OUTLINE_LEFT - OUTLINE_ART, OUTLINE_TOP + OUTLINE_ART)
+  outline:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", OUTLINE_ART, -OUTLINE_BOTTOM - OUTLINE_ART)
+  NineSliceUtil.ApplyIdenticalCornersLayout(outline, "editmode-actionbar-highlight")
+  -- This layout begins the filling where the corners end, Edit Mode in the middle of them.
+  outline.Center:SetPoint("TOPLEFT", outline, "TOPLEFT", OUTLINE_ART, -OUTLINE_ART)
+  outline.Center:SetPoint("BOTTOMRIGHT", outline, "BOTTOMRIGHT", -OUTLINE_ART, OUTLINE_ART)
+  return outline
+end
+
+-- Stands where the carried panel will land. The dark ground makes the outline stand out from snow and water.
+local landing = CreateFrame("Frame", nil, UIParent)
+landing:Hide()
+landing:SetFrameStrata("MEDIUM")
+local filling = createOutline(landing).Center
+local ground = landing:CreateTexture(nil, "BACKGROUND")
+ground:SetColorTexture(BLACK.r, BLACK.g, BLACK.b, GROUND_ALPHA)
+ground:SetPoint("TOPLEFT", filling, "TOPLEFT", -GROUND_OVERHANG, GROUND_OVERHANG)
+ground:SetPoint("BOTTOMRIGHT", filling, "BOTTOMRIGHT", GROUND_OVERHANG, -GROUND_OVERHANG)
+
+-- Lights up around the panel when it has landed.
+local landingLight = createOutline(panel)
+landingLight:SetFrameLevel(titleGrip:GetFrameLevel() + 1)
+local landingMotion = ns.createFade(landingLight, LANDING_ALPHA)
+
+local carryTicker -- looks at the bags while the player carries the panel, nil at any other time
+
 -- One part per quality: its row and its piece of the bar. Created once, then reused.
 local parts = {} -- from the lowest quality up
 local partByQuality = {}
@@ -739,6 +798,9 @@ end
 -- pointed: the part of the row, or nil for none.
 local function pointAt(pointed)
   clearHighlight() -- first, so that no error below can leave the bags dark
+  if carryTicker then
+    pointed = nil
+  end
   for _, part in ipairs(parts) do
     local isPointed = part == pointed
     for _, texture in ipairs(part.strip) do
@@ -952,8 +1014,9 @@ end
 
 local heightAtLook -- contentHeight when the panel last looked for a side
 
--- Returns where the panel would stand at that side of the bags: what its lower corner hangs on, and whether it has room
--- there. The client holds the panel on the screen, so along that side it is held there first and then looked at.
+-- Returns where the panel would stand at that side of the bags: what its lower corner hangs on, its place on the
+-- screen, and whether it has room there. The client holds the panel on the screen, so along that side it is held there
+-- first and then looked at.
 -- bags: from measureBags.
 local function spotAt(side, bags)
   local width = panel:GetWidth()
@@ -975,14 +1038,16 @@ local function spotAt(side, bags)
 
   local hasRoom
   local screenHeight = UIParent:GetHeight()
+  local heldLeft = math.max(0, math.min(left, UIParent:GetWidth() - width))
+  local heldBottom = math.max(0, math.min(bottom, screenHeight - height))
   if side == "left" then -- right of the open bank at every height, as the game lays out its bags
     hasRoom = left >= math.max(0, bags.bank and bags.bank.right or 0)
   else
     if side == "right" then
-      bottom = math.max(0, math.min(bottom, screenHeight - height))
+      bottom = heldBottom
       hasRoom = left + width <= bags.rightEnd
     else
-      left = math.max(0, math.min(left, UIParent:GetWidth() - width))
+      left = heldLeft
       hasRoom = bottom >= 0 and bottom + height <= screenHeight
     end
     for _, other in ipairs(bags.inTheWay) do
@@ -991,19 +1056,22 @@ local function spotAt(side, bags)
     end
   end
   return {
-    side = side, hasRoom = hasRoom,
+    side = side, hasRoom = hasRoom, left = heldLeft, bottom = heldBottom, width = width, height = height,
     point = "BOTTOM" .. corner, frame = bag.frame, relativePoint = bagEdge .. bagCorner, x = x, y = y,
   }
+end
+
+-- Returns the side that the player has chosen, nil for left: nothing is saved for it. An unknown word, for example from
+-- a later version, counts as left too.
+local function chosenSide()
+  local side = BaggregateDB.panelSide
+  if side == "above" or side == "right" or side == "below" then return side end
 end
 
 -- Returns the spot at the player's side, or else at the first side with room. Without any the panel is above the bags,
 -- held on the screen.
 local function spotNow(bags)
-  local chosen = BaggregateDB.panelSide
-  if chosen ~= "above" and chosen ~= "right" and chosen ~= "below" then
-    chosen = "left" -- nothing is saved for it. An unknown word, for example from a later version, counts as left too.
-  end
-  local spot = spotAt(chosen, bags)
+  local spot = spotAt(chosenSide() or "left", bags)
   if spot.hasRoom then return spot end
   for _, side in ipairs(SIDES) do
     spot = spotAt(side, bags)
@@ -1012,9 +1080,33 @@ local function spotNow(bags)
   return spotAt("above", bags)
 end
 
+-- Returns the spot with room that is nearest to the carried panel, from middle to middle. If two are equally near, the
+-- one that spotNow takes first. Without any it is above the bags as well.
+local function nearestSpot(bags)
+  local nearest = spotNow(bags)
+  -- The client may have no place to tell for a frame. Then the panel goes where it would stand without the drag.
+  if not panel:GetLeft() then return nearest end
+  local function getDistance(spot) -- squared, which is enough to compare
+    local x = spot.left + spot.width / 2 - (panel:GetLeft() + panel:GetRight()) / 2
+    local y = spot.bottom + spot.height / 2 - (panel:GetBottom() + panel:GetTop()) / 2
+    return x * x + y * y
+  end
+  for _, side in ipairs(SIDES) do
+    local spot = spotAt(side, bags)
+    if spot.hasRoom and getDistance(spot) < getDistance(nearest) then
+      nearest = spot
+    end
+  end
+  return nearest
+end
+
+local standing = {} -- the spot of the last look or redraw, while the panel is carried the one it would stand at
+
 -- Beside the bags, or at the fixed place when no bag window is shown.
 -- Always held at the bottom edge, so that the panel grows upward and the buttons stay where they are.
+-- A carried panel only gets its height, so nothing but the mouse moves it.
 -- isLook: false for a redraw. Then the height of the last look decides, so that a row never changes the side.
+-- Returns what measureBags found.
 local function place(isLook)
   if isLook then
     heightAtLook = contentHeight
@@ -1024,13 +1116,20 @@ local function place(isLook)
     or { point = "BOTTOM", frame = UIParent, relativePoint = "TOP", x = 0, y = -COMMAND_PLACE }
   ns.fitWindow(panel, widths, getHeightAt(spot.side, contentHeight))
   filter:SetMenuAnchor(spot.side == "right" and menuOnRight or menuOnLeft)
-  panel:ClearAllPoints()
-  panel:SetPoint(spot.point, spot.frame, spot.relativePoint, spot.x, spot.y)
+  if spot.side ~= standing.side or spot.hasRoom ~= standing.hasRoom then
+    ns.hideTooltip(titleGrip) -- what it says is no longer true, and it would stay at the old place
+  end
+  standing = spot
+  if not carryTicker then
+    panel:ClearAllPoints()
+    panel:SetPoint(spot.point, spot.frame, spot.relativePoint, spot.x, spot.y)
+  end
+  return bags
 end
 
 -- Returns the left and the upper edge for ns.placeWindow. Goes from one frame in the way to the next. If that leads off
--- the right of the screen, it starts again and then comes back to the left. Each of these ways keeps its direction, so
--- it comes to an end.
+-- the left of the screen, it may start again to the right. If it leads off the right, it starts again and then comes
+-- back to the left. Each of these ways keeps its direction, so it comes to an end.
 local function findPlace(window, tracker)
   local width, height = window:GetWidth(), window:GetHeight()
   local screenWidth, highestBottom = UIParent:GetWidth(), UIParent:GetHeight() - height
@@ -1075,6 +1174,13 @@ local function findPlace(window, tracker)
   end
 
   walk(true)
+  if left < 0 then
+    left = 0
+    if findTouchedBag() then -- the other side of the tracker is better than a place over panel or bags
+      goesLeft = false
+      walk(true)
+    end
+  end
   if left + width > screenWidth then -- no free place: over our other windows, but not over panel and bags
     walk(false)
     left = math.min(left, screenWidth - width)
@@ -1146,6 +1252,90 @@ local function draw(isLook)
   shownTotal = summary.total
 end
 
+-- Dragging the panel, and the title that hints at it
+
+-- Returns the spot where the carried panel would land, nil without a bag window, and shows it to the player.
+local function showLanding()
+  local bags = place(true)
+  local spot = bags and nearestSpot(bags)
+  landing:SetShown(spot ~= nil)
+  if spot then
+    landing:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", spot.left, spot.bottom)
+    landing:SetSize(spot.width, spot.height)
+  end
+  SetCursor("UI_MOVE_CURSOR") -- every time: the title takes it away when the mouse slips off it
+  return spot
+end
+
+-- Returns nothing, like putDown: otherwise the title would move the panel as well.
+local function pickUp()
+  if carryTicker or not standing.side then return end
+  carryTicker = C_Timer.NewTicker(SECONDS_BETWEEN_LOOKS, showLanding)
+  pointAt(nil)
+  ns.hideTooltip(titleGrip)
+  panel:SetFrameStrata("HIGH") -- above the bags, the bank and the blue place
+  panel:StartMoving()
+  showLanding()
+  landing:Raise()
+end
+
+-- Also runs when the panel was hidden in the middle of the drag. Then the player has not put it anywhere.
+local function putDown()
+  if not carryTicker then return end
+  local spot = panel:IsVisible() and showLanding()
+  carryTicker:Cancel()
+  carryTicker = nil
+  landing:Hide()
+  panel:StopMovingOrSizing()
+  panel:SetFrameStrata("MEDIUM")
+  SetCursor(nil)
+  if not panel:IsVisible() then return end
+
+  -- Only another side than the one where the panel would stand anyway is a choice. That is asked now and not when the
+  -- drag began, because the bank may have opened or closed since.
+  if spot and spot.side ~= standing.side then
+    BaggregateDB.panelSide = spot.side ~= "left" and spot.side or nil
+  end
+  place(true)
+  panel:Raise() -- over our other windows, if one stands there
+  if spot then
+    landingMotion:Restart()
+  end
+  pointAt(partUnderMouse())
+end
+
+local function explainTitle()
+  if carryTicker or not standing.side then return end
+  local chosen = chosenSide()
+  GameTooltip:SetOwner(titleGrip, "ANCHOR_TOP")
+  GameTooltip_SetTitle(GameTooltip, "Drag to another side of your bags")
+  if standing.side ~= (chosen or "left") or not standing.hasRoom then
+    GameTooltip_AddNormalLine(GameTooltip, NO_ROOM[chosen or "left"])
+  end
+  if chosen then
+    GameTooltip_AddInstructionLine(GameTooltip, "<Right-click to reset>")
+  end
+  GameTooltip:Show()
+end
+
+local function resetSide()
+  if carryTicker or not standing.side or not chosenSide() then return end
+  BaggregateDB.panelSide = nil
+  ns.hideTooltip(titleGrip)
+  place(true)
+  landingMotion:Restart()
+  PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+end
+
+panel:SetScript("OnDragStart", pickUp)
+panel:SetScript("OnDragStop", putDown)
+titleGrip:SetOnDragStartCallback(pickUp)
+titleGrip:SetOnDragStopCallback(putDown)
+titleGrip:SetScript("OnClick", resetSide)
+titleGrip:HookScript("OnEnter", explainTitle)
+titleGrip:HookScript("OnLeave", ns.hideTooltip)
+titleGrip:HookScript("OnHide", ns.hideTooltip)
+
 -- Opening, closing and changed settings
 
 panel:SetScript("OnShow", function()
@@ -1163,6 +1353,7 @@ panel:SetScript("OnShow", function()
   end)
 end)
 panel:SetScript("OnHide", function()
+  putDown()
   ns.stopBagWatch()
   pointAt(nil)
 end)
