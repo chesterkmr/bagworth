@@ -10,8 +10,8 @@ local toc = standIns.readToc()
 
 local SCREEN_WIDTH, SCREEN_HEIGHT = 1600, 900
 local SIZE = "252 254" -- of the window, from the build sheet
--- 352 is from the build sheet. At 200% "Not counted in this language", 28 letters, is the widest text.
-local SIZE_AT_200 = 32 + 32 + 28 * 20 * 0.5 .. " 352"
+-- 352 is from the build sheet. At 200% the three buttons are the widest part.
+local SIZE_AT_200 = 32 + (72 + 28) + 8 + (60 + 28) + 16 + (84 + 28) .. " 352"
 local FIRST_CORNER = "16 577" -- 16 from the left, in the middle: 900 / 2 + 254 / 2
 local LETTER_WIDTH = 0.5 -- of the height of the font
 
@@ -218,6 +218,7 @@ local function newGame(saved, now, arrival, texts, prices)
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
+  for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
   for name, text in pairs(ENGLISH) do globals[name] = text end
   for name, text in pairs(texts or {}) do globals[name] = text end
 
@@ -380,13 +381,16 @@ local function newGame(saved, now, arrival, texts, prices)
   function game.showInterface(shown) uiParent:SetShown(shown) end
 
   -- When the mouse is released, the game picks the anchor. Here it is the lower right corner.
-  function game.drag(left, top)
+  function game.startDrag(left, top)
     window.scripts.OnDragStart(window, window.dragButton)
     assert(window.isMoving and window.dragButton == "LeftButton", "the window does not follow the mouse")
     window.points = { BOTTOMRIGHT = {
       relativeTo = uiParent, relativePoint = "BOTTOMRIGHT",
       x = left + window.width - SCREEN_WIDTH, y = top - window.height,
     } }
+  end
+  function game.drag(left, top)
+    game.startDrag(left, top)
     window.scripts.OnDragStop(window)
     assert(not window.isMoving, "the window still follows the mouse")
   end
@@ -400,7 +404,7 @@ local function newGame(saved, now, arrival, texts, prices)
       count = count + 1
       func(owner)
     end
-    expectEqual("windows that listen to " .. event, count, 2)
+    expectEqual("windows that listen to " .. event, count, 3)
   end
 
   -- What the window shows
@@ -758,10 +762,12 @@ do
     game.press("Reset")
   end
 
-  game.drag(1000, 400)
-  game.BaggregateTracker:StartMoving()
+  game.startDrag(700, 500)
   game.type("tracker")
   expectEqual("closed in the middle of a drag, moving", game.BaggregateTracker.isMoving, false)
+  game.set("scale", 2)
+  game.type("tracker")
+  expectEqual("the corner stays where the drag has ended", game.corner(), "700 500")
 end
 
 do
@@ -796,7 +802,8 @@ end
 
 -- Each text of the client counts for the width, shown or not. 32: the edges of the window. A text has 100 letters.
 for name, expected in pairs({
-  START = 32 + (600 + 28) + 8 + (30 + 28), RESET = 32 + (36 + 28) + 8 + (600 + 28),
+  START = 32 + (600 + 28) + 8 + (30 + 28) + 16 + (42 + 28), RESET = 32 + (36 + 28) + 8 + (600 + 28) + 16 + (42 + 28),
+  HISTORY = 32 + (36 + 28) + 8 + (30 + 28) + 16 + (600 + 28),
   ITEMS = 32 + 24 + 8 + 600 + 16 + 49 + 8 + 21 + 8 + 21, TOTAL = 32 + 24 + 8 + 600 + 16 + 49 + 8 + 21 + 8 + 21,
   SELL_PRICE = 32 + 32 + 500, RETRIEVING_ITEM_INFO = 32 + 32 + 500,
 }) do
@@ -874,7 +881,7 @@ do
   game.type("something else")
   expectEqual("any other word closes the bag panel", game.BaggregatePanel:IsShown(), false)
   expectEqual("any other word closes the tracker", game.isOpen(), true)
-  expectEqual("windows that Escape closes", game.escapeCloses(), "BaggregatePanel")
+  expectEqual("windows that Escape closes", game.escapeCloses(), "BaggregatePanel BaggregateHistory")
 
   game.press("Start")
   game.wait(5)

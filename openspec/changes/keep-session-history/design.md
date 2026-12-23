@@ -67,7 +67,7 @@ Measuring goes over all entries (sheet: "Layout"), not only the visible ones.
 The sheet goes by `IsMouseOver()`, because the row loses the mouse to its own X. When another window covers the row, that stays true, and the row stays lit. One function therefore lights a row and first puts out the one before, so at most one is left over until the player points at the next. Nothing can be clicked through the other window.
 
 **9. The place follows the sheet ("Place").**
-The window starts out anchored to the middle of the screen, because without any anchor `GetLeft` returns nothing. One function sets the top left corner and keeps the window on the screen. Opening uses it with the place beside the tracker unless `IsUserPlaced()`, and measuring anew with the present corner. If the client does not remember a dragged window (task 7.6), its corner is saved in `BaggregateDB`.
+The window starts out anchored to the middle of the screen, because without any anchor `GetLeft` returns nothing. One function sets the top left corner and keeps the window on the screen. Opening uses it with the place beside the tracker unless `IsUserPlaced()`, and measuring anew with the present corner. `ns.makeMovable` calls `StopMovingOrSizing` only while a drag is running, because the call alone may already mark the window as placed. If the client does not remember a dragged window (task 7.6), its corner is saved in `BaggregateDB`.
 
 **10. Date and length use the client's formats.** `date("*t", startedAt)` gives the player's local day. `FormatShortDate(day, month, year % 100)`, because the format takes the year as it comes (Dump `GlobalStrings/enUS.lua:19215`).
 
@@ -90,8 +90,8 @@ Everything not listed is in the sheet or already in `forever-api.md`.
 | `UnitName("player")` | Docs `UnitDocumentation.lua:2489`. Its result can be hidden for other units, but by the docs not for player-controlled ones |
 | `date`, `FormatShortDate` | Dump `GlobalAPI.lua:6944`, UI `Blizzard_SharedXML/TimeUtil.lua:485` |
 | `ScrollUtil.InitScrollBoxListWithScrollBar`, `CreateScrollBoxListLinearView` | UI `Blizzard_SharedXML/Shared/Scroll/ScrollUtil.lua:137`, `ScrollBoxLinearView.lua:246` |
-| `view:SetElementInitializer`, `view:SetElementExtent` | same folder, `ScrollBoxListView.lua:496, 677` |
-| `scrollBox:SetDataProvider`, `ScrollToElementData`, `ScrollBoxConstants` | same folder, `ScrollBox.lua:703, 855, 12` |
+| `view:SetElementInitializer`, `view:SetElementExtent`, `view:SetPanExtent` | same folder, `ScrollBoxListView.lua:496, 677`, `ScrollBoxView.lua:78` |
+| `scrollBox:SetDataProvider`, `RemoveDataProvider`, `ScrollToElementData`, `FindFrame`, `ScrollBoxConstants` | same folder, `ScrollBox.lua:703, 674, 855, 344, 12` |
 | `scrollBar:SetHideIfUnscrollable` | same folder, `ScrollBar.lua:209` |
 | `CreateDataProvider` | UI `Blizzard_SharedXML/DataProvider.lua:277` |
 | `StaticPopupDialogs`, `StaticPopup_Show`, `StaticPopup_Hide` | UI `Blizzard_StaticPopup/StaticPopup.lua:309, 450` |

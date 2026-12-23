@@ -1,0 +1,787 @@
+-- Run from the repo root: luajit tests/history_test.lua
+-- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions and a few saved sessions,
+-- presses the buttons, moves the windows, scrolls, changes the settings, and looks at what the history window shows and
+-- where it stands. The stand-ins stop the test at any global name they do not have.
+
+local standIns = dofile("tests/own_frames.lua")
+local strict = standIns.strict
+local toc = standIns.readToc()
+
+local SCREEN_WIDTH, SCREEN_HEIGHT = 1365, 768 -- as in the build sheet
+local SIZE = "304 372" -- of the window, from the build sheet
+local LETTER_WIDTH = 0.5 -- of the height of the font
+
+-- Those that start with UserScaled follow the Text Size.
+local FONT_HEIGHTS = {
+  NumberFontNormalLarge = 16, GameFontHighlight = 12, UserScaledFontGameNormal = 12,
+  UserScaledFontGameHighlight = 12, UserScaledFontGameHighlightSmall = 10, UserScaledFontNumberNormalRight = 14,
+}
+
+-- Where a point of a frame lies, as parts of its width and height from its lower left corner.
+local POINTS = {
+  TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 },
+  LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 },
+  BOTTOMLEFT = { 0, 0 }, BOTTOM = { 0.5, 0 }, BOTTOMRIGHT = { 1, 0 },
+}
+
+local NOTHING_SAVED = "No sessions yet. Reset in the tracker saves one."
+
+local function expectEqual(name, actual, expected)
+  assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
+end
+
+-- day: of December 2026
+local function newEntry(day, zone, seconds, character, copper, isIncomplete)
+  return {
+    startedAt = 1797854400 + (day - 21) * 24 * 3600, zone = zone, character = character, seconds = seconds,
+    copper = copper, isIncomplete = isIncomplete or false,
+  }
+end
+
+-- What newGame gets as entries unless a test needs others, and how each of them looks in the list.
+local function savedEntries()
+  return {
+    newEntry(23, "Felwood", 3600, "Thornwick", 500000),
+    newEntry(22, "Eastern Plaguelands", 1800, "Thornwick", 1000000),
+    newEntry(22, "Westfall", 7384.9, "Mossbeard", 12750),
+    newEntry(21, nil, 3600, "Thornwick", 1234567),
+    newEntry(20, "Blackrock Depths", 3600, "Grimhollow", 1000000, true),
+    newEntry(19, "Winterspring", 3600, "Thornwick", 45),
+    newEntry(5, "Tanaris", 360000, "Grimhollow", 1000000),
+  }
+end
+local LINES = {
+  "Felwood | 50g |  | 12/23/26 01:00:00 Thornwick | gray 25%",
+  "Eastern Plaguelands | 200g |  | 12/22/26 00:30:00 Thornwick | gold 100%",
+  "Westfall | 62s | 15c | 12/22/26 02:03:04 Mossbeard | gray 3%",
+  "Unknown | 123g | 45s | 12/21/26 01:00:00 Thornwick | gray 62%",
+  "Blackrock Depths | 100g |  | 12/20/26 01:00:00 Grimhollow Incomplete | gray 50%",
+  "Winterspring |  | 45c | 12/19/26 01:00:00 Thornwick | gray 3%",
+  "Tanaris | 1g |  | 12/05/26 100:00:00 Grimhollow | gray 3%",
+}
+local BEST = "200g | Eastern Plaguelands | 12/22/26 00:30:00 Thornwick"
+
+-- Logs in with a paused session of half an hour that made 3 gold per hour, so that the tracker is open.
+-- entries: the saved history. session: fields of the session that differ. texts: texts of the client that differ.
+local function newGame(entries, session, texts)
+  local game = { sounds = {}, scale = 1, isColorblind = false }
+  local callbacks = {}
+
+  -- Our own frames, with sizes, places and texts that can be measured
+
+  local created, Own, createFrame = standIns.newFrames(game)
+  local uiParent = createFrame()
+
+  local createText = Own.CreateFontString
+  function Own:CreateFontString(_, _, font)
+    local text = createText(self)
+    text.font = font
+    return text
+  end
+  function Own:SetNormalFontObject(font) self.Text.font = font end
+  function Own:SetFontHeight(height) self.fontHeight = height end
+  function Own:GetStringHeight()
+    local scale = self.font:find("^UserScaled") and game.scale or 1
+    return self.fontHeight or FONT_HEIGHTS[self.font] * scale
+  end
+  function Own:GetUnboundedStringWidthForText(text) return #text * self:GetStringHeight() * LETTER_WIDTH end
+
+  function Own:SetAtlas(atlas) self.atlas = atlas end
+  function Own:SetWidth(width) self.width = width end
+  function Own:SetHeight(height) self.height = height end
+  function Own:ClearAllPoints() self.points = nil end
+  function Own:SetPoint(point, relativeTo, relativePoint, x, y)
+    self.points = self.points or {}
+    self.points[point] = { relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
+  end
+
+  -- Left, right, top and bottom on the screen, from its lower left corner.
+  local function edgesOf(object)
+    if object == uiParent then return 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0 end
+    if object.covers then return edgesOf(object.covers) end
+    local x, y = {}, {} -- [part of the width or height] = where it lies
+    for point, anchor in pairs(object.points) do
+      local left, right, top, bottom = edgesOf(anchor.relativeTo)
+      local own, other = POINTS[point], POINTS[anchor.relativePoint]
+      x[own[1]] = left + other[1] * (right - left) + anchor.x
+      y[own[2]] = bottom + other[2] * (top - bottom) + anchor.y
+    end
+    local function resolve(places, size)
+      if places[0] and places[1] then return places[0], places[1] end
+      local start = places[0] or places[1] and places[1] - size or places[0.5] - size / 2
+      return start, start + size
+    end
+    local isText = object.font ~= nil
+    local left, right = resolve(x, object.width or isText and object:GetUnboundedStringWidthForText(object.text) or 0)
+    local bottom, top = resolve(y, object.height or isText and object:GetStringHeight() or 0)
+    return left, right, top, bottom
+  end
+  function Own:GetLeft() return (edgesOf(self)) end
+  function Own:GetRight() return select(2, edgesOf(self)) end
+  function Own:GetTop() return select(3, edgesOf(self)) end
+  function Own:GetWidth() return self:GetRight() - self:GetLeft() end
+  function Own:GetHeight() return self:GetTop() - select(4, edgesOf(self)) end
+  function Own:Raise() game.raised = self end
+
+  function Own:StartMoving() self.isMoving, self.isPlaced = true, true end
+  -- Whether this alone marks a window as placed by the player is not known. Here it does.
+  function Own:StopMovingOrSizing() self.isMoving, self.isPlaced = false, true end
+  function Own:IsUserPlaced() return self.isPlaced or false end
+
+  function Own:SetValue(value, interpolation)
+    expectEqual("the bars of the history glide", interpolation, self.edge and 1 or nil)
+    self.value = value
+  end
+  function Own:SetStatusBarColor(...) self.barColor = table.concat({ ... }, " ") end
+  function Own:Restart() self.isRunning = true end
+  function Own:Stop() self.isRunning = false end
+  function Own:SetEnabled(enabled) self.isDisabled = not enabled end
+
+  -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
+  local function getMoneyString(copper, separatesThousands)
+    local units = game.isColorblind and { " gold", " silver", " copper" } or { "g", "s", "c" }
+    local gold, silver, rest = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    if gold > 0 then
+      local digits = tostring(gold)
+      if separatesThousands then digits = digits:gsub("^(%d+)(%d%d%d)$", "%1,%2") end
+      table.insert(parts, digits .. units[1])
+    end
+    if silver > 0 then table.insert(parts, silver .. units[2]) end
+    if rest > 0 or #parts == 0 then table.insert(parts, rest .. units[3]) end
+    return table.concat(parts, " ")
+  end
+
+  -- An owner has one callback per event, so a second one ends the first.
+  local function registerCallback(_, event, func, owner)
+    callbacks[event] = callbacks[event] or {}
+    callbacks[event][owner] = func
+  end
+
+  local function doNothing() end
+  local gold = { r = 1, g = 0.8, b = 0 }
+  local slashCommands, specialFrames = {}, {}
+  local globals = {
+    ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
+    CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
+    GetTime = function() return 1000 end, GetServerTime = function() return 0 end,
+    UnitName = function() return "Anna" end,
+    PlaySound = function(sound) table.insert(game.sounds, sound) end,
+    SOUNDKIT = strict("SOUNDKIT", {
+      IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
+    }),
+    GetMoneyString = getMoneyString, HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d",
+    TextSizeManager = {
+      GetScaledValue = function(_, value) return value * game.scale end,
+      GetScaledValueWeighted = function(_, value) return value * (1 + (game.scale - 1) / 2) end,
+      GetFontBaseHeight = function(_, font) return FONT_HEIGHTS[font] or 0 end,
+    },
+    EventRegistry = { RegisterCallback = registerCallback },
+    CVarCallbackRegistry = { RegisterCallback = registerCallback },
+    COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
+    NORMAL_FONT_COLOR = gold,
+
+    -- Only for the tracker and the bag panel
+    START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", SELL_PRICE = "Sell Price",
+    RETRIEVING_ITEM_INFO = "Retrieving item information", QUEUED_STATUS_SUSPENDED = "Paused",
+    ContainerFrameCombinedBags = strict("bag window", {
+      IsVisible = function() return false end, GetLeft = doNothing, GetTop = doNothing,
+    }),
+    NUM_CONTAINER_FRAMES = 0,
+    Enum = strict("Enum", {
+      ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
+      ItemQualityMeta = { NumValues = 9 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+    }),
+    ColorManager = { GetColorDataForItemQuality = function() return gold end },
+    GameTooltip = { IsOwned = function() return false end },
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
+    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
+    hooksecurefunc = doNothing,
+  }
+  for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
+  for name, text in pairs(standIns.texts.English) do globals[name] = text end
+  for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, text in pairs(texts or {}) do globals[name] = text end
+
+  local writable = { SLASH_BAGGREGATE1 = true }
+  local environment = strict("_G", globals, writable)
+  globals._G = environment
+  local ns = { getVendorPrice = doNothing, startBagWatch = doNothing, stopBagWatch = doNothing }
+  for _, file in ipairs(toc.files) do
+    if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
+  end
+
+  writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
+  globals.BaggregateDB = { history = entries }
+  globals.BaggregateCharacterDB = { session = {
+    activeSeconds = 1800, coins = 15000, items = 0, waiting = {}, isIncomplete = false,
+    startedAt = newEntry(24).startedAt, zone = "Duskwood",
+  } }
+  for key, value in pairs(session or {}) do globals.BaggregateCharacterDB.session[key] = value end
+  for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD" }) do
+    for index = 1, #created do
+      local frame = created[index]
+      if frame.events[event] then
+        frame.scripts.OnEvent(frame, event, event == "ADDON_LOADED" and "Baggregate" or true, false)
+      end
+    end
+  end
+
+  local window, tracker = game.BaggregateHistory, game.BaggregateTracker
+
+  local function find(what, accepts)
+    for _, object in ipairs(created) do
+      if accepts(object) then return object end
+    end
+    error("there is no " .. what)
+  end
+  local function textIn(parent, font)
+    return find(font, function(object) return object.parent == parent and object.font == font end)
+  end
+  local list = find("list", function(object) return object.template == "WowScrollBoxList" end)
+  local bestZone = textIn(window.content, "UserScaledFontGameNormal")
+  local bestFacts = find("best facts", function(object) return object.day and object.parent == window.content end)
+  local sentence = textIn(window.content, "UserScaledFontGameHighlight")
+  local lines = {}
+  for _, object in ipairs(created) do
+    if object.atlas == "UI-Character-Info-ScrollLine-Long" then table.insert(lines, object) end
+  end
+
+  -- The player
+
+  -- In which order the game calls the last two handlers is not confirmed, so the button has to be right in both.
+  function game.press(word, isClickFirst)
+    local button = find("button " .. word, function(object)
+      return object.template == "UIPanelButtonTemplate" and object.text == word
+    end)
+    assert(button:IsVisible() and not button.isDisabled, word .. " cannot be pressed")
+    button.scripts.OnMouseDown(button, "LeftButton")
+    if isClickFirst then button.scripts.OnClick(button, "LeftButton", false) end
+    button.scripts.OnMouseUp(button, "LeftButton")
+    if not isClickFirst then button.scripts.OnClick(button, "LeftButton", false) end
+  end
+  function game.close()
+    local button = find("X", function(object)
+      return object.template == "UIPanelCloseButtonDefaultAnchors" and object.parent == window
+    end)
+    button.scripts.OnClick(button, "LeftButton", false)
+  end
+  function game.escape()
+    for _, name in ipairs(specialFrames) do
+      if game[name]:IsShown() then game[name]:Hide() end
+    end
+  end
+  function game.toggleTracker() slashCommands.BAGGREGATE("tracker") end
+  -- When the interface comes back, the game closes the same windows as Escape: Blizzard_Game/Shared/Game.lua:91
+  function game.showInterface(shown)
+    uiParent:SetShown(shown)
+    if shown then game.escape() end
+  end
+
+  -- left, top: from the upper left corner of the screen. When the mouse is released, the game picks the anchor. Here it
+  -- is the lower right corner.
+  function game.startDrag(dragged, left, top)
+    local width, height = dragged:GetWidth(), dragged:GetHeight()
+    dragged.scripts.OnDragStart(dragged, "LeftButton")
+    dragged.points = { BOTTOMRIGHT = {
+      relativeTo = uiParent, relativePoint = "BOTTOMRIGHT", x = left + width - SCREEN_WIDTH,
+      y = SCREEN_HEIGHT - top - height,
+    } }
+  end
+  function game.drag(dragged, left, top)
+    game.startDrag(dragged, left, top)
+    dragged.scripts.OnDragStop(dragged)
+  end
+
+  -- setting: "scale" or "isColorblind"
+  function game.set(setting, value)
+    game[setting] = value
+    local event = setting == "scale" and "TextSizeManager.OnTextScaleUpdated" or "colorblindMode"
+    for owner, func in pairs(callbacks[event]) do func(owner) end
+  end
+  game.scroll = list.scroll
+
+  -- What the window shows
+
+  local function factsIn(facts)
+    expectEqual("the sign stands without its word", facts.sign:IsVisible(), facts.word:IsVisible())
+    return table.concat({
+      facts.day.text, facts.length.text, facts.character.text, facts.word:IsVisible() and facts.word.text or nil,
+    }, " ")
+  end
+
+  -- Number, zone, facts, and whether the light is missing
+  function game.best()
+    local best = { window.number.text, bestZone.text, bestFacts:IsVisible() and factsIn(bestFacts) or "no facts" }
+    if not window.light:IsVisible() then table.insert(best, "no light") end
+    return table.concat(best, " | ")
+  end
+
+  -- Each visible row from the top down: zone, both amounts, facts, color and length of the bar
+  function game.rows()
+    local rows = {}
+    for index, row in ipairs(list.getRows()) do
+      assert(row:IsVisible(), "a row is hidden")
+      local color = ({ ["1 0.8 0"] = "gold", ["0.7 0.7 0.7"] = "gray" })[row.bar.barColor]
+      rows[index] = ("%s | %s | %s | %s | %s %.0f%%"):format(row.zone.text, row.largerCoin.text, row.smallerCoin.text,
+        factsIn(row.facts), assert(color, "color of the bar"), row.bar.value * 100)
+    end
+    return table.concat(rows, "\n")
+  end
+
+  function game.sentence() return sentence:IsVisible() and sentence.text or "" end
+
+  -- The zones of the rows that light up
+  function game.flashes()
+    local zones = {}
+    for _, object in ipairs(created) do
+      if object.isRunning and object.parent.covers and object.parent.covers.facts then
+        assert(object.parent.covers:IsVisible(), "a hidden row lights up")
+        table.insert(zones, object.parent.covers.zone.text)
+      end
+    end
+    return table.concat(zones, ", ")
+  end
+
+  -- How the History button looks: "Up" or "Down"
+  function game.button()
+    local button = find("History", function(object)
+      return object.template == "UIPanelButtonTemplate" and object.text == "History"
+    end)
+    assert(button:IsVisible() and button.parent == tracker.content, "the button is not in the tracker")
+    return button.Middle.file:match("^Interface\\Buttons\\UI%-Panel%-Button%-(%a+)$")
+  end
+
+  function game.isOpen() return window:IsVisible() end
+  function game.size() return window.width .. " " .. window.height end
+  function game.countObjects() return #created end
+
+  -- The edges, counted from the upper left corner of the screen
+  function game.place()
+    local left, right, top, bottom = edgesOf(window)
+    return ("%g to %g, %g to %g"):format(left, right, SCREEN_HEIGHT - top, SCREEN_HEIGHT - bottom)
+  end
+
+  -- Of a part: distance from the left end of the content and from the top of the window, width, height
+  local function measure(object, from, distance)
+    local left, right, top, bottom = edgesOf(object)
+    return ("%g %g %g %g"):format(left - from:GetLeft() - distance, from:GetTop() - top, right - left, top - bottom)
+  end
+
+  -- Light, number, zone, facts, upper line, list, scroll bar, lower line
+  function game.layout()
+    local parts = {}
+    for _, object in ipairs({
+      window.light, window.number, bestZone, bestFacts, lines[1], list, list.scrollBar, lines[2],
+    }) do
+      table.insert(parts, measure(object, window, 18))
+    end
+    return table.concat(parts, ", ")
+  end
+
+  -- Of the first row: strip, bar, day, right ends of both amounts
+  function game.rowLayout()
+    local row = list.getRows()[1]
+    local left = row:GetLeft()
+    return table.concat({
+      measure(row.flash.parent, row, 0), measure(row.bar, row, 0), measure(row.facts, row, 0),
+      ("%g %g"):format(row.largerCoin:GetRight() - left, row.smallerCoin:GetRight() - left),
+    }, ", ")
+  end
+
+  -- No text is cut off, runs into another one or leaves its place.
+  function game.expectFit(name)
+    local function expectOrder(what, ...)
+      local places = { ... }
+      for index = 2, #places do
+        assert(places[index - 1] <= places[index] + 1e-6, ("%s, %s: %s"):format(name, what, table.concat(places, " ")))
+      end
+    end
+    local function expectFacts(what, facts, left, right)
+      local gap = 8 * game.scale
+      expectOrder(what, left, facts.day:GetLeft(), facts.day:GetRight(), facts.length:GetLeft() - gap)
+      expectOrder(what, facts.length:GetRight(), facts.character:GetLeft() - gap)
+      local lastRight = facts.character:GetRight()
+      if facts.word:IsShown() then
+        expectOrder(what, lastRight, facts.sign:GetLeft() - gap)
+        expectOrder(what, facts.sign:GetRight(), facts.word:GetLeft() - 3)
+        lastRight = facts.word:GetRight()
+      end
+      expectOrder(what, lastRight, right)
+    end
+
+    local innerLeft, innerRight = window:GetLeft() + 18, window:GetRight() - 12
+    expectOrder("number", innerLeft, window.number:GetLeft(), window.number:GetRight(), innerRight)
+    expectOrder("best zone", innerLeft, bestZone:GetLeft(), bestZone:GetRight(), innerRight)
+    if bestFacts:IsVisible() then expectFacts("best facts", bestFacts, innerLeft, innerRight) end
+    for index, row in ipairs(list.getRows()) do
+      local left, right = row:GetLeft() + 6, row:GetRight() - 6
+      expectOrder("amounts of row " .. index, left, row.zone:GetLeft())
+      expectOrder("amounts of row " .. index, row.zone:GetRight() + 16, row.largerCoin:GetLeft())
+      expectOrder("amounts of row " .. index, row.largerCoin:GetRight() + 8, row.smallerCoin:GetLeft())
+      expectOrder("amounts of row " .. index, row.smallerCoin:GetRight(), right)
+      expectFacts("facts of row " .. index, row.facts, left, right - 24)
+    end
+  end
+
+  return game
+end
+
+local function open(...)
+  local game = newGame(...)
+  game.press("History")
+  return game
+end
+
+-- first: the entry of savedEntries in the uppermost row
+local function expectRows(name, game, first)
+  expectEqual(name, "\n" .. game.rows(), "\n" .. table.concat(LINES, "\n", first, first + 4))
+end
+
+local function repeated(count, ...)
+  local entries = {}
+  for index = 1, count do entries[index] = newEntry(...) end
+  return entries
+end
+
+-- What the window shows, and its sizes from the build sheet
+
+do
+  local game = open(savedEntries())
+  expectEqual("best session", game.best(), BEST)
+  expectRows("rows", game, 1)
+  expectEqual("sentence", game.sentence(), "")
+  expectEqual("size", game.size(), SIZE)
+  -- Light, number, zone, facts, line, list, scroll bar, line. The scroll bar gets its width from its template.
+  expectEqual("layout", game.layout(),
+    "0 25 274 62, 113 29 48 24, 80 56 114 12, 64 72 146 10, 0 92 274 8, -6 100 268 250, 266 100 0 250, 0 350 274 8")
+  -- Strip, bar, facts, right ends of the amounts
+  expectEqual("layout of a row", game.rowLayout(), "0 0 268 50, 6 37 256 8, 6 21 146 10, 233 262")
+  game.expectFit("normal Text Size")
+
+  game.set("scale", 2)
+  expectEqual("height at 200%", game.BaggregateHistory.height, 538)
+  -- The facts of Blackrock Depths are the widest part: day, length, character, sign and word, room for the X.
+  local width = 80 + 16 + 90 + 16 + 100 + 16 + 12 + 3 + 100 + 24
+  expectEqual("size of a row at 200%", game.rowLayout():match("^%S+ %S+ (%S+ %S+),"), 12 + width .. " 74")
+  expectRows("rows at 200%", game, 1)
+  game.expectFit("200%")
+  game.set("scale", 1.1)
+  expectEqual("a row has no fractions", game.rowLayout():match("^%S+ %S+ %S+ (%S+),"), "53")
+  game.set("scale", 1)
+  expectEqual("size back at 100%", game.size(), SIZE)
+
+  game.press("History")
+  game.set("scale", 2)
+  game.set("isColorblind", true)
+  game.press("History")
+  expectEqual("height after a change while closed", game.BaggregateHistory.height, 538)
+  expectEqual("best session after a change while closed", game.best(), (BEST:gsub("200g", "200 gold")))
+  game.expectFit("200% and colorblind mode")
+end
+
+do
+  local game = open({ newEntry(21, "Duskwood", 1800, "Anna", 61728394.5), newEntry(20, "Westfall", 1800, "Anna", 300) })
+  expectEqual("a coin instead of its name", game.rows():match("[^\n]+$"),
+    "Westfall | 6s |  | 12/20/26 00:30:00 Anna | gray 3%")
+  game.set("isColorblind", true)
+  expectEqual("colorblind mode switched on while open", game.rows():match("[^\n]+$"),
+    "Westfall | 6 silver |  | 12/20/26 00:30:00 Anna | gray 3%")
+  game.set("scale", 2)
+  expectEqual("large amounts, best session", game.best(),
+    "12,345 gold 67 silver | Duskwood | 12/21/26 00:30:00 Anna")
+  expectEqual("large amounts, rows", game.rows(),
+    "Duskwood | 12,345 gold | 67 silver | 12/21/26 00:30:00 Anna | gold 100%\n"
+    .. "Westfall | 6 silver |  | 12/20/26 00:30:00 Anna | gray 3%")
+  expectEqual("the number is the widest part", game.BaggregateHistory.width, 48 + 21 * 24)
+  game.expectFit("large amounts")
+end
+
+-- Every entry counts for the width, also one that is out of sight. 48: the edges of the window and what follows a row.
+for name, case in pairs({
+  zone = { 60 * 6 + 16 + 14 + 8 + 21, newEntry(1, ("x"):rep(60), 3600, "Anna", 10000) },
+  character = { 40 + 8 + 40 + 8 + 60 * 5 + 24, newEntry(1, "Duskwood", 3600, ("x"):rep(60), 10000) },
+  incomplete = {
+    40 + 8 + 40 + 8 + 60 * 5 + 8 + 12 + 3 + 50 + 24, newEntry(1, "Duskwood", 3600, ("x"):rep(60), 10000, true),
+  },
+}) do
+  local entries = repeated(6, 2, "Westfall", 3600, "Anna", 10000)
+  table.insert(entries, case[2])
+  local game = open(entries)
+  expectEqual("width with a long " .. name, game.BaggregateHistory.width, 48 + case[1])
+  game.scroll(2)
+  game.expectFit("long " .. name)
+end
+
+-- In Chinese the small font is 15 high instead of 10. It stands in the best session and in five rows.
+do
+  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 15
+  local game = open(savedEntries())
+  expectEqual("height with a higher small font", game.BaggregateHistory.height, 372 + 6 * 5)
+  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 10
+end
+
+do
+  local game = open({
+    newEntry(21, "A", 3600, "Anna", 9999), newEntry(21, "B", 3600, "Anna", 10000),
+    newEntry(21, "C", 3600, "Anna", 10099),
+  })
+  expectEqual("just below and above one gold", game.rows(),
+    "A | 99s | 99c | 12/21/26 01:00:00 Anna | gray 100%\nB | 1g |  | 12/21/26 01:00:00 Anna | gold 100%\n"
+    .. "C | 1g |  | 12/21/26 01:00:00 Anna | gold 100%")
+end
+
+-- The best session
+
+do
+  local entries = savedEntries()
+  table.insert(entries, newEntry(4, "Azshara", 130, "Mossbeard", 412500)) -- 1142 gold 30 silver, and the oldest
+  local game = open(entries)
+  expectEqual("short and lucky", game.best(), "1,142g 30s | Azshara | 12/04/26 00:02:10 Mossbeard")
+  expectEqual("bar of the second best", game.rows():match("Eastern[^\n]+"),
+    "Eastern Plaguelands | 200g |  | 12/22/26 00:30:00 Thornwick | gray 18%")
+end
+
+do
+  local game = open({
+    newEntry(22, "Westfall", 3600, "Anna", 100000), newEntry(21, "Duskwood", 1800, "Anna", 100000, true),
+  })
+  expectEqual("incomplete, best session", game.best(), "20g | Duskwood | 12/21/26 00:30:00 Anna Incomplete")
+  expectEqual("incomplete, and one half as good", game.rows(),
+    "Westfall | 10g |  | 12/22/26 01:00:00 Anna | gray 50%\n"
+    .. "Duskwood | 20g |  | 12/21/26 00:30:00 Anna Incomplete | gold 100%")
+end
+
+do
+  local game = open({
+    newEntry(23, "Felwood", 3600, "Anna", 5), newEntry(22, "Westfall", 3600, "Anna", 100000),
+    newEntry(21, "Duskwood", 1800, "Anna", 50000),
+  })
+  expectEqual("equal sessions, best session", game.best(), "10g | Westfall | 12/22/26 01:00:00 Anna")
+  expectEqual("equal sessions", game.rows(),
+    "Felwood |  | 5c | 12/23/26 01:00:00 Anna | gray 3%\nWestfall | 10g |  | 12/22/26 01:00:00 Anna | gold 100%\n"
+    .. "Duskwood | 10g |  | 12/21/26 00:30:00 Anna | gold 100%")
+end
+
+do
+  local game = open({})
+  expectEqual("nothing saved, best session", game.best(), "-- |  | no facts | no light")
+  expectEqual("nothing saved, rows", game.rows(), "")
+  expectEqual("nothing saved, sentence", game.sentence(), NOTHING_SAVED)
+  expectEqual("nothing saved, size", game.size(), SIZE)
+  game.press("Reset")
+  expectEqual("the first session, best session", game.best(), "3g | Duskwood | 12/24/26 00:30:00 Anna")
+  expectEqual("the first session", game.rows(), "Duskwood | 3g |  | 12/24/26 00:30:00 Anna | gold 100%")
+  expectEqual("the first session, sentence", game.sentence(), "")
+  expectEqual("the first session lights up", game.flashes(), "Duskwood")
+end
+
+-- A long list
+
+do
+  local objects = {}
+  for _, count in ipairs({ 10, 200 }) do
+    local entries = repeated(count - 1, 21, "Westfall", 3600, "Anna", 10000)
+    table.insert(entries, newEntry(1, "Tanaris", 3600, "Anna", 5000))
+    local game = open(entries)
+    for _ = 1, count do game.scroll(1) end
+    expectEqual("the oldest of " .. count, game.rows():match("[^\n]+$"),
+      "Tanaris | 50s |  | 12/01/26 01:00:00 Anna | gray 50%")
+    table.insert(objects, game.countObjects())
+  end
+  expectEqual("frames, textures and texts for 200 entries", objects[2], objects[1])
+end
+
+do
+  local game = open(savedEntries())
+  local first = 1
+  for _, step in ipairs({ 1, 1, -1, -1 }) do
+    first = first + step
+    game.scroll(step)
+    expectRows("rows from entry " .. first, game, first)
+    game.expectFit("rows from entry " .. first)
+  end
+  game.scroll(2)
+  expectEqual("best session after scrolling", game.best(), BEST)
+  game.press("History")
+  game.press("History")
+  expectRows("the list begins at the top when it opens", game, 1)
+end
+
+-- With smaller rows the old place of a long list lies beyond its last row. It begins at the top instead.
+for _, isClosed in ipairs({ false, true }) do
+  local at = isClosed and " while closed" or " while open"
+  local entries = savedEntries()
+  for _ = 1, 30 do table.insert(entries, newEntry(1, "Tanaris", 3600, "Anna", 5000)) end
+  local game = open(entries)
+  for _, scale in ipairs({ 1.5, 1 }) do
+    game.scroll(#entries)
+    if isClosed then game.press("History") end
+    game.set("scale", scale)
+    if isClosed then game.press("History") end
+    expectRows("the list after a new Text Size" .. at, game, 1)
+    game.expectFit("the list after a new Text Size" .. at)
+  end
+  game.scroll(2)
+  game.set("isColorblind", true)
+  expectEqual("the list after colorblind mode", game.rows():match("^%a+"), "Felwood")
+end
+
+-- Reset while the history is open or closed
+
+do
+  local game = open(savedEntries())
+  game.scroll(2)
+  game.press("Reset")
+  expectEqual("saved while open", game.rows():match("^[^\n]+\n[^\n]+"),
+    "Duskwood | 3g |  | 12/24/26 00:30:00 Anna | gray 3%\n" .. LINES[1])
+  expectEqual("the new entry lights up", game.flashes(), "Duskwood")
+  game.scroll(3)
+  expectEqual("the row does not light up for another entry", game.flashes(), "")
+end
+
+do
+  local session = { startedAt = newEntry(20).startedAt + 1, coins = 5000000, isIncomplete = true } -- 1000 gold per hour
+  local game = open(savedEntries(), session)
+  game.press("Reset")
+  expectEqual("started before others, new best session", game.best(),
+    "1,000g | Duskwood | 12/20/26 00:30:00 Anna Incomplete")
+  expectEqual("started before others, in the middle", game.rows():match("^[^\n]+\n[^\n]+\n([^\n]+)"),
+    "Duskwood | 1,000g |  | 12/20/26 00:30:00 Anna Incomplete | gold 100%")
+  expectEqual("the old best session is measured against the new one", game.rows():match("Unknown[^\n]+"),
+    "Unknown | 123g | 45s | 12/21/26 01:00:00 Thornwick | gray 12%")
+  expectEqual("started before others, lights up", game.flashes(), "Duskwood")
+end
+
+do
+  local game = open(savedEntries(), { activeSeconds = 59 })
+  game.press("Reset")
+  expectRows("not worth saving", game, 1)
+  expectEqual("nothing lights up", game.flashes(), "")
+end
+
+do
+  local entries = savedEntries()
+  local game = newGame(entries)
+  local objects = game.countObjects()
+  game.press("Reset")
+  expectEqual("saved while closed", #entries, 8)
+  expectEqual("open after Reset", game.isOpen(), false)
+  expectEqual("nothing was drawn", game.countObjects(), objects)
+  game.press("History")
+  expectEqual("shown at the next opening", game.rows():match("^[^\n]+"),
+    "Duskwood | 3g |  | 12/24/26 00:30:00 Anna | gray 3%")
+  expectEqual("it does not light up later", game.flashes(), "")
+end
+
+-- The place on the screen. The places of the first and the third case are from the build sheet and its mockup.
+
+do
+  local game = open(savedEntries())
+  local history, tracker = game.BaggregateHistory, game.BaggregateTracker
+  expectEqual("beside a tracker that was never dragged", game.place(), "276 to 580, 257 to 629")
+  expectEqual("raised window", game.raised, history)
+  game.drag(tracker, 100, 50)
+  expectEqual("the history does not follow the tracker", game.place(), "276 to 580, 257 to 629")
+
+  -- Closed without a drag, so it still opens beside the tracker.
+  game.press("History")
+  game.drag(tracker, 1000, 500)
+  game.press("History")
+  expectEqual("on the left, moved up", game.place(), "688 to 992, 396 to 768")
+  game.close()
+  game.drag(tracker, 100, 50)
+  game.press("History")
+  expectEqual("beside the tracker again", game.place(), "360 to 664, 50 to 422")
+
+  game.set("scale", 2)
+  expectEqual("the corner stays at 200%", game.place():match("^360 to %d+, 50 to 588$"), game.place())
+  game.set("scale", 1)
+
+  game.drag(history, 700, 100)
+  expectEqual("dragged", game.place(), "700 to 1004, 100 to 472")
+  game.set("scale", 2)
+  expectEqual("dragged, the corner stays at 200%", game.place():match("^700 to %d+, 100 to 638$"), game.place())
+  game.set("scale", 1)
+  game.press("History")
+  game.drag(tracker, 16, 257)
+  game.press("History")
+  expectEqual("opens where it was left", game.place(), "700 to 1004, 100 to 472")
+
+  game.drag(history, 1061, 396)
+  expectEqual("in the corner of the screen", game.place(), "1061 to 1365, 396 to 768")
+  game.set("scale", 2)
+  expectEqual("stays on the screen at 200%", game.place():match("^%d+ to 1365, 230 to 768$"), game.place())
+end
+
+do
+  -- 100 letters: 48 + 600 + 16 + 14 + 8 + 21 wide
+  local entries = { newEntry(21, ("x"):rep(100), 3600, "Anna", 10000) }
+  for name, case in pairs({ right = { 500, "658 to 1365, 100 to 472" }, left = { 620, "0 to 707, 100 to 472" } }) do
+    local game = newGame(entries)
+    game.drag(game.BaggregateTracker, case[1], 100)
+    game.press("History")
+    expectEqual("no room, at the edge on the " .. name, game.place(), case[2])
+  end
+  -- The middle of the tracker is exactly that of the screen.
+  local game = newGame(savedEntries())
+  game.drag(game.BaggregateTracker, (SCREEN_WIDTH - 252) / 2, 100)
+  game.press("History")
+  expectEqual("as much room on both sides", game.place(), "816.5 to 1120.5, 100 to 472")
+end
+
+do
+  local game = open(savedEntries())
+  local history = game.BaggregateHistory
+  game.startDrag(history, 700, 100)
+  expectEqual("moving during the drag", history.isMoving, true)
+  game.escape()
+  expectEqual("closed in the middle of a drag: open", game.isOpen(), false)
+  expectEqual("closed in the middle of a drag: moving", history.isMoving, false)
+  game.set("scale", 2)
+  game.press("History")
+  expectEqual("the corner stays where the drag has ended", game.place():match("^700 to %d+, 100 to 638$"), game.place())
+end
+
+-- The button, the X and Escape
+
+for _, isClickFirst in ipairs({ false, true }) do
+  local at = isClickFirst and ", click before mouse-up" or ", mouse-up before click"
+  local game = newGame(savedEntries())
+  expectEqual("button at first" .. at, game.button(), "Up")
+  game.press("History", isClickFirst)
+  expectEqual("the button opens the window" .. at, game.isOpen(), true)
+  expectEqual("button after a click" .. at, game.button(), "Down")
+  game.press("History", isClickFirst)
+  expectEqual("the button closes the window" .. at, game.isOpen(), false)
+  expectEqual("button after a second click" .. at, game.button(), "Up")
+  expectEqual("sounds of the button" .. at, table.concat(game.sounds, " "), "on quit")
+end
+
+do
+  local game = open(savedEntries())
+  game.close()
+  expectEqual("open after the X", game.isOpen(), false)
+  expectEqual("button after the X", game.button(), "Up")
+  expectEqual("sounds of the X", table.concat(game.sounds, " "), "on quit")
+
+  game.press("History")
+  game.escape()
+  expectEqual("open after Escape", game.isOpen(), false)
+  expectEqual("the tracker after Escape", game.BaggregateTracker:IsVisible(), true)
+  expectEqual("button after Escape", game.button(), "Up")
+
+  game.press("History")
+  game.toggleTracker()
+  expectEqual("open after the tracker was closed", game.isOpen(), true)
+  game.toggleTracker()
+  expectEqual("button after the tracker was closed and opened", game.button(), "Down")
+
+  game.showInterface(false)
+  game.showInterface(true)
+  expectEqual("open after the interface was hidden", game.isOpen(), false)
+  expectEqual("button after the interface was hidden", game.button(), "Up")
+end
+
+print("history_test: ok")

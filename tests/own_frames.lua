@@ -1,5 +1,6 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
--- They accept every call and remember what the tests look at. Also the client's texts about loot.
+-- They accept every call and remember what the tests look at. Also the parts of the game that only the history needs,
+-- and the client's texts about loot.
 -- Not a test of its own.
 
 local standIns = {}
@@ -125,6 +126,129 @@ function standIns.newFrames(named)
   end
 
   return created, Own, createFrame
+end
+
+-- Everything of the game that only the history needs, for the globals of a test.
+-- createFrame: what newFrames returned.
+function standIns.newHistoryGlobals(createFrame)
+  local VISIBLE_ROWS = 5
+
+  local function newView()
+    local view = {}
+    function view:SetElementExtent(extent) self.rowHeight = extent end
+    function view:SetPanExtent(extent) self.step = extent end
+    function view:SetElementInitializer(frameType, initialize)
+      assert(frameType == "Frame", "a row should be a plain frame")
+      self.initialize = initialize
+    end
+    return view
+  end
+
+  -- Turns a frame into the game's list: it hands rows only to the entries in view, takes them back from the others, and
+  -- calls the initializer for each row that gets another entry. Like the real one it knows its place as a share of the
+  -- way to the end, keeps the distance in units when it gets other entries, and draws at once when its size changes.
+  -- Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:154-203, 389-397, 703, 855 and ScrollBoxStride.lua:77
+  -- For the tests it has scroll and getRows.
+  local function initList(list, scrollBar, view)
+    list.scrollBar = scrollBar
+    local entries, share = {}, 0
+    local fullHeight = 0 -- of all rows, worked out only when the list gets other entries
+    local rowByEntry, freeRows = {}, {}
+
+    local function release(isKept)
+      for _, entry in ipairs(entries) do
+        local row = rowByEntry[entry]
+        if row and not isKept[entry] then
+          rowByEntry[entry] = nil
+          row:Hide()
+          table.insert(freeRows, row)
+        end
+      end
+    end
+
+    local function getRange() return math.max(0, fullHeight - (list.height or 0)) end
+    local function getDistance() return math.floor(getRange() * share + 0.5) end
+
+    local function update()
+      if #entries == 0 then return end
+      assert(list.height == VISIBLE_ROWS * view.rowHeight, "the list is not five rows high")
+      assert(view.step == view.rowHeight, "the mouse wheel goes by another row height")
+      local distance = getDistance()
+      local first = 1 + math.floor(distance / view.rowHeight)
+      local last = math.min(#entries, math.ceil((distance + list.height) / view.rowHeight))
+      assert(first <= last, "the list stands beyond its last row")
+
+      local isVisible = {}
+      for index = first, last do isVisible[entries[index]] = true end
+      release(isVisible)
+      for index = first, last do
+        local entry = entries[index]
+        local row = rowByEntry[entry]
+        local isNew = not row
+        row = row or table.remove(freeRows) or createFrame("Frame", nil, list)
+        rowByEntry[entry] = row
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, distance - (index - 1) * view.rowHeight)
+        row:SetSize(list.width, view.rowHeight)
+        row:Show()
+        if isNew then view.initialize(row, entry) end
+      end
+    end
+
+    local function standAt(distance)
+      local range = getRange()
+      share = range > 0 and math.max(0, math.min(distance / range, 1)) or 0
+      update()
+    end
+    local function setEntries(newEntries)
+      release({})
+      entries = newEntries
+      local distance = getDistance()
+      fullHeight = #entries * (view.rowHeight or 0)
+      standAt(distance)
+    end
+
+    local setSize = list.SetSize
+    function list.SetSize(...)
+      setSize(...)
+      update()
+    end
+    function list.RemoveDataProvider() setEntries({}) end
+    function list.SetDataProvider(_, provider, keepsPlace)
+      setEntries(provider.entries)
+      if not keepsPlace then standAt(0) end
+    end
+    function list.ScrollToElementData(_, wanted)
+      for index, entry in ipairs(entries) do
+        if entry == wanted then -- in the middle, if possible
+          standAt((index - 1) * view.rowHeight - (list.height - view.rowHeight) / 2)
+        end
+      end
+    end
+    function list.FindFrame(_, entry) return rowByEntry[entry] end
+
+    function list.scroll(rows) standAt(getDistance() + rows * view.rowHeight) end
+    function list.getRows() -- from the top down
+      local rows = {}
+      for _, entry in ipairs(entries) do table.insert(rows, rowByEntry[entry]) end
+      return rows
+    end
+  end
+
+  return {
+    CreateScrollBoxListLinearView = newView,
+    ScrollUtil = { InitScrollBoxListWithScrollBar = initList },
+    ScrollBoxConstants = standIns.strict("ScrollBoxConstants", {
+      RetainScrollPosition = true, DiscardScrollPosition = false,
+    }),
+    CreateDataProvider = function(entries) return { entries = { unpack(entries) } } end, -- copies only the list
+    date = function(format, seconds)
+      assert(format == "*t", "date is asked for something else")
+      return os.date("!*t", seconds) -- in UTC, so that a test sees the same day everywhere
+    end,
+    FormatShortDate = function(day, month, year) return ("%d/%02d/%02d"):format(month, day, year) end,
+    HISTORY = "History", INCOMPLETE = "Incomplete", UNKNOWN = "Unknown",
+  }
 end
 
 -- The client's texts about loot, from GlobalStrings/<language>.lua in github.com/Ketho/BlizzardInterfaceResources,

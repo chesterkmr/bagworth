@@ -56,7 +56,9 @@ ns.sizes = {
   LIGHT_OVERHANG = LIGHT_OVERHANG, LOADING_ALPHA = LOADING_ALPHA,
   BAR_BOX_HEIGHT = BAR_BOX_HEIGHT, BAR_BOX_OVERHANG = BAR_BOX_OVERHANG,
   BAR_INSET = BAR_INSET, BAR_DARKENED = BAR_DARKENED,
-  ICON_SIZE = ICON_SIZE, GAP_BEFORE_NAME = GAP_BEFORE_NAME, STRIP_ALPHA = STRIP_ALPHA,
+  ROW_OVERHANG = ROW_OVERHANG, STRIP_ALPHA = STRIP_ALPHA,
+  ICON_SIZE = ICON_SIZE, GAP_BEFORE_NAME = GAP_BEFORE_NAME,
+  GAP_BEFORE_GOLD = GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = GAP_BETWEEN_COINS, WIDEST_TWO_DIGITS = WIDEST_TWO_DIGITS,
 }
 
 local BLACK = { r = 0, g = 0, b = 0 }
@@ -111,21 +113,27 @@ function ns.createWindow(name, title)
   return window
 end
 
--- Lets the player drag the window with the left button. onMoved runs when the player has let go of it.
+-- Lets the player drag the window with the left button. onMoved runs when the drag has ended, also when the window was
+-- hidden in the middle of it.
 -- Call this after the window has set its own OnHide, which would otherwise replace the one here.
 function ns.makeMovable(window, onMoved)
+  local isMoving = false
+  local function stop()
+    -- Only in the middle of a drag: the call alone may already count as "the player has placed this window".
+    if not isMoving then return end
+    isMoving = false
+    window:StopMovingOrSizing()
+    onMoved()
+  end
+
   window:SetMovable(true)
   window:RegisterForDrag("LeftButton")
   window:SetScript("OnDragStart", function()
+    isMoving = true
     window:StartMoving()
   end)
-  window:SetScript("OnDragStop", function()
-    window:StopMovingOrSizing()
-    onMoved()
-  end)
-  window:HookScript("OnHide", function()
-    window:StopMovingOrSizing() -- in case it is hidden in the middle of a drag
-  end)
+  window:SetScript("OnDragStop", stop)
+  window:HookScript("OnHide", stop)
 end
 
 -- Returns the box of the bar with its background. The window gives it its size and place.

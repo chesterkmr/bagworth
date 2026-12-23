@@ -13,3 +13,4 @@ Bags.lua
 Earnings.lua
 UI.lua
 Tracker.lua
+History.lua

@@ -11,7 +11,7 @@ local GAP_ABOVE_NUMBER, GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 8, 4, 12
 local GAP_ABOVE_ITEMS_NOTE = 3 -- from the lower edge of the name
 local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
 local MIN_TOTAL_HEIGHT = 24
-local GAP_BETWEEN_BUTTONS = 8
+local GAP_BETWEEN_BUTTONS, GAP_BEFORE_HISTORY = 8, 16
 
 -- The widest texts there is room for.
 local WIDEST_CLOCK = "00:00:00"
@@ -79,6 +79,8 @@ local mainButton = ns.createButton(tracker, { START, PAUSE, RESUME })
 mainButton:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 0, 0)
 local resetButton = ns.createButton(tracker, { RESET })
 resetButton:SetPoint("LEFT", mainButton, "RIGHT", GAP_BETWEEN_BUTTONS, 0)
+local historyButton = ns.createSwitch(tracker, HISTORY)
+historyButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
 
 local dimmedWhileLoading = {
   number, items.row.gold, items.row.silver, items.row.copper, totalRow.gold, totalRow.silver, totalRow.copper,
@@ -99,6 +101,7 @@ local function layOut()
   pausedText:SetFontHeight(ns.getTitleHeight())
   ns.fitButton(mainButton)
   ns.fitButton(resetButton)
+  ns.fitButton(historyButton)
 
   local widths = ns.measureColumns(coins.row)
   widths.name = ns.measureWidest(coins.row.name, { COINS, ITEMS, TOTAL })
@@ -106,7 +109,8 @@ local function layOut()
   widths.content = math.max(
     widths.content,
     ns.getRowWidth(widths),
-    mainButton:GetWidth() + GAP_BETWEEN_BUTTONS + resetButton:GetWidth(),
+    mainButton:GetWidth() + GAP_BETWEEN_BUTTONS + resetButton:GetWidth()
+      + GAP_BEFORE_HISTORY + historyButton:GetWidth(),
     ns.measureWidest(note, { FIRST_MINUTE, INCOMPLETE }),
     sizes.ICON_SIZE + sizes.GAP_BEFORE_NAME
       + ns.measureWidest(itemsNote, { SELL_PRICE, RETRIEVING_ITEM_INFO, ONLY_COINS })
@@ -378,7 +382,18 @@ resetButton:SetScript("OnClick", function()
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()
+  if entry then
+    ns.showSaved(entry) -- last, so that an error in the history window cannot disturb the tracker
+  end
 end)
+
+historyButton:SetScript("OnClick", function()
+  ns.toggleHistory(tracker) -- from History.lua, which loads after this file
+end)
+
+function ns.setHistoryButton(isOpen)
+  ns.setSwitch(historyButton, isOpen)
+end
 
 -- Opening, closing, dragging and changed settings
 
