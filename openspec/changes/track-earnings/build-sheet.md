@@ -1,6 +1,6 @@
 # Build sheet: tracker window, layout "Ledger" with Total
 
-Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two differ, the numbers here win. Sizes in UI units. "Scaled 14" is `TextSizeManager:GetScaledValue(14)`. Paths are below `Interface/AddOns/`, build 1.60.1 (71542). SUP = `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml`, FS = `Blizzard_Fonts_Shared/Shared/FontStyles.xml`, TM = `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua`, GS = `GlobalStrings/enUS.lua` of the dump. "As Purse" = as in the [build sheet of the bag panel](../show-bag-value/build-sheet.md), same art, same source line. Nothing here was run in game.
+Approved by the owner on 2026-12-22. **What is marked "Added" came after a report from a tester and waits for approval.** `mockup.html` shows it. Where the two differ, the numbers here win. Sizes in UI units. "Scaled 14" is `TextSizeManager:GetScaledValue(14)`. Paths are below `Interface/AddOns/`, build 1.60.1 (71542). SUP = `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml`, FS = `Blizzard_Fonts_Shared/Shared/FontStyles.xml`, TM = `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua`, GS = `GlobalStrings/enUS.lua` of the dump. "As Purse" = as in the [build sheet of the bag panel](../show-bag-value/build-sheet.md), same art, same source line. Nothing here was run in game.
 
 ## Parts
 **Content** as Purse: 18 from the left edge of the frame, 14 from the right and bottom, 20 from the top.
@@ -42,7 +42,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 | Number | `NumberFontNormalLarge` (FS:393), scaled 24 | white | `GetMoneyString(perHour, true)`. From 1 gold up rounded down to full silver, so the copper does not twitch. "--" |
 | Clock | `UserScaledFontNumberNormalRight` (14, FS:461), left-aligned | white | `HOURS_MINUTES_SECONDS` (GS:11207), filled with hours that go on past 24, minutes and seconds, or "--", centred. Not `SecondsToClock`: it leaves out whole days (`Blizzard_SharedXML/TimeUtil.lua:316-333`) |
 | Paused | `GameFontHighlight`, 12, grows half as fast, 18 at 200% | white | `QUEUED_STATUS_SUSPENDED` = "Paused" (GS:17929) |
-| Note line | `UserScaledFontGameHighlightSmall` (10), centred | white | "Some loot could not be counted." Without that, in the first minute: "Shown after one minute." (ours) |
+| Note line | `UserScaledFontGameHighlightSmall` (10), centred | white | "Some loot could not be counted." Without that, in the first minute: "Shown after one minute." **Added,** without both, once a group share was counted: "Coins: your share, whoever loots." (all ours). Without a session: what Reset did, see the [sheet of the history](../keep-session-history/build-sheet.md), "The tracker window" |
 | Row names | `UserScaledFontGameNormal` (12) | gold | "Coins" (ours), `ITEMS` (GS:12661), `TOTAL` (GS:23211) |
 | Row amounts | As Purse. Zero shows "0" with the copper coin. "--" ends at the right end of the content | white | |
 | Line under Items | `UserScaledFontGameHighlightSmall` (10) | white | `SELL_PRICE` (GS:19083), `RETRIEVING_ITEM_INFO` (GS:18751) or "Not counted in this language" (ours) |
@@ -57,6 +57,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 | Paused | **Three signs without color: light off, bars at 32% of their color (`BAR_DARKENED`), the word in the bar.** Resume |
 | Item information loading | Number, items and Total at alpha .65, words under Items. Appears with the next tick or button press, not with the loot itself, so short waits do not flicker. Goes at once when the price is there. The bar keeps its full width, unlike Purse: here it would jump with every new item |
 | Loot not counted | Note line, until Reset. Can come together with one of the texts under Items, never with a third |
+| **Added:** coins in a group | Note line, from the first counted coins that the game reports with `LOOT_MONEY_SPLIT` (GS:13894, a text of its own in all ten languages of the dump) until Reset, also after a pause, `/reload` and leaving the group: the shares are still in Coins. Last in rank, so "Some loot could not be counted." and the first minute take its place. It comes with the flash of Coins, without motion of its own. **Playing alone: never, the line stays empty** |
 | Only coins counted | Items "--", words under Items, bar all coins. Total = Coins |
 | Tracker on the bag panel | Window open: `Left`, `Middle` and `Right` stay on `Interface\Buttons\UI-Panel-Button-Down`. The template puts `-Up` back in `OnMouseUp` and `OnShow` (`Blizzard_SharedXML/SecureUIPanelTemplates.lua:52-68`), so set it again after both and whenever the window opens or closes |
 
@@ -75,4 +76,5 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 | Clock stands still except its digits | Watch ten seconds | Box as wide as "88:88:88" |
 | X, dragging and all buttons during combat, no "action blocked" | In a fight | Report it, no workaround |
 | Tracker stays pressed in after click, after closing the bags, after X | Bag panel | Set it one frame later with `C_Timer.After(0)` |
+| **Added:** the group note comes with the first share, also when another member loots, and never alone | In a group, let the other one loot. Then a session alone | Report the line in the chat |
 | 200% text and colorblind mode, coin and bag icon, divider | Settings, then beside the bag panel | Correct the sheet |

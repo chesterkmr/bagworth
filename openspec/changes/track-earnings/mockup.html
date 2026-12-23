@@ -164,7 +164,7 @@ figcaption small { font-weight: 400; font-size: 12px; display: block; }
 
 <header>
   <h1>Baggregate: gold per hour while you farm</h1>
-  <p>Change <code>track-earnings</code>, layout "Ledger" with Total. <b>Approved by the owner on 2026-12-22.</b> Built from the game's own window parts, like the bag panel "Purse". The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the bag slots are drawn at their real 37.</p>
+  <p>Change <code>track-earnings</code>, layout "Ledger" with Total. <b>Approved by the owner on 2026-12-22.</b> <b>The section "New: coins in a group" came after that and waits for approval.</b> Built from the game's own window parts, like the bag panel "Purse". The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the bag slots are drawn at their real 37.</p>
   <p class="warn"><b>This is an approximation.</b> The game's frame, buttons, coins, icons and fonts are not copied here. They are redrawn by hand, so shapes and sizes are close and the finish is not. Fonts, art and colors differ in the game.</p>
 </header>
 <main id="page"></main>
@@ -199,7 +199,7 @@ const MAIN = { state: "run", secs: 2537, coins: 12235, items: 21780 };
 const heroOf = s => s.state === "none" || s.secs < MINUTE ? "--" : money(rate(s), s.cb);
 const verbOf = s => ({ none: "Start", run: "Pause", pause: "Resume" })[s.state];
 const classOf = s => `${s.state === "pause" ? "is-paused" : ""} ${s.state === "none" ? "is-none" : ""} ${s.loading ? "is-loading" : ""}`;
-const noteOf = s => s.incomplete ? "Some loot could not be counted." : s.state !== "none" && s.secs < MINUTE ? "Shown after one minute." : "";
+const noteOf = s => s.incomplete ? "Some loot could not be counted." : s.state !== "none" && s.secs < MINUTE ? "Shown after one minute." : s.state !== "none" && s.shared ? "Coins: your share, whoever loots." : "";
 const subOf = s => s.coinsOnly ? "Not counted in this language" : s.loading ? "Retrieving item information" : "Sell Price";
 
 const ledger = s => {
@@ -287,6 +287,14 @@ document.getElementById("page").innerHTML = [
     fig("Just started", ledger(S.start), "Nothing looted yet.") +
     fig("Largest text, 200%, paused", ledger({ ...S.paused, t: 2 }), "Only the text grows. The window is as wide from the start as a very large amount needs.", true) +
     fig("200%, colorblind, very large, two notes", ledger({ ...S.huge, cb: true, t: 2, incomplete: true, loading: true }))),
+  section("group", "New: coins in a group", "In a group the game pays you a share of the coins whenever anyone loots. The first time that happens in a session, the line under the bar says so, and it stays until Reset. Playing alone, you never see it.",
+    fig("Alone", ledger(MAIN), "The line stays empty, as now.") +
+    fig("In a group, a share was counted", ledger({ ...MAIN, shared: true }), "Since the first “Your share of the loot”.") +
+    fig("In a group, first minute", ledger({ ...S.first, shared: true }), "Why there is no number yet comes first.") +
+    fig("In a group, some loot not counted", ledger({ ...S.incomplete, shared: true }), "What is missing comes first too.") +
+    fig("In a group, paused", ledger({ ...S.paused, shared: true })) +
+    fig("In a group, colorblind mode", ledger({ ...MAIN, shared: true, cb: true })) +
+    fig("In a group, 200%", ledger({ ...MAIN, shared: true, t: 2 }), "", true)),
   section("beside", "Beside the bags and the bag panel", "The tracker is a window of its own. It stays where the player drags it, also when the bags close. The Tracker button on the bag panel is pressed in while the tracker is open.",
     fig("The tracker", ledger(MAIN)) + fig("Bag panel and bag, tracker open", `<div class="beside">${purse(true)}${bag}</div>`, "The Tracker button is pressed in.", true) + fig("Bag panel, tracker closed", purse(false)), "low"),
   section("eye", "From the corner of the eye", "Blurred on purpose. Running and paused differ in brightness, in the light and by the word in the bar, not by color alone.",
@@ -298,7 +306,7 @@ document.getElementById("page").innerHTML = [
   section("later", "Where History goes later", "Not part of this change. The corner stays free until then, as on the bag panel.",
     fig("Later, with keep-session-history", ledger({ ...MAIN, history: true }), "Nothing else moves for it.")),
   `<section id="live"><h2>Try it</h2><p>Start, Pause, Resume and Reset work. The clock runs. Loot lets the line that grew light up for 0.3 seconds and the bar glide for 0.25. The new amount is there at once. The large number is worked out anew when loot arrives and every 10 seconds.</p>
-    <button class="replay" data-loot="coins">Loot 3 silver 41 copper</button><button class="replay" data-loot="items">Loot an item for 12 silver 60 copper</button><button class="replay" data-skip="60">One minute later</button>
+    <button class="replay" data-loot="coins">Loot 3 silver 41 copper</button><button class="replay" data-loot="items">Loot an item for 12 silver 60 copper</button><button class="replay" data-loot="share">A group member loots, your share is 1 silver 20 copper</button><button class="replay" data-skip="60">One minute later</button>
     <div class="stage"><div id="live-box"></div></div></section>`,
   `<section id="parts"><h2>What the game shows in each place</h2><p>Everything not marked as ours is the game's own part.</p><div class="stage">
     <div style="position:relative;margin-top:8px">${ledger(MAIN)}${KEYS.map(([x, y], index) => `<span class="key" style="left:${x}px;top:${y}px">${index + 1}</span>`).join("")}</div>
@@ -324,7 +332,7 @@ draw();
 setInterval(() => { if (live.state === "run") { live.secs += 1; draw(); } }, 1000);
 box.addEventListener("click", event => {
   if (event.target.closest(".main-btn")) {
-    if (live.state === "none") Object.assign(live, { secs: 0, coins: 0, items: 0 });
+    if (live.state === "none") Object.assign(live, { secs: 0, coins: 0, items: 0, shared: false });
     live.state = live.state === "run" ? "pause" : "run";
   } else if (event.target.closest(".reset")) live.state = "none";
   else return;
@@ -335,7 +343,8 @@ document.addEventListener("click", event => {
   const { loot, skip } = event.target.dataset ?? {};
   if (live.state !== "run") return;
   if (skip) { live.secs += Number(skip); shownRate = live.secs; draw(); }
-  if (loot) { live[loot] += loot === "coins" ? 341 : 1260; draw(loot); }
+  if (loot === "share") { live.coins += 120; live.shared = true; draw("coins"); }
+  else if (loot) { live[loot] += loot === "coins" ? 341 : 1260; draw(loot); }
 });
 
 // mockup.html?only=ledger shows one section only.

@@ -151,7 +151,7 @@ figcaption small { font-weight: 400; font-size: 12px; display: block; }
 .warnsign { display: inline-block; width: 12px; height: 11px; flex: none; vertical-align: -1px; background: #ffd23c; clip-path: polygon(50% 0, 100% 100%, 0 100%); position: relative; text-shadow: none; }
 .warnsign::after { content: "!"; position: absolute; inset: 2px 0 0; color: #000; font: 800 9px/10px system-ui, sans-serif; text-align: center; }
 .scrollline { height: 8px; background: radial-gradient(50% 1px at 50% 50%, #b9a77c, rgba(150,132,92,.55) 60%, transparent); }
-.list { display: flex; margin-left: -6px; }
+.list { position: relative; display: flex; margin-left: -6px; }
 .view { flex: 1; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
 .view::-webkit-scrollbar { display: none; }
 .sb { position: relative; width: 8px; margin-left: 4px; flex: none; }
@@ -166,7 +166,8 @@ figcaption small { font-weight: 400; font-size: 12px; display: block; }
 .sb.at-top .up, .sb.at-end .dn { opacity: .35; }
 .sb.none > * { display: none; }
 .nothing { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; white-space: normal; line-height: 1.35; }
-.nothing span { width: calc(200px * (1 + (var(--t) - 1) * .8)); }
+.nothing span { width: 200px; }
+.left-out { position: absolute; left: 6px; right: 18px; bottom: 12px; margin: 0 auto; max-width: calc(200px * var(--t)); text-align: center; white-space: normal; line-height: 1.15; }
 .lit { background: linear-gradient(90deg, transparent, rgba(255,255,255,.20) 6px, rgba(255,255,255,.20) calc(100% - 6px), transparent); }
 .entry { position: relative; }
 .entry .flash { inset: 0; z-index: 0; background: linear-gradient(90deg, transparent, #fff 6px, #fff calc(100% - 6px), transparent); }
@@ -202,6 +203,7 @@ figcaption small { font-weight: 400; font-size: 12px; display: block; }
 .dlg .rbtn { width: 128px; min-height: 21px; margin: 0 5px; }
 .tip[hidden] { display: none !important; }
 .tip { display: inline-block; padding: 9px 10px; border-radius: 4px; background: rgba(9,10,24,.94); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8b8b93, inset 0 0 0 2px #26262c; color: #fff; --t: 1; }
+.tip.two { width: 236px; white-space: normal; line-height: 1.25; font-size: 14px; } .tip.two small { display: block; margin-top: 3px; font-size: 12px; color: var(--gold); }
 .tipped { position: relative; } .tipped > .tip { position: absolute; z-index: 6; }
 
 /* ---------- tracker with its new button ---------- */
@@ -251,7 +253,7 @@ figcaption { min-height: 49px; } figcaption.w304 { max-width: 304px; } figcaptio
 
 <header>
   <h1>Baggregate: which place and which day paid best?</h1>
-  <p>Change <code>keep-session-history</code>, layout "Best on Top". <b>Approved by the owner on 2026-12-23.</b> Built from the game's own window parts, like the bag panel and the tracker. The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the bag slots are drawn at their real 37.</p>
+  <p>Change <code>keep-session-history</code>, layout "Best on Top". <b>Approved by the owner on 2026-12-23.</b> Built from the game's own window parts, like the bag panel and the tracker. <b>The section "New: Reset says what it did" came after that and waits for approval.</b> The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the bag slots are drawn at their real 37.</p>
   <p class="warn"><b>This is an approximation.</b> The game's frame, buttons, coins, icons and fonts are not copied here. They are redrawn by hand, so shapes and sizes are close and the finish is not. Fonts, art and colors differ in the game. Characters and amounts are made up.</p>
 </header>
 <main id="page"></main>
@@ -304,7 +306,12 @@ const WORDS = {
   de: { incomplete: "Unvollständig", del: "Löschen", history: "Geschichte", reset: "Zurücksetzen", start: "Start", items: "Gegenstände", total: "Gesamt", sell: "Verkaufspreis" },
   ru: { incomplete: "Не завершено", del: "Удалить", history: "История", reset: "Сброс", start: "Начало", items: "Предметы", total: "Всего", sell: "Цена продажи" },
 };
-const EMPTY = "No sessions yet. Reset in the tracker saves one.";
+const EMPTY = "No sessions yet. Reset in the gold tracker saves one.";
+const LEFT_OUT = "Not saved: sessions under one minute or with nothing counted.";
+const RESET_TIP = `Ends the session and saves it to the history.<small>${LEFT_OUT}</small>`;
+// What stands in the note line after Reset, until the next Start.
+const AFTER = { short: "Not saved: under one minute.", nothing: "Not saved: nothing was counted.", tiny: "Not saved: under 1 copper per hour.", saved: "Saved to the history." };
+const outcome = (copper, secs) => secs < MINUTE ? "short" : !copper ? "nothing" : !perHour(copper, secs) ? "tiny" : "saved";
 const WHY = "Incomplete: some loot was not counted.";
 const bestOf = list => list.reduce((best, item) => !best || item.rate > best.rate ? item : best, null);
 
@@ -333,7 +340,7 @@ const bestOnTop = (list, o = {}) => {
     <div class="headline ${best ? "shine" : ""}"><div class="hero num ${o.cb ? "cb" : ""}"><span>${best ? money(best.rate, o.cb) : "--"}</span></div>
       <div class="where gold">${best ? best.zone : ""}</div><div class="facts">${best ? facts(best, w) : ""}</div></div>
     <div class="scrollline" style="margin-top:8px"></div>
-    <div class="list"><div class="view" data-at="${at}">${rows || `<div class="entry-less nothing" style="min-width:268px"><span>${EMPTY}</span></div>`}</div>${scrollbar(list.length, TOP, at)}</div>
+    <div class="list"><div class="view" data-at="${at}">${rows || `<div class="entry-less nothing" style="min-width:268px"><span>${EMPTY}</span></div>`}</div>${list.length < TOP ? `<div class="left-out small">${LEFT_OUT}</div>` : ""}${scrollbar(list.length, TOP, at)}</div>
     <div class="scrollline"></div></div>`;
 };
 
@@ -353,10 +360,10 @@ const ledger = s => {
   return `<div class="ui win tk ${s.state === "pause" ? "is-paused" : ""} ${none ? "is-none" : ""}" style="--t:${s.t ?? 1}"><div class="titlebar">Gold per Hour</div><i class="x"></i>
     <div class="top"><div class="hero num ${s.cb ? "cb" : ""}"><span>${none || s.secs < MINUTE ? "--" : money(perHour(coins + items, s.secs), s.cb)}</span></div><div class="clock num">${none ? "--" : clock(s.secs)}</div></div>
     <div class="track"><div class="bar" style="gap:0">${widths.map((width, index) => `<i style="--q:${index ? ITEM_COLOR : COIN_COLOR};min-width:0;width:${width * 100}%;${!index && width && width < 1 ? "border-right:2px solid #000" : ""}"></i>`).join("")}</div>${s.state === "pause" ? `<span class="word">Paused</span>` : ""}</div>
-    <div class="note">${!none && s.secs < MINUTE ? "Shown after one minute." : ""}</div>
+    <div class="note">${none ? AFTER[s.after] ?? "" : s.secs < MINUTE ? "Shown after one minute." : ""}</div>
     <div class="rows">${line("coins", "Coins", "coins", COIN_COLOR, coins)}${line("items", w.items, "sack", ITEM_COLOR, items)}<span class="sub">${w.sell}</span>
       <i class="sumline"></i>${line("total", w.total, "", "#fff", none ? null : coins + items)}</div>
-    <div class="foot"><button class="rbtn main-btn">${{ none: w.start, run: "Pause", pause: "Resume" }[s.state]}</button><button class="rbtn reset ${none ? "is-off" : ""}" ${none ? "disabled" : ""}>${w.reset}</button><span class="gap8"></span><button class="rbtn hbtn ${s.open ? "tbtn-open" : ""} ${s.history ?? ""}"><span>${w.history}</span></button></div></div>`;
+    <div class="foot"><button class="rbtn main-btn">${{ none: w.start, run: "Pause", pause: "Resume" }[s.state]}</button><button class="rbtn reset ${none ? "is-off" : ""} ${s.reset ?? ""}" ${none ? "disabled" : ""}>${w.reset}</button><span class="gap8"></span><button class="rbtn hbtn ${s.open ? "tbtn-open" : ""} ${s.history ?? ""}"><span>${w.history}</span></button></div></div>`;
 };
 
 // ---------- the bag and the bag panel, as in show-bag-value ----------
@@ -407,11 +414,27 @@ document.getElementById("page").innerHTML = [
     fig("Normal", bestOnTop(SAVED), "Newest on top. Here the second one is the best.") +
     fig("Long list, scrolled to the end", bestOnTop(SAVED, { at: 7 }), "The best session stays on top.") +
     fig("Incomplete session", bestOnTop(SAVED.slice(2, 8)), "Sign and word in the second line, here in the third session.") +
-    fig("One session", bestOnTop(SAVED.slice(0, 1)), "It is the best one, so its bar is full.") +
+    fig("One session", bestOnTop(SAVED.slice(0, 1)), "It is the best one, so its bar is full. The small line stands there while there are fewer than five sessions.") +
     fig("Nothing saved yet", bestOnTop([]), "The same after the last one was deleted.") +
     fig("The best one is incomplete", bestOnTop([{ ...SAVED[1], incomplete: true }, ...SAVED.slice(2, 5)]), "Marked at the top as well. All four fit, so there is no scroll bar.") +
     fig("A short, lucky session is the best one", bestOnTop([LUCKY, ...SAVED]), "Every saved session counts. Its length stands beside it, and it can be deleted.") +
     fig("Colorblind mode", bestOnTop(SAVED, { cb: true }), "Letters for coins. The best one is told by its full bar.")),
+
+  section("reset", "New: Reset says what it did", "Before the click, pointing at Reset says that it saves. After it, the line under the bar says what became of the session, until the next Start. The window never changes its size, and nothing asks. The history says what it leaves out while there is room below its sessions.",
+    fig("Pointing at Reset", `<div class="tipped" style="margin:0 150px 74px 0">${ledger({ ...MAIN, reset: "is-hover" })}<span class="ui tip two" style="left:163px;top:240px">${RESET_TIP}</span></div>`, "Below the window, so that no amount is covered. It goes with the click.", "w560") +
+    fig("Reset after 41 seconds", ledger({ state: "none", after: outcome(156, 41) }), "Counted time, so a pause does not help.") +
+    fig("Reset after 21 minutes, nothing counted", ledger({ state: "none", after: outcome(0, 1264) }), "No loot, none with a price, or the game hid it.") +
+    fig("Reset after 8 hours with 4 copper", ledger({ state: "none", after: outcome(4, 28800) }), "Rare: Gold per Hour was 0, but something was counted.") +
+    fig("Reset that saved", ledger({ state: "none", after: outcome(MAIN.coins + MAIN.items, MAIN.secs) }), "The same place, so it always answers.") +
+    fig("No session, Reset not pressed yet", ledger({ state: "none" }), "After login and /reload too: the line is empty.") +
+    fig("Reset that saved, history open", `<div class="pair">${ledger({ state: "none", after: "saved", open: true })}${bestOnTop([NEW, ...SAVED])}</div>`, "The new session stands on top and lights up, as before.", "w560") +
+    fig("Not saved, history open", `<div class="pair">${ledger({ state: "none", after: "short", open: true })}${bestOnTop(SAVED.slice(0, 1))}</div>`, "Both windows begin with the same two words.", "w560") +
+    fig("Nothing saved yet", bestOnTop([]), "Reset is what saves, and what it leaves out.") +
+    fig("Four sessions", bestOnTop(SAVED.slice(0, 4)), "The last time the small line is there. It never moves.") +
+    fig("Five sessions", bestOnTop(SAVED.slice(0, 5)), "No room and no line. Pointing at Reset still says it.") +
+    fig("200%, the longest note", ledger({ state: "none", after: "tiny", t: 2 }), "", "w560") +
+    fig("200%, nothing saved yet", bestOnTop([], { t: 2 })) +
+    fig("200%, four sessions", bestOnTop(SAVED.slice(0, 4), { t: 2 }), "", "w560")),
 
   section("long", "Long names, large amounts, other languages", "Nothing is cut off. The window measures its texts and grows to the right.",
     fig("Longest names, very large amount", bestOnTop(LONG), "12,345 gold 67 silver an hour. The game's own name for an unknown zone.") +
@@ -441,7 +464,7 @@ document.getElementById("page").innerHTML = [
     fig("The tracker stands in the right half", screen({ small: "small", x: 860, y: 440, bags: false }), "The history opens on its left. Here it also moved up a little, so that all of it is on the screen.", "w560") +
     fig("No room on either side", screen({ t: 2, small: "small", x: 443, y: 120, bags: false, lang: "de", list: GERMAN }), "German at 200%, the tracker in the middle. The history opens at the edge of the screen and covers the end of the tracker with the History button. X and Escape close it.", "w560")),
 
-  `<section id="live"><h2>Try it</h2><p>Point at sessions, scroll with the wheel, the arrows or the thumb, delete with the X. Press Reset in the tracker: its session arrives in the list and lights up for 0.3 seconds. Loot the 40 gold item first and it becomes the best one. Escape closes the question first, then the history. History opens and closes it.</p>
+  `<section id="live"><h2>Try it</h2><p>Point at sessions, scroll with the wheel, the arrows or the thumb, delete with the X. Press Reset in the tracker: its session arrives in the list and lights up for 0.3 seconds. Loot the 40 gold item first and it becomes the best one. Press Start and Reset at once, or Start, "Ten minutes later" and Reset, and the tracker says why it was not saved. Escape closes the question first, then the history. History opens and closes it.</p>
     <div class="helpers"><button class="replay" data-do="loot">Loot an item for 40 gold</button><button class="replay" data-do="wait">Ten minutes later</button><button class="replay" data-do="one">Leave one session</button><button class="replay" data-do="fill">Fill the list again</button></div>
     <div class="stage" style="position:relative;min-height:470px"><div class="pair live"><div id="live-tracker"></div><div id="live-history"></div></div><div id="live-ask" style="position:absolute;left:50%;top:34px;margin-left:-160px;z-index:9"></div><span id="live-tip" class="ui tip" style="position:fixed;z-index:10;pointer-events:none" hidden></span></div></section>`,
 
@@ -497,7 +520,8 @@ const ask = item => { live.asked = item; $("live-ask").innerHTML = item ? dialog
 const toggle = () => { live.open = !live.open; live.at = 0; if (!live.open) ask(null); drawTracker(); drawHistory(); };
 const save = () => {
   const copper = live.coins + live.items;
-  if (live.secs < MINUTE || !copper) return;
+  live.after = outcome(copper, live.secs);
+  if (live.after !== "saved") return;
   live.list.unshift(entry("12/23/26", "Winterspring", live.secs, "Thornwick", copper));
   live.at = 0;
   drawHistory(0);
@@ -514,7 +538,7 @@ $("live").addEventListener("click", event => {
   if (target.closest(".main-btn")) {
     if (live.state === "none") Object.assign(live, { secs: 0, coins: 0, items: 0 });
     live.state = live.state === "run" ? "pause" : "run"; drawTracker();
-  } else if (target.closest(".reset")) { save(); live.state = "none"; drawTracker(); }
+  } else if (target.closest(".reset")) { save(); live.state = "none"; $("live-tip").hidden = true; drawTracker(); }
   else if (target.closest(".hbtn") || target.closest("#live-history .x")) toggle();
   else if (target.closest(".redx")) ask(live.list[row.dataset.index]);
   else if (target.closest(".no")) ask(null);
@@ -544,10 +568,19 @@ $("live-history").addEventListener("mousemove", event => {
   if (text) { const place = (event.target.closest(".redx") ?? row).getBoundingClientRect(); $("live-tip").style.left = `${place.right + 4}px`; $("live-tip").style.top = `${place.top - 34}px`; }
 });
 $("live-history").addEventListener("mouseleave", () => { $("live-tip").hidden = true; });
+$("live-history").addEventListener("mouseenter", () => { $("live-tip").classList.remove("two"); });
+$("live-tracker").addEventListener("mousemove", event => {
+  const button = event.target.closest(".reset:not([disabled])"), tipBox = $("live-tip");
+  tipBox.hidden = !button; if (!button) return;
+  const place = button.getBoundingClientRect();
+  tipBox.classList.add("two"); tipBox.innerHTML = RESET_TIP; tipBox.style.left = `${place.right}px`; tipBox.style.top = `${place.bottom}px`;
+});
+$("live-tracker").addEventListener("mouseleave", () => { $("live-tip").hidden = true; });
 
 console.assert(SAVED[1].rate === 2126000 && SAVED[2].rate === 6213 && bestOf(SAVED) === SAVED[1], "sample rates");
 console.assert(perHour(15000, 1800) === 30000, "spec: 1 gold 50 silver in 30 minutes is 3 gold per hour");
 console.assert(ALL === 219195, "bag panel total");
+console.assert([[5, 59], [0, 1200], [4, 28800], [500, 60]].map(([copper, secs]) => outcome(copper, secs)).join() === "short,nothing,tiny,saved", "what Reset does");
 
 // mockup.html?only=window shows one section only.
 const only = new URLSearchParams(location.search).get("only");
