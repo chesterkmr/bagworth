@@ -7,7 +7,7 @@
 ## 2. Highlight
 
 - [x] 2.1 Add the overlays with "apply" and "clear" to `UI.lua` (decisions 1, 2, 4 and 5), and verify `luacheck .` is clean and, by reading the code, that only visible windows are asked for buttons and nothing is called on windows and buttons that decision 8 does not list
-- [x] 2.2 Apply or clear at the end of `pointAt(pointed)` (decision 6), without enter and leave handling of its own, and verify by reading the code that `pointAt(nil)` in the panel's `OnHide` hides every overlay
+- [x] 2.2 Clear at the start and apply at the end of `pointAt(pointed)` (decision 6), without enter and leave handling of its own, and verify by reading the code that `pointAt(nil)` in the panel's `OnHide` hides every overlay
 - [x] 2.3 Call `pointAt(partUnderMouse())` in `followBags()` after `place()`, and verify by reading the code that it runs only while the panel is visible and clears the highlight when no row is under the mouse
 - [x] 2.4 Add the tooltip with its texts (decision 7) and its names to `.luacheckrc`, and verify `luacheck .` is clean and, by reading the code, that a tooltip of someone else is never hidden
 - [x] 2.5 Write `tests/highlight_test.lua` (decision 8), and verify it passes, fails when the windows are asked `IsShown` instead of `IsVisible`, and covers:

@@ -17,13 +17,14 @@ The bag's item buttons are also what the player clicks to use an item. Code of o
 ## Decisions
 
 **1. Own frames laid over the item buttons.**
-One overlay per slot, taken from a pool that is created on first use and reused. It is a plain frame, parented to our panel, and covers the button with `SetAllPoints(button)`. It takes no mouse, the default for a frame (UI `Blizzard_SharedXML/UI.xsd:558`), so clicks and tooltips reach the item. It shows either the glow or a dark layer.
-It stays in `MEDIUM`, the strata of panel and bags (XML:229, 313), 5 above the button's `GetFrameLevel()`. The level is set every time, because the game raises a bag window when it opens (CF:1305). That is above the button's cooldown and padlock (XML:157, CF:2036) and below the game's menus (`FULLSCREEN_DIALOG`, UI `Blizzard_Menu/Menu.lua:2248`) and tooltip (`TOOLTIP`, UI `Blizzard_SharedXML/SharedTooltipTemplates.xml:95`).
+One overlay per slot, taken from a pool that is created on first use and reused. It is a plain frame, a child of `UIParent`, and covers the button with `SetAllPoints(button)`. It takes no mouse, the default for a frame (UI `Blizzard_SharedXML/UI.xsd:558`), so clicks and tooltips reach the item. It shows either the glow or a dark layer.
+It is set to `MEDIUM`, the strata of panel and bags (XML:229, 313), 5 above the button's `GetFrameLevel()`. The level is set every time, because the game raises a bag window when it opens (CF:1305). That is above the button's cooldown and padlock (XML:157, CF:2036) and below the game's menus (`FULLSCREEN_DIALOG`, UI `Blizzard_Menu/Menu.lua:2248`) and tooltip (`TOOLTIP`, UI `Blizzard_SharedXML/SharedTooltipTemplates.xml:95`).
 The addons ForeverLevelingBiS and Pawn also use own frames on this client (seen in their installed files).
 *Rejected:*
 - `SetMatchesSearch` on the buttons, which is how the game dims items itself. It writes to Blizzard's buttons and can taint item use. [Inference]
 - `C_Container.SetItemSearch`. It would overwrite what the player typed in the bag search, and it cannot express "counted in this row". [Inference]
 - Textures created on the buttons. Works in other addons, but leaves our objects on Blizzard's frames.
+- Children of our panel. It is toplevel, so a click on a row raises it with all its children, and the dark layer was then drawn over any window that lies on the bags.
 - The strata `HIGH`. The loot window and the split dialog are there (UI `Blizzard_UIPanels_Game/Mainline/LootFrame.xml:116`, `Blizzard_FrameXML/Camelot/StackSplitFrame.xml:3`), and the dark layer could cover them.
 
 **2. The glow is the texture the game uses itself.**
@@ -44,7 +45,7 @@ The game shows and places every button in all kinds of bags (CF:1863, 1080-1102)
 Telling empty slots apart would mean reading bag contents in `UI.lua`, for no visible gain.
 
 **6. The highlight hangs on `pointAt(pointed)`.**
-Entering, leaving, `draw()` and the panel's `OnHide` already go through it, and `draw()` passes `partUnderMouse()`. It ends with "apply the highlight for this part, or clear it". `bagWindows` moves above `pointAt`, which needs it now. `followBags()` also calls `pointAt(partUnderMouse())` after `place()`, because a bag that opens or closes changes which items can glow without changing any amount.
+Entering, leaving, `draw()` and the panel's `OnHide` already go through it, and `draw()` passes `partUnderMouse()`. It clears the highlight first, so that no error after that can leave the bags dark, and at its end applies the one for this part. That happens only while the panel is visible, because a hidden panel does not hide the overlays. `bagWindows` moves above `pointAt`, which needs it now. `followBags()` also calls `pointAt(partUnderMouse())` after `place()`, because a bag that opens or closes changes which items can glow without changing any amount.
 
 `partUnderMouse()` returns a row only if one of our rows has `IsMouseMotionFocus()`, and then finds it by its place with `IsMouseOver()`. Each alone can be wrong:
 - A row below another window has its place under the mouse but not the focus [Inference]. It gets no `OnEnter`, so no `OnLeave` would end its highlight, and the bags would stay dark. An example is crafting in a profession window that lies over the panel.

@@ -37,6 +37,7 @@ local function newGame(bags)
   -- Our own frames, textures and texts
 
   local created, Own, createFrame = standIns.newFrames(game)
+  local uiParent = createFrame()
   function Own.GetWidth() return SLOT_SIZE end
   function Own:IsMouseOver() return self == mouseOver or self == vanished end
   function Own:IsMouseMotionFocus() return self == focus end
@@ -201,7 +202,7 @@ local function newGame(bags)
     return assert(look, "an overlay shows nothing")
   end
 
-  -- Returns how many overlays exist and how many are shown, also those below a hidden panel.
+  -- Returns how many overlays exist and how many are shown, also while the interface is hidden.
   function game.countOverlays()
     local all, shown = 0, 0
     for _, object in ipairs(created) do
@@ -221,7 +222,7 @@ local function newGame(bags)
       if buttons[button] and object:IsVisible() then
         assert(button.IsVisible(), "an overlay was left over a slot that is no longer open")
         assert(not lookByButton[button], "two overlays lie over one slot")
-        expectEqual("parent of the overlay", object.parent, game.BaggregatePanel)
+        expectEqual("parent of the overlay", object.parent, uiParent)
         expectEqual("level of the overlay", object.level, buttons[button].level + RAISE)
         expectEqual("the overlay takes the mouse", object.takesMouse, nil)
         lookByButton[button] = lookOf(object)
@@ -263,7 +264,7 @@ local function newGame(bags)
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, table = table, math = math,
     CreateFrame = createFrame,
-    UIParent = createFrame(),
+    UIParent = uiParent,
     UISpecialFrames = {},
     SlashCmdList = slashCommands,
     ContainerFrameCombinedBags = windows[COMBINED].window,
@@ -311,6 +312,7 @@ local function newGame(bags)
     if frame.events.ADDON_LOADED then frame.scripts.OnEvent(frame, "ADDON_LOADED", "Baggregate") end
   end
   function game.typeCommand() slashCommands.BAGGREGATE("") end
+  function game.hideInterface() uiParent:Hide() end
   return game
 end
 
@@ -384,10 +386,26 @@ do
   expect("the first bag closes", game, "1:**", "Common: 2 items are in closed bags.")
   game.close(2)
   expect("closing the bags with the keyboard", game, "")
-  expectEqual("no overlay is left below the hidden panel", game.countOverlays(), "4 0")
+  expectEqual("no overlay is left when the bags have closed", game.countOverlays(), "4 0")
   game.pointAt(nil)
   game.open(1, { 0 })
   expect("opening the bags again away from the row", game, "0:__")
+end
+
+-- The panel disappears while the bags stay open. Escape calls its Hide.
+for name, disappear in pairs({
+  ["the command"] = function(game) game.typeCommand() end,
+  ["Escape"] = function(game) game.BaggregatePanel:Hide() end,
+  ["hiding the interface"] = function(game) game.hideInterface() end,
+}) do
+  local game = newGame({ [0] = "cu-" })
+  game.open(COMBINED, { 0 })
+  game.pointAt("Common")
+  expect("before " .. name, game, "0:*..")
+  disappear(game)
+  expectEqual("no overlay is left after " .. name, game.countOverlays(), "3 0")
+  game.reportEnter("Common")
+  expectEqual("the row is reported as pointed at after " .. name, game.countOverlays(), "3 0")
 end
 
 -- Items that cannot be shown

@@ -373,8 +373,10 @@ end
 -- What lies over the slots of the open bags: one frame per slot, created on first use, then reused.
 local overlays = {}
 
+-- Not a child of the panel: a click raises the panel with all its children, over any window that lies on the bags.
 local function createOverlay()
-  local overlay = CreateFrame("Frame", nil, panel)
+  local overlay = CreateFrame("Frame", nil, UIParent)
+  overlay:SetFrameStrata("MEDIUM") -- like the panel and the bags
   overlay.glow = overlay:CreateTexture(nil, "ARTWORK")
   overlay.glow:SetTexture("Interface\\Store\\store-item-highlight")
   overlay.glow:SetPoint("CENTER", overlay, "CENTER", 0, 0)
@@ -452,6 +454,7 @@ end
 -- The only place that sets how the row pointed at, all others and the bag items look.
 -- pointed: the part of the row, or nil for none.
 local function pointAt(pointed)
+  clearHighlight() -- first, so that no error below can leave the bags dark
   for _, part in ipairs(parts) do
     local isPointed = part == pointed
     for _, texture in ipairs(part.strip) do
@@ -463,8 +466,8 @@ local function pointAt(pointed)
     local brightness = (isPointed or not pointed) and 1 or BAR_DARKENED
     part.bar:SetStatusBarColor(color.r * brightness, color.g * brightness, color.b * brightness)
   end
-  clearHighlight()
-  if pointed and pointed.items then
+  -- A hidden panel does not hide the overlays, so none may appear while it is hidden.
+  if pointed and pointed.items and panel:IsVisible() then
     highlight(pointed)
   end
 end
