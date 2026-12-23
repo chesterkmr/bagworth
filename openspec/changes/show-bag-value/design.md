@@ -66,6 +66,8 @@ The panel is held at its bottom edge in every place, so it grows upward and the 
 Known limits:
 - With no room on the left or above, for example many separate bags on a small screen with the bank open, the panel covers a bag. `/baggregate` hides it.
 - On a very small screen the panel can stick out over the bank.
+- With no room on the left the panel goes above the bags and can then also cover the right part of the bank, mostly with separate bags on 4:3 or 16:10, or with a UI scale above 1.
+- Of the game's windows only the bank limits the place. An auction house open beside combined bags on a 16:9 screen can overlap the panel. The game raises it later, so it probably covers part of the panel. [Inference]
 - When another window pushes the bank to the right, the panel moves only at the next layout or redraw.
 
 Our frame is anchored to theirs, never the other way round, so their layout never depends on us.
@@ -108,7 +110,9 @@ Two things the button's template does not do by itself:
 - `Summary.lua`: `ns.summarize(items, hiddenQualities)` returns `{ rows, total, loading, message }`. It looks at the price first: nil counts as loading, 0 only means that there is an item. It uses `quality` only for a price above 0, because nil as a table key is a Lua error. A row is `{ quality, value, share, icon }`. `share` is its part of the bar: at least 3%, then all are scaled so that they add up to 1. `icon` is that of the stack with the highest price times count, on a tie the first in the list. `loading` is the number of stacks without a price yet. `message` is `"empty"`, `"noPrice"`, `"allHidden"` or nil, as in the table above.
 - `UI.lua` draws the result. It keeps the last list, so a switch, a new color or a new text size redraws without another scan. No price, share or quality is decided in `UI.lua`.
 
-**10. Panel look.** As in the build sheet. The one thing decided here: no close button, because the bags, `/baggregate` and Escape close the panel.
+**10. Panel look.** As in the build sheet. Two things are decided here:
+- No close button, because the bags, `/baggregate` and Escape close the panel.
+- Below a height of 171 the lower corners of the frame would lie over the upper ones. `ns.fitWindow` cuts them with `NineSliceUtil.UpdateCornerCropping(window, height)` (UI `Blizzard_SharedXML/NineSlice.lua:263-298`), as the game does for its own bags (CF:981). The corners are 95 and 100 high and stick out 16 above and 8 below; the 8 is Forever's own value (UI `Blizzard_SharedXML/Camelot/NineSliceLayoutOverrides.lua:14-18`). Only a panel without rows is that low.
 
 **11. All checks run through one line.**
 `(for test in tests/*_test.lua; do luajit "$test" || exit 1; done)`, the same in README.md, CLAUDE.md and CI. It stops at the first failing file and reports the failure. Tried on 2026-12-22 in sh, bash, `bash -e` and zsh with a failing first and a passing last file. The outer brackets keep `exit` from closing the terminal it is pasted into. Later test files need no CI edit.

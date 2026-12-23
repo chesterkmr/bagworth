@@ -84,8 +84,8 @@ Can be done at any time. Groups 1 to 4 do not wait for it.
 
 ## 8. Documentation
 
-- [ ] 8.1 Update the skills and CLAUDE.md as listed in the design's departure table, and verify each row of the table has its edit. In CLAUDE.md only the list under "Files" changes. That edit needs the owner's agreement, which is asked for together with this plan
-- [ ] 8.2 Add the newly used WoW names to `forever-api.md`, among them `GetTime` with the reason why it is not `GetServerTime`, and verify each has a source and the build number
+- [ ] 8.1 Update the skills and CLAUDE.md as listed in the design's departure table, and verify each row of the table has its edit. In CLAUDE.md only the list under "Files" changes. That edit was asked for together with this plan. The line for `tests/panel_test.lua` is already there
+- [ ] 8.2 Add the newly used WoW names to `forever-api.md`, among them `GetTime` with the reason why it is not `GetServerTime`, `NineSliceUtil.UpdateCornerCropping(frame, height)` (`Blizzard_SharedXML/NineSlice.lua:263`) and `TextSizeManager:GetFontBaseHeight(fontName)`, which returns 0 for an unknown font (`Blizzard_AccessibilityTemplates/TextSizeManager.lua:36`). Add `OnClick`, `OnDragStart`, `OnDragStop`, `OnMouseUp` and `HookScript` to the row of `frame:SetScript` (line 61), and verify each has a source and the build number
 - [ ] 8.3 Describe the tracker in README.md: what counts, what does not, vendor prices only, Korean counts only coins, a crash loses unsaved progress, and how to test it in the game. Verify the text matches the spec
 
 ## 9. In-game checks by the owner

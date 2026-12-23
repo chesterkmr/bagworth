@@ -2,6 +2,8 @@
 
 `show-bag-value` is built and gives us the bag panel, the `/baggregate` command, and the handling of items that are still loading. Source names (UI, Docs, Dump) are the same as in that change's design.md. Client build 1.60.1 (71542). **Nothing here was run in game.**
 
+The client is at build 71619 by now. Its UI source differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`, so every line cited here still holds. The texts and atlases in Dump are older, from build 71139. Those used here are the same in the lists for 71619 at wago.tools, in all ten languages.
+
 "GS" below is Dump `GlobalStrings/enUS.lua`. The same line numbers hold in the other languages. "Sheet" is [build-sheet.md](build-sheet.md).
 
 What the code offered before this change, and what this change does with it:
@@ -126,7 +128,7 @@ The TOC lists `Summary.lua`, `Bags.lua`, `Earnings.lua`, `UI.lua`, `Tracker.lua`
   | `ns.createRow(window, name)`: icon, border, name, three coin columns | 307, 312-324 | Strip and mouse are added by the bag panel, because the tracker's rows take no mouse |
   | `ns.setAmount(row, copper)` | 358-361, 382-384 | Writes "0" with the copper coin for an amount of 0. The bag panel never has one |
   | `ns.placeRow(row, widths, top, height)`, and the measuring of columns, row and window width from `widths` | 340-355, 412-419, 458, 541-542 | `widths` is passed in, because each window has its own |
-  | The heights of title, number, rows and buttons | 440, 454, 528-529 | |
+  | The heights of title, number, note line, rows and buttons | 440, 454, 528-529 | |
   | `ns.createButton(window, words)`, `ns.fitButton(button)`: the red button with its three fonts and its click area; its height, and the widest of its words + 28 as its width | **new**, height from 454 | For Start, which changes its word, Reset, and Tracker on the bag panel. Created in task 3.1 with its first two users |
   | `ns.sizes`: the constants both use | 7-40 | A constant only one window uses stays local in its file. No number is written in both files |
 
@@ -160,7 +162,7 @@ Frame, parts and look are in the sheet. Named `BaggregateTracker`, created while
 - **Not in `UISpecialFrames`:** that list is closed by Escape and also when the player loses control of the character (UI `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1106-1190`), which would hide the tracker in the middle of a fight.
 - **The X gets a click handler of its own.** The template's calls `HideUIPanel` (UI `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:152-164`), which refuses addons in combat and shows "action blocked" (`UIParentPanelManager.lua:854-861, 905-922`). Ours calls `Hide()`, as the game's stopwatch does (UI `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua:585-588`).
 - **One function opens and closes it:** `ns.toggleTracker()` in `Tracker.lua`, for the X, the Tracker button and the command. It plays the sheet's sounds. Opening by itself after login has none.
-- **The Tracker button** belongs to `UI.lua`, because the width of the bag panel depends on it. The tracker's `OnShow` and `OnHide` pass `IsShown()` to `ns.setTrackerButton(isOpen)`, which keeps the value and sets the art. The button's own `OnMouseUp` and `OnShow` set it again, because the template puts the normal art back there (UI `Blizzard_SharedXML/SecureUIPanelTemplates.lua:52-69`). It is our own button, so `HookScript` on it is allowed.
+- **The Tracker button** belongs to `UI.lua`, because the width of the bag panel depends on it. The tracker's `OnShow` and `OnHide` pass `IsShown()` to `ns.setTrackerButton(isOpen)`, which keeps the value and sets the art. The button's own `OnMouseUp` and `OnShow` set it again, because the template puts the normal art back there (UI `Blizzard_SharedXML/SecureUIPanelTemplates.lua:52-69`). It is our own button, so `HookScript` on it is allowed. `ns.toggleTracker()` passes it as well: while the player has hidden the whole interface, `OnHide` does not run for a window that is closed, for example by a macro with `/baggregate tracker`, and the button would stay pressed in.
 - **Redraw on Text Size and colorblind mode** with the tracker's own frame as owner. An owner has one callback per event, and registering a second one with `ns` would silently end that of the bag panel (UI `Blizzard_SharedXMLBase/CallbackRegistry.lua:128-130`). It acts only while the window is visible. A change made while it is closed is caught because every opening measures anew, as the bag panel does.
 - **`/baggregate tracker`:** the game hands over the text after the command already trimmed (UI `Blizzard_ChatFrameBase/Shared/ChatFrameEditBox.lua:271`). Capital letters are accepted. Anything else after `/baggregate` opens the bag panel, as today.
 
@@ -221,7 +223,7 @@ A screenshot of the chat for each point is enough. **This repo is public:** whoe
 | Add no guards for hidden values | Guard for chat messages | coding, "Secret values" |
 | One saved table | A second one per character | development, "Saved settings"; coding, list of globals |
 | Register callbacks with a table of ours as owner | Each window needs its own | coding, "Events" |
-| The list of tests | `tests/earnings_test.lua`, `tests/tracker_test.lua`, and the shared `tests/own_frames.lua` | coding, "Tests"; CLAUDE.md, "Files" |
+| The list of tests | `tests/earnings_test.lua`, `tests/tracker_test.lua`, `tests/panel_test.lua`, and the shared `tests/own_frames.lua` | coding, "Tests"; CLAUDE.md, "Files" |
 
 ## Risks / Trade-offs
 

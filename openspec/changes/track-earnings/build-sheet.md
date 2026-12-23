@@ -33,7 +33,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 | Total: no icon, name in line with the other names | the larger of 24 and scaled 14 + 8 | 1 |
 | Buttons | H = larger of 22 and scaled 12 + 8. Then 14 to the edge | 12 |
 
-**252 wide, 254 high** at the normal Text Size, 352 high at 200%. **Width** = 32 + the widest of 220, a row, the buttons, the note line, 32 + the line under Items. Measure every text this window can show and a gold column for 88,888, whether shown or not. Then no state and no amount moves a button. Measure anew each time the window opens, for a new text size and for colorblind mode: a change of either while it is closed would be missed otherwise. The top left corner stays in place each time.
+**252 wide, 254 high** at the normal Text Size, 352 high at 200%. In Chinese, where small text and names are higher, about 266 and 375. **Width** = 32 + the widest of 220, a row, the buttons, the note line, 32 + the line under Items. Measure every text this window can show and a gold column for 88,888, whether shown or not. Then no state and no amount moves a button. Measure anew each time the window opens, for a new text size and for colorblind mode: a change of either while it is closed would be missed otherwise. The top left corner stays in place each time.
 
 ## Text
 | Text | Font object | Color | Wording |
@@ -65,7 +65,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 - **Loot:** the new amount is there at once. The strip of the row that grew fades from alpha .2 to 0 in 0.3 s, `OUT`. Total does not flash. The bars glide with `Enum.StatusBarInterpolation.ExponentialEaseOut`. Nothing moves on opening. No sound for loot.
 - **Sound,** as the stopwatch (TM:240-247, 585-588, 698-711): Start, Resume and opening with Tracker `IG_MAINMENU_OPTION_CHECKBOX_ON`, Pause and Reset `..._CHECKBOX_OFF`, closing `IG_MAINMENU_QUIT`.
 
-**Shared with `UI.lua`:** frame with title, light, number font, bar box with mask and edge, strip, row with icon and coin columns, column measuring, `coinText` (with a zero), button height, the size constants. Not shared: the redraw on Text Size and colorblind mode, each window has its own (design decision 11).
+**Shared with `UI.lua`:** frame with title, light, number font, bar box with mask and edge, strip, row with icon and coin columns, column measuring, `coinText` (with a zero), the heights of title, number, note line, rows and buttons, the red button (`ns.createButton`, `ns.fitButton`), the size constants. Not shared: the redraw on Text Size and colorblind mode, each window has its own (design decision 11).
 
 ## To look at in the game
 | What | How to see it | If it fails |

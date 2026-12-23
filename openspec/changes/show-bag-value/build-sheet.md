@@ -37,7 +37,7 @@ Approved by the owner on 2026-12-22. `mockup.html` shows it. Where the two diffe
 
 The name column fits the longest of the six names, shown or not. Silver and copper always fit two digits with their coin. While the panel is open, the gold column, the number and the panel only grow. Opening it, a new text size and colorblind mode measure anew.
 
-**Place.** Left of the bags with 11 between the frames, above them with 8, Blizzard's gaps between two bags (`Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1400, 1404`). Panel and bags have the same border art with the same offset. `/baggregate` alone: bottom edge **440** below the top of the screen, centred. The tallest panel is 425 high: six rows, 200% text, loading. Always anchored at the bottom edge.
+**Place.** Left of the bags with 11 between the frames, above them with 8, Blizzard's gaps between two bags (`Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1400, 1404`). Panel and bags have the same border art with the same offset. `/baggregate` alone: bottom edge **440** below the top of the screen, centred. The tallest panel is 425 high, in Chinese 435: six rows, 200% text, loading. Always anchored at the bottom edge.
 
 ## Text
 | Text | Font object | Color | Wording |
