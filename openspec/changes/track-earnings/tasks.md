@@ -2,17 +2,17 @@
 
 **Order.** Each group ends with something finished that is checked and committed.
 
-| Group | Needs | Needs the look at the game's messages (group 5)? |
-|---|---|---|
-| 1 Session and prices | nothing | no |
-| 2 Shared window parts | nothing | no |
-| 3 Tracker window | 1 and 2 | no |
-| 4 Tracker button | 3 | no |
-| 5 What the game prints | nothing: **the owner can do it at any time, best before group 3** | is the look |
-| 6 Reading the messages | 1 and 5 | **yes** |
-| 7 Counting the loot | 3 and 6 | **yes** |
-| 8 Documentation | 4 and 7 | yes, through 7 |
-| 9 Checks in the game | 8, but 9.1, 9.2 and 9.6 already after 4 | those three do not |
+| Group | Needs |
+|---|---|
+| 1 Session and prices | nothing |
+| 2 Shared window parts | nothing |
+| 3 Tracker window | 1 and 2 |
+| 4 Tracker button | 3 |
+| 5 What the game prints, closed | nothing |
+| 6 Reading the messages | 1 and 5 |
+| 7 Counting the loot | 3 and 6 |
+| 8 Documentation | 4 and 7 |
+| 9 Checks in the game | 8, but 9.1, 9.2 and 9.6 already after 4 |
 
 From group 3 until group 7 the window counts no loot, so no version is released in between.
 
@@ -61,23 +61,22 @@ After this group the owner can take a first look in the game, see 9.1, 9.2 and 9
 
 ## 5. What the game prints
 
-Can be done at any time. Groups 1 to 4 do not wait for it.
-
-- [ ] 5.1 **Owner, in the game:** paste the line from design.md, "What the first look must record", go through its eight points, and verify each has a screenshot or a note of the `BG` line, or "nothing appears". Points 1, 2 and 4 are enough to know whether the plan holds, so do them first
-- [ ] 5.2 Compare the result with the table in decision 1, write the confirmed texts into `forever-api.md` with the build number and without character names, and verify every row marked [Unverified] there is confirmed, corrected or named as not tested. **If a counted row is wrong, if a row that must not count uses a counted text, or if hidden messages cannot be recognised, stop and correct this change with `/opsx:update` before group 6**
+- [x] 5.1 Find out which texts the game prints, and verify every row of the table in decision 1 names where that is known from. Settled on 2026-12-23 with what others recorded in this client, **not by the owner's look in the game,** which this task asked for before. What no recording shows is checked in 9.3, 9.4 and 9.7
 
 ## 6. Reading the messages
 
 - [ ] 6.1 Write `ns.createReader` in `Earnings.lua` (decisions 2, 3, 4 and 8) and extend `tests/earnings_test.lua`, and verify all checks pass and the test covers:
-  - the raw texts recorded in 5.1, as they are
-  - counted: one item, several items, coins alone, own share
-  - ignored: another player's coins and item, bought, crafted, refund, a won roll, and whatever 5.1 recorded for an item that stays on the corpse because the bags are full
+  - counted, as recorded: one item, "x2" and coins alone without a full stop, the own share with one
+  - counted in other languages: Russian items with their full stop, French with the space before "x5", the Spanish `ERR_AUTOLOOT_MONEY_S`
+  - ignored: a bought item, which has the same text as a quest item, one and several crafted items with their full stop, a refund, quest money, a won roll, another player's item and coins
+  - own coins with a second amount: all four texts in English and in Russian are not counted and reported as not understood
   - a coin amount that cannot be fully read
-  - Russian plural forms, the Korean share, and that Korean is recognised as "only coins"
+  - Russian plural forms and the Korean share, each with the grammar codes and with the words in their place
+  - "only coins" is true for Korean and false for English
 
 ## 7. Counting the loot
 
-- [ ] 7.1 Listen to the two loot messages while a session runs, count coins and items, and mark the session for a hidden or unreadable one (decisions 1, 3, 5 and 10), and verify by reading the code that the check for a hidden text comes before any other use of it, and `tests/tracker_test.lua` covers: coins and an item with the window open and closed, loot while paused and without a session, a hidden message, an unreadable coin message, a Poor item while Poor is switched off in the bag panel, sums that stay when the bags or the player's money change afterwards (loot destroyed or sold), and that nothing is listened to without a running session
+- [ ] 7.1 Listen to the two loot messages while a session runs, count coins and items, and mark the session for a hidden or unreadable one (decisions 1, 3, 5 and 10). Add the new names to `.luacheckrc`. Verify all checks pass, by reading the code that the check for a hidden text comes before any other use of it, and that `tests/tracker_test.lua` covers: coins and an item with the window open and closed, loot while paused and without a session, a hidden message, an unreadable coin message, a Poor item while Poor is switched off in the bag panel, sums that stay when the bags or the player's money change afterwards (loot destroyed or sold), and that nothing is listened to without a running session
 - [ ] 7.2 Ask for missing prices again when they arrive, also after login (decision 9), and verify the test covers: a price before the next tick, which shows no note; one after it, which shows the note and takes it away; one that arrives inside the price call; one that arrives while paused; Reset while a pass is queued for the next frame, which counts nothing and raises no error; a failed load; and that the event is listened to only while something waits
 - [ ] 7.3 Add the state "Only coins counted" (decision 4; sheet: "States"), and verify the test covers it with the Korean texts: Total equals the coins, and an item changes nothing
 - [ ] 7.4 Add the flash of the row that grew and the gliding bar (sheet: "Motion and sound"), and verify by reading the code that the new amounts are set before either starts, neither runs when the window opens, and Total does not flash
@@ -85,18 +84,23 @@ Can be done at any time. Groups 1 to 4 do not wait for it.
 ## 8. Documentation
 
 - [ ] 8.1 Update the skills and CLAUDE.md as listed in the design's departure table, and verify each row of the table has its edit. In CLAUDE.md only the list under "Files" changes. That edit was asked for together with this plan. The line for `tests/panel_test.lua` is already there
-- [ ] 8.2 Add the newly used WoW names to `forever-api.md`, among them `GetTime` with the reason why it is not `GetServerTime`, `NineSliceUtil.UpdateCornerCropping(frame, height)` (`Blizzard_SharedXML/NineSlice.lua:263`) and `TextSizeManager:GetFontBaseHeight(fontName)`, which returns 0 for an unknown font (`Blizzard_AccessibilityTemplates/TextSizeManager.lua:36`). Add `OnClick`, `OnDragStart`, `OnDragStop`, `OnMouseUp` and `HookScript` to the row of `frame:SetScript` (line 61), and verify each has a source and the build number
-- [ ] 8.3 Describe the tracker in README.md: what counts, what does not, vendor prices only, Korean counts only coins, a crash loses unsaved progress, and how to test it in the game. Verify the text matches the spec
+- [ ] 8.2 Add the newly used WoW names to `forever-api.md`, among them `GetTime` with the reason why it is not `GetServerTime`, `NineSliceUtil.UpdateCornerCropping(frame, height)` (`Blizzard_SharedXML/NineSlice.lua:263`) and `TextSizeManager:GetFontBaseHeight(fontName)`, which returns 0 for an unknown font (`Blizzard_AccessibilityTemplates/TextSizeManager.lua:36`). Add `OnClick`, `OnDragStart`, `OnDragStop`, `OnMouseUp` and `HookScript` to the row of `frame:SetScript` (line 61). Add the loot and coin texts with what is recorded about them (decision 1). Verify each entry has a source and the build number
+- [ ] 8.3 Describe the tracker in README.md: what counts, what does not, vendor prices only, Korean counts only coins, a crash loses unsaved progress, and how to test it in the game. Say in one sentence that what comes out of an opened container or a disenchanted item counts as loot too, even if that item was counted before. Verify the text matches the spec
+- [ ] 8.4 Add the tracker to `CHANGELOG.md` as one point like the others, with `/baggregate tracker`, and tick the first blocker in `release.md` of the `wow-addon-development` skill, which waits for it. Verify the point promises nothing the spec does not
 
 ## 9. In-game checks by the owner
 
 - [ ] 9.1 **Can be done after group 4, before any loot is counted.** Compare the bag panel with how it looked before: only the Tracker button is new. Start, pause, resume and reset, drag the window, `/reload` while running and while paused, restart the game, and verify the time and the state after each step, and that the window opens where it was left. If it does not, save the position as in decision 12 and check again
 - [ ] 9.2 In combat: open the window with the button and with `/baggregate tracker`, press all its buttons, drag it and close it with the X, and verify there is no "action blocked" message. Report one if it comes, do not work around it
-- [ ] 9.3 Start a session, loot coins and items alone and in a group, gather, and verify coins and items grow by exactly the amounts in the chat and the tooltips, and Total is their sum
-- [ ] 9.4 With a session running, buy, craft, hand in a quest, take mail, trade, use the bank and sell the loot, and verify coins, items and Total do not change
+- [ ] 9.3 Start a session and verify coins and items grow by exactly the amounts in the chat and the tooltips, and Total is their sum. If something does not count, note its chat line:
+  - coins and items alone, and coins in a group: only the own share
+  - an herb, a fish, a skinned animal, a chest, a won roll, and with a rogue a picked pocket
+  - an opened container and a disenchanted item: what comes out counts
+  - full bags: an item that stays on the corpse counts nothing, and once when it is looted later
+- [ ] 9.4 With a session running, buy, craft, hand in a quest that pays money and an item, take gold and an item from the mail and from a trade, use the bank and sell the loot, and verify coins, items and Total do not change
 - [ ] 9.5 Pause, loot, resume, then log out, log in with another character for some minutes and return, and verify the other character has no session, and the time, the amounts and the state of the first after each step
 - [ ] 9.6 Open and close the bags, press Escape, get stunned, and verify the window stays
-- [ ] 9.7 Run a dungeon with a session, and verify the loot is counted, or the note about loot that could not be counted appears
+- [ ] 9.7 Run a dungeon with a session, loot during and after a boss fight, and verify the loot is counted, or the note about loot that could not be counted appears
 - [ ] 9.8 Go through every point under "To look at in the game" in the sheet, and verify each is fine or has its fallback built:
   - gray and gold bar quieter than the number, "Paused" readable in it
   - light on and off seen from the corner of the eye, and the flash not disturbing in a fight
@@ -105,5 +109,5 @@ Can be done at any time. Groups 1 to 4 do not wait for it.
   - coin icon, bag icon and divider beside the bag panel
   - drag the window to the bottom left corner, set Text Size to the maximum and back: it ends where it was. If it stays higher, `holdCorner` in `Tracker.lua` saved the place the edge of the screen pushed it to. Fallback: do not anchor it again when it already hangs at its top left corner
 - [ ] 9.9 Run the accessibility check in the `wow-addon-design` skill on the window, except the Escape point, with 200% text and colorblind mode together as well, and verify every point
-- [ ] 9.10 If the game can be switched to Russian: loot 1 to 5 coins of a kind, and verify the amounts are right. If not tested, README.md says so
+- [ ] 9.10 If the game can be switched to Russian: loot 1 to 5 coins of a kind and an item, and verify the amounts are right. If not tested, README.md says so
 - [ ] 9.11 Send a screenshot of the window beside the bag panel. The designer compares it with `mockup.html` and `build-sheet.md`. Verify the designer reports a match, or that each difference is fixed or accepted by the owner

@@ -1,6 +1,6 @@
 ## Context
 
-`show-bag-value` is built and gives us the bag panel, the `/baggregate` command, and the handling of items that are still loading. Source names (UI, Docs, Dump) are the same as in that change's design.md. Client build 1.60.1 (71542). **Nothing here was run in game.**
+`show-bag-value` is built and gives us the bag panel, the `/baggregate` command, and the handling of items that are still loading. Source names (UI, Docs, Dump) are the same as in that change's design.md. Client build 1.60.1 (71542). **Nothing here was run in game.** What others recorded there is marked in decision 1.
 
 The client is at build 71619 by now. Its UI source differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`, so every line cited here still holds. The texts and atlases in Dump are older, from build 71139. Those used here are the same in the lists for 71619 at wago.tools, in all ten languages.
 
@@ -22,7 +22,6 @@ What the code offered before this change, and what this change does with it:
 **Goals:**
 - An honest number: rather say "incomplete" than show a low or a wrong one.
 - The maths and the reading of messages run outside the game, so they can be tested.
-- What does not depend on the game's messages can be built before anyone has looked at them.
 
 **Non-Goals:**
 - Any price source other than the vendor price. Nothing is prepared for one.
@@ -50,42 +49,56 @@ The client's words: `START`, `RESET`, `ITEMS`, `TOTAL`, `SELL_PRICE`, `RETRIEVIN
 
 ## Decisions
 
-**1. Loot is read from the messages the game prints in the chat.**
-`CHAT_MSG_LOOT` and `CHAT_MSG_MONEY` (Docs `ChatInfoDocumentation.lua:1816, 1843`). It is the only source found that names the reason an item or a coin arrived. Which text means what:
+**1. Loot is read from the messages the game prints in the chat, and their text alone decides.**
+`CHAT_MSG_LOOT` and `CHAT_MSG_MONEY` (Docs `ChatInfoDocumentation.lua:1816, 1843`). It is the only source found that names the reason an item or a coin arrived. "Recorded" means that others wrote the line down in this client:
+- W: [wowlua](https://github.com/DomenikIrrgang/wowlua), `crates/wowlua-engine/tests/client/scenarios/`, build 70425
+- O: [OmnyForever](https://github.com/Omnyseus/OmnyForever), `.scratch/golddigger/issues/01-module-and-session.md:59`, 2026-12-09
+- F: [ForeverAPI](https://github.com/zmarotrix/ForeverAPI), `docs/systems/`, which counted events
+- I: [wow-forever-intrepid](https://github.com/nkarkosh84-sketch/wow-forever-intrepid), `docs/design/loot-addon.md`
+- R: [RPGLootFeed issue 627](https://github.com/McTalian-WoW-Addons/RPGLootFeed/issues/627), build 70170
 
-| What happened | Text (GS) | Counted | Known? |
+| What happened | Text (GS) | Counted | Known from |
 |---|---|---|---|
-| Item looted | `LOOT_ITEM_SELF`, `LOOT_ITEM_SELF_MULTIPLE` (13878, 13879) | yes | Used this way by ForeverDungeonJournal, an addon for this client |
-| Gathered, skinned, fished, from a container, won by a roll | the same | yes | [Unverified] |
-| The roll itself is won | `LOOT_ROLL_YOU_WON` and its variants (13941-13946) | no, or the item would count twice | [Unverified] |
-| Bought | `LOOT_ITEM_PUSHED_SELF` (13874) | no | TradeSkillMaster recognises purchases by it on this client |
-| Quest item reward | probably `LOOT_ITEM_PUSHED_SELF` | no | [Unverified] |
-| Crafted | `LOOT_ITEM_CREATED_SELF` (13869) | no | By its name |
-| From mail, trade or bank | unknown | no | [Unverified] |
-| Coins looted alone | `YOU_LOOT_MONEY` (25924). `ERR_AUTOLOOT_MONEY_S` (7853) has the same text in English | yes | By its text. [Unverified] whether auto loot prints it as `CHAT_MSG_MONEY` or as a system message |
-| Share of group coins | `LOOT_MONEY_SPLIT` (13894) | yes | By its text |
-| Another player's coins, refunds | `LOOT_MONEY`, `LOOT_MONEY_REFUND` (13892, 13893) | no | By its text |
-| Quest money | `ERR_QUEST_REWARD_MONEY_S` (8946), a system message | no | [Unverified] |
+| Item looted from a mob, ore mined | `LOOT_ITEM_SELF`, `LOOT_ITEM_SELF_MULTIPLE` (13878, 13879) | yes | Recorded: "You receive loot: [item]", for two "[item]x2", without a full stop (W `combat.lua:984`, `profession.lua:100, 331`) |
+| Herb, fish | the same | yes | Recorded: "[item]x2" for an herb (R), one line per loot slot for fish ([one-key-fishing](https://github.com/jPee2k/wow-addon__one-key-fishing), `docs/research/luremaster-research.md:251, 286`) |
+| Skin, chest, pickpocketing, won by a roll | the same | yes | [Unverified] |
+| Taken out of an opened container, disenchanted | the same | yes, see below | [Unverified] The author of O says so |
+| The roll itself is won | `LOOT_ROLL_YOU_WON` and its variants (13941-13946) | no, or the item would count twice | Its text |
+| Bought, quest item, item from mail or a trade | `LOOT_ITEM_PUSHED_SELF` (13874) | no | Recorded: "You receive item: [item]" (W `vendor.lua:618`, `quest.lua:8783`, `mail.lua:495`; trade: I `:66`) |
+| Crafted | `LOOT_ITEM_CREATED_SELF` (13869) | no | Recorded: "You create: [item]." (W `profession.lua:564`) |
+| Coins looted alone | `YOU_LOOT_MONEY` (25924), `ERR_AUTOLOOT_MONEY_S` (7853) | yes | Recorded as `CHAT_MSG_MONEY`: "You loot 3 Silver, 8 Copper" (O) |
+| Share of group coins | `LOOT_MONEY_SPLIT` (13894) | yes | Recorded in a dungeon: "Your share of the loot is 42 Copper." ([ryna_agent](https://github.com/MaddisonM79/ryna_agent), `docs/forever-client-api.md:602`) |
+| Own coins with a second amount, for a guild bank or as a bonus | `YOU_LOOT_MONEY_GUILD`, `YOU_LOOT_MONEY_MOD`, `LOOT_MONEY_SPLIT_GUILD`, `LOOT_MONEY_SPLIT_MOD` (25925, 25926, 13895, 13896) | no, marks the session incomplete | Their text. Whether they exist on this client is [Unverified] |
+| Another player's coins, refunds | `LOOT_MONEY`, `LOOT_MONEY_REFUND` (13892, 13893) | no | Their text |
+| Quest money | `ERR_QUEST_REWARD_MONEY_S` (8946) | no | Its text. The recorded quest paid no money (W `quest.lua:8767`) |
+| Sale, buyback, gold from mail, bank | no message | no | Recorded (W `vendor.lua`, `mail2.lua`, `bank.lua`) |
 
-Anything that matches none of the counted texts is ignored.
+Anything that matches none of the counted texts is ignored. What is [Unverified] here is looked at in tasks 9.3, 9.4 and 9.7. If a text differs there, that loot is missing from the sums.
+**Whatever the game reports as "You receive loot" counts,** also what comes out of a container or an item that was counted before. That counts a little twice: a clam is worth a few copper, and the enchanting materials looked up have no vendor price. No code for it.
 *Rejected:*
-- Watching the player's money. It cannot tell loot from sales, repairs, mail or quests.
+- Watching the player's money, alone or beside the messages. It cannot tell loot from sales, repairs, mail or quests.
 - Comparing the bags. Moving, buying, mail and the bank look the same as loot.
-- The loot window. It shows the whole pile, not the player's share, and not whether the item was received.
+- The loot window, also as a second check. It shows the whole pile, not the player's share. And real loot would be dropped, because autoloot can empty the window before `LOOT_OPENED` (I `:62`).
+- Comparing player names, or filtering out repeated messages. The text already says whose loot it is, the name in the message is not always `UnitName("player")` (R), and two equal lines are two items.
 
 **2. The patterns are made from the client's own texts, once, when the addon loads.**
-`Tracker.lua` passes the texts in, `Earnings.lua` turns them into patterns. The version with a count is tried first, or "x5" would end up inside the item link. One small rule covers grammar codes: a text with `|4one:few:many;` or `|1a;b;` is tried in its raw form and with each of the words. This is needed for Russian coin names (`%d |4золотая:золотые:золотых;`) and for the Korean group share.
-A throwaway script ran this rule over the real texts of six languages from Dump (English, German, French, Russian, Korean, Simplified Chinese). All of these were read correctly: single and stacked items, coins alone and as a share, with every plural form. Bought, crafted and refunded items and other players' loot were ignored, except bought items in Korean, see decision 4. **That proves the rule against the texts, not what the game really prints.** Open are whether it writes coin names or coin icons (`GOLD_AMOUNT` or `GOLD_AMOUNT_TEXTURE`, GS:10327, 10329; the icon form has numbers of its own inside), and whether the grammar codes are still in the text. Both can be seen only in the raw text, so the first look prints that.
+`Tracker.lua` passes the texts in, `Earnings.lua` turns them into patterns.
+- **Each pattern covers the whole message,** so that no other text matches with a part of it. Punctuation comes from the client's text: Russian loot ends with a full stop, English does not, French and Spanish have a space before the "x5".
+- **Order:** the item text with a count before the one without, or "x5" would end up inside the item link. The four texts with a second amount before the three counted coin texts, because in most languages one of those would match them too.
+- **All three counted coin texts get a pattern.** `ERR_AUTOLOOT_MONEY_S` reads the same as `YOU_LOOT_MONEY` in English, but not in Spanish and Chinese.
+- **Grammar codes:** a text with `|4one:few:many;` or `|1a;b;` is tried in its raw form and with each combination of its words. Needed for Russian coin names (`%d |4золотая:золотые:золотых;`) and the Korean group share. Whether the codes are still in the message is open (task 9.10), so both forms are read.
+
+A throwaway script ran this over the real texts of all ten languages in Dump, in 912 cases. Everything was read or ignored as decision 1 says, except bought items in Korean, see decision 4.
 *Rejected:* a list of patterns per language (goes stale, and misses languages we cannot read).
 
 **3. Every number in an own coin message must be understood, or the session is marked incomplete.**
-After the gold, silver and copper parts are taken out, no digit may be left. This catches unexpected forms such as "(+%s)" and "deposited to guild bank" (`YOU_LOOT_MONEY_MOD`, `YOU_LOOT_MONEY_GUILD`, GS:25926, 25925) in most languages. In Russian and Korean those two forms are not recognised at all and would be missed silently. Whether they exist on this client is [Unverified].
+The four texts with a second amount are recognised by their own patterns, are not counted, and mark the session. Without patterns of their own some would be missed without a mark: `LOOT_MONEY_SPLIT_GUILD` and `LOOT_MONEY_SPLIT_MOD` already in English. In the three counted texts no digit may be left after the gold, silver and copper parts are taken out.
 
 **4. Korean counts only coins.**
 There `LOOT_ITEM_SELF` and `LOOT_ITEM_PUSHED_SELF` are the same text. Of the ten languages in Dump it is the only one. The addon compares the two texts, not the language, so any other language with the same problem is covered as well. `CHAT_MSG_LOOT` is then not listened to at all, so a hidden item message does not mark the session either.
 *Rejected:* counting every such message (would count purchases and quest rewards); ignoring messages while a merchant, mail, trade or auction window is open (would still count quest rewards, and nobody here can test it). If Korean players ask, that is the next step.
 
-**5. A hidden message is recognised with `issecretvalue(text)`** (Docs `FrameScriptDocumentation.lua:287`) before anything else touches it. The current build does not mark the two events as hidden, while it does mark `CHAT_MSG_SYSTEM` (`ChatInfoDocumentation.lua:2454-2455`), so loot should be readable in dungeons. [Unverified] The coding skill says to add no such guards for bag data. This is chat text, where the docs promise nothing. The docs mark the function itself as restricted for addon code that passes a hidden value, on Retail too, yet TradeSkillMaster calls it exactly this way on this client. The dungeon check in task 5.1 shows whether it answers or raises an error.
+**5. A hidden message is recognised with `issecretvalue(text)`** (Docs `FrameScriptDocumentation.lua:287`) before anything else touches it. None is expected: this build does not mark the two events as hidden, and F saw 2,746 loot and 745 coin messages without a hidden one, 994 of them in combat (`ChatInfo.md:829, 836`). The guard stays for what nobody has recorded, such as a boss fight (task 9.7). The coding skill says to add no such guards for bag data. This is chat text, where the docs promise nothing. The docs mark the function itself as restricted for addon code that passes a hidden value, on Retail too, yet TradeSkillMaster calls it exactly this way on this client.
 
 **6. The clock stores counted seconds plus the moment it last started.**
 `activeSeconds` and `runningSince`. `Tracker.lua` passes `GetTime()` as "now" (Docs `SystemTimeDocumentation.lua:57`). It only runs forward, and the game's own minimap clock measures its seconds with it (UI `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua:354-360`). `runningSince` is nil while paused.
@@ -113,7 +126,7 @@ The TOC lists `Summary.lua`, `Bags.lua`, `Earnings.lua`, `UI.lua`, `Tracker.lua`
   | `ns.getSeconds(session, now)` | Counted seconds, with fractions. Whoever shows or compares them rounds down first, see decision 10 |
   | `ns.getPerHour(session, now)` | Copper per hour, from 1 gold up rounded down to full silver. Nil below 60 counted seconds. The only place that knows both rules |
   | `ns.addItem(session, link, count)`, `ns.countWaiting(session, getPrice)` | Decision 9. The second returns whether the items line grew |
-  | `ns.createReader(texts)` (group 6) | Returns `{ onlyCoins, readItem(text), readCoins(text) }`. `readItem` returns link and count, or nil. `readCoins` returns the copper, nil for a message that does not count, or nil and true for an own message that is not fully understood |
+  | `ns.createReader(texts)` (group 6) | `texts` holds the client's texts under their own names. Returns `{ onlyCoins, readItem(text), readCoins(text) }`. `readItem` returns link and count, or nil. `readCoins` returns the copper, nil for a message that does not count, or nil and true for an own message with a second amount or one that is not fully understood |
 
 - `Tracker.lua`: events, saved session and the window. Tested by `tests/tracker_test.lua`, see decision 13.
 - `Bags.lua` gets `ns.getVendorPrice(link)`, which returns **price and quality**. The price is that of one item, 0 for none, nil while loading. The bag scan uses it too, and it stays the only place that asks for item prices.
@@ -171,47 +184,6 @@ Frame, parts and look are in the sheet. Named `BaggregateTracker`, created while
 **13. `Tracker.lua` is tested with stand-ins for the game's functions,** like `Bags.lua` and the highlight. Logging in and out, a hidden message, a price that comes late and a language with only coins cannot be brought about on purpose in the game. The test loads the real `Summary.lua`, `Earnings.lua`, `UI.lua` and `Tracker.lua`, so it also shows that the shared parts fit. The stand-ins for our own frames, which `tests/highlight_test.lua` has already, move into `tests/own_frames.lua`, so that both tests use one copy. The test line in CLAUDE.md runs only files that end in `_test.lua`, so it skips that one.
 *Rejected:* checking this only by reading the code, as this plan had it before.
 
-## What depends on the look at the messages
-
-| Needs the result | Does not |
-|---|---|
-| Which text counts, the patterns, coin names or icons (decisions 1 to 3) | Session time, logout and reload (6, 7) |
-| Whether hidden messages can be recognised (5) | Gold per hour, Total, the parts of the bar (8) |
-| When "Only coins counted" applies (4) | Price lookup and waiting list (8, 9): they need a link and a count, wherever these come from |
-| | The window, its button, command, position (10 to 12) |
-
-So groups 1 to 4 can be built before the look, and nothing in them has to change if a text differs. **One risk stays:** if the messages cannot tell loot from purchases at all, there is no other source (decision 1), and a tracker window without loot would be of no use. The points that would show this are 1, 2 and 4 below. They take one kill, one purchase and one quest.
-
-## What the first look must record
-
-**Owner, in game.** Paste this line into the chat once. It lasts until the next `/reload` or logout; paste it again after that.
-**If the game asks whether to allow custom scripts, say Yes and paste the line again.** The first time it only asks, and Yes gives the permission without running the line (UI `Blizzard_ChatFrameBase/Shared/SlashCommands.lua:1231-1234`, `Blizzard_StaticPopup_Game/GameDialogDefs.lua:3205-3216`). So "nothing appears" is a result only after a first `BG` line has appeared. If neither the question nor a `BG` line ever comes, report that: the game can also ignore such lines without a word (`SlashCommands.lua:1229-1230`).
-
-```
-/run local f=CreateFrame("Frame")for _,e in ipairs{"LOOT","MONEY","SYSTEM"}do f:RegisterEvent("CHAT_MSG_"..e)end f:SetScript("OnEvent",function(_,e,t)print("BG",e:sub(10),issecretvalue(t)and"HIDDEN"or t:gsub("\124","\124\124"))end)
-```
-
-It prints each message a second time, with "BG" and its kind in front, or `HIDDEN` where the addon may not read it. The kinds are `LOOT`, `MONEY` and `SYSTEM`. For an item it looks like this:
-
-```
-You receive loot: [Linen Cloth]x5
-BG LOOT You receive loot: |cnIQ1:|Hitem:2589::::::::5:::::::::|h[Linen Cloth]|h|rx5
-```
-
-**The second line has to show the raw text, codes included,** because the patterns are matched against that. Printed as it is, a link and a coin icon would look the same as in the first line, and nobody could tell a coin icon from a coin name with a picture behind it, or see a grammar code. That is what `gsub` is for: it doubles every `|`, and the game then shows the codes instead of acting on them. `\124` stands for `|`, because the chat box changes a typed one. [Inference from UI `Blizzard_GlueXML/Mainline/AccountLogin.lua:213`]
-The line has 231 characters; the chat box is said to take 255. [Unverified, from the wiki] It was run outside the game with stand-ins, not in the game.
-
-A screenshot of the chat for each point is enough. **This repo is public:** whoever writes the result down replaces character names with "Name".
-
-1. Coins, alone and in a group, with auto loot on and off. `MONEY` or `SYSTEM`? Names or icons (`|T...|t`)?
-2. One item, and several of one item at once.
-3. An herb or ore vein, a skinned animal, a fish, an opened container, a won roll. Does the roll print "You receive loot" once, besides "You won"?
-4. A bought item, a crafted item, a quest with money and an item.
-5. Mail with gold and an item, a trade with gold and an item, an item from the bank.
-6. Full bags: does anything appear for an item that stays on the corpse? Then make room and loot it: does "You receive loot" appear once?
-7. Loot messages switched off in the chat window settings: do the `BG` lines still appear?
-8. In a dungeon, out of combat and during a boss: do the `BG LOOT` and `BG MONEY` lines show the text or `HIDDEN`? If an error appears instead, or the game prints loot without a `BG` line, note that. `BG SYSTEM HIDDEN` is expected and does not matter.
-
 ## Where this departs from the project skills
 
 | Skill says | This change | Skill is updated |
@@ -227,10 +199,10 @@ A screenshot of the chat for each point is enough. **This repo is public:** whoe
 
 ## Risks / Trade-offs
 
-- [The game prints other texts than the table says] → Group 5 comes before anything that reads them, and 5.2 stops the work until the plan is corrected.
+- [A text nobody has recorded differs from the table] → That loot is missing from the sums, without a mark. Tasks 9.3, 9.4 and 9.7 look for it, and the chat line shows which text it was.
 - [Moving the shared parts changes the bag panel, which is finished and in use] → It is a group of its own. A comparison of every call before and after shows any difference, see task 2.1.
 - [A hidden message may be about another group member] → The note says "could not be counted" and may appear needlessly. Better than a silent gap.
 - [An item has a price but vendors refuse it] → It is counted. The bag panel has a flag for such items, a loot message does not.
 - [The game crashes] → The session falls back to its last saved state. `PLAYER_LOGOUT` is the last chance to save.
 - [A ticker may fire a little late, so the clock may now and then skip a second on screen] → The counted time is right all the same. Accepted.
-- [The test file needs the client's texts] → It holds only the few short lines it checks, with their source, for English, Russian, Korean and French.
+- [The test file needs the client's texts] → It holds only the few short lines it checks, with their source, for English, Russian, Korean, French and Spanish.

@@ -31,14 +31,18 @@ Not part of this change:
 - `Bags.lua` shares its price lookup and `Summary.lua` its rule for the parts of the bar. `UI.lua` hands over what both windows draw alike, gets the Tracker button, and opens the tracker from the command. Apart from the button the bag panel looks and works as before.
 - How the window looks is settled: layout "Ledger" with a Total line, in [mockup.html](mockup.html) and [build-sheet.md](build-sheet.md), approved by the owner on 2026-12-22.
 - The addon saves the running session per character, so the TOC gains a second saved variable.
-- **The plan rests on which messages the game prints for loot.** That is known from the game's texts, not from watching it, so the owner checks it in game (task group 5). Only reading and counting the loot depends on the answer (groups 6 and 7). The session, the window and its button come first and do not. If the result differs from the table in design.md, the plan is corrected before group 6.
+- **The plan rests on which messages the game prints for loot.** Others have recorded the most important ones in this client: looted, bought and crafted items, herbs, ore and fish, items from quests, mail and trades, and coins looted alone and in a group. The owner did not check them first. What nobody has recorded is looked at in the game at the end (tasks 9.3, 9.4 and 9.7): skins, chests, pickpocketing, won rolls, opened containers, disenchanting, quest money and a boss fight.
 - **From group 3 until group 7 is built, the window measures time but counts no loot.** No version is released in between.
 
-## Assumptions, all but the first confirmed
+## Assumptions to confirm
 
-These were chosen to fill gaps. The owner confirmed 4 to 13 as they stand on 2026-12-22; 2 and 3 say themselves how they were settled. 1 stays open until task group 5.
+14. What comes out of an opened container counts as loot, and so does what is left of a disenchanted item. If the player looted that container or item in the same session, both count: a clam and then its meat. The surplus is small: a clam is worth a few copper, and the enchanting materials looked up have no vendor price. It also counts if the container came from a quest, the mail or a vendor. Leaving this out would need extra code that guesses which item was used up.
 
-1. Herbs, ore, skins, fish, items from opened containers and items won by a roll count as loot, because the game appears to announce them the same way. Task group 5 checks this.
+## Assumptions, confirmed
+
+These were chosen to fill gaps. The owner confirmed 4 to 13 as they stand on 2026-12-22; 1 to 3 say themselves how they were settled.
+
+1. **The owner's order of 2026-12-23:** herbs, ore, skins and fish count as loot, like what mobs and chests drop. Items won by a roll come from mobs too, so they count as well. Task 9.3 checks that the game announces skins, chests and won rolls as loot too.
 2. **Decided on 2026-12-22:** coins and items are shown on separate lines, with a Total line below them.
 3. **In the approved mockup:** gold per hour shows "--" during the first minute, with the note "Shown after one minute."
 4. Being away does not pause the session.

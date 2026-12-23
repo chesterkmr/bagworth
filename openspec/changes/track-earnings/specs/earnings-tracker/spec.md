@@ -84,7 +84,7 @@ The tracker MUST NOT count coins or items from quest rewards, purchases, craftin
 - **THEN** coins and items do not change
 
 ### Requirement: Counted once, at pickup
-An item SHALL be counted when the player loots it. What happens to it afterwards MUST NOT change the earnings.
+An item SHALL be counted when the player loots it. Selling, using, destroying or giving it away afterwards MUST NOT subtract anything. What the player gets by opening a container or by disenchanting SHALL count as loot when the game reports it as loot, wherever the opened or disenchanted item came from, and even if that item was counted before.
 
 #### Scenario: Selling the loot
 - **WHEN** the items line shows 3 gold and the player sells all of that loot to a vendor
@@ -93,6 +93,10 @@ An item SHALL be counted when the player loots it. What happens to it afterwards
 #### Scenario: Destroying loot
 - **WHEN** the player destroys a looted item worth 10 copper
 - **THEN** the items line stays as it is
+
+#### Scenario: Opening a looted container
+- **WHEN** the player loots a clam worth 5 copper, opens it, and loots the meat worth 10 copper that is in it
+- **THEN** the items line has grown by 15 copper in total
 
 #### Scenario: Full bags
 - **WHEN** the bags are full, an item worth 2 silver stays on the corpse, and the player makes room and loots it
@@ -235,14 +239,18 @@ When the game has not yet delivered the price of a looted item, the tracker SHAL
 - **THEN** the item is added as soon as the game delivers its price, although the session is paused
 
 ### Requirement: Hidden or unreadable loot messages
-When the game keeps a loot message from the addon during a running session, or the amount in the player's own coin message cannot be read, the tracker SHALL mark the session as incomplete. The mark SHALL stay until the session is reset.
+When the game keeps a loot message from the addon during a running session, or the amount in the player's own coin message cannot be read or comes with a second amount, the tracker SHALL mark the session as incomplete. The mark SHALL stay until the session is reset.
 
 #### Scenario: Hidden message in a dungeon
 - **WHEN** a session runs in a dungeon and the game hides one loot message from the addon
 - **THEN** the window says that some loot could not be counted, and keeps saying so after the player leaves the dungeon
 
+#### Scenario: Coins with a second amount
+- **WHEN** the game reports 5 silver of the player's own coins together with 1 silver for a guild bank
+- **THEN** coins do not change, and the window says that some loot could not be counted
+
 #### Scenario: Nothing hidden
-- **WHEN** every loot message of the session could be read
+- **WHEN** every loot message of the session could be read and none named a second amount
 - **THEN** the window shows no such note
 
 #### Scenario: Hidden message in the first minute
