@@ -1,0 +1,25 @@
+name: Release
+
+# A pushed version tag makes the release. Started by hand, it is a dry run: it builds the zip and uploads nothing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The same checks as in ci.yml
+      - run: sudo apt-get update && sudo apt-get install -y lua-check luajit
+      - run: luacheck .
+      - run: (for test in tests/*_test.lua; do luajit "$test" || exit 1; done)
+      - uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        with:
+          args: ${{ github.event_name != 'push' && '-d' || '' }}
+        env:
+          GH_API_TOKEN: ${{ github.token }}
