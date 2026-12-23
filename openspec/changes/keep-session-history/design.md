@@ -1,77 +1,105 @@
 ## Context
 
-`track-earnings` keeps one session per character and clears it on Reset. `BaggregateDB` is the account-wide saved table from `show-bag-value`. Source names (UI, CF, Docs, Dump) are the same as in that change's design.md. Client build 1.60.1 (71542). Nothing here was run in game.
+`track-earnings` keeps one session per character in `BaggregateCharacterDB.session` and clears it on Reset. `BaggregateDB` is the account-wide saved table. How the window looks is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html), approved by the owner on 2026-12-23. This file does not repeat it. Source names (UI, CF, Docs, Dump) are the same as in the design.md of `show-bag-value`. Client build 1.60.1 (71542). Nothing here was run in game.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- The rule for what is saved is tested outside the game.
-- A list of hundreds of entries costs no more than a short one.
+- What is saved, which session is the best and what is deleted are tested outside the game.
+- The list creates no more frames for hundreds of sessions than for a few.
 
 **Non-Goals:**
-- Statistics, sorting and filtering.
-- Storing single items. An entry is one line.
-
-## What the window shows
-
-How it looks is not settled here. The designer makes `mockup.html` and `build-sheet.md` in this folder and the owner approves them before the window is built (task group 2). The window has to look like Blizzard's own interface, as the owner decided for all windows on 2026-12-22. Which frame, buttons and art of the game it uses is left to the mockup. Mockup and build sheet follow "Chosen direction" in the `wow-addon-design` skill and cover:
-
-| Part or state | Shown |
-|---|---|
-| Entry | Zone, gold per hour, date, character, length and a Delete button. The longest zone name and a very large amount both fit without being cut |
-| Incomplete entry | The same, and "Incomplete: some loot was not counted." |
-| Long list | Scrolls, see decision 5 |
-| Nothing saved | "No sessions yet. Reset in the tracker saves one." |
-| Tracker window | Its new "History" button |
-
-"History", "Delete" and "Unknown" are the client's words (Dump `GlobalStrings/enUS.lua:11144, 5776, 24148`).
+- Statistics other than the best session and the bars measured against it. Sorting and filtering.
+- Storing single items. An entry is one session.
 
 ## Decisions
 
-**1. An entry stores what is needed for one line.**
-`BaggregateDB.history` is a list of `{ startedAt, zone, character, seconds, copper, incomplete }`. Gold per hour is calculated when shown, with the function the tracker uses, so both can never disagree. The zone is stored as text in the language the game had at that moment.
-*Rejected:* storing coins and items separately. The list does not show them.
+**1. An entry is a small table of plain values.**
+`BaggregateDB.history` is a list of `{ startedAt, zone, character, seconds, copper, isIncomplete }`, the most recently started first. `UI.lua` creates it empty where it creates `hiddenQualities`, behind its own `== nil` check. `startedAt` is in seconds since 1970, `seconds` keeps its fractions, `copper` is coins and items together. `zone` is text in the language the game had at Start, and is missing when unknown, so that `UNKNOWN` always comes in the current language.
+An entry takes about 180 bytes in the saved file. Ten sessions every day for a year make about 0.7 MB, so the list needs no limit.
+As with `hiddenQualities`, only a missing list is created. A list of another type or a damaged entry can only come from a file changed by hand and is not looked for: Reset or History then raises an error, and the session stays in the tracker, because it is cleared last.
+*Rejected:* storing coins and items separately, or the rate. Nothing shows the first, and the second follows from the entry.
 
-**2. `Earnings.lua` turns a session into an entry, or into nothing.**
-One function returns nil when fewer than 60 seconds or 0 copper were counted, and otherwise the entry. Items still waiting for a price set `incomplete`. The 60 seconds are the same constant that hides the rate in the tracker, so every saved session has a rate.
-*Rejected:* the check in the Reset button. It could not be tested outside the game.
+**2. `Earnings.lua` holds all the rules.** It has no WoW API, so all of this is tested.
 
-**3. Zone and start time are taken when Start is pressed.**
-`GetRealZoneText()` (Docs `ZoneScriptDocumentation.lua:28`) and `GetServerTime()`. Both are added to the session, which `track-earnings` does not store yet. A session that was already going before this change was installed has neither: it gets "Unknown" and the time of the reset.
+| Function | Does |
+|---|---|
+| `ns.getRate(copper, seconds)` | Copper per hour with the tracker's rounding, or nil under one minute. It is the body of today's `ns.getPerHour(session, now)`, which now calls it. So there is one formula |
+| `ns.startSession(now, startedAt, zone)` | As before, and keeps the two new values in the session |
+| `ns.toEntry(session, now, finishedAt, character, onlyCoins)` | Returns the entry, or nil when the rate is nil or 0. It is incomplete if the session is, if an item still waits for its price, or with `onlyCoins`. `finishedAt` stands in for a missing `startedAt` |
+| `ns.addEntry(history, entry)` | Puts it before the first entry that was not started later |
+| `ns.removeEntry(history, entry)` | Removes this very table. Not in the list: does nothing |
+| `ns.getBest(history)` | Returns the entry with the highest rate, among equals the first, and its rate. Nil for an empty list |
+
+A rate of 0 covers a session without loot as well as one that earned less than 1 copper per hour, so the best rate is never 0 and the bars can be divided by it.
+*Rejected:* the rules in the Reset button, which could be tested only through the window, and `table.sort`, which can swap entries that are equal.
+
+**3. Start notes zone and time, Reset saves.**
+Start passes `GetServerTime()` and `GetRealZoneText()`. Pause, Resume, logout and `/reload` do not touch them. Reset makes the entry with `UnitName("player")` and adds it **before** the session is cleared.
+Before that it calls `ns.countWaiting` once. A price that arrived in the same frame is counted only on the next one (`Tracker.lua:305`), and the entry would be incomplete without need. It is one line.
+Where only coins count, Reset passes `reader.onlyCoins`. The session itself is not marked, because the tracker would then show its note about loot that could not be counted. It goes by the language at Reset.
 *Rejected:* the zone at Reset. Players often reset in town.
 
-**4. Sort when saving.**
-The new entry is added and the list sorted by `startedAt`, newest first. Without sorting, an old session that one character resets late would stand above newer ones.
+**4. Sessions from v0.0.1-alpha go on.**
+A saved session of that version has neither `startedAt` nor `zone`. `isUsable` in `Tracker.lua` must not ask for them, or the update would throw the session away. Reset then saves it without a zone and with the time of the Reset. No version field and no conversion.
 
-**5. The list is Blizzard's scroll list.**
-`WowScrollBoxList` and `MinimalScrollBar`, connected with `ScrollUtil.InitScrollBoxListWithScrollBar` (UI `Blizzard_SharedXML/Shared/Scroll/ScrollUtil.lua:137`), a view from `CreateScrollBoxListLinearView` (`ScrollBoxLinearView.lua:246`) with `SetElementInitializer` (`ScrollBoxListView.lua:496`), and the data from `CreateDataProvider` (Dump `FrameXML.lua:1188`). It creates frames only for the visible entries and reuses them.
+**5. What the windows share moves to `UI.lua`.**
+
+| Function | Comes from |
+|---|---|
+| `ns.createSwitch(window, word)`, `ns.setSwitch(button, isOpen)`: a button that stays pressed in while its window is open | the Tracker button, `UI.lua:350-371` |
+| `ns.makeMovable(window, onMoved)`: dragging with the left button, which also ends when the window is hidden. It hooks `OnHide`, so it is called after the window has set its own | `Tracker.lua:34-35, 403, 405-411` |
+| `ns.formatClock(seconds)` | `Tracker.lua:213-215` |
+| `ns.coinText(copper)` | the local `coinText`, `UI.lua:198` |
+
+`Tracker.lua` offers `ns.setHistoryButton(isOpen)`, as `UI.lua` offers `ns.setTrackerButton`. `History.lua` offers `ns.toggleHistory(tracker)`, which gets the window to open beside, and `ns.showSaved(entry)` for Reset, which does nothing while the history is closed.
+
+**6. The list is Blizzard's scroll list.**
+`WowScrollBoxList` and `MinimalScrollBar`, connected with `ScrollUtil.InitScrollBoxListWithScrollBar`. The view comes from `CreateScrollBoxListLinearView`, with `SetElementExtent` for the row height and `SetElementInitializer("Frame", ...)`. That function creates the parts of a row the first time and sets **everything** every time, because rows are reused: texts, bar, strip, X, and a tooltip that belonged to the row is hidden. Every change hands over a new `CreateDataProvider(history)`. It copies the list but not the entries (UI `Blizzard_SharedXML/DataProvider.lua:14, 58`), so a row knows its entry's own table. After deleting, `ScrollBoxConstants.RetainScrollPosition` keeps the place.
+Measuring goes over all entries (sheet: "Layout"), not only the visible ones.
 *Rejected:* one frame per entry (frames are never freed), and pages with buttons (own code for something the client has).
 
-**6. The window.** Frame, close button and look are in the build sheet. The window is named `BaggregateHistory`, movable, and in `UISpecialFrames`, so Escape closes it. It is a window to look something up in. The tracker is one to keep open, and stays out of that list.
+**7. Deleting goes through the game's question box.** Text, buttons and behavior are in the sheet ("Delete asks").
+`StaticPopupDialogs.BAGGREGATE_DELETE_SESSION` gets the entry's own table as `data`, and `OnAccept` gives it to `ns.removeEntry`. Rows are reused and Reset moves every entry down, so a row or a number could mean another session by then. The history's `OnHide` closes the box, which covers X, History, Escape and a hidden interface.
+*Rejected:* a window of our own for the question, and `exclusive`, which would close an open question of the game.
 
-**7. Delete is a small button in each entry.** Its look is in the build sheet.
-It removes that entry's table from the list, not a position, so a list that changed in between cannot lose the wrong one.
-*Rejected:* a right-click menu (nothing would show that deleting is possible), and a confirmation (a click more for every entry; the loss is one line). If the owner wants the confirmation, it is one added step.
+**8. One row at a time is pointed at.**
+The sheet goes by `IsMouseOver()`, because the row loses the mouse to its own X. When another window covers the row, that stays true, and the row stays lit. One function therefore lights a row and first puts out the one before, so at most one is left over until the player points at the next. Nothing can be clicked through the other window.
 
-**8. Date and length use the client's formats.** `FormatShortDate(day, month, year)` (UI `Blizzard_SharedXML/TimeUtil.lua:485`), with the date taken from `date("*t", startedAt)`, the player's local time. The length fills `HOURS_MINUTES_SECONDS` (Dump `GlobalStrings/enUS.lua:11207`) as the tracker's clock does, because `SecondsToClock` leaves out whole days.
+**9. The place follows the sheet ("Place").**
+The window starts out anchored to the middle of the screen, because without any anchor `GetLeft` returns nothing. One function sets the top left corner and keeps the window on the screen. Opening uses it with the place beside the tracker unless `IsUserPlaced()`, and measuring anew with the present corner. If the client does not remember a dragged window (task 7.6), its corner is saved in `BaggregateDB`.
 
-**9. File.** `History.lua` holds the window only. It follows `Tracker.lua` in the TOC.
+**10. Date and length use the client's formats.** `date("*t", startedAt)` gives the player's local day. `FormatShortDate(day, month, year % 100)`, because the format takes the year as it comes (Dump `GlobalStrings/enUS.lua:19215`).
 
 ## Where this departs from the project skills
 
-`track-earnings` already widens the rule that only `UI.lua` creates anything visible. `History.lua` joins that list in the coding skill and in CLAUDE.md. Nothing else departs.
+| Rule | Here |
+|---|---|
+| Only `UI.lua` and `Tracker.lua` create anything visible | `History.lua` does too |
+| Never change a Blizzard table, except `SlashCmdList` and `UISpecialFrames` | `StaticPopupDialogs` joins the exceptions. It is the client's own way to ask, and its box is also used by protected actions, so task 7.5 looks for "action blocked" |
+| Ask `IsMouseMotionFocus()` as well as `IsMouseOver()` | Decision 8 |
+| Content keeps 14 from the right edge of the frame | Scroll bar and lines keep 12, see the sheet. `ns.fitWindow` gets a content width of R + 16, and nothing changes in `UI.lua` for it |
 
 ## Other WoW functions used
 
+Everything not listed is in the sheet or already in `forever-api.md`.
+
 | Name | Source |
 |---|---|
+| `GetServerTime`, `GetRealZoneText` | Docs `SystemTimeDocumentation.lua:30`, `ZoneScriptDocumentation.lua:28` |
 | `UnitName("player")` | Docs `UnitDocumentation.lua:2489`. Its result can be hidden for other units, but by the docs not for player-controlled ones |
-| `date` | Dump `GlobalAPI.lua:6944` |
-| Everything that draws the window and its buttons | the build sheet |
+| `date`, `FormatShortDate` | Dump `GlobalAPI.lua:6944`, UI `Blizzard_SharedXML/TimeUtil.lua:485` |
+| `ScrollUtil.InitScrollBoxListWithScrollBar`, `CreateScrollBoxListLinearView` | UI `Blizzard_SharedXML/Shared/Scroll/ScrollUtil.lua:137`, `ScrollBoxLinearView.lua:246` |
+| `view:SetElementInitializer`, `view:SetElementExtent` | same folder, `ScrollBoxListView.lua:496, 677` |
+| `scrollBox:SetDataProvider`, `ScrollToElementData`, `ScrollBoxConstants` | same folder, `ScrollBox.lua:703, 855, 12` |
+| `scrollBar:SetHideIfUnscrollable` | same folder, `ScrollBar.lua:209` |
+| `CreateDataProvider` | UI `Blizzard_SharedXML/DataProvider.lua:277` |
+| `StaticPopupDialogs`, `StaticPopup_Show`, `StaticPopup_Hide` | UI `Blizzard_StaticPopup/StaticPopup.lua:309, 450` |
 
 ## Risks / Trade-offs
 
-- [The list grows without limit] → About a hundred bytes per entry. A limit can come when someone reaches it.
-- [Two characters with the same name on different realms look the same] → Accepted for the first version.
-- [Delete is hit by accident] → The entry is lost. See decision 7.
+- [Opening measures the texts of every entry, which can stutter with thousands] → Measure with `debugprofilestop()` before changing anything.
+- [Two characters with the same name on different realms look the same] → See assumption 3.
 - [The game crashes after a Reset] → The entry was not written yet, but neither was the cleared session: after the crash the last saved state of the session is back.
+- [A saved zone stays in the old language after the player changes the language of the game] → Accepted.
+- [All four question boxes of the game are in use] → The X then does nothing, and nothing is deleted.

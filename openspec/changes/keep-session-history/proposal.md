@@ -4,38 +4,57 @@ Gold per hour is only useful when it can be compared: this place against that on
 
 ## What Changes
 
-- Reset first saves the finished session and then clears it.
-- A history window lists all saved sessions with date, zone, length, gold per hour and character, newest first.
+- Reset first saves the session and then clears it.
+- A new History button in the tracker opens a window with the best session large on top. Below it stands every saved session, newest first, with place, day, length, character and gold per hour, and a bar measured against the best one.
 - Sessions shorter than one minute or without loot are not saved.
-- Every entry can be deleted.
+- Every session can be deleted. The game asks first.
+- One list for all characters of the account.
 
-Not part of this change: averages and comparisons, filters, sorting by column, exporting, notes on a session, auction prices.
+Not part of this change: averages and sums, comparing anything but gold per hour with the best session, filters, sorting by column, exporting, notes on a session, auction prices.
 
-**Depends on `track-earnings`**, which must be built first: this change needs its session and its Reset button. That change's rules for Reset stay as they are. This change adds one: save before clearing.
+**Builds on `track-earnings`**, whose task groups 1 to 8 are done: this change needs its session, its Reset button and the free corner at the bottom right of its window. That change's rules for Reset stay as they are. This change adds one: save before clearing. Whether loot is counted correctly is still open there (9.3 and 9.4). The history saves what the tracker has counted.
 
 ## Capabilities
 
 ### New Capabilities
-- `session-history`: keeps finished farming sessions and lists them with date, zone, length and gold per hour
+- `session-history`: keeps finished farming sessions, shows the best one, and lists all of them with date, zone, length and gold per hour
 
 ### Modified Capabilities
 
 ## Impact
 
-- One new Lua file, `History.lua`, for the window. The rule for what is saved goes into `Earnings.lua` and its test.
-- How the window looks is not settled yet, only that it looks like a part of the game's own interface. The designer makes a mockup, and the owner approves it before the window is built.
-- The account-wide saved data grows by one small entry per session. Nothing is removed automatically.
+- One new Lua file, `History.lua`, and one new test, `tests/history_test.lua`. The rules for what is saved go into `Earnings.lua`. `Tracker.lua` saves on Reset and gets the button. A few parts move to `UI.lua`, because both windows need them.
+- With the third button the tracker gets wider in some languages: in the mockup about 310 in German and 262 in Russian. In English it stays 252.
+- `BaggregateDB` grows by one small entry per session. Nothing is removed automatically.
+- Nobody loses a running session by updating from v0.0.1-alpha.
+- Released together with the new glow of `highlight-bag-items` as v0.0.2-alpha.
+
+## Confirmed by the owner on 2026-12-23
+
+1. Layout "Best on Top", as in [mockup.html](mockup.html) and [build-sheet.md](build-sheet.md).
+2. Reset saves the session. There is no separate button to finish one.
+3. The full list shows date, place, length and gold per hour.
+4. Delete asks first, in the game's own box with Delete and Cancel.
+5. Every saved session can be the best one, however short.
+6. All characters share one list.
+7. Place and day are those where Start was pressed. The list is sorted by that moment.
+8. Reset clears a session of less than a minute, or one without loot, without saving it.
+9. If some loot could not be counted, the entry is marked "Incomplete". That includes an item whose price was still loading at Reset.
+10. A session that is never reset stays in the tracker and is not in the list.
+11. There is no limit on saved sessions.
+12. The history opens only with the History button. Escape closes it.
+13. It opens level with the top of the tracker, although it then covers the right part of the chat where the game puts both at first. It can be dragged away.
+14. The file list in CLAUDE.md gets one changed and two new lines:
+    - "`Earnings.lua`: time and gold of a farming session, what the history keeps of it, and the reading of loot messages; no WoW API, so it can be tested"
+    - "`History.lua`: the history window with the best session, the list of `BaggregateDB.history`, and deleting"
+    - "`tests/history_test.lua`: checks what the history window shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`"
 
 ## Assumptions to confirm
 
-These were chosen to fill gaps. The owner has not confirmed them.
+The owner has approved building the history, but was not asked about these in so many words. The plan is built on what each one recommends.
 
-1. The history is one list for the whole account, and each entry names its character.
-2. The zone is the one where Start was pressed, and the date is the day Start was pressed. The list is sorted by that moment.
-3. The history opens from a "History" button in the tracker window. There is no command for it.
-4. "Without loot" means that nothing with a value was counted. A session with only worthless items is not saved.
-5. When Reset does not save a session because it is too short or empty, it clears it without a message.
-6. Delete removes the entry at once, without asking.
-7. An incomplete session is saved with its mark. A session whose last item prices had not arrived yet is saved without those items and is marked as well.
-8. There is no limit on the number of entries.
-9. A session that is never reset is never saved. It stays in the tracker.
+1. **A session you started before the update** stays in the tracker with its time and gold. The old version did not note place and day, so after Reset the list shows "Unknown" and the day of the Reset. Recommended. Without any day it would have no place in the list.
+2. **Losing control:** the game also closes the history when you lose control of your character, for example through fear, as it does with its own windows. An open question closes with it, and nothing is deleted. Recommended. The alternative is a window that stays like the tracker, but then Escape does not close it either.
+3. **Same name on two realms:** two characters with the same name look the same in the list. Recommended: accept it for now.
+4. **Korean client:** only coins count there, because the game writes looted and bought items the same way. So every session you reset in that language is marked "Incomplete". Recommended, because its gold per hour is too low beside the others.
+5. **Only loot still loading:** if the price of the only item you looted is still loading at Reset, the session has no gold yet and is not saved. Recommended. It takes a session of more than a minute with nothing else in it.
