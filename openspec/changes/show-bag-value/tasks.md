@@ -8,7 +8,7 @@
   - icon: the most valuable stack and not the most valuable single item, and the first one on a tie
   - shares: in proportion, a tiny one raised by the 3% minimum, and all adding up to 1 apart from rounding
 - [x] 1.2 Replace the test command in README.md and CLAUDE.md with the line from decision 11 and update "Tests" in the `wow-addon-coding` skill, and verify the line runs both test files and that `bash -c` with it returns an error when only the first file is made to fail
-- [ ] 1.3 **Owner, on github.com:** in `.github/workflows/ci.yml` replace the line `- run: luajit tests/toc_test.lua` with `- run: (for test in tests/*_test.lua; do luajit "$test" || exit 1; done)`, and verify the next CI run lists `toc_test: ok` and the summary test. This is the only CI edit for all four changes
+- [x] 1.3 **Owner, on github.com:** in `.github/workflows/ci.yml` replace the line `- run: luajit tests/toc_test.lua` with `- run: (for test in tests/*_test.lua; do luajit "$test" || exit 1; done)`, and verify the next CI run lists `toc_test: ok` and the summary test. This is the only CI edit for all four changes
 
 ## 2. Reading the bags
 
