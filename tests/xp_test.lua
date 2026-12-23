@@ -705,7 +705,7 @@ do
   game.change("PLAYER_XP_UPDATE", { xp = 60 })
   expectEqual("new XP before its maximum, bar", game.bar(), before)
   expectEqual("new XP before its maximum, motion", game.motion(), "")
-  game.reachLevel(60, 1200)
+  game.reachLevel(60, 1250) -- not 1200: the strip would end at 0.125, which not every luajit rounds the same way
   expectEqual("new level", game.bar(), "strip blue to 0.12 at 1, bright blue to 0.05 at 1, mark")
   expectEqual("the bar starts anew", game.motion(), "strip from 0.00, bright from 0.00")
   game.wait(1)
