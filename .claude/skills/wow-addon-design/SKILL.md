@@ -23,6 +23,7 @@ Read [references/ui-templates.md](references/ui-templates.md) when choosing a te
 - **Buttons:** `UIPanelButtonTemplate`. Filters: `WowStyle1FilterDropdownTemplate` with its own menu, and our marks for what is switched off. Its red reset button stays hidden.
 - **Not final yet:** dim the number, never show a zero.
 - **Windows that stand alone** (`track-earnings`): close button with our own click handler, because the template's is blocked in combat. Notes get a reserved line. A sum stands below `Options_HorizontalDivider`, without an icon. The main button is bottom left, a button that opens another window bottom right.
+- **XP window** (`track-xp`, with a build sheet of its own): built like the gold tracker. Its bar is not what the number is made of but the level, in the blue and purple of the game's own XP bar: dark what was there before the session, bright what the session added, and a low strip for the rested XP. The time to the next level and the rested XP stand above the three parts of Total, in rows without an icon. XP is written with `BreakUpLargeNumbers`, in the fonts of money.
 - **Spacing:** 4, 8, 12, 16. **Motion:** only after a changed amount, at most 0.3 s. **Sound:** only the game's own.
 
 ## Quality bar
@@ -105,7 +106,7 @@ Run for every change to what the player sees:
 - [ ] One quality color changed in the game options: the row follows without `/reload`
 - [ ] Text Size at maximum, which is 200%: nothing overlaps or is cut off
 - [ ] UI scale at minimum and at maximum
-- [ ] Escape closes every window, such as the bag panel and the history, except one that has to stay open in a fight, such as the tracker
+- [ ] Escape closes every window, such as the bag panel and the history, except those that have to stay open in a fight: the gold tracker and the XP tracker
 - [ ] The longest labels fit
 
 ## Screenshot review

@@ -1,21 +1,31 @@
+## v0.0.3-alpha
+
+For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new XP tracker and the new places of the windows, and still the history window and the glow. Also still open: whether loot is counted correctly, and whether a vendor always pays exactly the price the game lists.
+
+- **XP tracker**, a new window that measures how fast you level. Open it with the new XP button on the bag panel or with `/baggregate xp`, and press Start. It shows your XP per hour, how long the next level will take, and how much rested XP you have left. Like the gold tracker, it opens by itself after login or `/reload` if it still has a session.
+- **Kills, Quests and Other** show where the XP came from: dead creatures, finished quests, and everything else. **Total** is meant to be exactly what your XP bar gains while the session runs. Discoveries have no row of their own and count as Other. The bonus for rested XP or a group might end up there too.
+- **Reset does not save an XP session yet.** It throws the session away without asking. Only gold sessions go to the history.
+- **Gold** is the new name of the Tracker button on the bag panel. `/baggregate tracker` still works. The panel is a little wider to fit both buttons.
+- **Windows open side by side** instead of on top of each other, as long as there is room. A window you have dragged should still open where you left it.
+
+### Install
+
+1. Download `Baggregate-v0.0.3-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one and restart the game completely, because `/reload` may not find the file that is new in this version. Your settings, the history, the places of dragged windows and a session in the gold tracker should be kept; the session is paused until you press Resume.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
+
 ## v0.0.2-alpha
 
 For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new history window and the new glow, which were only checked outside it. Also still open: whether loot is counted correctly, and whether a vendor always pays exactly the price the game lists.
 
 - **Point at a row** and its items now glow in the color of their quality, gray and white ones white, to make them easier to see.
 - **History**, a new button in the tracker, opens a list of your finished farming sessions, with your best gold per hour on top. Reset now saves the session there instead of throwing it away. Sessions under a minute or without loot are left out. All your characters share the list. To delete a session, point at its row and click the red X; the game asks first.
-
-### Install
-
-1. Download `Baggregate-v0.0.2-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, because `/reload` may not find the file that is new in this version. Your settings and a session in the tracker should be kept; the session is paused until you press Resume.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.1-alpha
 

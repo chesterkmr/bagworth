@@ -30,6 +30,11 @@ Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 l
 | `PLAYER_ENTERING_WORLD` | `isInitialLogin, isReloadingUi`. Inferred: both are false on any other loading screen | `Docs/SystemDocumentation.lua:136` |
 | `PLAYER_LOGOUT` | none. Also before a reload, just before the saved tables are written, according to the wiki | same file, `:159` |
 | `CHAT_MSG_LOOT`, `CHAT_MSG_MONEY` | `text` comes first. Items in the first, coins in the second, see "Loot messages" | `Docs/ChatInfoDocumentation.lua:1816, 1843` |
+| `CHAT_MSG_COMBAT_XP_GAIN` | `text` comes first. For kills, but also for quests, see "XP" | `Docs/ChatInfoDocumentation.lua:1458` |
+| `QUEST_TURNED_IN` | `questID, xpReward, moneyReward`. Reported to come a minute late at times, or never, see "XP" | `Docs/QuestLogDocumentation.lua:1396` |
+| `PLAYER_XP_UPDATE` | `unitTarget`. Also fires for other units | `Docs/UnitDocumentation.lua:3998` |
+| `PLAYER_LEVEL_CHANGED` | `oldLevel, newLevel, real` | same file, `:3820` |
+| `UPDATE_EXHAUSTION` | none. The rested XP has changed | same file, `:4913`; used in `Blizzard_StatusTrackingBar/Shared/ExpBar.lua:120` |
 | `MERCHANT_SHOW` | none | `Docs/MerchantFrameDocumentation.lua:112` |
 | `MERCHANT_CLOSED` | none | `Docs/MerchantFrameDocumentation.lua:96` |
 | `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` | `type`, from `Enum.PlayerInteractionType`. Opens the bank window, for three types of banker. `BANKFRAME_OPENED` exists too, but the window does not depend on it | `Docs/PlayerInteractionManagerDocumentation.lua:113`, `Blizzard_UIPanels_Game/Shared/PlayerInteractionFrameManager.lua:171`, `Blizzard_UIPanels_Game/Mainline/BankFrameTemplates.lua:111-135`, `Docs/BankDocumentation.lua:398` |
@@ -58,6 +63,28 @@ The text alone says whose loot it is and how it came. `Earnings.lua` makes its p
 - Selling, buying back, gold from mail and the bank print no such message (W `vendor.lua`, `mail2.lua`, `bank.lua`).
 - `issecretvalue(value)` tells whether the game hides a value (`Docs/FrameScriptDocumentation.lua:287`). It is marked `AllowedWhenUntainted`, and no one here has tried it with a text that is really hidden. None was hidden among 2,746 loot and 745 coin messages, 994 of them in combat (`github.com/zmarotrix/ForeverAPI`, `docs/systems/ChatInfo.md:829, 836`).
 
+## XP
+
+W and A are the recordings named under "Loot messages".
+
+| Name | Facts | Source |
+|---|---|---|
+| `UnitXP("player")`, `UnitXPMax("player")`, `UnitLevel("player")` | XP in the present level, how much this level needs, and the level. The docs do not mark them as hidden, and they were readable in dungeon fights (A). Reported: the first is already 0 at `PLAYER_LOGOUT` (`github.com/cebor/wayledger`, `docs/data-contract.md`) | `Docs/UnitDocumentation.lua:3474, 3489, 2474`; used in `Blizzard_StatusTrackingBar/Shared/ExpBar.lua:19-21` |
+| `GetXPExhaustion()` | The rested XP that is left, nil for none | `Docs/PlayerScriptDocumentation.lua:1168`; used in `Blizzard_StatusTrackingBar/Shared/ExpBar.lua:128` |
+| `GameRulesUtil.IsPlayerAtEffectiveMaxLevel()` | Whether the character is at the highest level. What `UnitXPMax` returns there is not known | `Blizzard_SharedXML/GameRulesUtil.lua:134` |
+| `BreakUpLargeNumbers(number)` | Text that separates thousands as the client does | `Docs/LocalizationDocumentation.lua:42`; used for XP in `Blizzard_AdventureMap/AM_QuestDialog.lua:113` |
+
+The amount comes only from the XP bar. Messages only say where it came from. Their texts are in `GlobalStrings/enUS.lua` of the client dump, build 1.60.1 (71139), on the same lines in every language.
+
+- **Kills:** 15 texts, `COMBATLOG_XPGAIN_` followed by `FIRSTPERSON`, `EXHAUSTION1`, `EXHAUSTION2`, `EXHAUSTION4` or `EXHAUSTION5`, each alone, with `_GROUP` and with `_RAID` (lines 4388-4402). "Young Wolf dies, you gain 50 experience." is recorded (W `combat.lua:689`).
+- **Not kills:** the four texts without a name, such as "You gain 170 experience." (lines 4403-4406). The game writes that one for a quest (W `quest.lua:8754`), so such a line does not prove a kill.
+- **Numbered codes:** `%1$s` and `%2$d` instead of `%s` and `%d` stand in all 15 texts in German and in 13 of them in Russian and in Korean. `Earnings.lua` drops the number, which is right only while the codes stand in the order in which the reader wants them. No text about loot or coins has such codes.
+- **Order,** recorded in W, never with a bonus:
+  - Kill or quest: first the message, then `PLAYER_XP_UPDATE`, in the same frame or up to 0.42 seconds later.
+  - New level: message and `PLAYER_LEVEL_UP` while all values are still old. 0.33 seconds later `PLAYER_LEVEL_CHANGED`, then `PLAYER_XP_UPDATE` twice, with XP and maximum both new (`quest.lua:4954-5045`).
+  - Quest: the line without a name, 0.05 seconds later `QUEST_TURNED_IN`, 0.14 seconds after that the bar (`quest.lua:8754-8786`). Another addon reports that `QUEST_TURNED_IN` can come a minute late or never (`github.com/Bajtlamer/titan-gathered-forever-v3`, `release-notes/ref-unreleased.md`).
+- **Bonus for rested XP or a group:** the number in a kill message most likely includes it, but that is not settled. For it: a rested kill of 252 took 252 from the rested XP, and the number matched the bar in 371 group kills (`github.com/ljukas/forever-addons`, `CLAUDE.md:45, 54-61` and pull request 44, build 70888). Against it: two other addons add the bonus to the number. Decision 4 of `track-xp` names them, and its tasks 7.1 and 7.5 settle it.
+
 ## Color, text and money
 
 | Name | Facts | Source |
@@ -79,6 +106,8 @@ The text alone says whose loot it is and how it came. `Earnings.lua` makes its p
 | `ITEM_QUALITY0_DESC` to `ITEM_QUALITY8_DESC`, `TOTAL`, `SELL_PRICE`, `FILTER`, `RETRIEVING_ITEM_INFO` | Translated by the client | client dump, `GlobalStrings/enUS.lua:13002, 23211, 19083, 9517, 18751` |
 | `START`, `RESET`, `ITEMS`, `QUEUED_STATUS_SUSPENDED`, `HOURS_MINUTES_SECONDS` | Translated too. The fourth is "Paused", the last `%.2d:%.2d:%.2d`, to be filled with three numbers | same file, `:22262, 18682, 12661, 17929, 11207` |
 | `HISTORY`, `INCOMPLETE`, `UNKNOWN`, `DELETE`, `CANCEL` | Translated too | same file, `:11144, 12454, 24148, 5776, 3388` |
+| `BONUS_ROLL_REWARD_MONEY`, `XP`, `COVENANT_MISSIONS_XP_TO_LEVEL`, `TUTORIAL_TITLE26`, `QUICKBUTTON_NAME_KILLS`, `QUESTS_LABEL`, `OTHER`, `GUILD_RECRUITMENT_MAXLEVEL` | "Gold", "XP", "To next level", "Rested", "Kills", "Quests", "Other", "Max Level". Not `KILLS`, which means victories in German | same file, `:2663, 25903, 5344, 23769, 17942, 17740, 15911, 10775` |
+| `LESS_THAN_ONE_MINUTE`, `MINUTES_ABBR`, `HOURS_ABBR`, `TIME_UNIT_DELIMITER` | "< 1 minute", "40 Min", "2 Hr", and what stands between two units. The second and the third are to be filled with a number and hold grammar codes. Whether the client measures them with the codes resolved is not known | same file, `:13441, 14335, 11206, 22908` |
 | `FormatShortDate(day, month, year)` | The client's short date, "12/21/26" in the US client. It writes the year as it gets it, so pass `year % 100` | `Blizzard_SharedXML/TimeUtil.lua:485`; client dump, `GlobalStrings/enUS.lua:19215` |
 
 ## Frames and timing
@@ -100,7 +129,7 @@ The text alone says whose loot it is and how it came. `Earnings.lua` makes its p
 | `PlaySound(sound)`, `SOUNDKIT` | We use `IG_MAINMENU_OPTION_CHECKBOX_ON`, `IG_MAINMENU_OPTION_CHECKBOX_OFF` and `IG_MAINMENU_QUIT` | `Docs/SoundDocumentation.lua:52`; `Blizzard_SharedXML/Mainline/SoundKitConstants.lua:48, 49, 46` |
 | `UISpecialFrames` | List of global frame names that Escape hides | `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:21` |
 | `frame:SetClampedToScreen(clamped)`, `SetMovable(movable)`, `RegisterForDrag(button)`, `StartMoving()`, `StopMovingOrSizing()` | The last two belong in `OnDragStart` and `OnDragStop` | `Docs/SimpleFrameAPIDocumentation.lua:1207, 1405, 1054, 1548, 1571` |
-| `frame:IsUserPlaced()`, `Raise()` | The first tells whether the player has dragged the frame. Inferred: `StartMoving` sets it. The second lays the frame over the others of its strata | same file, `:943, 1000`; the first used in `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua:615, 661` |
+| `frame:IsUserPlaced()`, `SetUserPlaced(userPlaced)`, `Raise()` | The first tells whether the player has dragged the frame. Inferred: `StartMoving` sets it. The second sets it by hand. Nothing says whether new anchors take it away, so `UI.lua` sets it again after them. The third lays the frame over the others of its strata | same file, `:943, 1508, 1000`; the first two used in `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua:615, 661, 609` |
 | `region:SetRoundLayoutToNearestPixel(enabled)` | | `Docs/SimpleScriptRegionAPIDocumentation.lua:701` |
 | `fontString:GetStringHeight()`, `GetStringWidth()` | | `Docs/SimpleFontStringAPIDocumentation.lua:325` |
 | `fontString:GetUnboundedStringWidth()`, `GetUnboundedStringWidthForText(text)` | The second measures a text without setting it | same file, `:398, 412` |
@@ -135,7 +164,7 @@ The text alone says whose loot it is and how it came. `Earnings.lua` makes its p
 | `AnchorUtil.CreateAnchor(point, relativeTo, relativePoint, x, y)` | For `SetMenuAnchor` of a dropdown button | `Blizzard_SharedXMLBase/AnchorUtil.lua:112` |
 | `panel:SetTitle(title)`, `GetTitleText()`, field `TitleContainer` | The title of the `DefaultPanel` templates and the frame it hangs in | `Blizzard_SharedXML/PortraitFrame.lua:12, 4`, `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:486` |
 | `NineSliceUtil.UpdateCornerCropping(frame, height)` | Crops the lower corners of the frame's border where they would lie over the upper ones, for a very low window | `Blizzard_SharedXML/NineSlice.lua:263` |
-| `GetLeft()`, `GetRight()`, `GetTop()` | In units of the frame's own scale, so multiply by `GetEffectiveScale()` to compare two frames. Return nothing while the frame has no place | `Docs/SimpleScriptRegionAPIDocumentation.lua:178, 211, 308` |
+| `GetLeft()`, `GetRight()`, `GetTop()`, `GetBottom()` | In units of the frame's own scale, so multiply by `GetEffectiveScale()` to compare two frames. Return nothing while the frame has no place | `Docs/SimpleScriptRegionAPIDocumentation.lua:178, 211, 308, 130` |
 | `frame:GetEffectiveScale()`, `GetID()` | A bag window's ID is its `Enum.BagIndex`, an item button's ID is its slot | `Docs/SimpleFrameAPIDocumentation.lua:381, 495`; `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:863, 1861` |
 | `hooksecurefunc(name, func)` | Runs `func` after the global function `name` and leaves that one untouched | client dump, `GlobalAPI.lua:6888` |
 | `UpdateContainerFrameAnchors()` | The game's layout of its bag windows. Runs after one opens or closes, but not when the bank opens while bags are open. Inferred: also when the interface hides, because the `OnHide` of each open window runs it | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1380, 808, 1314, 2155` |
@@ -167,14 +196,18 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | `WowScrollBoxList` | `Blizzard_SharedXML/Shared/Scroll/ScrollTemplates.xml:4` |
 | `MinimalScrollBar`, for a frame of the type `EventFrame` | `Blizzard_SharedXML/Shared/Scroll/MinimalScrollBar.xml:15`, used in `Blizzard_Menu/Menu.lua:1795` |
 | `NumberFontNormalLarge`, `UserScaledFontGameNormal`, `UserScaledFontGameDisable`, `UserScaledFontGameHighlight`, `UserScaledFontGameHighlightSmall`, `UserScaledFontNumberNormalRight` | `Blizzard_Fonts_Shared/Shared/FontStyles.xml:393, 444, 445, 446, 450, 461` |
-| `GameFontHighlight`. It does not follow the Text Size | same file, `:62` |
+| `GameFontHighlight`, `GameFontHighlightOutline`. They do not follow the Text Size | same file, `:62, 257` |
 | Atlas `UI-Character-Info-ItemLevel-Bounce` | `Blizzard_UIPanels_Game/Camelot/CharacterFrame.xml:507` |
 | Atlases `common-stat-bar-BG`, `common-stat-bar-white`, `common-stat-bar-Mask` | `Blizzard_SharedXML/Camelot/ProgressBars/ColoredProgressBar.xml:16, 19, 25` |
 | Atlases `charactercreate-customize-dropdown-linemouseover-side`, `charactercreate-customize-dropdown-linemouseover-middle` | `Blizzard_UIPanels_Game/Camelot/SkillsFrame.xml:73, 88` |
 | Atlas `UI-Character-Info-ScrollLine-Long`, 384 by 8 | same file, `:136`; size from the client dump, `AtlasInfo.lua:18429` |
 | Atlases `UI-HUD-CoolDownManager-Bar`, `ui-damagemeters-bar-shadowbg`, `ui-damagemeters-bar-shadowedge` | `Blizzard_DamageMeter/DamageMeterEntry.xml:21, 24, 29` |
+| Atlases `UI-HUD-ExperienceBar-Fill-Experience`, `UI-HUD-ExperienceBar-Fill-Rested` | `Blizzard_StatusTrackingBar/Mainline/ExpBarOverrides.lua:2, 6` |
+| Atlases `ui-hud-experiencebar-divider`, `UI-HUD-ExperienceBar-Frame-Pip` | `Blizzard_StatusTrackingBar/Mainline/StatusTrackingBarTemplate.xml:52`, `ExpBar.xml:34` in the same folder |
+| Atlas `QuestNormal` | `Blizzard_SharedMapDataProviders/QuestOfferDataProvider.xml:18` |
 | Atlas `Options_HorizontalDivider` | `Blizzard_Settings_Shared/Blizzard_SettingsList.xml:19` |
 | Files `Interface\Icons\inv_misc_coin_01`, `Interface\Icons\Inv_misc_bag_08` | `Blizzard_UIPanels_Game/Mainline/QuestInfo.xml:715`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:938` |
+| Files `Interface\Icons\INV_Misc_Bone_Skull_02`, `Interface\Icons\XP_Icon` | `Blizzard_FrameXML/Mainline/AlertFrameSystems.lua:1088`, `Blizzard_UIPanels_Game/Mainline/QuestInfo.xml:717` |
 | Files `Interface\Buttons\UI-GroupLoot-Pass-Up`, `Interface\DialogFrame\UI-Dialog-Icon-AlertNew` | `Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml:292`, `Blizzard_MailFrame/MailFrame.xml:338` |
 | File `Interface\Common\WhiteIconFrame` | `Blizzard_ItemButton/Shared/ItemButtonTemplate.xml:43` |
 | Atlases `bags-glow-white`, `bags-glow-green`, `bags-glow-blue`, `bags-glow-purple`, `bags-glow-orange`: 39 by 39, laid with `ADD` over an item button of 37 by 37 | `Blizzard_Colors/Mainline/ColorConstants.lua:52-61`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:78, 116`; size from the client dump, `AtlasInfo.lua:3936-3941` |
