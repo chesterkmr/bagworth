@@ -40,12 +40,12 @@ Nothing the player sees changes.
 
 After this group the history opens with its lower edge level with the tracker's.
 
-- [ ] 3.1 Move the edges, dragging, `Raise` and `IsUserPlaced` of `tests/history_test.lua:95-129` into `tests/own_frames.lua`, and use them there, in `tests/tracker_test.lua` and `tests/panel_test.lua`. Verify all checks pass and no expected value has changed
-- [ ] 3.2 Write `ns.placeWindow` (decision 8; sheet: "Place") and use it for the gold tracker, also when it opens after login, and for the history instead of `placeBeside`. Verify all checks pass. In `tests/history_test.lua` these expected places change, because the lower edges are now in line:
+- [x] 3.1 Move the edges, dragging, `Raise` and `IsUserPlaced` of `tests/history_test.lua:95-129` into `tests/own_frames.lua`, and use them there, in `tests/tracker_test.lua` and `tests/panel_test.lua`. Verify all checks pass and no expected value has changed
+- [x] 3.2 Write `ns.placeWindow` (decision 8; sheet: "Place") and use it for the gold tracker, also when it opens after login, and for the history instead of `placeBeside`. Verify all checks pass. In `tests/history_test.lua` these expected places change, because the lower edges are now in line:
   - lines 821 and 824: "276 to 580, 139 to 511". Line 830: "688 to 992, 382 to 754"
   - line 834: "360 to 664, 0 to 372", and at 200% (line 837) 0 to 538
   - lines 859 and 869: 0 to 372 instead of 100 to 472
-- [ ] 3.3 Extend `tests/history_test.lua` and `tests/tracker_test.lua`, with a plain third window from `ns.createWindow` and `ns.makeMovable` where the XP window will be. Verify all checks pass and the tests cover:
+- [x] 3.3 Extend `tests/history_test.lua` and `tests/tracker_test.lua`, with a plain third window from `ns.createWindow` and `ns.makeMovable` where the XP window will be. Verify all checks pass and the tests cover:
   - every number under "1365 by 768", "1920 by 1080" and "1365 by 768 at 200%" in the sheet, with the bag panel and the bags at the edges it names. For this use plain windows in the sizes of the sheet, because with the letters of the stand-ins the real ones have other widths at 200%
   - "Bag panel in the middle" for the history, and for a window of the XP tracker's size at 200%
   - "Alone", "The XP tracker was opened first", "Dragged before the update", "Beyond the XP tracker", "Tracker on the right" with and without open bags there, "No room", and "Dragged"

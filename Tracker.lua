@@ -330,6 +330,9 @@ end
 
 function ns.toggleTracker()
   tracker:SetShown(not tracker:IsShown())
+  if tracker:IsShown() then
+    ns.placeWindow(tracker)
+  end
   ns.setTrackerButton(tracker:IsShown()) -- OnHide does not run if the player has hidden the whole interface
   PlaySound(tracker:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
 end
@@ -380,6 +383,7 @@ local function openSaved(isLogin, isReload)
     session = saved
     countWaiting() -- first, so that nothing moves when the window opens
     tracker:Show()
+    ns.placeWindow(tracker)
   end
 end
 

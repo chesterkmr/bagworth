@@ -18,13 +18,6 @@ local FONT_HEIGHTS = {
   UserScaledFontGameHighlight = 12, UserScaledFontGameHighlightSmall = 10, UserScaledFontNumberNormalRight = 14,
 }
 
--- Where a point of a frame lies, as parts of its width and height from its lower left corner.
-local POINTS = {
-  TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 },
-  LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 },
-  BOTTOMLEFT = { 0, 0 }, BOTTOM = { 0.5, 0 }, BOTTOMRIGHT = { 1, 0 },
-}
-
 local NOTHING_SAVED = "No sessions yet. Reset in the tracker saves one."
 
 local function expectEqual(name, actual, expected)
@@ -72,6 +65,8 @@ local function newGame(entries, session, texts)
 
   local created, Own, createFrame = standIns.newFrames(game)
   local uiParent = createFrame()
+  uiParent:SetSize(SCREEN_WIDTH, SCREEN_HEIGHT)
+  local edgesOf = standIns.addPlaces(game, Own, uiParent)
 
   local createText = Own.CreateFontString
   function Own:CreateFontString(_, _, font)
@@ -88,47 +83,6 @@ local function newGame(entries, session, texts)
   function Own:GetUnboundedStringWidthForText(text) return #text * self:GetStringHeight() * LETTER_WIDTH end
 
   function Own:SetAtlas(atlas) self.atlas = atlas end
-  function Own:SetWidth(width) self.width = width end
-  function Own:SetHeight(height) self.height = height end
-  function Own:ClearAllPoints() self.points = nil end
-  function Own:SetPoint(point, relativeTo, relativePoint, x, y)
-    self.points = self.points or {}
-    self.points[point] = { relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
-  end
-
-  -- Left, right, top and bottom on the screen, from its lower left corner.
-  local function edgesOf(object)
-    if object == uiParent then return 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0 end
-    if object.covers then return edgesOf(object.covers) end
-    local x, y = {}, {} -- [part of the width or height] = where it lies
-    for point, anchor in pairs(object.points) do
-      local left, right, top, bottom = edgesOf(anchor.relativeTo)
-      local own, other = POINTS[point], POINTS[anchor.relativePoint]
-      x[own[1]] = left + other[1] * (right - left) + anchor.x
-      y[own[2]] = bottom + other[2] * (top - bottom) + anchor.y
-    end
-    local function resolve(places, size)
-      if places[0] and places[1] then return places[0], places[1] end
-      local start = places[0] or places[1] and places[1] - size or places[0.5] - size / 2
-      return start, start + size
-    end
-    local isText = object.font ~= nil
-    local left, right = resolve(x, object.width or isText and object:GetUnboundedStringWidthForText(object.text) or 0)
-    local bottom, top = resolve(y, object.height or isText and object:GetStringHeight() or 0)
-    return left, right, top, bottom
-  end
-  function Own:GetLeft() return (edgesOf(self)) end
-  function Own:GetRight() return select(2, edgesOf(self)) end
-  function Own:GetTop() return select(3, edgesOf(self)) end
-  function Own:GetWidth() return self:GetRight() - self:GetLeft() end
-  function Own:GetHeight() return self:GetTop() - select(4, edgesOf(self)) end
-  function Own:Raise() game.raised = self end
-
-  function Own:StartMoving() self.isMoving, self.isPlaced = true, true end
-  -- Whether this alone marks a window as placed by the player is not known. Here it does.
-  function Own:StopMovingOrSizing() self.isMoving, self.isPlaced = false, true end
-  function Own:IsUserPlaced() return self.isPlaced or false end
-
   function Own:SetValue(value, interpolation)
     expectEqual("the bars of the history glide", interpolation, self.edge and 1 or nil)
     self.value = value
@@ -221,6 +175,12 @@ local function newGame(entries, session, texts)
     callbacks[event][owner] = func
   end
 
+  -- The game's bag window. Edges from the lower left corner of the screen.
+  local bag = { isVisible = false, scale = 1 }
+  local function getBagEdge(edge)
+    return function() return bag[edge] and bag[edge] / bag.scale end
+  end
+
   local function doNothing() end
   local gold = { r = 1, g = 0.8, b = 0 }
   local slashCommands, specialFrames = {}, {}
@@ -248,8 +208,11 @@ local function newGame(entries, session, texts)
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", SELL_PRICE = "Sell Price",
     RETRIEVING_ITEM_INFO = "Retrieving item information", QUEUED_STATUS_SUSPENDED = "Paused",
     ContainerFrameCombinedBags = strict("bag window", {
-      IsVisible = function() return false end, GetLeft = doNothing, GetTop = doNothing,
+      IsVisible = function() return bag.isVisible end, GetEffectiveScale = function() return bag.scale end,
+      GetLeft = getBagEdge("left"), GetRight = getBagEdge("right"),
+      GetTop = getBagEdge("top"), GetBottom = getBagEdge("bottom"),
     }),
+    BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
@@ -273,7 +236,9 @@ local function newGame(entries, session, texts)
   local writable = { SLASH_BAGGREGATE1 = true }
   local environment = strict("_G", globals, writable)
   globals._G = environment
-  local ns = { getVendorPrice = doNothing, startBagWatch = doNothing, stopBagWatch = doNothing }
+  local ns = {
+    getVendorPrice = doNothing, startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing,
+  }
   for _, file in ipairs(toc.files) do
     if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
   end
@@ -352,14 +317,27 @@ local function newGame(entries, session, texts)
     local width, height = dragged:GetWidth(), dragged:GetHeight()
     dragged.scripts.OnDragStart(dragged, "LeftButton")
     dragged.points = { BOTTOMRIGHT = {
-      relativeTo = uiParent, relativePoint = "BOTTOMRIGHT", x = left + width - SCREEN_WIDTH,
-      y = SCREEN_HEIGHT - top - height,
+      relativeTo = uiParent, relativePoint = "BOTTOMRIGHT", x = left + width - uiParent.width,
+      y = uiParent.height - top - height,
     } }
   end
   function game.drag(dragged, left, top)
     game.startDrag(dragged, left, top)
     dragged.scripts.OnDragStop(dragged)
   end
+
+  -- The edges count from the upper left corner of the screen. Without them the bag has no place yet.
+  function game.openBag(left, right, top, bottom, scale, isBelowHiddenFrame)
+    bag = { isVisible = not isBelowHiddenFrame, scale = scale or 1, left = left, right = right }
+    if left then bag.top, bag.bottom = uiParent.height - top, uiParent.height - bottom end
+  end
+  -- The command opens the panel where UI.lua puts it. Then it gets the size it has in the build sheet.
+  function game.openPanel(width, height)
+    slashCommands.BAGGREGATE("")
+    game.BaggregatePanel:SetSize(width, height)
+  end
+  function game.openPlain(...) return standIns.openPlain(ns, ...) end
+  function game.setScreen(width, height) uiParent:SetSize(width, height) end
 
   -- setting: "scale" or "isColorblind"
   function game.set(setting, value)
@@ -485,10 +463,10 @@ local function newGame(entries, session, texts)
   function game.size() return window.width .. " " .. window.height end
   function game.countObjects() return #created end
 
-  -- The edges, counted from the upper left corner of the screen
-  function game.place()
-    local left, right, top, bottom = edgesOf(window)
-    return ("%g to %g, %g to %g"):format(left, right, SCREEN_HEIGHT - top, SCREEN_HEIGHT - bottom)
+  -- The edges, counted from the upper left corner of the screen. frame: the history if left out.
+  function game.place(frame)
+    local left, right, top, bottom = edgesOf(frame or window)
+    return ("%g to %g, %g to %g"):format(left, right, uiParent.height - top, uiParent.height - bottom)
   end
 
   -- Of a part: distance from the left end of the content and from the top of the window, width, height
@@ -813,28 +791,28 @@ do
   expectEqual("it does not light up later", game.flashes(), "")
 end
 
--- The place on the screen. The places of the first and the third case are from the build sheet and its mockup.
+-- The place on the screen. The places of the first and the third case are from task 3.2 of track-xp.
 
 do
   local game = open(savedEntries())
   local history, tracker = game.BaggregateHistory, game.BaggregateTracker
-  expectEqual("beside a tracker that was never dragged", game.place(), "276 to 580, 257 to 629")
+  expectEqual("beside a tracker that was never dragged", game.place(), "276 to 580, 139 to 511")
   expectEqual("raised window", game.raised, history)
   game.drag(tracker, 100, 50)
-  expectEqual("the history does not follow the tracker", game.place(), "276 to 580, 257 to 629")
+  expectEqual("the history does not follow the tracker", game.place(), "276 to 580, 139 to 511")
 
   -- Closed without a drag, so it still opens beside the tracker.
   game.press("History")
   game.drag(tracker, 1000, 500)
   game.press("History")
-  expectEqual("on the left, moved up", game.place(), "688 to 992, 396 to 768")
+  expectEqual("on the left, lower edges in line", game.place(), "688 to 992, 382 to 754")
   game.close()
   game.drag(tracker, 100, 50)
   game.press("History")
-  expectEqual("beside the tracker again", game.place(), "360 to 664, 50 to 422")
+  expectEqual("beside the tracker again", game.place(), "360 to 664, 0 to 372")
 
   game.set("scale", 2)
-  expectEqual("the corner stays at 200%", game.place():match("^360 to %d+, 50 to 588$"), game.place())
+  expectEqual("the corner stays at 200%", game.place():match("^360 to %d+, 0 to 538$"), game.place())
   game.set("scale", 1)
 
   game.drag(history, 700, 100)
@@ -856,7 +834,7 @@ end
 do
   -- 100 letters: 48 + 600 + 16 + 14 + 8 + 21 wide
   local entries = { newEntry(21, ("x"):rep(100), 3600, "Anna", 10000) }
-  for name, case in pairs({ right = { 500, "658 to 1365, 100 to 472" }, left = { 620, "0 to 707, 100 to 472" } }) do
+  for name, case in pairs({ right = { 500, "658 to 1365, 0 to 372" }, left = { 620, "0 to 707, 0 to 372" } }) do
     local game = newGame(entries)
     game.drag(game.BaggregateTracker, case[1], 100)
     game.press("History")
@@ -866,7 +844,7 @@ do
   local game = newGame(savedEntries())
   game.drag(game.BaggregateTracker, (SCREEN_WIDTH - 252) / 2, 100)
   game.press("History")
-  expectEqual("as much room on both sides", game.place(), "816.5 to 1120.5, 100 to 472")
+  expectEqual("as much room on both sides", game.place(), "816.5 to 1120.5, 0 to 372")
 end
 
 do
@@ -880,6 +858,161 @@ do
   game.set("scale", 2)
   game.press("History")
   expectEqual("the corner stays where the drag has ended", game.place():match("^700 to %d+, 100 to 638$"), game.place())
+end
+
+-- A window that was dragged opens where it was left. One that was not never counts as placed by the player.
+for _, name in ipairs({ "BaggregateTracker", "BaggregateHistory" }) do
+  for _, scale in ipairs({ 1, 2 }) do
+    local at = (", %s, Text Size %d"):format(name, scale)
+    local game = open(savedEntries())
+    local window = game[name]
+    local function changeAndReopen()
+      if scale ~= 1 then game.set("scale", scale) end
+      for _ = 1, 2 do
+        if name == "BaggregateTracker" then game.toggleTracker() else game.press("History") end
+      end
+    end
+    changeAndReopen()
+    expectEqual("never dragged" .. at, window:IsUserPlaced(), false)
+    game.set("scale", 1)
+    game.drag(window, 700, 100)
+    changeAndReopen()
+    expectEqual("dragged and opened again" .. at, window:GetLeft() .. " " .. SCREEN_HEIGHT - window:GetTop(), "700 100")
+    expectEqual("dragged and opened again, still marked" .. at, window:IsUserPlaced(), true)
+  end
+end
+
+-- The places that the build sheet names, with plain windows of its sizes: with the letters of this test the real ones
+-- have other widths at 200%. The size of the bag and the heights of the panel are from the mockup.
+-- Each case lists the windows in the order in which they open: width, height, place. The third opens beside the first,
+-- as the history does. bag: its edges. panel: like a window.
+local BAG = { 1177, 1355, 425, 683 }
+local PANEL, PANEL_AT_200 = { 281, 267, "885 to 1166, 416 to 683" }, { 378, 333, "788 to 1166, 350 to 683" }
+for name, case in pairs({
+  ["1365 by 768"] = {
+    bag = BAG, panel = PANEL, { 252, 254, "16 to 268, 257 to 511" }, { 252, 333, "276 to 528, 178 to 511" },
+    { 304, 372, "536 to 840, 139 to 511" },
+  },
+  ["XP tracker alone"] = { bag = BAG, panel = PANEL, { 252, 333, "16 to 268, 217.5 to 550.5" } },
+  ["1920 by 1080"] = {
+    screen = { 1920, 1080 }, bag = { 1732, 1910, 737, 995 }, panel = { 281, 267, "1440 to 1721, 728 to 995" },
+    { 252, 254, "16 to 268, 413 to 667" }, { 252, 333, "276 to 528, 334 to 667" },
+    { 304, 372, "536 to 840, 295 to 667" },
+  },
+  ["200%"] = {
+    bag = BAG, panel = PANEL_AT_200, { 371, 352, "16 to 387, 208 to 560" }, { 315, 451, "395 to 710, 109 to 560" },
+    { 509, 538, "271 to 780, 22 to 560" },
+  },
+  ["German at 200%"] = {
+    bag = BAG, panel = PANEL_AT_200, { 479, 352, "16 to 495, 208 to 560" }, { 439, 451, "341 to 780, 109 to 560" },
+  },
+  ["panel in the middle"] = {
+    panel = { 281, 267, "542 to 823, 173 to 440" }, { 252, 254, "16 to 268, 257 to 511" },
+    { 252, 333, "276 to 528, 178 to 511" }, { 304, 372, "831 to 1135, 139 to 511" },
+  },
+  ["panel in the middle at 200%"] = {
+    panel = { 378, 333, "493.5 to 871.5, 107 to 440" }, { 371, 352, "16 to 387, 208 to 560" },
+    { 315, 451, "879.5 to 1194.5, 109 to 560" },
+  },
+  ["a bag at the left edge"] = { bag = { 10, 188, 425, 683 }, { 252, 254, "196 to 448, 257 to 511" } },
+}) do
+  local game = newGame({})
+  game.toggleTracker() -- hidden, so it is in nobody's way
+  if case.screen then game.setScreen(unpack(case.screen)) end
+  if case.bag then game.openBag(unpack(case.bag)) end
+  if case.panel then
+    game.openPanel(case.panel[1], case.panel[2])
+    expectEqual(name .. ", bag panel", game.place(game.BaggregatePanel), case.panel[3])
+  end
+  local opened = {}
+  for index, window in ipairs(case) do
+    opened[index] = game.openPlain(window[1], window[2], index == 3 and opened[1] or nil)
+    expectEqual(name .. ", raised", game.raised, opened[index])
+    for earlier = 1, index do -- those that are open stay where they are
+      expectEqual(("%s, window %d after opening %d"):format(name, earlier, index), game.place(opened[earlier]),
+        case[earlier][3])
+    end
+  end
+end
+
+-- The real tracker and history, with a plain window of the size of the XP tracker
+
+do
+  local game = newGame(savedEntries())
+  local tracker, plain = game.BaggregateTracker, game.openPlain(252, 333)
+  game.press("History")
+  expectEqual("beyond the XP tracker", game.place(), "536 to 840, 139 to 511")
+  expectEqual("raised beyond the XP tracker", game.raised, game.BaggregateHistory)
+  game.press("History")
+  game.openPanel(281, 267)
+  game.press("History")
+  expectEqual("beyond the bag panel in the middle", game.place(), "831 to 1135, 139 to 511")
+  expectEqual("the tracker does not move", game.place(tracker), "16 to 268, 257 to 511")
+  expectEqual("the XP tracker does not move", game.place(plain), "276 to 528, 178 to 511")
+  expectEqual("the bag panel does not move", game.place(game.BaggregatePanel), "542 to 823, 173 to 440")
+  game.press("History")
+  game.openPanel(281, 267) -- closes it
+  game.drag(plain, 400, 200)
+  game.press("History")
+  expectEqual("beyond an XP tracker that was dragged", game.place(), "660 to 964, 161 to 533")
+  game.press("History")
+  plain:Hide()
+  game.press("History")
+  expectEqual("a hidden window is not in the way", game.place(), "276 to 580, 139 to 511")
+end
+
+-- The game shrinks its bags, so their edges come in other units.
+for _, scale in ipairs({ 1, 0.75 }) do
+  local at = ", bags at a scale of " .. scale
+  local game = newGame(savedEntries())
+  game.drag(game.BaggregateTracker, 1000, 400)
+  game.openBag(750, 928, 400, 658, scale)
+  game.press("History")
+  expectEqual("left of the tracker and a bag" .. at, game.place(), "438 to 742, 282 to 654")
+  game.press("History")
+  game.openPanel(281, 267)
+  game.press("History")
+  expectEqual("left of the tracker, a bag and the bag panel" .. at, game.place(), "146 to 450, 282 to 654")
+end
+
+do
+  local game = newGame(savedEntries())
+  game.drag(game.BaggregateTracker, 560, 257)
+  local plain = game.openPlain(252, 333)
+  expectEqual("the XP tracker at the left edge", game.place(plain), "16 to 268, 217.5 to 550.5")
+  game.press("History")
+  expectEqual("no room between the tracker and the left edge", game.place(), "0 to 304, 178.5 to 550.5")
+end
+
+-- tracker, plain: where the tracker and a window of the size of the XP tracker were dragged to, if they were.
+for name, case in pairs({
+  ["a bag on the way"] = { bag = { 300, 478, 400, 658 }, place = "486 to 790, 139 to 511" },
+  ["a bag below the history"] = { bag = { 300, 478, 511, 768 }, place = "276 to 580, 139 to 511" },
+  ["a bag above the history"] = { bag = { 300, 478, 0, 139 }, place = "276 to 580, 139 to 511" },
+  ["a bag below a hidden frame"] = { bag = { 300, 478, 400, 658, 1, true }, place = "276 to 580, 139 to 511" },
+  ["a bag without a place"] = { bag = {}, place = "276 to 580, 139 to 511" },
+  ["a bag that is touched only because the screen ends"] = {
+    tracker = { 16, 50 }, bag = { 300, 478, 320, 578 }, place = "486 to 790, 0 to 372",
+  },
+  ["a tracker that hangs below the screen, and a bag"] = {
+    tracker = { 16, 600 }, bag = { 300, 478, 300, 450 }, place = "486 to 790, 396 to 768",
+  },
+  ["an XP tracker and a bag at once"] = {
+    plain = { 400, 200 }, bag = { 300, 700, 400, 658 }, place = "708 to 1012, 161 to 533",
+  },
+  ["no room behind a bag and an XP tracker"] = {
+    plain = { 900, 178 }, bag = { 500, 678, 400, 658 }, place = "188 to 492, 139 to 511",
+  },
+  ["no room, and a bag near the right edge"] = {
+    tracker = { 500, 257 }, plain = { 900, 178 }, bag = { 1070, 1150, 400, 658 }, place = "758 to 1062, 139 to 511",
+  },
+}) do
+  local game = newGame(savedEntries())
+  if case.tracker then game.drag(game.BaggregateTracker, unpack(case.tracker)) end
+  if case.plain then game.drag(game.openPlain(252, 333), unpack(case.plain)) end
+  game.openBag(unpack(case.bag))
+  game.press("History")
+  expectEqual(name, game.place(), case.place)
 end
 
 -- The button, the X and Escape

@@ -10,7 +10,6 @@ local MIN_ROW_WIDTH = 256 -- of what stands in a row, without its overhang
 local GAP_ABOVE_NUMBER, GAP_ABOVE_LIST = 8, 8
 local ZONE_TEXT, LINE_PADDING = 12, 4 -- of the two lines below the number
 local THIN_LINE_HEIGHT = 8
-local GAP_BESIDE_TRACKER = 8
 
 local VISIBLE_ROWS = 5
 local ROW_MARGIN, GAP_ABOVE_FACTS, GAP_ABOVE_BAR = 5, 2, 6
@@ -33,7 +32,6 @@ local DELETE_QUESTION = "BAGGREGATE_DELETE_SESSION"
 
 local window = ns.createWindow("BaggregateHistory", "Best Gold per Hour")
 local content, light, number = window.content, window.light, window.number
-window:SetPoint("CENTER", UIParent, "CENTER", 0, 0) -- until it opens. Without an anchor it has no edges to ask for.
 table.insert(UISpecialFrames, "BaggregateHistory") -- Escape closes it
 local closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButtonDefaultAnchors")
 
@@ -339,21 +337,8 @@ local function layOut()
   ns.fitWindow(window, { content = width - INTO_MARGIN }, top)
 end
 
--- The place on the screen
-
 local function holdCorner()
   ns.moveTo(window, window:GetLeft(), window:GetTop())
-end
-
--- On the side with more room. Without enough of it, ns.moveTo pushes the window over a part of the tracker.
-local function placeBeside(tracker)
-  local left, right = tracker:GetLeft(), tracker:GetRight()
-  if left + right <= UIParent:GetWidth() then -- its middle is in the left half of the screen
-    left = right + GAP_BESIDE_TRACKER
-  else
-    left = left - GAP_BESIDE_TRACKER - window:GetWidth()
-  end
-  ns.moveTo(window, left, tracker:GetTop())
 end
 
 -- Opening, closing, new and deleted entries, and changed settings
@@ -443,10 +428,7 @@ function ns.toggleHistory(tracker)
     return
   end
   window:Show()
-  if not window:IsUserPlaced() then
-    placeBeside(tracker) -- only now, because it goes by the measured size
-  end
-  window:Raise()
+  ns.placeWindow(window, tracker)
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 end
 

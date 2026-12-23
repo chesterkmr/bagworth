@@ -1,4 +1,5 @@
--- The bag panel, the parts that the windows of the addon draw alike, the saved tables, and the /baggregate command.
+-- The bag panel, the parts that the windows of the addon draw alike and the places where they open, the saved tables,
+-- and the /baggregate command.
 -- Shows totals from Summary.lua. Does not read bags or decide prices, shares or qualities.
 
 local addonName, ns = ...
@@ -50,8 +51,11 @@ local GAP_BEFORE_TRACKER = 16 -- from the marks
 local MENU_ART_OVERHANG, MENU_RAISE = 10, 4
 local MIN_ENTRY_HEIGHT = 20
 
--- Of the windows with a session. Those named SESSION differ from the bag panel.
+-- Of the windows that the player can drag, until that happens
 local FIRST_PLACE = 16 -- from the left edge of the screen
+local GAP_BETWEEN_WINDOWS = 8
+
+-- Of the windows with a session. Those named SESSION differ from the bag panel.
 local SESSION_GAP_ABOVE_NUMBER, SESSION_GAP_ABOVE_ROWS, SESSION_GAP_ABOVE_BUTTONS = 8, 4, 12
 local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
 local MIN_TOTAL_HEIGHT = 24
@@ -107,6 +111,7 @@ function ns.createWindow(name, title)
   window:EnableMouse(true)
   window:SetClampedToScreen(true)
   window:SetTitle(title)
+  window:SetPoint("CENTER", UIParent, "CENTER", 0, 0) -- until it opens. Without an anchor it has no edges to ask for.
 
   -- The template hangs the title from the top, which is too low for larger text.
   window.title = window:GetTitleText()
@@ -123,6 +128,8 @@ function ns.createWindow(name, title)
   return window
 end
 
+local movableWindows = {} -- those that ns.placeWindow keeps apart
+
 -- Lets the player drag the window with the left button. onMoved(window) runs when the drag has ended, also when the
 -- window was hidden in the middle of it.
 -- Call this after the window has set its own OnHide, which would otherwise replace the one here.
@@ -136,6 +143,7 @@ function ns.makeMovable(window, onMoved)
     onMoved(window)
   end
 
+  table.insert(movableWindows, window)
   window:SetMovable(true)
   window:RegisterForDrag("LeftButton")
   window:SetScript("OnDragStart", function()
@@ -147,20 +155,26 @@ function ns.makeMovable(window, onMoved)
 end
 
 -- Anchored to the screen, so that the window does not follow another one that is dragged.
+-- Nothing says whether the client still counts the window as placed by the player after this, so it is told again.
+local function setCorner(window, left, top)
+  local isUserPlaced = window:IsUserPlaced()
+  window:ClearAllPoints()
+  window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+  if isUserPlaced then
+    window:SetUserPlaced(true)
+  end
+end
+
 -- left, top: of its upper left corner, which moves as far as needed to keep the window on the screen.
 function ns.moveTo(window, left, top)
   left = math.max(0, math.min(left, UIParent:GetWidth() - window:GetWidth()))
-  top = math.max(top, window:GetHeight())
-  window:ClearAllPoints()
-  window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+  setCorner(window, left, math.max(top, window:GetHeight()))
 end
 
 -- Anchors the window at its top left corner, so that this corner stays in place when the size changes.
 -- Unlike ns.moveTo it does not push the window onto the screen.
 function ns.holdCorner(window)
-  local left, top = window:GetLeft(), window:GetTop()
-  window:ClearAllPoints()
-  window:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+  setCorner(window, window:GetLeft(), window:GetTop())
 end
 
 -- Returns the box of the bar with its background. The window gives it its size and place.
@@ -392,7 +406,6 @@ end
 function ns.createSessionWindow(name, title)
   local window = ns.createWindow(name, title)
   local content = window.content
-  window:SetPoint("LEFT", UIParent, "LEFT", FIRST_PLACE, 0)
   window.closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButtonDefaultAnchors")
 
   window.clockBox = CreateFrame("Frame", nil, content)
@@ -776,8 +789,8 @@ end
 
 -- The place on the screen
 
--- getEdge: "GetLeft", "GetRight" or "GetTop". Frames answer in units of their own scale, and the game shrinks
--- the bags but not the panel, so this converts to the panel's units. Nil while the frame has no place yet.
+-- getEdge: "GetLeft", "GetRight", "GetTop" or "GetBottom". Frames answer in units of their own scale, and the game
+-- shrinks the bags but not the panel, so this converts to the panel's units. Nil while the frame has no place yet.
 local function edgeOf(frame, getEdge)
   local edge = frame[getEdge](frame)
   return edge and edge * frame:GetEffectiveScale() / panel:GetEffectiveScale()
@@ -814,6 +827,75 @@ local function place()
   else
     panel:SetPoint("BOTTOMRIGHT", highest, "TOPRIGHT", 0, GAP_ABOVE_BAGS)
   end
+end
+
+-- Returns the left and the upper edge for ns.placeWindow. Goes from one frame in the way to the next. If that leads off
+-- the right of the screen, it starts again and then comes back to the left. Each of these ways keeps its direction, so
+-- it comes to an end.
+local function findPlace(window, tracker)
+  local width, height = window:GetWidth(), window:GetHeight()
+  local screenWidth, highestBottom = UIParent:GetWidth(), UIParent:GetHeight() - height
+  local left, bottom
+
+  local function findTouched(frames)
+    for _, frame in ipairs(frames) do
+      if frame ~= window and frame:IsVisible() and edgeOf(frame, "GetLeft")
+        and left < edgeOf(frame, "GetRight") and left + width > edgeOf(frame, "GetLeft")
+        and bottom < edgeOf(frame, "GetTop") and bottom + height > edgeOf(frame, "GetBottom") then
+        return frame
+      end
+    end
+  end
+  local function findTouchedBag()
+    return findTouched(bagWindows) or findTouched({ panel })
+  end
+
+  local function goBeyond(frame, toLeft)
+    if toLeft then
+      left = edgeOf(frame, "GetLeft") - GAP_BETWEEN_WINDOWS - width
+    else
+      left = edgeOf(frame, "GetRight") + GAP_BETWEEN_WINDOWS
+    end
+  end
+
+  -- To the side of the tracker with more room
+  local goesLeft = tracker and tracker:GetLeft() + tracker:GetRight() > screenWidth
+  local function walk(passesBags)
+    left, bottom = FIRST_PLACE, highestBottom / 2
+    local ours, touched = tracker, tracker
+    repeat
+      if touched then
+        goBeyond(touched, goesLeft)
+      end
+      if ours then -- lower edges in line, but on the screen, because the height decides what is touched next
+        bottom = math.max(0, math.min(edgeOf(ours, "GetBottom"), highestBottom))
+      end
+      ours = findTouched(movableWindows)
+      touched = ours or passesBags and findTouchedBag()
+    until not touched
+  end
+
+  walk(true)
+  if left + width > screenWidth then -- no free place: over our other windows, but not over panel and bags
+    walk(false)
+    left = math.min(left, screenWidth - width)
+    local bag = findTouchedBag()
+    while bag do
+      goBeyond(bag, true)
+      bag = findTouchedBag()
+    end
+  end
+  return left, bottom + height
+end
+
+-- Call this at every opening, after the window was measured. Until the player has dragged it, the window goes to the
+-- left edge of the screen or beside what stands there. Other windows never move.
+-- tracker: the window to open beside instead, only for the history.
+function ns.placeWindow(window, tracker)
+  if not window:IsUserPlaced() then
+    ns.moveTo(window, findPlace(window, tracker)) -- also keeps it from going beyond the left edge
+  end
+  window:Raise()
 end
 
 -- Asks for the focus and for the place, because each alone can be wrong. A row below another window has its place

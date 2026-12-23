@@ -21,9 +21,6 @@ local FONT_HEIGHTS = {
   UserScaledFontGameHighlight = 12, UserScaledFontGameHighlightSmall = 10, UserScaledFontNumberNormalRight = 14,
 }
 
--- Where a point of a frame lies, as parts of its width and height from its lower left corner.
-local POINTS = { LEFT = { 0, 0.5 }, TOPLEFT = { 0, 1 }, BOTTOMLEFT = { 0, 0 }, BOTTOMRIGHT = { 1, 0 } }
-
 local FIRST_MINUTE, INCOMPLETE = "Shown after one minute.", "Some loot could not be counted."
 local LOADING = "Retrieving item information"
 local ONLY_COINS = "Not counted in this language"
@@ -70,6 +67,8 @@ local function newGame(saved, now, arrival, texts, prices)
 
   local created, Own, createFrame = standIns.newFrames(game)
   local uiParent = createFrame()
+  uiParent:SetSize(SCREEN_WIDTH, SCREEN_HEIGHT)
+  standIns.addPlaces(game, Own, uiParent)
 
   local createText = Own.CreateFontString
   function Own:CreateFontString(_, _, font)
@@ -85,7 +84,6 @@ local function newGame(saved, now, arrival, texts, prices)
   end
   function Own:GetUnboundedStringWidthForText(text) return #text * self:GetStringHeight() * LETTER_WIDTH end
 
-  function Own:GetWidth() return self.width or 0 end
   function Own:SetAlpha(alpha) self.alpha = alpha end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:UnregisterEvent(event) self.events[event] = nil end
@@ -109,30 +107,7 @@ local function newGame(saved, now, arrival, texts, prices)
   function Own:Stop() self.motion = nil end
   function Own:SetStatusBarColor(...) self.barColor = table.concat({ ... }, " ") end
 
-  function Own:ClearAllPoints() self.points = nil end
-  function Own:SetPoint(point, relativeTo, relativePoint, x, y)
-    self.points = self.points or {}
-    self.points[point] = { relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
-  end
-
-  -- The left and the upper edge of a window that hangs on one point of the screen.
-  local function cornerOf(window)
-    local point, anchor = next(window.points)
-    assert(anchor.relativeTo == uiParent and not next(window.points, point), "the window has another anchor")
-    local own, screen = POINTS[point], POINTS[anchor.relativePoint]
-    return anchor.x + screen[1] * SCREEN_WIDTH - own[1] * window.width,
-      anchor.y + screen[2] * SCREEN_HEIGHT + (1 - own[2]) * window.height
-  end
-  function Own:GetLeft() return (cornerOf(self)) end
-  function Own:GetTop() return select(2, cornerOf(self)) end
-
-  function Own:SetMovable(movable) self.isMovable = movable end
   function Own:RegisterForDrag(button) self.dragButton = button end
-  function Own:StartMoving(fromMouse)
-    assert(self.isMovable and fromMouse == nil, "this window cannot be moved")
-    self.isMoving = true
-  end
-  function Own:StopMovingOrSizing() self.isMoving = false end
 
   -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
   local function getMoneyString(copper, separatesThousands)
@@ -377,6 +352,7 @@ local function newGame(saved, now, arrival, texts, prices)
     button.scripts.OnClick(button, "LeftButton", false)
   end
 
+  function game.openPlain(...) return standIns.openPlain(ns, ...) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
   function game.showInterface(shown) uiParent:SetShown(shown) end
 
@@ -393,6 +369,12 @@ local function newGame(saved, now, arrival, texts, prices)
     game.startDrag(left, top)
     window.scripts.OnDragStop(window)
     assert(not window.isMoving, "the window still follows the mouse")
+  end
+
+  -- What the client does before the first loading screen ends, for a window that was dragged before the last logout.
+  function game.restorePlace(left, top)
+    window.isPlaced = true
+    window.points = { TOPLEFT = { relativeTo = uiParent, relativePoint = "BOTTOMLEFT", x = left, y = top } }
   end
 
   -- setting: "scale" or "isColorblind"
@@ -511,7 +493,13 @@ local function newGame(saved, now, arrival, texts, prices)
   end
 
   function game.size() return window.width .. " " .. window.height end
-  function game.corner() return table.concat({ cornerOf(window) }, " ") end
+  -- The left and the upper edge of a window that hangs on one point of the screen. frame: the tracker if left out.
+  function game.corner(frame)
+    frame = frame or window
+    local point, anchor = next(frame.points)
+    assert(anchor.relativeTo == uiParent and not next(frame.points, point), "the window has another anchor")
+    return frame:GetLeft() .. " " .. frame:GetTop()
+  end
 
   -- Size and place of the window and of both buttons
   function game.layout()
@@ -768,6 +756,38 @@ do
   game.set("scale", 2)
   game.type("tracker")
   expectEqual("the corner stays where the drag has ended", game.corner(), "700 500")
+end
+
+-- Beside another window of the addon, here a plain one of the size of the XP tracker. Its lower edge is 283.5 high.
+do
+  local plainCorner, besideIt = "16 616.5", "276 537.5"
+  local game = newGame(nil, 1000, "login")
+  local plain = game.openPlain(252, 333)
+  expectEqual("raised first", game.raised, plain)
+  game.type("tracker")
+  expectEqual("the XP tracker was opened first", game.corner(), besideIt)
+  expectEqual("raised second", game.raised, game.BaggregateTracker)
+  expectEqual("the XP tracker does not move", game.corner(plain), plainCorner)
+  plain:Hide()
+  expectEqual("an open tracker does not move", game.corner(), besideIt)
+  game.type("tracker")
+  game.type("tracker")
+  expectEqual("the place at the edge is free again", game.corner(), FIRST_CORNER)
+
+  expectEqual("opened by itself, alone", newGame(farmed(), 1000, "login").corner(), FIRST_CORNER)
+  game = newGame(farmed(), 1000, "loading")
+  game.openPlain(252, 333)
+  game.fire("PLAYER_ENTERING_WORLD", true, false)
+  expectEqual("opened by itself, beside the XP tracker", game.corner(), besideIt)
+  expectEqual("opened by itself, raised", game.raised, game.BaggregateTracker)
+
+  game = newGame(farmed(), 1000, "loading")
+  game.restorePlace(100, 600)
+  plain = game.openPlain(252, 333)
+  expectEqual("a dragged window that is hidden is not in the way", game.corner(plain), plainCorner)
+  game.fire("PLAYER_ENTERING_WORLD", true, false)
+  expectEqual("dragged before the update", game.corner(), "100 600")
+  expectEqual("dragged before the update, raised", game.raised, game.BaggregateTracker)
 end
 
 do

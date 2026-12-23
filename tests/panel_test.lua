@@ -37,27 +37,23 @@ local function newGame(stacks, saved)
   function Own:UnregisterAllEvents() self.events = {} end
   function Own.GetUnboundedStringWidthForText(_, text) return #text * LETTER_WIDTH end
   function Own:GetUnboundedStringWidth() return #self.text * LETTER_WIDTH end
-  function Own:GetWidth() return self.width or 0 end
-  function Own:SetHeight(height) self.height = height end
   function Own:SetAlpha(alpha) self.alpha = alpha end
   function Own:SetValue(value) self.value = value end
   function Own:SetStatusBarColor(...) self.tint = table.concat({ ... }, " ") end
   Own.SetVertexColor = Own.SetStatusBarColor
   function Own.SetupMenu(_, fill) fillMenu = fill end
-  function Own:ClearAllPoints() self.points = nil end
-  function Own:SetPoint(point, relativeTo, relativePoint, x, y)
-    self.points = self.points or {}
-    self.points[point] = { relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
-  end
+  local uiParent = createFrame()
+  uiParent:SetSize(1365, 768)
+  standIns.addPlaces(game, Own, uiParent)
 
-  -- The windows of the game: three bags and the bank. edges: [name] = { left, top, right } while it is open.
+  -- The windows of the game: three bags and the bank. edges: [name] = { left, top, right, bottom } while it is open.
   local edges, names = {}, {}
   local function newWindow(name)
     local function get(edge) return function() return edges[name] and edges[name][edge] end end
     local window = strict(name, {
       IsVisible = function() return edges[name] ~= nil end,
       GetID = function() return 0 end,
-      GetLeft = get("left"), GetTop = get("top"), GetRight = get("right"),
+      GetLeft = get("left"), GetTop = get("top"), GetRight = get("right"), GetBottom = get("bottom"),
       GetEffectiveScale = function() return name:find("^bag") and game.bagScale or 1 end,
     })
     names[window] = name
@@ -79,7 +75,7 @@ local function newGame(stacks, saved)
   local function sameValue(_, value) return value end
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
-    CreateFrame = createFrame, UIParent = createFrame(), UISpecialFrames = {}, SlashCmdList = {},
+    CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = {}, SlashCmdList = {},
     ContainerFrameCombinedBags = newWindow("combined bags"), BankFrame = newWindow("bank"),
     ContainerFrame1 = newWindow("bag 1"), ContainerFrame2 = newWindow("bag 2"), ContainerFrame3 = newWindow("bag 3"),
     NUM_CONTAINER_FRAMES = 3, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5,
@@ -141,7 +137,7 @@ local function newGame(stacks, saved)
   -- The player and the game
 
   function game.openBag(number, left, top)
-    edges["bag " .. number] = { left = left, top = top }
+    edges["bag " .. number] = { left = left, top = top, right = left + 178, bottom = top - 258 }
     afterLayout()
   end
   function game.closeBag(number)

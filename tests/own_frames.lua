@@ -128,6 +128,83 @@ function standIns.newFrames(named)
   return created, Own, createFrame
 end
 
+-- Where a point of a frame lies, as parts of its width and height from its lower left corner.
+local POINTS = {
+  TOPLEFT = { 0, 1 }, TOP = { 0.5, 1 }, TOPRIGHT = { 1, 1 },
+  LEFT = { 0, 0.5 }, CENTER = { 0.5, 0.5 }, RIGHT = { 1, 0.5 },
+  BOTTOMLEFT = { 0, 0 }, BOTTOM = { 0.5, 0 }, BOTTOMRIGHT = { 1, 0 },
+}
+
+-- Gives our own frames anchors and edges, and lets the player drag them. game.raised is the last one that was raised.
+-- Own: the methods from newFrames. uiParent: its size is that of the screen, and a test may change it.
+-- Returns the function that all edges come from.
+function standIns.addPlaces(game, Own, uiParent)
+  function Own:SetWidth(width) self.width = width end
+  function Own:SetHeight(height) self.height = height end
+  -- Whether new anchors take the mark "placed by the player" away is not known. Here they do.
+  function Own:ClearAllPoints() self.points, self.isPlaced = nil, false end
+  function Own:SetPoint(point, relativeTo, relativePoint, x, y)
+    self.points, self.isPlaced = self.points or {}, false
+    self.points[point] = { relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
+  end
+
+  -- Left, right, top and bottom on the screen, from its lower left corner.
+  local function edgesOf(object)
+    if object == uiParent then return 0, uiParent.width, uiParent.height, 0 end
+    if not rawget(object, "scripts") then -- a window of the game, which answers in units of its own scale
+      local scale = object:GetEffectiveScale()
+      return object:GetLeft() * scale, object:GetRight() * scale, object:GetTop() * scale, object:GetBottom() * scale
+    end
+    if object.covers then return edgesOf(object.covers) end
+    local x, y = {}, {} -- [part of the width or height] = where it lies
+    for point, anchor in pairs(object.points) do
+      local left, right, top, bottom = edgesOf(anchor.relativeTo)
+      local own, other = POINTS[point], POINTS[anchor.relativePoint]
+      x[own[1]] = left + other[1] * (right - left) + anchor.x
+      y[own[2]] = bottom + other[2] * (top - bottom) + anchor.y
+    end
+    local function resolve(places, size)
+      if places[0] and places[1] then return places[0], places[1] end
+      local start = places[0] or places[1] and places[1] - size or places[0.5] - size / 2
+      return start, start + size
+    end
+    local isText = object.font ~= nil
+    local left, right = resolve(x, object.width or isText and object:GetUnboundedStringWidthForText(object.text) or 0)
+    local bottom, top = resolve(y, object.height or isText and object:GetStringHeight() or 0)
+    return left, right, top, bottom
+  end
+  function Own:GetLeft() return (edgesOf(self)) end
+  function Own:GetRight() return select(2, edgesOf(self)) end
+  function Own:GetTop() return select(3, edgesOf(self)) end
+  function Own:GetBottom() return select(4, edgesOf(self)) end
+  -- A frame has a size also while it has no anchor.
+  function Own:GetWidth() return self.width or self.points and self:GetRight() - self:GetLeft() or 0 end
+  function Own:GetHeight() return self.height or self.points and self:GetTop() - self:GetBottom() or 0 end
+  function Own:Raise() game.raised = self end
+
+  function Own:SetMovable(movable) self.isMovable = movable end
+  function Own:StartMoving(fromMouse)
+    assert(self.isMovable and fromMouse == nil, "this window cannot be moved")
+    self.isMoving, self.isPlaced = true, true
+  end
+  -- Whether this alone marks a window as placed by the player is not known. Here it does.
+  function Own:StopMovingOrSizing() self.isMoving, self.isPlaced = false, true end
+  function Own:SetUserPlaced(isPlaced) self.isPlaced = isPlaced end
+  function Own:IsUserPlaced() return self.isPlaced or false end
+  return edgesOf
+end
+
+-- Opens a window that stands where the XP window will, with nothing in it.
+-- tracker: as for ns.placeWindow.
+function standIns.openPlain(ns, width, height, tracker)
+  local window = ns.createWindow("BaggregatePlain", "Plain")
+  ns.makeMovable(window, function() end)
+  window:SetSize(width, height)
+  window:Show()
+  ns.placeWindow(window, tracker)
+  return window
+end
+
 -- Everything of the game that only the history needs, for the globals of a test. Also returns the game's box for
 -- questions, for the player's answers.
 -- createFrame: what newFrames returned.
