@@ -1,6 +1,8 @@
 ## v0.0.3-alpha
 
-For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new XP tracker and the new places of the windows, and still the history window and the glow. Also still open: whether loot is counted correctly, and whether a vendor always pays exactly the price the game lists.
+For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new XP tracker and the new places of the windows, and still the glow. Also still open: whether your own loot is counted correctly, whether the history window works as it should, and whether a vendor always pays exactly the price the game lists.
+
+**Known problems of the gold tracker:** it counted loot of another member of the group, and a gold session was missing from the history. Both were reported and are being looked into. They are not fixed in this version; the next one is meant to fix them.
 
 - **XP tracker**, a new window that measures how fast you level. Open it with the new XP button on the bag panel or with `/baggregate xp`, and press Start. It shows your XP per hour, how long the next level will take, and how much rested XP you have left. Like the gold tracker, it opens by itself after login or `/reload` if it still has a session.
 - **Kills, Quests and Other** show where the XP came from: dead creatures, finished quests, and everything else. **Total** is meant to be exactly what your XP bar gains while the session runs. Discoveries have no row of their own and count as Other. The bonus for rested XP or a group might end up there too.
