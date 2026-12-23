@@ -51,7 +51,7 @@ The client's words: `START`, `RESET`, `ITEMS`, `TOTAL`, `SELL_PRICE`, `RETRIEVIN
 
 **1. Loot is read from the messages the game prints in the chat, and their text alone decides.**
 `CHAT_MSG_LOOT` and `CHAT_MSG_MONEY` (Docs `ChatInfoDocumentation.lua:1816, 1843`). It is the only source found that names the reason an item or a coin arrived. "Recorded" means that others wrote the line down in this client:
-- W: [wowlua](https://github.com/DomenikIrrgang/wowlua), `crates/wowlua-engine/tests/client/scenarios/`, build 70425
+- W: [wowlua](https://github.com/DomenikIrrgang/wowlua), `crates/wowlua-engine/tests/client/scenarios/`, build 70425, `mail2.lua` build 70450
 - O: [OmnyForever](https://github.com/Omnyseus/OmnyForever), `.scratch/golddigger/issues/01-module-and-session.md:59`, 2026-12-09
 - F: [ForeverAPI](https://github.com/zmarotrix/ForeverAPI), `docs/systems/`, which counted events
 - I: [wow-forever-intrepid](https://github.com/nkarkosh84-sketch/wow-forever-intrepid), `docs/design/loot-addon.md`
@@ -138,6 +138,7 @@ The TOC lists `Summary.lua`, `Bags.lua`, `Earnings.lua`, `UI.lua`, `Tracker.lua`
   | `ns.createWindow(name, title)`: frame, title, content, light, number | 76-82, 86-96, 113 | Escape, pointing and bags stay outside. **Each window places its light and its number itself:** the bag panel's number hangs on the middle of the light (line 114), the tracker's light lies behind number and clock |
   | `ns.createBarBox(window)`, `ns.createBar(barBox, level)`: box, background, mask, bar with its edge | 117, 120-125, 293-305 | |
   | `ns.createStrip(parent)` | 270-287 | Nothing |
+  | `ns.createFade(region, alpha)`: keeps a region invisible and returns the motion that lets it light up and fade in 0.3 seconds | 104-110 | For the bag panel's flare and the flash of the tracker's rows. Moved in task 7.4 with its second user |
   | `ns.createRow(window, name)`: icon, border, name, three coin columns | 307, 312-324 | Strip and mouse are added by the bag panel, because the tracker's rows take no mouse |
   | `ns.setAmount(row, copper)` | 358-361, 382-384 | Writes "0" with the copper coin for an amount of 0. The bag panel never has one |
   | `ns.placeRow(row, widths, top, height)`, and the measuring of columns, row and window width from `widths` | 340-355, 412-419, 458, 541-542 | `widths` is passed in, because each window has its own |
