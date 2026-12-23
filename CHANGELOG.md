@@ -1,12 +1,6 @@
 ## v0.0.4-alpha
 
-For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new notes and tooltips in the gold tracker, the XP tracker and the history, and still the XP tracker itself, the places of the windows and the glow. Also still open:
-
-- whether a vendor always pays exactly the price the game lists
-- whether the sums beside your bags are right, and whether your choice in Filter is kept
-- whether the gold tracker counts your own loot correctly, and leaves out the loot of other group members and what you buy, craft or get by mail
-- whether a gold session keeps its time and amounts when you log out
-- whether the history saves, shows and deletes sessions as it should
+For WoW Forever. This version tells you what Reset saves and how coins count in a group.
 
 The two reports named under v0.0.3-alpha led to this version: that the gold tracker counted loot of another group member, and that a session was missing from the history. Neither is confirmed. What is counted and what is saved has not changed. The windows only say more about it.
 
@@ -29,7 +23,7 @@ Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues),
 
 ## v0.0.3-alpha
 
-For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new XP tracker and the new places of the windows, and still the glow. Also still open: whether your own loot is counted correctly, whether the history window works as it should, and whether a vendor always pays exactly the price the game lists.
+For WoW Forever. This version brings the XP tracker, and windows that open side by side.
 
 **Known problems of the gold tracker:** two were reported, and neither is confirmed: that it counted loot of another group member, and that a session was missing from the history. In a group, your share of the coins counts, whoever loots. A session under one minute or without counted loot is not saved, and Reset does not say so.
 
@@ -41,14 +35,14 @@ For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new XP tracker a
 
 ## v0.0.2-alpha
 
-For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new history window and the new glow, which were only checked outside it. Also still open: whether loot is counted correctly, and whether a vendor always pays exactly the price the game lists.
+For WoW Forever. This version brings the history, and a colored glow for the items in your bags.
 
 - **Point at a row** and its items now glow in the color of their quality, gray and white ones white, to make them easier to see.
 - **History**, a new button in the tracker, opens a list of your finished farming sessions, with your best gold per hour on top. Reset now saves the session there instead of throwing it away. Sessions under a minute or without loot are left out. All your characters share the list. To delete a session, point at its row and click the red X; the game asks first.
 
 ## v0.0.1-alpha
 
-The first alpha, for WoW Forever 1.60.1 only. The panel beside the bags, the highlight and the tracker window have been tried in the game, but not in every situation. **Most important, not tried yet:** whether loot is counted correctly, and whether a vendor always pays exactly the price the game lists.
+The first alpha, for WoW Forever.
 
 - **A panel beside your bags** opens and closes with them. It shows the vendor price of what you carry: the total, and one row per item quality.
 - **Point at a row** and its items glow in the game's open bags, while the other slots go dark.

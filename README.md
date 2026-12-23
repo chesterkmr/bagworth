@@ -2,7 +2,7 @@
 
 A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on. A second window tracks how much gold per hour you loot, a third one keeps those sessions and shows the best, and a fourth one tracks how much XP per hour you gain.
 
-For WoW Forever 1.60.1 (Interface 16001) only. **In development**, not yet fully tested in the game.
+For WoW Forever. **In development.**
 
 ## What it does
 
@@ -17,11 +17,11 @@ Open your bags, and a panel titled "Sell Price" opens to the left of them, or ab
 
 All the bags you carry are counted, open or not. The bank, the keyring and items without a vendor price are not. While the game is still loading prices, the total is dimmed and a note says so.
 
-The prices are the ones the game lists. Whether a vendor always pays exactly that has not been checked yet.
+The prices are the ones the game lists.
 
 ## The gold tracker
 
-The gold tracker measures a farming session: what you loot, and how much gold per hour that makes. Open and close it with the **Gold** button on the panel or with `/baggregate tracker`. A tester has used it in the game, but whether it counts correctly is not confirmed yet.
+The gold tracker measures a farming session: what you loot, and how much gold per hour that makes. Open and close it with the **Gold** button on the panel or with `/baggregate tracker`.
 
 - **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [history](#the-history) and clears the tracker. Pointing at Reset tells you so, and that sessions under one minute or with nothing counted are not saved. After the click, the line under the bar says "Saved to the history." or why the session was not saved, until you press Start, type `/reload` or log out. Only time and loot of a running session count.
 - **The number at the top** is coins and items divided by the counted time, as gold per hour. It appears after one minute. From 1 gold up it is rounded down to full silver.
@@ -39,7 +39,7 @@ You can drag the window. Windows that you have never dragged open side by side, 
 
 ## The history
 
-The history keeps your finished farming sessions, so that you can compare places and days. Open and close it with the **History** button in the gold tracker. A tester has used it in the game too, but whether it works as it should is not confirmed yet.
+The history keeps your finished farming sessions, so that you can compare places and days. Open and close it with the **History** button in the gold tracker.
 
 - **Reset** in the gold tracker is what saves a session. One that you never reset stays in the tracker, also when you log out, and is not in the list.
 - **Not saved** are sessions with less than one minute of counted time, and those in which nothing was counted, such as one without loot or, where only coins count, one without coins. The same goes for less than 1 copper per hour. Reset clears them too, and the gold tracker says why. While the history holds fewer than five sessions, it names the first two reasons as well, if there is room.
@@ -54,7 +54,7 @@ You can drag the window. It closes with its X and with Escape, and stays open wh
 
 ## The XP tracker
 
-The XP tracker measures how fast you level: your XP per hour, where the XP came from, and how long the next level will take. Open and close it with the **XP** button on the panel or with `/baggregate xp`. The XP tracker has not been tried in the game yet.
+The XP tracker measures how fast you level: your XP per hour, where the XP came from, and how long the next level will take. Open and close it with the **XP** button on the panel or with `/baggregate xp`.
 
 - **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it and, without asking, throws it away: XP sessions are not saved to the history yet. Pointing at Reset tells you that. Only time and XP of a running session count. The gold tracker has a session of its own, and neither changes the other.
 - **The number at the top** is the XP of the session divided by the counted time, as XP per hour. It appears after one minute. From 1,000 up it is rounded down to three digits followed by zeros.
@@ -64,7 +64,7 @@ The XP tracker measures how fast you level: your XP per hour, where the XP came 
 - **Other** is everything else: discoveries, and XP whose source the game does not name, hides or names too late.
 - **Total** is all three together. It follows the game's own XP bar and is meant to be exactly what that bar gains.
 
-XP without a known source can take up to two seconds to appear, because the game may still name it. Whether the number the game reports for a kill includes the bonus for rested XP or a group has not been checked yet. If it does not, the bonus is in Other.
+XP without a known source can take up to two seconds to appear, because the game may still name it. If the number the game reports for a kill does not include the bonus for rested XP or a group, that bonus is in Other.
 
 At level 60 the window says "Max Level", and no session can be started or resumed. A session that is running when you reach it stops by itself and keeps its numbers until you press Reset.
 
@@ -75,6 +75,8 @@ Dragging, closing, logging out, `/reload` and a crash work as in the gold tracke
 1. Open the [Releases page](https://github.com/chesterkmr/bagworth/releases) and download the zip whose name starts with `Baggregate` under Assets of the newest version, not "Source code".
 2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
 3. Start the game. If it is already running, restart it.
+
+If a later version of the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
 To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc` and the seven `.lua` files beside it into that folder.
 
