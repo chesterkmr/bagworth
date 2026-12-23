@@ -6,9 +6,9 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 ## Blockers before the first release
 
-- [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`.
-- [ ] **Check the name once more.** Baggregate must still be free on CurseForge, Wago Addons and WoWInterface, and no other addon may use `/baggregate`. Last checked 2026-12-22: no addon with that name on those three sites; the slash command was not checked. After release, never rename the folder or the SavedVariables: players would lose their settings.
-- [ ] **Confirm in game that vendors pay the listed price.** If not, say so in the description. If they do, take the sentence "Whether a vendor always pays exactly that has not been checked yet." out of `CHANGELOG.md` and README.md.
+- [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has confirmed the counting in the game (9.3 and 9.4 of `track-earnings`), take the sentence "The counting has not been tried in the game yet." out of README.md and the part about loot out of the first paragraph of `CHANGELOG.md`.
+- [x] **Check the name once more.** Baggregate must still be free on CurseForge, Wago Addons and WoWInterface, and no other addon may use `/baggregate`. Checked on 2026-12-23: no addon with that name on Wago Addons and WoWInterface. CurseForge showed a bot check; the name was last seen free there on 2026-12-22. A search of public GitHub code found no other use of `/baggregate`, which does not cover every addon. After release, never rename the folder or the SavedVariables: players would lose their settings.
+- [ ] **Confirm in game that vendors pay the listed price.** `v0.0.1-alpha` goes out with this point open and named in the release text, on the owner's order of 2026-12-23. If they do not, say so in the description. If they do, take the sentence "Whether a vendor always pays exactly that has not been checked yet." out of README.md and the same point out of the first paragraph of `CHANGELOG.md`.
 
 Needed only for CurseForge, later:
 
@@ -39,7 +39,7 @@ Blizzard's [add-on policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-dev
 
 ## Each release
 
-1. Write a section for the version at the top of `CHANGELOG.md`, for players, and take "unreleased" out of its heading. Sections older than about ten versions can go.
+1. Write a section for the version at the top of `CHANGELOG.md`, for players, and take "unreleased" out of its heading. Move "Install" and "Problems" from the previous section into the new one and put the new zip name in: the whole file is the release text every time. Sections older than about ten versions can go.
 2. Only for the first release: let "Install" in README.md point to the zip on the Releases page.
 3. Run `luacheck .` and every test in `tests/`.
 4. The user completes the smoke test. List anything untested.

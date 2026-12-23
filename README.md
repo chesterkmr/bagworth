@@ -39,9 +39,11 @@ You can drag the window. It stays open when the bags close and when you press Es
 
 ## Install
 
-1. In the game's folder for WoW Forever, open `Interface/AddOns` and create a folder named `Baggregate`.
-2. Copy these six files into it: `Baggregate.toc`, `Summary.lua`, `Bags.lua`, `Earnings.lua`, `UI.lua` and `Tracker.lua`.
+1. Open the [Releases page](https://github.com/chesterkmr/bagworth/releases) and download the zip whose name starts with `Baggregate` under Assets of the newest version, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
 3. Start the game. If it is already running, restart it.
+
+To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc` and the five `.lua` files beside it into that folder.
 
 ## Development
 

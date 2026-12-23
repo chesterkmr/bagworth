@@ -1,6 +1,6 @@
-## v0.0.1-alpha (unreleased)
+## v0.0.1-alpha
 
-The first alpha, for WoW Forever 1.60.1 only. Not everything has been tested in the game yet.
+The first alpha, for WoW Forever 1.60.1 only. The panel beside the bags, the highlight and the tracker window have been tried in the game, but not in every situation. **Most important, not tried yet:** whether loot is counted correctly, and whether a vendor always pays exactly the price the game lists.
 
 - **A panel beside your bags** opens and closes with them. It shows the vendor price of what you carry: the total, and one row per item quality.
 - **Point at a row** and its items glow in the game's open bags, while the other slots go dark.
@@ -8,4 +8,12 @@ The first alpha, for WoW Forever 1.60.1 only. Not everything has been tested in 
 - **`/baggregate`** shows or hides the panel, also while the bags are closed.
 - **`/baggregate tracker`**, or the Tracker button on the panel, opens a window that measures a farming session: the coins and items you loot, at vendor prices, and your gold per hour. You start, pause and reset it, and each character has its own. In Korean it counts only coins.
 
-The prices are the ones the game lists. Whether a vendor always pays exactly that has not been checked yet.
+### Install
+
+1. Download `Baggregate-v0.0.1-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues). If loot was counted wrongly, add a screenshot of its line in the chat.
