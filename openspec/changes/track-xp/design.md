@@ -12,7 +12,7 @@ The gold tracker (`track-earnings`) and the history (`keep-session-history`) are
 | New level: 353 of 400, a kill for 50 | Message and `PLAYER_LEVEL_UP` with all values still old. 0.33 seconds later level, XP and maximum change together: `PLAYER_LEVEL_CHANGED`, then `PLAYER_XP_UPDATE` twice, with 3 of 900 |
 | Quest for 170 | "You gain 170 experience.", 0.05 seconds later `QUEST_TURNED_IN(33, 170, 0)`, 0.14 seconds after that the bar |
 
-Others report what W does not show. A rested or group bonus can arrive as a second step of the bar. `QUEST_TURNED_IN` can come a minute late or never ([Titan Gathered](https://github.com/Bajtlamer/titan-gathered-forever-v3/blob/HEAD/release-notes/ref-unreleased.md)). `UnitXP` is 0 already at `PLAYER_LOGOUT` ([wayledger](https://github.com/cebor/wayledger/blob/HEAD/docs/data-contract.md)). The plan holds in all of these cases.
+Others report what W does not show. `QUEST_TURNED_IN` can come a minute late or never ([Titan Gathered](https://github.com/Bajtlamer/titan-gathered-forever-v3/blob/HEAD/release-notes/ref-unreleased.md)). The same addon says that a rested or group bonus arrives as a second step of the bar. That is its conclusion, not an observation, and decision 4 names what speaks against it. `UnitXP` is 0 already at `PLAYER_LOGOUT` ([wayledger](https://github.com/cebor/wayledger/blob/HEAD/docs/data-contract.md)). The plan holds in all of these cases.
 
 ## Goals / Non-Goals
 
@@ -58,16 +58,16 @@ Named amounts are dropped after **five seconds**. The longest recorded wait is 0
 |---|---|
 | Message, then the bar | At once in its row |
 | Bar, then the message within a second | In its row when the message comes |
-| Bonus as a second step | Both steps in Kills |
+| Bonus as a second step | Both steps in Kills, if the number in the message includes the bonus (decision 4) |
 | Message without XP (quest at level 60, a doubled message) | Dropped after five seconds |
 | Quest reported late or never, message hidden, unknown or not read | Other |
 
 The waiting amount is settled by the one-second ticker, which makes it two seconds at most on screen. With the window closed the next event, opening, Pause or logout settles it. **Every function of this decision settles by time first,** so that a message never takes an amount from minutes ago. Pause and logout settle everything at once and empty the list. The bar in the window follows the reading at once, as the game's own bar does.
 Last named first, because an amount that is still on the list from an earlier message is more likely one whose XP never comes. The known weakness: a quest that is reported more than a second late, however late, finds its own XP already in Other. Its amount then stays on the list for five seconds and can take the XP of a discovery made in that time. The sum stays right.
-*Rejected:* showing unnamed XP in Other at once and moving it later (Other would shrink before the player's eyes); matching one message to one step (fails with the bonus); a longer wait (every discovery would lag).
+*Rejected:* showing unnamed XP in Other at once and moving it later (Other would shrink before the player's eyes); matching one message to one step (fails if a bonus is a second step); a longer wait (every discovery would lag).
 
 **4. Kills are read from `CHAT_MSG_COMBAT_XP_GAIN`, quests from `QUEST_TURNED_IN`.**
-- **Kills:** the 15 texts that name a creature: `COMBATLOG_XPGAIN_` followed by `FIRSTPERSON`, `EXHAUSTION1`, `EXHAUSTION2`, `EXHAUSTION4` or `EXHAUSTION5`, each alone, with `_GROUP` and with `_RAID` (GS:4388-4402). The first number is the XP. That it includes the rested and group bonus is [Unverified]: Titan Gathered treats it so, W shows no kill with a bonus (tasks 7.1 and 7.5). If it does not, the bonus lands in Other.
+- **Kills:** the 15 texts that name a creature: `COMBATLOG_XPGAIN_` followed by `FIRSTPERSON`, `EXHAUSTION1`, `EXHAUSTION2`, `EXHAUSTION4` or `EXHAUSTION5`, each alone, with `_GROUP` and with `_RAID` (GS:4388-4402). The first number is the XP. It most likely includes the rested and group bonus. Another addon's author measured that in this client ([notes](https://github.com/ljukas/forever-addons), `CLAUDE.md` lines 45 and 54-61, and [pull request 44](https://github.com/ljukas/forever-addons/pull/44), build 70888): a rested kill of 252 took 252 from the rested XP, and in 371 group kills the number matched the bar. The rested line had no bracket. Against it: Titan Gathered, whose code adds the brackets to the number (`Kills.lua:326-333`) and whose run read 3,639 of 4,604 XP, and [XPLedger](https://github.com/llewellynsj/XPLedger) (`Tracker.lua:192`), which gives no numbers. Tasks 7.1 and 7.5 settle it. If it is not included, the bonus lands in Other and Total stays right.
 - **Not read:** the lines without a name (GS:4403-4406). The game uses them for quests as well as for other gains, so they prove nothing.
 - **Hidden messages:** `issecretvalue(text)` comes before anything else touches the text, as for loot. Such a message is ignored, and its XP ends up in Other. No note, because Total is right.
 - **Numbered codes:** German, Russian and Korean write `%1$s` and `%2$d` where the others write `%s` and `%d`. `toPatterns` in `Earnings.lua:166-176` gets one step before the others, which removes the number and the `$`. That is allowed only while the order of the codes in the text is the order in which the reader wants them. It is, for the name and the XP, in all ten languages. A throwaway script filled the 15 texts of all ten languages with names, numbers and every form of the grammar codes, 600 messages. Before: none of the German and few of the Russian and Korean ones were read. After: all of them, none with a wrong number, and none of the four unnamed lines or the discovery line was taken for a kill.
@@ -115,12 +115,14 @@ The rate is worked out from what Total shows, so XP still waiting (decision 3) i
 | `ns.moveTo(window, left, top)` | `History.lua:356-361` | |
 | `ns.holdCorner(window)` | `Tracker.lua:92-96` | Does not push the window onto the screen, because 9.8 of `track-earnings` still has to decide about that. The history keeps using `ns.moveTo` |
 
+**Still to change for group 4:** `ns.measureColumns` and `ns.getRowWidth` handle only the three coin columns today. They have to go by the columns of the row, as `ns.createRow` and `ns.placeRow` do, with the same results for the coins.
+
 The coder may join or split these functions, as long as nothing is written twice. Session, ticker, events, drawing of amounts, opening and saving stay with each window.
 *Rejected:* one tracker with two modes (loot, prices and coins have nothing in common with levels and rested XP); a file of its own for the XP rules (they need the clock and the reader of `Earnings.lua`); `XP.lua` as a copy of `Tracker.lua`.
 
 **8. The place follows the sheet ("Place"), in one function `ns.placeWindow(window, tracker)` in `UI.lua`.**
 `tracker` is given only by the history. It is called where a window is really opened, after it was measured: in the three toggle functions and when a saved session opens its window. Not in `OnShow`, which also runs when the player brings the hidden interface back. It ends with `Raise()`.
-1. `IsUserPlaced()`: nothing but `Raise()`. That is what keeps the places of existing users.
+1. `IsUserPlaced()`: nothing but `Raise()`. That is what keeps the places of existing users. New anchors after a drag or a new Text Size might take this mark away; neither the docs nor Blizzard's code settle it. So `ns.moveTo` and `ns.holdCorner` set the corner through one local function, which calls `SetUserPlaced(true)` afterwards if the mark was there before. A window that was never dragged does not get it.
 2. The first try of the sheet.
 3. While the place touches another of our three windows that is shown, go 8 beyond it and take over its lower edge. They are known from `ns.makeMovable`, which each of them calls. While it touches none of them but a bag window or the bag panel, go 8 beyond that. The same to the right and to the left.
 4. Only going right, if the window does not fit on the screen there: there is no free place. Start again with 2, go past our three windows only, then back to the right edge of the screen, and from there back until 8 before each bag window or bag panel it touches.
@@ -135,7 +137,7 @@ Whether the client remembers a dragged window is still open (9.1 of `track-earni
 *Rejected:* moving windows that are open; fixed places for each window (a gap where a closed window would be).
 
 **9. The session is `BaggregateCharacterDB.xpSession`.** The gold session stays in `session`.
-Data of v0.0.2-alpha has no such field, which means "no session". Nothing is converted, there is no version number, and nothing else in the saved data is touched. As with gold, a session with a missing or wrong value counts as none. `unnamed` and `named` are not checked but emptied on opening.
+Data of v0.0.2-alpha has no such field, which means "no session". Nothing is converted, there is no version number, and nothing else in the saved data is touched. As with gold, a session with a missing or wrong value counts as none. `unnamed` and `named` are not checked but emptied before the first reading. `unnamedSince` may be missing: it is only there once XP was gained.
 `UI.lua` creates `BaggregateCharacterDB` where it creates `BaggregateDB`, instead of `Tracker.lua:446`, because two files need it now.
 Order at login and reload: `ns.reopenSession`, then a reading, then `ns.settleXP`, then open the window. The window's `OnShow` takes a reading before it draws, which covers every opening and an interface that was hidden and comes back. Order at logout: `ns.settleXP`, then `ns.closeSession`. Before `ns.reopenSession` nothing may ask for the time.
 
@@ -186,6 +188,7 @@ What is not listed is in the sheet or already in `forever-api.md`.
 | `QUEST_TURNED_IN(questID, xpReward, moneyReward)` | Docs `QuestLogDocumentation.lua:1396` |
 | `BreakUpLargeNumbers(number)` | Docs `LocalizationDocumentation.lua:42` |
 | `frame:GetBottom()` | Docs `SimpleScriptRegionAPIDocumentation.lua:130` |
+| `frame:SetUserPlaced(userPlaced)` | Docs `SimpleFrameAPIDocumentation.lua:1508` |
 
 ## Risks / Trade-offs
 
@@ -197,5 +200,6 @@ What is not listed is in the sheet or already in `forever-api.md`.
 - [The game crashes] → The session falls back to its last saved state, as the gold session.
 - [A kill in a raid, or a message in a language with changed texts, is not read] → The XP is in Other, Total is right.
 - [Moving the shared parts changes the finished gold tracker or the history] → A group of its own in which no expected value of a test changes, and a comparison before and after.
+- [Panel or bags stand closer to the left edge than the window is wide, and there is no free place] → The way back ends at the left edge, over the bag panel or the bags. Accepted.
 - [The player opens a window while the whole interface is hidden] → It is placed by its last size and may overlap until opened again. Accepted.
 - [The client measures texts such as "88 Hr" with their grammar codes unresolved] → The window would be too wide. Task 7.6 compares it with the mockup.
