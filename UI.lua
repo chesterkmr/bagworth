@@ -9,8 +9,8 @@ local TITLE_BAR_HEIGHT = 20
 local PADDING_LEFT, PADDING_RIGHT, PADDING_BOTTOM = 18, 14, 14
 local MIN_CONTENT_WIDTH = 220
 local COMMAND_PLACE = 440 -- from the top of the screen down to the bottom edge of the panel
-local GAP_BESIDE_BAGS, GAP_ABOVE_BAGS = 11, 8
-local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand in one column
+local GAP_BESIDE_BAGS, GAP_ABOVE_BAGS = 11, 8 -- the second one also below them
+local SAME_COLUMN = 1 -- bag windows whose left or right edges are closer than this stand in one column
 
 local GAP_ABOVE_NUMBER, GAP_ABOVE_BAR, GAP_ABOVE_BAR_ALONE = 12, 4, 16
 local GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 12, 16
@@ -87,6 +87,7 @@ local QUALITIES = {
   Enum.ItemQuality.Rare, Enum.ItemQuality.Epic, Enum.ItemQuality.Legendary,
 }
 local COINS = { "gold", "silver", "copper" }
+local SIDES = { "left", "above", "right", "below" } -- of the bags, in the order in which the panel tries them
 local PAUSE, RESUME = "Pause", "Resume"
 local SENTENCES = {
   empty = "Your bags are empty.",
@@ -612,7 +613,9 @@ filter.Text:SetFontObject(filter.baseFontObject)
 filter.Text:SetHeight(0)
 filter.Text:ClearAllPoints()
 filter.Text:SetPoint("CENTER", filter, "CENTER", 0, 0)
-filter:SetMenuAnchor(AnchorUtil.CreateAnchor("BOTTOMRIGHT", panel, "BOTTOMLEFT", -MENU_ART_OVERHANG, MENU_RAISE))
+-- Right of the bags the menu opens on the other side of the panel, away from them. place() picks one of the two.
+local menuOnLeft = AnchorUtil.CreateAnchor("BOTTOMRIGHT", panel, "BOTTOMLEFT", -MENU_ART_OVERHANG, MENU_RAISE)
+local menuOnRight = AnchorUtil.CreateAnchor("BOTTOMLEFT", panel, "BOTTOMRIGHT", MENU_ART_OVERHANG, MENU_RAISE)
 -- The template does not redraw when its menu closes, so Filter would keep its "menu open" look.
 filter:RegisterCallback(DropdownButtonMixin.Event.OnMenuClose, filter.OnButtonStateChanged, filter)
 
@@ -842,7 +845,9 @@ local function drawMarks()
   end
 end
 
--- Stacks everything from the title bar down and gives the panel its size.
+local contentHeight -- what the content of the panel needs, set by layOut
+
+-- Stacks everything from the title bar down and gives the panel its size, which place() changes below the bags.
 local function layOut(rows, isLoading)
   local top = GAP_ABOVE_BAR_ALONE
   if #rows > 0 then
@@ -878,8 +883,8 @@ local function layOut(rows, isLoading)
   local buttonHeight = ns.getButtonHeight()
   filter:SetHeight(buttonHeight - FILTER_LOWER)
   filter:SetPoint("LEFT", content, "BOTTOMLEFT", 0, buttonHeight / 2)
-  top = top + GAP_ABOVE_BUTTONS + buttonHeight
-  ns.fitWindow(panel, widths, top)
+  contentHeight = top + GAP_ABOVE_BUTTONS + buttonHeight
+  ns.fitWindow(panel, widths, contentHeight)
 end
 
 -- The place on the screen
@@ -891,37 +896,136 @@ local function edgeOf(frame, getEdge)
   return edge and edge * frame:GetEffectiveScale() / panel:GetEffectiveScale()
 end
 
--- Left of the bags, above them when there is no room, or at the fixed place when no bag window is shown.
--- Always held at the bottom edge, so that the panel grows upward and the buttons stay where they are.
-local function place()
-  -- The leftmost column. The game fills a column from the bottom up, so the first window found is the lowest.
-  local lowest, highest, columnLeft, columnTop
+-- Returns the frame with its edges, nil while it is hidden or has no place yet.
+local function measureFrame(frame)
+  if not frame:IsVisible() or not frame:GetLeft() then return end
+  return {
+    frame = frame,
+    left = edgeOf(frame, "GetLeft"), right = edgeOf(frame, "GetRight"),
+    top = edgeOf(frame, "GetTop"), bottom = edgeOf(frame, "GetBottom"),
+  }
+end
+
+-- Returns what the places beside the bags depend on, nil when no bag window is shown.
+local function measureBags()
+  local inTheWay = {}
+  -- Of the leftmost column the lowest and the highest window, of the rightmost one the lowest.
+  local lowest, highest, lowestRight
   for _, window in ipairs(bagWindows) do
-    local left, top = edgeOf(window, "GetLeft"), edgeOf(window, "GetTop")
-    if window:IsVisible() and left and top then
-      if not lowest or left < columnLeft - SAME_COLUMN then
-        lowest, highest, columnLeft, columnTop = window, window, left, top
-      elseif left < columnLeft + SAME_COLUMN and top > columnTop then
-        highest, columnTop = window, top
+    local bag = measureFrame(window)
+    if bag then
+      table.insert(inTheWay, bag)
+      if not lowest or bag.left < lowest.left - SAME_COLUMN then
+        lowest, highest = bag, bag
+      elseif bag.left < lowest.left + SAME_COLUMN then
+        lowest = bag.bottom < lowest.bottom and bag or lowest
+        highest = bag.top > highest.top and bag or highest
+      end
+      if not lowestRight or bag.right > lowestRight.right + SAME_COLUMN
+        or bag.right > lowestRight.right - SAME_COLUMN and bag.bottom < lowestRight.bottom then
+        lowestRight = bag
       end
     end
   end
+  if not lowest then return end
 
-  panel:ClearAllPoints()
-  if not lowest then
-    panel:SetPoint("BOTTOM", UIParent, "TOP", 0, -COMMAND_PLACE)
-    return
+  local bank = measureFrame(BankFrame)
+  if bank then
+    table.insert(inTheWay, bank)
   end
+  -- Where the action bars at the right edge of the screen begin. The game lays out its bags from there too.
+  local rightEnd = UIParent:GetWidth() - EditModeUtil:GetRightActionBarWidth()
+  return {
+    inTheWay = inTheWay, bank = bank, lowest = lowest, highest = highest, lowestRight = lowestRight,
+    rightEnd = rightEnd,
+    outerEdge = lowestRight.right > rightEnd / 2 and "RIGHT" or "LEFT", -- in line above and below the bags
+  }
+end
 
-  local leftLimit = 0 -- the edge of the screen
-  if BankFrame:IsVisible() then
-    leftLimit = edgeOf(BankFrame, "GetRight") or leftLimit
-  end
-  if columnLeft - GAP_BESIDE_BAGS - panel:GetWidth() >= leftLimit then
-    panel:SetPoint("BOTTOMRIGHT", lowest, "BOTTOMLEFT", -GAP_BESIDE_BAGS, 0)
+-- Of the content with the panel at that side. Below the bags there is always room for six rows and the loading note,
+-- so that the buttons stay where they are there too. height: what the content needs.
+local function getHeightAt(side, height)
+  if side ~= "below" then return height end
+  return math.max(height, GAP_ABOVE_NUMBER + ns.getNumberHeight() + GAP_ABOVE_BAR + BAR_BOX_HEIGHT + ns.getNoteHeight()
+    + GAP_ABOVE_ROWS + #QUALITIES * ns.getRowHeight(MIN_ROW_HEIGHT) + GAP_ABOVE_BUTTONS + ns.getButtonHeight())
+end
+
+local heightAtLook -- contentHeight when the panel last looked for a side
+
+-- Returns where the panel would stand at that side of the bags: what its lower corner hangs on, and whether it has room
+-- there. The client holds the panel on the screen, so along that side it is held there first and then looked at.
+-- bags: from measureBags.
+local function spotAt(side, bags)
+  local width = panel:GetWidth()
+  local height = TITLE_BAR_HEIGHT + getHeightAt(side, heightAtLook) + PADDING_BOTTOM
+
+  local bag, corner, bagEdge, bagCorner = bags.lowest, bags.outerEdge, "BOTTOM", bags.outerEdge
+  local x, y = 0, 0
+  if side == "left" then
+    corner, bagCorner, x = "RIGHT", "LEFT", -GAP_BESIDE_BAGS
+  elseif side == "right" then
+    bag, corner, bagCorner, x = bags.lowestRight, "LEFT", "RIGHT", GAP_BESIDE_BAGS
+  elseif side == "above" then
+    bag, bagEdge, y = bags.highest, "TOP", GAP_ABOVE_BAGS
   else
-    panel:SetPoint("BOTTOMRIGHT", highest, "TOPRIGHT", 0, GAP_ABOVE_BAGS)
+    y = -GAP_ABOVE_BAGS - height
   end
+  local left = (bagCorner == "LEFT" and bag.left or bag.right) + x - (corner == "RIGHT" and width or 0)
+  local bottom = (bagEdge == "TOP" and bag.top or bag.bottom) + y
+
+  local hasRoom
+  local screenHeight = UIParent:GetHeight()
+  if side == "left" then -- right of the open bank at every height, as the game lays out its bags
+    hasRoom = left >= math.max(0, bags.bank and bags.bank.right or 0)
+  else
+    if side == "right" then
+      bottom = math.max(0, math.min(bottom, screenHeight - height))
+      hasRoom = left + width <= bags.rightEnd
+    else
+      left = math.max(0, math.min(left, UIParent:GetWidth() - width))
+      hasRoom = bottom >= 0 and bottom + height <= screenHeight
+    end
+    for _, other in ipairs(bags.inTheWay) do
+      hasRoom = hasRoom and not (left < other.right and left + width > other.left
+        and bottom < other.top and bottom + height > other.bottom)
+    end
+  end
+  return {
+    side = side, hasRoom = hasRoom,
+    point = "BOTTOM" .. corner, frame = bag.frame, relativePoint = bagEdge .. bagCorner, x = x, y = y,
+  }
+end
+
+-- Returns the spot at the player's side, or else at the first side with room. Without any the panel is above the bags,
+-- held on the screen.
+local function spotNow(bags)
+  local chosen = BaggregateDB.panelSide
+  if chosen ~= "above" and chosen ~= "right" and chosen ~= "below" then
+    chosen = "left" -- nothing is saved for it. An unknown word, for example from a later version, counts as left too.
+  end
+  local spot = spotAt(chosen, bags)
+  if spot.hasRoom then return spot end
+  for _, side in ipairs(SIDES) do
+    spot = spotAt(side, bags)
+    if spot.hasRoom then return spot end
+  end
+  return spotAt("above", bags)
+end
+
+-- Beside the bags, or at the fixed place when no bag window is shown.
+-- Always held at the bottom edge, so that the panel grows upward and the buttons stay where they are.
+-- isLook: false for a redraw. Then the height of the last look decides, so that a row never changes the side.
+local function place(isLook)
+  if isLook then
+    heightAtLook = contentHeight
+  end
+  local bags = measureBags()
+  local spot = bags and spotNow(bags)
+    or { point = "BOTTOM", frame = UIParent, relativePoint = "TOP", x = 0, y = -COMMAND_PLACE }
+  ns.fitWindow(panel, widths, getHeightAt(spot.side, contentHeight))
+  filter:SetMenuAnchor(spot.side == "right" and menuOnRight or menuOnLeft)
+  panel:ClearAllPoints()
+  panel:SetPoint(spot.point, spot.frame, spot.relativePoint, spot.x, spot.y)
 end
 
 -- Returns the left and the upper edge for ns.placeWindow. Goes from one frame in the way to the next. If that leads off
@@ -1011,7 +1115,8 @@ local function partUnderMouse()
 end
 
 -- Sets everything every time, so that nothing is left over from the state before.
-local function draw()
+-- isLook: as for place, false if left out. The first drawing after opening always is one.
+local function draw(isLook)
   local summary = ns.summarize(items, BaggregateDB.hiddenQualities)
   local rows = summary.rows
   local hasRows, isLoading = #rows > 0, summary.loading > 0
@@ -1030,7 +1135,7 @@ local function draw()
   grow("content", note:GetUnboundedStringWidth())
   grow("content", ns.getRowWidth(parts[1].row, widths))
   layOut(rows, isLoading)
-  place() -- whether there is room beside the bags depends on the new width
+  place(isLook or isOpening) -- whether there is room beside the bags depends on the new width
   pointAt(partUnderMouse())
 
   if isOpening or isLoading or not hasRows then
@@ -1072,7 +1177,7 @@ end
 local function measureAndRedraw()
   if panel:IsVisible() then
     measureAnew()
-    draw()
+    draw(true)
   end
 end
 
@@ -1095,10 +1200,26 @@ local function followBags()
     bagsWereOpen = bagsAreOpen
     panel:SetShown(bagsAreOpen)
   end
-  if panel:IsVisible() then
-    place()
+  -- When the interface comes back, the bags may be laid out before the panel's OnShow. If the panel was never drawn,
+  -- there is nothing to place yet, and its first drawing is a look anyway.
+  if panel:IsVisible() and contentHeight then
+    place(true)
     pointAt(partUnderMouse()) -- other items can glow now, although no amount has changed
   end
+end
+
+-- Follows the bags once more on the next frame, if the game has laid them out or the bank is open by then.
+local isLookQueued, wereBagsLaidOut = false, false
+local function queueLook()
+  if isLookQueued then return end
+  isLookQueued = true
+  C_Timer.After(0, function()
+    isLookQueued = false
+    if wereBagsLaidOut or BankFrame:IsVisible() then
+      wereBagsLaidOut = false
+      followBags()
+    end
+  end)
 end
 
 -- The saved choice and its menu
@@ -1149,13 +1270,16 @@ eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
     BaggregateDB.history = {}
   end
   filter:SetupMenu(fillMenu)
-  hooksecurefunc("UpdateContainerFrameAnchors", followBags)
+  hooksecurefunc("UpdateContainerFrameAnchors", function()
+    followBags()
+    wereBagsLaidOut = true
+    queueLook() -- another addon may move the bags after this
+  end)
   -- Open bags are not laid out again when the bank opens, which may take the room beside them.
   -- The bank window opens at this event and has its final width only at the end of it, so look a frame later.
+  -- The event also comes at a vendor or a mailbox.
   panel:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
-  panel:SetScript("OnEvent", function()
-    C_Timer.After(0, followBags)
-  end)
+  panel:SetScript("OnEvent", queueLook)
 end)
 
 SLASH_BAGGREGATE1 = "/baggregate"

@@ -13,6 +13,9 @@ local LETTER_WIDTH = 10
 local WIDTH = 252 -- of the panel with small amounts, from the build sheet
 local ROOM = WIDTH + 11 -- what the panel needs left of the bags
 local LEFT_OF, ABOVE = "BOTTOMRIGHT at BOTTOMLEFT -11 0 of ", "BOTTOMRIGHT at TOPRIGHT 0 8 of "
+local RIGHT_OF, BELOW = "BOTTOMLEFT at BOTTOMRIGHT 11 0 of ", "BOTTOMRIGHT at BOTTOMRIGHT 0 -341 of "
+local ABOVE_IN_LEFT_HALF, BELOW_IN_LEFT_HALF = "BOTTOMLEFT at TOPLEFT 0 8 of ", "BOTTOMLEFT at BOTTOMLEFT 0 -341 of "
+local HEIGHT, ROW, FULL_HEIGHT = 183, 28, 333 -- of the panel with one row, of each further row, and below the bags
 
 -- An item without a price is still loading.
 local RAG = { id = 1, quality = 0, price = 10 }
@@ -20,39 +23,44 @@ local CLOTH = { id = 2, quality = 1, price = 13 }
 local SWORD = { id = 3, quality = 2, price = 200 }
 local GEM = { id = 4, quality = 3, price = 12345678 }
 local HEARTHSTONE = { id = 5, quality = 1, hasNoValue = true }
+local SIX_ROWS = {} -- one item of each quality
+for quality = 0, 5 do SIX_ROWS[quality + 1] = { { id = 10 + quality, quality = quality, price = 1 }, 1 } end
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
 end
 
 -- Logs in and opens a bag. stacks: a list of { item, count }, all in the backpack.
--- saved: what game.save returned at the last logout.
-local function newGame(stacks, saved)
-  local game = { color = { r = 1, g = 1, b = 1 } }
+-- saved: what game.save returned at the last logout. staysClosed: true for a game without an open bag.
+local function newGame(stacks, saved, staysClosed)
+  local game = { color = { r = 1, g = 1, b = 1 }, textSize = 1 }
+  game.barWidth = 0 -- of the game's action bars at the right edge of the screen
   local timers, callbacks, croppedHeights = {}, {}, {}
   local fillMenu -- what UI.lua fills the menu of Filter with
   local afterLayout -- what UI.lua runs after the game has laid out its bag windows
 
   local created, Own, createFrame = standIns.newFrames(game)
   function Own:UnregisterAllEvents() self.events = {} end
-  function Own.GetUnboundedStringWidthForText(_, text) return #text * LETTER_WIDTH end
-  function Own:GetUnboundedStringWidth() return #self.text * LETTER_WIDTH end
+  function Own.GetUnboundedStringWidthForText(_, text) return #text * LETTER_WIDTH * game.textSize end
+  function Own:GetUnboundedStringWidth() return self:GetUnboundedStringWidthForText(self.text) end
   function Own:SetAlpha(alpha) self.alpha = alpha end
   function Own:SetValue(value) self.value = value end
   function Own:SetStatusBarColor(...) self.tint = table.concat({ ... }, " ") end
   Own.SetVertexColor = Own.SetStatusBarColor
   function Own.SetupMenu(_, fill) fillMenu = fill end
+  function Own:SetMenuAnchor(anchor) self.menuAnchor = anchor end
   local uiParent = createFrame()
   uiParent:SetSize(1365, 768)
   standIns.addPlaces(game, Own, uiParent)
 
-  -- The windows of the game: three bags and the bank. edges: [name] = { left, top, right, bottom } while it is open.
-  local edges, names = {}, {}
+  -- The windows of the game: three bags, the keyring and the bank. edges: [name] = { left, top, right, bottom } since
+  -- it was first opened, because a closed window keeps its place.
+  local edges, isOpen, names = {}, {}, {}
   local function newWindow(name)
     local function get(edge) return function() return edges[name] and edges[name][edge] end end
     local window = strict(name, {
-      IsVisible = function() return edges[name] ~= nil end,
-      GetID = function() return 0 end,
+      IsVisible = function() return isOpen[name] and uiParent:IsShown() or false end,
+      GetID = function() return name == "keyring" and -1 or 0 end,
       GetLeft = get("left"), GetTop = get("top"), GetRight = get("right"), GetBottom = get("bottom"),
       GetEffectiveScale = function() return name:find("^bag") and game.bagScale or 1 end,
     })
@@ -72,13 +80,15 @@ local function newGame(stacks, saved)
   end
 
   local function doNothing() end
-  local function sameValue(_, value) return value end
+  local function createAnchor(point, relativeTo, relativePoint, x, y)
+    return { point = point, relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
+  end
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = {}, SlashCmdList = {},
     ContainerFrameCombinedBags = newWindow("combined bags"), BankFrame = newWindow("bank"),
     ContainerFrame1 = newWindow("bag 1"), ContainerFrame2 = newWindow("bag 2"), ContainerFrame3 = newWindow("bag 3"),
-    NUM_CONTAINER_FRAMES = 3, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5,
+    ContainerFrame4 = newWindow("keyring"), NUM_CONTAINER_FRAMES = 4, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5,
     C_Container = {
       GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
       GetContainerItemInfo = getContainerItemInfo,
@@ -94,12 +104,18 @@ local function newGame(stacks, saved)
     NineSliceUtil = { UpdateCornerCropping = function(window, height) croppedHeights[window] = height end },
     ColorManager = { GetColorDataForItemQuality = function() return game.color end },
     TextSizeManager = {
-      GetScaledValue = sameValue, GetScaledValueWeighted = sameValue, GetFontBaseHeight = function() return 10 end,
+      GetScaledValue = function(_, value) return value * game.textSize end,
+      GetScaledValueWeighted = function(_, value) return value * (1 + (game.textSize - 1) / 2) end,
+      GetFontBaseHeight = function() return 10 end,
     },
-    EventRegistry = { RegisterCallback = function(_, event, func) callbacks[event] = func end },
+    EventRegistry = { RegisterCallback = function(_, event, func, owner)
+      callbacks[event] = callbacks[event] or {}
+      callbacks[event][owner] = func
+    end },
+    EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return game.barWidth end }),
     CVarCallbackRegistry = { RegisterCallback = doNothing },
     GameTooltip = { IsOwned = function() return false end },
-    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} },
+    AnchorUtil = { CreateAnchor = createAnchor }, DropdownButtonMixin = { Event = {} },
     NORMAL_FONT_COLOR = game.color, DISABLED_FONT_COLOR = game.color,
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     GetMoneyString = function(copper) return ("%d"):format(copper) end,
@@ -121,16 +137,20 @@ local function newGame(stacks, saved)
   local ns = {}
   for _, file in ipairs(toc.files) do setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
 
+  local function nextFrame()
+    local dueTimers = timers
+    timers = {}
+    for _, timer in ipairs(dueTimers) do timer() end
+  end
   local function fire(event, ...)
     for index = 1, #created do
       local frame = created[index]
       if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
     end
-    -- The next frame
-    local dueTimers = timers
-    timers = {}
-    for _, timer in ipairs(dueTimers) do timer() end
+    nextFrame()
   end
+  -- Only the one of the bag panel. The other windows have owners of their own.
+  local function tellPanel(event) callbacks[event][ns](ns) end
 
   globals.BaggregateDB = saved
   fire("ADDON_LOADED", "Baggregate")
@@ -138,17 +158,51 @@ local function newGame(stacks, saved)
 
   -- The player and the game
 
-  function game.openBag(number, left, top)
-    edges["bag " .. number] = { left = left, top = top, right = left + 178, bottom = top - 258 }
-    afterLayout()
+  -- The game lays out its bags, sometimes more than once in a frame. Returns how much waited for the next frame.
+  function game.layOut(times)
+    for _ = 1, times or 1 do afterLayout() end
+    if game.otherAddon then game.otherAddon() end
+    local count = #timers
+    nextFrame()
+    return count
+  end
+  -- These do not tell the addon anything. Without edges the window is closed.
+  local function putWindow(name, left, top, right, bottom)
+    isOpen[name] = left ~= nil
+    if left then edges[name] = { left = left, top = top, right = right, bottom = bottom } end
+  end
+  function game.putBank(...) putWindow("bank", ...) end
+  -- left, top: from the lower left corner of the screen, in units of the bag.
+  -- number: 0 for the combined bags, -1 for the keyring.
+  function game.putBag(number, left, top)
+    local name = ({ [0] = "combined bags", [-1] = "keyring" })[number] or "bag " .. number
+    putWindow(name, left, top, left and left + 178, left and top - 258)
+  end
+  function game.openBag(number, left, top) -- also moves a bag that is open
+    game.putBag(number, left, top)
+    game.layOut()
   end
   function game.closeBag(number)
-    edges["bag " .. number] = nil
-    afterLayout()
+    game.putBag(number, nil)
+    game.layOut()
   end
-  function game.openBank(right)
-    edges.bank = { right = right }
-    fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+  function game.meet() fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW") end -- a banker, a vendor or a mailbox
+  function game.openBank(...)
+    game.putBank(...)
+    game.meet()
+  end
+  function game.closeBank()
+    game.putBank(nil)
+    game.layOut()
+  end
+
+  function game.typeCommand() globals.SlashCmdList.BAGGREGATE("") end
+  -- When the interface comes back, each bag window lays out the bags again. Here that is before the panel's OnShow. In
+  -- which order the game does it is not known.
+  uiParent:SetScript("OnShow", function() afterLayout() end)
+  function game.showInterface(shown)
+    uiParent:SetShown(shown)
+    nextFrame()
   end
 
   function game.change(changedStacks)
@@ -161,7 +215,11 @@ local function newGame(stacks, saved)
   end
   function game.changeColor(color)
     game.color = color
-    callbacks["ColorManager.OnColorDataUpdated"]()
+    tellPanel("ColorManager.OnColorDataUpdated")
+  end
+  function game.setTextSize(textSize)
+    game.textSize = textSize
+    tellPanel("TextSizeManager.OnTextScaleUpdated")
   end
 
   -- Ticks or clears a quality in the menu of Filter.
@@ -185,6 +243,7 @@ local function newGame(stacks, saved)
   for _, object in ipairs(created) do
     if object.copper and object.parent == panel.content then table.insert(rows, object) end
     if object.edge and object.parent.parent == panel.content then table.insert(bars, object) end
+    if object.template == "WowStyle1FilterDropdownTemplate" then game.filter = object end
   end
 
   function game.total()
@@ -238,13 +297,20 @@ local function newGame(stacks, saved)
     assert(not next(panel.points, point), "the panel hangs on more than one point")
     return ("%s at %s %d %d of %s"):format(point, anchor.relativePoint, anchor.x, anchor.y, names[anchor.relativeTo])
   end
+  function game.menuPlace()
+    local anchor = game.filter.menuAnchor
+    expectEqual("what the menu hangs on", anchor.relativeTo, panel)
+    return ("%s at %s %d %d"):format(anchor.point, anchor.relativePoint, anchor.x, anchor.y)
+  end
+  -- Where Filter is on the screen, from its lower left corner.
+  function game.filterPlace() return game.filter:GetLeft() .. " " .. game.filter:GetBottom() end
 
   function game.colorsOf(quality) return bars[quality + 1].tint .. ", " .. rows[quality + 1].border.tint end
   function game.width() return panel.width end
   function game.height() return panel.height end
   function game.croppedHeight() return croppedHeights[panel] end
 
-  game.openBag(1, 1000, 300)
+  if not staysClosed then game.openBag(1, 1000, 300) end
   return game
 end
 
@@ -337,14 +403,15 @@ do
   game.openBag(3, 800, 300)
   expectEqual("a bag in a new column", game.place(), LEFT_OF .. "bag 3")
   game.closeBag(3)
-  game.openBank(1000 - ROOM)
+  game.openBank(16, 650, 1000 - ROOM, 150)
   expectEqual("just enough room beside the bank", game.place(), LEFT_OF .. "bag 1")
-  game.openBank(1000 - ROOM + 1)
+  game.openBank(16, 650, 1000 - ROOM + 1, 150)
   expectEqual("no room beside the bank", game.place(), ABOVE .. "bag 2")
 end
 
 do
   local game = newGame({ { RAG, 5 } })
+  game.openBag(2, 1000, 300)
   game.openBag(1, ROOM, 300)
   expectEqual("just enough room at the edge of the screen", game.place(), LEFT_OF .. "bag 1")
   game.openBag(1, ROOM - 1, 300)
@@ -352,6 +419,265 @@ do
   game.bagScale = 0.75
   game.openBag(1, ROOM, 300)
   expectEqual("no room beside bags that the game has shrunk", game.place(), ABOVE .. "bag 1")
+end
+
+-- The side, without a choice
+
+-- bags: { left, top } of each open bag. bank: its four edges. bars: width of the game's action bars at the right edge.
+-- side: the saved choice.
+local function placeOf(case, stacks)
+  local game = newGame(stacks or { { RAG, 5 } }, { panelSide = case.side })
+  game.barWidth, game.bagScale = case.bars or 0, case.scale
+  for number, bag in ipairs(case.bags) do game.putBag(number, bag[1], bag[2]) end
+  if case.bank then game.putBank(unpack(case.bank)) end
+  game.layOut()
+  return game.place(), game
+end
+
+for name, case in pairs({
+  -- The game's own bags: 85 above the lower edge of the screen and 10 before the bars
+  ["the bank is closed"] = { LEFT_OF .. "bag 1", bags = { { 1177, 343 } } },
+  ["the bank is open"] = { ABOVE .. "bag 1", bags = { { 1177, 343 } }, bank = { 16, 650, 915, 150 } },
+  ["no side has room"] = { ABOVE .. "bag 2", bags = { { 1177, 343 }, { 1177, 609 } }, bank = { 16, 650, 915, 150 } },
+  ["bars of 288"] = { ABOVE .. "bag 1", bags = { { 889, 343 } }, bank = { 16, 650, 740, 150 }, bars = 288 },
+  ["bars of 720"] = { ABOVE .. "bag 1", bags = { { 457, 343 } }, bank = { 16, 650, 440, 150 }, bars = 720 },
+  ["bars of 288, right is saved"] = {
+    ABOVE .. "bag 1", side = "right", bags = { { 889, 343 } }, bank = { 16, 650, 740, 150 }, bars = 288,
+  },
+  ["bars of 720, right is saved"] = {
+    ABOVE .. "bag 1", side = "right", bags = { { 457, 343 } }, bank = { 16, 650, 440, 150 }, bars = 720,
+  },
+
+  -- Bags that another addon has moved
+  ["room on the left"] = { LEFT_OF .. "bag 1", bags = { { 600, 500 } } },
+  ["another bag on the left"] = { LEFT_OF .. "bag 2", bags = { { 600, 500 }, { 411, 500 } } },
+  ["the lowest bag is not the first"] = { LEFT_OF .. "bag 2", bags = { { 600, 700 }, { 600, 434 } } },
+  ["no room on the left"] = { ABOVE .. "bag 1", bags = { { 600, 500 } }, bank = { 16, 480, 338, 150 } },
+  ["left and above are full"] = { RIGHT_OF .. "bag 1", bags = { { 100, 700 } } },
+  ["left and above are full, two columns"] = {
+    RIGHT_OF .. "bag 3", bags = { { 100, 700 }, { 289, 768 }, { 289, 502 } },
+  },
+  ["only below has room"] = { BELOW .. "bag 1", bags = { { 1180, 700 } }, bank = { 16, 650, 918, 150 } },
+  ["only below has room, and the bank is on the right"] = {
+    BELOW_IN_LEFT_HALF .. "bag 1", bags = { { 100, 700 } }, bank = { 480, 650, 1100, 150 },
+  },
+  ["no room above, because the bank is there"] = {
+    RIGHT_OF .. "bag 1", bags = { { 600, 400 } }, bank = { 16, 700, 601, 407 },
+  },
+  -- The panel may not stick out on the left, so it would cover the second bag.
+  ["no room above, because the next column is higher"] = {
+    RIGHT_OF .. "bag 3", bags = { { 10, 300 }, { 199, 500 }, { 800, 300 } },
+  },
+  ["in the left half"] = { ABOVE_IN_LEFT_HALF .. "bag 1", bags = { { 100, 400 } } },
+  ["in the left half, but not all bags"] = { ABOVE .. "bag 1", bags = { { 100, 400 }, { 900, 400 } } },
+}) do
+  expectEqual(name, placeOf(case), case[1])
+end
+
+-- Nor may it stick out at the top. With six rows it would cover the bank.
+do
+  local case = { bags = { { 100, 768 } }, bank = { 300, 480, 700, 100 } }
+  expectEqual("one row right of a high bag", placeOf(case), RIGHT_OF .. "bag 1")
+  expectEqual("six rows right of a high bag", placeOf(case, SIX_ROWS), ABOVE_IN_LEFT_HALF .. "bag 1")
+end
+
+-- The side, with a choice
+
+for name, case in pairs({
+  ["above"] = { ABOVE .. "bag 1", side = "above", bags = { { 600, 400 } } },
+  ["right"] = { RIGHT_OF .. "bag 1", side = "right", bags = { { 600, 400 } } },
+  ["below"] = { BELOW .. "bag 1", side = "below", bags = { { 600, 700 } } },
+  ["below, in the left half"] = { BELOW_IN_LEFT_HALF .. "bag 1", side = "below", bags = { { 100, 700 } } },
+  ["below, just enough room"] = { BELOW .. "bag 1", side = "below", bags = { { 600, 341 + 258 } } },
+  ["below, no room"] = { LEFT_OF .. "bag 1", side = "below", bags = { { 600, 341 + 257 } } },
+  ["above, just in the left half"] = { ABOVE_IN_LEFT_HALF .. "bag 1", side = "above", bags = { { 504, 400 } } },
+  ["above, just in the right half"] = { ABOVE .. "bag 1", side = "above", bags = { { 505, 400 } } },
+  ["right, just enough room"] = { RIGHT_OF .. "bag 1", side = "right", bags = { { 1365 - ROOM - 178, 400 } } },
+  ["right, no room"] = { LEFT_OF .. "bag 1", side = "right", bags = { { 1365 - ROOM - 177, 400 } } },
+  ["right, just enough room before the bars"] = {
+    RIGHT_OF .. "bag 1", side = "right", bags = { { 1365 - 288 - ROOM - 178, 400 } }, bars = 288,
+  },
+  ["right, the bars are in the way"] = {
+    LEFT_OF .. "bag 1", side = "right", bags = { { 1365 - 288 - ROOM - 177, 400 } }, bars = 288,
+  },
+  -- The edges of these bags count 0.75 on the screen.
+  ["right, just enough room beside shrunk bags"] = {
+    RIGHT_OF .. "bag 1", side = "right", bags = { { 1291, 500 } }, scale = 0.75,
+  },
+  ["right, no room beside shrunk bags"] = {
+    LEFT_OF .. "bag 1", side = "right", bags = { { 1292, 500 } }, scale = 0.75,
+  },
+  ["below, just enough room under shrunk bags"] = {
+    BELOW .. "bag 1", side = "below", bags = { { 1000, 455 + 258 } }, scale = 0.75,
+  },
+  ["below, no room under shrunk bags"] = {
+    LEFT_OF .. "bag 1", side = "below", bags = { { 1000, 454 + 258 } }, scale = 0.75,
+  },
+  ["an unknown word"] = { LEFT_OF .. "bag 1", side = "middle", bags = { { 600, 700 } } },
+  ["a number"] = { LEFT_OF .. "bag 1", side = 3, bags = { { 600, 700 } } },
+}) do
+  local place, game = placeOf(case)
+  expectEqual("chosen: " .. name, place, case[1])
+  expectEqual("still saved: " .. name, game.save().panelSide, case.side)
+end
+
+do
+  local game = newGame({ { RAG, 5 } }, { panelSide = "above" })
+  game.openBag(1, 600, 400)
+  expectEqual("the chosen side has room", game.place(), ABOVE .. "bag 1")
+  game.openBag(1, 600, 700)
+  expectEqual("the chosen side is full", game.place(), LEFT_OF .. "bag 1")
+  game.openBag(1, 600, 400)
+  expectEqual("the chosen side has room again", game.place(), ABOVE .. "bag 1")
+end
+
+do
+  local game = newGame({ { RAG, 5 } }, { panelSide = "above" })
+  game.openBag(2, 811, 300)
+  expectEqual("above separate bags", game.place(), ABOVE .. "bag 2")
+  game.closeBag(1)
+  game.closeBag(2)
+  game.openBag(0, 1000, 500)
+  expectEqual("above combined bags", game.place(), ABOVE .. "combined bags")
+end
+
+-- When the panel looks for a side
+
+do
+  local TOP = 768 - HEIGHT - 8 -- of a bag with just enough room above it for one row
+  local oneRow, fiveRows = { { RAG, 5 } }, { { RAG, 5 }, { CLOTH, 1 }, { SWORD, 1 }, { GEM, 1 },
+    { { id = 7, quality = 4, price = 1 }, 1 } }
+  for name, look in pairs({
+    ["the game lays out the bags"] = function(game) game.layOut() end,
+    ["the bags are opened anew"] = function(game)
+      game.closeBag(1)
+      game.openBag(1, 1000, TOP)
+    end,
+    ["the bank opens"] = function(game) game.openBank(16, 650, 400, 150) end,
+    ["the text size changes"] = function(game) game.setTextSize(1.1) end,
+  }) do
+    local game = newGame(oneRow, { panelSide = "above" })
+    game.openBag(1, 1000, TOP)
+    expectEqual("one row above", game.place(), ABOVE .. "bag 1")
+    game.change(fiveRows)
+    expectEqual("four new rows above", game.place(), ABOVE .. "bag 1")
+    expectEqual("height with five rows", game.height(), HEIGHT + 4 * ROW)
+    game.meet()
+    expectEqual("the player talks to a vendor", game.place(), ABOVE .. "bag 1")
+    look(game)
+    expectEqual(name, game.place(), LEFT_OF .. "bag 1")
+    game.change(oneRow)
+    expectEqual("the new rows are gone, after " .. name, game.place(), LEFT_OF .. "bag 1")
+  end
+end
+
+do
+  local game = newGame({ { RAG, 5 } }, { panelSide = "above" })
+  game.openBag(1, 1000, 768 - HEIGHT - 8)
+  game.typeCommand()
+  game.change(SIX_ROWS)
+  game.typeCommand()
+  expectEqual("height after opening by command", game.height(), HEIGHT + 5 * ROW)
+  expectEqual("opened by command beside open bags, with new rows", game.place(), LEFT_OF .. "bag 1")
+end
+
+do
+  local game = newGame({ { RAG, 5 } }, nil, true)
+  game.openBag(-1, 1000, 300)
+  game.showInterface(false)
+  game.typeCommand()
+  game.showInterface(true) -- the bags are laid out before the panel was ever drawn
+  expect("the first drawing comes with the interface", game, "50", "Poor 50 100%", "")
+  expectEqual("beside the keyring", game.place(), LEFT_OF .. "keyring")
+end
+
+do
+  local game = newGame({ { RAG, 5 } })
+  game.openBank(16, 650, 700, 150)
+  game.putBank(16, 650, 740, 150)
+  expectEqual("the bank has moved, but nothing has changed since", game.place(), LEFT_OF .. "bag 1")
+  game.change({ { RAG, 6 } })
+  expectEqual("the bank has moved to the panel on the left", game.place(), ABOVE .. "bag 1")
+  game.closeBank()
+  expectEqual("the bank closes", game.place(), LEFT_OF .. "bag 1")
+
+  game = newGame({ { RAG, 5 } }, { panelSide = "right" })
+  game.openBag(1, 100, 400)
+  game.openBank(700, 650, 1200, 150)
+  expectEqual("the bank is far enough on the right", game.place(), RIGHT_OF .. "bag 1")
+  game.putBank(500, 650, 1000, 150)
+  game.change({ { RAG, 6 } })
+  expectEqual("the bank has moved to the panel on the right", game.place(), ABOVE_IN_LEFT_HALF .. "bag 1")
+end
+
+do
+  local game = newGame({ { RAG, 5 } })
+  game.openBag(2, ROOM, 300)
+  expectEqual("before the wide amount", game.place(), LEFT_OF .. "bag 2")
+  game.change({ { GEM, 1 } })
+  expectEqual("a wide amount", game.place(), ABOVE .. "bag 2")
+  game.change({ { RAG, 5 } })
+  expectEqual("the panel stays as wide", game.place(), ABOVE .. "bag 2")
+end
+
+do
+  local game = newGame({ { RAG, 5 } })
+  function game.otherAddon() game.putBag(1, 100, 700) end
+  game.openBag(1, 1000, 300)
+  expectEqual("another addon moves the bag after us", game.place(), RIGHT_OF .. "bag 1")
+  expectEqual("looks after three layouts in one frame", game.layOut(3), 1)
+  expectEqual("looks after one more layout", game.layOut(), 1)
+end
+
+-- The buttons stay where they are
+
+for side, bag in pairs({ left = { 600, 400 }, above = { 600, 400 }, right = { 600, 400 }, below = { 600, 700 } }) do
+  local at = " with the panel " .. side
+  local place, game = placeOf({ side = side, bags = { bag } }, { { RAG, 5 }, { SWORD, 1 } })
+  local filterPlace, height = game.filterPlace(), game.height()
+  game.click("Poor")
+  expect("Poor off" .. at, game, "200", "Uncommon 200 100%", "")
+  expectEqual("the place" .. at, game.place(), place)
+  expectEqual("Filter" .. at, game.filterPlace(), filterPlace)
+  expectEqual("the height" .. at, game.height(), side == "below" and height or height - ROW)
+  expectEqual("the menu of Filter" .. at, game.menuPlace(),
+    side == "right" and "BOTTOMLEFT at BOTTOMRIGHT 10 4" or "BOTTOMRIGHT at BOTTOMLEFT -10 4")
+end
+
+do
+  local stacks = { { { id = 8, quality = 0 }, 1 }, unpack(SIX_ROWS) } -- the first is still loading
+  for textSize, height in pairs({ FULL_HEIGHT, 425 }) do
+    local at = " at a text size of " .. textSize
+    local _, full = placeOf({ bags = { { 1000, 700 } } }, stacks)
+    full.setTextSize(textSize)
+    expectEqual("height of six rows that are loading" .. at, full.height(), height)
+    local _, game = placeOf({ side = "below", bags = { { 1000, 750 } } })
+    game.setTextSize(textSize)
+    expectEqual("one row below, height" .. at, game.height(), height)
+    game.change(stacks)
+    expectEqual("six rows below that are loading, height" .. at, game.height(), height)
+    game.change({})
+    expectEqual("no row below, height" .. at, game.height(), height)
+  end
+end
+
+do
+  local _, game = placeOf({ side = "below", bags = { { 600, 700 } } })
+  expectEqual("height below", game.height(), FULL_HEIGHT)
+  game.openBag(1, 100, 400)
+  expectEqual("no longer below", game.place(), ABOVE_IN_LEFT_HALF .. "bag 1")
+  expectEqual("height at another side", game.height(), HEIGHT)
+  game.openBag(1, 100, 700)
+  expectEqual("height below again", game.height(), FULL_HEIGHT)
+end
+
+do
+  local game = newGame({ { RAG, 5 } }, { panelSide = "right" })
+  expectEqual("the menu of Filter before", game.menuPlace(), "BOTTOMRIGHT at BOTTOMLEFT -10 4")
+  game.openBag(1, 600, 400)
+  expectEqual("the menu of Filter with the panel right", game.menuPlace(), "BOTTOMLEFT at BOTTOMRIGHT 10 4")
+  game.openBag(1, 1000, 400)
+  expectEqual("the menu of Filter afterwards", game.menuPlace(), "BOTTOMRIGHT at BOTTOMLEFT -10 4")
 end
 
 print("panel_test: ok")

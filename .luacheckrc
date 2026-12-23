@@ -31,6 +31,7 @@ read_globals = {
   "DELETE",
   "DISABLED_FONT_COLOR",
   "DropdownButtonMixin",
+  "EditModeUtil",
   "Enum",
   "EventRegistry",
   "FILTER",

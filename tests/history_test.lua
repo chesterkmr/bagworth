@@ -215,6 +215,7 @@ local function newGame(entries, session, texts)
       GetTop = getBagEdge("top"), GetBottom = getBagEdge("bottom"),
     }),
     BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
+    EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },

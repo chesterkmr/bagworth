@@ -37,12 +37,15 @@ local function newGame(bags)
   local vanished -- a row that has disappeared and still has its place under the mouse
   local onItems -- set while UI.lua watches the bags
   local afterLayout -- what UI.lua runs after the game has laid out its bag windows
+  local timers = {}
 
   -- Our own frames, textures and texts
 
   local created, Own, createFrame = standIns.newFrames(game)
   local uiParent = createFrame()
-  function Own.GetWidth() return SLOT_SIZE end
+  uiParent:SetSize(1365, 768)
+  function Own:GetWidth() return self.width or SLOT_SIZE end
+  function Own:GetHeight() return self.height or SLOT_SIZE end
   function Own:IsMouseOver() return self == mouseOver or self == vanished end
   function Own:IsMouseMotionFocus() return self == focus end
   function Own:SetAtlas(atlas) self.atlas = atlas end
@@ -67,6 +70,8 @@ local function newGame(bags)
       GetID = function() return state.id end,
       GetLeft = function() return 1000 end,
       GetTop = function() return 500 end,
+      GetRight = function() return 1178 end,
+      GetBottom = function() return 242 end,
       GetEffectiveScale = function() return 1 end,
       EnumerateValidItems = function()
         assert(state.isVisible(), "a bag window that is not visible was asked for its buttons")
@@ -89,6 +94,14 @@ local function newGame(bags)
     return button
   end
 
+  local function layOut()
+    afterLayout()
+    -- The next frame
+    local dueTimers = timers
+    timers = {}
+    for _, timer in ipairs(dueTimers) do timer() end
+  end
+
   -- bagIDs: the bags in this window. options: isBelowHiddenFrame, and collapsed = a bag whose slots have no place.
   function game.open(index, bagIDs, options)
     local owner = windows[index]
@@ -104,7 +117,7 @@ local function newGame(bags)
         table.insert(owner.buttons, button)
       end
     end
-    afterLayout()
+    layOut()
   end
 
   function game.close(index)
@@ -115,7 +128,7 @@ local function newGame(bags)
       table.insert(freeButtons, button)
     end
     owner.buttons = {}
-    afterLayout()
+    layOut()
   end
 
   -- The shared tooltip
@@ -279,6 +292,8 @@ local function newGame(bags)
     ContainerFrameCombinedBags = windows[COMBINED].window,
     NUM_CONTAINER_FRAMES = KEYRING_WINDOW,
     BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
+    EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
+    C_Timer = { After = function(_, callback) table.insert(timers, callback) end },
     GameTooltip = gameTooltip, GameTooltip_SetTitle = addLine, GameTooltip_AddNormalLine = addLine,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
