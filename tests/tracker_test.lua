@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit tests/tracker_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, plays logging in
--- and out, the clock, the mouse and the settings, and looks at what the tracker window shows. What the TOC lets the
--- game save is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
+-- and out, the clock, the loot, the mouse and the settings, and looks at what the tracker window shows. What the TOC
+-- lets the game save is copied from one login to the next. The stand-ins stop the test at any global name they do not
+-- have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -25,7 +26,15 @@ local POINTS = { LEFT = { 0, 0.5 }, TOPLEFT = { 0, 1 }, BOTTOMLEFT = { 0, 0 }, B
 
 local FIRST_MINUTE, INCOMPLETE = "Shown after one minute.", "Some loot could not be counted."
 local LOADING = "Retrieving item information"
+local ONLY_COINS = "Not counted in this language"
 local NOTHING = "-- | -- | -- | -- | --"
+
+local ENGLISH, RUSSIAN, KOREAN = standIns.texts.English, standIns.texts.Russian, standIns.texts.Korean
+local CLOTH = "|cnIQ1:|Hitem:2589::::::::1:1491:::::::::|h[Linen Cloth]|h|r"
+local SWORD = "|cnIQ2:|Hitem:2488::::::::1:1491:::::::::|h[Gladius]|h|r"
+
+-- A message that the game hides. Whoever looks into it gets an error.
+local HIDDEN = setmetatable({}, { __index = function() error("the addon looks into a hidden message", 2) end })
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
@@ -48,9 +57,10 @@ end
 -- saved: { character, account }, the two saved tables. now: what GetTime starts at.
 -- arrival: "login", "reload", or "loading" for a game that is still behind its first loading screen.
 -- texts: texts of the client to use instead of the usual ones.
-local function newGame(saved, now, arrival, texts)
-  local game = { sounds = {}, scale = 1, isColorblind = false }
-  local tickers, callbacks = {}, {}
+-- prices: [link] = copper for what the client knows at once. More can arrive later.
+local function newGame(saved, now, arrival, texts, prices)
+  local game = { sounds = {}, scale = 1, isColorblind = false, prices = prices or {}, asked = 0, texts = 0 }
+  local tickers, callbacks, nextFrame = {}, {}, {}
 
   -- Our own frames, with sizes, places and texts that can be measured
 
@@ -74,7 +84,25 @@ local function newGame(saved, now, arrival, texts)
   function Own:GetWidth() return self.width or 0 end
   function Own:SetAlpha(alpha) self.alpha = alpha end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
-  function Own:SetValue(value) self.value = value end
+  function Own:UnregisterEvent(event) self.events[event] = nil end
+  local setText = Own.SetText
+  function Own:SetText(text)
+    game.texts = game.texts + 1
+    setText(self, text)
+  end
+
+  -- Motion: a glide or a fade remembers the amount that the window showed when it began.
+  function Own:SetValue(value, interpolation)
+    if not interpolation then
+      self.motion = nil
+    elseif value ~= self.value then
+      self.motion = game.total and game.total() or "too early"
+    end
+    self.value = value
+  end
+  function Own:SetToTargetValue() self.motion = nil end
+  function Own:Restart() self.motion = game.amountIn(self.parent.parent) end
+  function Own:Stop() self.motion = nil end
   function Own:SetStatusBarColor(...) self.barColor = table.concat({ ... }, " ") end
 
   function Own:ClearAllPoints() self.points = nil end
@@ -135,10 +163,17 @@ local function newGame(saved, now, arrival, texts)
   local gold = { r = 1, g = 0.8, b = 0 }
   local slashCommands, specialFrames = {}, {}
   local globals = {
-    ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
+    ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = function() return now end,
-    C_Timer = { NewTicker = newTicker },
+    C_Timer = {
+      NewTicker = newTicker,
+      After = function(seconds, callback)
+        expectEqual("seconds until the next frame", seconds, 0)
+        table.insert(nextFrame, callback)
+      end,
+    },
+    issecretvalue = function(value) return value == HIDDEN end,
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
       IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
@@ -173,6 +208,7 @@ local function newGame(saved, now, arrival, texts)
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
+  for name, text in pairs(ENGLISH) do globals[name] = text end
   for name, text in pairs(texts or {}) do globals[name] = text end
 
   -- Loading. The saved tables are there only when the files have run, and nothing may ask for them before.
@@ -181,6 +217,12 @@ local function newGame(saved, now, arrival, texts)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local ns = { startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing }
+  function ns.getVendorPrice(link)
+    game.asked = game.asked + 1
+    local price = game.prices[link]
+    if game.onAsk then game.onAsk(link) end
+    return price, 0 -- a Poor item
+  end
   for _, file in ipairs(toc.files) do
     if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
   end
@@ -216,12 +258,24 @@ local function newGame(saved, now, arrival, texts)
 
   -- Time
 
-  function game.pass(seconds) now = now + seconds end
+  function game.nextFrame()
+    local due = nextFrame
+    nextFrame = {}
+    for _, callback in ipairs(due) do callback() end
+    return #due
+  end
+  function game.pass(seconds)
+    now = now + seconds
+    if seconds >= 1 then -- longer than any motion
+      for _, object in ipairs(created) do object.motion = nil end
+    end
+  end
   function game.tick()
     for _, callback in pairs(copy(tickers)) do callback() end
   end
   function game.wait(seconds)
     for _ = 1, seconds do
+      game.nextFrame()
       game.pass(1)
       game.tick()
     end
@@ -230,6 +284,36 @@ local function newGame(saved, now, arrival, texts)
     local count = 0
     for _ in pairs(tickers) do count = count + 1 end
     return count
+  end
+
+  -- Loot
+
+  local function format(name, ...) return (texts and texts[name] or ENGLISH[name]):format(...) end
+  -- As the game may write them, with the grammar codes still in the text.
+  function game.lootCoins(silver, copper)
+    local amount = format("SILVER_AMOUNT", silver) .. ", " .. format("COPPER_AMOUNT", copper)
+    game.fire("CHAT_MSG_MONEY", format("YOU_LOOT_MONEY", amount), "Anna")
+  end
+  function game.lootItem(link, count)
+    game.fire("CHAT_MSG_LOOT",
+      count and format("LOOT_ITEM_SELF_MULTIPLE", link, count) or format("LOOT_ITEM_SELF", link), "Anna")
+  end
+  function game.arrive(link, price)
+    game.prices[link] = price
+    game.fire("GET_ITEM_INFO_RECEIVED", 1, true)
+  end
+
+  -- What the addon listens to beyond logging in and out
+  function game.listens()
+    local events = {}
+    for _, frame in ipairs(created) do
+      for event in pairs(frame.events) do
+        local short = event:match("^CHAT_MSG_(%u+)$") or event:match("^GET_(ITEM)_INFO_RECEIVED$")
+        if short then table.insert(events, short) end
+      end
+    end
+    table.sort(events)
+    return table.concat(events, " ")
   end
 
   -- The player
@@ -326,6 +410,20 @@ local function newGame(saved, now, arrival, texts)
       if row[coin].text ~= "" then table.insert(parts, row[coin].text) end
     end
     return table.concat(parts, " ")
+  end
+
+  function game.total() return amountOf(total) end
+  function game.amountIn(row) return row.name.text .. " " .. amountOf(row) end
+
+  -- The rows that light up and the parts of the bar that glide, with the amount shown when that began
+  function game.motion()
+    local motions = {}
+    for _, object in ipairs(created) do
+      if object.motion then
+        table.insert(motions, (object.edge and "bar " or "") .. object.motion)
+      end
+    end
+    return table.concat(motions, ", ")
   end
 
   function game.isOpen() return window:IsVisible() end
@@ -718,6 +816,9 @@ end
 
 do
   local damaged = { "text", { session = 5 }, { session = {} } }
+  for _, waiting in ipairs({ { link = "text" }, { link = {} }, { [5] = 1 } }) do
+    table.insert(damaged, farmed({ waiting = waiting }).character)
+  end
   for _, field in ipairs({ "activeSeconds", "coins", "items", "waiting" }) do
     local character = farmed({ runningSince = 9000 }).character
     character.session[field] = nil
@@ -819,6 +920,321 @@ do
   game.showInterface(true)
   expectEqual("window closed while the interface was hidden: open", game.isOpen(), false)
   expectEqual("button after that", game.trackerButton(), "Up")
+end
+
+-- Loot
+
+for language, texts in pairs({ English = ENGLISH, Russian = RUSSIAN }) do
+  for _, isClosed in ipairs({ false, true }) do
+    local at = ", " .. language .. (isClosed and ", window closed" or ", window open")
+    local game = newGame(nil, 1000, "login", texts, { [CLOTH] = 13, [SWORD] = 200 })
+    game.type("tracker")
+    game.press("Start")
+    if isClosed then game.close() end
+    local textsBefore = game.texts
+    game.lootCoins(3, 8)
+    game.lootItem(CLOTH, 5)
+    game.lootItem(SWORD)
+    if isClosed then
+      expectEqual("texts written" .. at, game.texts, textsBefore)
+      game.type("tracker")
+    end
+    expect("coins and items" .. at, game, "-- | 00:00:00 | 3s 8c | 2s 65c | 5s 73c",
+      FIRST_MINUTE .. " | Sell Price | Pause", "light")
+    expectEqual("coins and items, bar" .. at, game.bar(), "0.54 1.00 line")
+  end
+end
+
+do
+  local game = newGame(savedSession({ activeSeconds = 1800, coins = 4005, runningSince = 7 }), 1000, "reload", nil,
+    { [CLOTH] = 13 })
+  game.wait(5)
+  game.lootCoins(1, 0)
+  expectEqual("gold per hour follows the coins at once", game.values(), "81s 87c | 00:30:05 | 41s 5c | 0c | 41s 5c")
+  game.pass(3)
+  game.lootItem(CLOTH, 100)
+  expectEqual("gold per hour follows the items at once", game.values(),
+    "1g 7s | 00:30:05 | 41s 5c | 13s | 54s 5c")
+
+  -- Whatever is no loot of the player changes nothing, not even the number.
+  game.pass(3)
+  local texts = game.texts
+  for _, message in ipairs({
+    "You receive item: " .. CLOTH, "You create: " .. CLOTH .. ".", "Anna receives loot: " .. CLOTH .. ".",
+  }) do
+    game.fire("CHAT_MSG_LOOT", message)
+  end
+  game.fire("CHAT_MSG_MONEY", "Anna loots 5 Silver.")
+  game.fire("CHAT_MSG_MONEY", "Received 50 Silver.")
+  expectEqual("texts written for what is no loot", game.texts, texts)
+  expectEqual("marked for what is no loot", game.session().isIncomplete, false)
+
+  -- Loot destroyed or sold, and the bags opened and closed
+  for _, event in ipairs({ "BAG_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
+    game.fire(event, 0)
+  end
+  game.type("")
+  game.type("")
+  game.nextFrame()
+  expectEqual("texts written when bags and money change", game.texts > texts, true)
+  expectEqual("sums when bags and money change", game.values(), "1g 7s | 00:30:05 | 41s 5c | 13s | 54s 5c")
+end
+
+do
+  local saved = farmed({ runningSince = 7 })
+  saved.account = { hiddenQualities = { [0] = true } }
+  local game = newGame(saved, 1000, "reload", nil, { [CLOTH] = 10 })
+  game.lootItem(CLOTH)
+  expectEqual("a Poor item while Poor is switched off", game.session().items, 21790)
+end
+
+do
+  local game = newGame(nil, 1000, "login", nil, { [CLOTH] = 13 })
+  local function loot()
+    game.lootCoins(3, 8)
+    game.lootItem(CLOTH)
+    game.fire("CHAT_MSG_LOOT", HIDDEN)
+    game.nextFrame()
+  end
+  expectEqual("listens to without a session", game.listens(), "")
+  game.type("tracker")
+  loot()
+  expect("loot without a session", game, NOTHING, " | Sell Price | Start", "no Reset")
+  game.press("Start")
+  expectEqual("listens to while running", game.listens(), "LOOT MONEY")
+  game.close()
+  expectEqual("listens to while running, window closed", game.listens(), "LOOT MONEY")
+  game.type("tracker")
+  game.press("Pause")
+  expectEqual("listens to while paused", game.listens(), "")
+  loot()
+  expect("loot while paused", game, "-- | 00:00:00 | 0c | 0c | 0c", FIRST_MINUTE .. " | Sell Price | Resume",
+    "Paused, dark bars")
+  game.press("Resume")
+  expectEqual("listens to after Resume", game.listens(), "LOOT MONEY")
+
+  local saved = game.leave()
+  expectEqual("listens to after a reload", newGame(saved, 1000, "reload").listens(), "LOOT MONEY")
+  expectEqual("listens to after a login", newGame(saved, 1000, "login").listens(), "")
+  game.press("Reset")
+  expectEqual("listens to after Reset", game.listens(), "")
+end
+
+-- Hidden and unreadable messages
+
+for name, message in pairs({
+  ["a hidden item"] = { "CHAT_MSG_LOOT", HIDDEN },
+  ["hidden coins"] = { "CHAT_MSG_MONEY", HIDDEN },
+  ["unreadable coins"] = { "CHAT_MSG_MONEY", "You loot 1,234 Gold" },
+  ["coins with a second amount"] = { "CHAT_MSG_MONEY", "You loot 5 Silver (1 Silver deposited to guild bank)" },
+}) do
+  for _, isClosed in ipairs({ false, true }) do
+    local at = name .. (isClosed and ", window closed" or ", window open")
+    local game = newGame(nil, 1000, "login")
+    game.type("tracker")
+    game.press("Start")
+    if isClosed then game.close() end
+    game.fire(unpack(message))
+    if isClosed then game.type("tracker") end
+    expect(at, game, "-- | 00:00:00 | 0c | 0c | 0c", INCOMPLETE .. " | Sell Price | Pause", "light")
+    game.wait(70)
+    game.lootCoins(3, 8)
+    expect(at .. ", later", game, "1g 58s | 00:01:10 | 3s 8c | 0c | 3s 8c",
+      INCOMPLETE .. " | Sell Price | Pause", "light")
+    game.press("Reset")
+    game.press("Start")
+    expectEqual(at .. ", after Reset", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+  end
+end
+
+-- Prices that are missing at first
+
+local function newWaiting()
+  local game = newGame(nil, 1000, "login", nil, { [CLOTH] = 13 })
+  game.type("tracker")
+  game.press("Start")
+  game.lootItem(SWORD, 2)
+  expect("no note before the next tick", game, "-- | 00:00:00 | 0c | 0c | 0c", FIRST_MINUTE .. " | Sell Price | Pause",
+    "light")
+  expectEqual("listens to while an item waits", game.listens(), "ITEM LOOT MONEY")
+  return game
+end
+
+do
+  local game = newWaiting()
+  game.arrive(SWORD, 200)
+  expectEqual("nothing is counted at the event", game.values(), "-- | 00:00:00 | 0c | 0c | 0c")
+  game.nextFrame()
+  expect("price before the next tick", game, "-- | 00:00:00 | 0c | 4s | 4s", FIRST_MINUTE .. " | Sell Price | Pause",
+    "light")
+  expectEqual("listens to when nothing waits any more", game.listens(), "LOOT MONEY")
+  game.wait(1)
+  expect("the tick after it", game, "-- | 00:00:01 | 0c | 4s | 4s", FIRST_MINUTE .. " | Sell Price | Pause", "light")
+end
+
+do
+  local game = newWaiting()
+  game.wait(1)
+  expect("a price is missing at the tick", game, "-- | 00:00:01 | 0c | 0c | 0c",
+    FIRST_MINUTE .. " | " .. LOADING .. " | Pause", "light, dimmed")
+  game.lootItem(CLOTH)
+  game.lootCoins(3, 8)
+  expect("other loot leaves the note", game, "-- | 00:00:01 | 3s 8c | 13c | 3s 21c",
+    FIRST_MINUTE .. " | " .. LOADING .. " | Pause", "light, dimmed")
+  game.arrive(SWORD, 200)
+  game.fire("GET_ITEM_INFO_RECEIVED", 2, true)
+  expectEqual("counts for two events in one frame", game.nextFrame(), 1)
+  expect("price after the tick", game, "-- | 00:00:01 | 3s 8c | 4s 13c | 7s 21c",
+    FIRST_MINUTE .. " | Sell Price | Pause", "light")
+  game.prices[SWORD] = nil
+  game.lootItem(SWORD)
+  game.arrive(SWORD, 200)
+  game.nextFrame()
+  expectEqual("the next late price", game.values(), "-- | 00:00:01 | 3s 8c | 6s 13c | 9s 21c")
+end
+
+do
+  local game = newWaiting()
+  game.wait(1)
+  game.arrive(SWORD, 0)
+  game.nextFrame()
+  expect("an item without a vendor price takes the note away", game, "-- | 00:00:01 | 0c | 0c | 0c",
+    FIRST_MINUTE .. " | Sell Price | Pause", "light")
+end
+
+-- The price arrives inside the call that asks for it, which may still return nothing.
+for _, isKnown in ipairs({ false, true }) do
+  local at = isKnown and ", returned at once" or ", not returned"
+  local game = newGame(nil, 1000, "login", nil, { [SWORD] = isKnown and 200 or nil })
+  game.type("tracker")
+  game.press("Start")
+  function game.onAsk(link)
+    game.onAsk = nil
+    game.arrive(link, 200)
+  end
+  game.lootItem(SWORD, 2)
+  expectEqual("a price inside its call" .. at, game.values(), isKnown and "-- | 00:00:00 | 0c | 4s | 4s"
+    or "-- | 00:00:00 | 0c | 0c | 0c")
+  game.nextFrame()
+  game.nextFrame()
+  expect("a price inside its call, next frame" .. at, game, "-- | 00:00:00 | 0c | 4s | 4s",
+    FIRST_MINUTE .. " | Sell Price | Pause", "light")
+  expectEqual("a price inside its call, listens to" .. at, game.listens(), "LOOT MONEY")
+end
+
+do
+  local game = newWaiting()
+  game.press("Pause")
+  expectEqual("a price is missing at Pause", game.words(), FIRST_MINUTE .. " | " .. LOADING .. " | Resume")
+  expectEqual("listens to while paused and an item waits", game.listens(), "ITEM")
+  game.arrive(SWORD, 200)
+  game.nextFrame()
+  expect("price while paused", game, "-- | 00:00:00 | 0c | 4s | 4s", FIRST_MINUTE .. " | Sell Price | Resume",
+    "Paused, dark bars")
+  expectEqual("listens to while paused and nothing waits", game.listens(), "")
+end
+
+for _, startsAgain in ipairs({ false, true }) do
+  local game = newWaiting()
+  game.arrive(SWORD, 200)
+  game.press("Reset")
+  if startsAgain then game.press("Start") end
+  expectEqual("counts that are still to come after Reset", game.nextFrame(), 1)
+  expectEqual("a count after Reset", game.values(), startsAgain and "-- | 00:00:00 | 0c | 0c | 0c" or NOTHING)
+  expectEqual("listens to after Reset with a waiting item", game.listens(), startsAgain and "LOOT MONEY" or "")
+end
+
+do
+  local game = newWaiting()
+  local asked = game.asked
+  game.fire("GET_ITEM_INFO_RECEIVED", 1, false)
+  expectEqual("counts after a failed load", game.nextFrame(), 0)
+  expectEqual("price calls after a failed load", game.asked, asked)
+  game.wait(1)
+  expectEqual("a failed load leaves the note", game.words(), FIRST_MINUTE .. " | " .. LOADING .. " | Pause")
+  game.prices[SWORD] = 200
+  game.lootItem(CLOTH)
+  expectEqual("asked again with the next item", game.values(), "-- | 00:00:01 | 0c | 4s 13c | 4s 13c")
+end
+
+do
+  local game = newWaiting()
+  local saved = game.leave()
+  for _, arrival in ipairs({ "login", "reload" }) do
+    local word = arrival == "login" and "Resume" or "Pause"
+    local signs = arrival == "login" and "Paused, dark bars" or "light"
+
+    game = newGame(saved, 1000, arrival, nil, { [SWORD] = 200 })
+    expect("price known at " .. arrival, game, "-- | 00:00:00 | 0c | 4s | 4s",
+      FIRST_MINUTE .. " | Sell Price | " .. word, signs)
+    expectEqual("price known at " .. arrival .. ", motion", game.motion(), "")
+
+    game = newGame(saved, 1000, arrival)
+    expect("price missing at " .. arrival, game, "-- | 00:00:00 | 0c | 0c | 0c",
+      FIRST_MINUTE .. " | " .. LOADING .. " | " .. word, signs .. ", dimmed")
+    game.arrive(SWORD, 200)
+    game.nextFrame()
+    expect("price after " .. arrival, game, "-- | 00:00:00 | 0c | 4s | 4s",
+      FIRST_MINUTE .. " | Sell Price | " .. word, signs)
+    expectEqual("counted once after " .. arrival,
+      newGame(game.leave(), 1000, "reload", nil, { [SWORD] = 200 }).session().items, 400)
+  end
+end
+
+-- A language in which loot reads like a purchase
+
+do
+  local game = newGame(nil, 1000, "login", KOREAN, { [CLOTH] = 13 })
+  game.type("tracker")
+  expect("only coins, no session", game, NOTHING, " | " .. ONLY_COINS .. " | Start", "no Reset")
+  local layout = game.layout()
+  game.press("Start")
+  expectEqual("only coins, listens to", game.listens(), "MONEY")
+  game.lootItem(CLOTH)
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  expect("only coins, an item", game, "-- | 00:00:00 | 0c | -- | 0c", FIRST_MINUTE .. " | " .. ONLY_COINS .. " | Pause",
+    "light")
+  game.lootCoins(3, 8)
+  expect("only coins, coins", game, "-- | 00:00:00 | 3s 8c | -- | 3s 8c",
+    FIRST_MINUTE .. " | " .. ONLY_COINS .. " | Pause", "light")
+  expectEqual("only coins, bar", game.bar(), "1.00 1.00 no line")
+  expectEqual("only coins, size and places", game.layout(), layout)
+
+  -- The items were counted while the game ran in another language.
+  game = newGame(farmed(), 1000, "login", KOREAN)
+  expectEqual("only coins, items from another language", game.values(),
+    "4g 82s | 00:42:17 | 1g 22s 35c | -- | 1g 22s 35c")
+end
+
+-- Motion
+
+do
+  local game = newGame(farmed({ runningSince = 7 }), 1000, "reload", nil, { [CLOTH] = 13 })
+  expectEqual("motion when the window opens by itself", game.motion(), "")
+  game.lootCoins(0, 65)
+  expectEqual("motion after coins", game.motion(), "bar 3g 40s 80c, Coins 1g 23s")
+  game.tick()
+  expectEqual("a tick does not end the motion", game.motion(), "bar 3g 40s 80c, Coins 1g 23s")
+  game.pass(1)
+  game.lootItem(CLOTH)
+  expectEqual("motion after an item", game.motion(), "bar 3g 40s 93c, Items 2g 17s 93c")
+  game.close()
+  game.type("tracker")
+  expectEqual("motion after closing and opening", game.motion(), "")
+  game.close()
+  game.lootCoins(3, 8)
+  game.lootItem(CLOTH)
+  game.type("tracker")
+  expectEqual("motion after loot while closed", game.motion(), "")
+  game.fire("CHAT_MSG_MONEY", HIDDEN)
+  expectEqual("motion after a hidden message", game.motion(), "")
+  game.lootItem(SWORD)
+  expectEqual("motion while an item waits", game.motion(), "")
+  game.arrive(SWORD, 0)
+  game.nextFrame()
+  expectEqual("motion after an item without a vendor price", game.motion(), "")
+  game.press("Reset")
+  expectEqual("motion after Reset", game.motion(), "")
 end
 
 print("tracker_test: ok")

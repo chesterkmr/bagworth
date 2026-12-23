@@ -114,6 +114,7 @@ local function newGame(stacks, saved)
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
   }
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
+  for name, text in pairs(standIns.texts.English) do globals[name] = text end -- only for the tracker window
   local environment = strict("_G", globals, { BaggregateDB = true, SLASH_BAGGREGATE1 = true })
   globals._G = environment
 

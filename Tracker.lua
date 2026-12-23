@@ -1,6 +1,6 @@
 -- The tracker window: the gold per hour of a farming session that the player starts, pauses and resets.
--- Keeps and draws the session of this character. Earnings.lua counts its time and gold, and the parts that look
--- as on the bag panel come from UI.lua.
+-- Keeps and draws the session of this character and listens to the loot messages. Earnings.lua reads them and counts
+-- time and gold, and the parts that look as on the bag panel come from UI.lua.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -27,6 +27,8 @@ local FIRST_MINUTE = "Shown after one minute."
 local INCOMPLETE = "Some loot could not be counted."
 local ONLY_COINS = "Not counted in this language"
 
+local reader = ns.createReader(_G) -- the client keeps its texts there under their names
+
 local tracker = ns.createWindow("BaggregateTracker", "Gold per Hour")
 local content, light, number = tracker.content, tracker.light, tracker.number
 tracker:SetMovable(true)
@@ -47,6 +49,13 @@ local function createPart(name, icon, color, level)
   part.row.icon:SetTexture(icon)
   part.row.border:SetVertexColor(color.r, color.g, color.b)
   part.bar:SetPoint("RIGHT", barBox, "RIGHT", -sizes.BAR_INSET, 0)
+
+  -- The strip that lights up when the amount grows, behind the row. On an own frame, so that it fades as one.
+  local strip = CreateFrame("Frame", nil, part.row)
+  strip:SetAllPoints(part.row)
+  strip:SetFrameLevel(part.row:GetFrameLevel() - 1)
+  ns.createStrip(strip)
+  part.flash = ns.createFade(strip, sizes.STRIP_ALPHA)
   return part
 end
 
@@ -168,22 +177,26 @@ local function setAmount(row, copper)
 end
 
 -- Draws all that follows from the amounts at once, so that Total never lags behind. Goes by showsLoading.
+-- The bars glide to a new value. Whoever wants them to stand still ends that afterwards.
 local function drawAmounts(now)
   local perHour = session and ns.getPerHour(session, now)
   number:SetText(perHour and GetMoneyString(perHour, true) or NO_VALUE)
-  setAmount(coins.row, session and session.coins)
-  setAmount(items.row, session and session.items)
-  setAmount(totalRow, session and session.coins + session.items)
+  local coinsAmount = session and session.coins
+  local itemsAmount = session and not reader.onlyCoins and session.items or nil
+  setAmount(coins.row, coinsAmount)
+  setAmount(items.row, itemsAmount)
+  setAmount(totalRow, session and coinsAmount + (itemsAmount or 0))
 
-  local shares = ns.getShares(session and { session.coins, session.items } or { 0, 0 })
-  coins.bar:SetValue(shares[1])
-  items.bar:SetValue(shares[1] + shares[2]) -- the bar of the coins covers its left part
+  local shares = ns.getShares({ coinsAmount or 0, itemsAmount or 0 })
+  coins.bar:SetValue(shares[1], Enum.StatusBarInterpolation.ExponentialEaseOut)
+  -- The bar of the coins covers its left part.
+  items.bar:SetValue(shares[1] + shares[2], Enum.StatusBarInterpolation.ExponentialEaseOut)
   coins.bar.edge:SetShown(shares[1] > 0 and shares[2] > 0)
 
   for _, text in ipairs(dimmedWhileLoading) do
     text:SetAlpha(showsLoading and sizes.LOADING_ALPHA or 1)
   end
-  itemsNote:SetText(showsLoading and RETRIEVING_ITEM_INFO or SELL_PRICE)
+  itemsNote:SetText(reader.onlyCoins and ONLY_COINS or showsLoading and RETRIEVING_ITEM_INFO or SELL_PRICE)
 
   local noteText = ""
   if session and session.isIncomplete then
@@ -208,17 +221,14 @@ local function drawTime()
   end
 end
 
--- Sets everything, so that nothing is left over from the state before. Only while the window is visible.
+-- Sets everything, so that nothing is left over from the state before, no motion either. Only while the window is
+-- visible.
 local function draw()
   local isRunning = session ~= nil and session.runningSince ~= nil
   local isPaused = session ~= nil and not isRunning
 
   light:SetShown(isRunning)
   pausedText:SetShown(isPaused)
-  local brightness = isPaused and sizes.BAR_DARKENED or 1
-  for _, part in ipairs({ coins, items }) do
-    part.bar:SetStatusBarColor(part.color.r * brightness, part.color.g * brightness, part.color.b * brightness)
-  end
   mainButton:SetText(isRunning and PAUSE or isPaused and RESUME or START)
   resetButton:SetEnabled(session ~= nil)
 
@@ -235,9 +245,107 @@ local function draw()
     drawAmounts()
   end
 
+  local brightness = isPaused and sizes.BAR_DARKENED or 1
+  for _, part in ipairs({ coins, items }) do
+    part.bar:SetStatusBarColor(part.color.r * brightness, part.color.g * brightness, part.color.b * brightness)
+    part.bar:SetToTargetValue()
+    part.flash:Stop()
+  end
+
   stopTicker()
   if isRunning then
     ticker = C_Timer.NewTicker(1, drawTime)
+  end
+end
+
+-- Counting the loot. It goes on while the window is closed, and the next opening draws it.
+
+local eventFrame = CreateFrame("Frame")
+
+-- Listens to loot only while a session runs, and to item prices only while an item waits for one.
+-- Has to follow every change of either.
+local function listen()
+  local isRunning = session ~= nil and session.runningSince ~= nil
+  local isNeeded = {
+    CHAT_MSG_MONEY = isRunning,
+    CHAT_MSG_LOOT = isRunning and not reader.onlyCoins,
+    GET_ITEM_INFO_RECEIVED = session ~= nil and next(session.waiting) ~= nil,
+  }
+  for event, needed in pairs(isNeeded) do
+    if needed then
+      eventFrame:RegisterEvent(event)
+    else
+      eventFrame:UnregisterEvent(event)
+    end
+  end
+end
+
+-- Counts every waiting item that has a price by now.
+local function countWaiting()
+  listen() -- before the prices are asked for, because one may arrive inside the call
+  local hasGrown = ns.countWaiting(session, ns.getVendorPrice)
+  listen()
+  if not tracker:IsVisible() then return end
+
+  -- The loading note can go here. Only drawTime lets it come, so that a short wait does not flicker.
+  local isLoading = showsLoading and next(session.waiting) ~= nil
+  if hasGrown or isLoading ~= showsLoading then
+    showsLoading = isLoading
+    drawAmounts(GetTime())
+  end
+  if hasGrown then
+    items.flash:Restart()
+  end
+end
+
+local countQueued = false
+
+-- Joins all prices that arrive in one frame into one count on the next. Never counts at once, because a price may
+-- arrive while countWaiting is asking for it.
+local function queueCount()
+  if countQueued then return end
+  countQueued = true
+  C_Timer.After(0, function()
+    countQueued = false
+    if session then -- the player may have pressed Reset in the meantime
+      countWaiting()
+    end
+  end)
+end
+
+local function countCoins(copper)
+  session.coins = session.coins + copper
+  if tracker:IsVisible() then
+    drawAmounts(GetTime())
+    coins.flash:Restart()
+  end
+end
+
+local function markIncomplete()
+  session.isIncomplete = true
+  if tracker:IsVisible() then
+    note:SetText(INCOMPLETE)
+  end
+end
+
+-- Items are read only from CHAT_MSG_LOOT and coins only from CHAT_MSG_MONEY: in Russian both have the same text.
+local function onLootMessage(event, text)
+  -- Before anything else touches the text: a hidden one must not even be compared.
+  if issecretvalue(text) then
+    markIncomplete()
+  elseif event == "CHAT_MSG_LOOT" then
+    local link, count = reader.readItem(text)
+    if link then
+      ns.addItem(session, link, count)
+      countWaiting()
+    end
+  else
+    local copper, isUnclear = reader.readCoins(text)
+    if copper then
+      countCoins(copper)
+    elseif isUnclear then
+      markIncomplete()
+    end
   end
 end
 
@@ -255,6 +363,7 @@ mainButton:SetScript("OnClick", function()
   end
   PlaySound(session.runningSince and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
     or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+  listen()
   draw()
 end)
 
@@ -262,6 +371,7 @@ resetButton:SetScript("OnClick", function()
   session = nil
   BaggregateCharacterDB.session = nil
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+  listen()
   draw()
 end)
 
@@ -308,22 +418,14 @@ CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndDraw, tracker)
 
 -- A damaged session, or one from another version of the addon, counts as none instead of raising an error.
 local function isUsable(saved)
-  return type(saved) == "table" and type(saved.waiting) == "table" and type(saved.activeSeconds) == "number"
-    and type(saved.coins) == "number" and type(saved.items) == "number"
+  if type(saved) ~= "table" or type(saved.waiting) ~= "table" then return false end
+  for link, count in pairs(saved.waiting) do
+    if type(link) ~= "string" or type(count) ~= "number" then return false end
+  end
+  return type(saved.activeSeconds) == "number" and type(saved.coins) == "number" and type(saved.items) == "number"
 end
 
--- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so the saved table is there by then.
-local eventFrame = CreateFrame("Frame")
-eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-eventFrame:RegisterEvent("PLAYER_LOGOUT") -- also before a reload
-eventFrame:SetScript("OnEvent", function(_, event, isLogin, isReload)
-  if event == "PLAYER_LOGOUT" then
-    if session then
-      ns.closeSession(session, GetTime())
-    end
-    return
-  end
-
+local function openSaved(isLogin, isReload)
   -- Any other loading screen: the session just goes on.
   if not isLogin and not isReload then return end
 
@@ -334,6 +436,27 @@ eventFrame:SetScript("OnEvent", function(_, event, isLogin, isReload)
   if isUsable(saved) then
     ns.reopenSession(saved, GetTime(), isReload)
     session = saved
+    countWaiting() -- first, so that nothing moves when the window opens
     tracker:Show()
+  end
+end
+
+-- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so the saved table is there by then.
+eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+eventFrame:RegisterEvent("PLAYER_LOGOUT") -- also before a reload
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+  if event == "PLAYER_ENTERING_WORLD" then
+    openSaved(...)
+  elseif event == "PLAYER_LOGOUT" then
+    if session then
+      ns.closeSession(session, GetTime())
+    end
+  elseif event == "GET_ITEM_INFO_RECEIVED" then
+    local _, success = ...
+    if success then
+      queueCount()
+    end
+  else
+    onLootMessage(event, ...)
   end
 end)

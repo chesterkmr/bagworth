@@ -33,6 +33,7 @@ read_globals = {
   "HIGHLIGHT_FONT_COLOR",
   "hooksecurefunc",
   "HOURS_MINUTES_SECONDS",
+  "issecretvalue",
   "ITEMS",
   "NineSliceUtil",
   "NORMAL_FONT_COLOR",

@@ -23,7 +23,8 @@ local HALF_SCALED = { useScaleWeight = true } -- for what grows half as fast as 
 
 local LIGHT_OVERHANG = 3
 local LOADING_ALPHA = 0.65
-local FLARE_ALPHA, FLARE_SECONDS = 0.3, 0.3
+local FLARE_ALPHA = 0.3
+local FADE_SECONDS = 0.3
 
 local BAR_BOX_HEIGHT, BAR_BOX_OVERHANG = 29, 4
 local BAR_HEIGHT, BAR_INSET = 15, 6
@@ -161,6 +162,18 @@ function ns.createStrip(parent)
   return { left, middle, right }
 end
 
+-- Keeps the region invisible and returns the motion that lets it light up with this alpha and fade away.
+function ns.createFade(region, alpha)
+  region:SetAlpha(0)
+  local motion = region:CreateAnimationGroup()
+  local fade = motion:CreateAnimation("Alpha")
+  fade:SetFromAlpha(alpha)
+  fade:SetToAlpha(0)
+  fade:SetDuration(FADE_SECONDS)
+  fade:SetSmoothing("OUT")
+  return motion
+end
+
 -- Returns the row with its parts in the fields icon, border, name, gold, silver and copper.
 function ns.createRow(window, name)
   local row = CreateFrame("Frame", nil, window.content)
@@ -293,13 +306,7 @@ flare:SetAtlas("UI-Character-Info-ItemLevel-Bounce")
 flare:SetAllPoints(light)
 flare:SetBlendMode("ADD")
 flare:SetVertexColor(FLARE_COLOR.r, FLARE_COLOR.g, FLARE_COLOR.b)
-flare:SetAlpha(0)
-local flareMotion = flare:CreateAnimationGroup()
-local flareFade = flareMotion:CreateAnimation("Alpha")
-flareFade:SetFromAlpha(FLARE_ALPHA)
-flareFade:SetToAlpha(0)
-flareFade:SetDuration(FLARE_SECONDS)
-flareFade:SetSmoothing("OUT")
+local flareMotion = ns.createFade(flare, FLARE_ALPHA)
 
 -- The texts have no width of their own, except the sentence, so the client never cuts them off.
 number:SetPoint("CENTER", light, "CENTER", 0, 0)
