@@ -1,3 +1,15 @@
+## v0.0.5-alpha (unreleased)
+
+For WoW Forever. This version lets you drag the bag panel to another side of your bags.
+
+- **Drag the bag panel** by any spot except its three buttons. A blue place shows where it will land: at the nearest side of your bags where it fits. It opens there from then on, for all your characters. Right-click its title to put it back on the left.
+- **The game's own bags** leave room only on the left and above. Right and below need an addon that moves the bags.
+- **When its side has no room**, for example because the bank is open, the panel steps aside and goes back later. Only the tooltip of its title says why. If you drop it where it has only stepped aside to, that is not remembered, and nothing tells you. To keep it there, drag it there while its own side has room.
+- **While none of the game's bags is open**, you can drag the panel anywhere on the screen, and `/baggregate` opens it there the next time. Right-click its title to put it back in the middle.
+- **If you never drag the panel**, it opens beside the game's own bags where it did before. If another addon has moved your bags, it may stand somewhere else now: right of them or below them instead of over them, or above them in line with their left edge instead of their right one.
+- **What the panel can cover:** another window of this addon, if the panel lands on it, until you drag one of the two. And above the bags on a low screen, a fifth or sixth item quality can push it over their top edge until you open them again, as before.
+- **The history** no longer opens over the bag panel or a bag while the other side of the gold tracker is free. So when the tracker stands in the right half of the screen, the history may now open to the right of it, in rare cases with the game's own bags too. If there is no room there either, it covers the tracker.
+
 ## v0.0.4-alpha
 
 For WoW Forever. This version tells you what Reset saves and how coins count in a group.

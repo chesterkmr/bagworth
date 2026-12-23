@@ -88,8 +88,10 @@ end
 
 ## Window
 
-- Create each window while its file loads, with a global name and hidden. The bag panel gets its place each time it is drawn.
+- Create each window while its file loads, with a global name and hidden. The bag panel gets its place each time it is drawn, except while the player carries it.
 - A window that can be dragged also needs a default position. `ns.placeWindow` gives it one: call it at every opening, after the window was measured. The client stores the position after `StartMoving`, but restores it only for named frames created before `PLAYER_LOGIN`. Source is the wiki; not confirmed on Forever.
+- The bag panel has drag code of its own instead of `ns.makeMovable`. That function leaves a window where it is let go, but the panel has to land beside the bags. It would also put the panel among the windows whose lower edges the others line up with. `SetDontSavePosition(true)` is there because `UI.lua` saves the place itself.
+- Never anchor anything of the game to the panel. It hangs on a bag window, never the other way round. If a protected frame hangs on it, the panel counts as protected too, and the game blocks moving it in combat (decision 16 of `move-bag-panel`, from the wiki).
 - Close on Escape by adding the frame's name to `UISpecialFrames`. Not the two trackers: the game also closes that list when the player loses control of the character, in the middle of a fight.
 - Create row frames once and reuse them. Frames are never freed.
 - `IsMouseOver()` checks only the position, so a row below another window counts too (inferred, not confirmed). Ask `IsMouseMotionFocus()` as well. Not for the rows of the history: they lose the mouse to their own X, so there one function lights a row and first puts out the one before (decision 8 of `keep-session-history`).

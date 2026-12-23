@@ -6,14 +6,16 @@ For WoW Forever. **In development.**
 
 ## What it does
 
-Open your bags, and a panel titled "Sell Price" opens to the left of them, or above them when there is no room on the left. It closes with the last bag.
+Open your bags, and a panel titled "Sell Price" opens to the left of them, until you drag it to another side. It closes with the last bag.
 
 - **The number at the top** is the vendor price of everything in the rows below it.
 - **The bar** shows how much of that each item quality makes up.
 - **Each row** is one quality, with its sum and the picture of its most valuable stack.
 - **Point at a row** to see which items it counts. In the open bags they glow in the color of their quality, gray and white ones white, and every other slot goes dark, empty ones too. The rest of the bar darkens as well. If some of the items are in closed bags, a tooltip says how many. A stack counts as one item. This works only in the game's own bag windows, and if none of them is open, the tooltip tells you that.
 - **Filter** at the bottom switches qualities on and off. What is switched off is not in the total. While something is switched off, six small marks beside the button show which: a tall mark is on, a flat gray one is off. The choice is saved for all your characters.
-- **`/baggregate`** shows or hides the panel, also while the bags are closed. Use it if another addon replaces the game's bags. Escape closes the panel too.
+- **To move the panel**, drag it by any spot except its three buttons. A blue place shows where it will land: at the nearest side of your bags where it fits. It opens there from then on, for all your characters. Right-click its title to put it back on the left. The game's own bags leave room only on the left and above. Right and below need an addon that moves the bags.
+- **When its side has no room**, for example because the bank is open, the panel steps aside to the first side with room: left, above, right or below. It goes back when its own side has room again, and until then only the tooltip of its title says why. If you drop it where it has only stepped aside to, that is not remembered, and nothing tells you. To keep it there, drag it there while its own side has room. If no side has room, the panel is above the bags and covers their top.
+- **`/baggregate`** shows or hides the panel, also while the bags are closed. Use it if another addon replaces the game's bags. While none of the game's bags is open, you can drag the panel anywhere on the screen, and it opens there the next time none is open, for all your characters. Right-click its title to put it back in the middle. This place and the side beside your bags do not affect each other. Escape closes the panel too.
 
 All the bags you carry are counted, open or not. The bank, the keyring and items without a vendor price are not. While the game is still loading prices, the total is dimmed and a note says so.
 
@@ -103,19 +105,20 @@ luacheck .
 
 Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 
-1. Open the bags. The panel opens beside them and covers none. Close them, and it closes with the last one.
-2. Open the bank with the bags. If there is no room left of the bags, the panel is above them.
+1. Open the bags. If you never dragged the panel, it opens to the left of them. It covers none. Close them, and it closes with the last one.
+2. Open the bank with the bags. If the bank leaves no room at the side of the panel, it steps aside, for example from the left to above the bags, and the tooltip of its title says so. If the bags stay open when you close the bank, it goes back.
 3. Compare one row with the prices in the item tooltips, stacks included. Then sell an item: the numbers follow at once.
 4. Point at a row. It lights up, and the other parts of the bar darken. In the open bags the items it counts glow in the color of their quality, gray and white ones white, and every other slot goes dark. All of it ends when the mouse leaves. With separate bags, close one that holds some of the items and point at the row again: a tooltip says how many are in closed bags.
 5. Click Filter and switch a quality off. Its row disappears, the total drops, the marks appear, and the button stays where it is. Type `/reload`: the quality is still off.
-6. Close the bags and type `/baggregate`. The panel opens centred, a little above the middle of the screen. The command or Escape closes it.
-7. Press Gold on the panel, then Start. Loot coins and an item: Coins and Items grow by the amounts in the chat and in the item's tooltip, and Total is their sum. In a group, only your share of the coins counts, also when someone else loots, and after the first minute the window says "Coins: your share, whoever loots."
-8. With the session running, buy something, craft, hand in a quest, take gold and an item from the mail, and sell the loot. Coins, Items and Total stay as they are.
-9. Press Pause and loot something: nothing changes. Press Resume and type `/reload`: the session goes on. Log out and in again: it is paused, with the same time and amounts.
-10. Close the bags and press Escape: the gold tracker stays open. Close it with the X, also in a fight. The session goes on, and there is no "action blocked" message.
-11. With no session running, press Start and at once Reset. The line under the bar says "Not saved: under one minute." Press Start again: it is gone. Loot for more than a minute and press Reset: it says "Saved to the history." Press History. The session is in the list, with the place and day of its start, its length, your character and its gold per hour. Point at its row and click the X: Cancel keeps it. Click the X again: Delete removes it, and it is still gone after `/reload`.
-12. With the gold tracker open and the history closed, press XP on the panel. If no window was ever dragged, it opens beside the gold tracker and covers neither that nor the bags. Note the XP on the game's own bar, press Start and kill something: Kills grows by the number in the chat. If Other grows with it, note that chat line. Hand in a quest and discover an area: Quests and Other grow. Total is what the game's bar has gained.
-13. Press Pause and kill something: nothing is added. Press Resume and type `/reload`: the session goes on. Log out and in again: it is paused, with the same time and amounts. Press Escape: the window stays open. Press Reset: time and amounts are "--" again, and the history has no new entry.
+6. Close the bags and type `/baggregate`. If you never dragged the panel without open bags, it opens centred, a little above the middle of the screen. Drag it to a corner. The command or Escape closes it, and the command opens it in that corner again. Right-click its title: it is back in the middle.
+7. Open the bags and drag the panel by a row to a place above them. A blue place shows where it will land, and it lands there even if you let go far from the bags. Close the bags and open them again: the panel is above them. Point at its title: the cursor changes, and a tooltip offers the right-click. Right-click the title: the panel is on the left again.
+8. Press Gold on the panel, then Start. Loot coins and an item: Coins and Items grow by the amounts in the chat and in the item's tooltip, and Total is their sum. In a group, only your share of the coins counts, also when someone else loots, and after the first minute the window says "Coins: your share, whoever loots."
+9. With the session running, buy something, craft, hand in a quest, take gold and an item from the mail, and sell the loot. Coins, Items and Total stay as they are.
+10. Press Pause and loot something: nothing changes. Press Resume and type `/reload`: the session goes on. Log out and in again: it is paused, with the same time and amounts.
+11. Close the bags and press Escape: the gold tracker stays open. Close it with the X, also in a fight. The session goes on, and there is no "action blocked" message.
+12. With no session running, press Start and at once Reset. The line under the bar says "Not saved: under one minute." Press Start again: it is gone. Loot for more than a minute and press Reset: it says "Saved to the history." Press History. The session is in the list, with the place and day of its start, its length, your character and its gold per hour. Point at its row and click the X: Cancel keeps it. Click the X again: Delete removes it, and it is still gone after `/reload`.
+13. With the gold tracker open and the history closed, press XP on the panel. If no window was ever dragged, it opens beside the gold tracker and covers neither that nor the bags. Note the XP on the game's own bar, press Start and kill something: Kills grows by the number in the chat. If Other grows with it, note that chat line. Hand in a quest and discover an area: Quests and Other grow. Total is what the game's bar has gained.
+14. Press Pause and kill something: nothing is added. Press Resume and type `/reload`: the session goes on. Log out and in again: it is paused, with the same time and amounts. Press Escape: the window stays open. Press Reset: time and amounts are "--" again, and the history has no new entry.
 
 ## License
 

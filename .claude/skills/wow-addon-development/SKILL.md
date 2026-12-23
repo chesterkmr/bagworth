@@ -48,6 +48,11 @@ Rules:
 
 `BaggregateDB` is saved for the whole account. It holds `hiddenQualities`, with `[quality] = true` for each quality that is switched off, and `history`, the list of the saved sessions of all characters. `Earnings.lua` says what an entry holds, `Tracker.lua` adds them, and `History.lua` shows and deletes them.
 
+Two more fields hold where the player has dragged the bag panel. `UI.lua` reads and writes them. Both are missing until then and get no default. A value that `UI.lua` does not understand counts as missing and is not deleted.
+
+- `panelSide`: `"above"`, `"right"` or `"below"` the bags. Missing means left.
+- `panelPlace`: `{ left = number, bottom = number }`, the lower left corner in units of `UIParent`, for the panel without a bag window of the game. Missing means the middle.
+
 `BaggregateCharacterDB` is saved for each character. It holds `session`, the session of the gold tracker, and `xpSession`, that of the XP tracker. Each is missing without a session. `Earnings.lua` says what they hold. `Tracker.lua` takes over the first after a login or a reload, `XP.lua` the second, and a damaged one counts as none.
 
 For another setting in `BaggregateDB`:
@@ -56,7 +61,7 @@ For another setting in `BaggregateDB`:
 2. Fill the missing default where `UI.lua` creates the table, behind its own `== nil` check. `x = x or true` turns a saved `false` back on.
 3. Add no version field and no migration code until the shape of the table changes for the first time.
 
-The bag panel cannot be dragged, so it has no position to save. For a window that can, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them.
+The bag panel is the only window whose place `UI.lua` saves itself. For the others, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them.
 
 Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every opening: for both trackers at the left edge of the screen, for the history beside the gold tracker. It goes past our other windows, with the lower edges in line, and past the bag panel and the bags. Without a free place it lies over our other windows. An open window never moves because another one opens. The others make room for a new window only if it calls `ns.makeMovable`.
 
@@ -94,6 +99,7 @@ You cannot see the game. Give the user the steps that match the change, wait for
 
 - [ ] Log in, open the window straight away: loading items are marked and then resolve
 - [ ] Only for a window that can be dragged: `/reload`, open, close, drag, `/reload` again: the position is kept
+- [ ] Drag the bag panel above the bags, and to a corner while the bags are closed. `/reload`: it opens at both places again. A right-click on its title puts it back, on the left and in the middle
 - [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag
 - [ ] Open the window with empty bags, or as close to that as possible
 - [ ] Open and close it in combat

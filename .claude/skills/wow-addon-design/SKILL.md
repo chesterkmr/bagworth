@@ -58,7 +58,7 @@ The window should feel modern and rich, and be easy and pleasant to use. It does
 
 | Need | Default |
 |---|---|
-| The bag panel | Child of `UIParent`, attached to the bags. It opens and closes with them, so it cannot be dragged and has no close button |
+| The bag panel | Child of `UIParent`, attached to the bags. It opens and closes with them, so it has no close button. It can be dragged, but only to another side of the bags. While no bag window of the game is open, it can be put anywhere |
 | A window that stands on its own | `DefaultPanelFlatTemplate` with `SetTitle()`, movable. It has no close button of its own: add `UIPanelCloseButtonDefaultAnchors` |
 | Detail about one row | `GameTooltip` |
 | Opening it | `/baggregate`. If a spec asks for a click target, the addon compartment on the minimap; no minimap button library |
@@ -74,7 +74,7 @@ Edit Mode: no documented way for addon frames to join it was found. Use a normal
 - Rows must add up to the total. If an item of another quality turns up, give it a row instead of hiding it.
 - Measure text to get row height and money column width. Fixed sizes break with larger text and with long German or Russian words. Never cut off money.
 - Measure again when the client reports `TextSizeManager.OnTextScaleUpdated`.
-- Keep every window on screen. One that stands on its own can be dragged with the left button.
+- Keep every window on screen. Each can be dragged with the left button. One that stands on its own stays where it is let go. The bag panel lands at a side of the bags, and a blue place shows where.
 - Follow the player's UI scale. Never change it.
 - Body text at least 10 at the normal Text Size, click targets at least 24 by 24. These are community guidance; no Blizzard number was found.
 - For crisp 1px borders use `frame:SetRoundLayoutToNearestPixel(true)`. `PixelUtil.SetSize`, `SetWidth`, `SetHeight` and `SetPoint` are marked deprecated.

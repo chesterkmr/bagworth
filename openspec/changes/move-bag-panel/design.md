@@ -79,6 +79,7 @@ The title bar is a `PanelDragBarTemplate` (SUP`.xml:1628`). Its callbacks (SUP`.
 
 **8. The nearest side** is the one with room whose middle is nearest to the middle of the carried panel. On a tie the first in the order of decision 2 wins. When no side has room it is above. The first look happens in `pickUp()`, so the blue place is there at once.
 Both this and the blue place need the edges of a spot. `spotAt` works them out already and returns them from now on: `left`, `bottom`, `width` and `height`, **held on the screen in both directions**. For a spot on the left, and for above without room, only the client holds the panel today, and the blue place would hang over the edge of the screen. They are held after the test for room, which for above needs the height that sticks out.
+A held panel for which the client has no rectangle counts as standing where it would without the drag, so the drop saves nothing.
 
 **9. Landing compares with the side of now, not with the side at the start of the drag.**
 `putDown()` takes the side of a last look. If it differs from the side that decision 2 gives at that moment with the present choice, it becomes the choice; left is saved as nothing. If it is the same, the choice stays. This one comparison covers the bank opening or closing during the drag, "no side has room", and dropping the panel where it was.
