@@ -1,6 +1,6 @@
 -- The history window: the best farming session on top, and below it every saved session of all characters.
--- Only draws BaggregateDB.history, which Tracker.lua fills. Earnings.lua says what an entry holds and which one is the
--- best, and the parts that look as in the other windows come from UI.lua.
+-- Draws BaggregateDB.history, which Tracker.lua fills, and deletes from it. Earnings.lua says what an entry holds and
+-- which one is the best, and the parts that look as in the other windows come from UI.lua.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -17,6 +17,7 @@ local ROW_MARGIN, GAP_ABOVE_FACTS, GAP_ABOVE_BAR = 5, 2, 6
 local GAP_BETWEEN_FACTS, ROOM_AFTER_FACTS = 8, 24
 local SIGN_SIZE, GAP_AFTER_SIGN = 12, 3
 local BAR_HEIGHT, BAR_ART_OVERHANG, MIN_SHARE = 8, 2, 0.03
+local DELETE_SIZE, DELETE_CLICK_OVERHANG, DELETE_ALPHA = 14, 5, 0.5
 local SENTENCE_WIDTH = 200
 
 local GAP_BEFORE_SCROLL_BAR, SCROLL_BAR_WIDTH = 4, 8
@@ -27,6 +28,9 @@ local OTHER_COLOR = { r = 0.7, g = 0.7, b = 0.7 } -- of the bars that are not th
 
 local NO_VALUE = "--"
 local NOTHING_SAVED = "No sessions yet. Reset in the tracker saves one."
+local WHY_INCOMPLETE = "Incomplete: some loot was not counted."
+local DELETE_ART = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
+local DELETE_QUESTION = "BAGGREGATE_DELETE_SESSION"
 
 local window = ns.createWindow("BaggregateHistory", "Best Gold per Hour")
 local content, light, number = window.content, window.light, window.number
@@ -137,6 +141,82 @@ local function measure(history)
     + ROW_MARGIN)
 end
 
+-- Pointing at a row
+
+local pointed -- the row that shows its strip and its X, nil for none
+
+-- The tooltip is shared, so it is hidden only while it belongs to this part.
+local function hideTooltip(owner)
+  if GameTooltip:IsOwned(owner) then
+    GameTooltip:Hide()
+  end
+end
+
+local function showTooltip(owner, text, color)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip_SetTitle(GameTooltip, text, color)
+  GameTooltip:Show()
+end
+
+-- The only place that shows and hides strip and X, so that never more than one row has them.
+-- row: nil for none.
+local function pointAt(row)
+  if pointed then
+    pointed.strip:Hide()
+    hideTooltip(pointed)
+    hideTooltip(pointed.delete)
+    pointed.delete:Hide()
+  end
+  pointed = row
+  if row then
+    row.strip:Show()
+    row.delete:SetAlpha(DELETE_ALPHA)
+    row.delete:Show()
+  end
+end
+
+-- For the OnLeave of a row and of its X. The row loses the mouse to its own X, so this goes by the place of the mouse.
+-- It asks for the list too, because a row that is cut off reaches beyond it.
+local function leave(row)
+  if row == pointed and not (row:IsMouseOver() and list:IsMouseOver()) then
+    pointAt(nil)
+  end
+end
+
+-- entry: goes with the question, because its row may show another one before the player answers.
+local function askToDelete(entry)
+  local rate = ns.getRate(entry.copper, entry.seconds)
+  StaticPopup_Show(DELETE_QUESTION, zoneOf(entry) .. ", " .. dayOf(entry), GetMoneyString(rate, true), entry)
+end
+
+-- The red X that the game has on saved equipment sets.
+local function createDeleteButton(row)
+  local button = CreateFrame("Button", nil, row)
+  button:Hide()
+  button:SetSize(DELETE_SIZE, DELETE_SIZE)
+  button:SetHitRectInsets(-DELETE_CLICK_OVERHANG, -DELETE_CLICK_OVERHANG, -DELETE_CLICK_OVERHANG,
+    -DELETE_CLICK_OVERHANG)
+  button:SetNormalTexture(DELETE_ART)
+  button:SetPushedTexture(DELETE_ART)
+  local pushed = button:GetPushedTexture()
+  pushed:ClearAllPoints()
+  pushed:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+  pushed:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
+  button:SetScript("OnEnter", function()
+    button:SetAlpha(1)
+    showTooltip(button, DELETE, NORMAL_FONT_COLOR)
+  end)
+  button:SetScript("OnLeave", function()
+    button:SetAlpha(DELETE_ALPHA)
+    hideTooltip(button)
+    leave(row)
+  end)
+  button:SetScript("OnClick", function()
+    askToDelete(row.entry)
+  end)
+  return button
+end
+
 -- Drawing
 
 local function setFacts(facts, entry)
@@ -149,6 +229,15 @@ local function setFacts(facts, entry)
   facts.sign:SetShown(entry.isIncomplete)
   facts.word:SetShown(entry.isIncomplete)
   facts:SetSize(getFactsWidth(entry), heights.facts)
+end
+
+-- A light strip behind the whole row, on an own frame, so that it shows and fades as one.
+local function createStripFrame(row)
+  local strip = CreateFrame("Frame", nil, row)
+  strip:SetAllPoints(row)
+  strip:SetFrameLevel(row:GetFrameLevel() - 1)
+  ns.createStrip(strip)
+  return strip
 end
 
 local function createRowParts(row)
@@ -172,12 +261,23 @@ local function createRowParts(row)
     art:SetPoint("BOTTOMRIGHT", row.bar, "BOTTOMRIGHT", BAR_ART_OVERHANG, -BAR_ART_OVERHANG)
   end
 
-  -- The strip that lights up for a new entry, behind the row. On an own frame, so that it fades as one.
-  local strip = CreateFrame("Frame", nil, row)
-  strip:SetAllPoints(row)
-  strip:SetFrameLevel(row:GetFrameLevel() - 1)
-  ns.createStrip(strip)
-  row.flash = ns.createFade(strip, sizes.STRIP_ALPHA)
+  row.flash = ns.createFade(createStripFrame(row), sizes.STRIP_ALPHA) -- for a new entry
+  row.strip = createStripFrame(row)
+  row.strip:SetAlpha(sizes.STRIP_ALPHA)
+  row.strip:Hide()
+  row.delete = createDeleteButton(row)
+
+  row:EnableMouseMotion(true) -- no clicks, so that the window can be dragged by its rows
+  row:SetScript("OnEnter", function()
+    pointAt(row)
+    if row.entry.isIncomplete then
+      showTooltip(row, WHY_INCOMPLETE)
+    end
+  end)
+  row:SetScript("OnLeave", function()
+    hideTooltip(row)
+    leave(row)
+  end)
 end
 
 -- The list calls this each time it gives a row to an entry. The row may have shown another one before, so this sets
@@ -185,6 +285,10 @@ end
 local function drawRow(row, entry)
   if not row.zone then
     createRowParts(row)
+  end
+  row.entry = entry
+  if row == pointed then
+    pointAt(nil)
   end
   local rate = ns.getRate(entry.copper, entry.seconds)
 
@@ -199,7 +303,9 @@ local function drawRow(row, entry)
     -sizes.ROW_OVERHANG - widths.smallerCoin - sizes.GAP_BETWEEN_COINS, -middle)
 
   setFacts(row.facts, entry)
-  row.facts:SetPoint("TOPLEFT", row, "TOPLEFT", sizes.ROW_OVERHANG, -ROW_MARGIN - heights.zone - GAP_ABOVE_FACTS)
+  local factsTop = ROW_MARGIN + heights.zone + GAP_ABOVE_FACTS
+  row.facts:SetPoint("TOPLEFT", row, "TOPLEFT", sizes.ROW_OVERHANG, -factsTop)
+  row.delete:SetPoint("RIGHT", row, "TOPRIGHT", -sizes.ROW_OVERHANG, -factsTop - heights.facts / 2)
 
   local color = rate == bestRate and NORMAL_FONT_COLOR or OTHER_COLOR
   row.bar:SetStatusBarColor(color.r, color.g, color.b)
@@ -269,13 +375,16 @@ local function placeBeside(tracker)
   moveTo(left, tracker:GetTop())
 end
 
--- Opening, closing, new entries and changed settings
+-- Opening, closing, new and deleted entries, and changed settings
 
 -- Measures and draws everything anew, with the list at its top.
-local function update()
-  -- Emptied before the row height changes: the list would still go by its old distance from the top, which can lie
-  -- beyond the last of the new rows and then raises an error.
-  list:RemoveDataProvider()
+-- keepsPlace: leaves the list where it is. Only while the row height is the same as at the last drawing.
+local function update(keepsPlace)
+  if not keepsPlace then
+    -- Emptied before the row height changes: the list would still go by its old distance from the top, which can lie
+    -- beyond the last of the new rows and then raises an error.
+    list:RemoveDataProvider()
+  end
 
   local history = BaggregateDB.history
   local best
@@ -293,7 +402,7 @@ local function update()
     setFacts(bestFacts, best)
   end
   sentence:SetShown(best == nil)
-  list:SetDataProvider(CreateDataProvider(history))
+  list:SetDataProvider(CreateDataProvider(history), keepsPlace)
 end
 
 local function redraw()
@@ -310,6 +419,21 @@ function ns.showSaved(entry)
   list:FindFrame(entry).flash:Restart()
 end
 
+-- The game's own box for questions. The entry comes back from StaticPopup_Show. Returns nothing: a returned value would
+-- keep the box open.
+StaticPopupDialogs[DELETE_QUESTION] = {
+  text = "Delete this session?\n%s, %s per hour",
+  button1 = DELETE,
+  button2 = CANCEL,
+  OnAccept = function(_, entry)
+    ns.removeEntry(BaggregateDB.history, entry)
+    update(ScrollBoxConstants.RetainScrollPosition)
+  end,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+}
+
 window:SetScript("OnShow", function()
   ns.setHistoryButton(true)
   update()
@@ -318,6 +442,8 @@ end)
 -- UISpecialFrames, so the window stays closed.
 window:SetScript("OnHide", function()
   ns.setHistoryButton(false)
+  pointAt(nil)
+  StaticPopup_Hide(DELETE_QUESTION)
 end)
 ns.makeMovable(window, holdCorner)
 

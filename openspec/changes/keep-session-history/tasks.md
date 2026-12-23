@@ -45,8 +45,8 @@ Nothing the player sees changes.
 
 ## 5. Pointing and deleting
 
-- [ ] 5.1 Add strip, X and both tooltips to the rows (decision 8; sheet: "States", "Text"), and extend `tests/history_test.lua`. Verify all checks pass and the test covers: strip and X stay while the pointer goes from the row to its X, only one row is ever lit, a row that is reused for another entry hides its own tooltip, and a tooltip of someone else is never hidden
-- [ ] 5.2 Let the X ask and delete (decision 7; sheet: "Delete asks"), with stand-ins for the question box in the table of 4.1, because `History.lua` writes to `StaticPopupDialogs` while it loads. They keep the data of the last call, as the game does. Verify all checks pass and the test covers "Delete one", "Cancel", "Reset while the game asks", "Another session while the game asks", "Closing the history while the game asks", "Best session deleted", "Last entry deleted" and "Deleted for good", and that the place in the list is kept
+- [x] 5.1 Add strip, X and both tooltips to the rows (decision 8; sheet: "States", "Text"), and extend `tests/history_test.lua`. Verify all checks pass and the test covers: strip and X stay while the pointer goes from the row to its X, only one row is ever lit, a row that is reused for another entry hides its own tooltip, and a tooltip of someone else is never hidden
+- [x] 5.2 Let the X ask and delete (decision 7; sheet: "Delete asks"), with stand-ins for the question box in the table of 4.1, because `History.lua` writes to `StaticPopupDialogs` while it loads. They keep the data of the last call, as the game does. Verify all checks pass and the test covers "Delete one", "Cancel", "Reset while the game asks", "Another session while the game asks", "Closing the history while the game asks", "Best session deleted", "Last entry deleted" and "Deleted for good", and that the place in the list is kept
 
 ## 6. Documentation
 

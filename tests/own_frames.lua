@@ -128,7 +128,8 @@ function standIns.newFrames(named)
   return created, Own, createFrame
 end
 
--- Everything of the game that only the history needs, for the globals of a test.
+-- Everything of the game that only the history needs, for the globals of a test. Also returns the game's box for
+-- questions, for the player's answers.
 -- createFrame: what newFrames returned.
 function standIns.newHistoryGlobals(createFrame)
   local VISIBLE_ROWS = 5
@@ -156,7 +157,8 @@ function standIns.newHistoryGlobals(createFrame)
     local rowByEntry, freeRows = {}, {}
 
     local function release(isKept)
-      for _, entry in ipairs(entries) do
+      for index = #entries, 1, -1 do -- from the end, so that the rows come back in the same order
+        local entry = entries[index]
         local row = rowByEntry[entry]
         if row and not isKept[entry] then
           rowByEntry[entry] = nil
@@ -235,7 +237,40 @@ function standIns.newHistoryGlobals(createFrame)
     end
   end
 
+  -- As in the game, a second question of the same kind takes the place of the first, and the box still has the data of
+  -- the last call after it was closed. Blizzard_StaticPopup/StaticPopup.lua:309, 450, 695, 846
+  local QUESTION = "BAGGREGATE_DELETE_SESSION"
+  local questions = standIns.strict("StaticPopupDialogs", {}, { [QUESTION] = true })
+  local box = { isOpen = false }
+  local function cancel()
+    if box.question.OnCancel then box.question.OnCancel(box, box.data) end
+    box.isOpen = false
+  end
+  local function ask(which, firstText, secondText, data)
+    if box.isOpen then cancel() end
+    box.question, box.data, box.isOpen = questions[which], data, true
+    box.text = box.question.text:format(firstText, secondText)
+  end
+  local function closeBox(which)
+    assert(which == QUESTION, "the addon closes a question of the game")
+    box.isOpen = false
+  end
+  function box.press(word)
+    assert(box.isOpen, "nothing was asked")
+    if word == box.question.button2 then return cancel() end
+    assert(word == box.question.button1, "there is no button " .. word)
+    box.isOpen = box.question.OnAccept(box, box.data) or false -- a returned value keeps it open
+  end
+  -- Returns whether there was a question to close. If so, Escape does nothing else.
+  function box.escape()
+    if not box.isOpen or not box.question.hideOnEscape then return false end
+    cancel()
+    return true
+  end
+
   return {
+    StaticPopupDialogs = questions, StaticPopup_Show = ask, StaticPopup_Hide = closeBox,
+    DELETE = "Delete", CANCEL = "Cancel",
     CreateScrollBoxListLinearView = newView,
     ScrollUtil = { InitScrollBoxListWithScrollBar = initList },
     ScrollBoxConstants = standIns.strict("ScrollBoxConstants", {
@@ -248,7 +283,7 @@ function standIns.newHistoryGlobals(createFrame)
     end,
     FormatShortDate = function(day, month, year) return ("%d/%02d/%02d"):format(month, day, year) end,
     HISTORY = "History", INCOMPLETE = "Incomplete", UNKNOWN = "Unknown",
-  }
+  }, box
 end
 
 -- The client's texts about loot, from GlobalStrings/<language>.lua in github.com/Ketho/BlizzardInterfaceResources,

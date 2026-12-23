@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit tests/history_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions and a few saved sessions,
--- presses the buttons, moves the windows, scrolls, changes the settings, and looks at what the history window shows and
--- where it stands. The stand-ins stop the test at any global name they do not have.
+-- presses the buttons, moves the windows, scrolls, points at rows, answers the question, changes the settings, and
+-- looks at what the history window shows and where it stands. The stand-ins stop the test at any global name they do
+-- not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -136,6 +137,68 @@ local function newGame(entries, session, texts)
   function Own:Restart() self.isRunning = true end
   function Own:Stop() self.isRunning = false end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
+  function Own:SetAlpha(alpha) self.alpha = alpha end
+  function Own:SetNormalTexture(file) self.art = file end
+  function Own:SetPushedTexture(file)
+    self.pushed = self:CreateTexture()
+    self.pushed:SetTexture(file)
+  end
+  function Own:GetPushedTexture() return self.pushed end
+
+  -- The mouse. It rests above the screen until a test moves it.
+
+  local mouse = { x = 0, y = SCREEN_HEIGHT + 1 } -- from the lower left corner of the screen
+  local list
+
+  local function isMouseIn(object, left, right, top, bottom) -- numbers: how much the area is smaller than the object
+    local leftEdge, rightEdge, topEdge, bottomEdge = edgesOf(object)
+    return mouse.x >= leftEdge + left and mouse.x <= rightEdge - right
+      and mouse.y <= topEdge - top and mouse.y >= bottomEdge + bottom
+  end
+  function Own:IsMouseOver() return isMouseIn(self, 0, 0, 0, 0) end
+  function Own:SetHitRectInsets(...) self.insets = { ... } end
+  function Own:EnableMouse() self.takesMouse, self.takesClicks = true, true end
+
+  -- A row gets the mouse only within the list, which cuts it off.
+  local function getsMouse(object)
+    if not object.scripts.OnEnter or not object:IsVisible() then return false end
+    local insets = object.insets or { 0, 0, 0, 0 }
+    return list:IsMouseOver() and isMouseIn(object, unpack(insets))
+  end
+  -- Gives the mouse to what lies under it by now, as the game does in the next frame. An X lies above its row.
+  function game.nextFrame()
+    local before, focus = mouse.focus, nil
+    for index = 1, mouse.isCovered and 0 or #created do
+      if getsMouse(created[index]) then focus = created[index] end
+    end
+    if focus == before then return end
+    mouse.focus = focus
+    if before then before.scripts.OnLeave(before) end
+    if focus then
+      focus.scripts.OnEnter(focus)
+      game.nextFrame() -- the X that has just appeared may lie under the mouse
+    end
+  end
+  -- Whether something loses the mouse as soon as it is hidden is not known, so a test can choose with leavesAtOnce.
+  local setShown = Own.SetShown
+  function Own:SetShown(shown)
+    setShown(self, shown)
+    local focus = mouse.focus
+    if focus and not focus:IsVisible() then
+      mouse.focus = nil
+      if game.leavesAtOnce then focus.scripts.OnLeave(focus) end
+    end
+  end
+
+  -- The game's shared tooltip. The addon may hide it only while it belongs to a part of the history.
+  local tooltip = {}
+  function tooltip:SetOwner(owner, anchor) self.owner, self.anchor, self.text = owner, anchor, nil end
+  function tooltip:IsOwned(owner) return self.owner == owner end
+  function tooltip:Show() self.isShown = true end
+  function tooltip:Hide()
+    assert(self.owner ~= "someone else", "the tooltip of someone else is hidden")
+    self.owner, self.text, self.isShown = nil, nil, false
+  end
 
   -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
   local function getMoneyString(copper, separatesThousands)
@@ -194,14 +257,17 @@ local function newGame(entries, session, texts)
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    GameTooltip = { IsOwned = function() return false end },
+    GameTooltip = tooltip,
+    GameTooltip_SetTitle = function(_, text, color) tooltip.text = text .. (color == gold and " (gold)" or "") end,
     NineSliceUtil = { UpdateCornerCropping = doNothing },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end
-  for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  local historyGlobals, box = standIns.newHistoryGlobals(createFrame)
+  for name, value in pairs(historyGlobals) do globals[name] = value end
+  game.box = box
   for name, text in pairs(texts or {}) do globals[name] = text end
 
   local writable = { SLASH_BAGGREGATE1 = true }
@@ -239,7 +305,7 @@ local function newGame(entries, session, texts)
   local function textIn(parent, font)
     return find(font, function(object) return object.parent == parent and object.font == font end)
   end
-  local list = find("list", function(object) return object.template == "WowScrollBoxList" end)
+  list = find("list", function(object) return object.template == "WowScrollBoxList" end)
   local bestZone = textIn(window.content, "UserScaledFontGameNormal")
   local bestFacts = find("best facts", function(object) return object.day and object.parent == window.content end)
   local sentence = textIn(window.content, "UserScaledFontGameHighlight")
@@ -268,6 +334,7 @@ local function newGame(entries, session, texts)
     button.scripts.OnClick(button, "LeftButton", false)
   end
   function game.escape()
+    if box.escape() then return end
     for _, name in ipairs(specialFrames) do
       if game[name]:IsShown() then game[name]:Hide() end
     end
@@ -302,6 +369,30 @@ local function newGame(entries, session, texts)
   end
   game.scroll = list.scroll
 
+  -- Moves the mouse to the middle of a visible row or of its X.
+  -- index: of the row, from the top. right, down: how far from the middle.
+  local function moveMouse(object, right, down)
+    local leftEdge, rightEdge, topEdge, bottomEdge = edgesOf(object)
+    mouse.x, mouse.y = (leftEdge + rightEdge) / 2 + (right or 0), (topEdge + bottomEdge) / 2 - (down or 0)
+    game.nextFrame()
+  end
+  function game.point(index, right, down) moveMouse(list.getRows()[index], right, down) end
+  function game.pointAtX(index, right, down) moveMouse(list.getRows()[index].delete, right, down) end
+  function game.pointAway()
+    mouse.x, mouse.y = 0, SCREEN_HEIGHT + 1
+    game.nextFrame()
+  end
+  -- Another window appears between the mouse and the history, or goes away.
+  function game.cover(isCovered)
+    mouse.isCovered = isCovered
+    game.nextFrame()
+  end
+  function game.askToDelete(index)
+    game.pointAtX(index)
+    mouse.focus.scripts.OnClick(mouse.focus, "LeftButton", false)
+  end
+  function game.takeTooltip() tooltip.owner, tooltip.text = "someone else", "Hearthstone" end
+
   -- What the window shows
 
   local function factsIn(facts)
@@ -323,11 +414,47 @@ local function newGame(entries, session, texts)
     local rows = {}
     for index, row in ipairs(list.getRows()) do
       assert(row:IsVisible(), "a row is hidden")
+      assert(not row.takesClicks, "the window cannot be dragged by this row")
       local color = ({ ["1 0.8 0"] = "gold", ["0.7 0.7 0.7"] = "gray" })[row.bar.barColor]
       rows[index] = ("%s | %s | %s | %s | %s %.0f%%"):format(row.zone.text, row.largerCoin.text, row.smallerCoin.text,
         factsIn(row.facts), assert(color, "color of the bar"), row.bar.value * 100)
     end
     return table.concat(rows, "\n")
+  end
+
+  -- The zones alone
+  function game.zones()
+    local zones = {}
+    for index, row in ipairs(list.getRows()) do zones[index] = row.zone.text end
+    return table.concat(zones, ", ")
+  end
+
+  -- How far the list stands from its top, in rows. Only for entries whose zones are numbered.
+  function game.distance()
+    local first = list.getRows()[1]
+    return first.zone.text:match("%d+$") - 1 + (first:GetTop() - list:GetTop()) / first.height
+  end
+
+  -- The rows with strip and X: their zones, and how bright the X is
+  function game.lit()
+    local lit = {}
+    for _, row in ipairs(list.getRows()) do
+      expectEqual("strip without X, or X without strip", row.strip:IsVisible(), row.delete:IsVisible())
+      if row.strip:IsVisible() then
+        expectEqual("brightness of the strip", row.strip.alpha, 0.2)
+        table.insert(lit, row.zone.text .. " " .. row.delete.alpha)
+      end
+    end
+    return table.concat(lit, ", ")
+  end
+
+  function game.tooltip()
+    if not tooltip.text then return "" end
+    if tooltip.owner ~= "someone else" then
+      assert(tooltip.isShown and tooltip.owner:IsVisible(), "a tooltip without its row")
+      expectEqual("place of the tooltip", tooltip.anchor, "ANCHOR_RIGHT")
+    end
+    return tooltip.text
   end
 
   function game.sentence() return sentence:IsVisible() and sentence.text or "" end
@@ -380,14 +507,21 @@ local function newGame(entries, session, texts)
     return table.concat(parts, ", ")
   end
 
-  -- Of the first row: strip, bar, day, right ends of both amounts
+  -- Of the first row: strip, bar, day, right ends of both amounts, X
   function game.rowLayout()
     local row = list.getRows()[1]
     local left = row:GetLeft()
     return table.concat({
       measure(row.flash.parent, row, 0), measure(row.bar, row, 0), measure(row.facts, row, 0),
       ("%g %g"):format(row.largerCoin:GetRight() - left, row.smallerCoin:GetRight() - left),
+      measure(row.delete, row, 0),
     }, ", ")
+  end
+
+  -- Of the X in the first row: both textures, and the place and size of the second while it is pressed
+  function game.deleteArt()
+    local button = list.getRows()[1].delete
+    return table.concat({ button.art, button.pushed.file, measure(button.pushed, button, 0) }, ", ")
   end
 
   -- No text is cut off, runs into another one or leaves its place.
@@ -456,8 +590,10 @@ do
   -- Light, number, zone, facts, line, list, scroll bar, line. The scroll bar gets its width from its template.
   expectEqual("layout", game.layout(),
     "0 25 274 62, 113 29 48 24, 80 56 114 12, 64 72 146 10, 0 92 274 8, -6 100 268 250, 266 100 0 250, 0 350 274 8")
-  -- Strip, bar, facts, right ends of the amounts
-  expectEqual("layout of a row", game.rowLayout(), "0 0 268 50, 6 37 256 8, 6 21 146 10, 233 262")
+  -- Strip, bar, facts, right ends of the amounts, X
+  expectEqual("layout of a row", game.rowLayout(), "0 0 268 50, 6 37 256 8, 6 21 146 10, 233 262, 248 19 14 14")
+  local art = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
+  expectEqual("art of the X", game.deleteArt(), art .. ", " .. art .. ", 1 1 14 14")
   game.expectFit("normal Text Size")
 
   game.set("scale", 2)
@@ -465,6 +601,7 @@ do
   -- The facts of Blackrock Depths are the widest part: day, length, character, sign and word, room for the X.
   local width = 80 + 16 + 90 + 16 + 100 + 16 + 12 + 3 + 100 + 24
   expectEqual("size of a row at 200%", game.rowLayout():match("^%S+ %S+ (%S+ %S+),"), 12 + width .. " 74")
+  expectEqual("the X at 200%", game.rowLayout():match("[^,]+$"), " " .. width - 8 .. " 38 14 14")
   expectRows("rows at 200%", game, 1)
   game.expectFit("200%")
   game.set("scale", 1.1)
@@ -782,6 +919,283 @@ do
   game.showInterface(true)
   expectEqual("open after the interface was hidden", game.isOpen(), false)
   expectEqual("button after the interface was hidden", game.button(), "Up")
+end
+
+-- Pointing at a row and at its X
+
+local WHY_INCOMPLETE = "Incomplete: some loot was not counted."
+
+for _, leavesAtOnce in ipairs({ true, false }) do
+  local at = leavesAtOnce and ", what is hidden loses the mouse at once" or ", what is hidden loses the mouse later"
+  local function openWith(entries)
+    local game = open(entries)
+    game.leavesAtOnce = leavesAtOnce
+    return game
+  end
+  local function expectPointed(name, game, lit, tooltip)
+    expectEqual(name .. at, game.lit(), lit)
+    expectEqual(name .. ", tooltip" .. at, game.tooltip(), tooltip or "")
+  end
+
+  local game = openWith(savedEntries())
+  expectPointed("nothing pointed at", game, "")
+  game.point(1)
+  expectPointed("a row", game, "Felwood 0.5")
+  game.pointAtX(1)
+  expectPointed("from the row to its X", game, "Felwood 1", "Delete (gold)")
+  game.point(1)
+  expectPointed("from the X to its row", game, "Felwood 0.5")
+  game.point(2)
+  expectPointed("the next row", game, "Eastern Plaguelands 0.5")
+  game.pointAtX(5)
+  expectPointed("straight to the X of an incomplete one", game, "Blackrock Depths 1", "Delete (gold)")
+  game.point(5)
+  expectPointed("an incomplete one", game, "Blackrock Depths 0.5", WHY_INCOMPLETE)
+  game.pointAtX(4)
+  expectPointed("from an incomplete one to another X", game, "Unknown 1", "Delete (gold)")
+  game.pointAway()
+  expectPointed("from the X out of the window", game, "")
+  game.point(5)
+  game.pointAway()
+  expectPointed("from an incomplete one out of the window", game, "")
+  -- 24 by 24 to click
+  for _, place in ipairs({ { -11, -11 }, { 11, 11 } }) do
+    game.pointAtX(3, place[1], place[2])
+    expectPointed("the edge of the X", game, "Westfall 1", "Delete (gold)")
+  end
+  for _, place in ipairs({ { -13, 0 }, { 0, -13 }, { 0, 13 } }) do
+    game.pointAtX(3, place[1], place[2])
+    expectPointed("beside the X", game, "Westfall 0.5")
+  end
+
+  -- The wheel turns under a mouse that rests.
+  game.point(5)
+  game.scroll(1)
+  expectPointed("scrolled, before the next frame", game, "Blackrock Depths 0.5", WHY_INCOMPLETE)
+  game.nextFrame()
+  expectPointed("scrolled", game, "Winterspring 0.5")
+  game.scroll(-1)
+  game.nextFrame()
+  expectPointed("scrolled back", game, "Blackrock Depths 0.5", WHY_INCOMPLETE)
+  game.pointAtX(5)
+  game.scroll(2)
+  game.nextFrame()
+  expectPointed("scrolled with the mouse on the X", game, "Tanaris 1", "Delete (gold)")
+
+  -- Every row gets another entry.
+  local entries = {}
+  for index = 1, 20 do entries[index] = newEntry(21, "Zone " .. index, 3600, "Anna", 10000, index % 5 == 0) end
+  for _, isX in ipairs({ false, true }) do
+    game = openWith(entries)
+    if isX then game.pointAtX(5) else game.point(5) end
+    game.scroll(8)
+    expectPointed("rows with other entries", game, "")
+    game.nextFrame()
+    expectPointed("rows with other entries, next frame", game, isX and "Zone 13 1" or "Zone 13 0.5",
+      isX and "Delete (gold)" or "")
+  end
+
+  -- The lower half of the sixth row lies below the list.
+  game = openWith(entries)
+  game.scroll(0.5)
+  game.point(6, 0, -5)
+  expectPointed("a row that is cut off", game, "Zone 6 0.5")
+  game.point(6, 0, 5)
+  expectPointed("below the list", game, "")
+
+  -- Another window covers the row, so it stays lit until another one is pointed at.
+  for _, point in ipairs({ "point", "pointAtX" }) do
+    game = openWith(savedEntries())
+    game[point](5)
+    game.cover(true)
+    expectPointed(point .. ", covered", game, "Blackrock Depths 0.5")
+    game.point(2)
+    game.cover(false)
+    expectPointed(point .. ", not covered any more", game, "Eastern Plaguelands 0.5")
+  end
+
+  -- Closed or drawn anew while the mouse rests
+  for _, point in ipairs({ "point", "pointAtX" }) do
+    for name, change in pairs({
+      Escape = function() game.escape() end,
+      ["the interface was hidden"] = function() game.showInterface(false) end,
+      ["Reset"] = function() game.press("Reset") end,
+      ["a new Text Size"] = function() game.set("scale", 2) end,
+    }) do
+      game = openWith(savedEntries())
+      game[point](5)
+      change()
+      expectPointed(point .. ", " .. name, game, "")
+      if not game.isOpen() and game.BaggregateTracker:IsVisible() then
+        game.press("History")
+        expectPointed(point .. ", opened after " .. name, game, "")
+      end
+    end
+  end
+
+  -- The tooltip has been taken by someone else. The stand-in stops the test if it is hidden.
+  game = openWith(savedEntries())
+  game.point(5)
+  game.takeTooltip()
+  game.pointAway()
+  game.point(1)
+  game.takeTooltip()
+  game.scroll(2)
+  game.set("scale", 2)
+  game.escape()
+  expectEqual("the tooltip of someone else" .. at, game.tooltip(), "Hearthstone")
+end
+
+-- Deleting
+
+-- The zones of the saved entries
+local function zonesIn(entries)
+  local zones = {}
+  for index, entry in ipairs(entries) do zones[index] = entry.zone end
+  return table.concat(zones, ", ")
+end
+
+local function threeEntries()
+  return {
+    newEntry(23, "Felwood", 3600, "Anna", 500000), newEntry(22, "Westfall", 3600, "Anna", 1000000, true),
+    newEntry(21, "Tanaris", 3600, "Anna", 250045),
+  }
+end
+
+do
+  local entries = threeEntries()
+  local game = open(entries)
+  game.pointAtX(2)
+  expectEqual("asked before the click", game.box.isOpen, false)
+  game.askToDelete(2)
+  expectEqual("the question", game.box.text, "Delete this session?\nWestfall, 12/22/26, 100g per hour")
+  local question = game.box.question
+  expectEqual("how the question behaves", table.concat({
+    question.button1, question.button2, question.timeout, tostring(question.whileDead), tostring(question.multiple),
+    tostring(question.exclusive),
+  }, " "), "Delete Cancel 0 true nil nil")
+  expectEqual("not deleted before the answer", zonesIn(entries), "Felwood, Westfall, Tanaris")
+
+  game.cover(true) -- the question lies over the row
+  game.box.press("Delete")
+  expectEqual("the question after Delete", game.box.isOpen, false)
+  expectEqual("delete one", zonesIn(entries), "Felwood, Tanaris")
+  expectEqual("best session deleted, the next best one", game.best(), "50g | Felwood | 12/23/26 01:00:00 Anna")
+  expectEqual("best session deleted, rows", game.rows(),
+    "Felwood | 50g |  | 12/23/26 01:00:00 Anna | gold 100%\nTanaris | 25g |  | 12/21/26 01:00:00 Anna | gray 50%")
+  expectEqual("the next entry is not lit yet", game.lit(), "")
+  game.cover(false)
+  expectEqual("the next entry under the mouse", game.lit(), "Tanaris 1")
+  expectEqual("deleting makes no sound of ours", table.concat(game.sounds, " "), "on")
+
+  game.box.question.OnAccept(game.box, game.box.data)
+  expectEqual("the same answer again", zonesIn(entries), "Felwood, Tanaris")
+
+  -- "Deleted for good"
+  game = open(entries)
+  expectEqual("after the next login", game.zones(), "Felwood, Tanaris")
+end
+
+for _, answer in ipairs({ "Cancel", "Escape" }) do
+  local entries = threeEntries()
+  local game = open(entries)
+  game.askToDelete(2)
+  if answer == "Escape" then game.escape() else game.box.press(answer) end
+  expectEqual("the question after " .. answer, game.box.isOpen, false)
+  expectEqual("the history after " .. answer, game.isOpen(), true)
+  expectEqual("saved after " .. answer, zonesIn(entries), "Felwood, Westfall, Tanaris")
+  expectEqual("shown after " .. answer, game.zones(), "Felwood, Westfall, Tanaris")
+end
+
+do
+  local entries = threeEntries()
+  local game = open(entries)
+  game.askToDelete(1)
+  local text = game.box.text
+  game.press("Reset")
+  game.toggleTracker()
+  expectEqual("Reset while the game asks, the question", game.box.isOpen and game.box.text, text)
+  expectEqual("Reset while the game asks, rows", game.zones(), "Duskwood, Felwood, Westfall, Tanaris")
+  game.box.press("Delete")
+  expectEqual("Reset while the game asks, saved", zonesIn(entries), "Duskwood, Westfall, Tanaris")
+  expectEqual("Reset while the game asks, shown", game.zones(), "Duskwood, Westfall, Tanaris")
+end
+
+do
+  local entries = threeEntries()
+  local game = open(entries)
+  game.askToDelete(1)
+  game.askToDelete(3)
+  expectEqual("another session while the game asks", game.box.text,
+    "Delete this session?\nTanaris, 12/21/26, 25g per hour")
+  game.box.press("Delete")
+  expectEqual("only the other one is deleted", zonesIn(entries), "Felwood, Westfall")
+  expectEqual("there is no second question", game.box.isOpen, false)
+end
+
+for way, close in pairs({
+  X = function(game) game.close() end,
+  History = function(game) game.press("History") end,
+  -- The game closes the windows that Escape closes, but not the question.
+  ["losing control"] = function(game) game.BaggregateHistory:Hide() end,
+  ["hiding the interface"] = function(game) game.showInterface(false) end,
+}) do
+  local entries = threeEntries()
+  local game = open(entries)
+  game.askToDelete(2)
+  close(game)
+  expectEqual("the question after closing with " .. way, game.box.isOpen, false)
+  expectEqual("saved after closing with " .. way, zonesIn(entries), "Felwood, Westfall, Tanaris")
+end
+
+do
+  local entries = { newEntry(21, nil, 1800, "Anna", 61728394.5) }
+  local game = open(entries)
+  game.set("isColorblind", true)
+  game.askToDelete(1)
+  expectEqual("the question without a zone", game.box.text,
+    "Delete this session?\nUnknown, 12/21/26, 12,345 gold 67 silver per hour")
+  game.box.press("Delete")
+  expectEqual("last entry deleted, saved", #entries, 0)
+  expectEqual("last entry deleted, best session", game.best(), "-- |  | no facts | no light")
+  expectEqual("last entry deleted, rows", game.rows(), "")
+  expectEqual("last entry deleted, sentence", game.sentence(), NOTHING_SAVED)
+  expectEqual("last entry deleted, size", game.size(), SIZE)
+end
+
+-- Two entries with the same values
+do
+  local entries = repeated(2, 21, "Westfall", 3600, "Anna", 10000)
+  local first = entries[1]
+  local game = open(entries)
+  game.askToDelete(2)
+  game.box.press("Delete")
+  expectEqual("the one that stays", #entries == 1 and entries[1], first)
+end
+
+-- The place in the list. The deleted entry is the widest one, so the window gets narrower too.
+-- row: where the deleted entry stands. distance: from the top of the list, in rows.
+for _, case in ipairs({
+  { scrolled = 0, deleted = 2, row = 2, distance = 0, zones = "Zone 1, Zone 3, Zone 4, Zone 5, Zone 6" },
+  { scrolled = 10, deleted = 13, row = 3, distance = 10, zones = "Zone 11, Zone 12, Zone 14, Zone 15, Zone 16" },
+  { scrolled = 10.5, deleted = 13, row = 3, distance = 10.5,
+    zones = "Zone 11, Zone 12, Zone 14, Zone 15, Zone 16, Zone 17" },
+  { scrolled = 25, deleted = 30, row = 5, distance = 24, zones = "Zone 25, Zone 26, Zone 27, Zone 28, Zone 29" },
+}) do
+  local entries = {}
+  for index = 1, 30 do
+    entries[index] = newEntry(21, "Zone " .. index, 3600, index == case.deleted and ("x"):rep(60) or "Anna", 10000)
+  end
+  local game = open(entries)
+  game.scroll(case.scrolled)
+  local width = game.BaggregateHistory.width
+  game.askToDelete(case.row)
+  game.box.press("Delete")
+  local at = ", scrolled by " .. case.scrolled
+  expectEqual("the rows after a deletion" .. at, game.zones(), case.zones)
+  expectEqual("the place in the list" .. at, game.distance(), case.distance)
+  assert(game.BaggregateHistory.width < width, "the window did not get narrower" .. at)
+  game.expectFit("after a deletion" .. at)
 end
 
 print("history_test: ok")
