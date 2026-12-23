@@ -54,3 +54,7 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 4. Point at a row. It lights up, and the other parts of the bar darken. In the open bags the items it counts glow light blue, and every other slot goes dark. All of it ends when the mouse leaves. With separate bags, close one that holds some of the items and point at the row again: a tooltip says how many are in closed bags.
 5. Click Filter and switch a quality off. Its row disappears, the total drops, the marks appear, and the button stays where it is. Type `/reload`: the quality is still off.
 6. Close the bags and type `/baggregate`. The panel opens centred, a little above the middle of the screen. The command or Escape closes it.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
