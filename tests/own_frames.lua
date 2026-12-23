@@ -1,6 +1,6 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
 -- They accept every call and remember what the tests look at. Also the parts of the game that only the history needs,
--- and the client's texts about loot.
+-- and the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -326,5 +326,90 @@ standIns.texts = {
     COPPER_AMOUNT = "%d 코퍼",
   },
 }
+
+-- The client's texts about a kill, from the same files. Their names are COMBATLOG_XPGAIN_ and one of these. In every
+-- language they are the lines 4388 to 4402, in this order.
+local KILL_TEXTS = {
+  "EXHAUSTION1", "EXHAUSTION1_GROUP", "EXHAUSTION1_RAID", -- 4388 to 4390
+  "EXHAUSTION2", "EXHAUSTION2_GROUP", "EXHAUSTION2_RAID", -- 4391 to 4393
+  "EXHAUSTION4", "EXHAUSTION4_GROUP", "EXHAUSTION4_RAID", -- 4394 to 4396
+  "EXHAUSTION5", "EXHAUSTION5_GROUP", "EXHAUSTION5_RAID", -- 4397 to 4399
+  "FIRSTPERSON", "FIRSTPERSON_GROUP", "FIRSTPERSON_RAID", -- 4400 to 4402
+}
+for language, texts in pairs({
+  English = {
+    "%s dies, you gain %d experience. (%s exp %s bonus)",
+    "%s dies, you gain %d experience. (%s exp %s bonus, +%d group bonus)",
+    "%s dies, you gain %d experience. (%s exp %s bonus, -%d raid penalty)",
+    "%s dies, you gain %d experience. (%s exp %s bonus)",
+    "%s dies, you gain %d experience. (%s exp %s bonus, +%d group bonus)",
+    "%s dies, you gain %d experience. (%s exp %s bonus, -%d raid penalty)",
+    "%s dies, you gain %d experience. (%s exp %s penalty)",
+    "%s dies, you gain %d experience. (%s exp %s penalty, +%d group bonus)",
+    "%s dies, you gain %d experience. (%s exp %s penalty, -%d raid penalty)",
+    "%s dies, you gain %d experience. (%s exp %s penalty)",
+    "%s dies, you gain %d experience. (%s exp %s penalty, +%d group bonus)",
+    "%s dies, you gain %d experience. (%s exp %s penalty, -%d raid penalty)",
+    "%s dies, you gain %d experience.",
+    "%s dies, you gain %d experience. (+%d group bonus)",
+    "%s dies, you gain %d experience. (-%d raid penalty)",
+  },
+  German = {
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Bonus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Bonus, +%5$d Gruppen-Bonus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Bonus, -%5$d Schlachtzugsmalus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Bonus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Bonus, +%5$d Gruppen-Bonus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Bonus, -%5$d Schlachtzugsmalus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s-Erf. %4$s-Abzug)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Abzug, +%5$d Gruppen-Bonus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Abzug, -%5$d Schlachtzugsmalus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s-Erf. %4$s-Abzug)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Abzug, +%5$d Gruppen-Bonus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (%3$s Erf. %4$s Abzug, -%5$d Schlachtzugsmalus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung.",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (+%3$d Gruppen-Bonus)",
+    "%1$s stirbt, Ihr bekommt %2$d Erfahrung. (-%3$d Schlachtzugsmalus)",
+  },
+  Russian = {
+    "%1$s погибает, вы получаете %2$d |4очко:очка:очков; опыта (%4$s: %3$s).",
+    "%1$s погибает, вы получаете опыт: %2$d (%4$s: %3$s, группа: +%5$d).",
+    "%1$s погибает, вы получаете %2$d |4очко:очка:очков; опыта (%4$s: %3$s, рейдовый штраф: %5$d).",
+    "%1$s погибает, вы получаете %2$d |4очко:очка:очков; опыта (%4$s: %3$s).",
+    "%1$s погибает, вы получаете %2$d |4очко:очка:очков; опыта (%4$s: %3$s, группа: +%5$d).",
+    "%1$s погибает, вы получаете %2$d |4очко:очка:очков; опыта (%4$s: %3$s, рейдовый штраф: %5$d).",
+    "%1$s погибает, вы получаете %2$d |4очко:очка:очков; опыта (штраф %4$s: %3$s).",
+    "%1$s погибает, вы получаете %2$d |4очко:очка:очков; опыта (штраф %4$s: %3$s, группа: +%5$d).",
+    "%1$s погибает, вы получаете %2$d |4очко:очка:очков; опыта (штраф %4$s: %3$s, рейдовый штраф: %5$d).",
+    "%1$s погибает, вы получаете %2$d |4очко:очка:очков; опыта (штраф %4$s: %3$s).",
+    "%1$s погибает, вы получаете опыт: %2$d (штраф %4$s: %3$s, группа: +%5$d).",
+    "%1$s погибает, вы получаете опыт: %2$d (штраф %4$s: %3$s, рейдовый штраф: %5$d).",
+    "%s погибает, вы получаете %d |4очко:очка:очков; опыта.",
+    "%s погибает, вы получаете опыт: %d. (Группа: +%d)",
+    "%1$s погибает, вы получаете опыт: %2$d (рейдовый штраф: %3$d).",
+  },
+  Korean = {
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 보너스 %3$s)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 보너스 %3$s, 파티 경험치 보너스 +%5$d)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 보너스 %3$s, 공격대 경험치 패널티 -%5$d)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 보너스 %3$s)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 보너스 %3$s, 파티 경험치 보너스 +%5$d)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 보너스 %3$s, 공격대 경험치 패널티 -%5$d)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 패널티 %3$s)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 패널티 %3$s, 파티 경험치 보너스 +%5$d)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 패널티 %3$s, 공격대 경험치 패널티 -%5$d)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 패널티 %3$s)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 패널티 %3$s, 파티 경험치 보너스 +%5$d)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (%4$s 경험치 패널티 %3$s, 공격대 경험치 패널티 -%5$d)",
+    "%s|1이;가; 죽었습니다. %d의 경험치를 획득했습니다.",
+    "%s|1이;가; 죽었습니다. %d의 경험치를 획득했습니다. (파티 경험치 보너스 +%d)",
+    "%1$s|1이;가; 죽었습니다. %2$d의 경험치를 획득했습니다. (공격대 경험치 패널티 -%3$d)",
+  },
+}) do
+  standIns.texts[language] = standIns.texts[language] or {}
+  for place, text in ipairs(texts) do
+    standIns.texts[language]["COMBATLOG_XPGAIN_" .. KILL_TEXTS[place]] = text
+  end
+end
 
 return standIns

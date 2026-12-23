@@ -18,14 +18,14 @@ From group 4 until group 5 all XP is shown under Other, so no version is release
 
 Nothing the player sees changes.
 
-- [ ] 1.1 Add counting, splitting, XP per hour and the minutes to the next level to `Earnings.lua` (decisions 1, 2, 3, 5, 6 and the first table of decision 7), describe the fields of the XP session at the top of the file, and extend `tests/earnings_test.lua`. Verify all checks pass, the cases for gold are unchanged, and the test covers:
+- [x] 1.1 Add counting, splitting, XP per hour and the minutes to the next level to `Earnings.lua` (decisions 1, 2, 3, 5, 6 and the first table of decision 7), describe the fields of the XP session at the top of the file, and extend `tests/earnings_test.lua`. Verify all checks pass, the cases for gold are unchanged, and the test covers:
   - counting: "Compared with the game's own bar", "New level" in the order the design records, with a reading while all values are still old, and in all six orders in which level, XP and maximum can arrive, "Several levels in one session", new XP that equals the old, which counts with the next gain, two equal readings, XP 0 with the old maximum and with maximum 0, and "XP during a pause" across a new level
   - splitting: "A kill", "A kill with a rested bonus in two steps", "The bar moves before the message", also between the two steps of a bonus, "A kill and a quest at once", "A discovery", "Quest reported too late", "A message without XP", a message long after XP that is still waiting, unnamed gains every 0.4 seconds, of which the first reaches Other after one second, and settling without a time
   - after every single step of all these cases: Kills + Quests + Other is Total, and none of the four is lower than before
   - `inLevel`: "Part of this session", "New level", "Earned while paused"
   - "Reached during a session", with maximum 0 and with a new maximum at the highest level, a second reading there, a running session that is already there, which only pauses, and a paused session at that level
   - "Half an hour", "Rounded down", "Small number", 59.9 and 60 seconds, "Nothing earned", 1,000,000 per hour, and all scenarios of "Time to the next level"
-- [ ] 1.2 Let `toPatterns` in `Earnings.lua` read numbered codes and add `ns.createKillReader` (decision 4). Put the texts it needs into `tests/own_frames.lua` in English, German, Russian and Korean, each with its line in GlobalStrings. Verify all checks pass, every case for loot and coins is unchanged, and `tests/earnings_test.lua` covers:
+- [x] 1.2 Let `toPatterns` in `Earnings.lua` read numbered codes and add `ns.createKillReader` (decision 4). Put the texts it needs into `tests/own_frames.lua` in English, German, Russian and Korean, each with its line in GlobalStrings. Verify all checks pass, every case for loot and coins is unchanged, and `tests/earnings_test.lua` covers:
   - "German client" in German, Russian and Korean, and the same in English: alone, with a rested bonus, in a group and in a raid. Russian and Korean once with the grammar codes and once with the words in their place
   - a creature with digits, a comma and a hyphen in its name
   - not read: "You gain 170 experience.", its variants for groups and raids, a discovery, and a loot message

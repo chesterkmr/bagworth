@@ -1,5 +1,6 @@
 -- Counts what a farming session brought in: its time, its gold per hour and the items waiting for a price.
--- Also decides what the history keeps of it, and reads the messages in which the game reports loot.
+-- Also decides what the history keeps of it, does the same counting for the XP of an XP session, and reads the
+-- messages in which the game reports loot and kills.
 -- Pure Lua: no WoW globals here. Time, prices and the client's texts are passed in, so all of it can be tested
 -- outside the game.
 --
@@ -14,12 +15,26 @@
 --     A session from v0.0.1-alpha has neither.
 --
 -- The history is a list of { startedAt, zone, character, seconds, copper, isIncomplete }, the last started first.
+--
+-- An XP session is { activeSeconds, runningSince, kills, quests, other, inLevel, level, xp, xpMax, unnamed,
+-- unnamedSince, named }. It has the same clock, so getSeconds, pauseSession, resumeSession, closeSession and
+-- reopenSession take both kinds.
+--   kills, quests, other: the XP of the session by source. Together they are its Total.
+--   inLevel: how much of xp was counted by this session, also what still waits in unnamed
+--   level, xp, xpMax: the last reading of the game's XP bar. At the highest level only level is taken over: xp and
+--     xpMax stay those of the level before, and inLevel no longer fits them.
+--   unnamed: XP that was gained but is in no row yet, because a message may still name its source.
+--     unnamedSince is when the oldest of it came, and means nothing while unnamed is 0.
+--   named: list of { row, amount, since }, the last named last: XP that messages have named and the bar has not
+--     brought yet. row is "kills" or "quests".
 
 local _, ns = ...
 
-local SECONDS_PER_HOUR = 3600
+local SECONDS_PER_HOUR, MINUTES_PER_HOUR = 3600, 60
 local MIN_SECONDS = 60 -- with less, one lucky drop would give an absurd amount per hour
 local SILVER, GOLD = 100, 10000 -- in copper
+local MAX_UNNAMED_SECONDS = 1 -- how long XP waits for a message that names its source
+local MAX_NAMED_SECONDS = 5 -- how long a message waits for its XP. The longest wait recorded is 0.42 seconds.
 
 function ns.startSession(now, startedAt, zone)
   return {
@@ -57,10 +72,17 @@ function ns.reopenSession(session, now, isReload)
   end
 end
 
+-- Returns the amount per hour with its fractions, or nil in the first minute.
+local function getExactRate(amount, seconds)
+  if seconds < MIN_SECONDS then return end
+  return amount * SECONDS_PER_HOUR / seconds
+end
+
 -- Returns copper per hour, or nil in the first minute. From 1 gold up it is rounded down to full silver.
 function ns.getRate(copper, seconds)
-  if seconds < MIN_SECONDS then return end
-  local perHour = math.floor(copper * SECONDS_PER_HOUR / seconds)
+  local exact = getExactRate(copper, seconds)
+  if not exact then return end
+  local perHour = math.floor(exact)
   return perHour < GOLD and perHour or perHour - perHour % SILVER
 end
 
@@ -143,6 +165,105 @@ function ns.getBest(history)
   return best, bestRate
 end
 
+function ns.startXPSession(now, level, xp, xpMax)
+  return {
+    activeSeconds = 0, runningSince = now, kills = 0, quests = 0, other = 0, inLevel = 0,
+    level = level, xp = xp, xpMax = xpMax, unnamed = 0, named = {},
+  }
+end
+
+-- Moves unnamed XP to the rows of the named amounts, the last named first: an older one that is still there is more
+-- likely one whose XP never comes. One amount can be paid in several steps, and one step can pay several.
+local function payNamed(session)
+  local named = session.named
+  while session.unnamed > 0 and #named > 0 do
+    local last = named[#named]
+    local paid = math.min(session.unnamed, last.amount)
+    session[last.row] = session[last.row] + paid
+    session.unnamed = session.unnamed - paid
+    last.amount = last.amount - paid
+    if last.amount == 0 then table.remove(named) end
+  end
+end
+
+local function countXP(session, now, amount)
+  session.inLevel = session.inLevel + amount
+  if session.unnamed == 0 then session.unnamedSince = now end
+  session.unnamed = session.unnamed + amount
+  payNamed(session)
+end
+
+-- Gives XP that has waited long enough for its name to other, and drops named amounts whose XP did not come.
+-- Without now it does so with all of them, for a pause or a logout.
+function ns.settleXP(session, now)
+  if session.unnamed > 0 and (not now or now - session.unnamedSince >= MAX_UNNAMED_SECONDS) then
+    session.other = session.other + session.unnamed
+    session.unnamed = 0
+  end
+  local named = session.named
+  while named[1] and (not now or now - named[1].since >= MAX_NAMED_SECONDS) do
+    table.remove(named, 1)
+  end
+end
+
+-- For a message that names the source of XP. row: "kills" or "quests"
+function ns.nameXP(session, now, row, amount)
+  ns.settleXP(session, now)
+  table.insert(session.named, { row = row, amount = amount, since = now })
+  payNamed(session)
+end
+
+-- Takes a new reading of the game's XP bar. A running session counts what it has more than the last one.
+-- The maximum shows a new level, not the number of the level, because the three can arrive one after the other. What
+-- can only be half of a new level counts nothing, and the last reading stays: another maximum with the same XP, or
+-- less XP with the same maximum.
+-- isHighest: whether the character is at the highest level. xp and xpMax are not looked at then.
+function ns.readXP(session, now, level, xp, xpMax, isHighest)
+  ns.settleXP(session, now)
+  local isRunning = session.runningSince ~= nil
+
+  if isHighest then
+    if isRunning then
+      -- More than the rest of the last level does not fit in.
+      if level > session.level then countXP(session, now, session.xpMax - session.xp) end
+      ns.settleXP(session)
+      ns.pauseSession(session, now)
+    end
+    session.level = level
+    return
+  end
+
+  if xpMax == 0 then return end
+  local isNewLevel = xpMax ~= session.xpMax
+  if isRunning and isNewLevel then
+    if xp == session.xp then return end
+    countXP(session, now, session.xpMax - session.xp + xp)
+    session.inLevel = xp
+  elseif isRunning then
+    if xp < session.xp then return end
+    countXP(session, now, xp - session.xp)
+  elseif isNewLevel then
+    session.inLevel = 0
+  end
+  session.level, session.xp, session.xpMax = level, xp, xpMax
+end
+
+-- Returns XP per hour rounded down to three digits followed by zeros, and the exact number. Nil in the first minute.
+function ns.getXPPerHour(session, now)
+  local exact = getExactRate(session.kills + session.quests + session.other, ns.getSeconds(session, now))
+  if not exact then return end
+  local perHour, unit = math.floor(exact), 1
+  while perHour >= 1000 * unit do unit = unit * 10 end
+  return perHour - perHour % unit, exact
+end
+
+-- Returns the full minutes to the next level, or nil while XP per hour is unknown or shown as 0.
+-- perHour: the exact number from getXPPerHour
+function ns.getMinutesToLevel(session, perHour)
+  if not perHour or perHour < 1 then return end
+  return math.floor((session.xpMax - session.xp) * MINUTES_PER_HOUR / perHour)
+end
+
 -- Grammar codes in the client's texts, by the character after the "|", and how to split what follows it into
 -- the words and the rest: "|4one:few:many;" and "|1a;b;". The game puts one of the words in place of the code.
 local GRAMMAR_CODES = { ["1"] = "^(.-;.-;)(.*)$", ["4"] = "^(.-;)(.*)$" }
@@ -163,12 +284,14 @@ local function getForms(text)
 end
 
 -- Returns the Lua patterns for all forms of the named texts, in the order of the names. %s and %d become captures.
+-- Some languages number them, as in %1$s. The number is dropped, so use only texts whose codes stand in the order in
+-- which the caller wants the captures.
 local function toPatterns(texts, ...)
   local patterns = {}
   for _, name in ipairs({ ... }) do
     for _, form in ipairs(getForms(texts[name])) do
-      -- The first step escapes all punctuation, which turns "%s" into "%%s".
-      local pattern = form:gsub("%p", "%%%0"):gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)")
+      -- The second step escapes all punctuation, which turns "%s" into "%%s".
+      local pattern = form:gsub("%%%d%$", "%%"):gsub("%p", "%%%0"):gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)")
       table.insert(patterns, pattern)
     end
   end
@@ -231,4 +354,22 @@ function ns.createReader(texts)
   end
 
   return reader
+end
+
+-- texts as for createReader. Returns a function that returns the XP of a message about a dead creature, or nil for any
+-- other message. The game's lines without a name are left out: it uses them for quests and other gains alike.
+function ns.createKillReader(texts)
+  local names = {}
+  for _, bonus in ipairs({ "FIRSTPERSON", "EXHAUSTION1", "EXHAUSTION2", "EXHAUSTION4", "EXHAUSTION5" }) do
+    for _, group in ipairs({ "", "_GROUP", "_RAID" }) do
+      table.insert(names, "COMBATLOG_XPGAIN_" .. bonus .. group)
+    end
+  end
+  local kills = toPatterns(texts, unpack(names))
+
+  return function(message)
+    -- Whether the client separates thousands here is not known, so "1,234" and "1.234" are read as well.
+    local _, xp = matchWhole(message:gsub("(%d)[.,](%d)", "%1%2"), kills)
+    return tonumber(xp)
+  end
 end

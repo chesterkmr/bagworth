@@ -1,6 +1,6 @@
 -- Run from the repo root: luajit tests/earnings_test.lua
--- Loads Earnings.lua the way the game does and checks the session time, gold per hour, the waiting list, the history
--- and the reading of loot messages.
+-- Loads Earnings.lua the way the game does and checks the session time, gold per hour, the waiting list, the history,
+-- the counting and splitting of XP, and the reading of loot and kill messages.
 
 local ns = {}
 assert(loadfile("Earnings.lua"))("Baggregate", ns)
@@ -322,6 +322,359 @@ do
   expectBest("a tie", { newer, older }, newer, 5 * GOLD)
 end
 
+-- XP sessions
+
+-- Starts an XP session. Every step takes the seconds since Start first, except settle without a time, and is followed
+-- by the checks that hold at any moment.
+local function startXP(name, ...)
+  local session = ns.startXPSession(START, ...)
+  local case, before = { session = session }, { 0, 0, 0, 0 }
+
+  local function check()
+    -- With an hour on the clock, the exact XP per hour is what Earnings.lua takes for Total.
+    local _, total = ns.getXPPerHour({
+      activeSeconds = HOUR, kills = session.kills, quests = session.quests, other = session.other,
+    })
+    local amounts = { session.kills, session.quests, session.other, total }
+    expectEqual(name .. ", Kills + Quests + Other", amounts[1] + amounts[2] + amounts[3], total)
+    for place, amount in ipairs(amounts) do
+      assert(amount >= before[place], name .. ": an amount is lower than before")
+    end
+    before = amounts
+  end
+
+  function case.read(seconds, ...)
+    ns.readXP(session, START + seconds, ...)
+    check()
+  end
+  function case.name(seconds, row, amount)
+    ns.nameXP(session, START + seconds, row, amount)
+    check()
+  end
+  function case.settle(seconds)
+    ns.settleXP(session, seconds and START + seconds)
+    check()
+  end
+  function case.pause(seconds)
+    ns.settleXP(session)
+    ns.pauseSession(session, START + seconds)
+    check()
+  end
+  function case.expect(step, kills, quests, other)
+    expectEqual(("%s, %s, kills"):format(name, step), session.kills, kills)
+    expectEqual(("%s, %s, quests"):format(name, step), session.quests, quests)
+    expectEqual(("%s, %s, other"):format(name, step), session.other, other)
+  end
+  return case
+end
+
+-- Counting
+
+do
+  local case = startXP("compared with the game's own bar", 5, 201, 400)
+  case.expect("at Start", 0, 0, 0)
+  case.read(10, 5, 251, 400)
+  case.read(20, 5, 251, 400)
+  case.read(30, 5, 353, 400)
+  case.settle(31)
+  case.expect("two gains and two equal readings", 0, 0, 152)
+end
+
+do -- as recorded in the client, see "Context" in openspec/changes/track-xp/design.md
+  local case = startXP("new level as recorded", 5, 353, 400)
+  case.name(0, "kills", 50)
+  case.read(0, 5, 353, 400)
+  case.expect("all values still old", 0, 0, 0)
+  case.read(0.33, 6, 3, 900)
+  case.expect("all values new", 50, 0, 0)
+  expectEqual("new level as recorded, counted in this level", case.session.inLevel, 3)
+  expectEqual("new level as recorded, level", case.session.level, 6)
+  case.read(0.33, 6, 3, 900)
+  case.read(0.33, 6, 3, 900)
+  case.expect("read again", 50, 0, 0)
+end
+
+for _, order in ipairs({
+  { "level", "xp", "xpMax" }, { "level", "xpMax", "xp" }, { "xp", "level", "xpMax" },
+  { "xp", "xpMax", "level" }, { "xpMax", "level", "xp" }, { "xpMax", "xp", "level" },
+}) do
+  local name = "new level, " .. table.concat(order, " before ")
+  local case = startXP(name, 5, 353, 400)
+  local old, new = { level = 5, xp = 353, xpMax = 400 }, { level = 6, xp = 3, xpMax = 900 }
+  case.name(0, "kills", 50)
+  for place, value in ipairs(order) do
+    old[value] = new[value]
+    case.read(place / 10, old.level, old.xp, old.xpMax)
+    assert(case.session.kills == 0 or case.session.kills == 50, name .. ": only a part is counted")
+    expectEqual(name .. ", XP without a name", case.session.unnamed, 0)
+  end
+  case.expect("all have arrived", 50, 0, 0)
+  expectEqual(name .. ", counted in this level", case.session.inLevel, 3)
+  case.read(10, 6, 13, 900)
+  case.settle()
+  case.expect("the next gain", 50, 0, 10)
+end
+
+do
+  local case = startXP("several levels in one session", 5, 353, 400)
+  case.read(10, 6, 3, 900) -- 50
+  case.read(20, 6, 880, 900) -- 877
+  case.read(30, 7, 30, 1400) -- 50
+  case.read(40, 8, 10, 2000) -- 1380
+  case.read(50, 8, 110, 2000) -- 100
+  case.settle()
+  case.expect("the end", 0, 0, 2457)
+end
+
+do
+  local case = startXP("new XP that equals the old", 5, 353, 400)
+  case.read(1, 6, 353, 900)
+  case.settle()
+  case.expect("cannot be told from XP that is on its way", 0, 0, 0)
+  case.read(10, 6, 360, 900)
+  case.settle()
+  case.expect("counts with the next gain", 0, 0, 407)
+end
+
+do
+  local case = startXP("XP 0", 5, 353, 400)
+  case.read(1, 5, 0, 400)
+  case.read(2, 5, 0, 0)
+  case.read(3, 5, 360, 400)
+  case.settle()
+  case.expect("afterwards", 0, 0, 7)
+  case.pause(4)
+  case.read(5, 5, 0, 0)
+  expectEqual("maximum 0 while paused", case.session.xpMax, 400)
+end
+
+do
+  local case = startXP("XP during a pause", 5, 100, 1000)
+  case.read(9, 5, 600, 1000)
+  case.pause(10 * MINUTE)
+  case.expect("at the pause", 0, 0, 500)
+  case.read(11 * MINUTE, 6, 50, 2000)
+  case.read(12 * MINUTE, 6, 90, 2000)
+  ns.resumeSession(case.session, START + 20 * MINUTE)
+  case.settle()
+  case.expect("after Resume", 0, 0, 500)
+  expectEqual("XP during a pause, seconds", ns.getSeconds(case.session, START + 20 * MINUTE), 10 * MINUTE)
+  case.read(21 * MINUTE, 6, 100, 2000)
+  case.settle()
+  case.expect("the next gain", 0, 0, 510)
+end
+
+-- Kills, quests and other
+
+do
+  local case = startXP("a kill", 5, 201, 400)
+  case.name(0, "kills", 50)
+  case.read(0.42, 5, 251, 400)
+  case.expect("at once", 50, 0, 0)
+end
+
+do
+  local case = startXP("a kill with a rested bonus in two steps", 5, 201, 400)
+  case.name(0, "kills", 98)
+  case.read(0.25, 5, 250, 400)
+  case.expect("the first step", 49, 0, 0)
+  case.read(0.5, 5, 299, 400)
+  case.settle()
+  case.expect("the second step", 98, 0, 0)
+end
+
+do
+  local case = startXP("the bar moves before the message", 5, 201, 400)
+  case.read(0, 5, 251, 400)
+  case.settle(0.25)
+  case.expect("before the message", 0, 0, 0)
+  case.name(0.5, "kills", 50)
+  case.settle()
+  case.expect("with the message", 50, 0, 0)
+end
+
+do
+  local case = startXP("the message comes between the steps of a bonus", 5, 201, 400)
+  case.read(0, 5, 250, 400)
+  case.name(0.25, "kills", 98)
+  case.expect("with the message", 49, 0, 0)
+  case.read(0.5, 5, 299, 400)
+  case.settle()
+  case.expect("the second step", 98, 0, 0)
+end
+
+do
+  local case = startXP("a kill and a quest at once", 5, 100, 400)
+  case.name(0, "kills", 50)
+  case.name(0.25, "quests", 170)
+  case.read(0.5, 5, 320, 400)
+  case.settle()
+  case.expect("one step", 50, 170, 0)
+end
+
+do
+  local case = startXP("a discovery", 5, 201, 400)
+  case.read(0, 5, 261, 400)
+  case.settle(0.75)
+  case.expect("may still be named", 0, 0, 0)
+  case.settle(1)
+  case.expect("after a second", 0, 0, 60)
+end
+
+do
+  local case = startXP("a quest reported too late", 5, 100, 400)
+  case.read(0, 5, 270, 400)
+  case.settle(1)
+  case.name(MINUTE, "quests", 170)
+  case.expect("reported", 0, 0, 170)
+  case.read(MINUTE + 5, 5, 330, 400)
+  case.settle()
+  case.expect("a discovery five seconds later", 0, 0, 230)
+end
+
+do
+  local case = startXP("a message without XP", 5, 201, 400)
+  case.name(0, "kills", 50)
+  case.read(10, 5, 261, 400)
+  case.settle(11)
+  case.expect("a discovery ten seconds later", 0, 0, 60)
+end
+
+do
+  local case = startXP("XP just before its message is dropped", 5, 201, 400)
+  case.name(0, "kills", 50)
+  case.read(4.9, 5, 251, 400)
+  case.expect("still in its row", 50, 0, 0)
+end
+
+do
+  local case = startXP("a message without XP, then a quest", 5, 100, 400)
+  case.name(0, "kills", 50)
+  case.name(2, "quests", 170)
+  case.read(2.25, 5, 270, 400)
+  case.expect("the last named first", 0, 170, 0)
+end
+
+do
+  local case = startXP("a message long after XP that is still waiting", 5, 201, 400)
+  case.read(0, 5, 261, 400)
+  case.name(MINUTE, "kills", 50)
+  case.expect("takes nothing from it", 0, 0, 60)
+end
+
+do
+  local case = startXP("unnamed gains every 0.4 seconds", 5, 100, 400)
+  case.read(0, 5, 110, 400)
+  case.read(0.4, 5, 120, 400)
+  case.read(0.8, 5, 130, 400)
+  case.expect("before a second is over", 0, 0, 0)
+  case.read(1.2, 5, 140, 400)
+  case.expect("the first ones after a second", 0, 0, 30)
+  case.settle(2)
+  case.expect("the next one waits for its own second", 0, 0, 30)
+  case.settle(2.25)
+  case.expect("the next one after its second", 0, 0, 40)
+end
+
+do
+  local case = startXP("settling without a time", 5, 201, 400)
+  case.read(0, 5, 261, 400)
+  case.settle()
+  case.expect("XP that waits", 0, 0, 60)
+  case.name(0, "kills", 50)
+  case.settle()
+  case.read(0.25, 5, 311, 400)
+  case.settle()
+  case.expect("the message is forgotten", 0, 0, 110)
+end
+
+-- What was counted in the present level
+
+do
+  local case = startXP("counted in this level", 5, 200, 1000)
+  expectEqual("counted in this level, at Start", case.session.inLevel, 0)
+  case.read(10, 5, 500, 1000)
+  expectEqual("counted in this level, part of this session", case.session.inLevel, 300)
+  case.pause(20)
+  case.read(30, 5, 600, 1000)
+  expectEqual("counted in this level, earned while paused", case.session.inLevel, 300)
+  expectEqual("counted in this level, the reading while paused", case.session.xp, 600)
+  ns.resumeSession(case.session, START + 40)
+  case.read(50, 6, 80, 2000)
+  expectEqual("counted in this level, new level", case.session.inLevel, 80)
+  case.pause(60)
+  case.read(70, 7, 90, 3000)
+  expectEqual("counted in this level, new level while paused", case.session.inLevel, 0)
+end
+
+-- The highest level
+
+for _, reading in ipairs({ { 0, 0 }, { 200, 5000 } }) do
+  local xp, xpMax = unpack(reading)
+  local case = startXP("highest level reached, maximum " .. xpMax, 59, 700, 1000)
+  case.name(MINUTE, "quests", 500)
+  case.read(MINUTE, 60, xp, xpMax, true)
+  case.expect("the quest", 0, 300, 0)
+  expectEqual("highest level reached, the clock", case.session.runningSince, nil)
+  case.read(2 * MINUTE, 60, xp, xpMax, true)
+  case.expect("read again", 0, 300, 0)
+  expectEqual("highest level reached, seconds", ns.getSeconds(case.session, START + 2 * MINUTE), MINUTE)
+end
+
+do
+  local case = startXP("highest level reached without a message", 59, 700, 1000)
+  case.read(MINUTE, 60, 0, 0, true)
+  case.expect("does not wait", 0, 0, 300)
+end
+
+do
+  local case = startXP("running at the highest level", 60, 700, 1000)
+  case.read(MINUTE, 60, 800, 1000, true)
+  case.expect("counts nothing", 0, 0, 0)
+  expectEqual("running at the highest level, the clock", case.session.runningSince, nil)
+end
+
+do
+  local case = startXP("highest level reached while paused", 59, 700, 1000)
+  case.pause(10)
+  case.read(20, 60, 0, 0, true)
+  case.expect("counts nothing", 0, 0, 0)
+  expectEqual("highest level reached while paused, level", case.session.level, 60)
+end
+
+-- XP per hour and the time to the next level
+
+local function expectXPPerHour(name, seconds, xp, rounded, exact)
+  local session = ns.startXPSession(START, 5, 0, 1000)
+  session.kills = xp
+  local actualRounded, actualExact = ns.getXPPerHour(session, START + seconds)
+  expectEqual(name .. ", rounded", actualRounded, rounded)
+  expectEqual(name .. ", exact", actualExact, exact)
+end
+
+expectXPPerHour("half an hour", 30 * MINUTE, 4920, 9840, 9840)
+expectXPPerHour("rounded down", 30 * MINUTE, 6981, 13900, 13962)
+expectXPPerHour("small number", 30 * MINUTE, 493.5, 987, 987)
+expectXPPerHour("no XP per hour at 59.9 seconds", 59.9, 100, nil, nil)
+expectXPPerHour("XP per hour at 60 seconds", 60, 100, 6000, 6000)
+expectXPPerHour("nothing earned", 5 * MINUTE, 0, 0, 0)
+expectXPPerHour("a million per hour", 30 * MINUTE, 500000, 1000000, 1000000)
+
+local function expectMinutes(name, seconds, earned, missing, minutes)
+  local session = ns.startXPSession(START, 5, 1000, 1000 + missing)
+  session.kills = earned
+  local _, perHour = ns.getXPPerHour(session, START + seconds)
+  expectEqual(name, ns.getMinutesToLevel(session, perHour), minutes)
+end
+
+expectMinutes("less than an hour to the next level", HOUR, 6000, 4000, 40)
+expectMinutes("more than an hour to the next level", HOUR, 6000, 6500, 65)
+expectMinutes("almost there", HOUR, 6000, 99, 0)
+expectMinutes("very slow", HOUR, 4, 4000, 1000 * 60)
+expectMinutes("the first minute", 59.9, 100, 4000, nil)
+expectMinutes("no XP yet", HOUR, 0, 4000, nil)
+expectMinutes("XP per hour shown as 0", 2 * HOUR, 1, 4000, nil)
+
 -- Loot messages
 
 -- Of the other languages only what the tests need. A text that one of them does not name here is the English one.
@@ -432,5 +785,68 @@ end
 
 expectEqual("only coins in Korean", korean.onlyCoins, true)
 expectEqual("only coins in English", english.onlyCoins, false)
+
+-- Kill messages
+
+-- Fills in one of the client's texts. The first code is the creature, the second the XP, with or without a number.
+local function fillKill(text, creature)
+  local place = 0
+  return (text:gsub("%%(%d?)%$?([sd])", function(number, code)
+    place = place + 1
+    local values = { creature, 1234 }
+    return values[tonumber(number) or place] or code == "d" and 20 or "+617"
+  end))
+end
+
+-- Puts the first word in place of each grammar code.
+local function putWords(text)
+  return (text:gsub("|4(.-):.-;", "%1"):gsub("|1(.-);.-;", "%1"))
+end
+
+local function expectKill(reader, message, xp)
+  expectEqual(message, reader(message), xp)
+end
+
+local killReaders = {}
+for language, texts in pairs(client) do
+  local reader = ns.createKillReader(texts)
+  killReaders[language] = reader
+  local count = 0
+  for name, text in pairs(texts) do
+    if name:find("^COMBATLOG_XPGAIN_") then
+      count = count + 1
+      for _, creature in ipairs({ "Kobold", "Unit 7-B, 2nd Guard" }) do
+        expectKill(reader, fillKill(text, creature), 1234)
+        expectKill(reader, fillKill(putWords(text), creature), 1234)
+      end
+    end
+  end
+  expectEqual("kill texts in " .. language, count, 15)
+end
+
+-- The same written out.
+expectKill(killReaders.English, "Kobold dies, you gain 1234 experience. (+617 exp Rested bonus, +20 group bonus)", 1234)
+expectKill(killReaders.German, "Kobold stirbt, Ihr bekommt 1234 Erfahrung. (+617 Erf. Ausgeruht Bonus)", 1234)
+expectKill(killReaders.Russian, "Кобольд погибает, вы получаете 1234 очка опыта (Отдых: +617).", 1234)
+expectKill(killReaders.Korean, "코볼트가 죽었습니다. 1234의 경험치를 획득했습니다. (휴식 경험치 보너스 +617)", 1234)
+
+-- With separators, as a precaution: nobody has seen one in these messages.
+for _, creature in ipairs({ "Kobold", "Unit 10,000", "Mark 1.5 of 2,500" }) do
+  expectKill(killReaders.English, creature .. " dies, you gain 1,234 experience. (+1,617 exp Rested bonus)", 1234)
+  expectKill(killReaders.English, creature .. " dies, you gain 1,234,567 experience.", 1234567)
+  expectKill(killReaders.German, creature .. " stirbt, Ihr bekommt 1.234 Erfahrung.", 1234)
+end
+
+-- Not a kill, or not known to be one.
+for _, message in ipairs({
+  "You gain 170 experience.",
+  "You gain 170 experience. (+20 group bonus)",
+  "You gain 170 experience. (-20 raid penalty)",
+  "You gain 170 experience. (+85 exp Rested bonus)",
+  "Discovered Westfall: 60 experience gained",
+  "You receive loot: " .. FANG,
+}) do
+  expectKill(killReaders.English, message, nil)
+end
 
 print("earnings_test: ok")
