@@ -193,15 +193,24 @@ The player SHALL be able to pause and resume the session. Neither time nor XP SH
 - **THEN** the session stays paused, and Resume works as soon as the game says it, without counting XP from the pause
 
 ### Requirement: Resetting an XP session
-Reset SHALL end the session and clear its time and amounts without asking. It SHALL work for a running and for a paused session. The session SHALL NOT appear in the history.
+Reset SHALL end the session and clear its time and amounts without asking. It SHALL work for a running and for a paused session. The session SHALL NOT appear in the history. Pointing at Reset, while it can be pressed, SHALL say: "Ends the session. XP sessions are not saved yet." It SHALL appear and go away as in the gold tracker.
 
 #### Scenario: Reset while running
 - **WHEN** the player presses Reset during a running XP session of an hour
 - **THEN** the window shows the state without a session and offers Start, and the history has no new entry
+- **AND** the line under the bar is empty
+
+#### Scenario: Pointing at Reset
+- **WHEN** an XP session runs or is paused and the player points at Reset
+- **THEN** the window says that Reset ends the session and that XP sessions are not saved yet, until the pointer leaves or the player presses Reset
+
+#### Scenario: Both trackers
+- **WHEN** both trackers have a session and the player points at Reset in one and then in the other
+- **THEN** the gold tracker says that the session is saved to the history, and the XP tracker that it is not saved yet
 
 #### Scenario: Nothing to reset
 - **WHEN** there is no XP session
-- **THEN** Reset cannot be pressed
+- **THEN** Reset cannot be pressed, and pointing at it shows nothing
 
 ### Requirement: XP session after logout and reload
 A session SHALL survive logging out and reloading the interface, with all XP gained until then. After a logout it SHALL be paused until the player presses Resume. After a reload a running session SHALL go on by itself. Time and XP between a logout and Resume MUST NOT count.

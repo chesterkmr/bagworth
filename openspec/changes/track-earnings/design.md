@@ -35,17 +35,18 @@ What the code offered before this change, and what this change does with it:
 
 | State | When | Shown |
 |---|---|---|
-| No session | Before Start, after Reset | "--" for gold per hour, time, coins, items and Total. Start, and a Reset that cannot be pressed |
+| No session | Before Start, after Reset | "--" for gold per hour, time, coins, items and Total. Start, and a Reset that cannot be pressed. After Reset also what became of the session: decision 11 of `keep-session-history` |
 | First minute | Fewer than 60 counted seconds, running or paused | "--" for gold per hour, everything else counts. "Shown after one minute." |
 | Running | | Gold per hour, time, coins, items, Total. Pause and Reset |
 | Paused | | The same values and the word "Paused". Resume and Reset |
 | Item information loading | A price was still missing at the last tick, button press or opening | Gold per hour, items and Total dimmed, the client's loading text under Items |
 | Loot not counted | A message was hidden or unreadable, until Reset | "Some loot could not be counted." Takes the place of the first-minute note |
+| Group share | A share of group coins was counted, until Reset | "Coins: your share, whoever loots." The two notes above take its place (decision 14) |
 | Only coins counted | The language of decision 4 | "--" for items, "Not counted in this language" under Items, Total = coins |
 
 Under Items stands `SELL_PRICE` unless one of the last texts takes its place.
 
-The client's words: `START`, `RESET`, `ITEMS`, `TOTAL`, `SELL_PRICE`, `RETRIEVING_ITEM_INFO` and `QUEUED_STATUS_SUSPENDED` for "Paused" (GS:22262, 18682, 12661, 23211, 19083, 18751, 17929). Ours, in English: "Gold per Hour" (the title), "Tracker", "Coins", "Pause", "Resume", "Shown after one minute.", "Some loot could not be counted." and "Not counted in this language". The client's `INCOMPLETE` is not used: in Russian and Korean it reads as "not completed", as for a task.
+The client's words: `START`, `RESET`, `ITEMS`, `TOTAL`, `SELL_PRICE`, `RETRIEVING_ITEM_INFO` and `QUEUED_STATUS_SUSPENDED` for "Paused" (GS:22262, 18682, 12661, 23211, 19083, 18751, 17929). Ours, in English: "Gold per Hour" (the title), "Tracker", "Coins", "Pause", "Resume", "Shown after one minute.", "Some loot could not be counted.", "Coins: your share, whoever loots." and "Not counted in this language". The client's `INCOMPLETE` is not used: in Russian and Korean it reads as "not completed", as for a task.
 
 ## Decisions
 
@@ -110,7 +111,7 @@ There `LOOT_ITEM_SELF` and `LOOT_ITEM_PUSHED_SELF` are the same text. Of the ten
 
 **7. The session is saved per character with `## SavedVariablesPerCharacter: BaggregateCharacterDB`.**
 Several installed addons for this client use this field. The table holds `session`, or nothing without one:
-`{ activeSeconds, runningSince, coins, items, waiting = { [link] = count }, isIncomplete }`. Amounts are in copper.
+`{ activeSeconds, runningSince, coins, items, waiting = { [link] = count }, isIncomplete, hasShare }`. The last is decision 14. Amounts are in copper.
 *Rejected:* a table by character name inside `BaggregateDB`. More code for the same result.
 
 **8. Two new files, and only what both windows need is shared.**
@@ -126,7 +127,7 @@ The TOC lists `Summary.lua`, `Bags.lua`, `Earnings.lua`, `UI.lua`, `Tracker.lua`
   | `ns.getSeconds(session, now)` | Counted seconds, with fractions. Whoever shows or compares them rounds down first, see decision 10 |
   | `ns.getPerHour(session, now)` | Copper per hour, from 1 gold up rounded down to full silver. Nil below 60 counted seconds. The only place that knows both rules |
   | `ns.addItem(session, link, count)`, `ns.countWaiting(session, getPrice)` | Decision 9. The second returns whether the items line grew |
-  | `ns.createReader(texts)` (group 6) | `texts` holds the client's texts under their own names. Returns `{ onlyCoins, readItem(text), readCoins(text) }`. `readItem` returns link and count, or nil. `readCoins` returns the copper, nil for a message that does not count, or nil and true for an own message with a second amount or one that is not fully understood |
+  | `ns.createReader(texts)` (group 6) | `texts` holds the client's texts under their own names. Returns `{ onlyCoins, readItem(text), readCoins(text) }`. `readItem` returns link and count, or nil. `readCoins` returns the copper, and as a third value whether it is a share of group coins (decision 14), nil for a message that does not count, or nil and true for an own message with a second amount or one that is not fully understood |
 
 - `Tracker.lua`: events, saved session and the window. Tested by `tests/tracker_test.lua`, see decision 13.
 - `Bags.lua` gets `ns.getVendorPrice(link)`, which returns **price and quality**. The price is that of one item, 0 for none, nil while loading. The bag scan uses it too, and it stays the only place that asks for item prices.
@@ -184,6 +185,14 @@ Frame, parts and look are in the sheet. Named `BaggregateTracker`, created while
 
 **13. `Tracker.lua` is tested with stand-ins for the game's functions,** like `Bags.lua` and the highlight. Logging in and out, a hidden message, a price that comes late and a language with only coins cannot be brought about on purpose in the game. The test loads the real `Summary.lua`, `Earnings.lua`, `UI.lua` and `Tracker.lua`, so it also shows that the shared parts fit. The stand-ins for our own frames, which `tests/highlight_test.lua` has already, move into `tests/own_frames.lua`, so that both tests use one copy. The test line in CLAUDE.md runs only files that end in `_test.lua`, so it skips that one.
 *Rejected:* checking this only by reading the code, as this plan had it before.
+
+**14. A group share is told by its text, and the session remembers that there was one.** Added on 2026-12-23, built in group 8 of `keep-session-history`.
+- **The text:** `LOOT_MONEY_SPLIT` gets patterns of its own instead of standing with the two texts for coins looted alone. `readCoins` returns `copper, nil, isShare`. The second value stays what it is, the mark for coins that were not understood. A throwaway script gave the coin texts of all eleven language files in Dump to both groups of patterns: the share is read only by its own and coins looted alone only by theirs, so their order does not matter. The four texts with a second amount are still tried first. They are not counted, so they are no share either.
+- **The session:** `hasShare` becomes true when the first share is counted, before the amounts are drawn, so note and flash come together. It is missing until then, and `ns.startSession` does not change. It is saved with the session and so survives Pause, `/reload` and logout. The history does not get it.
+- **A session from an older version** has no `hasShare`. That means "none counted yet": the note comes with the next share. `isUsable` does not ask for it.
+- **The note** is the last in rank in `drawAmounts`: loot not counted, first minute, group share. At second 60 the number is drawn anyway, and with it the note changes.
+
+*Rejected:* asking the game whether the player is in a group (`IsInGroup`). It would say so before any share was counted and stop when the group is left, although the shares are still in Coins. And counting who looted: the text already says that it is the player's share.
 
 ## Where this departs from the project skills
 

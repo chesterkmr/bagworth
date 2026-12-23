@@ -161,6 +161,9 @@ Blue and purple are swapped with `SetStatusBarTexture(atlas)`, as the game does 
 
 **12. Tests.** `tests/earnings_test.lua` covers the rules, `tests/xp_test.lua` the window with stand-ins. `tests/own_frames.lua` gets one more table with everything of the game that only the XP window needs, like `newHistoryGlobals`, and the edges, dragging and `IsUserPlaced` that `tests/history_test.lua:95-129` has today, because three tests need them now.
 
+**13. The tooltip of Reset is that of the gold tracker with other words.** Added on 2026-12-23, built in group 8 of `keep-session-history`. How it works is decision 12 there.
+`XP.lua` hands its two lines to `ns.createSessionWindow`: "Ends the session." in white and "XP sessions are not saved yet." in gold. The gold tracker splits its text the same way: first what Reset does, then what is lost. Neither sheet has this tooltip, and the sheet of the history says "not in the XP tracker". The owner decided it afterwards (`proposal.md`). After Reset the note line stays empty: the approved text is about pointing at the button.
+
 ## Where this departs from the sheet
 
 The sheet stays as the owner approved it. In these three places this file and the specs win.

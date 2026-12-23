@@ -12,6 +12,7 @@ While leveling, players want to know how fast they are getting on and when the n
 - **The button "Tracker" on the bag panel is now called "Gold",** so the row reads Filter, Gold, XP. `/baggregate tracker` stays.
 - **Windows that were never dragged open side by side** instead of on top of each other. That covers the gold tracker, the XP tracker and the history. A window that was dragged stays where it was left.
 - The empty history says "Reset in the gold tracker saves one.", because there are two trackers now.
+- **Added after v0.0.3-alpha:** pointing at Reset says that XP sessions are not saved yet.
 
 Not part of this change:
 - A history of XP sessions. It comes as its own change. Until then Reset throws the XP session away. Its button will get the free place at the right end of the button row, and nothing else is prepared for it.
@@ -74,6 +75,15 @@ Their open in-game checks still hold, read with the new names and places once th
 11. After login the session is paused and its window opens by itself, beside the gold tracker if that has a session too.
 12. At level 60 a session stops by itself, keeps its numbers, and only Reset works.
 13. `/baggregate tracker` keeps opening the gold tracker.
+
+## Added on 2026-12-23, after v0.0.3-alpha
+
+Reset throws an XP session away, and the window did not say so. **The owner approved this on 2026-12-23, in these words:**
+
+- XP tracker, pointing at its Reset: "Ends the session. XP sessions are not saved yet." It goes away once XP sessions have a history.
+- What is counted and what is saved does not change. No window changes its size.
+
+The build sheets do not show it. It is of the same kind, in the same place and in the same font as the tooltip of the gold tracker. **It is built in group 8 of `keep-session-history` and checked in the game in 9.3 there.** This change is archived only after that. The change that brings the XP history takes the sentence out again.
 
 ## Assumptions to confirm
 

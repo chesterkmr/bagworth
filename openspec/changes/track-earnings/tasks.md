@@ -13,6 +13,7 @@
 | 7 Counting the loot | 3 and 6 |
 | 8 Documentation | 4 and 7 |
 | 9 Checks in the game | 8, but 9.1, 9.2 and 9.6 already after 4 |
+| 10 Group share | group 8 of `keep-session-history`, where it is built |
 
 From group 3 until group 7 the window counts no loot, so no version is released in between.
 
@@ -39,7 +40,7 @@ From group 3 until group 7 the window counts no loot, so no version is released 
 After this group `/baggregate tracker` opens the window, and time, buttons and saving work. It counts no loot yet.
 
 - [x] 3.1 Create `Tracker.lua` with the window and everything that stands still in it (sheet: "Parts", "Layout", "Text"; decision 11), its two buttons included. They come from `ns.createButton`, which is new in `UI.lua` (decision 8). Add the file to the TOC below `UI.lua` and to the install list in README.md. Verify all checks pass, every template, font, texture, size and color is the one the sheet names, the width is measured from every text the window can show, and no number stands in both `UI.lua` and `Tracker.lua`
-- [x] 3.2 Draw the states of the sheet except "Only coins counted" and "Tracker on the bag panel", let the buttons start, pause, resume and reset, and add the ticker and the sounds (decision 10; sheet: "States", "Motion and sound"). Verify each row of the table in decision 10 has its place in the code, Total is always set together with coins and items, and Reset leaves no value and no note behind
+- [x] 3.2 Draw the states of the sheet except "Only coins counted" and "Tracker on the bag panel", let the buttons start, pause, resume and reset, and add the ticker and the sounds (decision 10; sheet: "States", "Motion and sound"). Verify each row of the table in decision 10 has its place in the code, Total is always set together with coins and items, and Reset leaves no value and no note behind. Since group 8 of `keep-session-history` it says what became of the session
 - [x] 3.3 Save the session in `BaggregateCharacterDB`, handle logout, login, reload and other loading screens, and open the window after login and reload if there is a session (decisions 6 and 7). Add the name to the TOC and `.luacheckrc`. Verify by reading the code that the saved table is touched only after `ADDON_LOADED`, that nothing calls `ns.getSeconds` or `ns.getPerHour` for a saved session before `ns.reopenSession` has run, and that `ns.reopenSession` runs only for a login or a reload and not on any other loading screen
 - [x] 3.4 Add dragging, the X with its own click handler, redrawing on Text Size and colorblind mode, and `/baggregate tracker` (decisions 11 and 12), and verify by reading the code that `HideUIPanel` and `UISpecialFrames` are not used for this window, the callbacks have the tracker's own frame as owner, and `/baggregate` alone still toggles the bag panel. `tests/highlight_test.lua` now calls the command with an empty text, as the game does
 - [x] 3.5 Write `tests/tracker_test.lua` and move the stand-ins it shares with `tests/highlight_test.lua` into `tests/own_frames.lua` (decision 13), and verify all checks pass and the new test covers:
@@ -111,3 +112,9 @@ After this group the owner can take a first look in the game, see 9.1, 9.2 and 9
 - [ ] 9.9 Run the accessibility check in the `wow-addon-design` skill on the window, except the Escape point, with 200% text and colorblind mode together as well, and verify every point
 - [ ] 9.10 If the game can be switched to Russian: loot 1 to 5 coins of a kind and an item, and verify the amounts are right. If not tested, README.md says so
 - [ ] 9.11 Send a screenshot of the window beside the bag panel. The designer compares it with `mockup.html` and `build-sheet.md`. Verify the designer reports a match, or that each difference is fixed or accepted by the owner
+
+## 10. Group share
+
+Added on 2026-12-23: decision 14, and the requirement "Why coins grow when others loot".
+
+- [ ] 10.1 **Nothing to build here.** The code, its tests and the documentation are tasks 8.1 to 8.3, 8.6 and 8.7 of `keep-session-history`, the check in the game is 9.2 there. Tick this when those are ticked. This change is not archived before

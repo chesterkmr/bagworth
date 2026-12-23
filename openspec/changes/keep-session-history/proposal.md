@@ -9,10 +9,11 @@ Gold per hour is only useful when it can be compared: this place against that on
 - Sessions shorter than one minute or without loot are not saved.
 - Every session can be deleted. The game asks first.
 - One list for all characters of the account.
+- **Added after v0.0.3-alpha:** Reset says whether the session was saved, and if not, why. Pointing at Reset says so before the click, and the history says what it leaves out while it holds fewer than five sessions.
 
 Not part of this change: averages and sums, comparing anything but gold per hour with the best session, filters, sorting by column, exporting, notes on a session, auction prices.
 
-**Builds on `track-earnings`**, whose task groups 1 to 8 are done: this change needs its session, its Reset button and the free corner at the bottom right of its window. That change's rules for Reset stay as they are. This change adds one: save before clearing. Whether loot is counted correctly is still open there (9.3 and 9.4). The history saves what the tracker has counted.
+**Builds on `track-earnings`**, whose task groups 1 to 8 are done: this change needs its session, its Reset button and the free corner at the bottom right of its window. That change's rules for Reset stay as they are. This change adds two: save before clearing, and say what became of the session. Whether loot is counted correctly is still open there (9.3 and 9.4). The history saves what the tracker has counted.
 
 ## Capabilities
 
@@ -49,6 +50,19 @@ Not part of this change: averages and sums, comparing anything but gold per hour
     - "`History.lua`: the history window with the best session, the list of `BaggregateDB.history`, and deleting"
     - "`tests/history_test.lua`: checks what the history window shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`"
 
+## Added on 2026-12-23, after two reports from a tester
+
+A tester missed a session in the history. Most likely it was one that Reset does not save, and nothing said so ([lessons.md](../../../.claude/skills/wow-addon-development/references/lessons.md)). **The owner approved this on 2026-12-23, in these words:**
+
+- "After Reset, the line under the bar says "Saved to the history." or why not: "Not saved: under one minute.", "Not saved: nothing was counted.", or, very rarely, "Not saved: under 1 copper per hour." It stays until the next Start, but not after /reload or logout."
+- "Pointing at Reset shows: "Ends the session and saves it to the history. Not saved: sessions under one minute or with nothing counted.""
+- "The history shows that second sentence too, but only while it holds fewer than five sessions. After that only Reset says it."
+- What is counted and what is saved does not change. No window changes its size.
+
+The look is in [build-sheet.md](build-sheet.md) and [mockup.html](mockup.html), in the parts marked "Added". **Their note that these parts wait for approval is outdated:** this approval covers them.
+
+On the same day the owner approved one line about group coins in the gold tracker (proposal of `track-earnings`) and one about Reset in the XP tracker (proposal of `track-xp`). **All three are built in group 8 of this change and checked in the game in group 9.** The three changes are archived only after that.
+
 ## Assumptions to confirm
 
 The owner has approved building the history, but was not asked about these in so many words. The plan is built on what each one recommends.
@@ -57,4 +71,5 @@ The owner has approved building the history, but was not asked about these in so
 2. **Losing control:** the game also closes the history when you lose control of your character, for example through fear, as it does with its own windows. An open question closes with it, and nothing is deleted. Recommended. The alternative is a window that stays like the tracker, but then Escape does not close it either.
 3. **Same name on two realms:** two characters with the same name look the same in the list. Recommended: accept it for now.
 4. **Korean client:** only coins count there, because the game writes looted and bought items the same way. So every session you reset in that language is marked "Incomplete". Recommended, because its gold per hour is too low beside the others.
-5. **Only loot still loading:** if the price of the only item you looted is still loading at Reset, the session has no gold yet and is not saved. Recommended. It takes a session of more than a minute with nothing else in it.
+5. **Only loot still loading:** if the price of the only item you looted is still loading at Reset, the session has no gold yet and is not saved. Recommended. It takes a session of more than a minute with nothing else in it. Since group 8 the tracker then says "Not saved: nothing was counted."
+6. **Deleted right after Reset:** if you delete the session you have just saved, the tracker keeps saying "Saved to the history." until the next Start. Recommended, because the line says what Reset did.

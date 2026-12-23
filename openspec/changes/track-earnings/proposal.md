@@ -10,6 +10,7 @@ Players who farm want to know what an hour in a place brings in. Working that ou
 - Logging out pauses the session and keeps it. A `/reload` does not interrupt it. Time spent offline never counts.
 - Quest rewards, purchases, crafting, mail, trade, bank and auctions are never counted, and selling the loot later adds nothing.
 - The tracker opens from a button on the bag panel and with `/baggregate tracker`.
+- **Added after v0.0.3-alpha:** once a share of group coins was counted, the window says that coins are the player's share, whoever loots.
 
 Not part of this change:
 - A list of past sessions (`keep-session-history`). Its button gets the free corner at the bottom right of the window later.
@@ -34,9 +35,21 @@ Not part of this change:
 - **The plan rests on which messages the game prints for loot.** Others have recorded the most important ones in this client: looted, bought and crafted items, herbs, ore and fish, items from quests, mail and trades, and coins looted alone and in a group. The owner did not check them first. What nobody has recorded is looked at in the game at the end (tasks 9.3, 9.4 and 9.7): skins, chests, pickpocketing, won rolls, opened containers, disenchanting, quest money and a boss fight.
 - **From group 3 until group 7 is built, the window measures time but counts no loot.** No version is released in between.
 
+## Added on 2026-12-23, after a report from a tester
+
+A tester reported that the tracker counted loot of another group member. It could not be reproduced. Most likely it was the player's own share of the coins, which the game pays whenever anyone in the group loots ([lessons.md](../../../.claude/skills/wow-addon-development/references/lessons.md)). **The owner approved this on 2026-12-23, in these words:**
+
+- "In a group the tracker says "Coins: your share, whoever loots." until Reset. Playing alone you never see it."
+- What is counted and what is saved does not change. No window changes its size.
+
+The look is in [build-sheet.md](build-sheet.md) and [mockup.html](mockup.html), in the parts marked "Added". **Their note that these parts wait for approval is outdated:** this approval covers them.
+
+**It is built in group 8 of `keep-session-history` and checked in the game in group 9 there,** together with what Reset says from now on. That is described in `keep-session-history`, because it is about the history. This change is archived only after that.
+
 ## Assumptions to confirm
 
 14. What comes out of an opened container counts as loot, and so does what is left of a disenchanted item. If the player looted that container or item in the same session, both count: a clam and then its meat. The surplus is small: a clam is worth a few copper, and the enchanting materials looked up have no vendor price. It also counts if the container came from a quest, the mail or a vendor. Leaving this out would need extra code that guesses which item was used up.
+15. **A session you started before the update:** the older version did not note whether coins were a share. So the window explains the share only from the next one on. The amounts stay. There is no way to find out afterwards.
 
 ## Assumptions, confirmed
 

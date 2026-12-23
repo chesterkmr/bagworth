@@ -11,6 +11,7 @@
 | 5 Kills and quests | 4 |
 | 6 Documentation | 5 |
 | 7 Checks in the game | 6 |
+| 8 Tooltip of Reset | group 8 of `keep-session-history`, where it is built |
 
 From group 4 until group 5 all XP is shown under Other, so no version is released in between.
 
@@ -118,3 +119,9 @@ In this order, while playing a character below level 60 that has rested XP. 7.4 
 - [ ] 7.6 **Owner:** go through "To look at in the game" in the sheet, then run the accessibility check of the `wow-addon-design` skill on the XP window and the bag panel, except the Escape point, at 200% as well. If you can, look at the German client
 - [ ] 7.7 **Owner:** send two screenshots, one with the three windows and the bag panel, one of the paused XP window. The designer compares them with `mockup.html` and the sheet, and each difference is fixed or accepted by the owner
 - [ ] 7.8 **Owner, can wait:** at level 60 the window says "Max Level" and Start cannot be pressed
+
+## 8. Tooltip of Reset
+
+Added on 2026-12-23: decision 13, and the scenarios "Pointing at Reset" and "Both trackers".
+
+- [ ] 8.1 **Nothing to build here.** The code and its tests are task 8.4 of `keep-session-history`, the documentation 8.6 and 8.7, the check in the game 9.3 there. Tick this when those are ticked. This change is not archived before

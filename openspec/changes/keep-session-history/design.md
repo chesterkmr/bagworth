@@ -1,6 +1,6 @@
 ## Context
 
-`track-earnings` keeps one session per character in `BaggregateCharacterDB.session` and clears it on Reset. `BaggregateDB` is the account-wide saved table. How the window looks is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html), approved by the owner on 2026-12-23. This file does not repeat it. Source names (UI, CF, Docs, Dump) are the same as in the design.md of `show-bag-value`. Client build 1.60.1 (71542). Nothing here was run in game.
+`track-earnings` keeps one session per character in `BaggregateCharacterDB.session` and clears it on Reset. `BaggregateDB` is the account-wide saved table. How the window looks is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html), approved by the owner on 2026-12-23, the parts marked "Added" later on the same day. This file does not repeat it. Source names (UI, CF, Docs, Dump) are the same as in the design.md of `show-bag-value`. Client build 1.60.1 (71542). Nothing here was run in game.
 
 ## Goals / Non-Goals
 
@@ -26,7 +26,7 @@ As with `hiddenQualities`, only a missing list is created. A list of another typ
 |---|---|
 | `ns.getRate(copper, seconds)` | Copper per hour with the tracker's rounding, or nil under one minute. It is the body of today's `ns.getPerHour(session, now)`, which now calls it. So there is one formula |
 | `ns.startSession(now, startedAt, zone)` | As before, and keeps the two new values in the session |
-| `ns.toEntry(session, now, finishedAt, character, onlyCoins)` | Returns the entry, or nil when the rate is nil or 0. It is incomplete if the session is, if an item still waits for its price, or with `onlyCoins`. `finishedAt` stands in for a missing `startedAt` |
+| `ns.toEntry(session, now, finishedAt, character, onlyCoins)` | Returns the entry, or nil and the reason when the rate is nil or 0, see decision 11. It is incomplete if the session is, if an item still waits for its price, or with `onlyCoins`. `finishedAt` stands in for a missing `startedAt` |
 | `ns.addEntry(history, entry)` | Puts it before the first entry that was not started later |
 | `ns.removeEntry(history, entry)` | Removes this very table. Not in the list: does nothing |
 | `ns.getBest(history)` | Returns the entry with the highest rate, among equals the first, and its rate. Nil for an empty list |
@@ -35,7 +35,7 @@ A rate of 0 covers a session without loot as well as one that earned less than 1
 *Rejected:* the rules in the Reset button, which could be tested only through the window, and `table.sort`, which can swap entries that are equal.
 
 **3. Start notes zone and time, Reset saves.**
-Start passes `GetServerTime()` and `GetRealZoneText()`, an empty zone text as nil, because Blizzard's own code expects one too (UI `Blizzard_PVPMatch/Camelot/PVPMatchScoreboard.lua:54-57`). Pause, Resume, logout and `/reload` do not touch them. Reset makes the entry with `UnitName("player")` and adds it **before** the session is cleared.
+Start passes `GetServerTime()` and `GetRealZoneText()`, an empty zone text as nil, because Blizzard's own code expects one too (UI `Blizzard_PVPMatch/Camelot/PVPMatchScoreboard.lua:54-57`). Pause, Resume, logout and `/reload` do not touch them. Reset makes the entry with `UnitName("player")` and adds it **before** the session is cleared. What it says afterwards is decision 11.
 Before that it calls `ns.countWaiting` once. A price that arrived in the same frame is counted only on the next one (`Tracker.lua:305`), and the entry would be incomplete without need. It is one line.
 Where only coins count, Reset passes `reader.onlyCoins`. The session itself is not marked, because the tracker would then show its note about loot that could not be counted. It goes by the language at Reset.
 *Rejected:* the zone at Reset. Players often reset in town.
@@ -71,6 +71,35 @@ The window starts out anchored to the middle of the screen, because without any 
 
 **10. Date and length use the client's formats.** `date("*t", startedAt)` gives the player's local day. `FormatShortDate(day, month, year % 100)`, because the format takes the year as it comes (Dump `GlobalStrings/enUS.lua:19215`).
 
+**11. `ns.toEntry` gives the reason, `Tracker.lua` has the words.**
+Without an entry it returns nil and one of three reasons, asked in this order. It already works out the rate, so this adds two returns and no second rule.
+
+| Reason | When | Note |
+|---|---|---|
+| `"tooShort"` | The rate is nil: less than 60 counted seconds | "Not saved: under one minute." |
+| `"nothing"` | The rate is 0, and so are coins and items together | "Not saved: nothing was counted." |
+| `"tooLittle"` | The rate is 0, the amount is not | "Not saved: under 1 copper per hour." |
+
+`Tracker.lua` keeps the finished text in a local `afterReset`. Reset sets it where it clears the session, so after the saving: if that raises an error, session and note stay as they were. Start sets it to nil. `drawAmounts` writes it when there is no session. So it survives closing, a new Text Size and colorblind mode, and is gone after a reload or logout, because it is in no saved table. All four texts are measured with the other notes in `layOut`.
+*Rejected:* a function of its own for the reason (it would ask the same questions a second time and could answer differently), and the texts in `Earnings.lua` (that file shows nothing).
+
+**12. The tooltip of Reset comes from `UI.lua`, for both trackers.**
+`ns.createSessionWindow(name, title, whatResetDoes, whatIsNotSaved)` gets its two lines and adds `OnEnter`, `OnLeave` and `OnHide` to the Reset button. Place and colors are in the sheet ("Added, pointing at Reset").
+- **With `HookScript`,** because the template has handlers of its own (UI `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:315-320`, `.lua:225-238`). They show nothing for a button without `tooltipText`.
+- **Without a session nothing appears:** a disabled button gets no `OnEnter` (UI `Blizzard_SharedXML/UI.xsd:935`, `motionScriptsWhileDisabled` is false unless set).
+- **The click hides it in `ns.drawSession`,** where the button is disabled. A disabled button may get no `OnLeave` either. [Inference]
+- `hideTooltip` of `History.lua:145-150` moves to `UI.lua` as `ns.hideTooltip(owner)`. The bag panel has the same lines in `clearHighlight` and uses it too.
+- The sentence that tooltip and history share is `ns.LEFT_OUT`, beside `ns.FIRST_MINUTE`.
+
+*Rejected:* hiding it in the `OnClick` of each tracker (the same line twice), and `tooltipText` of the template (one line only).
+
+**13. What the history leaves out is one text in the window, not a row of the list.**
+It hangs on the lower edge of the list (sheet: "Text", "States"). `layOut` sets its width, `update` shows it while the history has fewer than `VISIBLE_ROWS` entries. Every new or deleted entry already goes through `update`. It is not measured in `measure`, so it never widens the window.
+
+## Where this departs from the sheet
+
+The sheet says of the tooltip "Only in the gold tracker, not in the XP tracker". The owner has decided otherwise since: see decision 13 of `track-xp`.
+
 ## Where this departs from the project skills
 
 | Rule | Here |
@@ -102,4 +131,5 @@ Everything not listed is in the sheet or already in `forever-api.md`.
 - [Two characters with the same name on different realms look the same] → See assumption 3.
 - [The game crashes after a Reset] → The entry was not written yet, but neither was the cleared session: after the crash the last saved state of the session is back.
 - [A saved zone stays in the old language after the player changes the language of the game] → Accepted.
+- [On a Chinese client the small font is 15 high instead of 10] → "Not saved: under 1 copper per hour." is then the widest text of the tracker, and the window is about 20 wider than in v0.0.3-alpha. [Inference], measured with similar fonts. It still has one size in every state. In English, also at 200%, the texts fit in the present width: the longest needs about 320 of 339.
 - [All four question boxes of the game are in use] → The X then does nothing, and nothing is deleted.

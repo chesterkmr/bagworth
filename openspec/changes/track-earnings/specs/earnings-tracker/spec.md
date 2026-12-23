@@ -16,7 +16,7 @@ The tracker SHALL count time and loot only after the player presses Start. Witho
 - **THEN** the clock runs from 00:00:00, coins, items and Total show zero, and Pause and Reset are offered
 
 ### Requirement: Looted coins
-While a session runs, the tracker SHALL add the coins the player loots. In a group it SHALL add only the player's own share.
+While a session runs, the tracker SHALL add the coins the player loots. In a group it SHALL add only the player's own share, whoever loots.
 
 #### Scenario: Alone
 - **WHEN** the player loots 1 gold 22 silver 35 copper alone
@@ -29,6 +29,42 @@ While a session runs, the tracker SHALL add the coins the player loots. In a gro
 #### Scenario: Someone else's coins
 - **WHEN** the game reports coins looted by another player
 - **THEN** the coins line does not change
+
+#### Scenario: Another member loots
+- **WHEN** another member of the group loots a corpse with 10 silver and a sword, and the game reports that member's loot and the player's share of 2 silver
+- **THEN** the coins line grows by 2 silver, once, and the items line does not change
+- **AND** after the first minute the window says "Coins: your share, whoever loots."
+
+### Requirement: Why coins grow when others loot
+From the first share of group coins that is counted until Reset, the tracker SHALL say "Coins: your share, whoever loots." in the line under its bar. While some loot could not be counted, that note SHALL stand there instead, and otherwise during the first minute the note about the first minute. In a session in which no share was counted the line MUST NOT appear.
+
+#### Scenario: First share
+- **WHEN** a session has run for 5 minutes and the first share of group coins is counted
+- **THEN** the coins line grows, and the window says at the same moment "Coins: your share, whoever loots."
+
+#### Scenario: Playing alone
+- **WHEN** the player loots coins alone during the whole session
+- **THEN** the window never says anything about a share
+
+#### Scenario: Share in the first minute
+- **WHEN** the first share is counted after 20 seconds
+- **THEN** the window keeps saying that gold per hour is shown after one minute, and explains the share as soon as the minute is over
+
+#### Scenario: Share and hidden loot
+- **WHEN** a share was counted and the game hides a loot message in the same session, in whichever order
+- **THEN** the window says until Reset that some loot could not be counted, and nothing about the share
+
+#### Scenario: Share during a pause
+- **WHEN** a session without a share is paused and the group loots coins
+- **THEN** nothing is counted, and the window says nothing about a share, also after Resume
+
+#### Scenario: After the group
+- **WHEN** a share was counted, and the player leaves the group, pauses, reloads the interface or logs out and in
+- **THEN** the window still explains the share, because it is still among the coins
+
+#### Scenario: Updated during a session
+- **WHEN** a session from v0.0.3-alpha or before already contains shares, and the player installs this version
+- **THEN** its time and amounts stay, and the window explains the share from the next one on
 
 ### Requirement: Looted items
 While a session runs, the tracker SHALL add the vendor price of every item the player loots, times the number looted, whatever its quality and whatever is switched on in the bag panel.
@@ -118,7 +154,8 @@ Reset SHALL end the session and clear its time, coins, items and marks without a
 
 #### Scenario: Reset while running
 - **WHEN** the player presses Reset during a running session
-- **THEN** gold per hour, time, coins, items and Total all show "--" and not zero, every note is gone, and Start is offered
+- **THEN** gold per hour, time, coins, items and Total all show "--" and not zero, every note of the session is gone, and Start is offered
+- **AND** in place of those notes the window says what became of the session, as `session-history` describes
 
 #### Scenario: Nothing to reset
 - **WHEN** there is no session
