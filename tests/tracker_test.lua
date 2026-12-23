@@ -190,10 +190,12 @@ local function newGame(saved, now, arrival, texts, prices)
     GameTooltip = { IsOwned = function() return false end },
     NineSliceUtil = { UpdateCornerCropping = doNothing },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
+    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, text in pairs(ENGLISH) do globals[name] = text end
   for name, text in pairs(texts or {}) do globals[name] = text end
 
@@ -386,7 +388,7 @@ local function newGame(saved, now, arrival, texts, prices)
       count = count + 1
       func(owner)
     end
-    expectEqual("windows that listen to " .. event, count, 3)
+    expectEqual("windows that listen to " .. event, count, setting == "scale" and 4 or 3)
   end
 
   -- What the window shows
@@ -452,9 +454,9 @@ local function newGame(saved, now, arrival, texts, prices)
     end).text
   end
 
-  -- How the Tracker button on the bag panel looks: "Up" or "Down"
-  function game.trackerButton()
-    local button = buttonWith("Tracker")
+  -- How the Gold button on the bag panel looks: "Up" or "Down"
+  function game.goldButton()
+    local button = buttonWith("Gold")
     assert(button.parent == game.BaggregatePanel.content and button:IsVisible(), "the bag panel is closed")
     expectEqual("art in the middle of the button", button.Middle.file, button.Left.file)
     expectEqual("art at the right of the button", button.Right.file, button.Left.file)
@@ -913,19 +915,19 @@ do
   expect("the session went on after the X", game, "0c | 00:01:05 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
 end
 
--- The Tracker button on the bag panel
+-- The Gold button on the bag panel
 
 for _, isClickFirst in ipairs({ false, true }) do
   local at = isClickFirst and ", click before mouse-up" or ", mouse-up before click"
   local game = newGame(nil, 1000, "login")
   game.type("")
-  expectEqual("button at first", game.trackerButton(), "Up")
-  game.press("Tracker", isClickFirst)
+  expectEqual("button at first", game.goldButton(), "Up")
+  game.press("Gold", isClickFirst)
   expectEqual("the button opens the window" .. at, game.isOpen(), true)
-  expectEqual("button after a click" .. at, game.trackerButton(), "Down")
-  game.press("Tracker", isClickFirst)
+  expectEqual("button after a click" .. at, game.goldButton(), "Down")
+  game.press("Gold", isClickFirst)
   expectEqual("the button closes the window" .. at, game.isOpen(), false)
-  expectEqual("button after a second click" .. at, game.trackerButton(), "Up")
+  expectEqual("button after a second click" .. at, game.goldButton(), "Up")
   expectEqual("one sound per click" .. at, table.concat(game.sounds, " "), "on quit")
 end
 
@@ -933,43 +935,43 @@ do
   local game = newGame(nil, 1000, "login")
   game.type("")
   game.type("tracker")
-  expectEqual("button after the command", game.trackerButton(), "Down")
-  game.pressAndLeave("Tracker")
-  expectEqual("button after letting go beside it, window open", game.trackerButton(), "Down")
+  expectEqual("button after the command", game.goldButton(), "Down")
+  game.pressAndLeave("Gold")
+  expectEqual("button after letting go beside it, window open", game.goldButton(), "Down")
   game.close()
-  expectEqual("button after the X", game.trackerButton(), "Up")
-  game.pressAndLeave("Tracker")
-  expectEqual("button after letting go beside it, window closed", game.trackerButton(), "Up")
+  expectEqual("button after the X", game.goldButton(), "Up")
+  game.pressAndLeave("Gold")
+  expectEqual("button after letting go beside it, window closed", game.goldButton(), "Up")
   game.type("tracker")
   game.type("tracker")
-  expectEqual("button after the command has closed the window", game.trackerButton(), "Up")
+  expectEqual("button after the command has closed the window", game.goldButton(), "Up")
 
   game.type("tracker")
   game.type("")
   game.type("")
-  expectEqual("button after the bag panel was closed and opened", game.trackerButton(), "Down")
+  expectEqual("button after the bag panel was closed and opened", game.goldButton(), "Down")
   game.type("")
   game.close()
   game.type("")
-  expectEqual("button after the X while the bag panel was closed", game.trackerButton(), "Up")
+  expectEqual("button after the X while the bag panel was closed", game.goldButton(), "Up")
 
   game.type("tracker")
   game.BaggregateTracker:Hide()
-  expectEqual("button after another addon has closed the window", game.trackerButton(), "Up")
+  expectEqual("button after another addon has closed the window", game.goldButton(), "Up")
 end
 
 do
   local game = newGame(farmed(), 1000, "login")
   game.type("")
-  expectEqual("button when the window has opened by itself", game.trackerButton(), "Down")
+  expectEqual("button when the window has opened by itself", game.goldButton(), "Down")
   game.showInterface(false)
   game.showInterface(true)
-  expectEqual("button after the interface was hidden", game.trackerButton(), "Down")
+  expectEqual("button after the interface was hidden", game.goldButton(), "Down")
   game.showInterface(false)
   game.type("tracker")
   game.showInterface(true)
   expectEqual("window closed while the interface was hidden: open", game.isOpen(), false)
-  expectEqual("button after that", game.trackerButton(), "Up")
+  expectEqual("button after that", game.goldButton(), "Up")
 end
 
 -- Loot

@@ -14,3 +14,4 @@ Earnings.lua
 UI.lua
 Tracker.lua
 History.lua
+XP.lua

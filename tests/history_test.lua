@@ -18,7 +18,7 @@ local FONT_HEIGHTS = {
   UserScaledFontGameHighlight = 12, UserScaledFontGameHighlightSmall = 10, UserScaledFontNumberNormalRight = 14,
 }
 
-local NOTHING_SAVED = "No sessions yet. Reset in the tracker saves one."
+local NOTHING_SAVED = "No sessions yet. Reset in the gold tracker saves one."
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
@@ -224,12 +224,14 @@ local function newGame(entries, session, texts)
     GameTooltip_SetTitle = function(_, text, color) tooltip.text = text .. (color == gold and " (gold)" or "") end,
     NineSliceUtil = { UpdateCornerCropping = doNothing },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
+    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end
   local historyGlobals, box = standIns.newHistoryGlobals(createFrame)
   for name, value in pairs(historyGlobals) do globals[name] = value end
+  for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   game.box = box
   for name, text in pairs(texts or {}) do globals[name] = text end
 

@@ -12,19 +12,14 @@ local GAP_BEFORE_HISTORY = 16
 
 local WIDEST_GOLD = 88888 -- the widest amount there is room for
 
-local NUMBER_SECONDS = 10 -- how long the number stays as it is while nothing is looted
-
-local ITEMS_COLOR = { r = 0.7, g = 0.7, b = 0.7 }
-
 local COINS = "Coins"
-local FIRST_MINUTE = "Shown after one minute."
 local INCOMPLETE = "Some loot could not be counted."
 local ONLY_COINS = "Not counted in this language"
 
 local reader = ns.createReader(_G) -- the client keeps its texts there under their names
 
 local tracker = ns.createSessionWindow("BaggregateTracker", "Gold per Hour")
-local number, clock, barBox, note = tracker.number, tracker.clock, tracker.barBox, tracker.note
+local number, barBox, note = tracker.number, tracker.barBox, tracker.note
 local mainButton, resetButton = tracker.mainButton, tracker.resetButton
 
 -- One of the two parts of Total: its row and its piece of the bar.
@@ -38,7 +33,7 @@ local function createPart(name, icon, color, level)
 end
 
 local coins = createPart(COINS, "Interface\\Icons\\inv_misc_coin_01", NORMAL_FONT_COLOR, 2)
-local items = createPart(ITEMS, "Interface\\Icons\\Inv_misc_bag_08", ITEMS_COLOR, 1)
+local items = createPart(ITEMS, "Interface\\Icons\\Inv_misc_bag_08", ns.GRAY, 1)
 items.bar.edge:Hide()
 
 -- On the upper bar, so that it lies above both.
@@ -74,10 +69,10 @@ local function layOut()
   widths.gold = ns.measureWidest(coins.row.gold, { GetMoneyString(WIDEST_GOLD * COPPER_PER_GOLD, true) })
   widths.content = math.max(
     widths.content,
-    ns.getRowWidth(widths),
+    ns.getRowWidth(coins.row, widths),
     mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + resetButton:GetWidth()
       + GAP_BEFORE_HISTORY + historyButton:GetWidth(),
-    ns.measureWidest(note, { FIRST_MINUTE, INCOMPLETE }),
+    ns.measureWidest(note, { ns.FIRST_MINUTE, INCOMPLETE }),
     sizes.ICON_SIZE + sizes.GAP_BEFORE_NAME
       + ns.measureWidest(itemsNote, { SELL_PRICE, RETRIEVING_ITEM_INFO, ONLY_COINS })
   )
@@ -98,15 +93,7 @@ end
 -- measured with the clock of the last login.
 local session
 
-local ticker -- only while a session runs and the window is visible
 local shownTens, showsLoading -- what the last drawing went by: the tens of the counted seconds, the loading note
-
-local function stopTicker()
-  if ticker then
-    ticker:Cancel()
-    ticker = nil
-  end
-end
 
 -- copper: nil for "--".
 local function setAmount(row, copper)
@@ -145,18 +132,15 @@ local function drawAmounts(now)
   if session and session.isIncomplete then
     noteText = INCOMPLETE
   elseif session and not perHour then
-    noteText = FIRST_MINUTE
+    noteText = ns.FIRST_MINUTE
   end
   note:SetText(noteText)
 end
 
--- Runs every second. Compares tens instead of asking for a multiple of 10, which a late tick would skip.
+-- Runs every second.
 local function drawTime()
   local now = GetTime()
-  local seconds = ns.getSeconds(session, now)
-  clock:SetText(ns.formatClock(seconds))
-
-  local tens, isLoading = math.floor(seconds / NUMBER_SECONDS), next(session.waiting) ~= nil
+  local tens, isLoading = ns.drawClock(tracker, session, now), next(session.waiting) ~= nil
   if tens ~= shownTens or isLoading ~= showsLoading then
     shownTens, showsLoading = tens, isLoading
     drawAmounts(now)
@@ -166,14 +150,14 @@ end
 -- Sets everything, so that nothing is left over from the state before, no motion either. Only while the window is
 -- visible.
 local function draw()
-  local isRunning, isPaused = ns.drawSession(tracker, session)
+  local isPaused = ns.drawSession(tracker, session, drawTime)
   pausedText:SetShown(isPaused)
 
   shownTens, showsLoading = nil, false
   if session then
     drawTime()
   else
-    clock:SetText(ns.NO_VALUE)
+    ns.drawClock(tracker)
     drawAmounts()
   end
 
@@ -182,11 +166,6 @@ local function draw()
     part.bar:SetStatusBarColor(part.color.r * brightness, part.color.g * brightness, part.color.b * brightness)
     part.bar:SetToTargetValue()
     part.flash:Stop()
-  end
-
-  stopTicker()
-  if isRunning then
-    ticker = C_Timer.NewTicker(1, drawTime)
   end
 end
 
@@ -198,18 +177,11 @@ local eventFrame = CreateFrame("Frame")
 -- Has to follow every change of either.
 local function listen()
   local isRunning = session ~= nil and session.runningSince ~= nil
-  local isNeeded = {
+  ns.listen(eventFrame, {
     CHAT_MSG_MONEY = isRunning,
     CHAT_MSG_LOOT = isRunning and not reader.onlyCoins,
     GET_ITEM_INFO_RECEIVED = session ~= nil and next(session.waiting) ~= nil,
-  }
-  for event, needed in pairs(isNeeded) do
-    if needed then
-      eventFrame:RegisterEvent(event)
-    else
-      eventFrame:UnregisterEvent(event)
-    end
-  end
+  })
 end
 
 -- Counts every waiting item that has a price by now.
@@ -326,19 +298,7 @@ function ns.setHistoryButton(isOpen)
   ns.setSwitch(historyButton, isOpen)
 end
 
--- Opening, closing, dragging and changed settings
-
-function ns.toggleTracker()
-  tracker:SetShown(not tracker:IsShown())
-  if tracker:IsShown() then
-    ns.placeWindow(tracker)
-  end
-  ns.setTrackerButton(tracker:IsShown()) -- OnHide does not run if the player has hidden the whole interface
-  PlaySound(tracker:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
-end
-
--- Instead of the template's own handler, which calls HideUIPanel. An addon may not do that in combat.
-tracker.closeButton:SetScript("OnClick", ns.toggleTracker)
+-- Opening, closing and changed settings
 
 local function measureAndDraw()
   if tracker:IsVisible() then
@@ -347,18 +307,7 @@ local function measureAndDraw()
   end
 end
 
-tracker:SetScript("OnShow", function()
-  ns.setTrackerButton(tracker:IsShown())
-  measureAndDraw()
-end)
-tracker:SetScript("OnHide", function()
-  ns.setTrackerButton(tracker:IsShown()) -- still true if only the whole interface was hidden
-  stopTicker()
-end)
-ns.makeMovable(tracker, ns.holdCorner)
-
--- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
-EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", measureAndDraw, tracker)
+ns.toggleTracker = ns.connectWindow(tracker, ns.goldButton, measureAndDraw)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndDraw, tracker)
 
 -- The saved session

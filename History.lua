@@ -25,7 +25,7 @@ local INTO_MARGIN = 2 -- how far scroll bar and lines reach beyond the content t
 
 local OTHER_COLOR = { r = 0.7, g = 0.7, b = 0.7 } -- of the bars that are not the best
 
-local NOTHING_SAVED = "No sessions yet. Reset in the tracker saves one."
+local NOTHING_SAVED = "No sessions yet. Reset in the gold tracker saves one."
 local WHY_INCOMPLETE = "Incomplete: some loot was not counted."
 local DELETE_ART = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 local DELETE_QUESTION = "BAGGREGATE_DELETE_SESSION"

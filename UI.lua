@@ -47,7 +47,7 @@ local FILTER_ART_OVERHANG = 4
 local FILTER_LOWER = 4 -- than the row of buttons
 local GAP_BEFORE_MARKS, MARK_WIDTH, GAP_BETWEEN_MARKS = 10, 4, 4
 local MARK_HEIGHT, MARK_HEIGHT_OFF, MARK_EDGE = 10, 2, 1
-local GAP_BEFORE_TRACKER = 16 -- from the marks
+local GAP_AFTER_MARKS = 16
 local MENU_ART_OVERHANG, MENU_RAISE = 10, 4
 local MIN_ENTRY_HEIGHT = 20
 
@@ -58,21 +58,24 @@ local GAP_BETWEEN_WINDOWS = 8
 -- Of the windows with a session. Those named SESSION differ from the bag panel.
 local SESSION_GAP_ABOVE_NUMBER, SESSION_GAP_ABOVE_ROWS, SESSION_GAP_ABOVE_BUTTONS = 8, 4, 12
 local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
-local MIN_TOTAL_HEIGHT = 24
+local MIN_PLAIN_ROW_HEIGHT = 24 -- of a row without an icon
 local GAP_BETWEEN_BUTTONS = 8
 local WIDEST_CLOCK = "00:00:00" -- the widest time there is room for
+local NUMBER_SECONDS = 10 -- how long the number stays as it is while no amount changes
 
 -- What the other windows of the addon need of these, so that no number is written in two files.
 ns.sizes = {
-  ROW_TEXT = ROW_TEXT, MIN_ROW_HEIGHT = MIN_ROW_HEIGHT,
+  ROW_TEXT = ROW_TEXT, MIN_ROW_HEIGHT = MIN_ROW_HEIGHT, MIN_PLAIN_ROW_HEIGHT = MIN_PLAIN_ROW_HEIGHT,
   LIGHT_OVERHANG = LIGHT_OVERHANG, LOADING_ALPHA = LOADING_ALPHA,
-  BAR_INSET = BAR_INSET, BAR_DARKENED = BAR_DARKENED,
+  BAR_HEIGHT = BAR_HEIGHT, BAR_INSET = BAR_INSET, BAR_DARKENED = BAR_DARKENED,
   ROW_OVERHANG = ROW_OVERHANG, STRIP_ALPHA = STRIP_ALPHA,
   ICON_SIZE = ICON_SIZE, GAP_BEFORE_NAME = GAP_BEFORE_NAME,
   GAP_BEFORE_GOLD = GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = GAP_BETWEEN_COINS, WIDEST_TWO_DIGITS = WIDEST_TWO_DIGITS,
   GAP_BETWEEN_BUTTONS = GAP_BETWEEN_BUTTONS,
 }
 ns.NO_VALUE = "--" -- what the other windows show for an amount they do not have
+ns.FIRST_MINUTE = "Shown after one minute."
+ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing about item quality
 
 local BLACK = { r = 0, g = 0, b = 0 }
 local WHITE = { r = 1, g = 1, b = 1 }
@@ -290,17 +293,26 @@ function ns.formatClock(seconds)
   return HOURS_MINUTES_SECONDS:format(math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
 end
 
--- Returns the widths a window starts with when it is measured anew: name, gold, silver, copper and content.
--- name and gold are 0 until the window adds its own texts. row: any of its rows, for the font.
+-- Returns the widths a window starts with when it is measured anew: name, content and each column of its rows.
+-- All but content, silver and copper are 0 until the window adds its own texts. row: any of its rows.
 function ns.measureColumns(row)
-  local silver = row.silver:GetUnboundedStringWidthForText(GetMoneyString(WIDEST_TWO_DIGITS * COPPER_PER_SILVER))
-  local copper = row.copper:GetUnboundedStringWidthForText(GetMoneyString(WIDEST_TWO_DIGITS))
-  return { name = 0, gold = 0, silver = math.ceil(silver), copper = math.ceil(copper), content = MIN_CONTENT_WIDTH }
+  local widest = {
+    silver = GetMoneyString(WIDEST_TWO_DIGITS * COPPER_PER_SILVER), copper = GetMoneyString(WIDEST_TWO_DIGITS),
+  }
+  local widths = { name = 0, content = MIN_CONTENT_WIDTH }
+  for _, column in ipairs(row.columns) do
+    widths[column] = ns.measureWidest(row[column], { widest[column] })
+  end
+  return widths
 end
 
-function ns.getRowWidth(widths)
-  return ICON_SIZE + GAP_BEFORE_NAME + widths.name + GAP_BEFORE_GOLD + widths.gold
-    + GAP_BETWEEN_COINS + widths.silver + GAP_BETWEEN_COINS + widths.copper
+-- row: any row with these columns.
+function ns.getRowWidth(row, widths)
+  local width = ICON_SIZE + GAP_BEFORE_NAME + widths.name + GAP_BEFORE_GOLD
+  for index, column in ipairs(row.columns) do
+    width = width + (index > 1 and GAP_BETWEEN_COINS or 0) + widths[column]
+  end
+  return width
 end
 
 -- top: from the upper edge of the content down to the row. The last column stays at the right end.
@@ -399,10 +411,10 @@ function ns.setSwitch(button, isOpen)
   drawSwitch(button)
 end
 
--- The parts that every window with a session has as well
+-- What every window with a session has as well
 
 -- Returns a window from ns.createWindow with more parts, in the fields closeButton, clockBox, clock, barBox, note,
--- divider, mainButton and resetButton. The window sets what the three buttons do.
+-- divider, mainButton and resetButton. The window sets what the last two do.
 function ns.createSessionWindow(name, title)
   local window = ns.createWindow(name, title)
   local content = window.content
@@ -454,7 +466,7 @@ function ns.layOutBottom(window, totalRow, widths, top)
   window.divider:SetSize(widths.content, DIVIDER_HEIGHT)
   window.divider:SetPoint("TOP", content, "TOP", 0, -top)
   top = top + DIVIDER_HEIGHT + GAP_ABOVE_TOTAL
-  local totalHeight = ns.getRowHeight(MIN_TOTAL_HEIGHT)
+  local totalHeight = ns.getRowHeight(MIN_PLAIN_ROW_HEIGHT)
   ns.placeRow(totalRow, widths, top, totalHeight)
   top = top + totalHeight + SESSION_GAP_ABOVE_BUTTONS + ns.getButtonHeight()
 
@@ -462,9 +474,18 @@ function ns.layOutBottom(window, totalRow, widths, top)
   ns.holdCorner(window)
 end
 
--- Sets light, both buttons and the side on which the clock is held. session: nil without one.
--- Returns whether the session runs and whether it is paused.
-function ns.drawSession(window, session)
+-- Calls onTick every second from now on, in place of the one before. onTick: nil or false for none.
+local function setTicker(window, onTick)
+  if window.ticker then
+    window.ticker:Cancel()
+  end
+  window.ticker = onTick and C_Timer.NewTicker(1, onTick)
+end
+
+-- Sets light, both buttons and the side on which the clock is held, and calls onTick every second while the session
+-- runs. Only while the window is visible. session: nil without one.
+-- Returns whether the session is paused.
+function ns.drawSession(window, session, onTick)
   local isRunning = session ~= nil and session.runningSince ~= nil
   local isPaused = session ~= nil and not isRunning
 
@@ -476,7 +497,65 @@ function ns.drawSession(window, session)
   local point = session and "LEFT" or "CENTER"
   window.clock:ClearAllPoints()
   window.clock:SetPoint(point, window.clockBox, point, 0, 0)
-  return isRunning, isPaused
+
+  setTicker(window, isRunning and onTick)
+  return isPaused
+end
+
+-- Writes the counted time. Returns its tens, nil without a session: the number is worked out anew when they change.
+-- Whoever compares them does not miss one, as a late tick would miss a multiple of 10.
+function ns.drawClock(window, session, now)
+  if not session then
+    window.clock:SetText(ns.NO_VALUE)
+    return
+  end
+  local seconds = ns.getSeconds(session, now)
+  window.clock:SetText(ns.formatClock(seconds))
+  return math.floor(seconds / NUMBER_SECONDS)
+end
+
+-- Lets the button on the bag panel and the X of the window open and close it, and lets the player drag it.
+-- measureAndDraw: runs when the window appears and for another Text Size, for that also while it is closed.
+-- Returns what the button does, for the command.
+function ns.connectWindow(window, button, measureAndDraw)
+  local function drawButton()
+    ns.setSwitch(button, window:IsShown()) -- still true if only the whole interface was hidden
+  end
+  local function toggle()
+    window:SetShown(not window:IsShown())
+    if window:IsShown() then
+      ns.placeWindow(window)
+    end
+    drawButton() -- OnShow and OnHide do not run if the player has hidden the whole interface
+    PlaySound(window:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
+  end
+
+  button:SetScript("OnClick", toggle)
+  -- Instead of the template's own handler, which calls HideUIPanel. An addon may not do that in combat.
+  window.closeButton:SetScript("OnClick", toggle)
+  window:SetScript("OnShow", function()
+    drawButton()
+    measureAndDraw()
+  end)
+  window:SetScript("OnHide", function()
+    drawButton()
+    setTicker(window, nil)
+  end)
+  ns.makeMovable(window, ns.holdCorner)
+  -- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
+  EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", measureAndDraw, window)
+  return toggle
+end
+
+-- isNeeded: [event] = whether the frame should listen to it
+function ns.listen(eventFrame, isNeeded)
+  for event, needed in pairs(isNeeded) do
+    if needed then
+      eventFrame:RegisterEvent(event)
+    else
+      eventFrame:UnregisterEvent(event)
+    end
+  end
 end
 
 -- The bag panel
@@ -532,15 +611,11 @@ for index, quality in ipairs(QUALITIES) do
   markByQuality[quality] = mark
 end
 
-local trackerButton = ns.createSwitch(panel, "Tracker")
-trackerButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
-trackerButton:SetScript("OnClick", function()
-  ns.toggleTracker() -- from Tracker.lua, which loads after this file
-end)
-
-function ns.setTrackerButton(isOpen)
-  ns.setSwitch(trackerButton, isOpen)
-end
+-- Tracker.lua and XP.lua, which load after this file, connect these two with their windows.
+ns.goldButton = ns.createSwitch(panel, BONUS_ROLL_REWARD_MONEY)
+ns.xpButton = ns.createSwitch(panel, XP)
+ns.xpButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+ns.goldButton:SetPoint("RIGHT", ns.xpButton, "LEFT", -GAP_BETWEEN_BUTTONS, 0)
 
 -- One part per quality: its row and its piece of the bar. Created once, then reused.
 local parts = {} -- from the lowest quality up
@@ -695,9 +770,10 @@ end
 local function measureAnew()
   widths = ns.measureColumns(parts[1].row)
   filter:SetText(FILTER) -- also sets its width from the text
-  ns.fitButton(trackerButton)
+  ns.fitButton(ns.goldButton)
+  ns.fitButton(ns.xpButton)
   grow("content", filter:GetWidth() + GAP_BEFORE_MARKS + markBox:GetWidth()
-    + GAP_BEFORE_TRACKER + trackerButton:GetWidth())
+    + GAP_AFTER_MARKS + ns.goldButton:GetWidth() + GAP_BETWEEN_BUTTONS + ns.xpButton:GetWidth())
 end
 
 local function drawParts(rows, isLoading, isOpening)
@@ -933,7 +1009,7 @@ local function draw()
 
   grow("content", number:GetUnboundedStringWidth())
   grow("content", note:GetUnboundedStringWidth())
-  grow("content", ns.getRowWidth(widths))
+  grow("content", ns.getRowWidth(parts[1].row, widths))
   layOut(rows, isLoading)
   place() -- whether there is room beside the bags depends on the new width
   pointAt(partUnderMouse())
@@ -1066,8 +1142,11 @@ end)
 SLASH_BAGGREGATE1 = "/baggregate"
 -- text: what the player typed after the command. The game has already trimmed it.
 SlashCmdList.BAGGREGATE = function(text)
-  if text:lower() == "tracker" then
+  local word = text:lower()
+  if word == "tracker" then
     ns.toggleTracker()
+  elseif word == "xp" then
+    ns.toggleXP()
   else
     panel:SetShown(not panel:IsShown())
   end

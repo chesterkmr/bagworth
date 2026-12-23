@@ -302,6 +302,7 @@ local function newGame(bags)
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     GetMoneyString = function() return "" end,
     FILTER = "Filter", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = "Retrieving item information",
+    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
     hooksecurefunc = function(name, func)
       expectEqual("the only hooked function", name, "UpdateContainerFrameAnchors")
       afterLayout = func

@@ -1,6 +1,6 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
--- They accept every call and remember what the tests look at. Also the parts of the game that only the history needs,
--- and the client's texts about loot and kills.
+-- They accept every call and remember what the tests look at. Also the parts of the game that only the history or only
+-- the XP window needs, and the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -361,6 +361,34 @@ function standIns.newHistoryGlobals(createFrame)
     FormatShortDate = function(day, month, year) return ("%d/%02d/%02d"):format(month, day, year) end,
     HISTORY = "History", INCOMPLETE = "Incomplete", UNKNOWN = "Unknown",
   }, box
+end
+
+-- Everything of the game that only the XP window needs, for the globals of a test. Also returns the character, which a
+-- test can change: level, xp, xpMax and rested, which is nil for none.
+function standIns.newXPGlobals()
+  local character = { level = 20, xp = 200, xpMax = 1000 }
+  local function get(field)
+    return function(unit)
+      assert(unit == "player", "the addon asks for someone else")
+      return character[field]
+    end
+  end
+  return {
+    UnitLevel = get("level"), UnitXP = get("xp"), UnitXPMax = get("xpMax"),
+    GetXPExhaustion = function() return character.rested end,
+    GameRulesUtil = standIns.strict("GameRulesUtil", {
+      IsPlayerAtEffectiveMaxLevel = function() return character.level >= 60 end,
+    }),
+    BreakUpLargeNumbers = function(number)
+      assert(number == math.floor(number), "XP with fractions")
+      local text = ("%d"):format(number):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+      return text
+    end,
+    COVENANT_MISSIONS_XP_TO_LEVEL = "To next level", TUTORIAL_TITLE26 = "Rested", QUICKBUTTON_NAME_KILLS = "Kills",
+    QUESTS_LABEL = "Quests", OTHER = "Other", GUILD_RECRUITMENT_MAXLEVEL = "Max Level",
+    HOURS_ABBR = "%d |4Hr:Hr;", MINUTES_ABBR = "%d |4Min:Min;", TIME_UNIT_DELIMITER = " ",
+    LESS_THAN_ONE_MINUTE = "< 1 minute",
+  }, character
 end
 
 -- The client's texts about loot, from GlobalStrings/<language>.lua in github.com/Ketho/BlizzardInterfaceResources,

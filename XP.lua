@@ -1,0 +1,402 @@
+-- The XP window: the XP per hour of a session that the player starts, pauses and resets, where that XP came from, and
+-- how long the next level will take.
+-- Keeps and draws the XP session of this character and takes the readings of the game's XP bar. Earnings.lua does the
+-- counting, and the parts that look as in the other windows come from UI.lua. Reset throws the session away.
+
+local _, ns = ...
+local sizes = ns.sizes
+
+-- Sizes in UI units. Only what the other windows do not have; the rest is in UI.lua.
+local GAP_ABOVE_SOURCES = 8
+local WORD_PADDING = 12 -- added to the width of the word in the bar
+local STRIP_HEIGHT = 5
+local STRIP_LOWER = (sizes.BAR_HEIGHT - STRIP_HEIGHT) / 2 -- than the middle, so that it lies on the bottom of the bar
+local LINE_WIDTH, LINE_COUNT = 3, 9 -- one line at every tenth of the level
+local MARK_WIDTH, MARK_HEIGHT = 10, 14
+local MIN_MARKED, MAX_MARKED = 0.01, 0.99 -- parts of the level. The mark does not fit on the very ends of the bar.
+local DARK = 0.5 -- brightness of the XP from before the session
+
+local WIDEST_XP = 8888888 -- the widest amount there is room for
+local MIN_HOURS_ALONE, MAX_HOURS = 100, 999 -- from the first on minutes are left out, above the second it says "more"
+
+local COLUMNS = { "value" }
+local FILLING, RESTED_FILLING = "UI-HUD-ExperienceBar-Fill-Experience", "UI-HUD-ExperienceBar-Fill-Rested"
+
+local window = ns.createSessionWindow("BaggregateXP", "XP per Hour")
+local barBox = window.barBox
+
+-- The bar shows the level. The parts from back to front: how far the rested XP reaches, all XP, the XP from before the
+-- session.
+local function createLevelBar(level)
+  local bar = ns.createBar(barBox, level, RESTED_FILLING)
+  bar:SetPoint("RIGHT", barBox, "RIGHT", -sizes.BAR_INSET, 0)
+  bar.edge:Hide()
+  return bar
+end
+local strip, bright, dark = createLevelBar(1), createLevelBar(2), createLevelBar(3)
+local bars = { strip, bright, dark }
+dark.edge:Show()
+strip:SetHeight(STRIP_HEIGHT)
+strip:SetPoint("LEFT", barBox, "LEFT", sizes.BAR_INSET, -STRIP_LOWER)
+strip:SetPoint("RIGHT", barBox, "RIGHT", -sizes.BAR_INSET, -STRIP_LOWER)
+
+local front = CreateFrame("Frame", nil, barBox) -- above all three
+front:SetFrameLevel(barBox:GetFrameLevel() + #bars + 1)
+front:SetAllPoints(barBox)
+local lines = {}
+for index = 1, LINE_COUNT do
+  lines[index] = front:CreateTexture(nil, "BORDER")
+  lines[index]:SetAtlas("ui-hud-experiencebar-divider")
+  lines[index]:SetSize(LINE_WIDTH, sizes.BAR_HEIGHT)
+end
+local mark = front:CreateTexture(nil, "ARTWORK") -- hangs on the end of the strip, so that it glides with it
+mark:SetAtlas("UI-HUD-ExperienceBar-Frame-Pip")
+mark:SetSize(MARK_WIDTH, MARK_HEIGHT)
+mark:SetPoint("CENTER", strip:GetStatusBarTexture(), "RIGHT", 0, STRIP_LOWER)
+local word = front:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
+word:SetPoint("CENTER", barBox, "CENTER", 0, 0)
+
+-- A row without an icon. Its name takes the place of the icon.
+local function createPlainRow(name)
+  local row = ns.createRow(window, name, COLUMNS)
+  row.border:Hide()
+  row.name:SetPoint("LEFT", row.icon, "LEFT", 0, 0)
+  return row
+end
+local levelRow, restedRow = createPlainRow(COVENANT_MISSIONS_XP_TO_LEVEL), createPlainRow(TUTORIAL_TITLE26)
+
+-- One of the three parts of Total. key: the field of the session that holds its amount.
+local function createSource(key, name)
+  local source = { key = key, row = ns.createRow(window, name, COLUMNS) }
+  source.row.border:SetVertexColor(ns.GRAY.r, ns.GRAY.g, ns.GRAY.b)
+  source.flash = ns.createFade(ns.createStripFrame(source.row), sizes.STRIP_ALPHA) -- for when the amount grows
+  return source
+end
+local kills = createSource("kills", QUICKBUTTON_NAME_KILLS) -- not KILLS, which means victories in German
+kills.row.icon:SetTexture("Interface\\Icons\\INV_Misc_Bone_Skull_02")
+local quests = createSource("quests", QUESTS_LABEL)
+quests.row.icon:SetAtlas("QuestNormal")
+local questBackground = quests.row:CreateTexture(nil, "BORDER") -- that sign is no full square
+questBackground:SetColorTexture(0, 0, 0)
+questBackground:SetAllPoints(quests.row.icon)
+local other = createSource("other", OTHER)
+other.row.icon:SetTexture("Interface\\Icons\\XP_Icon")
+local sources = { kills, quests, other }
+
+local totalRow = ns.createRow(window, TOTAL, COLUMNS)
+totalRow.border:Hide()
+
+-- What the window says
+
+-- amount: nil or false for "--".
+local function formatXP(amount)
+  return amount and BreakUpLargeNumbers(amount) or ns.NO_VALUE
+end
+
+local function formatHoursAndMinutes(hours, minutes)
+  return HOURS_ABBR:format(hours) .. TIME_UNIT_DELIMITER .. MINUTES_ABBR:format(minutes)
+end
+
+-- Not SecondsToTime: it changes to days. minutes: full ones, nil or false for "--".
+local function formatMinutes(minutes)
+  if not minutes then return ns.NO_VALUE end
+  if minutes == 0 then return LESS_THAN_ONE_MINUTE end
+  local hours, rest = math.floor(minutes / 60), minutes % 60
+  if hours == 0 then return MINUTES_ABBR:format(rest) end
+  if hours > MAX_HOURS then return "> " .. HOURS_ABBR:format(MAX_HOURS) end
+  if hours >= MIN_HOURS_ALONE or rest == 0 then return HOURS_ABBR:format(hours) end
+  return formatHoursAndMinutes(hours, rest)
+end
+
+-- Measuring
+
+-- Measures every text the window can show, whether shown or not, so that no state and no amount changes its size.
+local function layOut()
+  ns.fitTexts(window)
+  word:SetFontHeight(ns.getTitleHeight())
+  ns.fitButton(window.mainButton)
+  ns.fitButton(window.resetButton)
+
+  local widths = ns.measureColumns(totalRow)
+  widths.name = math.max(
+    ns.measureWidest(totalRow.name, { QUICKBUTTON_NAME_KILLS, QUESTS_LABEL, OTHER, TOTAL }),
+    ns.measureWidest(totalRow.name, { COVENANT_MISSIONS_XP_TO_LEVEL, TUTORIAL_TITLE26 })
+      - sizes.ICON_SIZE - sizes.GAP_BEFORE_NAME -- these two begin that much further left
+  )
+  widths.value = ns.measureWidest(totalRow.value, {
+    formatHoursAndMinutes(sizes.WIDEST_TWO_DIGITS, sizes.WIDEST_TWO_DIGITS), formatXP(WIDEST_XP),
+  })
+  widths.content = math.max(
+    widths.content,
+    ns.getRowWidth(totalRow, widths),
+    window.mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + window.resetButton:GetWidth(),
+    ns.measureWidest(window.note, { ns.FIRST_MINUTE }),
+    ns.measureWidest(word, { QUEUED_STATUS_SUSPENDED, GUILD_RECRUITMENT_MAXLEVEL }) + WORD_PADDING
+  )
+
+  local top = ns.layOutTop(window, widths)
+  local tenth = (barBox:GetWidth() - 2 * sizes.BAR_INSET) / (#lines + 1)
+  for index, line in ipairs(lines) do
+    line:SetPoint("CENTER", barBox, "LEFT", sizes.BAR_INSET + index * tenth, 0)
+  end
+  local plainHeight, sourceHeight = ns.getRowHeight(sizes.MIN_PLAIN_ROW_HEIGHT), ns.getRowHeight(sizes.MIN_ROW_HEIGHT)
+  ns.placeRow(levelRow, widths, top, plainHeight)
+  ns.placeRow(restedRow, widths, top + plainHeight, plainHeight)
+  top = top + 2 * plainHeight + GAP_ABOVE_SOURCES
+  for _, source in ipairs(sources) do
+    ns.placeRow(source.row, widths, top, sourceHeight)
+    top = top + sourceHeight
+  end
+  ns.layOutBottom(window, totalRow, widths, top)
+end
+
+-- Drawing. Only while the window is visible.
+
+-- Nil without a session. A saved one is put here only after ns.reopenSession, because until then its time is measured
+-- with the clock of the last login.
+local session
+
+-- What the last drawing went by: the tens of the counted seconds, and the maximum of the level. The amount that a row
+-- shows is in the field shown of its source.
+local shownTens, shownMax
+
+local isHighest = GameRulesUtil.IsPlayerAtEffectiveMaxLevel
+
+local function isPaused()
+  return session ~= nil and session.runningSince == nil
+end
+
+-- Whether an amount is larger than what its row shows.
+local function hasGrown()
+  for _, source in ipairs(sources) do
+    if session and session[source.key] > source.shown then return true end
+  end
+  return false
+end
+
+-- Draws all that follows from the amounts at once, so that Total never lags behind. A row that has grown lights up.
+-- Whoever wants it to stand still ends that afterwards.
+local function drawAmounts(now)
+  local perHour, exact
+  if session then
+    perHour, exact = ns.getXPPerHour(session, now)
+  end
+  window.number:SetText(formatXP(perHour))
+  window.note:SetText(session and not perHour and not isHighest() and ns.FIRST_MINUTE or "")
+  -- At the highest level the session still holds the reading of the level before.
+  levelRow.value:SetText(formatMinutes(session and not isHighest() and ns.getMinutesToLevel(session, exact)))
+
+  for _, source in ipairs(sources) do
+    local amount = session and session[source.key]
+    if amount and source.shown and amount > source.shown then
+      source.flash:Restart()
+    end
+    source.shown = amount
+    source.row.value:SetText(formatXP(amount))
+  end
+  totalRow.value:SetText(formatXP(session and session.kills + session.quests + session.other))
+end
+
+-- share: of the level.
+local function setBar(bar, share, brightness)
+  bar:SetStatusBarColor(brightness, brightness, brightness)
+  bar:SetValue(share, Enum.StatusBarInterpolation.ExponentialEaseOut)
+  bar:SetShown(share > 0)
+end
+
+-- Draws all that follows from the last reading and from the rested XP. The bar glides to new values. Whoever wants it
+-- to stand still ends that afterwards.
+local function drawBar()
+  local xp, xpMax, inLevel = UnitXP("player"), UnitXPMax("player"), 0
+  if session then
+    xp, xpMax, inLevel = session.xp, session.xpMax, session.inLevel
+  end
+  local rested = GetXPExhaustion() or 0
+  restedRow.value:SetText(formatXP(not isHighest() and rested))
+
+  local hasLevel = not isHighest() and xpMax > 0 -- it is 0 while the client does not know it
+  if not hasLevel then
+    xp, xpMax, inLevel, rested = 0, 1, 0, 0 -- leaves out every part
+  end
+  if xpMax ~= shownMax then -- a new level begins at the left end
+    shownMax = xpMax
+    for _, bar in ipairs(bars) do
+      bar:SetValue(0)
+    end
+  end
+
+  -- As on the game's own bar, the color tells whether rested XP is left. The mask stays on the texture.
+  local filling = rested > 0 and RESTED_FILLING or FILLING
+  bright:SetStatusBarTexture(filling)
+  dark:SetStatusBarTexture(filling)
+  local brightness = isPaused() and sizes.BAR_DARKENED or 1
+  local reach = rested > 0 and math.min((xp + rested) / xpMax, 1) or 0
+  setBar(strip, reach, brightness)
+  setBar(bright, xp / xpMax, brightness)
+  setBar(dark, (xp - inLevel) / xpMax, brightness * DARK)
+  mark:SetVertexColor(brightness, brightness, brightness)
+  mark:SetShown(reach > MIN_MARKED and reach < MAX_MARKED)
+  for _, line in ipairs(lines) do
+    line:SetShown(hasLevel)
+  end
+end
+
+-- Runs every second. XP whose source no message has named in time gets into Other here.
+local function drawTime()
+  local now = GetTime()
+  ns.settleXP(session, now)
+  local tens = ns.drawClock(window, session, now)
+  if tens ~= shownTens or hasGrown() then
+    shownTens = tens
+    drawAmounts(now)
+  end
+end
+
+-- Draws all that changes when the session starts, stops or ends, and at the highest level.
+local function drawState()
+  ns.drawSession(window, session, drawTime)
+  window.mainButton:SetEnabled(not isHighest())
+  word:SetText(isHighest() and GUILD_RECRUITMENT_MAXLEVEL or isPaused() and QUEUED_STATUS_SUSPENDED or "")
+  shownTens = ns.drawClock(window, session, GetTime())
+end
+
+-- Sets everything, so that nothing is left over from the state before, no motion either.
+local function draw()
+  drawState()
+  drawBar()
+  drawAmounts(GetTime())
+  for _, bar in ipairs(bars) do
+    bar:SetToTargetValue()
+  end
+  for _, source in ipairs(sources) do
+    source.flash:Stop()
+  end
+end
+
+-- Counting the XP. It goes on while the window is closed, and the next opening draws it.
+
+local eventFrame = CreateFrame("Frame")
+
+-- Has to follow every start and stop of the session and every opening and closing of the window.
+local function listen()
+  local isRunning, isVisible = session ~= nil and session.runningSince ~= nil, window:IsVisible()
+  ns.listen(eventFrame, {
+    PLAYER_XP_UPDATE = isRunning or isVisible,
+    PLAYER_LEVEL_CHANGED = isRunning or isVisible,
+    UPDATE_EXHAUSTION = isVisible,
+  })
+end
+
+local function takeReading()
+  ns.readXP(session, GetTime(), UnitLevel("player"), UnitXP("player"), UnitXPMax("player"), isHighest())
+end
+
+-- For each of the three events.
+local function follow()
+  if session then
+    takeReading()
+    listen() -- at the highest level the session has stopped by itself
+  end
+  if not window:IsVisible() then return end
+
+  drawBar()
+  if hasGrown() or isPaused() then -- a pause has no tick that would bring the new time to the next level
+    drawAmounts(GetTime())
+  end
+  if isHighest() then
+    drawState()
+  end
+end
+
+-- The buttons
+
+window.mainButton:SetScript("OnClick", function()
+  local now = GetTime()
+  local isRunning = session and session.runningSince
+  -- The client does not know the level yet. Without a reading now, the next one would also count XP from before the
+  -- start or from the pause.
+  if not isRunning and UnitXPMax("player") == 0 then return end
+
+  if not session then
+    session = ns.startXPSession(now, UnitLevel("player"), UnitXP("player"), UnitXPMax("player"))
+    BaggregateCharacterDB.xpSession = session
+  elseif isRunning then
+    ns.settleXP(session)
+    ns.pauseSession(session, now)
+  else
+    takeReading() -- first, so that XP from the pause does not count
+    ns.resumeSession(session, now)
+  end
+  PlaySound(session.runningSince and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
+    or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+  listen()
+  draw()
+end)
+
+window.resetButton:SetScript("OnClick", function()
+  session = nil
+  BaggregateCharacterDB.xpSession = nil
+  PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+  listen()
+  draw()
+end)
+
+-- Opening, closing and changed settings
+
+local function measureAndDraw()
+  if not window:IsVisible() then return end
+  if session then
+    takeReading() -- while a paused session was out of sight, nothing was listened to
+  end
+  listen()
+  layOut()
+  draw()
+end
+
+-- Escape does not close the window, and colorblind mode changes nothing in it.
+ns.toggleXP = ns.connectWindow(window, ns.xpButton, measureAndDraw)
+window:HookScript("OnHide", listen)
+
+-- The saved session
+
+-- A damaged session counts as none instead of raising an error. unnamedSince may be missing.
+local function isUsable(saved)
+  if type(saved) ~= "table" then return false end
+  for _, name in ipairs({ "activeSeconds", "kills", "quests", "other", "inLevel", "level", "xp", "xpMax" }) do
+    if type(saved[name]) ~= "number" then return false end
+  end
+  return true
+end
+
+local function openSaved(isLogin, isReload)
+  -- Any other loading screen: the session just goes on.
+  if not isLogin and not isReload then return end
+
+  local saved = BaggregateCharacterDB.xpSession
+  if isUsable(saved) then
+    ns.reopenSession(saved, GetTime(), isReload)
+    saved.unnamed, saved.named = 0, {} -- logout has settled both
+    session = saved
+    takeReading()
+    ns.settleXP(session) -- XP that came during a reload: no message will name it any more
+    listen()
+    window:Show()
+    ns.placeWindow(window)
+  end
+end
+
+-- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so UI.lua has seen to the saved table by then.
+eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+eventFrame:RegisterEvent("PLAYER_LOGOUT") -- also before a reload
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+  if event == "PLAYER_ENTERING_WORLD" then
+    openSaved(...)
+  elseif event == "PLAYER_LOGOUT" then
+    if session then
+      ns.settleXP(session) -- without a reading: at this moment the client may say 0 XP
+      ns.closeSession(session, GetTime())
+    end
+  else
+    follow()
+  end
+end)

@@ -1,0 +1,1198 @@
+-- Run from the repo root: luajit tests/xp_test.lua
+-- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, gives the character XP,
+-- plays logging in and out, the clock, the mouse and the Text Size, and looks at what the XP window shows, what it
+-- saves and where it stands. What the TOC lets the game save is copied from one login to the next. The stand-ins stop
+-- the test at any global name they do not have.
+
+local standIns = dofile("tests/own_frames.lua")
+local strict = standIns.strict
+local toc = standIns.readToc()
+
+local SCREEN_WIDTH, SCREEN_HEIGHT = 1365, 768 -- as in the build sheet
+local SIZE = "252 333" -- of the window, from the build sheet
+-- 451 is from the build sheet. The widest part is the row with "To next level" and "88 Hr 88 Min".
+local SIZE_AT_200 = 32 + 13 * 12 + 16 + 12 * 14 .. " 451"
+local FIRST_CORNER = "16 550.5" -- 16 from the left, in the middle: 768 / 2 + 333 / 2
+local LETTER_WIDTH = 0.5 -- of the height of the font
+
+-- Those that start with UserScaled follow the Text Size.
+local FONT_HEIGHTS = {
+  NumberFontNormalLarge = 16, GameFontHighlight = 12, GameFontHighlightOutline = 12, UserScaledFontGameNormal = 12,
+  UserScaledFontGameHighlight = 12, UserScaledFontGameHighlightSmall = 10, UserScaledFontNumberNormalRight = 14,
+}
+
+local FIRST_MINUTE = "Shown after one minute."
+-- XP per hour, time, time to the next level, rested XP, Kills, Quests, Other, Total
+local NOTHING = "-- | -- | -- | 0 | -- | -- | -- | --"
+local NO_SESSION = " |  | Start | no Reset" -- as game.words() says it
+
+local XP_EVENTS = "PLAYER_LEVEL_CHANGED PLAYER_XP_UPDATE"
+
+local function expectEqual(name, actual, expected)
+  assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
+end
+
+-- What the game writes to the disk and reads again: other tables with the same values.
+local function copy(value)
+  if type(value) ~= "table" then return value end
+  local result = {}
+  for key, member in pairs(value) do result[key] = copy(member) end
+  return result
+end
+
+-- A paused session of an hour with 6,000 XP, of which 300 are from this level. fields: those that differ.
+local function newSession(fields)
+  local session = {
+    activeSeconds = 3600, kills = 4000, quests = 1500, other = 500, inLevel = 300, level = 20, xp = 500, xpMax = 1000,
+    unnamed = 0, named = {},
+  }
+  for name, value in pairs(fields or {}) do session[name] = value end
+  return session
+end
+
+-- As the client shows it: of the words in a grammar code only one is left.
+local function resolve(text) return (text:gsub("|4(.-):.-;", "%1")) end
+
+-- saved: { character, account }, the two saved tables. arrival: "login" or "reload".
+-- fields: what differs from a character of level 20 with 200 of 1,000 XP. texts: texts of the client that differ.
+local function newGame(saved, arrival, fields, texts)
+  local game = { sounds = {}, scale = 1, texts = 0 }
+  local now = 1000
+  local tickers, callbacks = {}, {}
+
+  local xpGlobals, character = standIns.newXPGlobals()
+  for name, value in pairs(fields or {}) do character[name] = value end
+
+  -- Our own frames, with sizes, places and texts that can be measured
+
+  local created, Own, createFrame = standIns.newFrames(game)
+  local uiParent = createFrame()
+  uiParent:SetSize(SCREEN_WIDTH, SCREEN_HEIGHT)
+  local edgesOf = standIns.addPlaces(game, Own, uiParent)
+
+  local createText = Own.CreateFontString
+  function Own:CreateFontString(_, _, font)
+    local text = createText(self)
+    text.font = font
+    return text
+  end
+  function Own:SetNormalFontObject(font) self.Text.font = font end
+  function Own:SetFontHeight(height) self.fontHeight = height end
+  function Own:GetStringHeight()
+    local scale = self.font:find("^UserScaled") and game.scale or 1
+    return self.fontHeight or FONT_HEIGHTS[self.font] * scale
+  end
+  function Own:GetUnboundedStringWidthForText(text) return #resolve(text) * self:GetStringHeight() * LETTER_WIDTH end
+  local setText = Own.SetText
+  function Own:SetText(text)
+    game.texts = game.texts + 1
+    setText(self, text)
+  end
+  function Own:SetAtlas(atlas) self.atlas = atlas end
+  function Own:SetEnabled(enabled) self.isDisabled = not enabled end
+  function Own:UnregisterEvent(event) self.events[event] = nil end
+  function Own:SetVertexColor(...) self.tint = table.concat({ ... }, " ") end
+  function Own:RegisterForDrag(button) self.dragButton = button end
+
+  -- A bar keeps its texture, and with it the mask, when it gets another atlas.
+  function Own:GetStatusBarTexture()
+    self.filling = self.filling or self:CreateTexture()
+    return self.filling
+  end
+  function Own:SetStatusBarTexture(atlas) self:GetStatusBarTexture().atlas = atlas end
+  function Own:AddMaskTexture(mask) self.mask = mask end
+  function Own:SetStatusBarColor(...) self.barColor = { ... } end
+
+  -- Motion: a glide remembers where it began.
+  function Own:SetValue(value, interpolation)
+    if not interpolation then
+      self.glidesFrom = nil
+    elseif value ~= self.value then
+      self.glidesFrom = self.value
+    end
+    self.value = value
+  end
+  function Own:SetToTargetValue() self.glidesFrom = nil end
+  function Own:Restart() self.isRunning = true end
+  function Own:Stop() self.isRunning = false end
+
+  local function registerCallback(_, event, func, owner)
+    callbacks[event] = callbacks[event] or {}
+    callbacks[event][owner] = func
+  end
+
+  local function newTicker(seconds, callback)
+    expectEqual("seconds between two ticks", seconds, 1)
+    local ticker = {}
+    tickers[ticker] = callback
+    function ticker.Cancel() tickers[ticker] = nil end
+    return ticker
+  end
+
+  local function doNothing() end
+  local gold = { r = 1, g = 0.8, b = 0 }
+  local slashCommands, specialFrames = {}, {}
+  local globals = {
+    ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
+    CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
+    GetTime = function() return now end,
+    C_Timer = { NewTicker = newTicker },
+    PlaySound = function(sound) table.insert(game.sounds, sound) end,
+    SOUNDKIT = strict("SOUNDKIT", {
+      IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
+    }),
+    HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d",
+    TextSizeManager = {
+      GetScaledValue = function(_, value) return value * game.scale end,
+      GetScaledValueWeighted = function(_, value) return value * (1 + (game.scale - 1) / 2) end,
+      GetFontBaseHeight = function(_, font) return FONT_HEIGHTS[font] or 0 end,
+    },
+    EventRegistry = { RegisterCallback = registerCallback },
+    CVarCallbackRegistry = { RegisterCallback = registerCallback },
+    Enum = strict("Enum", {
+      ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
+      ItemQualityMeta = { NumValues = 9 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+    }),
+    START = "Start", RESET = "Reset", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
+    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
+
+    -- Only for the gold tracker and the bag panel
+    GetServerTime = function() return 5000 end, GetRealZoneText = function() return "Duskwood" end,
+    UnitName = function() return "Anna" end, issecretvalue = function() return false end,
+    GetMoneyString = function(copper) return copper .. "c" end, COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
+    ITEMS = "Items", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = "Retrieving item information",
+    ContainerFrameCombinedBags = strict("bag window", {
+      IsVisible = function() return false end, GetLeft = doNothing, GetTop = doNothing,
+    }),
+    NUM_CONTAINER_FRAMES = 0,
+    NORMAL_FONT_COLOR = gold, ColorManager = { GetColorDataForItemQuality = function() return gold end },
+    GameTooltip = { IsOwned = function() return false end },
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
+    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
+    hooksecurefunc = doNothing,
+  }
+  for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
+  for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, value in pairs(xpGlobals) do globals[name] = value end
+  for name, text in pairs(standIns.texts.English) do globals[name] = text end
+  for name, text in pairs(texts or {}) do globals[name] = text end
+
+  -- Loading. The saved tables are there only when the files have run, and nothing may ask for them before.
+
+  local writable = { SLASH_BAGGREGATE1 = true }
+  local environment = strict("_G", globals, writable)
+  globals._G = environment
+  local ns = {
+    startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing, getVendorPrice = doNothing,
+  }
+  for _, file in ipairs(toc.files) do
+    if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
+  end
+
+  function game.fire(event, ...)
+    for index = 1, #created do
+      local frame = created[index]
+      if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
+    end
+  end
+
+  writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
+  globals.BaggregateDB = copy(saved and saved.account)
+  globals.BaggregateCharacterDB = copy(saved and saved.character)
+  game.fire("ADDON_LOADED", "Baggregate")
+  local window, tracker = game.BaggregateXP, game.BaggregateTracker
+  game.fire("PLAYER_ENTERING_WORLD", arrival == "login", arrival == "reload")
+
+  -- Logout or reload. Returns what the game has saved. The client already says 0 XP then.
+  function game.leave()
+    character.xp = 0
+    game.fire("PLAYER_LOGOUT")
+    return {
+      account = toc.account.BaggregateDB and copy(globals.BaggregateDB),
+      character = toc.character.BaggregateCharacterDB and copy(globals.BaggregateCharacterDB),
+    }
+  end
+  function game.session() return globals.BaggregateCharacterDB.xpSession end
+  function game.history() return globals.BaggregateDB.history end
+
+  -- Time
+
+  function game.pass(seconds)
+    now = now + seconds
+    if seconds < 1 then return end -- longer than any motion
+    for _, object in ipairs(created) do object.isRunning, object.glidesFrom = false, nil end
+  end
+  function game.tick()
+    for _, callback in pairs(copy(tickers)) do callback() end
+  end
+  function game.wait(seconds)
+    for _ = 1, seconds do
+      game.pass(1)
+      game.tick()
+    end
+  end
+  function game.countTickers()
+    local count = 0
+    for _ in pairs(tickers) do count = count + 1 end
+    return count
+  end
+
+  -- The character
+
+  -- Changes what the game knows about the character, and tells the addon.
+  function game.change(event, changed)
+    for name, value in pairs(changed) do character[name] = value end
+    game.fire(event, "player")
+  end
+  function game.gain(xp) game.change("PLAYER_XP_UPDATE", { xp = character.xp + xp }) end
+  -- In the order that the design records: level, XP and maximum change together, and the XP event comes twice.
+  function game.reachLevel(xp, xpMax)
+    game.change("PLAYER_LEVEL_CHANGED", { level = character.level + 1, xp = xp, xpMax = xpMax })
+    game.fire("PLAYER_XP_UPDATE", "player")
+    game.fire("PLAYER_XP_UPDATE", "player")
+  end
+  function game.rest(rested)
+    character.rested = rested
+    game.fire("UPDATE_EXHAUSTION")
+  end
+
+  -- What the XP window listens to beyond logging in and out
+  function game.listens()
+    local events = {}
+    for _, frame in ipairs(created) do
+      for event in pairs(frame.events) do
+        if XP_EVENTS:find(event, 1, true) or event == "UPDATE_EXHAUSTION" then table.insert(events, event) end
+      end
+    end
+    table.sort(events)
+    return table.concat(events, " ")
+  end
+
+  -- The player
+
+  local function find(what, accepts)
+    for _, object in ipairs(created) do
+      if accepts(object) then return object end
+    end
+    error("there is no " .. what)
+  end
+  local function buttonWith(word, parent)
+    return find("button " .. word, function(object)
+      return object.template == "UIPanelButtonTemplate" and object.text == word and object.parent == parent.content
+    end)
+  end
+
+  -- frame: the window with the button, the XP window if left out.
+  function game.press(word, frame)
+    local button = buttonWith(word, frame or window)
+    assert(button:IsVisible() and not button.isDisabled, word .. " cannot be pressed")
+    button.scripts.OnMouseDown(button, "LeftButton")
+    button.scripts.OnMouseUp(button, "LeftButton")
+    button.scripts.OnClick(button, "LeftButton", false)
+  end
+  function game.close()
+    window.closeButton.scripts.OnClick(window.closeButton, "LeftButton", false)
+  end
+  function game.type(text) slashCommands.BAGGREGATE(text) end
+  function game.escape()
+    for _, name in ipairs(specialFrames) do
+      if game[name]:IsShown() then game[name]:Hide() end
+    end
+  end
+  function game.showInterface(shown) uiParent:SetShown(shown) end
+
+  -- When the mouse is released, the game picks the anchor. Here it is the lower right corner.
+  function game.drag(left, top)
+    window.scripts.OnDragStart(window, window.dragButton)
+    assert(window.isMoving and window.dragButton == "LeftButton", "the window does not follow the mouse")
+    window.points = { BOTTOMRIGHT = {
+      relativeTo = uiParent, relativePoint = "BOTTOMRIGHT",
+      x = left + window.width - SCREEN_WIDTH, y = top - window.height,
+    } }
+    window.scripts.OnDragStop(window)
+  end
+  function game.setScale(scale)
+    game.scale = scale
+    for owner, func in pairs(callbacks["TextSizeManager.OnTextScaleUpdated"]) do func(owner, scale) end
+  end
+
+  -- What the window shows
+
+  local rows = {}
+  for _, object in ipairs(created) do
+    if object.value and object.parent == window.content then rows[object.name.text] = object end
+  end
+  local strip, bright, dark = unpack((function()
+    local bars = {}
+    for _, object in ipairs(created) do
+      if object.edge and object.parent == window.barBox then table.insert(bars, object) end
+    end
+    return bars
+  end)())
+  local lines = {}
+  for _, object in ipairs(created) do
+    if object.atlas == "ui-hud-experiencebar-divider" then table.insert(lines, object) end
+  end
+  local mark = find("mark", function(object) return object.atlas == "UI-HUD-ExperienceBar-Frame-Pip" end)
+  local word = find("word in the bar", function(object) return object.font == "GameFontHighlightOutline" end)
+  game.rows = rows
+
+  function game.isOpen() return window:IsVisible() end
+
+  -- See NOTHING for the order.
+  function game.values()
+    assert(game.isOpen(), "the window is closed")
+    local values = { window.number.text, window.clock.text }
+    for _, name in ipairs({ "To next level", "Rested", "Kills", "Quests", "Other", "Total" }) do
+      table.insert(values, resolve(rows[name].value.text))
+    end
+    return table.concat(values, " | ")
+  end
+  function game.timeToLevel() return resolve(rows["To next level"].value.text) end
+  function game.amounts() return (game.values():match("[^|]+| [^|]+| [^|]+| [^|]+$")) end
+
+  -- The note line, the word in the bar, the first button, and what else is on or off
+  function game.words()
+    local main = window.mainButton
+    local words = { window.note.text, word.text, main.text .. (main.isDisabled and " disabled" or "") }
+    if window.resetButton.isDisabled then table.insert(words, "no Reset") end
+    if window.light:IsVisible() then table.insert(words, "light") end
+    return table.concat(words, " | ")
+  end
+
+  -- The visible parts of the bar from back to front, each with its right end and its brightness
+  function game.bar()
+    local colors = {
+      ["UI-HUD-ExperienceBar-Fill-Rested"] = "blue", ["UI-HUD-ExperienceBar-Fill-Experience"] = "purple",
+    }
+    local parts = {}
+    for index, bar in ipairs({ strip, bright, dark }) do
+      expectEqual("mask of a bar", bar.filling.mask, window.barBox.mask)
+      expectEqual("edge of bar " .. index, bar.edge:IsShown(), bar == dark)
+      if bar:IsVisible() then
+        assert(bar.barColor[1] == bar.barColor[2] and bar.barColor[1] == bar.barColor[3], "a part of the bar is tinted")
+        table.insert(parts, ("%s %s to %.2f at %g"):format(
+          ({ "strip", "bright", "dark" })[index], colors[bar.filling.atlas], bar.value, bar.barColor[1]))
+      end
+    end
+    if mark:IsVisible() then
+      assert(strip:IsVisible(), "the mark without its strip")
+      expectEqual("color of the mark", mark.tint, table.concat(strip.barColor, " "))
+      table.insert(parts, "mark")
+    end
+    for _, line in ipairs(lines) do expectEqual("a line", line:IsVisible(), lines[1]:IsVisible()) end
+    if not lines[1]:IsVisible() then table.insert(parts, "no lines") end
+    return table.concat(parts, ", ")
+  end
+
+  -- The visible parts of the bar that glide, with where they come from, and the rows that light up
+  function game.motion()
+    local motions = {}
+    for index, bar in ipairs({ strip, bright, dark }) do
+      if bar.glidesFrom and bar:IsVisible() then
+        table.insert(motions, ("%s from %.2f"):format(({ "strip", "bright", "dark" })[index], bar.glidesFrom))
+      end
+    end
+    for _, object in ipairs(created) do
+      if object.isRunning then
+        local row = object.parent.parent
+        table.insert(motions, row.name.text)
+      end
+    end
+    return table.concat(motions, ", ")
+  end
+
+  -- How a button on the bag panel looks: "Up" or "Down"
+  function game.panelButton(name)
+    local button = buttonWith(name, game.BaggregatePanel)
+    assert(button:IsVisible(), "the bag panel is closed")
+    return button.Middle.file:match("^Interface\\Buttons\\UI%-Panel%-Button%-(%a+)$")
+  end
+  -- From the left end of the bag panel to the right: each button and its distance from the right end of the content
+  function game.panelButtons()
+    local places, panel = {}, game.BaggregatePanel
+    for _, name in ipairs({ "Gold", "XP" }) do
+      local left, right = edgesOf(buttonWith(name, panel))
+      local end_ = select(2, edgesOf(panel.content))
+      table.insert(places, ("%s %g to %g"):format(name, end_ - left, end_ - right))
+    end
+    return table.concat(places, ", ")
+  end
+
+  function game.size() return window.width .. " " .. window.height end
+  -- The left and the upper edge. frame: the XP window if left out.
+  function game.corner(frame)
+    frame = frame or window
+    return ("%g %g"):format(frame:GetLeft(), frame:GetTop())
+  end
+
+  -- Of each part: left, top, width and height, from the upper left corner of the window
+  function game.layout()
+    local function measure(object)
+      local left, right, top, bottom = edgesOf(object)
+      return ("%g %g %g %g"):format(left - window:GetLeft(), window:GetTop() - top, right - left, top - bottom)
+    end
+    local parts = {}
+    for _, object in ipairs({
+      window.light, window.barBox, strip, bright, dark, lines[1], lines[9], rows["To next level"], rows.Rested,
+      rows.Kills, rows.Quests, rows.Other, window.divider, rows.Total, window.mainButton, window.resetButton,
+    }) do
+      table.insert(parts, measure(object))
+    end
+    return table.concat(parts, ", ")
+  end
+
+  -- The parts of the build sheet that do not change
+  function game.look()
+    local anchor = mark.points.CENTER
+    return {
+      icons = table.concat({ rows.Kills.icon.file, rows.Quests.icon.atlas, rows.Other.icon.file }, " "),
+      borders = table.concat({ rows.Kills.border.tint, rows.Quests.border.tint, rows.Other.border.tint }, ", "),
+      fonts = table.concat({ word.font, rows.Rested.name.font, rows.Rested.value.font, window.number.font }, " "),
+      lines = #lines .. " lines",
+      mark = ("%d by %d, %s %+d"):format(mark.width, mark.height, anchor.relativePoint, anchor.y),
+      markHangsOnStrip = anchor.relativeTo == strip.filling,
+      nameLeft = rows.Rested.name:GetLeft() - window:GetLeft() .. " " .. rows.Kills.name:GetLeft() - window:GetLeft()
+        .. " " .. rows.Total.name:GetLeft() - window:GetLeft(),
+      valueRight = window:GetRight() - rows.Rested.value:GetRight() .. " "
+        .. window:GetRight() - rows.Kills.value:GetRight() .. " " .. window:GetRight() - rows.Total.value:GetRight(),
+      borderShown = table.concat({
+        tostring(rows["To next level"].border:IsShown()), tostring(rows.Rested.border:IsShown()),
+        tostring(rows.Kills.border:IsShown()), tostring(rows.Total.border:IsShown()),
+      }, " "),
+    }
+  end
+
+  game.tracker, game.escapeCloses = tracker, table.concat(specialFrames, " ")
+  return game
+end
+
+local function expect(name, game, values, words, bar)
+  expectEqual(name .. ", values", game.values(), values)
+  if words then expectEqual(name .. ", words", game.words(), words) end
+  if bar then expectEqual(name .. ", bar", game.bar(), bar) end
+end
+
+local function open(...)
+  local game = newGame(...)
+  if not game.isOpen() then game.type("xp") end
+  return game
+end
+local function start(...)
+  local game = open(...)
+  game.press("Start")
+  return game
+end
+-- Logs in with a session, so that the window opens by itself. fields: as for newSession. The character has the XP that
+-- the session has seen last.
+local function resume(fields, arrival, characterFields)
+  local session = newSession(fields)
+  local character = { level = session.level, xp = session.xp, xpMax = session.xpMax }
+  for name, value in pairs(characterFields or {}) do character[name] = value end
+  return newGame({ character = { xpSession = session } }, arrival or "login", character)
+end
+
+-- The states, one after the other
+
+do
+  local game = newGame(nil, "login", { rested = 600 })
+  expectEqual("no session after login: open", game.isOpen(), false)
+  game.type("xp")
+  local rested = "strip blue to 0.80 at 1, bright blue to %s at 1, dark blue to %s at 0.5, mark"
+  expect("no session", game, "-- | -- | -- | 600 | -- | -- | -- | --", NO_SESSION, rested:format("0.20", "0.20"))
+  game.gain(50)
+  expect("XP without a session", game, "-- | -- | -- | 600 | -- | -- | -- | --", NO_SESSION,
+    "strip blue to 0.85 at 1, bright blue to 0.25 at 1, dark blue to 0.25 at 0.5, mark")
+  expectEqual("the bar glides without a session too", game.motion(),
+    "strip from 0.80, bright from 0.20, dark from 0.20")
+
+  game.press("Start")
+  expect("start", game, "-- | 00:00:00 | -- | 600 | 0 | 0 | 0 | 0", FIRST_MINUTE .. " |  | Pause | light")
+  game.gain(100)
+  game.wait(40)
+  expect("first minute", game, "-- | 00:00:40 | -- | 600 | 0 | 0 | 100 | 100", FIRST_MINUTE .. " |  | Pause | light",
+    "strip blue to 0.95 at 1, bright blue to 0.35 at 1, dark blue to 0.25 at 0.5, mark")
+  game.press("Pause")
+  expect("paused", game, "-- | 00:00:40 | -- | 600 | 0 | 0 | 100 | 100", FIRST_MINUTE .. " | Paused | Resume",
+    "strip blue to 0.95 at 0.32, bright blue to 0.35 at 0.32, dark blue to 0.25 at 0.16, mark")
+  game.pass(300)
+  game.tick()
+  expectEqual("time while paused", game.values(), "-- | 00:00:40 | -- | 600 | 0 | 0 | 100 | 100")
+  game.press("Resume")
+  game.wait(20)
+  expect("the minute is full", game, "6,000 | 00:01:00 | 6 Min | 600 | 0 | 0 | 100 | 100", " |  | Pause | light")
+  game.press("Reset")
+  expect("reset while running", game, "-- | -- | -- | 600 | -- | -- | -- | --", NO_SESSION,
+    "strip blue to 0.95 at 1, bright blue to 0.35 at 1, dark blue to 0.35 at 0.5, mark")
+  expectEqual("sounds", table.concat(game.sounds, " "), "on on off on off")
+  expectEqual("nothing is saved after reset", next(game.leave().character), nil)
+end
+
+do
+  local game = resume()
+  expect("paused with XP", game, "6,000 | 01:00:00 | 5 Min | 0 | 4,000 | 1,500 | 500 | 6,000", " | Paused | Resume",
+    "bright purple to 0.50 at 0.32, dark purple to 0.20 at 0.16")
+  expectEqual("opening by itself has no sound", #game.sounds, 0)
+  game.press("Reset")
+  expect("reset while paused", game, NOTHING, NO_SESSION)
+  game.press("Start")
+  expect("a new session starts at zero", game, "-- | 00:00:00 | -- | 0 | 0 | 0 | 0 | 0",
+    FIRST_MINUTE .. " |  | Pause | light", "bright purple to 0.50 at 1, dark purple to 0.50 at 0.5")
+end
+
+-- Until the client knows the level, Start and Resume do nothing. Pause always works.
+do
+  local game = open(nil, "login", { xp = 0, xpMax = 0 })
+  game.press("Start")
+  expect("no maximum yet", game, NOTHING, NO_SESSION, "no lines")
+  expectEqual("no maximum yet, session", game.session(), nil)
+  game.change("PLAYER_XP_UPDATE", { xp = 200, xpMax = 1000 })
+  game.press("Start")
+  game.gain(50)
+  game.wait(1)
+  expectEqual("started when the maximum was there", game.amounts(), " 0 | 0 | 50 | 50")
+
+  game.change("PLAYER_XP_UPDATE", { xp = 0, xpMax = 0 })
+  game.press("Pause")
+  expectEqual("Pause without a maximum", game.words(), FIRST_MINUTE .. " | Paused | Resume")
+end
+
+do
+  local game = resume(nil, "login", { xp = 0, xpMax = 0 })
+  game.press("Resume")
+  expectEqual("Resume without a maximum", game.words(), " | Paused | Resume")
+  expectEqual("Resume without a maximum, sounds", #game.sounds, 0)
+  game.change("PLAYER_XP_UPDATE", { xp = 800, xpMax = 1000 }) -- 300 of them from the pause
+  game.press("Resume")
+  game.gain(50)
+  game.wait(1)
+  expectEqual("resumed when the maximum was there", game.amounts(), " 4,000 | 1,500 | 550 | 6,050")
+end
+
+-- The words for the time to the next level, at 6,000 XP per hour
+
+for missing, expected in pairs({
+  [99] = "< 1 minute", [100] = "1 Min", [4000] = "40 Min", [5999] = "59 Min", [6000] = "1 Hr", [6500] = "1 Hr 5 Min",
+  [12000] = "2 Hr", [599900] = "99 Hr 59 Min", [600000] = "100 Hr", [693000] = "115 Hr", [5999900] = "999 Hr",
+  [6000000] = "> 999 Hr",
+}) do
+  expectEqual(missing .. " XP are missing", resume({ xpMax = 500 + missing }).timeToLevel(), expected)
+end
+-- 1,234 XP in 3,630 seconds are 1,223.8 per hour, shown as 1,220. With the shown number it would be 81 Hr 58 Min.
+expectEqual("the time goes by the exact number", resume({
+  activeSeconds = 3630, kills = 0, quests = 0, other = 1234, xpMax = 500 + 100000,
+}).timeToLevel(), "81 Hr 42 Min")
+expectEqual("time to the next level without XP", resume({ kills = 0, quests = 0, other = 0 }).values(),
+  "0 | 01:00:00 | -- | 0 | 0 | 0 | 0 | 0")
+
+-- Parts, sizes and places from the build sheet
+
+do
+  local game = start()
+  expectEqual("size", game.size(), SIZE)
+  -- Light, bar box, strip, all XP, XP from before, first and last line, both rows without an icon, three with one,
+  -- divider, Total, buttons
+  expectEqual("layout", game.layout(), "18 25 220 48, 14 70 228 29, 20 87 216 5, 20 77 216 15, 20 77 216 15,"
+    .. " 40.1 77 3 15, 212.9 77 3 15, 12 113 232 24, 12 137 232 24, 12 169 232 28, 12 197 232 28, 12 225 232 28,"
+    .. " 18 259 220 1, 12 261 232 24, 18 297 64 22, 90 297 58 22")
+  local look = game.look()
+  expectEqual("icons", look.icons,
+    "Interface\\Icons\\INV_Misc_Bone_Skull_02 QuestNormal Interface\\Icons\\XP_Icon")
+  expectEqual("borders", look.borders, "0.7 0.7 0.7, 0.7 0.7 0.7, 0.7 0.7 0.7")
+  expectEqual("rows with a border", look.borderShown, "false false true false")
+  expectEqual("fonts", look.fonts, "GameFontHighlightOutline UserScaledFontGameNormal UserScaledFontNumberNormalRight"
+    .. " NumberFontNormalLarge")
+  expectEqual("lines", look.lines, "9 lines")
+  expectEqual("mark", look.mark, "10 by 14, RIGHT +5")
+  expectEqual("the mark hangs on the end of the strip", look.markHangsOnStrip, true)
+  expectEqual("left ends of the names", look.nameLeft, "18 50 50")
+  expectEqual("right ends of the values", look.valueRight, "14 14 14")
+
+  game.setScale(2)
+  expectEqual("size at 200%", game.size(), SIZE_AT_200)
+  expectEqual("layout at 200%", game.layout(), "18 25 340 86, 14 108 348 29, 20 125 336 5, 20 115 336 15,"
+    .. " 20 115 336 15, 52.1 115 3 15, 320.9 115 3 15, 12 161 352 36, 12 197 352 36, 12 241 352 36, 12 277 352 36,"
+    .. " 12 313 352 36, 18 355 340 1, 12 357 352 36, 18 405 100 32, 126 405 88 32")
+end
+
+do
+  local game = open()
+  local size, places = game.size(), game.layout()
+  local function expectSame(name)
+    expectEqual("size " .. name, game.size(), size)
+    expectEqual("places " .. name, game.layout(), places)
+  end
+  for _, button in ipairs({ "Start", "Pause", "Resume" }) do
+    game.press(button)
+    expectSame("after " .. button)
+  end
+  game.gain(100)
+  game.wait(70)
+  expectSame("after the first minute")
+  game.session().other = 1234567
+  game.wait(10)
+  expectEqual("large amounts", game.amounts(), " 0 | 0 | 1,234,567 | 1,234,567")
+  game.rest(1234567)
+  expectSame("with large amounts")
+  game.press("Reset")
+  expectSame("after Reset")
+  game.change("PLAYER_LEVEL_CHANGED", { level = 60 })
+  expectSame("at the highest level")
+end
+
+-- In Chinese the small font is 15 high instead of 10.
+do
+  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 15
+  local game = open()
+  expectEqual("height with a higher small font", game.BaggregateXP.height, 333 + 5)
+  game.setScale(2)
+  expectEqual("height with a higher small font at 200%", game.BaggregateXP.height, 451 + 10)
+  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 40
+  expectEqual("width with a wide note", open().BaggregateXP.width, 32 + #FIRST_MINUTE * 20)
+  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 10
+end
+
+-- Each text of the client counts for the width, shown or not. 32: the edges of the window. A text has 100 letters.
+for name, expected in pairs({
+  START = 32 + (600 + 28) + 8 + (30 + 28), RESET = 32 + (36 + 28) + 8 + (600 + 28),
+  COVENANT_MISSIONS_XP_TO_LEVEL = 32 + 600 + 16 + 84, TUTORIAL_TITLE26 = 32 + 600 + 16 + 84,
+  QUICKBUTTON_NAME_KILLS = 32 + 32 + 600 + 16 + 84, QUESTS_LABEL = 32 + 32 + 600 + 16 + 84,
+  OTHER = 32 + 32 + 600 + 16 + 84, TOTAL = 32 + 32 + 600 + 16 + 84,
+  QUEUED_STATUS_SUSPENDED = 32 + 600 + 12, GUILD_RECRUITMENT_MAXLEVEL = 32 + 600 + 12,
+}) do
+  local game = newGame(nil, "login", nil, { [name] = ("x"):rep(100) })
+  game.type("xp")
+  expectEqual("width with a long " .. name, game.BaggregateXP.width, expected)
+end
+do
+  local long = ("x"):rep(100)
+  local game = open(nil, "login", nil, { COVENANT_MISSIONS_XP_TO_LEVEL = long, HOURS_ABBR = "%d", MINUTES_ABBR = "%d" })
+  expectEqual("width with short times", game.BaggregateXP.width, 32 + 600 + 16 + #"8,888,888" * 7)
+  game = open(nil, "login", nil, { QUEUED_STATUS_SUSPENDED = long })
+  game.setScale(2)
+  expectEqual("the word in the bar grows as the title does", game.BaggregateXP.width, 32 + 900 + 12)
+end
+
+-- The bar
+
+do
+  local game = start()
+  game.gain(300)
+  expectEqual("part of this session", game.bar(), "bright purple to 0.50 at 1, dark purple to 0.20 at 0.5")
+  expectEqual("the bar follows at once and glides", game.motion(), "bright from 0.20")
+end
+
+do
+  local game = start(nil, "login", { xp = 900, rested = 90 })
+  game.gain(50)
+  game.wait(1)
+  local before = "strip blue to 1.00 at 1, bright blue to 0.95 at 1, dark blue to 0.90 at 0.5"
+  expectEqual("mark beyond 99%", game.bar(), before)
+  game.pass(1)
+  game.change("PLAYER_XP_UPDATE", { xp = 60 })
+  expectEqual("new XP before its maximum, bar", game.bar(), before)
+  expectEqual("new XP before its maximum, motion", game.motion(), "")
+  game.reachLevel(60, 1200)
+  expectEqual("new level", game.bar(), "strip blue to 0.12 at 1, bright blue to 0.05 at 1, mark")
+  expectEqual("the bar starts anew", game.motion(), "strip from 0.00, bright from 0.00")
+  game.wait(1)
+  expectEqual("new level, amounts", game.amounts(), " 0 | 0 | 160 | 160")
+end
+
+do
+  local game = resume(nil, "login", { rested = 100 })
+  expect("before XP while paused", game, "6,000 | 01:00:00 | 5 Min | 100 | 4,000 | 1,500 | 500 | 6,000", nil,
+    "strip blue to 0.60 at 0.32, bright blue to 0.50 at 0.32, dark blue to 0.20 at 0.16, mark")
+  game.gain(100)
+  expect("earned while paused", game, "6,000 | 01:00:00 | 4 Min | 100 | 4,000 | 1,500 | 500 | 6,000", nil,
+    "strip blue to 0.70 at 0.32, bright blue to 0.60 at 0.32, dark blue to 0.30 at 0.16, mark")
+  expectEqual("earned while paused, motion", game.motion(), "strip from 0.60, bright from 0.50, dark from 0.20")
+end
+
+do
+  local game = start(nil, "login", { rested = 300 })
+  game.gain(100)
+  game.rest(200)
+  expect("rested XP gets less", game, "-- | 00:00:00 | -- | 200 | 0 | 0 | 0 | 0", nil,
+    "strip blue to 0.50 at 1, bright blue to 0.30 at 1, dark blue to 0.20 at 0.5, mark")
+  game.rest(nil)
+  expect("rested XP used up", game, "-- | 00:00:00 | -- | 0 | 0 | 0 | 0 | 0", nil,
+    "bright purple to 0.30 at 1, dark purple to 0.20 at 0.5")
+  game.rest(5000)
+  expect("more rested XP than the level needs", game, "-- | 00:00:00 | -- | 5,000 | 0 | 0 | 0 | 0", nil,
+    "strip blue to 1.00 at 1, bright blue to 0.30 at 1, dark blue to 0.20 at 0.5")
+end
+
+do
+  local game = open(nil, "login", { xp = 0 })
+  expectEqual("no XP in this level", game.bar(), "")
+  game.rest(10)
+  expect("resting", game, "-- | -- | -- | 10 | -- | -- | -- | --", nil, "strip blue to 0.01 at 1")
+  game.rest(20)
+  expect("resting goes on", game, "-- | -- | -- | 20 | -- | -- | -- | --", nil, "strip blue to 0.02 at 1, mark")
+  game.rest(980)
+  expectEqual("mark at 98%", game.bar(), "strip blue to 0.98 at 1, mark")
+  game.rest(990)
+  expectEqual("no mark at 99%", game.bar(), "strip blue to 0.99 at 1")
+end
+
+-- Earned while the window was closed
+
+do
+  local game = resume()
+  game.close()
+  expectEqual("listens to while closed and paused", game.listens(), "")
+  game.gain(200)
+  game.type("xp")
+  expect("earned while closed and paused", game, "6,000 | 01:00:00 | 3 Min | 0 | 4,000 | 1,500 | 500 | 6,000", nil,
+    "bright purple to 0.70 at 0.32, dark purple to 0.40 at 0.16")
+  expectEqual("earned while closed and paused, motion", game.motion(), "")
+  game.close()
+  game.reachLevel(100, 2100)
+  game.type("xp")
+  expect("a new level while closed and paused", game, "6,000 | 01:00:00 | 20 Min | 0 | 4,000 | 1,500 | 500 | 6,000",
+    nil, "bright purple to 0.05 at 0.32, dark purple to 0.05 at 0.16")
+  game.press("Resume")
+  game.gain(105)
+  game.wait(1)
+  expectEqual("after Resume only new XP counts", game.amounts(), " 4,000 | 1,500 | 605 | 6,105")
+  expectEqual("after Resume only new XP is bright", game.bar(),
+    "bright purple to 0.10 at 1, dark purple to 0.05 at 0.5")
+end
+
+do
+  local game = open()
+  game.close()
+  game.gain(300)
+  game.type("xp")
+  expect("earned while closed without a session", game, NOTHING, NO_SESSION,
+    "bright purple to 0.50 at 1, dark purple to 0.50 at 0.5")
+  game.close()
+  game.reachLevel(100, 2000)
+  game.type("xp")
+  expectEqual("a new level while closed without a session", game.bar(),
+    "bright purple to 0.05 at 1, dark purple to 0.05 at 0.5")
+end
+
+-- XP without a name goes to Other
+
+do
+  local game = start()
+  game.gain(60)
+  expectEqual("XP waits for its name", game.amounts(), " 0 | 0 | 0 | 0")
+  game.pass(0.4)
+  game.tick()
+  expectEqual("XP still waits", game.amounts(), " 0 | 0 | 0 | 0")
+  game.pass(1)
+  game.tick()
+  expectEqual("XP in Other", game.amounts(), " 0 | 0 | 60 | 60")
+  expectEqual("only the row that grew lights up", game.motion(), "Other")
+
+  game.wait(8)
+  expectEqual("XP switched off", game.values(), "-- | 00:00:09 | -- | 0 | 0 | 0 | 60 | 60")
+
+  game.gain(10)
+  game.pass(1.2)
+  game.gain(10)
+  expectEqual("the next XP brings what has waited", game.amounts(), " 0 | 0 | 70 | 70")
+  expectEqual("the row that grew lights up", game.motion(), "bright from 0.27, Other")
+  game.wait(1)
+
+  game.close()
+  local texts = game.texts
+  game.gain(40)
+  game.wait(2)
+  game.gain(30)
+  expectEqual("XP in Other while closed", game.session().other, 120)
+  expectEqual("texts written while closed", game.texts, texts)
+  game.wait(2)
+  game.type("xp")
+  expectEqual("XP in Other after opening", game.amounts(), " 0 | 0 | 150 | 150")
+  expectEqual("nothing moves on opening", game.motion(), "")
+end
+
+do
+  local game = start()
+  game.gain(60)
+  game.press("Pause")
+  expectEqual("Pause while XP waits", game.amounts(), " 0 | 0 | 60 | 60")
+  game.gain(40)
+  game.change("nothing", { xp = 340 }) -- XP that no event has told of
+  game.press("Resume")
+  game.wait(10)
+  expectEqual("nothing is added after Resume", game.amounts(), " 0 | 0 | 60 | 60")
+  game.reachLevel(500, 3000)
+  game.wait(1)
+  expectEqual("the rest of the level and the new one", game.amounts(), " 0 | 0 | 1,220 | 1,220")
+  game.press("Pause")
+  game.reachLevel(700, 4000)
+  game.press("Resume")
+  game.wait(1)
+  expectEqual("a new level while paused", game.amounts(), " 0 | 0 | 1,220 | 1,220")
+end
+
+-- The clock and the tens of XP per hour
+
+do
+  local game = resume({
+    activeSeconds = 100, runningSince = 7, kills = 0, quests = 0, other = 1000, xpMax = 25000,
+  }, "reload")
+  local function expectTime(name, time, perHour, level)
+    expectEqual(name, game.values(), ("%s | %s | %s | 0 | 0 | 0 | 1,000 | 1,000"):format(perHour, time, level))
+  end
+  expectTime("100 seconds", "00:01:40", "36,000", "40 Min")
+  game.wait(9)
+  local texts = game.texts
+  game.fire("PLAYER_XP_UPDATE", "party1")
+  game.rest(nil)
+  expectTime("109 seconds", "00:01:49", "36,000", "40 Min")
+  expectEqual("texts written when nothing has changed", game.texts, texts + 2) -- the rested XP
+  game.wait(1)
+  expectTime("110 seconds", "00:01:50", "32,700", "44 Min")
+  game.wait(9)
+  expectTime("119 seconds", "00:01:59", "32,700", "44 Min")
+  game.pass(2.5)
+  game.tick()
+  expectTime("a late tick, 121.5 seconds", "00:02:01", "29,600", "49 Min")
+  game.pass(3)
+  game.press("Pause")
+  expectTime("a button between two tens, 124.5 seconds", "00:02:04", "28,900", "50 Min")
+end
+
+do
+  local game = resume({
+    activeSeconds = 100, runningSince = 7, kills = 0, quests = 0, other = 1000, xpMax = 25000,
+  }, "reload")
+  game.wait(4)
+  game.gain(100)
+  expectEqual("while XP waits", game.values(), "36,000 | 00:01:44 | 40 Min | 0 | 0 | 0 | 1,000 | 1,000")
+  game.wait(1)
+  expectEqual("when an amount grows between two tens", game.values(),
+    "37,700 | 00:01:45 | 38 Min | 0 | 0 | 0 | 1,100 | 1,100")
+end
+
+-- The ticker
+
+do
+  local game = open()
+  expectEqual("tickers without a session", game.countTickers(), 0)
+  game.press("Start")
+  expectEqual("tickers while running", game.countTickers(), 1)
+  game.press("Pause")
+  expectEqual("tickers while paused", game.countTickers(), 0)
+  game.type("xp")
+  game.type("xp")
+  expectEqual("tickers while paused, opened again", game.countTickers(), 0)
+  game.press("Resume")
+  game.setScale(2)
+  expectEqual("tickers after another text size", game.countTickers(), 1)
+  game.gain(10)
+  expectEqual("tickers after XP", game.countTickers(), 1)
+  game.type("xp")
+  expectEqual("tickers while closed", game.countTickers(), 0)
+  game.pass(75)
+  game.type("xp")
+  expectEqual("tickers after opening again", game.countTickers(), 1)
+  expectEqual("time went on while closed", game.values(), "480 | 00:01:15 | 1 Hr 38 Min | 0 | 0 | 0 | 10 | 10")
+  game.press("Reset")
+  expectEqual("tickers after reset", game.countTickers(), 0)
+end
+
+-- What the window listens to
+
+do
+  local WITH_RESTED = XP_EVENTS .. " UPDATE_EXHAUSTION"
+  local game = newGame(nil, "login")
+  expectEqual("listens to while closed", game.listens(), "")
+  game.type("xp")
+  expectEqual("listens to while open", game.listens(), WITH_RESTED)
+  game.press("Start")
+  game.close()
+  expectEqual("listens to while closed and running", game.listens(), XP_EVENTS)
+  game.type("xp")
+  expectEqual("listens to while open and running", game.listens(), WITH_RESTED)
+  game.showInterface(false)
+  expectEqual("listens to while the interface is hidden", game.listens(), XP_EVENTS)
+  game.gain(40)
+  game.pass(2)
+  game.showInterface(true)
+  expectEqual("the interface comes back", game.amounts(), " 0 | 0 | 40 | 40")
+  game.press("Reset")
+  game.close()
+  expectEqual("listens to after Reset, closed", game.listens(), "")
+end
+
+-- Logout, reload and loading screens
+
+do
+  local game = resume({ kills = 0, quests = 0, other = 1174 })
+  game.press("Resume")
+  game.gain(60)
+  game.pass(30)
+  local saved = game.leave()
+  expectEqual("XP that waited at logout", saved.character.xpSession.unnamed, 0)
+
+  game = newGame(saved, "login", { xp = 560 })
+  expect("login after a kill", game, "1,220 | 01:00:30 | 21 Min | 0 | 0 | 0 | 1,234 | 1,234", " | Paused | Resume",
+    "bright purple to 0.56 at 0.32, dark purple to 0.20 at 0.16")
+  game.wait(10)
+  expectEqual("the time after login does not count", game.values(),
+    "1,220 | 01:00:30 | 21 Min | 0 | 0 | 0 | 1,234 | 1,234")
+
+  game = newGame(saved, "reload", { xp = 560 })
+  expect("reload while running", game, "1,220 | 01:00:30 | 21 Min | 0 | 0 | 0 | 1,234 | 1,234", " |  | Pause | light")
+  game.wait(10)
+  expectEqual("the clock goes on after a reload", game.values():match("| (%S+)"), "01:00:40")
+
+  game = newGame(saved, "reload", { xp = 600 })
+  expectEqual("gained while the interface reloads", game.amounts(), " 0 | 0 | 1,274 | 1,274")
+  expectEqual("gained while the interface reloads, motion", game.motion(), "")
+  game.wait(5)
+  expectEqual("gained while the interface reloads, later", game.amounts(), " 0 | 0 | 1,274 | 1,274")
+
+  game.press("Pause")
+  game = newGame(game.leave(), "reload", { xp = 700 })
+  expect("reload while paused", game, "1,260 | 01:00:35 | 14 Min | 0 | 0 | 0 | 1,274 | 1,274", " | Paused | Resume",
+    "bright purple to 0.70 at 0.32, dark purple to 0.30 at 0.16")
+end
+
+do
+  local game = start()
+  game.wait(30)
+  game.gain(100)
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  game.fire("PLAYER_XP_UPDATE", "player")
+  game.wait(40)
+  expectEqual("a loading screen on the way", game.values(), "5,140 | 00:01:10 | 8 Min | 0 | 0 | 0 | 100 | 100")
+  game.close()
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  expectEqual("a loading screen opens the window", game.isOpen(), false)
+
+  local saved = game.leave()
+  local second = newGame({ account = saved.account }, "login")
+  expectEqual("another character: open", second.isOpen(), false)
+  second.type("xp")
+  expectEqual("another character", second.values(), NOTHING)
+  expectEqual("the first character again", newGame(saved, "login", { xp = 300 }).values(),
+    "5,140 | 00:01:10 | 8 Min | 0 | 0 | 0 | 100 | 100")
+end
+
+do
+  local damaged = { "text", 5, {} }
+  for _, field in ipairs({ "activeSeconds", "kills", "quests", "other", "inLevel", "level", "xp", "xpMax" }) do
+    local session = newSession({ runningSince = 7 })
+    session[field] = nil
+    table.insert(damaged, session)
+    table.insert(damaged, newSession({ [field] = "text" }))
+  end
+  for index, session in ipairs(damaged) do
+    for _, arrival in ipairs({ "login", "reload" }) do
+      local game = newGame({ character = { xpSession = session } }, arrival)
+      expectEqual("damaged session " .. index .. ": open", game.isOpen(), false)
+      game.type("xp")
+      expect("damaged session " .. index, game, NOTHING, NO_SESSION)
+    end
+  end
+
+  local session = newSession({ unnamed = "text" })
+  session.named = nil
+  local game = newGame({ character = { xpSession = session } }, "login", { xp = 500 })
+  game.press("Resume")
+  game.gain(50)
+  game.wait(2)
+  expectEqual("waiting XP is not looked at when it is damaged", game.amounts(), " 4,000 | 1,500 | 550 | 6,050")
+end
+
+-- Beside the gold tracker
+
+local GOLD_SESSION = {
+  activeSeconds = 1800, coins = 15000, items = 0, waiting = {}, isIncomplete = false, startedAt = 4000,
+  zone = "Westfall",
+}
+
+do
+  local game = open()
+  game.type("tracker")
+  game.press("Start")
+  game.press("Start", game.tracker)
+  game.gain(100)
+  game.fire("CHAT_MSG_MONEY", "You loot 5 Silver")
+  game.wait(60)
+  expectEqual("tickers of both", game.countTickers(), 2)
+  game.press("Pause")
+  game.press("Reset", game.tracker)
+  expect("the gold tracker is reset", game, "6,000 | 00:01:00 | 7 Min | 0 | 0 | 0 | 100 | 100", " | Paused | Resume")
+  expectEqual("the gold session is saved", #game.history(), 1)
+  expectEqual("the gold session is gone", game.leave().character.session, nil)
+end
+
+do
+  local entry = {
+    startedAt = 100, zone = "Westfall", character = "Anna", seconds = 90, copper = 500, isIncomplete = false,
+  }
+  local old = {
+    character = { session = GOLD_SESSION }, account = { hiddenQualities = { [0] = true }, history = { entry } },
+  }
+  local game = newGame(old, "login")
+  expectEqual("after the update: gold tracker open", game.tracker:IsVisible(), true)
+  expectEqual("after the update: XP window open", game.isOpen(), false)
+  local new = game.leave()
+  expectEqual("after the update: XP session", new.character.xpSession, nil)
+  local function expectSame(name, before, after)
+    if type(before) ~= "table" then return expectEqual(name, after, before) end
+    for key, value in pairs(before) do expectSame(name .. "." .. key, value, after[key]) end
+    for key in pairs(after) do assert(before[key] ~= nil, name .. "." .. key .. " is new") end
+  end
+  expectSame("after the update", old, new)
+end
+
+do
+  local game = resume({ runningSince = 7 }, "reload")
+  game.wait(10)
+  game.press("Reset")
+  expect("reset of an hour", game, NOTHING, NO_SESSION)
+  expectEqual("the history after Reset", #game.history(), 0)
+  expectEqual("saved after Reset", game.leave().character.xpSession, nil)
+end
+
+-- The highest level
+
+do
+  local game = open(nil, "login", { level = 60, xp = 0, xpMax = 0, rested = 0 })
+  expect("opened at level 60", game, "-- | -- | -- | -- | -- | -- | -- | --",
+    " | Max Level | Start disabled | no Reset", "no lines")
+end
+
+do
+  local game = open(nil, "login", { level = 59, rested = 100 })
+  game.change("PLAYER_LEVEL_CHANGED", { level = 60, xp = 0, xpMax = 2000 })
+  expect("reached without a session", game, "-- | -- | -- | -- | -- | -- | -- | --",
+    " | Max Level | Start disabled | no Reset", "no lines")
+end
+
+do
+  local game = start(nil, "login", { level = 59 })
+  game.wait(30)
+  game.reachLevel(0, 2000)
+  expect("reached in the first minute", game, "-- | 00:00:30 | -- | -- | 0 | 0 | 800 | 800",
+    " | Max Level | Resume disabled", "no lines")
+end
+
+for _, isClosed in ipairs({ false, true }) do
+  local at = isClosed and ", window closed" or ", window open"
+  local game = resume({ level = 59, xp = 700, runningSince = 7 }, "reload", { rested = 100 })
+  game.wait(5)
+  if isClosed then game.close() end
+  game.pass(0.5)
+  game.reachLevel(200, 2000)
+  if not isClosed then
+    expectEqual("the row that grew lights up at the last level", game.motion(), "Other")
+  end
+  expectEqual("listens to at level 60" .. at, game.listens(),
+    isClosed and "" or XP_EVENTS .. " UPDATE_EXHAUSTION")
+  expectEqual("tickers at level 60" .. at, game.countTickers(), 0)
+  game.wait(30)
+  if isClosed then game.type("xp") end
+  local values, words = "6,290 | 01:00:05 | -- | -- | 4,000 | 1,500 | 800 | 6,300", " | Max Level | Resume disabled"
+  expect("reached during a session" .. at, game, values, words, "no lines")
+
+  game = newGame(game.leave(), "login", { level = 60, xp = 0, xpMax = 2000 })
+  expect("login at level 60" .. at, game, values, words, "no lines")
+  game.press("Reset")
+  expect("reset at level 60" .. at, game, "-- | -- | -- | -- | -- | -- | -- | --",
+    " | Max Level | Start disabled | no Reset", "no lines")
+end
+
+-- Opening and closing
+
+do
+  local game = newGame(nil, "login")
+  game.type("")
+  expectEqual("buttons of the bag panel", game.panelButtons(), "Gold 100 to 48, XP 40 to 0")
+  expectEqual("button at first", game.panelButton("XP"), "Up")
+  for name, others in pairs({ BONUS_ROLL_REWARD_MONEY = 12 + 28, XP = 24 + 28 }) do
+    local wide = newGame(nil, "login", nil, { [name] = ("x"):rep(100) })
+    wide.type("")
+    -- The stand-in for Filter has no width.
+    expectEqual("width of the bag panel with a long " .. name, wide.BaggregatePanel.width,
+      32 + 10 + 44 + 16 + 600 + 28 + 8 + others)
+  end
+  game.press("XP", game.BaggregatePanel)
+  expectEqual("the button opens the window", game.isOpen(), true)
+  expectEqual("the gold tracker stays closed", game.tracker:IsVisible(), false)
+  expectEqual("button while open", game.panelButton("XP"), "Down")
+  expectEqual("the other button while open", game.panelButton("Gold"), "Up")
+  expectEqual("raised", game.raised, game.BaggregateXP)
+  game.type("xp")
+  expectEqual("the command closes the window", game.isOpen(), false)
+  expectEqual("button after the command", game.panelButton("XP"), "Up")
+  game.type("XP")
+  expectEqual("the command in capitals", game.isOpen(), true)
+  game.close()
+  expectEqual("the X closes the window", game.isOpen(), false)
+  expectEqual("button after the X", game.panelButton("XP"), "Up")
+  expectEqual("sounds of the window", table.concat(game.sounds, " "), "on quit on quit")
+
+  game.type("xp")
+  game.type("")
+  game.escape()
+  expectEqual("open after the bags and Escape", game.isOpen(), true)
+  expectEqual("windows that Escape closes", game.escapeCloses, "BaggregatePanel BaggregateHistory")
+  game.showInterface(false)
+  game.type("xp")
+  game.showInterface(true)
+  expectEqual("closed while the interface was hidden", game.isOpen(), false)
+end
+
+do
+  local game = start()
+  game.close()
+  game.gain(50)
+  game.pass(65)
+  game.type("xp")
+  expectEqual("closed while running", game.values(), "2,760 | 00:01:05 | 16 Min | 0 | 0 | 0 | 50 | 50")
+end
+
+-- The place
+
+do
+  local game = open()
+  expectEqual("alone", game.corner(), FIRST_CORNER)
+
+  game = newGame(nil, "login")
+  game.type("tracker")
+  local goldCorner = game.corner(game.tracker)
+  game.type("xp")
+  -- The gold tracker is 254 high, so its lower edge lies at 257, in the letters of this test 310 wide.
+  local besideGold = ("%g %g"):format(16 + game.tracker.width + 8, 257 + 333)
+  expectEqual("beside the gold tracker", game.corner(), besideGold)
+  expectEqual("the gold tracker does not move", game.corner(game.tracker), goldCorner)
+
+  game = newGame({ character = { session = GOLD_SESSION, xpSession = newSession() } }, "login", { xp = 500 })
+  expectEqual("both after login: gold tracker", game.corner(game.tracker), goldCorner)
+  expectEqual("both after login: XP window", game.corner(), besideGold)
+
+  game.drag(700, 400)
+  game.close()
+  game.type("xp")
+  expectEqual("dragged", game.corner(), "700 400")
+  game.tracker:Hide()
+  game.setScale(2)
+  expectEqual("size at 200%, dragged", game.size(), SIZE_AT_200)
+  expectEqual("the corner stays at 200%", game.corner(), "700 400")
+  game.close()
+  game.setScale(1)
+  expectEqual("tickers after a change while closed", game.countTickers(), 0)
+  game.type("xp")
+  expectEqual("size after a change while closed", game.size(), SIZE)
+  expectEqual("the corner after a change while closed", game.corner(), "700 400")
+end
+
+do
+  local game = open()
+  game.setScale(2)
+  expectEqual("the corner stays at 200%, never dragged", game.corner(), FIRST_CORNER)
+end
+
+print("xp_test: ok")

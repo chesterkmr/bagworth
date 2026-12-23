@@ -104,6 +104,7 @@ local function newGame(stacks, saved)
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     GetMoneyString = function(copper) return ("%d"):format(copper) end,
     FILTER = "Filter", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = LOADING,
+    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
     hooksecurefunc = function(_, func) afterLayout = func end,
 
     -- Only for the tracker window
@@ -112,6 +113,7 @@ local function newGame(stacks, saved)
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end -- only for the tracker window
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   local environment = strict("_G", globals,
     { BaggregateDB = true, BaggregateCharacterDB = true, SLASH_BAGGREGATE1 = true })
   globals._G = environment
