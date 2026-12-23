@@ -1100,9 +1100,25 @@ local function nearestSpot(bags)
   return nearest
 end
 
+-- Returns where the player has put the panel without a bag window: its left and lower edge. Nil for the middle of the
+-- screen, also when what is saved cannot be used.
+local function chosenPlace()
+  local saved = BaggregateDB.panelPlace
+  if type(saved) == "table" and type(saved.left) == "number" and type(saved.bottom) == "number" then return saved end
+end
+
+-- Returns the spot without a bag window, which has no side. The client holds the panel on the screen.
+local function spotWithoutBags()
+  local saved = chosenPlace()
+  if saved then
+    return { point = "BOTTOMLEFT", frame = UIParent, relativePoint = "BOTTOMLEFT", x = saved.left, y = saved.bottom }
+  end
+  return { point = "BOTTOM", frame = UIParent, relativePoint = "TOP", x = 0, y = -COMMAND_PLACE }
+end
+
 local standing = {} -- the spot of the last look or redraw, while the panel is carried the one it would stand at
 
--- Beside the bags, or at the fixed place when no bag window is shown.
+-- Beside the bags, or at its place without them when no bag window is shown.
 -- Always held at the bottom edge, so that the panel grows upward and the buttons stay where they are.
 -- A carried panel only gets its height, so nothing but the mouse moves it.
 -- isLook: false for a redraw. Then the height of the last look decides, so that a row never changes the side.
@@ -1112,8 +1128,7 @@ local function place(isLook)
     heightAtLook = contentHeight
   end
   local bags = measureBags()
-  local spot = bags and spotNow(bags)
-    or { point = "BOTTOM", frame = UIParent, relativePoint = "TOP", x = 0, y = -COMMAND_PLACE }
+  local spot = bags and spotNow(bags) or spotWithoutBags()
   ns.fitWindow(panel, widths, getHeightAt(spot.side, contentHeight))
   filter:SetMenuAnchor(spot.side == "right" and menuOnRight or menuOnLeft)
   if spot.side ~= standing.side or spot.hasRoom ~= standing.hasRoom then
@@ -1269,7 +1284,7 @@ end
 
 -- Returns nothing, like putDown: otherwise the title would move the panel as well.
 local function pickUp()
-  if carryTicker or not standing.side then return end
+  if carryTicker then return end
   carryTicker = C_Timer.NewTicker(SECONDS_BETWEEN_LOOKS, showLanding)
   pointAt(nil)
   ns.hideTooltip(titleGrip)
@@ -1279,16 +1294,24 @@ local function pickUp()
   landing:Raise()
 end
 
--- Also runs when the panel was hidden in the middle of the drag. Then the player has not put it anywhere.
+-- Also runs when the panel was hidden in the middle of the drag. Then the player has chosen no side.
 local function putDown()
   if not carryTicker then return end
   local spot = panel:IsVisible() and showLanding()
   carryTicker:Cancel()
   carryTicker = nil
+  -- Escape may close the bags just before the panel, so ask the blue place too: it is still where the last tick put it.
+  -- Bags that have opened since that tick are known only to standing.
+  local wasBesideBags = standing.side or landing:IsShown()
   landing:Hide()
   panel:StopMovingOrSizing()
   panel:SetFrameStrata("MEDIUM")
   SetCursor(nil)
+  -- Without a bag window the panel stays where it is, also when it was hidden. The client may have no place to tell for
+  -- a frame.
+  if not wasBesideBags and panel:GetLeft() then
+    BaggregateDB.panelPlace = { left = panel:GetLeft(), bottom = panel:GetBottom() }
+  end
   if not panel:IsVisible() then return end
 
   -- Only another side than the one where the panel would stand anyway is a choice. That is asked now and not when the
@@ -1304,23 +1327,32 @@ local function putDown()
   pointAt(partUnderMouse())
 end
 
-local function explainTitle()
-  if carryTicker or not standing.side then return end
-  local chosen = chosenSide()
-  GameTooltip:SetOwner(titleGrip, "ANCHOR_TOP")
-  GameTooltip_SetTitle(GameTooltip, "Drag to another side of your bags")
-  if standing.side ~= (chosen or "left") or not standing.hasRoom then
-    GameTooltip_AddNormalLine(GameTooltip, NO_ROOM[chosen or "left"])
+-- Returns the field of BaggregateDB with the choice that applies now, nil without one.
+local function getChoice()
+  if standing.side then
+    return chosenSide() and "panelSide"
   end
-  if chosen then
+  return chosenPlace() and "panelPlace"
+end
+
+local function explainTitle()
+  if carryTicker then return end
+  GameTooltip:SetOwner(titleGrip, "ANCHOR_TOP")
+  GameTooltip_SetTitle(GameTooltip, standing.side and "Drag to another side of your bags" or "Drag to move")
+  local side = chosenSide() or "left"
+  if standing.side and (standing.side ~= side or not standing.hasRoom) then
+    GameTooltip_AddNormalLine(GameTooltip, NO_ROOM[side])
+  end
+  if getChoice() then
     GameTooltip_AddInstructionLine(GameTooltip, "<Right-click to reset>")
   end
   GameTooltip:Show()
 end
 
-local function resetSide()
-  if carryTicker or not standing.side or not chosenSide() then return end
-  BaggregateDB.panelSide = nil
+local function resetChoice()
+  local choice = getChoice()
+  if carryTicker or not choice then return end
+  BaggregateDB[choice] = nil
   ns.hideTooltip(titleGrip)
   place(true)
   landingMotion:Restart()
@@ -1331,7 +1363,7 @@ panel:SetScript("OnDragStart", pickUp)
 panel:SetScript("OnDragStop", putDown)
 titleGrip:SetOnDragStartCallback(pickUp)
 titleGrip:SetOnDragStopCallback(putDown)
-titleGrip:SetScript("OnClick", resetSide)
+titleGrip:SetScript("OnClick", resetChoice)
 titleGrip:HookScript("OnEnter", explainTitle)
 titleGrip:HookScript("OnLeave", ns.hideTooltip)
 titleGrip:HookScript("OnHide", ns.hideTooltip)

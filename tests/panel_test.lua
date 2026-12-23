@@ -50,6 +50,7 @@ local function newGame(stacks, saved, staysClosed)
   Own.SetVertexColor = Own.SetStatusBarColor
   function Own.SetupMenu(_, fill) fillMenu = fill end
   function Own:SetMenuAnchor(anchor) self.menuAnchor = anchor end
+  function Own:SetClampedToScreen(isClamped) self.isClamped = isClamped end
   function Own:GetFrameLevel() return self.level or 1 end
   function Own:Restart() self.starts = (self.starts or 0) + 1 end
   function Own:IsMouseMotionFocus() return self == game.focus and self:IsVisible() end
@@ -353,7 +354,7 @@ local function newGame(stacks, saved, staysClosed)
     panel.points = { BOTTOMLEFT = { relativeTo = uiParent, relativePoint = "BOTTOMLEFT", x = left, y = bottom } }
     game.tick()
   end
-  -- Afterwards the panel jumps away from under the mouse.
+  -- Afterwards the mouse is off the title: beside the bags the panel jumps away from under it.
   function game.letGo()
     grip.scripts.OnDragStop(grip)
     if game.focus == title then game.leaveTitle() end
@@ -787,6 +788,11 @@ local function dragGame(bag, side, bank, stacks)
   local _, game = placeOf({ side = side, bags = { bag }, bank = bank }, stacks)
   return game
 end
+-- The place without bags, nil if none is saved.
+local function savedPlace(game)
+  local saved = game.save().panelPlace
+  return saved and saved.left .. " " .. saved.bottom
+end
 local function expectSide(name, game, place, side)
   expectEqual(name .. ", place", game.place(), place .. "bag 1")
   expectEqual(name .. ", saved", game.save().panelSide, side)
@@ -1008,6 +1014,7 @@ for name, disappear in pairs({
     local saved = side ~= "left" and side or nil
     local at = name .. " during a drag, chosen: " .. side
     local game = dragGame(MIDDLE, saved)
+    game.save().panelPlace = { left = 300, bottom = 200 }
     game.pickUp(true)
     game.carry(unpack(AT_RIGHT))
     expectEqual(at .. ", before", game.landing(), "789 142 252 183")
@@ -1017,6 +1024,7 @@ for name, disappear in pairs({
     game.letGo()
     expectEqual(at .. ", left over after a late end", game.leftovers(), "")
     expectEqual(at .. ", saved", game.save().panelSide, saved)
+    expectEqual(at .. ", saved place", savedPlace(game), "300 200")
     expectEqual(at .. ", light", game.lights(), 0)
     game.showInterface(true)
     if not game.BaggregatePanel:IsShown() then game.typeCommand() end
@@ -1042,17 +1050,128 @@ for _, side in ipairs({ "left", "above" }) do
   expectSide("no place to tell, chosen: " .. side, game, saved and ABOVE or LEFT_OF, saved)
 end
 
--- Without a bag window there is no blue place yet, and a drag does nothing.
-do
-  local game = newGame({ { RAG, 5 } }, nil, true)
-  game.typeCommand()
-  local place = game.place()
-  game.pickUp()
-  expectEqual("a drag without bags", game.leftovers(), "")
-  game.letGo()
-  expectEqual("a drag without bags, place", game.place(), place)
+-- Without a bag window
 
-  game.openBag(-1, unpack(MIDDLE)) -- the keyring does not close the panel with it
+local IN_THE_MIDDLE = "BOTTOM at TOP 0 -440 of the screen" -- as in v0.0.4-alpha
+local function cornerAt(left, bottom)
+  return ("BOTTOMLEFT at BOTTOMLEFT %d %d of the screen"):format(left, bottom)
+end
+local function savedAt(left, bottom, side)
+  return { panelSide = side, panelPlace = { left = left, bottom = bottom } }
+end
+
+-- Opens the panel by command. That is also how it is with an addon that replaces the game's bags: none of the game's
+-- windows is ever visible. saved: as for newGame.
+local function commandGame(saved, stacks)
+  local game = newGame(stacks or { { RAG, 5 } }, saved, true)
+  game.typeCommand()
+  return game
+end
+-- place: where the panel stands. side, savedCorner: what is saved for beside the bags and for without them.
+local function expectPlace(name, game, place, side, savedCorner)
+  expectEqual(name .. ", place", game.place(), place)
+  expectEqual(name .. ", saved side", game.save().panelSide, side)
+  expectEqual(name .. ", saved place", savedPlace(game), savedCorner)
+  expectEqual(name .. ", left over", game.leftovers(), "")
+end
+
+for _, byTitle in ipairs({ false, true }) do
+  local how = byTitle and ", by the title" or ", by the panel"
+  local game = commandGame()
+  expect("opened by command" .. how, game, "50", "Poor 50 100%", "")
+  expectPlace("never dragged" .. how, game, IN_THE_MIDDLE, nil, nil)
+  game.pickUp(byTitle)
+  expectEqual("no blue place at once" .. how, game.landing(), "")
+  expectEqual("the cursor without bags" .. how, game.cursor, "UI_MOVE_CURSOR")
+  game.carry(0, 0)
+  expectEqual("no blue place while carried" .. how, game.landing(), "")
+  expectEqual("no saved place before the drop" .. how, savedPlace(game), nil)
+  game.letGo()
+  expectPlace("dragged into the corner" .. how, game, cornerAt(0, 0), nil, "0 0")
+  expectEqual("light and sound without a blue place" .. how, game.lights() + #game.sounds, 0)
+
+  game.change({ { RAG, 5 }, { SWORD, 1 } })
+  expectPlace("a new row in the corner" .. how, game, cornerAt(0, 0), nil, "0 0")
+  game.typeCommand()
+  expectEqual("closed by command" .. how, game.BaggregatePanel:IsVisible(), false)
+  game.typeCommand()
+  expectPlace("opened again in the corner" .. how, game, cornerAt(0, 0), nil, "0 0")
+  game.BaggregatePanel:Hide()
+  expectEqual("closed by Escape" .. how, game.leftovers(), "")
+  local other = commandGame(game.save(), { { SWORD, 1 } })
+  expect("another character" .. how, other, "200", "Uncommon 200 100%", "")
+  expectPlace("another character in the corner" .. how, other, cornerAt(0, 0), nil, "0 0")
+
+  -- The bag addon is removed.
+  other = newGame({ { RAG, 5 } }, game.save())
+  expectPlace("beside the game's bags" .. how, other, LEFT_OF .. "bag 1", nil, "0 0")
+  other.closeBag(1)
+  other.typeCommand()
+  expectPlace("opened with closed bags" .. how, other, cornerAt(0, 0), nil, "0 0")
+end
+
+-- However the drag ends, the panel opens again where it was carried to.
+for name, disappear in pairs({
+  ["Escape"] = function(game) game.BaggregatePanel:Hide() end,
+  ["the command"] = function(game) game.typeCommand() end,
+  ["the interface is hidden"] = function(game) game.showInterface(false) end,
+}) do
+  name = name .. " during a drag without bags"
+  local game = commandGame(savedAt(300, 200, "above"))
+  expectPlace(name .. ", before", game, cornerAt(300, 200), "above", "300 200")
+  game.pickUp(true)
+  game.carry(700, 20)
+  disappear(game)
+  expectEqual(name .. ", shown", game.BaggregatePanel:IsVisible(), false)
+  expectEqual(name .. ", left over", game.leftovers(), "")
+  expectEqual(name .. ", saved place", savedPlace(game), "700 20")
+  game.letGo()
+  expectEqual(name .. ", left over after a late end", game.leftovers(), "")
+  game.showInterface(true)
+  if not game.BaggregatePanel:IsShown() then game.typeCommand() end
+  game.letGo()
+  expectPlace(name .. ", opened again", game, cornerAt(700, 20), "above", "700 20")
+  expectEqual(name .. ", light", game.lights(), 0)
+end
+
+-- The bags open during a drag without bags.
+do
+  local game = commandGame(savedAt(300, 200))
+  game.pickUp()
+  game.carry(500, 420)
+  game.openBag(1, unpack(MIDDLE))
+  game.tick()
+  expectEqual("the bags open, blue place", game.landing(), "526 408 252 183")
+  game.letGo()
+  expectPlace("the bags open, dropped", game, ABOVE .. "bag 1", "above", "300 200")
+  expectEqual("the bags open, light", game.lights(), 1)
+  game.closeBag(1)
+  game.typeCommand()
+  expectPlace("the bags are closed again", game, cornerAt(300, 200), "above", "300 200")
+
+  game = commandGame(savedAt(300, 200))
+  game.pickUp()
+  game.carry(500, 420)
+  game.putBag(1, unpack(MIDDLE)) -- the drop alone notices it
+  game.letGo()
+  expectPlace("dropped at once after the bags have opened", game, ABOVE .. "bag 1", "above", "300 200")
+
+  game = commandGame(savedAt(300, 200))
+  game.pickUp()
+  game.carry(500, 420)
+  game.openBag(1, unpack(MIDDLE))
+  game.closeBag(1)
+  expectEqual("the bags open and close, shown", game.BaggregatePanel:IsVisible(), false)
+  expectEqual("the bags open and close, left over", game.leftovers(), "")
+  game.letGo()
+  game.typeCommand()
+  expectPlace("the bags open and close, opened again", game, cornerAt(300, 200), nil, "300 200")
+end
+
+-- The keyring does not close the panel with it, so the drag goes on without a bag window.
+do
+  local game = commandGame()
+  game.openBag(-1, unpack(MIDDLE))
   game.pickUp()
   game.carry(unpack(AT_ABOVE))
   expectEqual("a drag beside the keyring", game.landing(), "526 408 252 183")
@@ -1060,18 +1179,103 @@ do
   game.tick()
   expectEqual("the keyring closes during a drag", game.landing(), "")
   game.letGo()
-  expectEqual("the keyring has closed, place", game.place(), place)
-  expectEqual("the keyring has closed, saved", game.save().panelSide, nil)
-  expectEqual("the keyring has closed, left over", game.leftovers(), "")
+  expectPlace("the keyring has closed", game, cornerAt(526, 408), nil, "526 408")
   expectEqual("the keyring has closed, light", game.lights(), 0)
+
+  -- Escape closes the keyring first and then the panel, with no tick in between.
+  game.openBag(-1, unpack(MIDDLE))
+  game.pickUp()
+  game.carry(unpack(AT_RIGHT))
+  game.closeBag(-1)
+  game.BaggregatePanel:Hide()
+  expectEqual("Escape during a drag beside the keyring, left over", game.leftovers(), "")
+  game.typeCommand()
+  expectPlace("Escape during a drag beside the keyring", game, cornerAt(526, 408), nil, "526 408")
 end
 
+-- Side and place do not touch each other.
 do
-  local game = newGame({ { RAG, 5 } }, { panelSide = "above" }, true)
-  game.typeCommand()
+  local game = newGame({ { RAG, 5 } }, savedAt(300, 200, "above"))
+  game.openBag(1, unpack(MIDDLE))
+  expectPlace("both are saved, beside the bags", game, ABOVE .. "bag 1", "above", "300 200")
+  game.drag(unpack(AT_RIGHT))
+  expectPlace("dragged beside the bags", game, RIGHT_OF .. "bag 1", "right", "300 200")
   game.rightClick()
-  expectEqual("a right click without bags, saved", game.save().panelSide, "above")
-  expectEqual("a right click without bags, light and sound", game.lights() + #game.sounds, 0)
+  expectPlace("reset beside the bags", game, LEFT_OF .. "bag 1", nil, "300 200")
+  game.rightClick()
+  expectPlace("nothing to reset beside the bags", game, LEFT_OF .. "bag 1", nil, "300 200")
+  expectEqual("nothing to reset beside the bags, light", game.lights(), 2) -- of the drop and of the reset
+
+  game.typeCommand()
+  expectEqual("hidden beside open bags", game.BaggregatePanel:IsVisible(), false)
+  game.closeBag(1)
+  game.openBag(1, unpack(MIDDLE))
+  expectPlace("the bags are opened again", game, LEFT_OF .. "bag 1", nil, "300 200")
+  game.closeBag(1)
+  game.typeCommand()
+  expectPlace("without the bags", game, cornerAt(300, 200), nil, "300 200")
+
+  game = commandGame(savedAt(300, 200, "below"))
+  expectEqual("height without bags, below is chosen", game.height(), HEIGHT)
+  game.drag(40, 50)
+  expectPlace("dragged without bags", game, cornerAt(40, 50), "below", "40 50")
+  game.pointAtTitle()
+  game.rightClick()
+  expectEqual("tooltip after a reset without bags", game.tooltip(), "")
+  game.leaveTitle()
+  expectPlace("reset without bags", game, IN_THE_MIDDLE, "below", nil)
+  expectEqual("light after a reset without bags", game.lights(), 1)
+  expectEqual("sound of a reset without bags", table.concat(game.sounds, " "), "off")
+  game.rightClick()
+  expectPlace("nothing to reset without bags", game, IN_THE_MIDDLE, "below", nil)
+  expectEqual("nothing to reset without bags, light and sound", game.lights() + #game.sounds, 2)
+  game.openBag(1, unpack(HIGH))
+  expectPlace("beside the bags after a reset without them", game, BELOW .. "bag 1", "below", nil)
+
+  game = commandGame(savedAt(300, 200))
+  game.pickUp(true)
+  game.carry(500, 420)
+  game.rightClick()
+  expectEqual("a right click during a drag without bags", savedPlace(game), "300 200")
+  game.letGo()
+  expectPlace("dropped after a right click without bags", game, cornerAt(500, 420), nil, "500 420")
+end
+
+-- A place from a larger screen: the client holds the panel on this one, and the place stays saved.
+do
+  local game = commandGame(savedAt(2300, 1200))
+  expectPlace("smaller screen", game, cornerAt(2300, 1200), nil, "2300 1200")
+  expectEqual("the client holds the panel on the screen", game.BaggregatePanel.isClamped, true)
+  game.setTextSize(2)
+  expectPlace("smaller screen and larger text", game, cornerAt(2300, 1200), nil, "2300 1200")
+end
+
+for name, saved in pairs({
+  ["a number"] = 3, ["a word"] = "300 200", ["nothing in it"] = {},
+  ["no left"] = { bottom = 200 }, ["no bottom"] = { left = 300 },
+  ["left is a text"] = { left = "300", bottom = 200 }, ["bottom is a text"] = { left = 300, bottom = "200" },
+}) do
+  name = "damaged place, " .. name
+  local game = commandGame({ panelPlace = saved })
+  expectEqual(name, game.place(), IN_THE_MIDDLE)
+  game.pointAtTitle()
+  expectEqual(name .. ", tooltip", game.tooltip(), "ANCHOR_TOP Drag to move")
+  game.rightClick()
+  expectEqual(name .. ", light and sound", game.lights() + #game.sounds, 0)
+  expectEqual(name .. ", still saved", game.save().panelPlace, saved)
+  game.drag(500, 420)
+  expectPlace(name .. ", dragged", game, cornerAt(500, 420), nil, "500 420")
+end
+
+-- The client has no place to tell for the carried panel.
+do
+  local game = commandGame(savedAt(300, 200))
+  game.pickUp()
+  for _, edge in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom" }) do
+    game.BaggregatePanel[edge] = function() end
+  end
+  game.letGo()
+  expectPlace("no place to tell without bags", game, cornerAt(300, 200), nil, "300 200")
 end
 
 do
@@ -1175,6 +1379,29 @@ for name, case in pairs({
   expectEqual(name .. ", tooltip afterwards", game.tooltip(), "")
 end
 
+for name, case in pairs({
+  ["never dragged"] = { "ANCHOR_TOP Drag to move" },
+  ["only a side is chosen"] = { "ANCHOR_TOP Drag to move", { panelSide = "above" } },
+  ["a place is chosen"] = { "ANCHOR_TOP Drag to move" .. RESET, savedAt(300, 200) },
+}) do
+  name = name .. ", without bags"
+  local game = commandGame(case[2])
+  game.pointAtTitle()
+  expectEqual(name .. ", cursor", game.cursor, "UI_MOVE_CURSOR")
+  expectEqual(name .. ", tooltip", game.tooltip(), case[1])
+  game.pickUp(true)
+  game.pointAtTitle()
+  expectEqual(name .. ", tooltip during a drag", game.tooltip(), "")
+  game.carry(500, 420)
+  game.letGo()
+  game.pointAtTitle()
+  expectEqual(name .. ", tooltip after a drag", game.tooltip(), "ANCHOR_TOP Drag to move" .. RESET)
+  game.openBag(1, unpack(MIDDLE))
+  expectEqual(name .. ", tooltip when the bags open", game.tooltip(), "")
+  game.leaveTitle()
+  expectEqual(name .. ", cursor afterwards", game.cursor, nil)
+end
+
 -- What takes the tooltip away. The stand-in stops the test if that of someone else is hidden.
 for name, act in pairs({
   ["picked up"] = function(game) game.pickUp(true) end,
@@ -1273,6 +1500,18 @@ for side, case in pairs({
     expectFree("the bag is covered", bagLeft, bagLeft + 178, bagTop, bagTop - 258)
     expectFree("the panel is covered", game.edgesOf(game.BaggregatePanel))
   end
+end
+
+-- At a free place where the window would open: for the trackers at the left edge, for the history right of the tracker.
+for name, other in pairs(OTHERS) do
+  local panelLeft = name == "BaggregateHistory" and other.bagLeft or 0
+  local game = commandGame()
+  game.drag(panelLeft, 250)
+  other.open(game)
+  expectPlace("at a free place, " .. name, game, cornerAt(panelLeft, 250), nil, panelLeft .. " 250")
+  local left, right, top, bottom = game.edgesOf(game[name])
+  assert(game[name]:IsVisible() and right <= 1365 and top > 250 and bottom < 250 + HEIGHT, name .. " is elsewhere")
+  assert(left >= panelLeft + WIDTH, name .. " does not go past the panel at a free place")
 end
 
 do
