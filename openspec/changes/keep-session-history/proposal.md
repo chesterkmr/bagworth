@@ -9,7 +9,7 @@ Gold per hour is only useful when it can be compared: this place against that on
 - Sessions shorter than one minute or without loot are not saved.
 - Every session can be deleted. The game asks first.
 - One list for all characters of the account.
-- **Added after v0.0.3-alpha:** Reset says whether the session was saved, and if not, why. Pointing at Reset says so before the click, and the history says what it leaves out while it holds fewer than five sessions.
+- **Added after v0.0.3-alpha:** Reset says whether the session was saved, and if not, why. Pointing at Reset says so before the click, and the history says what it leaves out while it holds fewer than five sessions and has room for it.
 
 Not part of this change: averages and sums, comparing anything but gold per hour with the best session, filters, sorting by column, exporting, notes on a session, auction prices.
 
@@ -61,6 +61,11 @@ A tester missed a session in the history. Most likely it was one that Reset does
 
 The look is in [build-sheet.md](build-sheet.md) and [mockup.html](mockup.html), in the parts marked "Added". **Their note that these parts wait for approval is outdated:** this approval covers them.
 
+**Two things differ from these words on a Chinese client,** where the small letters are higher. The main session has told the owner about both. Neither is the owner's own decision.
+
+- **The second sentence in the history** also stays away where it does not fit below the entries, for example with four sessions. The approved words name only the number of sessions. The main session decided this on 2026-12-23, because the sentence ran into the fourth entry. Pointing at Reset still says it.
+- **The gold tracker gets wider** than in v0.0.3-alpha, because the longest new line needs the room: 263 instead of 252 at the normal text size, 494 instead of 449 at 200%. Measured with similar fonts, not in the game. It still keeps one size in every state.
+
 On the same day the owner approved one line about group coins in the gold tracker (proposal of `track-earnings`) and one about Reset in the XP tracker (proposal of `track-xp`). **All three are built in group 8 of this change and checked in the game in group 9.** The three changes are archived only after that.
 
 ## Assumptions to confirm
@@ -73,3 +78,4 @@ The owner has approved building the history, but was not asked about these in so
 4. **Korean client:** only coins count there, because the game writes looted and bought items the same way. So every session you reset in that language is marked "Incomplete". Recommended, because its gold per hour is too low beside the others.
 5. **Only loot still loading:** if the price of the only item you looted is still loading at Reset, the session has no gold yet and is not saved. Recommended. It takes a session of more than a minute with nothing else in it. Since group 8 the tracker then says "Not saved: nothing was counted."
 6. **Deleted right after Reset:** if you delete the session you have just saved, the tracker keeps saying "Saved to the history." until the next Start. Recommended, because the line says what Reset did.
+7. **Under 1 copper per hour:** neither the text at Reset nor the sentence in the history names this third reason. You learn of it only from the line after Reset, when the session is already gone. This follows from the approved texts. Recommended, because it takes hours with almost no loot.

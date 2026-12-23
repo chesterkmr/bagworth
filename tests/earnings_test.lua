@@ -241,10 +241,24 @@ do
     toEntry(session, 30 * MINUTE + 2 * HOUR).seconds, 30 * MINUTE + 0.5)
 end
 
-expectEqual("too short", toEntry(startInWestfall(5 * SILVER), 59.9), nil)
+local function expectNoEntry(name, session, seconds, expectedReason)
+  local entry, reason = toEntry(session, seconds)
+  expectEqual(name, entry, nil)
+  expectEqual(name .. ", reason", reason, expectedReason)
+end
+
+expectNoEntry("too short", startInWestfall(5 * SILVER), 59.9, "tooShort")
+expectNoEntry("too short and nothing counted", startInWestfall(0), 10, "tooShort")
 expectEqual("just long enough", toEntry(startInWestfall(5 * SILVER), 60).seconds, 60)
-expectEqual("no loot", toEntry(startInWestfall(0), 20 * MINUTE), nil)
-expectEqual("1 copper in two hours", toEntry(startInWestfall(1), 2 * HOUR), nil)
+expectEqual("a saved session has no reason", select("#", toEntry(startInWestfall(5 * SILVER), 60)), 1)
+expectNoEntry("no loot", startInWestfall(0), 20 * MINUTE, "nothing")
+expectNoEntry("1 copper in two hours", startInWestfall(1), 2 * HOUR, "tooLittle")
+expectNoEntry("less than 1 copper per hour", startInWestfall(4), 8 * HOUR, "tooLittle")
+do
+  local session = startInWestfall(0)
+  session.items = 4
+  expectNoEntry("less than 1 copper per hour, only items", session, 8 * HOUR, "tooLittle")
+end
 
 do
   local session = startInWestfall(10 * SILVER)
@@ -259,7 +273,7 @@ do
   expectEqual("price still missing at the end, incomplete", entry.isIncomplete, true)
   expectEqual("price still missing at the end, amount", entry.copper, 10 * SILVER)
   session.coins = 0
-  expectEqual("only loot without its price", toEntry(session, 5 * MINUTE), nil)
+  expectNoEntry("only loot without its price", session, 5 * MINUTE, "nothing")
 end
 
 expectEqual("only coins counted", toEntry(startInWestfall(10 * SILVER), 5 * MINUTE, true).isIncomplete, true)
@@ -712,17 +726,20 @@ local function expectItem(reader, message, link, count)
   expectEqual(message .. ", count", actualCount, count)
 end
 
-local function expectCoins(reader, message, copper, isUnclear)
-  local actualCopper, actualIsUnclear = reader.readCoins(message)
+-- isShare: whether counted coins are the player's share of group coins. For all other messages there is no answer.
+local function expectCoins(reader, message, copper, isUnclear, isShare)
+  local actualCopper, actualIsUnclear, actualIsShare = reader.readCoins(message)
   expectEqual(message .. ", copper", actualCopper, copper)
   expectEqual(message .. ", not understood", actualIsUnclear, isUnclear)
+  expectEqual(message .. ", group share", actualIsShare, isShare or copper and false)
 end
+local function expectShare(reader, message, copper) expectCoins(reader, message, copper, nil, true) end
 
 -- As recorded in the client, see decision 1 in openspec/changes/track-earnings/design.md.
 expectItem(english, "You receive loot: " .. FANG, FANG, 1)
 expectItem(english, "You receive loot: " .. FANG .. "x2", FANG, 2)
 expectCoins(english, "You loot 3 Silver, 8 Copper", 308)
-expectCoins(english, "Your share of the loot is 42 Copper.", 42)
+expectShare(english, "Your share of the loot is 42 Copper.", 42)
 
 -- Not recorded: the amount of the scenario "Alone" in the spec, with all three kinds of coins.
 expectCoins(english, "You loot 1 Gold, 22 Silver, 35 Copper", 1 * GOLD + 22 * SILVER + 35)
@@ -749,9 +766,9 @@ for _, message in ipairs({
   "You create: " .. FANG .. ".",
   "You create: " .. FANG .. "x2.",
   "|HlootHistory:12|h[Loot]|h: You won: " .. FANG,
-  "Anna receives loot: " .. FANG .. ".",
-  "Anna receives loot: " .. FANG .. "x2.",
-  "Anna loots 5 Silver.",
+  "Berta receives loot: " .. FANG .. ".",
+  "Berta receives loot: " .. FANG .. "x2.",
+  "Berta loots 5 Silver.",
   "You are refunded 5 Silver.",
   "Received 50 Silver.", -- from a quest
 }) do
@@ -759,7 +776,7 @@ for _, message in ipairs({
   expectCoins(english, message, nil, nil)
 end
 -- This one ends like the player's own.
-expectItem(korean, "Anna님이 아이템을 획득했습니다: " .. FANG, nil, nil)
+expectItem(korean, "Berta님이 아이템을 획득했습니다: " .. FANG, nil, nil)
 
 for _, name in ipairs({
   "YOU_LOOT_MONEY_GUILD", "YOU_LOOT_MONEY_MOD", "LOOT_MONEY_SPLIT_GUILD", "LOOT_MONEY_SPLIT_MOD",
@@ -775,12 +792,12 @@ expectCoins(english, "You loot some coins", nil, true)
 -- Grammar codes, with the words in their place and as they are.
 expectCoins(russian, "Ваша добыча: 1 золотая, 1 серебряная, 1 медная монета.", 10101)
 expectCoins(russian, "Ваша добыча: 2 золотые, 2 серебряные, 2 медные монеты.", 20202)
-expectCoins(russian, "Ваша доля добычи: 5 золотых, 5 серебряных, 5 медных монет.", 50505)
+expectShare(russian, "Ваша доля добычи: 5 золотых, 5 серебряных, 5 медных монет.", 50505)
 expectCoins(russian, RUSSIAN.YOU_LOOT_MONEY:format(
   RUSSIAN.GOLD_AMOUNT:format(1) .. ", " .. RUSSIAN.SILVER_AMOUNT:format(3) .. ", " .. RUSSIAN.COPPER_AMOUNT:format(8)
 ), 10308)
 for _, ending in ipairs({ "을", "를", "|1을;를;" }) do
-  expectCoins(korean, "자신의 몫으로 3 실버, 8 코퍼" .. ending .. " 분배받았습니다.", 308)
+  expectShare(korean, "자신의 몫으로 3 실버, 8 코퍼" .. ending .. " 분배받았습니다.", 308)
 end
 
 expectEqual("only coins in Korean", korean.onlyCoins, true)

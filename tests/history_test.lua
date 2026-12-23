@@ -19,6 +19,7 @@ local FONT_HEIGHTS = {
 }
 
 local NOTHING_SAVED = "No sessions yet. Reset in the gold tracker saves one."
+local LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
@@ -76,11 +77,20 @@ local function newGame(entries, session, texts)
   end
   function Own:SetNormalFontObject(font) self.Text.font = font end
   function Own:SetFontHeight(height) self.fontHeight = height end
-  function Own:GetStringHeight()
-    local scale = self.font:find("^UserScaled") and game.scale or 1
-    return self.fontHeight or FONT_HEIGHTS[self.font] * scale
+  local function getLineHeight(text)
+    local scale = text.font:find("^UserScaled") and game.scale or 1
+    return text.fontHeight or FONT_HEIGHTS[text.font] * scale
   end
-  function Own:GetUnboundedStringWidthForText(text) return #text * self:GetStringHeight() * LETTER_WIDTH end
+  -- A text with a width of its own wraps between its words.
+  function Own:GetStringHeight()
+    local letterWidth, lines, right = getLineHeight(self) * LETTER_WIDTH, 1, 0
+    for word in (self.width and self.text or ""):gmatch("%S+") do
+      if right > 0 and right + (1 + #word) * letterWidth > self.width then lines, right = lines + 1, 0 end
+      right = right + (right > 0 and letterWidth or 0) + #word * letterWidth
+    end
+    return lines * getLineHeight(self)
+  end
+  function Own:GetUnboundedStringWidthForText(text) return #text * getLineHeight(self) * LETTER_WIDTH end
 
   function Own:SetAtlas(atlas) self.atlas = atlas end
   function Own:SetValue(value, interpolation)
@@ -144,16 +154,6 @@ local function newGame(entries, session, texts)
     end
   end
 
-  -- The game's shared tooltip. The addon may hide it only while it belongs to a part of the history.
-  local tooltip = {}
-  function tooltip:SetOwner(owner, anchor) self.owner, self.anchor, self.text = owner, anchor, nil end
-  function tooltip:IsOwned(owner) return self.owner == owner end
-  function tooltip:Show() self.isShown = true end
-  function tooltip:Hide()
-    assert(self.owner ~= "someone else", "the tooltip of someone else is hidden")
-    self.owner, self.text, self.isShown = nil, nil, false
-  end
-
   -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
   local function getMoneyString(copper, separatesThousands)
     local units = game.isColorblind and { " gold", " silver", " copper" } or { "g", "s", "c" }
@@ -183,12 +183,14 @@ local function newGame(entries, session, texts)
 
   local function doNothing() end
   local gold = { r = 1, g = 0.8, b = 0 }
+  local tooltipGlobals, tooltip = standIns.newTooltip(gold)
   local slashCommands, specialFrames = {}, {}
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = function() return 1000 end, GetServerTime = function() return 0 end,
-    UnitName = function() return "Anna" end,
+    UnitName = function() return "Anna" end, GetRealZoneText = function() return "Westfall" end,
+    C_Timer = { NewTicker = doNothing },
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
       IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
@@ -220,8 +222,6 @@ local function newGame(entries, session, texts)
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    GameTooltip = tooltip,
-    GameTooltip_SetTitle = function(_, text, color) tooltip.text = text .. (color == gold and " (gold)" or "") end,
     NineSliceUtil = { UpdateCornerCropping = doNothing },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
@@ -232,6 +232,7 @@ local function newGame(entries, session, texts)
   local historyGlobals, box = standIns.newHistoryGlobals(createFrame)
   for name, value in pairs(historyGlobals) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
+  for name, value in pairs(tooltipGlobals) do globals[name] = value end
   game.box = box
   for name, text in pairs(texts or {}) do globals[name] = text end
 
@@ -276,6 +277,7 @@ local function newGame(entries, session, texts)
   local bestZone = textIn(window.content, "UserScaledFontGameNormal")
   local bestFacts = find("best facts", function(object) return object.day and object.parent == window.content end)
   local sentence = textIn(window.content, "UserScaledFontGameHighlight")
+  local leftOut = textIn(window.content, "UserScaledFontGameHighlightSmall")
   local lines = {}
   for _, object in ipairs(created) do
     if object.atlas == "UI-Character-Info-ScrollLine-Long" then table.insert(lines, object) end
@@ -371,7 +373,7 @@ local function newGame(entries, session, texts)
     game.pointAtX(index)
     mouse.focus.scripts.OnClick(mouse.focus, "LeftButton", false)
   end
-  function game.takeTooltip() tooltip.owner, tooltip.text = "someone else", "Hearthstone" end
+  game.takeTooltip = tooltip.take
 
   -- What the window shows
 
@@ -429,16 +431,21 @@ local function newGame(entries, session, texts)
     return table.concat(lit, ", ")
   end
 
-  function game.tooltip()
-    if not tooltip.text then return "" end
-    if tooltip.owner ~= "someone else" then
-      assert(tooltip.isShown and tooltip.owner:IsVisible(), "a tooltip without its row")
-      expectEqual("place of the tooltip", tooltip.anchor, "ANCHOR_RIGHT")
-    end
-    return tooltip.text
-  end
+  -- All of the history stand to the right of their part, so only another place is named.
+  function game.tooltip() return (tooltip.read():gsub("^ANCHOR_RIGHT ", "")) end
 
   function game.sentence() return sentence:IsVisible() and sentence.text or "" end
+  function game.leftOut() return leftOut:IsVisible() and leftOut.text or "" end
+  -- How far what is left out stands above the lower edge of the list, its height, and how far below what is above it:
+  -- the last row or, without one, the sentence
+  function game.leftOutPlace()
+    local rows = list.getRows()
+    local above = rows[#rows] or sentence
+    return ("%g %g %g"):format(leftOut:GetBottom() - list:GetBottom(), leftOut:GetHeight(),
+      above:GetBottom() - leftOut:GetTop())
+  end
+  -- The note line of the tracker
+  function game.note() return tracker.note.text end
 
   -- The zones of the rows that light up
   function game.flashes()
@@ -530,6 +537,10 @@ local function newGame(entries, session, texts)
     expectOrder("number", innerLeft, window.number:GetLeft(), window.number:GetRight(), innerRight)
     expectOrder("best zone", innerLeft, bestZone:GetLeft(), bestZone:GetRight(), innerRight)
     if bestFacts:IsVisible() then expectFacts("best facts", bestFacts, innerLeft, innerRight) end
+    if leftOut:IsVisible() then
+      expectOrder("what is left out", innerLeft, leftOut:GetLeft(), leftOut:GetRight(), innerRight)
+      assert(tonumber(game.leftOutPlace():match("%S+$")) >= 0, "what is left out covers what is above it")
+    end
     for index, row in ipairs(list.getRows()) do
       local left, right = row:GetLeft() + 6, row:GetRight() - 6
       expectOrder("amounts of row " .. index, left, row.zone:GetLeft())
@@ -695,6 +706,82 @@ do
   expectEqual("the first session lights up", game.flashes(), "Duskwood")
 end
 
+-- What the history leaves out. The numbers of the place: 12 above the lower edge, height, distance to what is above.
+
+do
+  local game = open({})
+  expectEqual("no session saved, sentence", game.sentence(), NOTHING_SAVED)
+  expectEqual("no session saved, what is left out", game.leftOut(), LEFT_OUT)
+  expectEqual("no session saved, place", game.leftOutPlace(), "12 20 81")
+  game.expectFit("no session saved")
+  game.set("scale", 2) -- no wider than a row of 256, so it has three lines
+  expectEqual("no session saved, place at 200%", game.leftOutPlace(), "12 60 65")
+  game.expectFit("no session saved, 200%")
+end
+
+for count = 1, 6 do
+  local game = open(repeated(count, 21, "Westfall", 3600, "Anna", 10000))
+  local expected = count < 5 and LEFT_OUT or ""
+  expectEqual("what is left out with " .. count, game.leftOut(), expected)
+  expectEqual("size with " .. count, game.size(), SIZE)
+  game.set("scale", 2)
+  expectEqual("what is left out with " .. count .. " at 200%", game.leftOut(), expected)
+  expectEqual("size with " .. count .. " at 200%", game.size(), 48 + 256 .. " 538")
+end
+
+-- At 200% the rows of the first four are 256 wide, those of the others wide enough for two lines.
+for placeAt200, entries in pairs({
+  ["12 60 2"] = repeated(4, 21, "Westfall", 3600, "Anna", 10000),
+  ["12 40 22"] = { unpack(savedEntries(), 1, 4) },
+}) do
+  local game = open(entries)
+  expectEqual("four sessions, place", game.leftOutPlace(), "12 20 18")
+  game.expectFit("four sessions")
+  game.set("scale", 2)
+  expectEqual("four sessions, place at 200%", game.leftOutPlace(), placeAt200)
+  game.expectFit("four sessions, 200%")
+end
+
+-- With higher letters it may not fit, in Chinese for example. The numbers: height of the small font, saved sessions.
+for name, case in pairs({
+  ["three sessions in Chinese"] = { 15, 3, { [1] = LEFT_OUT, [2] = LEFT_OUT } },
+  ["four sessions in Chinese"] = { 15, 4, { [1] = "", [2] = "" } },
+  ["four sessions, letters a little higher"] = { 12, 4, { [1] = LEFT_OUT, [2] = "" } },
+  ["no session, letters much higher"] = { 20, 0, { [1] = LEFT_OUT, [2] = "" } },
+}) do
+  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = case[1]
+  local game = open(repeated(case[2], 21, "Westfall", 3600, "Anna", 10000))
+  for _, scale in ipairs({ 1, 2, 1 }) do
+    game.set("scale", scale)
+    local at = ("%s, %g%%"):format(name, scale * 100)
+    expectEqual("what is left out: " .. at, game.leftOut(), case[3][scale])
+    game.expectFit(at)
+  end
+end
+FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 10
+
+do
+  local entries = repeated(4, 21, "Westfall", 3600, "Anna", 10000)
+  local game = open(entries)
+  game.press("Reset")
+  expectEqual("the fifth session, what is left out", game.leftOut(), "")
+  expectEqual("the fifth session, zones", game.zones(), "Duskwood, Westfall, Westfall, Westfall, Westfall")
+  expectEqual("the fifth session lights up", game.flashes(), "Duskwood")
+  expectEqual("the fifth session, size", game.size(), SIZE)
+  expectEqual("the fifth session, tracker", game.note(), "Saved to the history.")
+  game.askToDelete(1)
+  game.box.press("Delete")
+  expectEqual("back to four, what is left out", game.leftOut(), LEFT_OUT)
+  expectEqual("back to four, size", game.size(), SIZE)
+  expectEqual("deleted right after Reset, tracker", game.note(), "Saved to the history.")
+  game.press("History")
+  game.press("History")
+  expectEqual("deleted and opened again, tracker", game.note(), "Saved to the history.")
+  game.press("Start")
+  expectEqual("the next Start, tracker", game.note(), "Shown after one minute.")
+  expectEqual("the next Start, what is left out", game.leftOut(), LEFT_OUT)
+end
+
 -- A long list
 
 do
@@ -773,10 +860,11 @@ do
 end
 
 do
-  local game = open(savedEntries(), { activeSeconds = 59 })
+  local game = open(savedEntries(), { activeSeconds = 41 })
   game.press("Reset")
   expectRows("not worth saving", game, 1)
   expectEqual("nothing lights up", game.flashes(), "")
+  expectEqual("not worth saving, tracker", game.note(), "Not saved: under one minute.")
 end
 
 do

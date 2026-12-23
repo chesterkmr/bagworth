@@ -18,6 +18,7 @@ local SIGN_SIZE, GAP_AFTER_SIGN = 12, 3
 local BAR_HEIGHT, BAR_ART_OVERHANG, MIN_SHARE = 8, 2, 0.03
 local DELETE_SIZE, DELETE_CLICK_OVERHANG, DELETE_ALPHA = 14, 5, 0.5
 local SENTENCE_WIDTH = 200
+local LEFT_OUT_WIDTH, GAP_BELOW_LEFT_OUT = 200, 12 -- the width grows with the Text Size
 
 local GAP_BEFORE_SCROLL_BAR, SCROLL_BAR_WIDTH = 4, 8
 local ROOM_AFTER_ROW = sizes.ROW_OVERHANG + GAP_BEFORE_SCROLL_BAR + SCROLL_BAR_WIDTH
@@ -70,6 +71,11 @@ local sentence = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHig
 sentence:SetWidth(SENTENCE_WIDTH)
 sentence:SetPoint("CENTER", list, "CENTER", 0, 0)
 sentence:SetText(NOTHING_SAVED)
+
+-- In the empty place of the last row. It grows upwards.
+local leftOut = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
+leftOut:SetPoint("BOTTOM", list, "BOTTOM", 0, GAP_BELOW_LEFT_OUT)
+leftOut:SetText(ns.LEFT_OUT)
 
 -- Never shows anything. The amounts are measured with it, because at that time there may be no row yet.
 local ruler = content:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
@@ -142,13 +148,6 @@ end
 
 local pointed -- the row that shows its strip and its X, nil for none
 
--- The tooltip is shared, so it is hidden only while it belongs to this part.
-local function hideTooltip(owner)
-  if GameTooltip:IsOwned(owner) then
-    GameTooltip:Hide()
-  end
-end
-
 local function showTooltip(owner, text, color)
   GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
   GameTooltip_SetTitle(GameTooltip, text, color)
@@ -160,8 +159,8 @@ end
 local function pointAt(row)
   if pointed then
     pointed.strip:Hide()
-    hideTooltip(pointed)
-    hideTooltip(pointed.delete)
+    ns.hideTooltip(pointed)
+    ns.hideTooltip(pointed.delete)
     pointed.delete:Hide()
   end
   pointed = row
@@ -205,7 +204,7 @@ local function createDeleteButton(row)
   end)
   button:SetScript("OnLeave", function()
     button:SetAlpha(DELETE_ALPHA)
-    hideTooltip(button)
+    ns.hideTooltip(button)
     leave(row)
   end)
   button:SetScript("OnClick", function()
@@ -263,7 +262,7 @@ local function createRowParts(row)
     end
   end)
   row:SetScript("OnLeave", function()
-    hideTooltip(row)
+    ns.hideTooltip(row)
     leave(row)
   end)
 end
@@ -329,6 +328,7 @@ local function layOut()
   view:SetPanExtent(heights.row) -- the view would keep the step of the first Text Size it has seen
   list:SetSize(widths.row + 2 * sizes.ROW_OVERHANG, VISIBLE_ROWS * heights.row)
   list:SetPoint("TOPLEFT", content, "TOPLEFT", -sizes.ROW_OVERHANG, -top)
+  leftOut:SetWidth(math.min(TextSizeManager:GetScaledValue(LEFT_OUT_WIDTH), widths.row))
   top = top + VISIBLE_ROWS * heights.row
   lowerLine:SetSize(width, THIN_LINE_HEIGHT)
   lowerLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
@@ -368,6 +368,10 @@ local function update(keepsPlace)
     setFacts(bestFacts, best)
   end
   sentence:SetShown(best == nil)
+  -- Only where it covers nothing: below the last entry or, without one, below the other sentence.
+  local room = best and (VISIBLE_ROWS - #history) * heights.row
+    or (VISIBLE_ROWS * heights.row - sentence:GetStringHeight()) / 2
+  leftOut:SetShown(leftOut:GetStringHeight() + GAP_BELOW_LEFT_OUT <= room)
   list:SetDataProvider(CreateDataProvider(history), keepsPlace)
 end
 

@@ -15,10 +15,18 @@ local WIDEST_GOLD = 88888 -- the widest amount there is room for
 local COINS = "Coins"
 local INCOMPLETE = "Some loot could not be counted."
 local ONLY_COINS = "Not counted in this language"
+local GROUP_SHARE = "Coins: your share, whoever loots."
+local SAVED = "Saved to the history."
+local NOT_SAVED = { -- by the reason from ns.toEntry
+  tooShort = "Not saved: under one minute.",
+  nothing = "Not saved: nothing was counted.",
+  tooLittle = "Not saved: under 1 copper per hour.",
+}
 
 local reader = ns.createReader(_G) -- the client keeps its texts there under their names
 
-local tracker = ns.createSessionWindow("BaggregateTracker", "Gold per Hour")
+local tracker = ns.createSessionWindow("BaggregateTracker", "Gold per Hour",
+  "Ends the session and saves it to the history.", ns.LEFT_OUT)
 local number, barBox, note = tracker.number, tracker.barBox, tracker.note
 local mainButton, resetButton = tracker.mainButton, tracker.resetButton
 
@@ -72,7 +80,9 @@ local function layOut()
     ns.getRowWidth(coins.row, widths),
     mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + resetButton:GetWidth()
       + GAP_BEFORE_HISTORY + historyButton:GetWidth(),
-    ns.measureWidest(note, { ns.FIRST_MINUTE, INCOMPLETE }),
+    ns.measureWidest(note, {
+      ns.FIRST_MINUTE, INCOMPLETE, GROUP_SHARE, SAVED, NOT_SAVED.tooShort, NOT_SAVED.nothing, NOT_SAVED.tooLittle,
+    }),
     sizes.ICON_SIZE + sizes.GAP_BEFORE_NAME
       + ns.measureWidest(itemsNote, { SELL_PRICE, RETRIEVING_ITEM_INFO, ONLY_COINS })
   )
@@ -92,6 +102,10 @@ end
 -- Nil without a session. A saved one is put here only after ns.reopenSession, because until then its time is
 -- measured with the clock of the last login.
 local session
+
+-- The note about what became of the last session, nil once the player presses Start. In no saved table, so it is gone
+-- after a reload.
+local afterReset
 
 local shownTens, showsLoading -- what the last drawing went by: the tens of the counted seconds, the loading note
 
@@ -129,10 +143,14 @@ local function drawAmounts(now)
   itemsNote:SetText(reader.onlyCoins and ONLY_COINS or showsLoading and RETRIEVING_ITEM_INFO or SELL_PRICE)
 
   local noteText = ""
-  if session and session.isIncomplete then
+  if not session then
+    noteText = afterReset or ""
+  elseif session.isIncomplete then
     noteText = INCOMPLETE
-  elseif session and not perHour then
+  elseif not perHour then
     noteText = ns.FIRST_MINUTE
+  elseif session.hasShare then
+    noteText = GROUP_SHARE
   end
   note:SetText(noteText)
 end
@@ -217,8 +235,11 @@ local function queueCount()
   end)
 end
 
-local function countCoins(copper)
+local function countCoins(copper, isShare)
   session.coins = session.coins + copper
+  if isShare then
+    session.hasShare = true
+  end
   if tracker:IsVisible() then
     drawAmounts(GetTime())
     coins.flash:Restart()
@@ -244,9 +265,9 @@ local function onLootMessage(event, text)
       countWaiting()
     end
   else
-    local copper, isUnclear = reader.readCoins(text)
+    local copper, isUnclear, isShare = reader.readCoins(text)
     if copper then
-      countCoins(copper)
+      countCoins(copper, isShare)
     elseif isUnclear then
       markIncomplete()
     end
@@ -261,6 +282,7 @@ mainButton:SetScript("OnClick", function()
     local zone = GetRealZoneText() -- may be empty
     session = ns.startSession(now, GetServerTime(), zone ~= "" and zone or nil)
     BaggregateCharacterDB.session = session
+    afterReset = nil
   elseif session.runningSince then
     ns.pauseSession(session, now)
   else
@@ -275,13 +297,14 @@ end)
 resetButton:SetScript("OnClick", function()
   -- A price that arrived in this frame would otherwise be counted only on the next one.
   ns.countWaiting(session, ns.getVendorPrice)
-  local entry = ns.toEntry(session, GetTime(), GetServerTime(), UnitName("player"), reader.onlyCoins)
+  local entry, reason = ns.toEntry(session, GetTime(), GetServerTime(), UnitName("player"), reader.onlyCoins)
   if entry then
     ns.addEntry(BaggregateDB.history, entry)
   end
   -- Cleared only now, so that an error above does not lose the session.
   session = nil
   BaggregateCharacterDB.session = nil
+  afterReset = entry and SAVED or NOT_SAVED[reason]
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()

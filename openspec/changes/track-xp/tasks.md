@@ -124,4 +124,4 @@ In this order, while playing a character below level 60 that has rested XP. 7.4 
 
 Added on 2026-12-23: decision 13, and the scenarios "Pointing at Reset" and "Both trackers".
 
-- [ ] 8.1 **Nothing to build here.** The code and its tests are task 8.4 of `keep-session-history`, the documentation 8.6 and 8.7, the check in the game 9.3 there. Tick this when those are ticked. This change is not archived before
+- [x] 8.1 **Nothing to build here.** The code and its tests are task 8.4 of `keep-session-history`, the documentation 8.6 and 8.7, the check in the game 9.3 there. Tick this when those are ticked. This change is not archived before

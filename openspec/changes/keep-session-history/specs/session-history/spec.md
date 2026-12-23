@@ -109,14 +109,14 @@ Pointing at Reset in the gold tracker, while it can be pressed, SHALL say: "Ends
 - **THEN** nothing appears
 
 ### Requirement: What the history leaves out
-While fewer than five sessions are saved, the history SHALL say: "Not saved: sessions under one minute or with nothing counted." The sentence SHALL always stand at the same place, below the entries, and MUST NOT change the size of the window. From five sessions on it SHALL be hidden.
+While fewer than five sessions are saved, the history SHALL say: "Not saved: sessions under one minute or with nothing counted." The sentence SHALL always stand at the same place, below the entries, and MUST NOT change the size of the window. From five sessions on it SHALL be hidden. It SHALL also be hidden where it does not fit below the entries, or below the message that there are no sessions yet, for example with the larger letters of a Chinese client.
 
 #### Scenario: No session saved
-- **WHEN** no session is saved and the player opens the history
-- **THEN** it shows the message that there are no sessions yet, and below it what is not saved
+- **WHEN** no session is saved, the player opens the history, and there is room below the message that there are no sessions yet
+- **THEN** the history shows that message, and below it what is not saved
 
 #### Scenario: Four sessions
-- **WHEN** four sessions are saved, also at the largest text size
+- **WHEN** four sessions are saved and the client has the letters of English, also at the largest text size
 - **THEN** the sentence stands below the fourth entry, and neither covers the other
 
 #### Scenario: The fifth session arrives
@@ -126,7 +126,12 @@ While fewer than five sessions are saved, the history SHALL say: "Not saved: ses
 
 #### Scenario: Back to four
 - **WHEN** five sessions are saved and the player deletes one
-- **THEN** the sentence is there again
+- **THEN** the sentence is there again, if it fits below the fourth entry
+
+#### Scenario: No room for the sentence
+- **WHEN** four sessions are saved, and the letters are so large that the sentence does not fit below the fourth entry
+- **THEN** the sentence is hidden and covers nothing, and the window has the same size
+- **AND** pointing at Reset in the gold tracker, while it can be pressed, still says what is not saved
 
 ### Requirement: What an entry shows
 Each entry SHALL show the date and the zone in which the session was started, its counted length, its gold per hour and the name of the character. Gold per hour SHALL be rounded as in the tracker: down to full silver from 1 gold up.

@@ -117,4 +117,4 @@ After this group the owner can take a first look in the game, see 9.1, 9.2 and 9
 
 Added on 2026-12-23: decision 14, and the requirement "Why coins grow when others loot".
 
-- [ ] 10.1 **Nothing to build here.** The code, its tests and the documentation are tasks 8.1 to 8.3, 8.6 and 8.7 of `keep-session-history`, the check in the game is 9.2 there. Tick this when those are ticked. This change is not archived before
+- [x] 10.1 **Nothing to build here.** The code, its tests and the documentation are tasks 8.1 to 8.3, 8.6 and 8.7 of `keep-session-history`, the check in the game is 9.2 there. Tick this when those are ticked. This change is not archived before

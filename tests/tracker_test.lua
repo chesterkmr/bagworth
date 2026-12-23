@@ -10,8 +10,8 @@ local toc = standIns.readToc()
 
 local SCREEN_WIDTH, SCREEN_HEIGHT = 1600, 900
 local SIZE = "252 254" -- of the window, from the build sheet
--- 352 is from the build sheet. At 200% the three buttons are the widest part.
-local SIZE_AT_200 = 32 + (72 + 28) + 8 + (60 + 28) + 16 + (84 + 28) .. " 352"
+-- 352 is from the build sheet. At 200% the longest note is the widest part, with the letters of this test.
+local SIZE_AT_200 = 32 + 350 .. " 352"
 local FIRST_CORNER = "16 577" -- 16 from the left, in the middle: 900 / 2 + 254 / 2
 local LETTER_WIDTH = 0.5 -- of the height of the font
 
@@ -22,6 +22,9 @@ local FONT_HEIGHTS = {
 }
 
 local FIRST_MINUTE, INCOMPLETE = "Shown after one minute.", "Some loot could not be counted."
+local GROUP_SHARE = "Coins: your share, whoever loots."
+local SAVED, TOO_SHORT = "Saved to the history.", "Not saved: under one minute."
+local NOTHING_COUNTED, TOO_LITTLE = "Not saved: nothing was counted.", "Not saved: under 1 copper per hour."
 local LOADING = "Retrieving item information"
 local ONLY_COINS = "Not counted in this language"
 local NOTHING = "-- | -- | -- | -- | --"
@@ -140,6 +143,7 @@ local function newGame(saved, now, arrival, texts, prices)
 
   local function doNothing() end
   local gold = { r = 1, g = 0.8, b = 0 }
+  local tooltipGlobals, tooltip = standIns.newTooltip(gold)
   local slashCommands, specialFrames = {}, {}
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
@@ -187,7 +191,6 @@ local function newGame(saved, now, arrival, texts, prices)
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    GameTooltip = { IsOwned = function() return false end },
     NineSliceUtil = { UpdateCornerCropping = doNothing },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
@@ -196,6 +199,7 @@ local function newGame(saved, now, arrival, texts, prices)
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
+  for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(ENGLISH) do globals[name] = text end
   for name, text in pairs(texts or {}) do globals[name] = text end
 
@@ -298,6 +302,15 @@ local function newGame(saved, now, arrival, texts, prices)
     game.fire("CHAT_MSG_LOOT",
       count and format("LOOT_ITEM_SELF_MULTIPLE", link, count) or format("LOOT_ITEM_SELF", link), "Anna")
   end
+  function game.shareCoins(silver)
+    game.fire("CHAT_MSG_MONEY", format("LOOT_MONEY_SPLIT", format("SILVER_AMOUNT", silver)), "Anna")
+  end
+  -- Another member of the group loots an item and 10 silver, of which 2 are for the player.
+  function game.anotherLoots(link)
+    game.fire("CHAT_MSG_LOOT", format("LOOT_ITEM", "Berta", link), "Berta")
+    game.fire("CHAT_MSG_MONEY", format("LOOT_MONEY", "Berta", format("SILVER_AMOUNT", 10)), "Berta")
+    game.shareCoins(2)
+  end
   function game.arrive(link, price)
     game.prices[link] = price
     game.fire("GET_ITEM_INFO_RECEIVED", 1, true)
@@ -353,6 +366,14 @@ local function newGame(saved, now, arrival, texts, prices)
     assert(button.parent == window and button:IsVisible(), "the X is not on the window")
     button.scripts.OnClick(button, "LeftButton", false)
   end
+
+  -- The mouse on Reset. A disabled button does not notice that it comes.
+  function game.pointAtReset()
+    local button = window.resetButton
+    if not button.isDisabled then button.scripts.OnEnter(button, true) end
+  end
+  function game.pointAway() window.resetButton.scripts.OnLeave(window.resetButton, true) end
+  game.takeTooltip, game.tooltip = tooltip.take, tooltip.read
 
   function game.openPlain(...) return standIns.openPlain(ns, ...) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
@@ -558,7 +579,7 @@ do
   game.wait(20)
   expect("the minute is full", game, "0c | 00:01:00 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
   game.press("Reset")
-  expect("reset while running", game, NOTHING, " | Sell Price | Start", "no Reset")
+  expect("reset while running", game, NOTHING, NOTHING_COUNTED .. " | Sell Price | Start", "no Reset")
   expectEqual("sounds", table.concat(game.sounds, " "), "on on off on off")
   expectEqual("nothing is saved after reset", next(game.leave().character), nil)
 end
@@ -571,7 +592,7 @@ do
   expect("running with loot", game, "4g 82s | 00:42:17 | " .. FARMED, " | Sell Price | Pause", "light")
   game.press("Pause")
   game.press("Reset")
-  expect("reset while paused", game, NOTHING, " | Sell Price | Start", "no Reset")
+  expect("reset while paused", game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
   expectEqual("reset, bar", game.bar(), "0.00 0.00 no line")
   game.press("Start")
   expectEqual("a new session starts at zero", game.values(), "-- | 00:00:00 | 0c | 0c | 0c")
@@ -851,7 +872,7 @@ do
   expect("a price is missing", game, "4g 82s | 00:42:20 | " .. FARMED, " | " .. LOADING .. " | Pause",
     "light, dimmed")
   game.press("Reset")
-  expect("reset with a waiting item", game, NOTHING, " | Sell Price | Start", "no Reset")
+  expect("reset with a waiting item", game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
 end
 
 do
@@ -861,7 +882,7 @@ do
   game = newGame(game.leave(), 1000, "reload")
   expectEqual("incomplete after a reload", game.words(), INCOMPLETE .. " | Sell Price | Resume")
   game.press("Reset")
-  expect("reset of an incomplete session", game, NOTHING, " | Sell Price | Start", "no Reset")
+  expect("reset of an incomplete session", game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
   game = newGame(savedSession({ activeSeconds = 20, isIncomplete = true }), 1000, "login")
   expectEqual("incomplete in the first minute", game.words(), INCOMPLETE .. " | Sell Price | Resume")
 end
@@ -1012,11 +1033,11 @@ do
   game.pass(3)
   local texts = game.texts
   for _, message in ipairs({
-    "You receive item: " .. CLOTH, "You create: " .. CLOTH .. ".", "Anna receives loot: " .. CLOTH .. ".",
+    "You receive item: " .. CLOTH, "You create: " .. CLOTH .. ".", "Berta receives loot: " .. CLOTH .. ".",
   }) do
     game.fire("CHAT_MSG_LOOT", message)
   end
-  game.fire("CHAT_MSG_MONEY", "Anna loots 5 Silver.")
+  game.fire("CHAT_MSG_MONEY", "Berta loots 5 Silver.")
   game.fire("CHAT_MSG_MONEY", "Received 50 Silver.")
   expectEqual("texts written for what is no loot", game.texts, texts)
   expectEqual("marked for what is no loot", game.session().isIncomplete, false)
@@ -1070,6 +1091,113 @@ do
   expectEqual("listens to after a login", newGame(saved, 1000, "login").listens(), "")
   game.press("Reset")
   expectEqual("listens to after Reset", game.listens(), "")
+end
+
+-- Coins in a group
+
+-- Starts a session, lets it run and opens the window.
+local function newGroup(seconds, texts)
+  local game = newGame(nil, 1000, "login", texts, { [CLOTH] = 13, [SWORD] = 200 })
+  game.type("tracker")
+  game.press("Start")
+  game.wait(seconds)
+  return game
+end
+
+for language, texts in pairs({ English = ENGLISH, Russian = RUSSIAN }) do
+  for _, isClosed in ipairs({ false, true }) do
+    local at = ", " .. language .. (isClosed and ", window closed" or ", window open")
+    local game = newGroup(5 * 60, texts)
+    expect("before another member loots" .. at, game, "0c | 00:05:00 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
+    if isClosed then game.close() end
+    game.anotherLoots(SWORD)
+    if isClosed then game.type("tracker") end
+    expect("another member loots" .. at, game, "24s | 00:05:00 | 2s | 0c | 2s", GROUP_SHARE .. " | Sell Price | Pause",
+      "light")
+    expectEqual("another member loots, motion" .. at, game.motion(), isClosed and "" or "bar 2s, Coins 2s, bar 2s")
+    game.wait(60)
+    expect("a minute later" .. at, game, "20s | 00:06:00 | 2s | 0c | 2s", GROUP_SHARE .. " | Sell Price | Pause",
+      "light")
+    game.anotherLoots(SWORD)
+    expect("another member loots again" .. at, game, "40s | 00:06:00 | 4s | 0c | 4s",
+      GROUP_SHARE .. " | Sell Price | Pause", "light")
+  end
+end
+
+do -- alone first, then in a group
+  local game = newGroup(0)
+  game.lootCoins(3, 0)
+  game.lootItem(CLOTH)
+  expect("alone in the first minute", game, "-- | 00:00:00 | 3s | 13c | 3s 13c",
+    FIRST_MINUTE .. " | Sell Price | Pause", "light")
+  game.wait(5 * 60)
+  game.lootCoins(2, 0)
+  expect("alone after five minutes", game, "61s 56c | 00:05:00 | 5s | 13c | 5s 13c", " | Sell Price | Pause", "light")
+  game.shareCoins(5)
+  expect("the first share", game, "1g 21s | 00:05:00 | 10s | 13c | 10s 13c", GROUP_SHARE .. " | Sell Price | Pause",
+    "light")
+  game.lootCoins(5, 0)
+  expect("alone again", game, "1g 81s | 00:05:00 | 15s | 13c | 15s 13c", GROUP_SHARE .. " | Sell Price | Pause",
+    "light")
+
+  -- After the group: the shares are still in Coins.
+  game.press("Pause")
+  expectEqual("the share while paused", game.words(), GROUP_SHARE .. " | Sell Price | Resume")
+  for _, arrival in ipairs({ "reload", "login" }) do
+    game = newGame(game.leave(), 1000, arrival)
+    expect("the share after a " .. arrival, game, "1g 81s | 00:05:00 | 15s | 13c | 15s 13c",
+      GROUP_SHARE .. " | Sell Price | Resume", "Paused, dark bars")
+  end
+  game.press("Resume")
+  expectEqual("the share after Resume", game.words(), GROUP_SHARE .. " | Sell Price | Pause")
+end
+
+do
+  local game = newGroup(20)
+  game.shareCoins(2)
+  expect("a share in the first minute", game, "-- | 00:00:20 | 2s | 0c | 2s", FIRST_MINUTE .. " | Sell Price | Pause",
+    "light")
+  game.wait(39)
+  expect("a share, second 59", game, "-- | 00:00:59 | 2s | 0c | 2s", FIRST_MINUTE .. " | Sell Price | Pause", "light")
+  game.wait(1)
+  expect("a share, second 60", game, "1g 20s | 00:01:00 | 2s | 0c | 2s", GROUP_SHARE .. " | Sell Price | Pause",
+    "light")
+end
+
+for _, isHiddenFirst in ipairs({ false, true }) do
+  local at = isHiddenFirst and ", hidden loot first" or ", share first"
+  local game = newGroup(5 * 60)
+  if isHiddenFirst then game.fire("CHAT_MSG_LOOT", HIDDEN) end
+  game.shareCoins(2)
+  if not isHiddenFirst then
+    expectEqual("the share alone", game.words(), GROUP_SHARE .. " | Sell Price | Pause")
+    game.fire("CHAT_MSG_LOOT", HIDDEN)
+  end
+  expect("share and hidden loot" .. at, game, "24s | 00:05:00 | 2s | 0c | 2s", INCOMPLETE .. " | Sell Price | Pause",
+    "light")
+  game.wait(10)
+  game.shareCoins(2)
+  expect("share and hidden loot, later" .. at, game, "46s 45c | 00:05:10 | 4s | 0c | 4s",
+    INCOMPLETE .. " | Sell Price | Pause", "light")
+  game.press("Reset")
+  expect("share and hidden loot, Reset" .. at, game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
+end
+
+do
+  local game = newGroup(5 * 60)
+  game.press("Pause")
+  game.anotherLoots(SWORD)
+  expect("a share while paused", game, "0c | 00:05:00 | 0c | 0c | 0c", " | Sell Price | Resume", "Paused, dark bars")
+  game.press("Resume")
+  expect("a share while paused, after Resume", game, "0c | 00:05:00 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
+end
+
+do -- what v0.0.3-alpha has saved
+  local game = newGame(farmed({ runningSince = 7 }), 1000, "reload")
+  expect("shares from before the update", game, "4g 82s | 00:42:17 | " .. FARMED, " | Sell Price | Pause", "light")
+  game.shareCoins(2)
+  expect("the first share after the update", game, "4g 85s | 00:42:17 | 1g 24s 35c | 2g 17s 80c | 3g 42s 15c",
+    GROUP_SHARE .. " | Sell Price | Pause", "light")
 end
 
 -- Hidden and unreadable messages
@@ -1306,7 +1434,7 @@ for _, isPaused in ipairs({ false, true }) do
   game.press("Reset")
   local expected = TUESDAY .. " Duskwood Anna 90 373"
   expectEqual("history after Reset" .. at, game.history(), expected)
-  expect("tracker after Reset" .. at, game, NOTHING, " | Sell Price | Start", "no Reset")
+  expect("tracker after Reset" .. at, game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
   local saved = game.leave()
   expectEqual("saved session after Reset" .. at, saved.character.session, nil)
   expectEqual("history after the next login" .. at, newGame(saved, 1000, "login").history(), expected)
@@ -1413,15 +1541,131 @@ do
   expectEqual("two characters, the first one again", newGame(game.leave(), 1000, "login").history(), expected)
 end
 
--- If saving fails, here because of a file changed by hand, the session is not lost.
+-- What Reset tells
+
+for name, case in pairs({
+  ["saved"] = { 30 * 60, SAVED, function(game) game.lootCoins(100, 0) end },
+  ["too short"] = { 59, TOO_SHORT, function(game) game.lootCoins(5, 0) end },
+  ["just long enough"] = { 60, SAVED, function(game) game.lootCoins(5, 0) end },
+  ["too short and nothing counted"] = { 10, TOO_SHORT, function() end },
+  ["no loot"] = { 20 * 60, NOTHING_COUNTED, function() end },
+  ["only loot without its price"] = { 5 * 60, NOTHING_COUNTED, function(game) game.lootItem(SWORD) end },
+  ["only hidden loot"] = { 5 * 60, NOTHING_COUNTED, function(game) game.fire("CHAT_MSG_LOOT", HIDDEN) end },
+  ["less than 1 copper per hour"] = { 8 * 3600, TOO_LITTLE, function(game) game.lootCoins(0, 4) end },
+}) do
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  local layout = game.layout()
+  game.press("Start")
+  case[3](game)
+  game.pass(case[1])
+  game.press("Reset")
+  expect("Reset tells: " .. name, game, NOTHING, case[2] .. " | Sell Price | Start", "no Reset")
+  expectEqual("Reset tells: " .. name .. ", whether it is in the history", game.history() ~= "", case[2] == SAVED)
+  expectEqual("Reset tells: " .. name .. ", size and places", game.layout(), layout)
+end
+
 do
-  local saved = farmed()
+  local game = newGroup(20)
+  game.shareCoins(2)
+  game.wait(20)
+  game.press("Reset")
+  expect("a share in a session that is too short", game, NOTHING, TOO_SHORT .. " | Sell Price | Start", "no Reset")
+end
+
+for name, makeNote in pairs({
+  [INCOMPLETE] = function(game) game.fire("CHAT_MSG_LOOT", HIDDEN) end,
+  [GROUP_SHARE] = function(game) game.shareCoins(2) end,
+}) do
+  local game = newGroup(5 * 60)
+  game.lootCoins(10, 0)
+  makeNote(game)
+  expectEqual("the session's own note", game.words(), name .. " | Sell Price | Pause")
+  game.press("Reset")
+  expectEqual("Reset after: " .. name, game.words(), SAVED .. " | Sell Price | Start")
+  game.press("Start")
+  expect("Start after: " .. name, game, "-- | 00:00:00 | 0c | 0c | 0c", FIRST_MINUTE .. " | Sell Price | Pause",
+    "light")
+  game.lootCoins(10, 0)
+  game.wait(60)
+  expect("the next session after: " .. name, game, "6g | 00:01:00 | 10s | 0c | 10s", " | Sell Price | Pause", "light")
+end
+
+do
+  local game = newGroup(5 * 60)
+  game.lootCoins(10, 0)
+  game.press("Reset")
+  for name, change in pairs({
+    ["closing and opening"] = function() game.close() game.type("tracker") end,
+    ["a new Text Size"] = function() game.set("scale", 2) end,
+    ["colorblind mode"] = function() game.set("isColorblind", true) end,
+    ["loot"] = function() game.lootCoins(1, 0) end,
+    ["a loading screen"] = function() game.fire("PLAYER_ENTERING_WORLD", false, false) end,
+  }) do
+    change()
+    expectEqual("what Reset told, after " .. name, game.words(), SAVED .. " | Sell Price | Start")
+  end
+
+  local saved = game.leave()
+  for _, arrival in ipairs({ "reload", "login" }) do
+    local later = newGame(saved, 1000, arrival)
+    later.type("tracker")
+    expect("what Reset told, after a " .. arrival, later, NOTHING, " | Sell Price | Start", "no Reset")
+  end
+  game.press("Start")
+  expectEqual("what Reset told, after Start", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+end
+
+-- Pointing at Reset
+
+do
+  local EXPLANATION = "ANCHOR_BOTTOMRIGHT Ends the session and saves it to the history.\n"
+    .. "Not saved: sessions under one minute or with nothing counted. (gold)"
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  game.pointAtReset()
+  expectEqual("pointing at Reset without a session", game.tooltip(), "")
+  game.press("Start")
+  game.pointAtReset()
+  expectEqual("pointing at Reset while running", game.tooltip(), EXPLANATION)
+  game.pointAway()
+  expectEqual("pointing away from Reset", game.tooltip(), "")
+  game.press("Pause")
+  game.pointAtReset()
+  expectEqual("pointing at Reset while paused", game.tooltip(), EXPLANATION)
+  game.press("Reset")
+  expectEqual("the tooltip after the click", game.tooltip(), "")
+  expectEqual("what Reset told under the mouse", game.words(), TOO_SHORT .. " | Sell Price | Start")
+
+  game.press("Start")
+  game.pointAtReset()
+  game.type("tracker")
+  expectEqual("the tooltip after the window was closed", game.tooltip(), "")
+
+  -- The tooltip has been taken by someone else. The stand-in stops the test if it is hidden.
+  for name, act in pairs({
+    Reset = function() game.press("Reset") end, leaving = game.pointAway, closing = game.close,
+  }) do
+    if not game.isOpen() then game.type("tracker") end
+    if game.mainWord() == "Start" then game.press("Start") end
+    game.pointAtReset()
+    game.takeTooltip()
+    act()
+    expectEqual("the tooltip of someone else after " .. name, game.tooltip(), "Hearthstone")
+  end
+end
+
+-- If saving fails, here because of a file changed by hand, the session is not lost, and its note stays.
+do
+  local saved = farmed({ hasShare = true })
   saved.account = { history = "text" }
   local game = newGame(saved, 1000, "login")
   expectEqual("Reset with a damaged history works", pcall(game.press, "Reset"), false)
+  expectEqual("note after a failed Reset", game.words(), GROUP_SHARE .. " | Sell Price | Resume")
   game.close()
   game.type("tracker") -- draws it anew
   expectEqual("tracker after a failed Reset", game.values(), "4g 82s | 00:42:17 | " .. FARMED)
+  expectEqual("note after a failed Reset, drawn anew", game.words(), GROUP_SHARE .. " | Sell Price | Resume")
   expectEqual("saved session after a failed Reset", game.leave().character.session.coins, 12235)
 end
 

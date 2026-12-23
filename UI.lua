@@ -75,6 +75,7 @@ ns.sizes = {
 }
 ns.NO_VALUE = "--" -- what the other windows show for an amount they do not have
 ns.FIRST_MINUTE = "Shown after one minute."
+ns.LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
 ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing about item quality
 
 local BLACK = { r = 0, g = 0, b = 0 }
@@ -129,6 +130,13 @@ function ns.createWindow(name, title)
   window.light:SetAtlas("UI-Character-Info-ItemLevel-Bounce")
   window.number = window.content:CreateFontString(nil, "ARTWORK", "NumberFontNormalLarge")
   return window
+end
+
+-- Hides the tooltip only while it belongs to this part of a window, because the whole interface shares it.
+function ns.hideTooltip(owner)
+  if GameTooltip:IsOwned(owner) then
+    GameTooltip:Hide()
+  end
 end
 
 local movableWindows = {} -- those that ns.placeWindow keeps apart
@@ -415,7 +423,8 @@ end
 
 -- Returns a window from ns.createWindow with more parts, in the fields closeButton, clockBox, clock, barBox, note,
 -- divider, mainButton and resetButton. The window sets what the last two do.
-function ns.createSessionWindow(name, title)
+-- whatResetDoes, whatIsNotSaved: the two lines that appear while the player points at Reset.
+function ns.createSessionWindow(name, title, whatResetDoes, whatIsNotSaved)
   local window = ns.createWindow(name, title)
   local content = window.content
   window.closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButtonDefaultAnchors")
@@ -434,6 +443,15 @@ function ns.createSessionWindow(name, title)
   window.mainButton:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 0, 0)
   window.resetButton = ns.createButton(window, { RESET })
   window.resetButton:SetPoint("LEFT", window.mainButton, "RIGHT", GAP_BETWEEN_BUTTONS, 0)
+  -- Hooked, because the template has handlers of its own. Without a session the button is disabled and gets no OnEnter.
+  window.resetButton:HookScript("OnEnter", function(button)
+    GameTooltip:SetOwner(button, "ANCHOR_BOTTOMRIGHT") -- below the window, where it covers no amount
+    GameTooltip_SetTitle(GameTooltip, whatResetDoes)
+    GameTooltip_AddNormalLine(GameTooltip, whatIsNotSaved)
+    GameTooltip:Show()
+  end)
+  window.resetButton:HookScript("OnLeave", ns.hideTooltip)
+  window.resetButton:HookScript("OnHide", ns.hideTooltip)
   return window
 end
 
@@ -492,6 +510,9 @@ function ns.drawSession(window, session, onTick)
   window.light:SetShown(isRunning)
   window.mainButton:SetText(isRunning and PAUSE or isPaused and RESUME or START)
   window.resetButton:SetEnabled(session ~= nil)
+  if not session then
+    ns.hideTooltip(window.resetButton) -- a disabled button may get no OnLeave
+  end
 
   -- The time starts at the left end of its box, so that only the digits that change move.
   local point = session and "LEFT" or "CENTER"
@@ -652,9 +673,7 @@ local function clearHighlight()
   end
   -- The tooltip is shared: while the player points at a bag item, it belongs to that item.
   for _, part in ipairs(parts) do
-    if GameTooltip:IsOwned(part.row) then
-      GameTooltip:Hide()
-    end
+    ns.hideTooltip(part.row)
   end
 end
 

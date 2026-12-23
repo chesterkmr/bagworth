@@ -94,9 +94,13 @@ Without an entry it returns nil and one of three reasons, asked in this order. I
 *Rejected:* hiding it in the `OnClick` of each tracker (the same line twice), and `tooltipText` of the template (one line only).
 
 **13. What the history leaves out is one text in the window, not a row of the list.**
-It hangs on the lower edge of the list (sheet: "Text", "States"). `layOut` sets its width, `update` shows it while the history has fewer than `VISIBLE_ROWS` entries. Every new or deleted entry already goes through `update`. It is not measured in `measure`, so it never widens the window.
+It hangs on the lower edge of the list (sheet: "Text", "States"). `layOut` sets its width. `update` shows it only where its height plus the gap below fits under the last entry or, without one, under the other sentence. With `VISIBLE_ROWS` entries there is no room left, so that needs no rule of its own. Every new or deleted entry and every new Text Size already goes through `update`. It is not measured in `measure`, so it never widens the window.
+**Why it goes by the room and not only by the number of entries:** on a Chinese client the small font is 15 high instead of 10, and with four sessions the sentence ran into the fourth entry. Found in the bug hunt of group 8. Pointing at Reset still says the same.
+*Rejected:* a higher window or a smaller font for this one sentence.
 
 ## Where this departs from the sheet
+
+The sheet shows what is left out whenever there are fewer than five sessions. Here it also needs the room, see decision 13.
 
 The sheet says of the tooltip "Only in the gold tracker, not in the XP tracker". The owner has decided otherwise since: see decision 13 of `track-xp`.
 
@@ -131,5 +135,5 @@ Everything not listed is in the sheet or already in `forever-api.md`.
 - [Two characters with the same name on different realms look the same] → See assumption 3.
 - [The game crashes after a Reset] → The entry was not written yet, but neither was the cleared session: after the crash the last saved state of the session is back.
 - [A saved zone stays in the old language after the player changes the language of the game] → Accepted.
-- [On a Chinese client the small font is 15 high instead of 10] → "Not saved: under 1 copper per hour." is then the widest text of the tracker, and the window is about 20 wider than in v0.0.3-alpha. [Inference], measured with similar fonts. It still has one size in every state. In English, also at 200%, the texts fit in the present width: the longest needs about 320 of 339.
+- [On a Chinese client the small font is 15 high instead of 10] → "Not saved: under 1 copper per hour." is then the widest text of the tracker, and the window gets wider than in v0.0.3-alpha: 263 instead of 252 at 100%, 494 instead of 449 at 200%. Measured with similar fonts, not in the game. It still has one size in every state. In English, also at 200%, the texts fit in the present width: the longest needs about 320 of 339.
 - [All four question boxes of the game are in use] → The X then does nothing, and nothing is deleted.

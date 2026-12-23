@@ -4,13 +4,15 @@
 -- Pure Lua: no WoW globals here. Time, prices and the client's texts are passed in, so all of it can be tested
 -- outside the game.
 --
--- A session is { activeSeconds, runningSince, coins, items, waiting, isIncomplete, startedAt, zone }. The game saves
--- it, so it holds only plain values. Amounts are in copper.
+-- A session is { activeSeconds, runningSince, coins, items, waiting, isIncomplete, hasShare, startedAt, zone }.
+-- The game saves it, so it holds only plain values. Amounts are in copper.
 -- "now" is in seconds, may have fractions, and comes from a clock that only runs forward during one login.
 -- It is unrelated to the clock of the last login, so a saved runningSince is never compared with it.
 --   activeSeconds: counted up to runningSince, the moment the clock last started, which is nil while paused
 --   waiting: [item link] = count, looted but not in items yet, because the price is still missing
 --   isIncomplete: true once some loot could not be counted
+--   hasShare: true once coins has a share of group coins, missing until then. A session from v0.0.3-alpha or before may
+--     have shares without it.
 --   startedAt, zone: when and where the player pressed Start, in seconds since 1970 and in the language of the game.
 --     A session from v0.0.1-alpha has neither.
 --
@@ -118,18 +120,20 @@ function ns.countWaiting(session, getPrice)
   return session.items > itemsBefore
 end
 
--- Returns the session as an entry of the history, or nil with less than a minute or less than 1 copper per hour.
+-- Returns the session as an entry of the history, or nil and the reason: "tooShort" with less than a minute, else
+-- "nothing" without coins and items, else "tooLittle" with less than 1 copper per hour.
 -- finishedAt, also in seconds since 1970, stands in for a missing startedAt.
 -- onlyCoins: whether items are not counted in the language of the game.
 function ns.toEntry(session, now, finishedAt, character, onlyCoins)
-  local perHour = ns.getPerHour(session, now)
-  if not perHour or perHour == 0 then return end
+  local perHour, copper = ns.getPerHour(session, now), session.coins + session.items
+  if not perHour then return nil, "tooShort" end
+  if perHour == 0 then return nil, copper == 0 and "nothing" or "tooLittle" end
   return {
     startedAt = session.startedAt or finishedAt,
     zone = session.zone,
     character = character,
     seconds = ns.getSeconds(session, now),
-    copper = session.coins + session.items,
+    copper = copper,
     isIncomplete = session.isIncomplete or onlyCoins or next(session.waiting) ~= nil,
   }
 end
@@ -312,8 +316,10 @@ end
 function ns.createReader(texts)
   -- With a count first, or "x2" would end up in the link.
   local items = toPatterns(texts, "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_SELF")
-  local ownCoins = toPatterns(texts, "YOU_LOOT_MONEY", "ERR_AUTOLOOT_MONEY_S", "LOOT_MONEY_SPLIT")
-  -- Own coins with a second amount, for a guild bank or as a bonus. Tried first, because ownCoins match some of them.
+  local ownCoins = toPatterns(texts, "YOU_LOOT_MONEY", "ERR_AUTOLOOT_MONEY_S")
+  local groupShare = toPatterns(texts, "LOOT_MONEY_SPLIT")
+  -- Own coins with a second amount, for a guild bank or as a bonus. Tried first, because the two above match some of
+  -- them.
   local twoAmounts = toPatterns(texts,
     "YOU_LOOT_MONEY_GUILD", "YOU_LOOT_MONEY_MOD", "LOOT_MONEY_SPLIT_GUILD", "LOOT_MONEY_SPLIT_MOD")
   local coins = {
@@ -333,11 +339,13 @@ function ns.createReader(texts)
     if link then return link, tonumber(count or 1) end
   end
 
-  -- Returns the copper the player looted, or nil for a message that does not count.
+  -- Returns the copper the player looted, nil, and whether it is the player's share of group coins. Returns nil for a
+  -- message that does not count.
   -- Returns nil and true for the player's own coins if the message has a second amount or is not fully understood.
   function reader.readCoins(message)
     if matchWhole(message, twoAmounts) then return nil, true end
-    local amount = matchWhole(message, ownCoins)
+    local share = matchWhole(message, groupShare)
+    local amount = share or matchWhole(message, ownCoins)
     if not amount then return end
 
     local copper -- stays nil when no coins are found
@@ -350,7 +358,7 @@ function ns.createReader(texts)
       end
     end
     if not copper or amount:find("%d") then return nil, true end
-    return copper
+    return copper, nil, share ~= nil
   end
 
   return reader

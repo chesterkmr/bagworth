@@ -1,6 +1,6 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
--- They accept every call and remember what the tests look at. Also the parts of the game that only the history or only
--- the XP window needs, and the client's texts about loot and kills.
+-- They accept every call and remember what the tests look at. Also the game's shared tooltip, the parts of the game
+-- that only the history or only the XP window needs, and the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -205,6 +205,38 @@ function standIns.openPlain(ns, width, height, tracker)
   return window
 end
 
+-- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take and read. It stops
+-- the test when the addon hides it while it belongs to someone else.
+-- gold: what the test has as NORMAL_FONT_COLOR.
+function standIns.newTooltip(gold)
+  local tooltip = {}
+  function tooltip:SetOwner(owner, anchor) self.owner, self.anchor, self.text = owner, anchor, nil end
+  function tooltip:IsOwned(owner) return self.owner == owner end
+  function tooltip:Show() self.isShown = true end
+  function tooltip:Hide()
+    assert(self.owner ~= "someone else", "the tooltip of someone else is hidden")
+    self.owner, self.text, self.isShown = nil, nil, false
+  end
+
+  function tooltip.take() tooltip.owner, tooltip.text = "someone else", "Hearthstone" end
+  -- One of the addon with its anchor and with a mark on every gold line. Without a tooltip an empty text.
+  function tooltip.read()
+    if not tooltip.text then return "" end
+    if tooltip.owner == "someone else" then return tooltip.text end
+    assert(tooltip.isShown and tooltip.owner:IsVisible(), "a tooltip without its owner")
+    return tooltip.anchor .. " " .. tooltip.text
+  end
+
+  return {
+    GameTooltip = tooltip,
+    GameTooltip_SetTitle = function(_, text, color)
+      assert(color == nil or color == gold, "the first line is neither white nor gold")
+      tooltip.text = text .. (color and " (gold)" or "")
+    end,
+    GameTooltip_AddNormalLine = function(_, text) tooltip.text = tooltip.text .. "\n" .. text .. " (gold)" end,
+  }, tooltip
+end
+
 -- Everything of the game that only the history needs, for the globals of a test. Also returns the game's box for
 -- questions, for the player's answers.
 -- createFrame: what newFrames returned.
@@ -396,6 +428,8 @@ end
 -- branch "forever", build 71139. Of Russian and Korean only what the tests need.
 standIns.texts = {
   English = {
+    LOOT_ITEM = "%s receives loot: %s.",
+    LOOT_MONEY = "%s loots %s.",
     LOOT_ITEM_SELF = "You receive loot: %s",
     LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d",
     LOOT_ITEM_PUSHED_SELF = "You receive item: %s",
@@ -411,6 +445,8 @@ standIns.texts = {
     COPPER_AMOUNT = "%d Copper",
   },
   Russian = {
+    LOOT_ITEM = "%s получает добычу: %s.",
+    LOOT_MONEY = "%s получает: %s.",
     LOOT_ITEM_SELF = "Ваша добыча: %s.",
     LOOT_ITEM_SELF_MULTIPLE = "Ваша добыча: %sx%d.",
     YOU_LOOT_MONEY = "Ваша добыча: %s.",

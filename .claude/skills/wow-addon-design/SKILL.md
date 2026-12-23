@@ -22,7 +22,7 @@ Read [references/ui-templates.md](references/ui-templates.md) when choosing a te
 - **Item pictures:** the real icon with `WhiteIconFrame`. **Bars:** `common-stat-bar-*`. **Row pointed at:** light strip of the game's lists.
 - **Buttons:** `UIPanelButtonTemplate`. Filters: `WowStyle1FilterDropdownTemplate` with its own menu, and our marks for what is switched off. Its red reset button stays hidden.
 - **Not final yet:** dim the number, never show a zero.
-- **Windows that stand alone** (`track-earnings`): close button with our own click handler, because the template's is blocked in combat. Notes get a reserved line. A sum stands below `Options_HorizontalDivider`, without an icon. The main button is bottom left, a button that opens another window bottom right.
+- **Windows that stand alone** (`track-earnings`): close button with our own click handler, because the template's is blocked in combat. Notes get a reserved line. After Reset that line says what became of the session, until the next Start. Reset has a tooltip that explains it before the click. A sum stands below `Options_HorizontalDivider`, without an icon. The main button is bottom left, a button that opens another window bottom right.
 - **XP window** (`track-xp`, with a build sheet of its own): built like the gold tracker. Its bar is not what the number is made of but the level, in the blue and purple of the game's own XP bar: dark what was there before the session, bright what the session added, and a low strip for the rested XP. The time to the next level and the rested XP stand above the three parts of Total, in rows without an icon. XP is written with `BreakUpLargeNumbers`, in the fonts of money.
 - **Spacing:** 4, 8, 12, 16. **Motion:** only after a changed amount, at most 0.3 s. **Sound:** only the game's own.
 
@@ -95,7 +95,7 @@ Add the states the feature brings with it, such as a paused session.
 ## Tooltips
 
 - `GameTooltip:SetOwner(row, anchor)`, add the lines, then `GameTooltip:Show()`.
-- Call `GameTooltip:Hide()` only while `GameTooltip:IsOwned(row)` is true for a row of ours. The game shares this tooltip, so a redraw would otherwise close the one of a bag item.
+- Hide it with `ns.hideTooltip(owner)`, which does so only while the tooltip belongs to that part of ours. The game shares this tooltip, so a redraw would otherwise close the one of a bag item.
 - Do not create tooltip frames of your own.
 
 ## Accessibility check

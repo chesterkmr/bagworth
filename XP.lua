@@ -25,7 +25,8 @@ local FILLING, RESTED_FILLING = "UI-HUD-ExperienceBar-Fill-Experience", "UI-HUD-
 
 local readKill = ns.createKillReader(_G) -- the client keeps its texts there under their names
 
-local window = ns.createSessionWindow("BaggregateXP", "XP per Hour")
+local window = ns.createSessionWindow("BaggregateXP", "XP per Hour",
+  "Ends the session.", "XP sessions are not saved yet.")
 local barBox = window.barBox
 
 -- The bar shows the level. The parts from back to front: how far the rested XP reaches, all XP, the XP from before the

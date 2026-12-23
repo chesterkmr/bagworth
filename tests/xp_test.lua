@@ -139,6 +139,7 @@ local function newGame(saved, arrival, fields, texts)
 
   local function doNothing() end
   local gold = { r = 1, g = 0.8, b = 0 }
+  local tooltipGlobals, tooltip = standIns.newTooltip(gold)
   local slashCommands, specialFrames = {}, {}
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
@@ -176,7 +177,6 @@ local function newGame(saved, arrival, fields, texts)
     }),
     NUM_CONTAINER_FRAMES = 0,
     NORMAL_FONT_COLOR = gold, ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    GameTooltip = { IsOwned = function() return false end },
     NineSliceUtil = { UpdateCornerCropping = doNothing },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
     hooksecurefunc = doNothing,
@@ -184,6 +184,7 @@ local function newGame(saved, arrival, fields, texts)
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
   for name, value in pairs(xpGlobals) do globals[name] = value end
+  for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end
   for name, text in pairs(texts or {}) do globals[name] = text end
 
@@ -306,6 +307,16 @@ local function newGame(saved, arrival, fields, texts)
   function game.close()
     window.closeButton.scripts.OnClick(window.closeButton, "LeftButton", false)
   end
+  -- The mouse on Reset. A disabled button does not notice that it comes. frame: as for press.
+  function game.pointAtReset(frame)
+    local button = (frame or window).resetButton
+    if not button.isDisabled then button.scripts.OnEnter(button, true) end
+  end
+  function game.pointAway(frame)
+    local button = (frame or window).resetButton
+    button.scripts.OnLeave(button, true)
+  end
+  game.takeTooltip, game.tooltip = tooltip.take, tooltip.read
   function game.type(text) slashCommands.BAGGREGATE(text) end
   function game.escape()
     for _, name in ipairs(specialFrames) do
@@ -1219,6 +1230,55 @@ do
   expect("reset of an hour", game, NOTHING, NO_SESSION)
   expectEqual("the history after Reset", #game.history(), 0)
   expectEqual("saved after Reset", game.leave().character.xpSession, nil)
+end
+
+-- Pointing at Reset
+
+do
+  local EXPLANATION = "ANCHOR_BOTTOMRIGHT Ends the session.\nXP sessions are not saved yet. (gold)"
+  local game = open()
+  game.pointAtReset()
+  expectEqual("pointing at Reset without a session", game.tooltip(), "")
+  game.press("Start")
+  game.pointAtReset()
+  expectEqual("pointing at Reset while running", game.tooltip(), EXPLANATION)
+  game.pointAway()
+  expectEqual("pointing away from Reset", game.tooltip(), "")
+  game.press("Pause")
+  game.pointAtReset()
+  expectEqual("pointing at Reset while paused", game.tooltip(), EXPLANATION)
+  game.press("Reset")
+  expectEqual("the tooltip after the click", game.tooltip(), "")
+  expect("the click under the mouse", game, NOTHING, NO_SESSION)
+
+  game.press("Start")
+  game.pointAtReset()
+  game.type("xp")
+  expectEqual("the tooltip after the window was closed", game.tooltip(), "")
+
+  -- The tooltip has been taken by someone else. The stand-in stops the test if it is hidden.
+  for name, act in pairs({
+    Reset = function() game.press("Reset") end, leaving = game.pointAway, closing = game.close,
+  }) do
+    if not game.isOpen() then game.type("xp") end
+    if not game.session() then game.press("Start") end
+    game.pointAtReset()
+    game.takeTooltip()
+    act()
+    expectEqual("the tooltip of someone else after " .. name, game.tooltip(), "Hearthstone")
+  end
+
+  -- Both trackers
+  game = newGame({ character = { session = GOLD_SESSION, xpSession = newSession() } }, "login", { xp = 500 })
+  game.pointAtReset(game.tracker)
+  expectEqual("Reset of the gold tracker", game.tooltip(),
+    "ANCHOR_BOTTOMRIGHT Ends the session and saves it to the history.\n"
+    .. "Not saved: sessions under one minute or with nothing counted. (gold)")
+  game.pointAway(game.tracker)
+  game.pointAtReset()
+  expectEqual("Reset of the XP tracker", game.tooltip(), EXPLANATION)
+  game.press("Reset", game.tracker)
+  expectEqual("Reset of the other tracker leaves the tooltip", game.tooltip(), EXPLANATION)
 end
 
 -- The highest level
