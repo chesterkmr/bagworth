@@ -62,7 +62,7 @@ After this group everything works except that all XP is under Other. Groups 1 to
   - `tests/tracker_test.lua:407`: four windows listen to the Text Size instead of three. It stays three for colorblind mode (decision 10). The windows that Escape closes (line 884) stay as they are
 - [x] 4.2 Draw every state, let the buttons start, pause, resume and reset, follow the XP events, and add ticker, flash and gliding bar (decisions 6 and 10; sheet: "States, motion, sound"). Verify all checks pass, each row of the table in decision 10 has its place in the code, the three rows and Total are always set together, and:
   - Pause calls `ns.settleXP(session)`, without a time, before `ns.pauseSession` (decision 3)
-  - Start does nothing while `UnitXPMax` is 0: the first reading would be wrong, and all XP of the level would count with the next
+  - Start and Resume do nothing while `UnitXPMax` is 0: without a right reading, the next one would also count XP from before Start or from the pause. Pause always works (decision 2)
   - `ns.getMinutesToLevel` gets the second value of `ns.getXPPerHour`, the exact one
   - at the highest level the window itself shows "--" for the time to the level. `ns.getMinutesToLevel` would still go by the level before
 - [x] 4.3 Save the session and open the window after login and reload if there is one (decision 9). Verify all checks pass, and by reading the code:
@@ -73,7 +73,7 @@ After this group everything works except that all XP is under Other. Groups 1 to
   - `tests/tracker_test.lua:475, 903-952`: the button is "Gold". `tests/history_test.lua:28`: the new sentence
   - `tests/highlight_test.lua` and `tests/panel_test.lua` get the two words of the buttons. The width in `panel_test.lua:13` stays, because its stand-in for Filter has no width
 - [x] 4.5 Write `tests/xp_test.lua`. Verify all checks pass and the test covers:
-  - every state of the sheet with the texts of all rows, the note, the word in the bar and on the button, and which button is disabled: "No session yet", "Start", "First minute", "Paused is visible", "Nothing to reset"
+  - every state of the sheet with the texts of all rows, the note, the word in the bar and on the button, and which button is disabled: "No session yet", "Start", "First minute", "Paused is visible", "Nothing to reset", and "Start before the level is known" and "Resume before the level is known"
   - the time to the next level in the words of the sheet: "< 1 minute", "40 Min", "1 Hr 5 Min", "2 Hr", "115 Hr", "> 999 Hr", and "--"
   - the height of the window from the sheet, 333 and at 200% 451, and that its size is the same in every state and with 1,234,567 XP ("Buttons stay in place"). The width follows the letters of the stand-ins, so it need not be the one of the sheet
   - the bar: length and brightness of its parts and the mark in "Part of this session", "New level", "Earned while paused", "Used up", "More than the level needs", "Resting", and paused. In "Earned while paused" with the window open, the time to the next level gets shorter at once as well
@@ -83,13 +83,13 @@ After this group everything works except that all XP is under Other. Groups 1 to
   - the ticker as in the gold tracker, and XP per hour and time that change at a tenth second and not in between
   - "Logout right after a kill" with XP still waiting and with XP 0 at logout, "Reload while running", "Gained while the interface reloads", "Reload while paused", "Loading screen", "Two characters", and a damaged session
   - "Only one runs", "Updated during a gold session", and "Reset while running" with an unchanged history
-  - "Opened at level 60", "Reached during a session" with the window open and closed, and after a login at that level
+  - "Opened at level 60", "Level 60 in the first minute", "Reached during a session" with the window open and closed, and after a login at that level
   - "Open and close" with button, command and X, "Bags and Escape", "Closed while running", "Session waiting after login" with both sessions, where the windows stand side by side, "No session after login", "Alone", "Beside the gold tracker", and "Dragged"
   - Text Size changed while the window is open and while it is closed. The corner stays
 
 ## 5. Kills and quests
 
-- [ ] 5.1 Listen to kill messages and finished quests while a session runs and give them to `ns.nameXP` (decisions 3 and 4). Verify all checks pass, by reading the code that the check for a hidden text comes before any other use of it, and that `tests/xp_test.lua` covers:
+- [ ] 5.1 Listen to kill messages and finished quests while a session runs and give them to `ns.nameXP` (decisions 3, 4 and 10). All of it goes into `XP.lua`: the rules and the reader in `Earnings.lua` are finished. A message can bring XP into a row by itself, if that XP was already waiting. So after `ns.nameXP` the amounts are drawn at once if a row has grown, and only while the window is visible, as `follow` does after a reading. In `tests/xp_test.lua`, `game.listens` has to know the two new events, which come along in its expected values while a session runs, and `issecretvalue` has to know a hidden text, as in `tests/tracker_test.lua`. The kill texts are already among the globals of every test that loads the TOC. Verify all checks pass, by reading the code that the check for a hidden text comes before any other use of it, and that `tests/xp_test.lua` covers:
   - the recorded sequences of the design with their times: a kill, a quest with both of its lines, a kill that brings a new level
   - "A kill with a rested bonus in two steps", "The bar moves before the message" with a tick in between, "A discovery", "Quest reported too late", and "Message hidden or not understood"
   - Kills and Total change at the same moment and only the row that grew flashes. Nothing flashes and nothing glides on opening
@@ -108,12 +108,12 @@ After this group everything works except that all XP is under Other. Groups 1 to
 
 ## 7. In-game checks by the owner
 
-In this order, while playing a character below level 60 that has rested XP. 7.4 needs a session just before a new level.
+In this order, while playing a character below level 60 that has rested XP. 7.4 needs two new levels, one with a session and one without.
 
 - [ ] 7.1 **Owner:** install the version over v0.0.2-alpha and restart. History, settings and a gold session are still there. Press XP, note the XP on the game's own bar, press Start, and kill something while rested: Kills grows by exactly the number in the chat, and Other stays 0. The chat may write a rested kill without a bracket for the bonus. If Other grows, note both numbers and the chat line. Hand in a quest and discover an area: Quests and Other grow. At the end Total is what the game's bar has gained
 - [ ] 7.2 **Owner:** with windows that were never dragged, press Gold, XP and History with the bags open: they stand side by side with their lower edges in line, and none covers the bags. Close the bags and the history, type `/baggregate` and open the history again: it does not cover the panel, if the screen has room for that. Drag one, close and open it, `/reload`, and restart the game with both sessions paused: it opens where it was left. If not, report it, see decision 8. Also log in once at 200% text with both sessions saved and no window ever dragged, and look whether the two windows overlap. If they do, close and open them, which puts them right, and report it
 - [ ] 7.3 **Owner:** pause, kill something, resume: nothing was added. `/reload` in the middle of a fight, and log out right after a kill: Total still fits the game's bar
-- [ ] 7.4 **Owner:** reach a new level with the window open: the bar does not jump back, Total grows by the XP of that kill or quest, and the bar starts anew. Use up the rested XP: the bar turns purple and the row says 0
+- [ ] 7.4 **Owner:** reach a new level with the window open and a session running: the bar does not jump back, Total grows by the XP of that kill or quest, and the bar starts anew. Reach another one with the window open and no session, and watch whether the bar shows a wrong length for a moment. Use up the rested XP: the bar turns purple and the row says 0. Then rest in an inn with the window open: the bar turns blue. Look at the blue strip and its mark: do they come out at the end of the filling, or run in from the left end of the bar? Report a wrong length and a strip from the left
 - [ ] 7.5 **Owner:** run a dungeon in a group, bosses included: Kills grows with every kill, Other stays small, there is no Lua error. For one group kill, note the chat line and the XP on the game's bar before and after it. Open, drag and close the window and press its buttons in a fight: no "action blocked"
 - [ ] 7.6 **Owner:** go through "To look at in the game" in the sheet, then run the accessibility check of the `wow-addon-design` skill on the XP window and the bag panel, except the Escape point, at 200% as well. If you can, look at the German client
 - [ ] 7.7 **Owner:** send two screenshots, one with the three windows and the bag panel, one of the paused XP window. The designer compares them with `mockup.html` and the sheet, and each difference is fixed or accepted by the owner

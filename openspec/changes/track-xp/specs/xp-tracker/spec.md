@@ -5,7 +5,7 @@ Measures how much XP per hour a player earns during a session that they start, p
 ## ADDED Requirements
 
 ### Requirement: Starting an XP session
-The XP tracker SHALL count time and XP only after the player presses Start in it. Without a session it SHALL show "--" for XP per hour, the time, the time to the next level, Kills, Quests, Other and Total, and offer Start. The rested XP and the bar of the level SHALL be shown with and without a session.
+The XP tracker SHALL count time and XP only after the player presses Start in it. Without a session it SHALL show "--" for XP per hour, the time, the time to the next level, Kills, Quests, Other and Total, and offer Start. The rested XP and the bar of the level SHALL be shown with and without a session. While the game does not say yet how much XP the level needs, Start SHALL do nothing.
 
 #### Scenario: No session yet
 - **WHEN** the player earns 50 XP without having pressed Start
@@ -15,6 +15,10 @@ The XP tracker SHALL count time and XP only after the player presses Start in it
 #### Scenario: Start
 - **WHEN** the player presses Start
 - **THEN** the clock runs from 00:00:00, Kills, Quests, Other and Total show 0, and Pause and Reset are offered
+
+#### Scenario: Start before the level is known
+- **WHEN** the game does not say yet how much XP the level needs, and the player presses Start
+- **THEN** no session starts, and Start works as soon as the game says it
 
 ### Requirement: Every gain counts exactly
 While a session runs, Total SHALL grow by exactly the XP the character gains, whatever the source, and also across a new level, a loading screen and `/reload`. XP the character had before MUST NOT count.
@@ -90,7 +94,7 @@ The tracker SHALL tell kills apart in every language the client has.
 - **THEN** Kills grows by 1,234
 
 ### Requirement: XP per hour
-The tracker SHALL show Total divided by the counted time as XP per hour, rounded down to three digits followed by zeros. It SHALL cover the whole session. While a session runs, the number SHALL be at most 10 seconds old, and it SHALL be up to date at once when an amount changes. During the first minute of counted time it SHALL show "--" and say that it is shown after one minute.
+The tracker SHALL show Total divided by the counted time as XP per hour, rounded down to three digits followed by zeros. It SHALL cover the whole session. While a session runs, the number SHALL be at most 10 seconds old, and it SHALL be up to date at once when an amount changes. During the first minute of counted time it SHALL show "--" and say that it is shown after one minute. If the character reaches the highest level within that minute, the number SHALL stay "--" and the window SHALL NOT say so any more, because none will come.
 
 #### Scenario: Half an hour
 - **WHEN** 00:30:00 have been counted with 4,920 XP
@@ -107,6 +111,10 @@ The tracker SHALL show Total divided by the counted time as XP per hour, rounded
 #### Scenario: First minute
 - **WHEN** 00:00:40 have been counted with 100 XP
 - **THEN** XP per hour shows "--", the window says that it is shown after one minute, and Total already shows 100
+
+#### Scenario: Level 60 in the first minute
+- **WHEN** 00:00:30 have been counted at level 59 and the character reaches level 60
+- **THEN** the clock stops, XP per hour stays "--", and the window no longer says that it is shown after one minute
 
 #### Scenario: Nothing earned
 - **WHEN** 00:05:00 have been counted without any XP
@@ -170,7 +178,7 @@ The bar SHALL show the present level from 0 to full. What this session has earne
 - **THEN** the bar and the time to the next level fit the present XP at once, and Total has not changed
 
 ### Requirement: Pausing an XP session
-The player SHALL be able to pause and resume the session. Neither time nor XP SHALL count while it is paused.
+The player SHALL be able to pause and resume the session. Neither time nor XP SHALL count while it is paused. While the game does not say how much XP the level needs, Resume SHALL do nothing. Pause SHALL always work.
 
 #### Scenario: XP during a pause
 - **WHEN** a session is paused at 00:10:00 with 500 XP, the character earns 200 XP, also across a new level, and the player presses Resume
@@ -179,6 +187,10 @@ The player SHALL be able to pause and resume the session. Neither time nor XP SH
 #### Scenario: Paused is visible
 - **WHEN** a session is paused
 - **THEN** the window says so in words and offers Resume
+
+#### Scenario: Resume before the level is known
+- **WHEN** a session is paused, the game does not say yet how much XP the level needs, and the player presses Resume
+- **THEN** the session stays paused, and Resume works as soon as the game says it, without counting XP from the pause
 
 ### Requirement: Resetting an XP session
 Reset SHALL end the session and clear its time and amounts without asking. It SHALL work for a running and for a paused session. The session SHALL NOT appear in the history.
