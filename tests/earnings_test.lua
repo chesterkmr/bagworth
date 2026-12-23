@@ -1,5 +1,6 @@
 -- Run from the repo root: luajit tests/earnings_test.lua
--- Loads Earnings.lua the way the game does and checks the session time, gold per hour and the waiting list.
+-- Loads Earnings.lua the way the game does and checks the session time, gold per hour, the waiting list and the
+-- reading of loot messages.
 
 local ns = {}
 assert(loadfile("Earnings.lua"))("Baggregate", ns)
@@ -205,5 +206,150 @@ do
   expectPass("a pass and new loot inside a price call", session, getPriceAndLoot, true, 33)
   expectPass("the new loot is counted by the next pass", session, getPrice, true, 88)
 end
+
+-- Loot messages
+
+-- The client's texts, from GlobalStrings/<language>.lua in github.com/Ketho/BlizzardInterfaceResources, branch
+-- "forever", build 71139. A text the other languages do not name here is the English one.
+local ENGLISH = {
+  LOOT_ITEM_SELF = "You receive loot: %s",
+  LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %sx%d",
+  LOOT_ITEM_PUSHED_SELF = "You receive item: %s",
+  YOU_LOOT_MONEY = "You loot %s",
+  ERR_AUTOLOOT_MONEY_S = "You loot %s",
+  LOOT_MONEY_SPLIT = "Your share of the loot is %s.",
+  YOU_LOOT_MONEY_GUILD = "You loot %s (%s deposited to guild bank)",
+  YOU_LOOT_MONEY_MOD = "You loot %s (+%s)",
+  LOOT_MONEY_SPLIT_GUILD = "Your share of the loot is %s. (%s deposited to guild bank)",
+  LOOT_MONEY_SPLIT_MOD = "Your share of the loot is %s (+%s)",
+  GOLD_AMOUNT = "%d Gold",
+  SILVER_AMOUNT = "%d Silver",
+  COPPER_AMOUNT = "%d Copper",
+}
+local RUSSIAN = {
+  LOOT_ITEM_SELF = "Ваша добыча: %s.",
+  LOOT_ITEM_SELF_MULTIPLE = "Ваша добыча: %sx%d.",
+  YOU_LOOT_MONEY = "Ваша добыча: %s.",
+  LOOT_MONEY_SPLIT = "Ваша доля добычи: %s.",
+  YOU_LOOT_MONEY_GUILD = "Ваша добыча: %s (доля гильдейского банка: %s)",
+  YOU_LOOT_MONEY_MOD = "Ваша добыча: %s (+%s)",
+  LOOT_MONEY_SPLIT_GUILD = "Ваша доля добычи: %s (доля гильдейского банка: %s).",
+  LOOT_MONEY_SPLIT_MOD = "Ваша доля добычи: %s (+%s)",
+  GOLD_AMOUNT = "%d |4золотая:золотые:золотых;",
+  SILVER_AMOUNT = "%d |4серебряная:серебряные:серебряных;",
+  COPPER_AMOUNT = "%d |4медная монета:медные монеты:медных монет;",
+}
+local KOREAN = {
+  LOOT_ITEM_SELF = "아이템을 획득했습니다: %s",
+  LOOT_ITEM_PUSHED_SELF = "아이템을 획득했습니다: %s",
+  LOOT_MONEY_SPLIT = "자신의 몫으로 %s|1을;를; 분배받았습니다.",
+  SILVER_AMOUNT = "%d 실버",
+  COPPER_AMOUNT = "%d 코퍼",
+}
+local FRENCH = { -- "\194\160" is a space that does not break the line
+  LOOT_ITEM_SELF = "Vous recevez le butin\194\160: %s",
+  LOOT_ITEM_SELF_MULTIPLE = "Vous recevez le butin\194\160: %s x%d",
+}
+local SPANISH = {
+  YOU_LOOT_MONEY = "Despojas %s",
+  ERR_AUTOLOOT_MONEY_S = "Obtienes %s",
+  SILVER_AMOUNT = "%d Plata",
+  COPPER_AMOUNT = "%d Cobre",
+}
+
+local english = ns.createReader(ENGLISH)
+local russian, korean, french, spanish
+do
+  local function createReader(texts)
+    return ns.createReader(setmetatable(texts, { __index = ENGLISH }))
+  end
+  russian, korean = createReader(RUSSIAN), createReader(KOREAN)
+  french, spanish = createReader(FRENCH), createReader(SPANISH)
+end
+
+local function getLink(name)
+  return "|cnIQ0:|Hitem:7073::::::::1:1491:::::::::|h[" .. name .. "]|h|r"
+end
+local FANG = getLink("Broken Fang")
+
+local function expectItem(reader, message, link, count)
+  local actualLink, actualCount = reader.readItem(message)
+  expectEqual(message .. ", link", actualLink, link)
+  expectEqual(message .. ", count", actualCount, count)
+end
+
+local function expectCoins(reader, message, copper, isUnclear)
+  local actualCopper, actualIsUnclear = reader.readCoins(message)
+  expectEqual(message .. ", copper", actualCopper, copper)
+  expectEqual(message .. ", not understood", actualIsUnclear, isUnclear)
+end
+
+-- As recorded in the client, see decision 1 in openspec/changes/track-earnings/design.md.
+expectItem(english, "You receive loot: " .. FANG, FANG, 1)
+expectItem(english, "You receive loot: " .. FANG .. "x2", FANG, 2)
+expectCoins(english, "You loot 3 Silver, 8 Copper", 308)
+expectCoins(english, "Your share of the loot is 42 Copper.", 42)
+
+-- Not recorded: the amount of the scenario "Alone" in the spec, with all three kinds of coins.
+expectCoins(english, "You loot 1 Gold, 22 Silver, 35 Copper", 1 * GOLD + 22 * SILVER + 35)
+
+-- The count stands after the link, whatever the name looks like.
+for _, name in ipairs({ "Elixir x2", "x5", "Rune [x3]: 100% (+7)", "Part 1 of 2." }) do
+  local link = getLink(name)
+  expectItem(english, "You receive loot: " .. link, link, 1)
+  expectItem(english, "You receive loot: " .. link .. "x20", link, 20)
+  expectItem(russian, "Ваша добыча: " .. link .. ".", link, 1)
+end
+
+expectItem(russian, "Ваша добыча: " .. FANG .. ".", FANG, 1)
+expectItem(russian, "Ваша добыча: " .. FANG .. "x5.", FANG, 5)
+expectItem(french, "Vous recevez le butin\194\160: " .. FANG, FANG, 1)
+expectItem(french, "Vous recevez le butin\194\160: " .. FANG .. " x5", FANG, 5)
+expectCoins(spanish, "Obtienes 3 Plata, 8 Cobre", 308)
+expectCoins(spanish, "Despojas 3 Plata, 8 Cobre", 308)
+
+-- Not looted, or not by the player.
+for _, message in ipairs({
+  "You receive item: " .. FANG, -- bought, or from a quest
+  "You receive item: " .. FANG .. "x5",
+  "You create: " .. FANG .. ".",
+  "You create: " .. FANG .. "x2.",
+  "|HlootHistory:12|h[Loot]|h: You won: " .. FANG,
+  "Anna receives loot: " .. FANG .. ".",
+  "Anna receives loot: " .. FANG .. "x2.",
+  "Anna loots 5 Silver.",
+  "You are refunded 5 Silver.",
+  "Received 50 Silver.", -- from a quest
+}) do
+  expectItem(english, message, nil, nil)
+  expectCoins(english, message, nil, nil)
+end
+-- This one ends like the player's own.
+expectItem(korean, "Anna님이 아이템을 획득했습니다: " .. FANG, nil, nil)
+
+for _, name in ipairs({
+  "YOU_LOOT_MONEY_GUILD", "YOU_LOOT_MONEY_MOD", "LOOT_MONEY_SPLIT_GUILD", "LOOT_MONEY_SPLIT_MOD",
+}) do
+  expectCoins(english, ENGLISH[name]:format("5 Silver", "1 Silver"), nil, true)
+  expectCoins(russian, RUSSIAN[name]:format("5 серебряных", "1 серебряная"), nil, true)
+end
+
+expectCoins(english, "You loot 1,234 Gold", nil, true)
+expectCoins(english, "You loot 3 Silver, 8 Shells", nil, true)
+expectCoins(english, "You loot some coins", nil, true)
+
+-- Grammar codes, with the words in their place and as they are.
+expectCoins(russian, "Ваша добыча: 1 золотая, 1 серебряная, 1 медная монета.", 10101)
+expectCoins(russian, "Ваша добыча: 2 золотые, 2 серебряные, 2 медные монеты.", 20202)
+expectCoins(russian, "Ваша доля добычи: 5 золотых, 5 серебряных, 5 медных монет.", 50505)
+expectCoins(russian, RUSSIAN.YOU_LOOT_MONEY:format(
+  RUSSIAN.GOLD_AMOUNT:format(1) .. ", " .. RUSSIAN.SILVER_AMOUNT:format(3) .. ", " .. RUSSIAN.COPPER_AMOUNT:format(8)
+), 10308)
+for _, ending in ipairs({ "을", "를", "|1을;를;" }) do
+  expectCoins(korean, "자신의 몫으로 3 실버, 8 코퍼" .. ending .. " 분배받았습니다.", 308)
+end
+
+expectEqual("only coins in Korean", korean.onlyCoins, true)
+expectEqual("only coins in English", english.onlyCoins, false)
 
 print("earnings_test: ok")

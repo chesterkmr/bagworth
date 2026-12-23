@@ -65,7 +65,7 @@ After this group the owner can take a first look in the game, see 9.1, 9.2 and 9
 
 ## 6. Reading the messages
 
-- [ ] 6.1 Write `ns.createReader` in `Earnings.lua` (decisions 2, 3, 4 and 8) and extend `tests/earnings_test.lua`, and verify all checks pass and the test covers:
+- [x] 6.1 Write `ns.createReader` in `Earnings.lua` (decisions 2, 3, 4 and 8) and extend `tests/earnings_test.lua`, and verify all checks pass and the test covers:
   - counted, as recorded: one item, "x2" and coins alone without a full stop, the own share with one
   - counted in other languages: Russian items with their full stop, French with the space before "x5", the Spanish `ERR_AUTOLOOT_MONEY_S`
   - ignored: a bought item, which has the same text as a quest item, one and several crafted items with their full stop, a refund, quest money, a won roll, another player's item and coins

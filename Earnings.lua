@@ -1,5 +1,7 @@
 -- Counts what a farming session brought in: its time, its gold per hour and the items waiting for a price.
--- Pure Lua: no WoW globals here. Time and prices are passed in, so all of it can be tested outside the game.
+-- Also reads the messages in which the game reports loot.
+-- Pure Lua: no WoW globals here. Time, prices and the client's texts are passed in, so all of it can be tested
+-- outside the game.
 --
 -- A session is { activeSeconds, runningSince, coins, items, waiting, isIncomplete }. The game saves it, so it
 -- holds only plain values. Amounts are in copper.
@@ -82,4 +84,94 @@ function ns.countWaiting(session, getPrice)
     end
   end
   return session.items > itemsBefore
+end
+
+-- Grammar codes in the client's texts, by the character after the "|", and how to split what follows it into
+-- the words and the rest: "|4one:few:many;" and "|1a;b;". The game puts one of the words in place of the code.
+local GRAMMAR_CODES = { ["1"] = "^(.-;.-;)(.*)$", ["4"] = "^(.-;)(.*)$" }
+
+-- Returns every form a text can have in a message: each grammar code as it is, and each of its words instead.
+local function getForms(text)
+  local before, code, after = text:match("^(.-)|([14])(.*)$")
+  if not before then return { text } end
+  local words, rest = after:match(GRAMMAR_CODES[code])
+  local forms = {}
+  for _, ending in ipairs(getForms(rest)) do
+    table.insert(forms, before .. "|" .. code .. words .. ending)
+    for word in words:gmatch("([^:;]*)[:;]") do
+      table.insert(forms, before .. word .. ending)
+    end
+  end
+  return forms
+end
+
+-- Returns the Lua patterns for all forms of the named texts, in the order of the names. %s and %d become captures.
+local function toPatterns(texts, ...)
+  local patterns = {}
+  for _, name in ipairs({ ... }) do
+    for _, form in ipairs(getForms(texts[name])) do
+      -- The first step escapes all punctuation, which turns "%s" into "%%s".
+      local pattern = form:gsub("%p", "%%%0"):gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)")
+      table.insert(patterns, pattern)
+    end
+  end
+  return patterns
+end
+
+-- Returns the captures of the first pattern that covers the whole message.
+local function matchWhole(message, patterns)
+  for _, pattern in ipairs(patterns) do
+    local first, second = message:match("^" .. pattern .. "$")
+    if first then return first, second end
+  end
+end
+
+-- texts holds the client's own texts under their names. A message that matches none of those used here is ignored.
+-- Give item messages only to readItem and coin messages only to readCoins: in Russian and Korean both have the
+-- same text.
+function ns.createReader(texts)
+  -- With a count first, or "x2" would end up in the link.
+  local items = toPatterns(texts, "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_SELF")
+  local ownCoins = toPatterns(texts, "YOU_LOOT_MONEY", "ERR_AUTOLOOT_MONEY_S", "LOOT_MONEY_SPLIT")
+  -- Own coins with a second amount, for a guild bank or as a bonus. Tried first, because ownCoins match some of them.
+  local twoAmounts = toPatterns(texts,
+    "YOU_LOOT_MONEY_GUILD", "YOU_LOOT_MONEY_MOD", "LOOT_MONEY_SPLIT_GUILD", "LOOT_MONEY_SPLIT_MOD")
+  local coins = {
+    { worth = GOLD, patterns = toPatterns(texts, "GOLD_AMOUNT") },
+    { worth = SILVER, patterns = toPatterns(texts, "SILVER_AMOUNT") },
+    { worth = 1, patterns = toPatterns(texts, "COPPER_AMOUNT") },
+  }
+
+  local reader = {
+    -- Where loot reads like a purchase, items cannot be counted.
+    onlyCoins = texts.LOOT_ITEM_SELF == texts.LOOT_ITEM_PUSHED_SELF,
+  }
+
+  -- Returns the link and the count of an item the player looted, or nil.
+  function reader.readItem(message)
+    local link, count = matchWhole(message, items)
+    if link then return link, tonumber(count or 1) end
+  end
+
+  -- Returns the copper the player looted, or nil for a message that does not count.
+  -- Returns nil and true for the player's own coins if the message has a second amount or is not fully understood.
+  function reader.readCoins(message)
+    if matchWhole(message, twoAmounts) then return nil, true end
+    local amount = matchWhole(message, ownCoins)
+    if not amount then return end
+
+    local copper -- stays nil when no coins are found
+    for _, coin in ipairs(coins) do
+      for _, pattern in ipairs(coin.patterns) do
+        amount = amount:gsub(pattern, function(count)
+          copper = (copper or 0) + count * coin.worth
+          return ""
+        end)
+      end
+    end
+    if not copper or amount:find("%d") then return nil, true end
+    return copper
+  end
+
+  return reader
 end
