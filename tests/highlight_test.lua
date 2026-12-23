@@ -281,6 +281,7 @@ local function newGame(bags)
     EventRegistry = { RegisterCallback = doNothing },
     CVarCallbackRegistry = { RegisterCallback = doNothing },
     AnchorUtil = { CreateAnchor = doNothing },
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     DropdownButtonMixin = { Event = {} },
     NORMAL_FONT_COLOR = color, HIGHLIGHT_FONT_COLOR = color, DISABLED_FONT_COLOR = color,
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,

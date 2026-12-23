@@ -219,7 +219,10 @@ end
 
 -- height: of the content.
 function ns.fitWindow(window, widths, height)
-  window:SetSize(PADDING_LEFT + widths.content + PADDING_RIGHT, TITLE_BAR_HEIGHT + height + PADDING_BOTTOM)
+  local windowHeight = TITLE_BAR_HEIGHT + height + PADDING_BOTTOM
+  window:SetSize(PADDING_LEFT + widths.content + PADDING_RIGHT, windowHeight)
+  -- Without rows the bag panel is so low that the lower corners of its frame would lie over the upper ones.
+  NineSliceUtil.UpdateCornerCropping(window, windowHeight)
 end
 
 -- Heights that follow the player's Text Size, that of the title half as fast.

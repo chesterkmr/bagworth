@@ -34,6 +34,7 @@ read_globals = {
   "hooksecurefunc",
   "HOURS_MINUTES_SECONDS",
   "ITEMS",
+  "NineSliceUtil",
   "NORMAL_FONT_COLOR",
   "NUM_CONTAINER_FRAMES",
   "NUM_TOTAL_EQUIPPED_BAG_SLOTS",

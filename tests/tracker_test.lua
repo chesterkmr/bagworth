@@ -166,6 +166,7 @@ local function newGame(saved, now, arrival, texts)
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
     GameTooltip = { IsOwned = function() return false end },
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
     hooksecurefunc = doNothing,
   }
