@@ -8,11 +8,14 @@ local strict = standIns.strict
 
 local COMBINED, REAGENT_WINDOW, KEYRING_WINDOW = 0, 6, 7 -- 1 to 5 are the windows of separate bags
 local KEYRING, LAST_BAG = -1, 5
-local SLOT_SIZE, GLOW_SIZE, RAISE = 37, 64, 5
-local GLOW_FILE, DARK_COLOR = "Interface\\Store\\store-item-highlight", "0 0 0 0.6"
+local SLOT_SIZE, RAISE = 37, 5
+local GLOW_SIZE = SLOT_SIZE * (39 / 37) -- in this order, or it differs from UI.lua by a rounding error
+local WHITE_GLOW, DARK_COLOR = "bags-glow-white", "0 0 0 0.6"
 local ONLY_GAME_WINDOWS = "Highlighting works only in the game's own bag windows."
 
-local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", [8] = "WoW Token" }
+-- What the game names for the qualities used here: Blizzard_Colors/Mainline/ColorConstants.lua:52-61. None for 8.
+local GLOWS = { [0] = WHITE_GLOW, WHITE_GLOW, "bags-glow-green" }
 
 -- A bag is written as one letter per slot. Any other letter is an empty slot.
 local ITEMS = {
@@ -20,6 +23,7 @@ local ITEMS = {
   c = { quality = 1, count = 20, price = 13 },
   h = { quality = 1, count = 1, price = 0 }, -- a hearthstone: Common, but without a vendor price
   u = { quality = 2, count = 1, price = 200 },
+  t = { quality = 8, count = 1, price = 50 },
 }
 
 local function expectEqual(name, actual, expected)
@@ -41,6 +45,8 @@ local function newGame(bags)
   function Own.GetWidth() return SLOT_SIZE end
   function Own:IsMouseOver() return self == mouseOver or self == vanished end
   function Own:IsMouseMotionFocus() return self == focus end
+  function Own:SetAtlas(atlas) self.atlas = atlas end
+  function Own:SetBlendMode(mode) self.blendMode = mode end
 
   local function rowOf(name)
     for _, object in ipairs(created) do
@@ -180,14 +186,17 @@ local function newGame(bags)
 
   -- What lies over the slots
 
-  -- "*" for the glow and "." for the dark layer.
+  -- "*" for the glow and "." for the dark layer. The glow must have the color of the item below it.
   local function lookOf(overlay)
+    local slot = buttons[overlay.covers]
+    local item = ITEMS[game.bags[slot.bag]:sub(slot.slot, slot.slot)]
     local look
     for _, texture in ipairs(created) do
       if texture.parent == overlay and texture.shown then
         assert(not look, "an overlay shows the glow and the dark layer at once")
-        if texture.file then
-          expectEqual("file of the glow", texture.file, GLOW_FILE)
+        if not texture.color then
+          expectEqual("atlas of the glow", texture.atlas, item and GLOWS[item.quality] or WHITE_GLOW)
+          expectEqual("blend mode of the glow", texture.blendMode, "ADD")
           expectEqual("width of the glow", texture.width, GLOW_SIZE)
           expectEqual("height of the glow", texture.height, GLOW_SIZE)
           expectEqual("the glow is tinted", texture.isTinted, nil)
@@ -277,7 +286,10 @@ local function newGame(bags)
       BagIndex = { Keyring = KEYRING },
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
-    ColorManager = { GetColorDataForItemQuality = function() return color end },
+    ColorManager = {
+      GetColorDataForItemQuality = function() return color end,
+      GetAtlasDataForNewItemQuality = function(quality) return GLOWS[quality] end,
+    },
     TextSizeManager = {
       GetScaledValue = sameValue, GetScaledValueWeighted = sameValue, GetFontBaseHeight = function() return 10 end,
     },
@@ -359,9 +371,18 @@ end
 do
   local game = newGame({ [0] = "pcu" })
   game.open(COMBINED, { 0 })
-  expectEqual("pointing at the total: only the rows react", game.pointable(), table.concat(QUALITY_NAMES, " ", 0))
+  expectEqual("pointing at the total: only the rows react", game.pointable(), table.concat(QUALITY_NAMES, " ", 0, 5))
   game.change({})
   expect("a redraw while no row is pointed at", game, "0:___")
+end
+
+do
+  local game = newGame({ [0] = "u-" })
+  game.open(COMBINED, { 0 })
+  game.pointAt("Uncommon")
+  game.change({ [0] = "tu" })
+  game.pointAt("WoW Token")
+  expect("a quality for which the game names no glow, in a slot that glowed green", game, "0:*.")
 end
 
 -- Highlight ends

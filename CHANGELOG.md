@@ -1,3 +1,7 @@
+## v0.0.2-alpha (unreleased)
+
+- **Point at a row** and its items now glow in the color of their quality, which makes them easier to see.
+
 ## v0.0.1-alpha
 
 The first alpha, for WoW Forever 1.60.1 only. The panel beside the bags, the highlight and the tracker window have been tried in the game, but not in every situation. **Most important, not tried yet:** whether loot is counted correctly, and whether a vendor always pays exactly the price the game lists.

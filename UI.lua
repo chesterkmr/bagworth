@@ -33,7 +33,7 @@ local BAR_EDGE_WIDTH = 2
 local BAR_DARKENED = 0.32 -- of its color, while another row is pointed at
 
 local OVERLAY_RAISE = 5 -- above the item button, so that its cooldown and padlock are covered too
-local GLOW_SIZE = 64 / 37 -- of the slot, as in the game's own bags
+local GLOW_SIZE = 39 / 37 -- of the slot, as in the game's own bags
 local DARK_ALPHA = 0.6
 
 local ROW_OVERHANG = 6
@@ -390,7 +390,7 @@ local function createOverlay()
   local overlay = CreateFrame("Frame", nil, UIParent)
   overlay:SetFrameStrata("MEDIUM") -- like the panel and the bags
   overlay.glow = overlay:CreateTexture(nil, "ARTWORK")
-  overlay.glow:SetTexture("Interface\\Store\\store-item-highlight")
+  overlay.glow:SetBlendMode("ADD")
   overlay.glow:SetPoint("CENTER", overlay, "CENTER", 0, 0)
   overlay.dark = overlay:CreateTexture(nil, "ARTWORK")
   overlay.dark:SetColorTexture(BLACK.r, BLACK.g, BLACK.b, DARK_ALPHA)
@@ -433,6 +433,8 @@ local function highlight(part)
     isCounted[item.bag .. ":" .. item.slot] = true
   end
 
+  -- The game's glow on new items. Where it names none, the game takes the white one too.
+  local glowAtlas = ColorManager.GetAtlasDataForNewItemQuality(part.quality) or "bags-glow-white"
   local used, missing, isAnyWindowOpen = 0, #part.items, false
   for _, window in ipairs(bagWindows) do
     if window:IsVisible() then
@@ -445,6 +447,7 @@ local function highlight(part)
           local glows = isCounted[button:GetBagID() .. ":" .. button:GetID()] or false
           if glows then
             missing = missing - 1
+            overlay.glow:SetAtlas(glowAtlas) -- every time: the overlay may have glowed for another quality before
           end
           overlay:SetAllPoints(button)
           overlay:SetFrameLevel(button:GetFrameLevel() + OVERLAY_RAISE)

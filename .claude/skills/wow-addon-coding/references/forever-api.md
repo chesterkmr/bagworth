@@ -63,6 +63,7 @@ The text alone says whose loot it is and how it came. `Earnings.lua` makes its p
 | Name | Facts | Source |
 |---|---|---|
 | `ColorManager.GetColorDataForItemQuality(quality)` | Table with `r`, `g`, `b`, `hex`, `color`, or nil. Includes the player's own colors | `Blizzard_Colors/Mainline/ColorManager.lua:52` |
+| `ColorManager.GetAtlasDataForNewItemQuality(quality)` | Name of the atlas for the glow on new items, or nil. White for Poor and Common, then green, blue, purple and orange up to Legendary. For nil the game takes `bags-glow-white`. Leaves out the player's own colors | same file, `:154-157`; `Blizzard_Colors/Mainline/ColorConstants.lua:52-61`; used in `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1888-1893` |
 | `ColorManager.OnColorDataUpdated` | `EventRegistry` callback, no arguments | same file, `:16` |
 | `TextSizeManager.OnTextScaleUpdated` | `EventRegistry` callback with the new scale | `Blizzard_AccessibilityTemplates/TextSizeManager.lua:140` |
 | `EventRegistry:RegisterCallback(event, func, owner)` | `func` is called as `func(owner, ...)` | `Blizzard_SharedXMLBase/CallbackRegistry.lua:112` |
@@ -156,7 +157,7 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | Atlas `Options_HorizontalDivider` | `Blizzard_Settings_Shared/Blizzard_SettingsList.xml:19` |
 | Files `Interface\Icons\inv_misc_coin_01`, `Interface\Icons\Inv_misc_bag_08` | `Blizzard_UIPanels_Game/Mainline/QuestInfo.xml:715`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:938` |
 | File `Interface\Common\WhiteIconFrame` | `Blizzard_ItemButton/Shared/ItemButtonTemplate.xml:43` |
-| File `Interface\Store\store-item-highlight` | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:126` |
+| Atlases `bags-glow-white`, `bags-glow-green`, `bags-glow-blue`, `bags-glow-purple`, `bags-glow-orange`: 39 by 39, laid with `ADD` over an item button of 37 by 37 | `Blizzard_Colors/Mainline/ColorConstants.lua:52-61`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:78, 116`; size from the client dump, `AtlasInfo.lua:3936-3941` |
 | Values for `layer`, `point`, frame strata, blend mode, wrap mode and smoothing | `Blizzard_SharedXML/UI.xsd:32, 4, 18, 42, 178, 1503` |
 
 ## Not on Forever

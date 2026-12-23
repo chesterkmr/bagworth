@@ -36,12 +36,12 @@
 
 ## 5. Stronger glow, for v0.0.2-alpha
 
-- [ ] 5.1 Replace the glow in `UI.lua` with the one of decision 2 (`GLOW_SIZE`, `createOverlay()`, `highlight(part)`), and let `tests/highlight_test.lua` check its atlas, blend mode and size instead of `GLOW_FILE`. The stand-ins do not remember an atlas or a blend mode yet: add that in this test, the only one that needs it. Verify `luacheck .` is clean, every test passes, and the highlight test covers:
+- [x] 5.1 Replace the glow in `UI.lua` with the one of decision 2 (`GLOW_SIZE`, `createOverlay()`, `highlight(part)`), and let `tests/highlight_test.lua` check its atlas, blend mode and size instead of `GLOW_FILE`. The stand-ins do not remember an atlas or a blend mode yet: add that in this test, the only one that needs it. Verify `luacheck .` is clean, every test passes, and the highlight test covers:
   - Uncommon items glow green, and after "Moving to another row" the Common ones glow white, although the overlays were made for Uncommon
   - a quality for which the game names no atlas glows white
   - it fails when the atlas is set only once, when the overlay is created
-- [ ] 5.2 Say in README.md ("Point at a row" and step 4 of "Testing in the game") that the items glow in the color of their quality, gray and white ones white. In `forever-api.md` add `ColorManager.GetAtlasDataForNewItemQuality` with what decision 2 found out about it, and put the `bags-glow-` atlases in the place of the old file. Verify each new name has a source, and that `grep -rn "store-item-highlight\|light blue" README.md UI.lua tests .claude/skills` finds nothing
-- [ ] 5.3 Add the section `## v0.0.2-alpha (unreleased)` at the top of `CHANGELOG.md`, with one line for players: the items of the row you point at now glow in the color of their quality and are easier to see. "Install" and "Problems" move only at the release, see step 1 of "Each release" in `release.md`. Verify the section of v0.0.1-alpha is unchanged
+- [x] 5.2 Say in README.md ("Point at a row" and step 4 of "Testing in the game") that the items glow in the color of their quality, gray and white ones white. In `forever-api.md` add `ColorManager.GetAtlasDataForNewItemQuality` with what decision 2 found out about it, and put the `bags-glow-` atlases in the place of the old file. Verify each new name has a source, and that `grep -rn "store-item-highlight\|light blue" README.md UI.lua tests .claude/skills` finds nothing
+- [x] 5.3 Add the section `## v0.0.2-alpha (unreleased)` at the top of `CHANGELOG.md`, with one line for players: the items of the row you point at now glow in the color of their quality and are easier to see. "Install" and "Problems" move only at the release, see step 1 of "Each release" in `release.md`. Verify the section of v0.0.1-alpha is unchanged
 
 ## 6. In-game check of the new glow
 
