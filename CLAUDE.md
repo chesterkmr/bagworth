@@ -40,6 +40,7 @@ The loop:
 - `tests/summary_test.lua`: checks the totals, shares and messages of `Summary.lua`
 - `tests/bags_test.lua`: checks `Bags.lua` with stand-ins for the game's functions
 - `tests/highlight_test.lua`: checks the highlight in `UI.lua` with stand-ins for the game's frames
+- `tests/panel_test.lua`: checks what the bag panel shows (total, rows, Filter, loading) and where it stands, with every file of the TOC loaded
 
 ## Checks
 
