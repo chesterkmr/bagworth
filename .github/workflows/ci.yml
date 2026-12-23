@@ -12,4 +12,4 @@ jobs:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y lua-check luajit
       - run: luacheck .
-      - run: luajit tests/toc_test.lua
+      - run: (for test in tests/*_test.lua; do luajit "$test" || exit 1; done)
