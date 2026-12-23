@@ -35,7 +35,7 @@ A rate of 0 covers a session without loot as well as one that earned less than 1
 *Rejected:* the rules in the Reset button, which could be tested only through the window, and `table.sort`, which can swap entries that are equal.
 
 **3. Start notes zone and time, Reset saves.**
-Start passes `GetServerTime()` and `GetRealZoneText()`. Pause, Resume, logout and `/reload` do not touch them. Reset makes the entry with `UnitName("player")` and adds it **before** the session is cleared.
+Start passes `GetServerTime()` and `GetRealZoneText()`, an empty zone text as nil, because Blizzard's own code expects one too (UI `Blizzard_PVPMatch/Camelot/PVPMatchScoreboard.lua:54-57`). Pause, Resume, logout and `/reload` do not touch them. Reset makes the entry with `UnitName("player")` and adds it **before** the session is cleared.
 Before that it calls `ns.countWaiting` once. A price that arrived in the same frame is counted only on the next one (`Tracker.lua:305`), and the entry would be incomplete without need. It is one line.
 Where only coins count, Reset passes `reader.onlyCoins`. The session itself is not marked, because the tracker would then show its note about loot that could not be counted. It goes by the language at Reset.
 *Rejected:* the zone at Reset. Players often reset in town.

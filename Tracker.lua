@@ -1,6 +1,6 @@
 -- The tracker window: the gold per hour of a farming session that the player starts, pauses and resets.
 -- Keeps and draws the session of this character and listens to the loot messages. Earnings.lua reads them and counts
--- time and gold, and the parts that look as on the bag panel come from UI.lua.
+-- time and gold, and the parts that look as on the bag panel come from UI.lua. Reset saves the session to the history.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -354,7 +354,8 @@ end
 mainButton:SetScript("OnClick", function()
   local now = GetTime()
   if not session then
-    session = ns.startSession(now)
+    local zone = GetRealZoneText() -- may be empty
+    session = ns.startSession(now, GetServerTime(), zone ~= "" and zone or nil)
     BaggregateCharacterDB.session = session
   elseif session.runningSince then
     ns.pauseSession(session, now)
@@ -368,6 +369,13 @@ mainButton:SetScript("OnClick", function()
 end)
 
 resetButton:SetScript("OnClick", function()
+  -- A price that arrived in this frame would otherwise be counted only on the next one.
+  ns.countWaiting(session, ns.getVendorPrice)
+  local entry = ns.toEntry(session, GetTime(), GetServerTime(), UnitName("player"), reader.onlyCoins)
+  if entry then
+    ns.addEntry(BaggregateDB.history, entry)
+  end
+  -- Cleared only now, so that an error above does not lose the session.
   session = nil
   BaggregateCharacterDB.session = nil
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
@@ -416,7 +424,8 @@ CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndDraw, tracker)
 
 -- The saved session
 
--- A damaged session, or one from another version of the addon, counts as none instead of raising an error.
+-- A damaged session counts as none instead of raising an error. One from v0.0.1-alpha is not damaged: it only has no
+-- startedAt and no zone.
 local function isUsable(saved)
   if type(saved) ~= "table" or type(saved.waiting) ~= "table" then return false end
   for link, count in pairs(saved.waiting) do

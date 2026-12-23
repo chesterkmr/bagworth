@@ -13,7 +13,7 @@
 
 After this group sessions are saved, but nothing shows them yet.
 
-- [ ] 2.1 Create `BaggregateDB.history` in `UI.lua` (decision 1), pass time and zone at Start, and save on Reset before clearing (decisions 3 and 4) in `Tracker.lua`. Add the new names to `.luacheckrc`. Extend `tests/tracker_test.lua` with stand-ins for `GetServerTime`, `GetRealZoneText` and `UnitName`. One expected value changes: line 684 finds `hiddenQualities` and `history` in the account data, sorted, because `pairs` has no order. Verify all checks pass and the test covers:
+- [x] 2.1 Create `BaggregateDB.history` in `UI.lua` (decision 1), pass time and zone at Start, and save on Reset before clearing (decisions 3 and 4) in `Tracker.lua`. Add the new names to `.luacheckrc`. Extend `tests/tracker_test.lua` with stand-ins for `GetServerTime`, `GetRealZoneText` and `UnitName`. One expected value changes: line 684 finds `hiddenQualities` and `history` in the account data, sorted, because `pairs` has no order. Verify all checks pass and the test covers:
   - Reset while running and while paused saves one entry with zone, start, character and amounts, and the tracker is empty afterwards. "Too short" and "No loot" save none
   - "Zone changed during the session" and "Session over several days", with Pause, Resume, a reload and a login in between, and "Logging out does not save"
   - "Updated during a session": the saved session of v0.0.1-alpha, as the test's `savedSession` builds it today, keeps its time and amounts

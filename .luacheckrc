@@ -29,6 +29,8 @@ read_globals = {
   "GameTooltip_AddNormalLine",
   "GameTooltip_SetTitle",
   "GetMoneyString",
+  "GetRealZoneText",
+  "GetServerTime",
   "GetTime",
   "HIGHLIGHT_FONT_COLOR",
   "hooksecurefunc",
@@ -50,4 +52,5 @@ read_globals = {
   "TOTAL",
   "UIParent",
   "UISpecialFrames",
+  "UnitName",
 }

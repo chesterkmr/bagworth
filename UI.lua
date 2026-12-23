@@ -804,6 +804,10 @@ eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
   if BaggregateDB.hiddenQualities == nil then
     BaggregateDB.hiddenQualities = {}
   end
+  -- The finished sessions of all characters. Earnings.lua says what an entry holds, Tracker.lua adds them.
+  if BaggregateDB.history == nil then
+    BaggregateDB.history = {}
+  end
   filter:SetupMenu(fillMenu)
   hooksecurefunc("UpdateContainerFrameAnchors", followBags)
   -- Open bags are not laid out again when the bank opens, which may take the room beside them.

@@ -1,8 +1,8 @@
 -- Run from the repo root: luajit tests/tracker_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, plays logging in
--- and out, the clock, the loot, the mouse and the settings, and looks at what the tracker window shows. What the TOC
--- lets the game save is copied from one login to the next. The stand-ins stop the test at any global name they do not
--- have.
+-- and out, the clock, the loot, the mouse and the settings, and looks at what the tracker window shows and what Reset
+-- saves. What the TOC lets the game save is copied from one login to the next. The stand-ins stop the test at any
+-- global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -33,6 +33,9 @@ local ENGLISH, RUSSIAN, KOREAN = standIns.texts.English, standIns.texts.Russian,
 local CLOTH = "|cnIQ1:|Hitem:2589::::::::1:1491:::::::::|h[Linen Cloth]|h|r"
 local SWORD = "|cnIQ2:|Hitem:2488::::::::1:1491:::::::::|h[Gladius]|h|r"
 
+local MONDAY = 1797854400 -- 21 December 2026, in seconds since 1970
+local TUESDAY = MONDAY + 24 * 3600
+
 -- A message that the game hides. Whoever looks into it gets an error.
 local HIDDEN = setmetatable({}, { __index = function() error("the addon looks into a hidden message", 2) end })
 
@@ -60,6 +63,7 @@ end
 -- prices: [link] = copper for what the client knows at once. More can arrive later.
 local function newGame(saved, now, arrival, texts, prices)
   local game = { sounds = {}, scale = 1, isColorblind = false, prices = prices or {}, asked = 0, texts = 0 }
+  game.player, game.zone, game.serverTime = "Anna", "Duskwood", TUESDAY -- a test can change them at any time
   local tickers, callbacks, nextFrame = {}, {}, {}
 
   -- Our own frames, with sizes, places and texts that can be measured
@@ -166,6 +170,12 @@ local function newGame(saved, now, arrival, texts, prices)
     ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = function() return now end,
+    GetServerTime = function() return game.serverTime end,
+    GetRealZoneText = function() return game.zone end,
+    UnitName = function(unit)
+      expectEqual("whose name", unit, "player")
+      return game.player, "Realm"
+    end,
     C_Timer = {
       NewTicker = newTicker,
       After = function(seconds, callback)
@@ -255,6 +265,18 @@ local function newGame(saved, now, arrival, texts, prices)
 
   -- The session itself, for what only loot can change.
   function game.session() return globals.BaggregateCharacterDB.session end
+
+  -- The saved sessions from the first to the last: start, zone, character, seconds, copper
+  function game.history()
+    local lines = {}
+    for _, entry in ipairs(globals.BaggregateDB.history) do
+      table.insert(lines, table.concat({
+        entry.startedAt, tostring(entry.zone), entry.character, entry.seconds, entry.copper,
+        entry.isIncomplete and "incomplete" or nil,
+      }, " "))
+    end
+    return table.concat(lines, ", ")
+  end
 
   -- Time
 
@@ -681,7 +703,8 @@ do
   local saved = game.leave()
   local names = {}
   for name in pairs(saved.account) do table.insert(names, name) end
-  expectEqual("saved for the whole account", table.concat(names, " "), "hiddenQualities")
+  table.sort(names)
+  expectEqual("saved for the whole account", table.concat(names, " "), "hiddenQualities history")
   expectEqual("saved for the character", saved.character.session.activeSeconds, 70)
 
   game = newGame({ account = saved.account }, 1000, "login")
@@ -1235,6 +1258,142 @@ do
   expectEqual("motion after an item without a vendor price", game.motion(), "")
   game.press("Reset")
   expectEqual("motion after Reset", game.motion(), "")
+end
+
+-- Reset saves the session
+
+for _, isPaused in ipairs({ false, true }) do
+  local at = isPaused and " while paused" or " while running"
+  local game = newGame(nil, 1000, "login", nil, { [CLOTH] = 13 })
+  game.type("tracker")
+  game.press("Start")
+  game.lootCoins(3, 8)
+  game.lootItem(CLOTH, 5)
+  game.pass(90)
+  if isPaused then
+    game.press("Pause")
+    game.pass(2 * 3600)
+  end
+  game.press("Reset")
+  local expected = TUESDAY .. " Duskwood Anna 90 373"
+  expectEqual("history after Reset" .. at, game.history(), expected)
+  expect("tracker after Reset" .. at, game, NOTHING, " | Sell Price | Start", "no Reset")
+  local saved = game.leave()
+  expectEqual("saved session after Reset" .. at, saved.character.session, nil)
+  expectEqual("history after the next login" .. at, newGame(saved, 1000, "login").history(), expected)
+end
+
+do
+  local game = newGame(farmed({ startedAt = MONDAY, zone = "Westfall" }), 1000, "login")
+  game.press("Reset")
+  local before = MONDAY .. " Westfall Anna 2537 34015"
+  expectEqual("history before a session that is not saved", game.history(), before)
+  game.press("Start")
+  game.lootCoins(5, 0)
+  game.pass(59)
+  game.press("Reset")
+  expectEqual("history after a session that is too short", game.history(), before)
+  expectEqual("tracker after a session that is too short", game.values(), NOTHING)
+  game.press("Start")
+  game.pass(20 * 60)
+  game.press("Reset")
+  expectEqual("history after a session without loot", game.history(), before)
+  expectEqual("tracker after a session without loot", game.values(), NOTHING)
+end
+
+-- Started in Westfall on Monday. Everything after that happens in Duskwood, from the reload on also on Tuesday.
+do
+  local game = newGame(nil, 1000, "login")
+  game.zone, game.serverTime = "Westfall", MONDAY
+  game.type("tracker")
+  game.press("Start")
+  game.lootCoins(10, 0)
+  game.zone, game.serverTime = "Duskwood", MONDAY + 60
+  game.pass(60)
+  game.press("Pause")
+  game.press("Resume")
+  for _, arrival in ipairs({ "reload", "login" }) do
+    game = newGame(game.leave(), 1000, arrival)
+    expectEqual("history after a " .. arrival .. " without Reset", game.history(), "")
+    expectEqual("tracker after a " .. arrival .. " without Reset", game.values(), "6g | 00:01:00 | 10s | 0c | 10s")
+  end
+  game.press("Resume")
+  game.press("Reset")
+  expectEqual("zone and day are those of Start", game.history(), MONDAY .. " Westfall Anna 60 1000")
+end
+
+do
+  local game = newGame(nil, 1000, "login")
+  game.zone = ""
+  game.type("tracker")
+  game.press("Start")
+  game.lootCoins(10, 0)
+  game.pass(60)
+  game.press("Reset")
+  expectEqual("the game does not know the zone", game.history(), TUESDAY .. " nil Anna 60 1000")
+end
+
+-- What v0.0.1-alpha has saved
+do
+  local saved = farmed()
+  saved.account = { hiddenQualities = { [0] = true } }
+  local game = newGame(saved, 1000, "login")
+  expectEqual("session after the update", game.values(), "4g 82s | 00:42:17 | " .. FARMED)
+  game.press("Reset")
+  expectEqual("history after the update", game.history(), TUESDAY .. " nil Anna 2537 34015")
+  expectEqual("Poor is still switched off after the update", game.leave().account.hiddenQualities[0], true)
+end
+
+do
+  local game = newWaiting()
+  game.pass(60)
+  game.arrive(SWORD, 200)
+  game.press("Reset")
+  expectEqual("a price in the same frame as Reset", game.history(), TUESDAY .. " Duskwood Anna 60 400")
+
+  game = newWaiting()
+  game.lootCoins(10, 0)
+  game.pass(5 * 60)
+  game.press("Reset")
+  expectEqual("a price is missing at Reset", game.history(), TUESDAY .. " Duskwood Anna 300 1000 incomplete")
+end
+
+do
+  local game = newGame(nil, 1000, "login", KOREAN)
+  game.type("tracker")
+  game.press("Start")
+  game.lootCoins(10, 0)
+  game.wait(5 * 60)
+  expectEqual("only coins, no note about it", game.words(), " | " .. ONLY_COINS .. " | Pause")
+  game.press("Reset")
+  expectEqual("only coins, history", game.history(), TUESDAY .. " Duskwood Anna 300 1000 incomplete")
+end
+
+do
+  local game = newGame(farmed({ startedAt = MONDAY, zone = "Westfall" }), 1000, "login")
+  game.press("Reset")
+  game = newGame({ account = game.leave().account }, 1000, "login")
+  game.player = "Berta"
+  game.type("tracker")
+  game.press("Start")
+  game.lootCoins(10, 0)
+  game.pass(60)
+  game.press("Reset")
+  local expected = TUESDAY .. " Duskwood Berta 60 1000, " .. MONDAY .. " Westfall Anna 2537 34015"
+  expectEqual("two characters, the second one", game.history(), expected)
+  expectEqual("two characters, the first one again", newGame(game.leave(), 1000, "login").history(), expected)
+end
+
+-- If saving fails, here because of a file changed by hand, the session is not lost.
+do
+  local saved = farmed()
+  saved.account = { history = "text" }
+  local game = newGame(saved, 1000, "login")
+  expectEqual("Reset with a damaged history works", pcall(game.press, "Reset"), false)
+  game.close()
+  game.type("tracker") -- draws it anew
+  expectEqual("tracker after a failed Reset", game.values(), "4g 82s | 00:42:17 | " .. FARMED)
+  expectEqual("saved session after a failed Reset", game.leave().character.session.coins, 12235)
 end
 
 print("tracker_test: ok")
