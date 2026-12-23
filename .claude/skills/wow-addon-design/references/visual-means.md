@@ -40,7 +40,7 @@ Each is in `Dump/AtlasInfo.lua` and used by a Blizzard window that loads on Fore
 | `coin-gold`, `coin-silver`, `coin-copper` | 20x20 | Coins, `Blizzard_MoneyFrame/Shared/MoneyFrame.lua:350` |
 
 - To find others, search `Dump/AtlasInfo.lua`, then the Blizzard source. The dump also lists art of windows that Forever never loads: check `AllowLoadGameType` in that window's `.toc`.
-- Atlases that come in quality colors, such as `bags-glow-green`, ignore the player's own colors (`Blizzard_Colors/Mainline/ColorManager.lua:154`). Tint white art instead.
+- Atlases that come in quality colors, such as `bags-glow-green`, ignore the player's own colors (`Blizzard_Colors/Mainline/ColorManager.lua:154`). Tint white art instead. Exception: the glow on bag items in `UI.lua` uses them on purpose, so that it looks like the game's own glow on new items (decision 2 of `highlight-bag-items`).
 - Before a design depends on an atlas, let the owner look at it. This line shows one on a gray square; `/reload` removes it:
 
   `/run local f=CreateFrame("Frame",nil,UIParent)f:SetSize(300,200)f:SetPoint("CENTER")local b=f:CreateTexture(nil,"BACKGROUND")b:SetAllPoints()b:SetColorTexture(.3,.3,.3)local t=f:CreateTexture()t:SetAllPoints()t:SetAtlas("damagemeters-background")`
