@@ -24,7 +24,7 @@ After this group sessions are saved, but nothing shows them yet.
 
 Nothing the player sees changes.
 
-- [ ] 3.1 Move the shared parts to `UI.lua` (decision 5) and use them for the bag panel and the tracker. Verify all checks pass with the tests unchanged
+- [x] 3.1 Move the shared parts to `UI.lua` (decision 5) and use them for the bag panel and the tracker. Verify all checks pass with the tests unchanged
 
 ## 4. The window
 

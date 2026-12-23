@@ -31,8 +31,6 @@ local reader = ns.createReader(_G) -- the client keeps its texts there under the
 
 local tracker = ns.createWindow("BaggregateTracker", "Gold per Hour")
 local content, light, number = tracker.content, tracker.light, tracker.number
-tracker:SetMovable(true)
-tracker:RegisterForDrag("LeftButton")
 tracker:SetPoint("LEFT", UIParent, "LEFT", FIRST_PLACE, 0)
 local closeButton = CreateFrame("Button", nil, tracker, "UIPanelCloseButtonDefaultAnchors")
 
@@ -210,9 +208,8 @@ end
 -- Runs every second. Compares tens instead of asking for a multiple of 10, which a late tick would skip.
 local function drawTime()
   local now = GetTime()
-  local seconds = math.floor(ns.getSeconds(session, now))
-  -- Not SecondsToClock: it leaves out whole days, so the clock would start again after 24 hours.
-  clock:SetText(HOURS_MINUTES_SECONDS:format(math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60))
+  local seconds = ns.getSeconds(session, now)
+  clock:SetText(ns.formatClock(seconds))
 
   local tens, isLoading = math.floor(seconds / NUMBER_SECONDS), next(session.waiting) ~= nil
   if tens ~= shownTens or isLoading ~= showsLoading then
@@ -408,15 +405,8 @@ end)
 tracker:SetScript("OnHide", function()
   ns.setTrackerButton(tracker:IsShown()) -- still true if only the whole interface was hidden
   stopTicker()
-  tracker:StopMovingOrSizing() -- in case it is hidden in the middle of a drag
 end)
-tracker:SetScript("OnDragStart", function()
-  tracker:StartMoving()
-end)
-tracker:SetScript("OnDragStop", function()
-  tracker:StopMovingOrSizing()
-  holdCorner()
-end)
+ns.makeMovable(tracker, holdCorner)
 
 -- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
 EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", measureAndDraw, tracker)

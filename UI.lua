@@ -111,6 +111,23 @@ function ns.createWindow(name, title)
   return window
 end
 
+-- Lets the player drag the window with the left button. onMoved runs when the player has let go of it.
+-- Call this after the window has set its own OnHide, which would otherwise replace the one here.
+function ns.makeMovable(window, onMoved)
+  window:SetMovable(true)
+  window:RegisterForDrag("LeftButton")
+  window:SetScript("OnDragStart", function()
+    window:StartMoving()
+  end)
+  window:SetScript("OnDragStop", function()
+    window:StopMovingOrSizing()
+    onMoved()
+  end)
+  window:HookScript("OnHide", function()
+    window:StopMovingOrSizing() -- in case it is hidden in the middle of a drag
+  end)
+end
+
 -- Returns the box of the bar with its background. The window gives it its size and place.
 function ns.createBarBox(window)
   local barBox = CreateFrame("Frame", nil, window.content)
@@ -195,16 +212,22 @@ function ns.createRow(window, name)
 end
 
 -- copper: the amount of one kind of coin. GetMoneyString would write "0" for none.
-local function coinText(copper)
+function ns.coinText(copper)
   if copper == 0 then return "" end
   return GetMoneyString(copper, true)
 end
 
 -- Writes the amount into the coin columns, 0 as "0" with the copper coin.
 function ns.setAmount(row, copper)
-  row.gold:SetText(coinText(copper - copper % COPPER_PER_GOLD))
-  row.silver:SetText(coinText(copper % COPPER_PER_GOLD - copper % COPPER_PER_SILVER))
-  row.copper:SetText(copper == 0 and GetMoneyString(0, true) or coinText(copper % COPPER_PER_SILVER))
+  row.gold:SetText(ns.coinText(copper - copper % COPPER_PER_GOLD))
+  row.silver:SetText(ns.coinText(copper % COPPER_PER_GOLD - copper % COPPER_PER_SILVER))
+  row.copper:SetText(copper == 0 and GetMoneyString(0, true) or ns.coinText(copper % COPPER_PER_SILVER))
+end
+
+-- Not SecondsToClock: it leaves out whole days, so the clock would start again after 24 hours.
+function ns.formatClock(seconds)
+  seconds = math.floor(seconds)
+  return HOURS_MINUTES_SECONDS:format(math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
 end
 
 -- Returns the widths a window starts with when it is measured anew: name, gold, silver, copper and content.
@@ -294,6 +317,27 @@ function ns.fitButton(button)
   button:SetSize(width, ns.getButtonHeight())
 end
 
+local function drawSwitch(button)
+  local file = button.isOpen and "Interface\\Buttons\\UI-Panel-Button-Down" or "Interface\\Buttons\\UI-Panel-Button-Up"
+  button.Left:SetTexture(file)
+  button.Middle:SetTexture(file)
+  button.Right:SetTexture(file)
+end
+
+-- A button that opens and closes another window, and looks pressed in while that window is open.
+function ns.createSwitch(window, word)
+  local button = ns.createButton(window, { word })
+  -- The template puts its normal art back in both, so ours has to follow.
+  button:HookScript("OnMouseUp", drawSwitch)
+  button:HookScript("OnShow", drawSwitch)
+  return button
+end
+
+function ns.setSwitch(button, isOpen)
+  button.isOpen = isOpen
+  drawSwitch(button)
+end
+
 -- The bag panel
 
 local panel = ns.createWindow("BaggregatePanel", SELL_PRICE)
@@ -347,27 +391,14 @@ for index, quality in ipairs(QUALITIES) do
   markByQuality[quality] = mark
 end
 
--- Opens and closes the tracker window, and looks pressed in while that window is open.
-local trackerButton = ns.createButton(panel, { "Tracker" })
+local trackerButton = ns.createSwitch(panel, "Tracker")
 trackerButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
 trackerButton:SetScript("OnClick", function()
   ns.toggleTracker() -- from Tracker.lua, which loads after this file
 end)
 
-local isTrackerOpen = false
-local function drawTrackerButton()
-  local file = isTrackerOpen and "Interface\\Buttons\\UI-Panel-Button-Down" or "Interface\\Buttons\\UI-Panel-Button-Up"
-  trackerButton.Left:SetTexture(file)
-  trackerButton.Middle:SetTexture(file)
-  trackerButton.Right:SetTexture(file)
-end
--- The template puts its normal art back in both, so ours has to follow.
-trackerButton:HookScript("OnMouseUp", drawTrackerButton)
-trackerButton:HookScript("OnShow", drawTrackerButton)
-
 function ns.setTrackerButton(isOpen)
-  isTrackerOpen = isOpen
-  drawTrackerButton()
+  ns.setSwitch(trackerButton, isOpen)
 end
 
 -- One part per quality: its row and its piece of the bar. Created once, then reused.
