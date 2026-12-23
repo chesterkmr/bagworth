@@ -39,7 +39,7 @@ Rules:
 - Keep one `Baggregate.toc` without a suffix. Its name must match the addon folder's name.
 - Files load from top to bottom. List a new file below the files it uses. A file that is not listed never loads, and `tests/toc_test.lua` fails on it.
 - Lines are read up to 1,024 characters.
-- Add a field only when something needs it: `AddonCompartmentFunc` with the minimap entry, `X-Curse-Project-ID` at release.
+- Add a field only when something needs it: `AddonCompartmentFunc` with the minimap entry, `X-Curse-Project-ID` with the CurseForge project.
 - No libraries and no Ace3. The client already covers what this addon needs.
 
 ## Saved settings

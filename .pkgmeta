@@ -1,4 +1,5 @@
 package-as: Baggregate
+manual-changelog: CHANGELOG.md
 
 ignore:
   - tests
