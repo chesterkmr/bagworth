@@ -1392,8 +1392,8 @@ do
   game.type("tracker")
   local goldCorner = game.corner(game.tracker)
   game.type("xp")
-  -- The gold tracker is 254 high, so its lower edge lies at 257, in the letters of this test 310 wide.
-  local besideGold = ("%g %g"):format(16 + game.tracker.width + 8, 257 + 333)
+  -- The gold tracker is 254 high, so its upper edge lies at 257 + 254, in the letters of this test 310 wide.
+  local besideGold = ("%g %g"):format(16 + game.tracker.width + 8, 257 + 254)
   expectEqual("beside the gold tracker", game.corner(), besideGold)
   expectEqual("the gold tracker does not move", game.corner(game.tracker), goldCorner)
 

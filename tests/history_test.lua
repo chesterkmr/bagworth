@@ -884,28 +884,29 @@ do
   expectEqual("it does not light up later", game.flashes(), "")
 end
 
--- The place on the screen. The places of the first and the third case are from task 3.2 of track-xp.
+-- The place on the screen. The places of the first and the third case are from tasks 1.1 and 1.2 of
+-- minimize-trackers.
 
 do
   local game = open(savedEntries())
   local history, tracker = game.BaggregateHistory, game.BaggregateTracker
-  expectEqual("beside a tracker that was never dragged", game.place(), "276 to 580, 139 to 511")
+  expectEqual("beside a tracker that was never dragged", game.place(), "276 to 580, 257 to 629")
   expectEqual("raised window", game.raised, history)
   game.drag(tracker, 100, 50)
-  expectEqual("the history does not follow the tracker", game.place(), "276 to 580, 139 to 511")
+  expectEqual("the history does not follow the tracker", game.place(), "276 to 580, 257 to 629")
 
   -- Closed without a drag, so it still opens beside the tracker.
   game.press("History")
   game.drag(tracker, 1000, 500)
   game.press("History")
-  expectEqual("on the left, lower edges in line", game.place(), "688 to 992, 382 to 754")
+  expectEqual("on the left, upper edges in line", game.place(), "688 to 992, 396 to 768")
   game.close()
   game.drag(tracker, 100, 50)
   game.press("History")
-  expectEqual("beside the tracker again", game.place(), "360 to 664, 0 to 372")
+  expectEqual("beside the tracker again", game.place(), "360 to 664, 50 to 422")
 
   game.set("scale", 2)
-  expectEqual("the corner stays at 200%", game.place():match("^360 to %d+, 0 to 538$"), game.place())
+  expectEqual("the corner stays at 200%", game.place():match("^360 to %d+, 50 to 588$"), game.place())
   game.set("scale", 1)
 
   game.drag(history, 700, 100)
@@ -927,7 +928,7 @@ end
 do
   -- 100 letters: 48 + 600 + 16 + 14 + 8 + 21 wide
   local entries = { newEntry(21, ("x"):rep(100), 3600, "Anna", 10000) }
-  for name, case in pairs({ right = { 500, "658 to 1365, 0 to 372" }, left = { 620, "0 to 707, 0 to 372" } }) do
+  for name, case in pairs({ right = { 500, "658 to 1365, 100 to 472" }, left = { 620, "0 to 707, 100 to 472" } }) do
     local game = newGame(entries)
     game.drag(game.BaggregateTracker, case[1], 100)
     game.press("History")
@@ -937,7 +938,7 @@ do
   local game = newGame(savedEntries())
   game.drag(game.BaggregateTracker, (SCREEN_WIDTH - 252) / 2, 100)
   game.press("History")
-  expectEqual("as much room on both sides", game.place(), "816.5 to 1120.5, 0 to 372")
+  expectEqual("as much room on both sides", game.place(), "816.5 to 1120.5, 100 to 472")
 end
 
 do
@@ -983,29 +984,29 @@ local BAG = { 1177, 1355, 425, 683 }
 local PANEL, PANEL_AT_200 = { 281, 267, "885 to 1166, 416 to 683" }, { 378, 333, "788 to 1166, 350 to 683" }
 for name, case in pairs({
   ["1365 by 768"] = {
-    bag = BAG, panel = PANEL, { 252, 254, "16 to 268, 257 to 511" }, { 252, 333, "276 to 528, 178 to 511" },
-    { 304, 372, "536 to 840, 139 to 511" },
+    bag = BAG, panel = PANEL, { 252, 254, "16 to 268, 257 to 511" }, { 252, 333, "276 to 528, 257 to 590" },
+    { 304, 372, "536 to 840, 257 to 629" },
   },
   ["XP tracker alone"] = { bag = BAG, panel = PANEL, { 252, 333, "16 to 268, 217.5 to 550.5" } },
   ["1920 by 1080"] = {
     screen = { 1920, 1080 }, bag = { 1732, 1910, 737, 995 }, panel = { 281, 267, "1440 to 1721, 728 to 995" },
-    { 252, 254, "16 to 268, 413 to 667" }, { 252, 333, "276 to 528, 334 to 667" },
-    { 304, 372, "536 to 840, 295 to 667" },
+    { 252, 254, "16 to 268, 413 to 667" }, { 252, 333, "276 to 528, 413 to 746" },
+    { 304, 372, "536 to 840, 413 to 785" },
   },
   ["200%"] = {
-    bag = BAG, panel = PANEL_AT_200, { 371, 352, "16 to 387, 208 to 560" }, { 315, 451, "395 to 710, 109 to 560" },
-    { 509, 538, "271 to 780, 22 to 560" },
+    bag = BAG, panel = PANEL_AT_200, { 371, 352, "16 to 387, 208 to 560" }, { 315, 451, "395 to 710, 208 to 659" },
+    { 509, 538, "271 to 780, 208 to 746" },
   },
   ["German at 200%"] = {
-    bag = BAG, panel = PANEL_AT_200, { 479, 352, "16 to 495, 208 to 560" }, { 439, 451, "341 to 780, 109 to 560" },
+    bag = BAG, panel = PANEL_AT_200, { 479, 352, "16 to 495, 208 to 560" }, { 439, 451, "341 to 780, 208 to 659" },
   },
   ["panel in the middle"] = {
     panel = { 281, 267, "542 to 823, 173 to 440" }, { 252, 254, "16 to 268, 257 to 511" },
-    { 252, 333, "276 to 528, 178 to 511" }, { 304, 372, "831 to 1135, 139 to 511" },
+    { 252, 333, "276 to 528, 257 to 590" }, { 304, 372, "831 to 1135, 257 to 629" },
   },
   ["panel in the middle at 200%"] = {
     panel = { 378, 333, "493.5 to 871.5, 107 to 440" }, { 371, 352, "16 to 387, 208 to 560" },
-    { 315, 451, "879.5 to 1194.5, 109 to 560" },
+    { 315, 451, "879.5 to 1194.5, 208 to 659" },
   },
   ["a bag at the left edge"] = { bag = { 10, 188, 425, 683 }, { 252, 254, "196 to 448, 257 to 511" } },
 }) do
@@ -1034,24 +1035,24 @@ do
   local game = newGame(savedEntries())
   local tracker, plain = game.BaggregateTracker, game.openPlain(252, 333)
   game.press("History")
-  expectEqual("beyond the XP tracker", game.place(), "536 to 840, 139 to 511")
+  expectEqual("beyond the XP tracker", game.place(), "536 to 840, 257 to 629")
   expectEqual("raised beyond the XP tracker", game.raised, game.BaggregateHistory)
   game.press("History")
   game.openPanel(281, 267)
   game.press("History")
-  expectEqual("beyond the bag panel in the middle", game.place(), "831 to 1135, 139 to 511")
+  expectEqual("beyond the bag panel in the middle", game.place(), "831 to 1135, 257 to 629")
   expectEqual("the tracker does not move", game.place(tracker), "16 to 268, 257 to 511")
-  expectEqual("the XP tracker does not move", game.place(plain), "276 to 528, 178 to 511")
+  expectEqual("the XP tracker does not move", game.place(plain), "276 to 528, 257 to 590")
   expectEqual("the bag panel does not move", game.place(game.BaggregatePanel), "542 to 823, 173 to 440")
   game.press("History")
   game.openPanel(281, 267) -- closes it
   game.drag(plain, 400, 200)
   game.press("History")
-  expectEqual("beyond an XP tracker that was dragged", game.place(), "660 to 964, 161 to 533")
+  expectEqual("beyond an XP tracker that was dragged", game.place(), "660 to 964, 200 to 572")
   game.press("History")
   plain:Hide()
   game.press("History")
-  expectEqual("a hidden window is not in the way", game.place(), "276 to 580, 139 to 511")
+  expectEqual("a hidden window is not in the way", game.place(), "276 to 580, 257 to 629")
 end
 
 -- The game shrinks its bags, so their edges come in other units.
@@ -1061,11 +1062,11 @@ for _, scale in ipairs({ 1, 0.75 }) do
   game.drag(game.BaggregateTracker, 1000, 400)
   game.openBag(750, 928, 400, 658, scale)
   game.press("History")
-  expectEqual("left of the tracker and a bag" .. at, game.place(), "438 to 742, 282 to 654")
+  expectEqual("left of the tracker and a bag" .. at, game.place(), "438 to 742, 396 to 768")
   game.press("History")
   game.openPanel(281, 267)
   game.press("History")
-  expectEqual("left of the tracker, a bag and the bag panel" .. at, game.place(), "146 to 450, 282 to 654")
+  expectEqual("left of the tracker, a bag and the bag panel" .. at, game.place(), "146 to 450, 396 to 768")
 end
 
 do
@@ -1074,36 +1075,39 @@ do
   local plain = game.openPlain(252, 333)
   expectEqual("the XP tracker at the left edge", game.place(plain), "16 to 268, 217.5 to 550.5")
   game.press("History")
-  expectEqual("no room between the tracker and the left edge", game.place(), "0 to 304, 178.5 to 550.5")
+  expectEqual("no room between the tracker and the left edge", game.place(), "0 to 304, 217.5 to 589.5")
 end
 
 -- tracker, plain: where the tracker and a window of the size of the XP tracker were dragged to, if they were.
 for name, case in pairs({
-  ["a bag on the way"] = { bag = { 300, 478, 400, 658 }, place = "486 to 790, 139 to 511" },
-  ["a bag below the history"] = { bag = { 300, 478, 511, 768 }, place = "276 to 580, 139 to 511" },
-  ["a bag above the history"] = { bag = { 300, 478, 0, 139 }, place = "276 to 580, 139 to 511" },
-  ["a bag below a hidden frame"] = { bag = { 300, 478, 400, 658, 1, true }, place = "276 to 580, 139 to 511" },
-  ["a bag without a place"] = { bag = {}, place = "276 to 580, 139 to 511" },
+  ["a bag on the way"] = { bag = { 300, 478, 400, 658 }, place = "486 to 790, 257 to 629" },
+  ["a bag below the history"] = { bag = { 300, 478, 629, 768 }, place = "276 to 580, 257 to 629" },
+  ["a bag above the history"] = { bag = { 300, 478, 0, 257 }, place = "276 to 580, 257 to 629" },
+  ["a bag below a hidden frame"] = { bag = { 300, 478, 400, 658, 1, true }, place = "276 to 580, 257 to 629" },
+  ["a bag without a place"] = { bag = {}, place = "276 to 580, 257 to 629" },
   ["the other side is free"] = {
-    tracker = { 700, 257 }, bag = { 300, 478, 400, 658 }, place = "960 to 1264, 139 to 511",
+    tracker = { 700, 257 }, bag = { 300, 478, 400, 658 }, place = "960 to 1264, 257 to 629",
   },
   ["a bag on the left and no room on the right"] = {
-    tracker = { 900, 257 }, bag = { 300, 778, 400, 658 }, place = "1061 to 1365, 139 to 511",
+    tracker = { 900, 257 }, bag = { 300, 778, 400, 658 }, place = "1061 to 1365, 257 to 629",
   },
   ["a bag that is touched only because the screen ends"] = {
-    tracker = { 16, 50 }, bag = { 300, 478, 320, 578 }, place = "486 to 790, 0 to 372",
+    tracker = { 16, 500 }, bag = { 300, 478, 400, 490 }, place = "486 to 790, 396 to 768",
   },
   ["a tracker that hangs below the screen, and a bag"] = {
     tracker = { 16, 600 }, bag = { 300, 478, 300, 450 }, place = "486 to 790, 396 to 768",
   },
+  ["a tracker that hangs above the screen, and a bag"] = {
+    tracker = { 16, -50 }, bag = { 300, 478, 330, 500 }, place = "486 to 790, 0 to 372",
+  },
   ["an XP tracker and a bag at once"] = {
-    plain = { 400, 200 }, bag = { 300, 700, 400, 658 }, place = "708 to 1012, 161 to 533",
+    plain = { 400, 200 }, bag = { 300, 700, 400, 658 }, place = "708 to 1012, 200 to 572",
   },
   ["no room behind a bag and an XP tracker"] = {
-    plain = { 900, 178 }, bag = { 500, 678, 400, 658 }, place = "188 to 492, 139 to 511",
+    plain = { 900, 178 }, bag = { 500, 678, 400, 658 }, place = "188 to 492, 257 to 629",
   },
   ["no room, and a bag near the right edge"] = {
-    tracker = { 500, 257 }, plain = { 900, 178 }, bag = { 1070, 1150, 400, 658 }, place = "758 to 1062, 139 to 511",
+    tracker = { 500, 257 }, plain = { 900, 178 }, bag = { 1070, 1150, 400, 658 }, place = "758 to 1062, 178 to 550",
   },
 }) do
   local game = newGame(savedEntries())

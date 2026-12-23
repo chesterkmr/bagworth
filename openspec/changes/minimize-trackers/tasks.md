@@ -16,13 +16,13 @@
 
 ## 1. Upper edges in line
 
-- [ ] 1.1 Change `findPlace` as in decision 1, and the comments there that say "lower". Verify all checks pass, `tests/panel_test.lua` keeps every expected value, and the only expected values that change are these. Places are left to right, top to bottom, from the upper left corner of the screen:
+- [x] 1.1 Change `findPlace` as in decision 1, and the comments there that say "lower". Verify all checks pass, `tests/panel_test.lua` keeps every expected value, and the only expected values that change are these. Places are left to right, top to bottom, from the upper left corner of the screen:
   - `tests/xp_test.lua`: beside the gold tracker, and both after login, the upper edge is 511 instead of 590
   - `tests/tracker_test.lua`: `besideIt` is "276 616.5"
   - `tests/history_test.lua`, sheet "Place": XP "276 to 528, 257 to 590", history "536 to 840, 257 to 629"; at 1920 by 1080 "276 to 528, 413 to 746" and "536 to 840, 413 to 785"; at 200% "395 to 710, 208 to 659" and "271 to 780, 208 to 746", in German "341 to 780, 208 to 659"; with the panel in the middle "831 to 1135, 257 to 629", at 200% "879.5 to 1194.5, 208 to 659"
   - `tests/history_test.lua`, all other places of the history: its upper edge is that of the last window of ours that it goes past, at most 396 at 100% text, because it is 372 high. The left edges stay. For example "360 to 664, 50 to 422" beside a tracker dragged to 100, 50, and "688 to 992, 396 to 768" beside one at 1000, 500
-- [ ] 1.2 Three cases of `tests/history_test.lua` would no longer test what their names say. Give them these bags: "a bag below the history" 629 to 768, "a bag above the history" 0 to 257, both still with "276 to 580, 257 to 629"; "a bag that is touched only because the screen ends" 400 to 490 with the tracker at 16, 500, and "486 to 790, 396 to 768". Rename the case "on the left, lower edges in line". Verify each of the three fails if the check it is about is taken out of `findPlace`, and all checks pass
-- [ ] 1.3 Verify with `grep -rn "lower edge" UI.lua Tracker.lua XP.lua History.lua tests` that nothing says any more that our windows stand with their lower edges in line
+- [x] 1.2 Three cases of `tests/history_test.lua` would no longer test what their names say. Give them these bags: "a bag below the history" 629 to 768, "a bag above the history" 0 to 257, both still with "276 to 580, 257 to 629"; "a bag that is touched only because the screen ends" 400 to 490 with the tracker at 16, 500, and "486 to 790, 396 to 768". Rename the case "on the left, lower edges in line". Verify each of the three fails if the check it is about is taken out of `findPlace`, and all checks pass
+- [x] 1.3 Verify with `grep -rn "lower edge" UI.lua Tracker.lua XP.lua History.lua tests` that nothing says any more that our windows stand with their lower edges in line
 
 ## 2. As you left it
 

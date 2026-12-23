@@ -781,9 +781,9 @@ do
   expectEqual("the corner stays where the drag has ended", game.corner(), "700 500")
 end
 
--- Beside another window of the addon, here a plain one of the size of the XP tracker. Its lower edge is 283.5 high.
+-- Beside another window of the addon, here a plain one of the size of the XP tracker. Its upper edge is 616.5 high.
 do
-  local plainCorner, besideIt = "16 616.5", "276 537.5"
+  local plainCorner, besideIt = "16 616.5", "276 616.5"
   local game = newGame(nil, 1000, "login")
   local plain = game.openPlain(252, 333)
   expectEqual("raised first", game.raised, plain)

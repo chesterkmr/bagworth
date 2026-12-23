@@ -1180,8 +1180,8 @@ local function findPlace(window, tracker)
       if touched then
         goBeyond(touched, goesLeft)
       end
-      if ours then -- lower edges in line, but on the screen, because the height decides what is touched next
-        bottom = math.max(0, math.min(edgeOf(ours, "GetBottom"), highestBottom))
+      if ours then -- upper edges in line, but on the screen, because the height decides what is touched next
+        bottom = math.max(0, math.min(edgeOf(ours, "GetTop") - height, highestBottom))
       end
       ours = findTouched(movableWindows)
       touched = ours or passesBags and findTouchedBag()
