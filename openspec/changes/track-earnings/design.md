@@ -73,7 +73,7 @@ The client's words: `START`, `RESET`, `ITEMS`, `TOTAL`, `SELL_PRICE`, `RETRIEVIN
 | Quest money | `ERR_QUEST_REWARD_MONEY_S` (8946) | no | Its text. The recorded quest paid no money (W `quest.lua:8767`) |
 | Sale, buyback, gold from mail, bank | no message | no | Recorded (W `vendor.lua`, `mail2.lua`, `bank.lua`) |
 
-Anything that matches none of the counted texts is ignored. What is [Unverified] here is looked at in tasks 9.3, 9.4 and 9.7. If a text differs there, that loot is missing from the sums.
+Anything that matches none of the counted texts is ignored, also `LOOT_ITEM_BONUS_ROLL_SELF` (13867, "You receive bonus loot"): whether this client has bonus rolls is not known. What is [Unverified] here is looked at in tasks 9.3, 9.4 and 9.7. If a text differs there, that loot is missing from the sums.
 **Whatever the game reports as "You receive loot" counts,** also what comes out of a container or an item that was counted before. That counts a little twice: a clam is worth a few copper, and the enchanting materials looked up have no vendor price. No code for it.
 *Rejected:*
 - Watching the player's money, alone or beside the messages. It cannot tell loot from sales, repairs, mail or quests.
@@ -92,7 +92,7 @@ A throwaway script ran this over the real texts of all ten languages in Dump, in
 *Rejected:* a list of patterns per language (goes stale, and misses languages we cannot read).
 
 **3. Every number in an own coin message must be understood, or the session is marked incomplete.**
-The four texts with a second amount are recognised by their own patterns, are not counted, and mark the session. Without patterns of their own some would be missed without a mark: `LOOT_MONEY_SPLIT_GUILD` and `LOOT_MONEY_SPLIT_MOD` already in English. In the three counted texts no digit may be left after the gold, silver and copper parts are taken out.
+The four texts with a second amount are recognised by their own patterns, are not counted, and mark the session. Without patterns of their own some would be missed without a mark: `LOOT_MONEY_SPLIT_GUILD` and `LOOT_MONEY_SPLIT_MOD` already in English. In the three counted texts at least one gold, silver or copper part must be found, and no digit may be left after they are taken out.
 
 **4. Korean counts only coins.**
 There `LOOT_ITEM_SELF` and `LOOT_ITEM_PUSHED_SELF` are the same text. Of the ten languages in Dump it is the only one. The addon compares the two texts, not the language, so any other language with the same problem is covered as well. `CHAT_MSG_LOOT` is then not listened to at all, so a hidden item message does not mark the session either.
