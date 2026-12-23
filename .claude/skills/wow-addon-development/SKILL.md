@@ -44,13 +44,17 @@ Rules:
 
 ## Saved settings
 
-`BaggregateDB` is saved for the whole account. It holds `hiddenQualities`, with `[quality] = true` for each quality that is switched off. For another setting:
+`BaggregateDB` is saved for the whole account. It holds `hiddenQualities`, with `[quality] = true` for each quality that is switched off.
+
+`BaggregateCharacterDB` is saved for each character. It holds `session`, the session of the tracker, or nothing without one. `Tracker.lua` takes it over after a login or a reload, and a damaged one counts as none.
+
+For another setting in `BaggregateDB`:
 
 1. Read and write it only after `ADDON_LOADED` with our own addon name. Saved data is not there before that.
 2. Fill the missing default where `UI.lua` creates the table, behind its own `== nil` check. `x = x or true` turns a saved `false` back on.
 3. Add no version field and no migration code until the shape of the table changes for the first time.
 
-The bag panel cannot be dragged, so it has no position to save. For a window that can, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the position in `BaggregateDB`.
+The bag panel cannot be dragged, so it has no position to save. For a window that can, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the position of the tracker in `BaggregateCharacterDB` at logout.
 
 ## Work loop
 

@@ -17,10 +17,11 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 ## Globals and files
 
 - Share between files only through the addon table: `local _, ns = ...` at the top of the file. Name the first value `addonName` only where it is used, or `luacheck` complains.
-- Make everything `local`. The only globals we create are the slash command, the window's frame name, the SavedVariables table, and later the compartment function. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
+- Make everything `local`. The only globals we create are the slash command, the frame name of each window, the two SavedVariables tables, and later the compartment function. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
 - When `luacheck` reports an unknown WoW global, confirm it exists on Forever before adding it to `.luacheckrc`.
-- Keep `Summary.lua` free of WoW globals. It takes a list of items and returns totals, so it can be tested outside the game.
-- Only `Bags.lua` reads what is in the bags and handles bag and item events. Only `UI.lua` creates anything visible. It looks at the game's bag windows, but never at what is in the bags.
+- Keep `Summary.lua` and `Earnings.lua` free of WoW globals, so that they can be tested outside the game. The first takes a list of items and returns totals. The second gets the time, the client's texts and the price lookup passed in.
+- Only `Bags.lua` reads what is in the bags, asks for item prices and handles bag events. Item events also go to `Tracker.lua`, but only while a looted item waits for its price.
+- Only `UI.lua` and `Tracker.lua` create anything visible. What both windows draw alike comes from `UI.lua`. That file looks at the game's bag windows, but never at what is in the bags.
 
 ## Read the bags
 
@@ -62,7 +63,7 @@ end
 
 ## Events
 
-- Use one event frame per file. A frame of ours may also handle an event of its own. Register `BAG_UPDATE` and `GET_ITEM_INFO_RECEIVED` when the window shows, unregister them when it hides, and scan once on show. A hidden window then costs nothing. Do not scan at login.
+- Use one event frame per file. A frame of ours may also handle an event of its own. For the bag panel, register `BAG_UPDATE` and `GET_ITEM_INFO_RECEIVED` when it shows, unregister them when it hides, and scan once on show. The hidden panel then costs nothing. Do not scan at login.
 - One action can fire `BAG_UPDATE` several times. Join them into one scan on the next frame:
 
   ```lua
@@ -77,17 +78,17 @@ end
   end
   ```
 
-  `scan` sets `scanQueued` back to false when it starts, and so does closing the window, so nothing is scanned once it is closed.
+  `scan` sets `scanQueued` back to false when it starts, and so does closing the panel, so nothing is scanned once it is closed.
 - Do not use `BAG_UPDATE_DELAYED`. It has failed to fire for bags other than the backpack before, and TradeSkillMaster avoids it on Forever.
 - Scan every bag each time. Tracking single slots is not worth the bugs.
 - No `OnUpdate`.
-- `ColorManager.OnColorDataUpdated` and `TextSizeManager.OnTextScaleUpdated` are not game events. Use `EventRegistry:RegisterCallback(name, handler, owner)` with a table of ours as `owner`; the handler receives `owner` first. `EventRegistry:UnregisterCallback(name, owner)` removes it.
+- `ColorManager.OnColorDataUpdated` and `TextSizeManager.OnTextScaleUpdated` are not game events. Use `EventRegistry:RegisterCallback(name, handler, owner)` with a table of ours as `owner`; the handler receives `owner` first. `EventRegistry:UnregisterCallback(name, owner)` removes it. Each window needs an owner of its own: an owner has one callback per event, and a second one silently ends the first.
 
 ## Window
 
-- Create the window while `UI.lua` loads, with a global name and hidden. The bag panel gets its place each time it is drawn.
+- Create each window while its file loads, with a global name and hidden. The bag panel gets its place each time it is drawn.
 - A window that can be dragged also needs a default position. The client stores the position after `StartMoving`, but restores it only for named frames created before `PLAYER_LOGIN`. Source is the wiki; not confirmed on Forever.
-- Close on Escape by adding the frame's name to `UISpecialFrames`.
+- Close on Escape by adding the frame's name to `UISpecialFrames`. Not the tracker: the game also closes that list when the player loses control of the character, in the middle of a fight.
 - Create row frames once and reuse them. Frames are never freed.
 - `IsMouseOver()` checks only the position, so a row below another window counts too (inferred, not confirmed). Ask `IsMouseMotionFocus()` as well.
 - Measure with `debugprofilestop()` before making anything faster. A community target is under 2 ms for a full refresh.
@@ -108,16 +109,20 @@ Taint: once addon code changes something Blizzard's secure code uses, the game b
 
 Forever hides some combat data from addons as "secret" values. Blizzard's docs do not mark any bag, item or timer function used here as returning them, so add no guards. If one ever turns out to be secret, keep it out of comparisons, sums and table keys, and tell the user.
 
+The exception is chat text, for which the docs promise nothing. `Tracker.lua` asks `issecretvalue(text)` before anything else touches a loot message.
+
 ## No compatibility code
 
 Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemInfo or GetItemInfo`: the old globals do not exist on Forever. Guard only what could not be confirmed, and say so in a comment.
 
 ## Tests
 
-- Test `Summary.lua` in `tests/summary_test.lua` and `Bags.lua` in `tests/bags_test.lua` with plain `assert`. No framework.
+- Test `Summary.lua` in `tests/summary_test.lua`, `Bags.lua` in `tests/bags_test.lua` and `Earnings.lua` in `tests/earnings_test.lua` with plain `assert`. No framework.
 - Load the file the way the game does: `assert(loadfile("Summary.lua"))("Baggregate", ns)` with an empty table as `ns`.
 - `Bags.lua` gets its own environment with `setfenv`, in which the WoW functions are small stand-ins. They raise an error for any name they do not have.
 - `tests/highlight_test.lua` does the same with `UI.lua` for the highlight, and also stops when `UI.lua` writes to a bag window, an item button or the tooltip of the game.
+- `tests/panel_test.lua` and `tests/tracker_test.lua` look at what the two windows show. The first loads every file of the TOC, the second all but `Bags.lua`.
+- `tests/own_frames.lua` is no test. It holds what several tests share: the stand-ins for our own frames and the client's loot texts.
 - Cover several qualities, stacks, a price of zero, pending items and empty bags, and for `Bags.lua` every order in which prices and events can arrive.
 - Name a new test file `tests/<name>_test.lua`. The test line under "Checks" in CLAUDE.md runs every such file and stops at the first that fails, so adding one needs no edit in README.md, CLAUDE.md or CI.
 

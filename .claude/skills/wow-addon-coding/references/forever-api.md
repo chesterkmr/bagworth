@@ -1,6 +1,6 @@
 # WoW API confirmed for Forever
 
-Read in Blizzard's UI source for build 1.60.1 (71542) on 2026-12-22, unless a row says otherwise. Nothing here was run in game.
+Read in Blizzard's UI source for build 1.60.1 (71542) on 2026-12-22, unless a row says otherwise. Build 71619 differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`. Nothing here was run in game.
 
 Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/`. `Docs/` stands for `Blizzard_APIDocumentationGenerated/`. Line numbers move with new builds: search for the name.
 
@@ -27,11 +27,36 @@ Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 l
 | `BAG_UPDATE` | `bagID` | `Docs/ContainerDocumentation.lua:661` |
 | `GET_ITEM_INFO_RECEIVED` | `itemID, success`. Marked `SynchronousEvent`, which the source does not explain: it might fire inside `C_Item.GetItemInfo` | `Docs/ItemDocumentation.lua:1815-1816` |
 | `ADDON_LOADED` | `addOnName, containsBindings` | `Docs/AddOnsDocumentation.lua:391` |
+| `PLAYER_ENTERING_WORLD` | `isInitialLogin, isReloadingUi`. Inferred: both are false on any other loading screen | `Docs/SystemDocumentation.lua:136` |
+| `PLAYER_LOGOUT` | none. Also before a reload, just before the saved tables are written, according to the wiki | same file, `:159` |
+| `CHAT_MSG_LOOT`, `CHAT_MSG_MONEY` | `text` comes first. Items in the first, coins in the second, see "Loot messages" | `Docs/ChatInfoDocumentation.lua:1816, 1843` |
 | `MERCHANT_SHOW` | none | `Docs/MerchantFrameDocumentation.lua:112` |
 | `MERCHANT_CLOSED` | none | `Docs/MerchantFrameDocumentation.lua:96` |
 | `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` | `type`, from `Enum.PlayerInteractionType`. Opens the bank window, for three types of banker. `BANKFRAME_OPENED` exists too, but the window does not depend on it | `Docs/PlayerInteractionManagerDocumentation.lua:113`, `Blizzard_UIPanels_Game/Shared/PlayerInteractionFrameManager.lua:171`, `Blizzard_UIPanels_Game/Mainline/BankFrameTemplates.lua:111-135`, `Docs/BankDocumentation.lua:398` |
 
 That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoadItemDataByID` only by `ITEM_DATA_LOAD_RESULT`, was observed on 1.60.1 by the author of the QuestieTrace addon.
+
+## Loot messages
+
+The text alone says whose loot it is and how it came. `Earnings.lua` makes its patterns from the client's own texts. Lines are those of `GlobalStrings/enUS.lua` in the client dump, build 1.60.1 (71139), and are the same in the other languages. "Recorded" means that someone wrote the line down in this client:
+
+- W: `github.com/DomenikIrrgang/wowlua`, `crates/wowlua-engine/tests/client/scenarios/`, build 70425, `mail2.lua` build 70450
+- O: `github.com/Omnyseus/OmnyForever`, `.scratch/golddigger/issues/01-module-and-session.md:59`, 2026-12-09
+- A: `github.com/MaddisonM79/ryna_agent`, `docs/forever-client-api.md:602`, 2026-11-20
+
+| Text | Line | In the game | Known from |
+|---|---|---|---|
+| `LOOT_ITEM_SELF`, `LOOT_ITEM_SELF_MULTIPLE` | 13878, 13879 | "You receive loot: [item]", for two "[item]x2" | Recorded for a mob and for ore: W `combat.lua:984`, `profession.lua:100, 331`. For an herb: `github.com/McTalian-WoW-Addons/RPGLootFeed/issues/627`, build 70170 |
+| `LOOT_ITEM_PUSHED_SELF` | 13874 | "You receive item: [item]", for what is bought, from a quest or from mail | Recorded: W `vendor.lua:618`, `quest.lua:8783`, `mail.lua:495` |
+| `YOU_LOOT_MONEY`, `ERR_AUTOLOOT_MONEY_S` | 25924, 7853 | "You loot 3 Silver, 8 Copper". The two differ in Spanish and Chinese | Recorded: O. Which of the two it was cannot be seen in English |
+| `LOOT_MONEY_SPLIT` | 13894 | "Your share of the loot is 42 Copper." | Recorded in a group: A |
+| `YOU_LOOT_MONEY_GUILD`, `YOU_LOOT_MONEY_MOD`, `LOOT_MONEY_SPLIT_GUILD`, `LOOT_MONEY_SPLIT_MOD` | 25925, 25926, 13895, 13896 | Own coins with a second amount | Only the text. Whether the game ever prints them is not known |
+| `GOLD_AMOUNT`, `SILVER_AMOUNT`, `COPPER_AMOUNT` | 10327, 19323, 5243 | "3 Silver", part of every coin message | Recorded: silver and copper in O, copper in A. Gold is not recorded |
+
+- In Korean the first two rows have the same text, so loot cannot be told from a purchase. In Russian and Korean looted items and looted coins have the same text, so only the event tells them apart.
+- Some texts hold grammar codes, `|4one:few:many;` or `|1a;b;`. Whether they are still in the message is not known, so both forms are read.
+- Selling, buying back, gold from mail and the bank print no such message (W `vendor.lua`, `mail2.lua`, `bank.lua`).
+- `issecretvalue(value)` tells whether the game hides a value (`Docs/FrameScriptDocumentation.lua:287`). It is marked `AllowedWhenUntainted`, and no one here has tried it with a text that is really hidden. None was hidden among 2,746 loot and 745 coin messages, 994 of them in combat (`github.com/zmarotrix/ForeverAPI`, `docs/systems/ChatInfo.md:829, 836`).
 
 ## Color, text and money
 
@@ -43,6 +68,7 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `EventRegistry:RegisterCallback(event, func, owner)` | `func` is called as `func(owner, ...)` | `Blizzard_SharedXMLBase/CallbackRegistry.lua:112` |
 | `CVarCallbackRegistry:RegisterCallback("colorblindMode", func, owner)` | The same call for a console variable. Runs after the value that `GetMoneyString` reads has changed | `Blizzard_SharedXMLBase/CvarUtil.lua:132-143`, read in `Blizzard_SharedXML/FormattingUtil.lua:78` |
 | `TextSizeManager:GetScaledValue(value)`, `GetScaledValueWeighted(value, { useScaleWeight = true })` | `value` times the player's Text Size. The second grows less | `Blizzard_AccessibilityTemplates/TextSizeManager.lua:125, 129` |
+| `TextSizeManager:GetFontBaseHeight(fontName)` | Height of the font at the normal Text Size, 0 for an unknown font | same file, `:36` |
 | `GetMoneyString(money, separateThousands)` | Text with coin icons, or letters in colorblind mode | `Blizzard_SharedXML/FormattingUtil.lua:72` |
 | `COPPER_PER_SILVER`, `COPPER_PER_GOLD` | 100 and 10000 | same file, `:54, 56` |
 | `GameTooltip_AddMoneyLine(tooltip, copper)` | Adds a white money line | `Blizzard_GameTooltip/Mainline/GameTooltip.lua:320` |
@@ -50,6 +76,7 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `GameTooltip_SetTitle(tooltip, text)`, `GameTooltip_AddNormalLine(tooltip, text)` | The first empties the tooltip and writes a line in `HIGHLIGHT_FONT_COLOR`, the second adds one in `NORMAL_FONT_COLOR` | `Blizzard_SharedXML/SharedTooltipTemplates.lua:128, 142` |
 | `NORMAL_FONT_COLOR`, `HIGHLIGHT_FONT_COLOR`, `DISABLED_FONT_COLOR` | Tables with `r`, `g`, `b`: the gold, white and gray of the game's texts. The values come from the client | created by `Blizzard_SharedXMLBase/Color.lua:80`, used in `Blizzard_Menu/MenuTemplates.lua:224, 493` |
 | `ITEM_QUALITY0_DESC` to `ITEM_QUALITY8_DESC`, `TOTAL`, `SELL_PRICE`, `FILTER`, `RETRIEVING_ITEM_INFO` | Translated by the client | client dump, `GlobalStrings/enUS.lua:13002, 23211, 19083, 9517, 18751` |
+| `START`, `RESET`, `ITEMS`, `QUEUED_STATUS_SUSPENDED`, `HOURS_MINUTES_SECONDS` | Translated too. The fourth is "Paused", the last `%.2d:%.2d:%.2d`, to be filled with three numbers | same file, `:22262, 18682, 12661, 17929, 11207` |
 
 ## Frames and timing
 
@@ -57,13 +84,16 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 |---|---|---|
 | `CreateFrame(frameType, name, parent, template)` | | client dump, `GlobalAPI.lua:5156`; used in `Blizzard_Menu/Menu.lua:1793` |
 | `UIParent` | The parent of our windows | client dump, `Frames.lua:365` |
-| `frame:RegisterEvent(event)`, `UnregisterAllEvents()` | | `Docs/SimpleFrameAPIDocumentation.lua:1019, 1588` |
-| `frame:SetScript(script, handler)` | We use `OnEvent`, `OnShow`, `OnHide`, `OnEnter` and `OnLeave` | `Docs/SimpleScriptRegionAPIDocumentation.lua:712`; `Blizzard_SharedXML/UI.xsd:402-411` |
+| `frame:RegisterEvent(event)`, `UnregisterEvent(event)`, `UnregisterAllEvents()` | | `Docs/SimpleFrameAPIDocumentation.lua:1019, 1598, 1588` |
+| `frame:SetScript(script, handler)`, `HookScript(script, handler)` | We use `OnEvent`, `OnShow`, `OnHide`, `OnEnter`, `OnLeave`, `OnClick`, `OnDragStart`, `OnDragStop` and `OnMouseUp`. `HookScript` keeps the handler that is there and runs ours after it. Only on our own frames | `Docs/SimpleScriptRegionAPIDocumentation.lua:712, 365`; `Blizzard_SharedXML/UI.xsd:402-417` |
 | `EnableMouse(enable)`, `EnableMouseMotion(enable)` | The second is for pointing only, without clicks | `Docs/SimpleScriptRegionAPIDocumentation.lua:73, 84` |
 | `IsMouseOver()`, `IsMouseMotionFocus()` | Inferred: the first checks only the position, so it is true below another window too, the second is not | same file, `:507, 493`; the second used in `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1290` |
 | `C_Timer.After(seconds, callback)` | 0 means the next frame | `Docs/UITimerDocumentation.lua:11` |
+| `C_Timer.NewTicker(seconds, callback)` | Runs until `Cancel()` is called on the ticker it returns | same file, `:22`; `Blizzard_Menu/Compositor.lua:350` |
+| `GetTime()` | Seconds with fractions, for measuring how long something took. May start anew between two logins. Not `GetServerTime()`: that one is reported to go back when the computer's clock is set back, and a counted time would shrink (`github.com/Stanzilla/WoWUIBugs/issues/533`, not tried on this client) | `Docs/SystemTimeDocumentation.lua:57`; used for a clock in `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua:354-360` |
+| `PlaySound(sound)`, `SOUNDKIT` | We use `IG_MAINMENU_OPTION_CHECKBOX_ON`, `IG_MAINMENU_OPTION_CHECKBOX_OFF` and `IG_MAINMENU_QUIT` | `Docs/SoundDocumentation.lua:52`; `Blizzard_SharedXML/Mainline/SoundKitConstants.lua:48, 49, 46` |
 | `UISpecialFrames` | List of global frame names that Escape hides | `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:21` |
-| `frame:SetClampedToScreen(clamped)`, `SetMovable`, `StartMoving`, `StopMovingOrSizing`, `RegisterForDrag` | | `Docs/SimpleFrameAPIDocumentation.lua` |
+| `frame:SetClampedToScreen(clamped)`, `SetMovable(movable)`, `RegisterForDrag(button)`, `StartMoving()`, `StopMovingOrSizing()` | The last two belong in `OnDragStart` and `OnDragStop` | `Docs/SimpleFrameAPIDocumentation.lua:1207, 1405, 1054, 1548, 1571` |
 | `region:SetRoundLayoutToNearestPixel(enabled)` | | `Docs/SimpleScriptRegionAPIDocumentation.lua:701` |
 | `fontString:GetStringHeight()`, `GetStringWidth()` | | `Docs/SimpleFontStringAPIDocumentation.lua:325` |
 | `fontString:GetUnboundedStringWidth()`, `GetUnboundedStringWidthForText(text)` | The second measures a text without setting it | same file, `:398, 412` |
@@ -86,6 +116,9 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `animation:SetDuration(seconds)`, `SetSmoothing(smoothing)` | | `Docs/SimpleAnimAPIDocumentation.lua:308, 386` |
 | `alphaAnimation:SetFromAlpha(alpha)`, `SetToAlpha(alpha)` | | `Docs/SimpleAnimAlphaAPIDocumentation.lua:38, 49` |
 | `button:Disable()`, `Enable()` | On a dropdown button they also clear the pressed and pointed-at look, `Blizzard_SharedXMLBase/ButtonStateBehavior.lua:102` | `Docs/SimpleButtonAPIDocumentation.lua:54, 63` |
+| `button:SetEnabled(enabled)`, `SetText(text)`, `GetFontString()`, `SetNormalFontObject(font)`, `SetHighlightFontObject(font)`, `SetDisabledFontObject(font)` | | same file, `:336, 476, 112, 423, 381, 315` |
+| `button.Left`, `Middle`, `Right` | The art of `UIPanelButtonTemplate`. The template sets `Interface\Buttons\UI-Panel-Button-Down` on mouse-down and `-Up` on mouse-up and `OnShow`, so a button that should stay pressed in needs its art set again after both | `Blizzard_SharedXML/SecureUIPanelTemplates.xml:47-63`, `SecureUIPanelTemplates.lua:44-69` |
+| `OnClick` of `UIPanelCloseButtonDefaultAnchors` | Give the button a handler of our own. The template's calls `HideUIPanel`, which refuses addons in combat and shows "action blocked" | `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:152-164`, `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:854-861` |
 | `DropdownButtonMixin.Event.OnMenuClose` | Callback of a dropdown button: `button:RegisterCallback(event, func, owner)`. The menu is already gone when it runs | `Blizzard_Menu/DropdownButton.lua:85, 320` |
 | `dropdownButton:SetMenuAnchor(anchor)`, `SetupMenu(generator)` | `generator(button, menu)` fills the menu. It runs at once if the button is shown, and asks every entry whether it is ticked | same file, `:170, 237-262, 279-286, 32` |
 | `dropdownButton:SetText(text)`, `OnButtonStateChanged()`, fields `Text`, `baseFontObject`, `disableFontObject`, `resizeToTextPadding` | Of `WowStyle1FilterDropdownTemplate`. `SetText` also sets the width, the second redraws the button's art | `Blizzard_Menu/MenuTemplates.lua:731-760, 1007-1054` |
@@ -93,6 +126,7 @@ That `GetItemInfo` is answered only by `GET_ITEM_INFO_RECEIVED`, and `RequestLoa
 | `menuEntry:AddInitializer(func)` | `func(frame)` changes the entry, its text is `frame.fontString`. If it returns nothing, the menu measures the entry | `Blizzard_Menu/Menu.lua:443, 1031-1050`, `Blizzard_Menu/Mainline/MenuVariants.lua:18` |
 | `AnchorUtil.CreateAnchor(point, relativeTo, relativePoint, x, y)` | For `SetMenuAnchor` of a dropdown button | `Blizzard_SharedXMLBase/AnchorUtil.lua:112` |
 | `panel:SetTitle(title)`, `GetTitleText()`, field `TitleContainer` | The title of the `DefaultPanel` templates and the frame it hangs in | `Blizzard_SharedXML/PortraitFrame.lua:12, 4`, `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:486` |
+| `NineSliceUtil.UpdateCornerCropping(frame, height)` | Crops the lower corners of the frame's border where they would lie over the upper ones, for a very low window | `Blizzard_SharedXML/NineSlice.lua:263` |
 | `GetLeft()`, `GetRight()`, `GetTop()` | In units of the frame's own scale, so multiply by `GetEffectiveScale()` to compare two frames. Return nothing while the frame has no place | `Docs/SimpleScriptRegionAPIDocumentation.lua:178, 211, 308` |
 | `frame:GetEffectiveScale()`, `GetID()` | A bag window's ID is its `Enum.BagIndex`, an item button's ID is its slot | `Docs/SimpleFrameAPIDocumentation.lua:381, 495`; `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:863, 1861` |
 | `hooksecurefunc(name, func)` | Runs `func` after the global function `name` and leaves that one untouched | client dump, `GlobalAPI.lua:6888` |
@@ -112,11 +146,15 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | Name | Source |
 |---|---|
 | `DefaultPanelFlatTemplate` | `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:549` |
+| `UIPanelButtonTemplate`, `UIPanelCloseButtonDefaultAnchors` | same file, `:315, 153` |
 | `WowStyle1FilterDropdownTemplate` | `Blizzard_Menu/Mainline/MenuTemplates.xml:66` |
 | `NumberFontNormalLarge`, `UserScaledFontGameNormal`, `UserScaledFontGameDisable`, `UserScaledFontGameHighlight`, `UserScaledFontGameHighlightSmall`, `UserScaledFontNumberNormalRight` | `Blizzard_Fonts_Shared/Shared/FontStyles.xml:393, 444, 445, 446, 450, 461` |
+| `GameFontHighlight`. It does not follow the Text Size | same file, `:62` |
 | Atlas `UI-Character-Info-ItemLevel-Bounce` | `Blizzard_UIPanels_Game/Camelot/CharacterFrame.xml:507` |
 | Atlases `common-stat-bar-BG`, `common-stat-bar-white`, `common-stat-bar-Mask` | `Blizzard_SharedXML/Camelot/ProgressBars/ColoredProgressBar.xml:16, 19, 25` |
 | Atlases `charactercreate-customize-dropdown-linemouseover-side`, `charactercreate-customize-dropdown-linemouseover-middle` | `Blizzard_UIPanels_Game/Camelot/SkillsFrame.xml:73, 88` |
+| Atlas `Options_HorizontalDivider` | `Blizzard_Settings_Shared/Blizzard_SettingsList.xml:19` |
+| Files `Interface\Icons\inv_misc_coin_01`, `Interface\Icons\Inv_misc_bag_08` | `Blizzard_UIPanels_Game/Mainline/QuestInfo.xml:715`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:938` |
 | File `Interface\Common\WhiteIconFrame` | `Blizzard_ItemButton/Shared/ItemButtonTemplate.xml:43` |
 | File `Interface\Store\store-item-highlight` | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:126` |
 | Values for `layer`, `point`, frame strata, blend mode, wrap mode and smoothing | `Blizzard_SharedXML/UI.xsd:32, 4, 18, 42, 178, 1503` |

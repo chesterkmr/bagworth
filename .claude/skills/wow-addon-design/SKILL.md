@@ -22,6 +22,7 @@ Read [references/ui-templates.md](references/ui-templates.md) when choosing a te
 - **Item pictures:** the real icon with `WhiteIconFrame`. **Bars:** `common-stat-bar-*`. **Row pointed at:** light strip of the game's lists.
 - **Buttons:** `UIPanelButtonTemplate`. Filters: `WowStyle1FilterDropdownTemplate` with its own menu, and our marks for what is switched off. Its red reset button stays hidden.
 - **Not final yet:** dim the number, never show a zero.
+- **Windows that stand alone** (`track-earnings`): close button with our own click handler, because the template's is blocked in combat. Notes get a reserved line. A sum stands below `Options_HorizontalDivider`, without an icon. The main button is bottom left, a button that opens another window bottom right.
 - **Spacing:** 4, 8, 12, 16. **Motion:** only after a changed amount, at most 0.3 s. **Sound:** only the game's own.
 
 ## Quality bar
@@ -104,7 +105,7 @@ Run for every change to what the player sees:
 - [ ] One quality color changed in the game options: the row follows without `/reload`
 - [ ] Text Size at maximum, which is 200%: nothing overlaps or is cut off
 - [ ] UI scale at minimum and at maximum
-- [ ] Escape closes the window
+- [ ] Escape closes the bag panel, but not the tracker
 - [ ] The longest labels fit
 
 ## Screenshot review

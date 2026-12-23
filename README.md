@@ -1,6 +1,6 @@
 # Baggregate
 
-A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on.
+A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on. A second window tracks how much gold per hour you loot.
 
 For WoW Forever 1.60.1 (Interface 16001) only. **In development**, not yet fully tested in the game.
 
@@ -18,6 +18,24 @@ Open your bags, and a panel titled "Sell Price" opens to the left of them, or ab
 All the bags you carry are counted, open or not. The bank, the keyring and items without a vendor price are not. While the game is still loading prices, the total is dimmed and a note says so.
 
 The prices are the ones the game lists. Whether a vendor always pays exactly that has not been checked yet.
+
+## The tracker
+
+The tracker measures a farming session: what you loot, and how much gold per hour that makes. Open and close it with the **Tracker** button on the panel or with `/baggregate tracker`. The counting has not been tried in the game yet.
+
+- **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** throws it away without asking. Only time and loot of a running session count.
+- **The number at the top** is coins and items divided by the counted time, as gold per hour. It appears after one minute. From 1 gold up it is rounded down to full silver.
+- **Coins** are the coins you loot, in a group only your own share.
+- **Items** is the vendor price of every item you loot, whatever its quality and whatever Filter says. There is no other source of prices. An item counts once, when you loot it. Selling, using or destroying it later changes nothing.
+- **Total** is both together.
+
+What you buy, craft, get from a quest, the mail, a trade, the bank or an auction, and refunds do not count. What comes out of an opened container or a disenchanted item counts as loot too, even if that item was counted before.
+
+While the price of a looted item is still loading, a note says so, and the item is added when the price arrives. If the game hides a loot message, or one about your coins cannot be fully read or names a second amount, such as a share for the guild bank, that loot does not count, and the window says "Some loot could not be counted."
+
+The tracker reads the game's loot messages. In Korean, looted and bought items have the same message, so only coins count there, and the window says so. The same goes for any other language with one text for both.
+
+You can drag the window. It stays open when the bags close and when you press Escape, and a session goes on while the window is closed. Each character has its own session. After logging out it is paused until you press Resume, and after `/reload` it goes on by itself. If the game crashes, everything since your last login or `/reload` is lost.
 
 ## Install
 
@@ -54,6 +72,10 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 4. Point at a row. It lights up, and the other parts of the bar darken. In the open bags the items it counts glow light blue, and every other slot goes dark. All of it ends when the mouse leaves. With separate bags, close one that holds some of the items and point at the row again: a tooltip says how many are in closed bags.
 5. Click Filter and switch a quality off. Its row disappears, the total drops, the marks appear, and the button stays where it is. Type `/reload`: the quality is still off.
 6. Close the bags and type `/baggregate`. The panel opens centred, a little above the middle of the screen. The command or Escape closes it.
+7. Press Tracker on the panel, then Start. Loot coins and an item: Coins and Items grow by the amounts in the chat and in the item's tooltip, and Total is their sum. In a group, only your share of the coins counts.
+8. With the session running, buy something, craft, hand in a quest, take gold and an item from the mail, and sell the loot. Coins, Items and Total stay as they are.
+9. Press Pause and loot something: nothing changes. Press Resume and type `/reload`: the session goes on. Log out and in again: it is paused, with the same time and amounts.
+10. Close the bags and press Escape: the tracker stays open. Close it with the X, also in a fight. The session goes on, and there is no "action blocked" message.
 
 ## License
 

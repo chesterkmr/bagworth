@@ -6,7 +6,7 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 ## Blockers before the first release
 
-- [ ] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`.
+- [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`.
 - [ ] **Check the name once more.** Baggregate must still be free on CurseForge, Wago Addons and WoWInterface, and no other addon may use `/baggregate`. Last checked 2026-12-22: no addon with that name on those three sites; the slash command was not checked. After release, never rename the folder or the SavedVariables: players would lose their settings.
 - [ ] **Confirm in game that vendors pay the listed price.** If not, say so in the description. If they do, take the sentence "Whether a vendor always pays exactly that has not been checked yet." out of `CHANGELOG.md` and README.md.
 

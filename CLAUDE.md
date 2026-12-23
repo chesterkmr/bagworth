@@ -35,12 +35,16 @@ The loop:
 - `Baggregate.toc`: addon metadata and load order
 - `Summary.lua`: turns a list of items into totals per quality; no WoW API, so it can be tested
 - `Bags.lua`: the only file that reads bags and item data
+- `Earnings.lua`: time and gold of a farming session, and the reading of loot messages; no WoW API, so it can be tested
 - `UI.lua`: the bag panel, its place beside the game's bags, the saved choice in `BaggregateDB`, and the `/baggregate` command
+- `Tracker.lua`: the tracker window, the loot events, and the saved session in `BaggregateCharacterDB`
 - `tests/toc_test.lua`: checks that the TOC and the Lua files match and compile
 - `tests/summary_test.lua`: checks the totals, shares and messages of `Summary.lua`
 - `tests/bags_test.lua`: checks `Bags.lua` with stand-ins for the game's functions
 - `tests/highlight_test.lua`: checks the highlight in `UI.lua` with stand-ins for the game's frames
 - `tests/panel_test.lua`: checks what the bag panel shows (total, rows, Filter, loading) and where it stands, with every file of the TOC loaded
+- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list and the reading of loot messages in `Earnings.lua`
+- `tests/tracker_test.lua`: checks what the tracker window shows, counts and saves, with stand-ins it shares with other tests in `tests/own_frames.lua`
 
 ## Checks
 
