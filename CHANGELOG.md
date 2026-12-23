@@ -1,3 +1,32 @@
+## v0.0.4-alpha
+
+For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new notes and tooltips in the gold tracker, the XP tracker and the history, and still the XP tracker itself, the places of the windows and the glow. Also still open:
+
+- whether a vendor always pays exactly the price the game lists
+- whether the sums beside your bags are right, and whether your choice in Filter is kept
+- whether the gold tracker counts your own loot correctly, and leaves out the loot of other group members and what you buy, craft or get by mail
+- whether a gold session keeps its time and amounts when you log out
+- whether the history saves, shows and deletes sessions as it should
+
+The two reports named under v0.0.3-alpha led to this version: that the gold tracker counted loot of another group member, and that a session was missing from the history. Neither is confirmed. What is counted and what is saved has not changed. The windows only say more about it.
+
+- **Reset in the gold tracker** says whether the session was saved to the history, and if not, why: it was under one minute, nothing was counted, or it made less than 1 copper per hour. The line stays until the next Start, `/reload` or logout. Pointing at Reset tells you beforehand about the first two reasons.
+- **The history** names the same two reasons, as long as it holds fewer than five sessions and there is room.
+- **Coins in a group:** from your first share of group coins until Reset, the gold tracker says "Coins: your share, whoever loots." The line comes after the first minute, and not while the window says that some loot could not be counted. As before, only your share is meant to count. A session you started with an older version says so only from the next share on.
+- **Reset in the XP tracker:** pointing at it says that XP sessions are not saved yet.
+
+### Install
+
+1. Download `Baggregate-v0.0.4-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one and restart the game completely, because `/reload` may not find a file that your old version did not have. Your settings, the history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
+
 ## v0.0.3-alpha
 
 For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new XP tracker and the new places of the windows, and still the glow. Also still open: whether your own loot is counted correctly, whether the history window works as it should, and whether a vendor always pays exactly the price the game lists.
@@ -9,18 +38,6 @@ For WoW Forever 1.60.1 only. **Not tried in the game yet:** the new XP tracker a
 - **Reset does not save an XP session yet.** It throws the session away without asking. Only gold sessions go to the history.
 - **Gold** is the new name of the Tracker button on the bag panel. `/baggregate tracker` still works. The panel is a little wider to fit both buttons.
 - **Windows open side by side** instead of on top of each other, as long as there is room. A window you have dragged should still open where you left it.
-
-### Install
-
-1. Download `Baggregate-v0.0.3-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, because `/reload` may not find the file that is new in this version. Your settings, the history, the places of dragged windows and a session in the gold tracker should be kept; the session is paused until you press Resume.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.2-alpha
 
