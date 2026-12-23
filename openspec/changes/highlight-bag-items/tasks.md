@@ -31,5 +31,18 @@
   - Point at a row that has another row above it and holds a single item, and use that item up from an action bar with its key, without moving the mouse: the row that takes its place lights up, and so do its items
   - Have a profession window or the auction house over the panel, and craft or post something while the mouse rests on that window where it covers a row: the bags stay as they are, and so does the tooltip
 - [ ] 4.4 Turn on `/console taintLog 1`, point at rows, then use, move and right-click items in and out of combat, and verify there is no error and no blocked action
-- [ ] 4.5 Look at the glow and the dimming at the smallest and largest interface scale and send a screenshot, which the designer compares with "Pointing at Common" in the mockup of `show-bag-value`, apart from the color of the glow, which is light blue as confirmed, and verify overlays line up with the slots. Then click a row while another window lies over the bags, and verify neither the glow nor the dimming comes to lie over that window
+- [ ] 4.5 After group 5, look at the glow and the dimming at the smallest and largest interface scale and send a screenshot, which the designer compares with "Pointing at Common" in the mockup of `show-bag-value`, apart from the glow, which is the one of decision 2, and verify overlays line up with the slots. Then click a row while another window lies over the bags, and verify neither the glow nor the dimming comes to lie over that window
 - [ ] 4.6 With no bag window open, type `/baggregate` and point at a row, and verify the tooltip says that highlighting works only in the game's own bag windows. If a replacement bag addon is at hand, repeat it there with its bags open
+
+## 5. Stronger glow, for v0.0.2-alpha
+
+- [ ] 5.1 Replace the glow in `UI.lua` with the one of decision 2 (`GLOW_SIZE`, `createOverlay()`, `highlight(part)`), and let `tests/highlight_test.lua` check its atlas, blend mode and size instead of `GLOW_FILE`. The stand-ins do not remember an atlas or a blend mode yet: add that in this test, the only one that needs it. Verify `luacheck .` is clean, every test passes, and the highlight test covers:
+  - Uncommon items glow green, and after "Moving to another row" the Common ones glow white, although the overlays were made for Uncommon
+  - a quality for which the game names no atlas glows white
+  - it fails when the atlas is set only once, when the overlay is created
+- [ ] 5.2 Say in README.md ("Point at a row" and step 4 of "Testing in the game") that the items glow in the color of their quality, gray and white ones white. In `forever-api.md` add `ColorManager.GetAtlasDataForNewItemQuality` with what decision 2 found out about it, and put the `bags-glow-` atlases in the place of the old file. Verify each new name has a source, and that `grep -rn "store-item-highlight\|light blue" README.md UI.lua tests .claude/skills` finds nothing
+- [ ] 5.3 Add the section `## v0.0.2-alpha (unreleased)` at the top of `CHANGELOG.md`, with one line for players: the items of the row you point at now glow in the color of their quality and are easier to see. "Install" and "Problems" move only at the release, see step 1 of "Each release" in `release.md`. Verify the section of v0.0.1-alpha is unchanged
+
+## 6. In-game check of the new glow
+
+- [ ] 6.1 **Owner**: Point at every row you have, gray and white first, and verify the items stand out clearly from the darkened ones, in the color of their quality and without pulsing. Look closely at icons of the same color as the glow, and at very light and very dark ones. Then loot an item and point at its row before you touch the item, and verify it stands out as well. If one is too weak, send a screenshot

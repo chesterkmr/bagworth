@@ -1,6 +1,6 @@
 ## Context
 
-`show-bag-value` gives us the panel, its rows, and a list of items with their bag, slot, quality and price. It also settles how a row looks when the player points at it. This change adds only the glow, the dimming and the tooltip. A preview of glow and dimming is in that change's [mockup.html](../show-bag-value/mockup.html), under "Pointing at Common". Source names (UI, CF, Docs, Dump) are the same as in that change's design.md, and XML is UI `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml`. Client build 1.60.1 (71542). Nothing here was run in game.
+`show-bag-value` gives us the panel, its rows, and a list of items with their bag, slot, quality and price. It also settles how a row looks when the player points at it. This change adds only the glow, the dimming and the tooltip. A preview of glow and dimming is in that change's [mockup.html](../show-bag-value/mockup.html), under "Pointing at Common"; the glow there is gold and out of date, see decision 2. Source names (UI, CF, Docs, Dump) are the same as in that change's design.md, and XML is UI `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml`. Client build 1.60.1 (71542). The highlight is part of v0.0.1-alpha. The owner has tried it in the game, but the checks in `tasks.md` are still open.
 
 The bag's item buttons are also what the player clicks to use an item. Code of ours that writes to them can make the game block those clicks in combat. That rules out most ways of changing how they look.
 
@@ -12,7 +12,7 @@ The bag's item buttons are also what the player clicks to use an item. Code of o
 
 **Non-Goals:**
 - Windows of replacement bag addons. Each needs its own integration: other Forever addons carry separate code for Bagnon, Baganator and others.
-- Animation.
+- Animation. The glow does not pulse.
 
 ## Decisions
 
@@ -27,10 +27,19 @@ The addons ForeverLevelingBiS and Pawn also use own frames on this client (seen 
 - Children of our panel. It is toplevel, so a click on a row raises it with all its children, and the dark layer was then drawn over any window that lies on the bags.
 - The strata `HIGH`. The loot window and the split dialog are there (UI `Blizzard_UIPanels_Game/Mainline/LootFrame.xml:116`, `Blizzard_FrameXML/Camelot/StackSplitFrame.xml:3`), and the dark layer could cover them.
 
-**2. The glow is the texture the game uses itself.**
-`Interface\Store\store-item-highlight` marks the items of a bag slot the player points at in the combined bag (`BagIndicator`, XML:126). There it has the size of its file, 64 by 64, centred on a button of 37 by 37 (XML:78), and the default blend mode `BLEND` (UI `Blizzard_SharedXML/UI.xsd:632`). Ours is the same: centred, `BLEND`, 64/37 of the overlay's `GetWidth()`. A fixed 64 would be too large when the game shrinks the bags, because the panel keeps its scale. The visible part is a light blue ring 39 wide, so it does not reach the next slot (file 902180 of this build, read at wago.tools).
+**2. The glow is the one the game lays on new items, in the color of the quality.**
+Decided by the owner on 2026-12-23, after the first glow was barely visible in the game. It is the `NewItemTexture` of the item buttons (XML:116): centred, blend mode `ADD`. Ours stays at full strength, where the game lets it pulse between 1 and 0.2 (XML:87-88).
+
+- **Picture:** `ColorManager.GetAtlasDataForNewItemQuality(quality)` returns the name of an atlas, or nil for a quality without one. Then it is `bags-glow-white`, as in the game (CF:1888-1893). Poor and Common are white, Uncommon green, Rare blue, Epic purple, Legendary orange (UI `Blizzard_Colors/Mainline/ColorConstants.lua:52-61`). Nothing in `Camelot/` overrides this.
+- **When it is set:** in `highlight(part)`, for `part.quality`, on every overlay that glows. Overlays are reused, so one would otherwise keep the color of the row before.
+- **Player's own quality colors:** the function leaves them out (UI `Blizzard_Colors/Mainline/ColorManager.lua:154-157`). The row then has the player's color and the glow the standard one, like the game's own glow on new items.
+- **Size:** 39/37 of the overlay's `GetWidth()`. The atlases are 39 by 39 (Dump `AtlasInfo.lua:3936-3949`), the button 37 by 37 (XML:78). The atlas size itself would be too large when the game shrinks the bags, because the panel keeps its scale. Slots lie 5 apart (CF:26-27), so the glow does not reach the next one.
+- **On an item just looted** the game's glow of the same color lies below ours, so the item shines a little brighter and pulses slightly, and one that is not counted pulses faintly under the dark layer. Neither is wrong, so nothing is built for it. [Inference]
+
 The dark layer is black at 60%, a named constant. Bright against dark also works without telling colors apart.
-*Rejected:* a glow in the quality's color. Poor would glow gray and be nearly invisible.
+*Rejected:*
+- The light blue `Interface\Store\store-item-highlight`, which marks the items of a bag slot the player points at (XML:126). Built and tried in v0.0.1-alpha. With its blend mode `BLEND` it covers the icon instead of adding light. Calculated from the textures of this build on plain test areas, it brightens dark ones, gray and colored ones only a little, and darkens light ones. The new glow brightens all of them (files 902180 and 969828, read at wago.tools).
+- `bags-glow-white`, tinted with the player's quality color. It would follow a changed color, but Poor would glow gray, and the white picture is fainter at the edge than the colored ones.
 
 **3. `Summary.lua` returns the counted items with each row.**
 `row.items` lists the items as `Bags.lua` delivered them, each with its `bag` and `slot`. `ns.summarize` adds an item right where it adds its value to the row, so the two cannot drift apart. `drawParts` keeps the list with the row's part, where `pointAt` finds it.
@@ -72,7 +81,7 @@ It opens above and to the left of the row and does not cover the bags. Blizzard 
 
 ## Where this departs from the project skills
 
-Nothing in the design skill. The coding skill says only `Bags.lua` reads bags. `UI.lua` here looks at the game's bag windows, not at bag contents. The skill gets one sentence that says so, and one on the new test.
+The design skill wants quality colors to follow the player's own. The glow does not, see decision 2. The coding skill says only `Bags.lua` reads bags. `UI.lua` here looks at the game's bag windows, not at bag contents. The skill gets one sentence that says so, and one on the new test.
 
 ## Other WoW functions used
 
@@ -81,12 +90,15 @@ Everything not listed is already in `forever-api.md`.
 | Name | Source |
 |---|---|
 | `EnumerateValidItems`, `GetBagID` | CF:575, 1845 |
+| `ColorManager.GetAtlasDataForNewItemQuality` | UI `Blizzard_Colors/Mainline/ColorManager.lua:154`, used in CF:1888 |
+| Atlases `bags-glow-white`, `-green`, `-blue`, `-purple`, `-orange` | UI `Blizzard_Colors/Mainline/ColorConstants.lua:52-61` |
 | `IsMouseMotionFocus` | Docs `SimpleScriptRegionAPIDocumentation.lua:493`, used in CF:1290 |
 | `GameTooltip:SetOwner`, `IsOwned` | Dump `WidgetAPI.lua:1213, 1204`, used in CF:2068 and UI `Blizzard_UIPanels_Game/Mainline/LootFrame.lua:465` |
 | `GameTooltip_SetTitle`, `GameTooltip_AddNormalLine` | UI `Blizzard_SharedXML/SharedTooltipTemplates.lua:128, 142` |
 
 ## Risks / Trade-offs
 
+- [The new glow could still be too weak. On very dark icons the white one of Poor and Common brightens about as much as the old one did, and on nearly white icons there is little left to brighten] [Inference] → Task 6.1 looks at these first. If it is too weak, ask the owner about laying the same picture twice.
 - [One overlay per slot means a hundred or more frames with large bags] → They are made once, when a row is first pointed at. Measure with `debugprofilestop()` before changing anything.
 - [Overlays could still influence item clicks in combat in a way the sources do not show] → The combat check in the tasks. If it fails, the highlight is not shown in combat.
 - [If the game does not report the new focus while the mouse is still, the row now under it can stay unlit until the mouse moves. That also goes for a panel that opens below the mouse] [Unverified] → Low, see task 4.3.
