@@ -38,6 +38,7 @@ local function newGame(stacks, saved)
   function Own.GetUnboundedStringWidthForText(_, text) return #text * LETTER_WIDTH end
   function Own:GetUnboundedStringWidth() return #self.text * LETTER_WIDTH end
   function Own:GetWidth() return self.width or 0 end
+  function Own:SetHeight(height) self.height = height end
   function Own:SetAlpha(alpha) self.alpha = alpha end
   function Own:SetValue(value) self.value = value end
   function Own:SetStatusBarColor(...) self.tint = table.concat({ ... }, " ") end
@@ -57,7 +58,7 @@ local function newGame(stacks, saved)
       IsVisible = function() return edges[name] ~= nil end,
       GetID = function() return 0 end,
       GetLeft = get("left"), GetTop = get("top"), GetRight = get("right"),
-      GetEffectiveScale = function() return 1 end,
+      GetEffectiveScale = function() return name:find("^bag") and game.bagScale or 1 end,
     })
     names[window] = name
     return window
@@ -186,6 +187,7 @@ local function newGame(stacks, saved)
   end
 
   function game.total()
+    assert(panel.number:IsVisible(), "the total is hidden")
     return panel.number.text .. assert(({ [1] = "", [0.65] = " dimmed" })[panel.number.alpha], "alpha of the total")
   end
 
@@ -212,11 +214,22 @@ local function newGame(stacks, saved)
   function game.words()
     local words = {}
     for _, object in ipairs(created) do
-      if object.parent == panel.content and object ~= panel.number and not object.template and object.text ~= "" then
+      if object.parent == panel.content and object ~= panel.number and not object.template and object:IsVisible()
+        and object.text ~= "" then
         table.insert(words, object.text)
       end
     end
     return table.concat(words, " ")
+  end
+
+  -- The heights of the marks beside Filter from Poor upward, or "" while they are hidden.
+  function game.marks()
+    local heights = {}
+    for _, object in ipairs(created) do
+      local isMark = object.parent and object.parent.width == 44 and object.height
+      if isMark and object:IsVisible() then table.insert(heights, object.height) end
+    end
+    return table.concat(heights, " ")
   end
 
   function game.place()
@@ -257,10 +270,12 @@ do
   local game = newGame(stacks)
   game.click("Poor")
   expect("Poor off", game, "200", "Uncommon 200 100%", "")
+  expectEqual("marks while Poor is off", game.marks(), "2 10 10 10 10 10")
   game = newGame(stacks, game.save())
   expect("Poor off after the next login", game, "200", "Uncommon 200 100%", "")
   game.click("Poor")
   expect("Poor on again", game, "250", "Poor 50 20%, Uncommon 200 80%", "")
+  expectEqual("marks while every quality is on", game.marks(), "")
   for quality = 0, 5 do game.click(QUALITY_NAMES[quality]) end
   expect("every quality off", game, "", "", "Every quality in your bags is switched off.")
   game.click("Poor")
@@ -333,6 +348,9 @@ do
   expectEqual("just enough room at the edge of the screen", game.place(), LEFT_OF .. "bag 1")
   game.openBag(1, ROOM - 1, 300)
   expectEqual("no room at the edge of the screen", game.place(), ABOVE .. "bag 1")
+  game.bagScale = 0.75
+  game.openBag(1, ROOM, 300)
+  expectEqual("no room beside bags that the game has shrunk", game.place(), ABOVE .. "bag 1")
 end
 
 print("panel_test: ok")
