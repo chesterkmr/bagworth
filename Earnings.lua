@@ -1,15 +1,19 @@
 -- Counts what a farming session brought in: its time, its gold per hour and the items waiting for a price.
--- Also reads the messages in which the game reports loot.
+-- Also decides what the history keeps of it, and reads the messages in which the game reports loot.
 -- Pure Lua: no WoW globals here. Time, prices and the client's texts are passed in, so all of it can be tested
 -- outside the game.
 --
--- A session is { activeSeconds, runningSince, coins, items, waiting, isIncomplete }. The game saves it, so it
--- holds only plain values. Amounts are in copper.
+-- A session is { activeSeconds, runningSince, coins, items, waiting, isIncomplete, startedAt, zone }. The game saves
+-- it, so it holds only plain values. Amounts are in copper.
 -- "now" is in seconds, may have fractions, and comes from a clock that only runs forward during one login.
 -- It is unrelated to the clock of the last login, so a saved runningSince is never compared with it.
 --   activeSeconds: counted up to runningSince, the moment the clock last started, which is nil while paused
 --   waiting: [item link] = count, looted but not in items yet, because the price is still missing
 --   isIncomplete: true once some loot could not be counted
+--   startedAt, zone: when and where the player pressed Start, in seconds since 1970 and in the language of the game.
+--     A session from v0.0.1-alpha has neither.
+--
+-- The history is a list of { startedAt, zone, character, seconds, copper, isIncomplete }, the last started first.
 
 local _, ns = ...
 
@@ -17,8 +21,11 @@ local SECONDS_PER_HOUR = 3600
 local MIN_SECONDS = 60 -- with less, one lucky drop would give an absurd amount per hour
 local SILVER, GOLD = 100, 10000 -- in copper
 
-function ns.startSession(now)
-  return { activeSeconds = 0, runningSince = now, coins = 0, items = 0, waiting = {}, isIncomplete = false }
+function ns.startSession(now, startedAt, zone)
+  return {
+    activeSeconds = 0, runningSince = now, coins = 0, items = 0, waiting = {}, isIncomplete = false,
+    startedAt = startedAt, zone = zone,
+  }
 end
 
 -- Returns the counted seconds with their fractions. Whoever shows them rounds down.
@@ -51,11 +58,14 @@ function ns.reopenSession(session, now, isReload)
 end
 
 -- Returns copper per hour, or nil in the first minute. From 1 gold up it is rounded down to full silver.
-function ns.getPerHour(session, now)
-  local seconds = ns.getSeconds(session, now)
+function ns.getRate(copper, seconds)
   if seconds < MIN_SECONDS then return end
-  local perHour = math.floor((session.coins + session.items) * SECONDS_PER_HOUR / seconds)
+  local perHour = math.floor(copper * SECONDS_PER_HOUR / seconds)
   return perHour < GOLD and perHour or perHour - perHour % SILVER
+end
+
+function ns.getPerHour(session, now)
+  return ns.getRate(session.coins + session.items, ns.getSeconds(session, now))
 end
 
 -- Puts looted items on the waiting list. Only countWaiting counts them.
@@ -84,6 +94,53 @@ function ns.countWaiting(session, getPrice)
     end
   end
   return session.items > itemsBefore
+end
+
+-- Returns the session as an entry of the history, or nil with less than a minute or less than 1 copper per hour.
+-- finishedAt, also in seconds since 1970, stands in for a missing startedAt.
+-- onlyCoins: whether items are not counted in the language of the game.
+function ns.toEntry(session, now, finishedAt, character, onlyCoins)
+  local perHour = ns.getPerHour(session, now)
+  if not perHour or perHour == 0 then return end
+  return {
+    startedAt = session.startedAt or finishedAt,
+    zone = session.zone,
+    character = character,
+    seconds = ns.getSeconds(session, now),
+    copper = session.coins + session.items,
+    isIncomplete = session.isIncomplete or onlyCoins or next(session.waiting) ~= nil,
+  }
+end
+
+-- Of two that were started at the same time, the one added last comes first.
+function ns.addEntry(history, entry)
+  local place = 1
+  while history[place] and history[place].startedAt > entry.startedAt do
+    place = place + 1
+  end
+  table.insert(history, place, entry)
+end
+
+-- Removes this very table, never another one with the same values.
+function ns.removeEntry(history, entry)
+  for place, saved in ipairs(history) do
+    if saved == entry then
+      table.remove(history, place)
+      return
+    end
+  end
+end
+
+-- Returns the entry with the most copper per hour, among equals the first, and that amount. Nil for an empty list.
+function ns.getBest(history)
+  local best, bestRate
+  for _, entry in ipairs(history) do
+    local rate = ns.getRate(entry.copper, entry.seconds)
+    if not best or rate > bestRate then
+      best, bestRate = entry, rate
+    end
+  end
+  return best, bestRate
 end
 
 -- Grammar codes in the client's texts, by the character after the "|", and how to split what follows it into

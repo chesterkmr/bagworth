@@ -1,6 +1,6 @@
 -- Run from the repo root: luajit tests/earnings_test.lua
--- Loads Earnings.lua the way the game does and checks the session time, gold per hour, the waiting list and the
--- reading of loot messages.
+-- Loads Earnings.lua the way the game does and checks the session time, gold per hour, the waiting list, the history
+-- and the reading of loot messages.
 
 local ns = {}
 assert(loadfile("Earnings.lua"))("Baggregate", ns)
@@ -205,6 +205,121 @@ do
   ns.addItem(session, "wool", 1)
   expectPass("a pass and new loot inside a price call", session, getPriceAndLoot, true, 33)
   expectPass("the new loot is counted by the next pass", session, getPrice, true, 88)
+end
+
+-- History
+
+local STARTED_AT, FINISHED_AT = 1700000000, 1700090000 -- any two times, in seconds since 1970
+
+local function startInWestfall(coins)
+  local session = ns.startSession(START, STARTED_AT, "Westfall")
+  session.coins = coins
+  return session
+end
+
+local function toEntry(session, seconds, onlyCoins)
+  return ns.toEntry(session, START + seconds, FINISHED_AT, "Anna", onlyCoins or false)
+end
+
+do
+  local session = startInWestfall(50 * SILVER)
+  session.items = 1 * GOLD
+  local entry = toEntry(session, 30 * MINUTE)
+  expectEqual("saving a running session, start", entry.startedAt, STARTED_AT)
+  expectEqual("saving a running session, zone", entry.zone, "Westfall")
+  expectEqual("saving a running session, character", entry.character, "Anna")
+  expectEqual("saving a running session, length", entry.seconds, 30 * MINUTE)
+  expectEqual("saving a running session, amount", entry.copper, 1 * GOLD + 50 * SILVER)
+  expectEqual("saving a running session, incomplete", entry.isIncomplete, false)
+  expectEqual("saving a running session, gold per hour", ns.getRate(entry.copper, entry.seconds), 3 * GOLD)
+end
+
+do
+  local session = startInWestfall(5 * SILVER)
+  ns.pauseSession(session, START + 30 * MINUTE + 0.5)
+  expectEqual("paused time is left out, fractions are kept",
+    toEntry(session, 30 * MINUTE + 2 * HOUR).seconds, 30 * MINUTE + 0.5)
+end
+
+expectEqual("too short", toEntry(startInWestfall(5 * SILVER), 59.9), nil)
+expectEqual("just long enough", toEntry(startInWestfall(5 * SILVER), 60).seconds, 60)
+expectEqual("no loot", toEntry(startInWestfall(0), 20 * MINUTE), nil)
+expectEqual("1 copper in two hours", toEntry(startInWestfall(1), 2 * HOUR), nil)
+
+do
+  local session = startInWestfall(10 * SILVER)
+  session.isIncomplete = true
+  expectEqual("hidden loot", toEntry(session, 5 * MINUTE).isIncomplete, true)
+end
+
+do
+  local session = startInWestfall(10 * SILVER)
+  ns.addItem(session, "sword", 1)
+  local entry = toEntry(session, 5 * MINUTE)
+  expectEqual("price still missing at the end, incomplete", entry.isIncomplete, true)
+  expectEqual("price still missing at the end, amount", entry.copper, 10 * SILVER)
+  session.coins = 0
+  expectEqual("only loot without its price", toEntry(session, 5 * MINUTE), nil)
+end
+
+expectEqual("only coins counted", toEntry(startInWestfall(10 * SILVER), 5 * MINUTE, true).isIncomplete, true)
+
+do
+  local session = ns.startSession(START) -- as v0.0.1-alpha did
+  session.coins = 10 * SILVER
+  local entry = toEntry(session, 5 * MINUTE)
+  expectEqual("a session without a start, start", entry.startedAt, FINISHED_AT)
+  expectEqual("a session without a zone, zone", entry.zone, nil)
+end
+
+local function expectHistory(name, history, expected)
+  expectEqual(name .. ", number of entries", #history, #expected)
+  for place, entry in ipairs(expected) do
+    expectEqual(name .. ", place " .. place, history[place], entry)
+  end
+end
+
+do
+  local history = {}
+  local monday, tuesday, wednesday = { startedAt = 1 }, { startedAt = 2 }, { startedAt = 3 }
+  ns.addEntry(history, tuesday)
+  ns.addEntry(history, wednesday)
+  expectHistory("the newest first", history, { wednesday, tuesday })
+  ns.addEntry(history, monday)
+  expectHistory("started earlier, reset later", history, { wednesday, tuesday, monday })
+  local alsoTuesday = { startedAt = 2 }
+  ns.addEntry(history, alsoTuesday)
+  expectHistory("two with the same start", history, { wednesday, alsoTuesday, tuesday, monday })
+end
+
+do
+  local function createEntry() -- the same values every time, so that only the table itself tells them apart
+    return toEntry(startInWestfall(10 * SILVER), 5 * MINUTE)
+  end
+  local first, second, third = createEntry(), createEntry(), createEntry()
+  local history = { first, second, third }
+  ns.removeEntry(history, second)
+  expectHistory("the middle one removed, others with the same values stay", history, { first, third })
+  ns.removeEntry(history, second)
+  expectHistory("removing one that is no longer there", history, { first, third })
+end
+
+local function expectBest(name, history, entry, perHour)
+  local best, bestRate = ns.getBest(history)
+  expectEqual(name .. ", entry", best, entry)
+  expectEqual(name .. ", gold per hour", bestRate, perHour)
+end
+
+do
+  local steady = { seconds = HOUR, copper = 10 * GOLD }
+  local lucky = { seconds = 2 * MINUTE + 10, copper = 50 * SILVER }
+  local slow = { seconds = HOUR, copper = 5 * GOLD }
+  expectBest("short and lucky", { steady, lucky, slow }, lucky, 13 * GOLD + 84 * SILVER)
+  expectBest("best of one entry", { slow }, slow, 5 * GOLD)
+  expectBest("best of an empty list", {}, nil, nil)
+  -- Equal as shown, although the second one earned a little more.
+  local newer, older = { seconds = HOUR, copper = 5 * GOLD + 1 }, { seconds = HOUR, copper = 5 * GOLD + 2 }
+  expectBest("a tie", { newer, older }, newer, 5 * GOLD)
 end
 
 -- Loot messages

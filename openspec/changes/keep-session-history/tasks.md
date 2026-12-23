@@ -2,7 +2,7 @@
 
 ## 1. Rules
 
-- [ ] 1.1 Add the functions of decision 2 to `Earnings.lua`, let `ns.getPerHour` call `ns.getRate`, extend the comment on the session's fields, and extend `tests/earnings_test.lua`. Verify all checks pass, the old cases for gold per hour are unchanged, and the test covers:
+- [x] 1.1 Add the functions of decision 2 to `Earnings.lua`, let `ns.getPerHour` call `ns.getRate`, extend the comment on the session's fields, and extend `tests/earnings_test.lua`. Verify all checks pass, the old cases for gold per hour are unchanged, and the test covers:
   - "Saving a running session", "Paused time is left out", "Too short" at 59.9 seconds, "Just long enough", "No loot", and 1 copper in two hours, which is not saved
   - "Hidden loot", "Price still missing", an item without its price as the only loot, which is not saved, `onlyCoins`, and a session without `startedAt` and `zone`
   - adding: the newest first, one that was started earlier but reset later, two with the same start
