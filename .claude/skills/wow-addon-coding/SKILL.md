@@ -17,7 +17,8 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 ## Globals and files
 
 - Share between files only through the addon table: `local _, ns = ...` at the top of the file. Name the first value `addonName` only where it is used, or `luacheck` complains.
-- Make everything `local`. The only globals we create are the slash command, the frame name of each window, the two SavedVariables tables, and later the compartment function. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
+- Make everything `local`. The only globals we create are the slash command, the frame name of each window, the two SavedVariables tables, and the three functions that the TOC names for the entry at the minimap: `BaggregateMinimapClick`, `BaggregateMinimapEnter` and `BaggregateMinimapLeave`. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
+- Lua allows 200 locals at a time at the top level of a file, and `UI.lua` holds 198. With three more it does not load, and the addon does not work. Give a new part a file of its own or a `do ... end` block, like the entry at the minimap.
 - When `luacheck` reports an unknown WoW global, confirm it exists on Forever before adding it to `.luacheckrc`.
 - Keep `Summary.lua` and `Earnings.lua` free of WoW globals, so that they can be tested outside the game. The first takes a list of items and returns totals. The second gets the time, the readings of the XP bar, the client's texts and the price lookup passed in.
 - Only `Bags.lua` reads what is in the bags, asks for item prices and handles bag events. Item events also go to `Tracker.lua`, but only while a looted item waits for its price.
@@ -90,7 +91,9 @@ end
 
 - Create each window while its file loads, with a global name and hidden. The bag panel gets its place each time it is drawn, except while the player carries it.
 - A window that can be dragged also needs a default position. `ns.placeWindow` gives it one: call it at every opening, after the window was measured. The client stores the position after `StartMoving`, but restores it only for named frames created before `PLAYER_LOGIN`. Source is the wiki; not confirmed on Forever.
-- The bag panel has drag code of its own instead of `ns.makeMovable`. That function leaves a window where it is let go, but the panel has to land beside the bags. It would also put the panel among the windows whose lower edges the others line up with. `SetDontSavePosition(true)` is there because `UI.lua` saves the place itself.
+- The bag panel has drag code of its own instead of `ns.makeMovable`. That function leaves a window where it is let go, but the panel has to land beside the bags. It would also put the panel among the windows whose upper edges the others line up with. `SetDontSavePosition(true)` is there because `UI.lua` saves the place itself.
+- A tracker is one frame with two forms. What only the large form shows belongs in `window.body`, what only the small one shows in `window.smallBody`, and title, number and time are in both. `ns.createBarBox`, `ns.createRow` and `ns.createButton` choose `window.body` by themselves.
+- Write `isOpen` and `isSmall` of `window.state` at the click, never in `OnShow` or `OnHide`: these also run when the player hides the whole interface. `top` is also written at an opening and at another Text Size, because both can change the height (decisions 3 and 5 of `minimize-trackers`).
 - Never anchor anything of the game to the panel. It hangs on a bag window, never the other way round. If a protected frame hangs on it, the panel counts as protected too, and the game blocks moving it in combat (decision 16 of `move-bag-panel`, from the wiki).
 - Close on Escape by adding the frame's name to `UISpecialFrames`. Not the two trackers: the game also closes that list when the player loses control of the character, in the middle of a fight.
 - Create row frames once and reuse them. Frames are never freed.

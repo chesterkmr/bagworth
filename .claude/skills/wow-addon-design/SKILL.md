@@ -24,6 +24,7 @@ Read [references/ui-templates.md](references/ui-templates.md) when choosing a te
 - **Not final yet:** dim the number, never show a zero.
 - **Windows that stand alone** (`track-earnings`): close button with our own click handler, because the template's is blocked in combat. Notes get a reserved line. After Reset that line says what became of the session, until the next Start. Reset has a tooltip that explains it before the click. A sum stands below `Options_HorizontalDivider`, without an icon. The main button is bottom left, a button that opens another window bottom right.
 - **XP window** (`track-xp`, with a build sheet of its own): built like the gold tracker. Its bar is not what the number is made of but the level, in the blue and purple of the game's own XP bar: dark what was there before the session, bright what the session added, and a low strip for the rested XP. The time to the next level and the rested XP stand above the three parts of Total, in rows without an icon. XP is written with `BreakUpLargeNumbers`, in the fonts of money.
+- **Small form** (`minimize-trackers`, with a build sheet of its own): both trackers have one, the history and the bag panel do not. The game's red arrow beside the X switches. The small form is as wide as the large one and keeps title, number and time in their places. To the left of them is one button to start and pause, to the right "Paused". Nothing in it flashes. Everything else that the large form shows, every note too, stands in a tooltip while the player points at the window. X, arrow and button have a tooltip as well.
 - **Spacing:** 4, 8, 12, 16. **Motion:** only after a changed amount, at most 0.3 s. **Sound:** only the game's own.
 
 ## Quality bar
@@ -61,7 +62,7 @@ The window should feel modern and rich, and be easy and pleasant to use. It does
 | The bag panel | Child of `UIParent`, attached to the bags. It opens and closes with them, so it has no close button. It can be dragged, but only to another side of the bags. While no bag window of the game is open, it can be put anywhere |
 | A window that stands on its own | `DefaultPanelFlatTemplate` with `SetTitle()`, movable. It has no close button of its own: add `UIPanelCloseButtonDefaultAnchors` |
 | Detail about one row | `GameTooltip` |
-| Opening it | `/baggregate`. If a spec asks for a click target, the addon compartment on the minimap; no minimap button library |
+| Opening it | `/baggregate`. The trackers also have their buttons on the bag panel and one entry in the game's addon list at the minimap: click for gold, right-click for XP. No minimap button of our own and no library for one |
 | Options, once there is a real one | Vertical Settings page |
 
 Edit Mode: no documented way for addon frames to join it was found. Use a normal movable frame.

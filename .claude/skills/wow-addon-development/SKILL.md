@@ -41,7 +41,8 @@ Rules:
 - Keep one `Baggregate.toc` without a suffix. Its name must match the addon folder's name.
 - Files load from top to bottom. List a new file below the files it uses. A file that is not listed never loads, and `tests/toc_test.lua` fails on it.
 - Lines are read up to 1,024 characters.
-- Add a field only when something needs it: `AddonCompartmentFunc` with the minimap entry, `X-Curse-Project-ID` with the CurseForge project.
+- Add a field only when something needs it, such as `X-Curse-Project-ID` with the CurseForge project.
+- `AddonCompartmentFunc`, `AddonCompartmentFuncOnEnter` and `AddonCompartmentFuncOnLeave` make the entry in the game's addon list at the minimap. They name three global functions of `UI.lua`, which stand in `.luacheckrc` too. Change a name in all three files.
 - No libraries and no Ace3. The client already covers what this addon needs.
 
 ## Saved settings
@@ -55,15 +56,20 @@ Two more fields hold where the player has dragged the bag panel. `UI.lua` reads 
 
 `BaggregateCharacterDB` is saved for each character. It holds `session`, the session of the gold tracker, and `xpSession`, that of the XP tracker. Each is missing without a session. `Earnings.lua` says what they hold. `Tracker.lua` takes over the first after a login or a reload, `XP.lua` the second, and a damaged one counts as none.
 
+Two more fields hold how the player has left the two windows: `trackerWindow` and `xpWindow`, each `{ isOpen = boolean, isSmall = boolean, top = number }`. `UI.lua` reads and writes them.
+
+- `top` is where the upper edge of the window belongs. It is there only while the window had to move up from there, because its large form had no room at the lower edge of the screen.
+- Without a table there, the window is large, and open if there is a session. So it is at the first login of a character, and once after an update from v0.0.4-alpha or older. The table is then saved at once.
+
 For another setting in `BaggregateDB`:
 
 1. Read and write it only after `ADDON_LOADED` with our own addon name. Saved data is not there before that.
 2. Fill the missing default where `UI.lua` creates the table, behind its own `== nil` check. `x = x or true` turns a saved `false` back on.
 3. Add no version field and no migration code until the shape of the table changes for the first time.
 
-The bag panel is the only window whose place `UI.lua` saves itself. For the others, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them.
+The bag panel is the only window whose place `UI.lua` saves itself, apart from `top` above. For the others, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them.
 
-Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every opening: for both trackers at the left edge of the screen, for the history beside the gold tracker. It goes past our other windows, with the lower edges in line, and past the bag panel and the bags. Without a free place it lies over our other windows. An open window never moves because another one opens. The others make room for a new window only if it calls `ns.makeMovable`.
+Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every opening: for both trackers at the left edge of the screen, for the history beside the gold tracker. It goes past our other windows, with the upper edges in line, and past the bag panel and the bags. A small tracker is placed as if it were large, so that it has room to grow. Without a free place it lies over our other windows. An open window never moves because another one opens, except after a login or a reload: when a dragged tracker comes back, the one that was never dragged looks for its place once more. The others make room for a new window only if it calls `ns.makeMovable`.
 
 ## Work loop
 
@@ -99,10 +105,13 @@ You cannot see the game. Give the user the steps that match the change, wait for
 
 - [ ] Log in, open the window straight away: loading items are marked and then resolve
 - [ ] Only for a window that can be dragged: `/reload`, open, close, drag, `/reload` again: the position is kept
+- [ ] Make one tracker small and close the other. `/reload`: both are as you left them. Drag the small one to the lower edge of the screen, make it large and small again: it is back in its place
+- [ ] Log in with a paused session whose window is closed: one line in the chat after about three seconds, none after `/reload`
+- [ ] In the game's addon list at the minimap, point at Baggregate, click and right-click: a tooltip, the gold tracker, the XP tracker
 - [ ] Drag the bag panel above the bags, and to a corner while the bags are closed. `/reload`: it opens at both places again. A right-click on its title puts it back, on the left and in the middle
 - [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag
 - [ ] Open the window with empty bags, or as close to that as possible
-- [ ] Open and close it in combat
+- [ ] Open and close it in combat, and make a tracker small and large there
 - [ ] Compare one row with the tooltip prices of its items, stacks included
 - [ ] For a visible change, the accessibility check in `wow-addon-design`
 

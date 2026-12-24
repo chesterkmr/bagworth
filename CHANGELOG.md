@@ -1,6 +1,20 @@
 ## v0.0.5-alpha (unreleased)
 
-For WoW Forever. This version lets you drag the bag panel to another side of your bags.
+For WoW Forever. This version lets you make both trackers small, brings them back after login as you left them, adds an entry at the minimap, and lets you drag the bag panel to another side of your bags.
+
+### Trackers
+
+- **The red arrow** beside the X makes a tracker small, and large again. Small, it shows the number, the time and a button to start and pause. A click on that button by accident pauses the session, and what you loot or gain in XP from then on does not count.
+- **Point at a small tracker** to see the rest: the amounts and every note. The small window itself does not show that there is a note, such as "Some loot could not be counted."
+- **The X** closes the window, and the session goes on. Nothing on the screen then shows that a session is running. Pointing at the X tells you how to open the window again.
+- **After login and `/reload`** each tracker comes back as you left it: open or closed, small or large. After this update, one with a session opens once more, even if you had closed it.
+- **A line in the chat** after login tells you about a paused session whose window is closed. There is none after `/reload`, and none for an XP session that has stopped at level 60.
+- **At the minimap**, the game's addon list has an entry for Baggregate. Click it for the gold tracker, right-click it for the XP tracker. Point at it to see both numbers.
+- **A new small number at the minimap** appears if you have no other addon in that list. Baggregate has no option to hide it.
+- **Windows you have never dragged** now stand with their upper edges in line. So the XP tracker beside the gold tracker, and the history, open lower than before.
+- **The history** opens only from the large gold tracker. One that is already open stays open when you make the tracker small.
+
+### Bag panel
 
 - **Drag the bag panel** by any spot except its three buttons. A blue place shows where it will land: at the nearest side of your bags where it fits. It opens there from then on, for all your characters. Right-click its title to put it back on the left.
 - **The game's own bags** leave room only on the left and above. Right and below need an addon that moves the bags.
@@ -8,7 +22,7 @@ For WoW Forever. This version lets you drag the bag panel to another side of you
 - **While none of the game's bags is open**, you can drag the panel anywhere on the screen, and `/baggregate` opens it there the next time. Right-click its title to put it back in the middle.
 - **If you never drag the panel**, it opens beside the game's own bags where it did before. If another addon has moved your bags, it may stand somewhere else now: right of them or below them instead of over them, or above them in line with their left edge instead of their right one.
 - **What the panel can cover:** another window of this addon, if the panel lands on it, until you drag one of the two. And above the bags on a low screen, a fifth or sixth item quality can push it over their top edge until you open them again, as before.
-- **The history** no longer opens over the bag panel or a bag while the other side of the gold tracker is free. So when the tracker stands in the right half of the screen, the history may now open to the right of it, in rare cases with the game's own bags too. If there is no room there either, it covers the tracker.
+- **The history** may now open to the right of a gold tracker in the right half of the screen, instead of over the bag panel or a bag. If there is no room on either side, it covers the tracker.
 
 ## v0.0.4-alpha
 
