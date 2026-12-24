@@ -1,4 +1,4 @@
-## v0.0.5-alpha (unreleased)
+## v0.0.5-alpha
 
 For WoW Forever. This version lets you make both trackers small, brings them back after login as you left them, adds an entry at the minimap, and lets you drag the bag panel to another side of your bags.
 
@@ -24,6 +24,18 @@ For WoW Forever. This version lets you make both trackers small, brings them bac
 - **What the panel can cover:** another window of this addon, if the panel lands on it, until you drag one of the two. And above the bags on a low screen, a fifth or sixth item quality can push it over their top edge until you open them again, as before.
 - **The history** may now open to the right of a gold tracker in the right half of the screen, instead of over the bag panel or a bag. If there is no room on either side, it covers the tracker.
 
+### Install
+
+1. Download `Baggregate-v0.0.5-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one and restart the game completely, because `/reload` may not find the new entry at the minimap. Your settings, the history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and its tracker opens once after the update.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
+
 ## v0.0.4-alpha
 
 For WoW Forever. This version tells you what Reset saves and how coins count in a group.
@@ -34,18 +46,6 @@ The two reports named under v0.0.3-alpha led to this version: that the gold trac
 - **The history** names the same two reasons, as long as it holds fewer than five sessions and there is room.
 - **Coins in a group:** from your first share of group coins until Reset, the gold tracker says "Coins: your share, whoever loots." The line comes after the first minute, and not while the window says that some loot could not be counted. As before, only your share is meant to count. A session you started with an older version says so only from the next share on.
 - **Reset in the XP tracker:** pointing at it says that XP sessions are not saved yet.
-
-### Install
-
-1. Download `Baggregate-v0.0.4-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, because `/reload` may not find a file that your old version did not have. Your settings, the history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.3-alpha
 
