@@ -383,6 +383,11 @@ end
 ns.toggleXP = ns.connectWindow(window, ns.xpButton, measureAndDraw)
 window:HookScript("OnHide", listen)
 
+-- For the line in the chat after a login
+function ns.getXPStatus()
+  return { isOpen = window:IsShown(), isPaused = isPaused(), isHighest = isHighest() }
+end
+
 -- The saved session
 
 -- A damaged session counts as none instead of raising an error. unnamedSince may be missing.
@@ -406,9 +411,8 @@ local function openSaved(isLogin, isReload)
     takeReading()
     ns.settleXP(session) -- XP that came during a reload: no message will name it any more
     listen()
-    window:Show()
-    ns.placeWindow(window)
   end
+  ns.openAsLeft(window, "xpWindow", session ~= nil)
 end
 
 -- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so UI.lua has seen to the saved table by then.

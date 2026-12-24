@@ -190,7 +190,7 @@ local function newGame(entries, session, texts)
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = function() return 1000 end, GetServerTime = function() return 0 end,
     UnitName = function() return "Anna" end, GetRealZoneText = function() return "Westfall" end,
-    C_Timer = { NewTicker = doNothing },
+    C_Timer = { NewTicker = doNothing, After = doNothing }, -- no time passes in this test
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
       IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",

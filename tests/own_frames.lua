@@ -1,6 +1,6 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
--- They accept every call and remember what the tests look at. Also the game's shared tooltip, the parts of the game
--- that only the history or only the XP window needs, and the client's texts about loot and kills.
+-- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, the parts
+-- of the game that only the history or only the XP window needs, and the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -280,6 +280,32 @@ function standIns.newTooltip(gold)
     GameTooltip_AddNormalLine = function(_, text) tooltip.text = tooltip.text .. "\n" .. text .. " (gold)" end,
     GameTooltip_AddInstructionLine = function(_, text) tooltip.text = tooltip.text .. "\n" .. text .. " (green)" end,
   }, tooltip
+end
+
+-- The fields of a saved table in words, such as "isOpen true"
+function standIns.listFields(saved)
+  local fields = {}
+  for name, value in pairs(saved) do table.insert(fields, name .. " " .. tostring(value)) end
+  table.sort(fields)
+  return table.concat(fields, ", ")
+end
+
+-- C_Timer.After for a test. getTime: what the test has as GetTime.
+-- Also returns what stands for the next frame of the game: it calls back all whose time has come, but not those that
+-- are added meanwhile, and returns how many there were.
+function standIns.newAfter(getTime)
+  local waiting = {}
+  local function after(seconds, callback)
+    table.insert(waiting, { time = getTime() + seconds, callback = callback })
+  end
+  local function callBack()
+    local due, later = {}, {}
+    for _, timer in ipairs(waiting) do table.insert(timer.time <= getTime() and due or later, timer) end
+    waiting = later
+    for _, timer in ipairs(due) do timer.callback() end
+    return #due
+  end
+  return after, callBack
 end
 
 -- Everything of the game that only the history needs, for the globals of a test. Also returns the game's box for

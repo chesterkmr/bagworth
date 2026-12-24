@@ -1,8 +1,8 @@
 -- Run from the repo root: luajit tests/xp_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, gives the character XP,
 -- plays logging in and out, the clock, the mouse and the Text Size, and looks at what the XP window shows, what it
--- saves and where it stands. What the TOC lets the game save is copied from one login to the next. The stand-ins stop
--- the test at any global name they do not have.
+-- saves and where it stands, and at the line in the chat about paused sessions of both trackers. What the TOC lets the
+-- game save is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -61,11 +61,13 @@ end
 -- As the client shows it: of the words in a grammar code only one is left.
 local function resolve(text) return (text:gsub("|4(.-):.-;", "%1")) end
 
--- saved: { character, account }, the two saved tables. arrival: "login" or "reload".
+-- saved: { character, account }, the two saved tables. arrival: "login", also if left out, or "reload".
 -- fields: what differs from a character of level 20 with 200 of 1,000 XP. texts: texts of the client that differ.
 local function newGame(saved, arrival, fields, texts)
-  local game = { sounds = {}, scale = 1, texts = 0 }
+  local game = { sounds = {}, chat = {}, scale = 1, texts = 0 }
   local now = 1000
+  local function getTime() return now end
+  local after, callBack = standIns.newAfter(getTime)
   local tickers, callbacks = {}, {}
 
   local xpGlobals, character = standIns.newXPGlobals()
@@ -143,9 +145,12 @@ local function newGame(saved, arrival, fields, texts)
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
-    GetTime = function() return now end,
+    GetTime = getTime,
     issecretvalue = function(value) return value == HIDDEN end,
-    C_Timer = { NewTicker = newTicker },
+    C_Timer = { NewTicker = newTicker, After = after },
+    ChatFrameUtil = strict("ChatFrameUtil", {
+      DisplaySystemMessageInPrimary = function(text) table.insert(game.chat, text) end,
+    }),
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
       IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
@@ -213,7 +218,7 @@ local function newGame(saved, arrival, fields, texts)
   globals.BaggregateCharacterDB = copy(saved and saved.character)
   game.fire("ADDON_LOADED", "Baggregate")
   local window, tracker = game.BaggregateXP, game.BaggregateTracker
-  game.fire("PLAYER_ENTERING_WORLD", arrival == "login", arrival == "reload")
+  game.fire("PLAYER_ENTERING_WORLD", arrival ~= "reload", arrival == "reload")
 
   -- Logout or reload. Returns what the game has saved. The client already says 0 XP then.
   function game.leave()
@@ -225,12 +230,14 @@ local function newGame(saved, arrival, fields, texts)
     }
   end
   function game.session() return globals.BaggregateCharacterDB.xpSession end
+  function game.savedWindow() return standIns.listFields(globals.BaggregateCharacterDB.xpWindow) end
   function game.history() return globals.BaggregateDB.history end
 
   -- Time
 
   function game.pass(seconds)
     now = now + seconds
+    callBack()
     if seconds < 1 then return end -- longer than any motion
     for _, object in ipairs(created) do object.isRunning, object.glidesFrom = false, nil end
   end
@@ -550,7 +557,7 @@ do
   expect("reset while running", game, "-- | -- | -- | 600 | -- | -- | -- | --", NO_SESSION,
     "strip blue to 0.95 at 1, bright blue to 0.35 at 1, dark blue to 0.35 at 0.5, mark")
   expectEqual("sounds", table.concat(game.sounds, " "), "on on off on off")
-  expectEqual("nothing is saved after reset", next(game.leave().character), nil)
+  expectEqual("nothing is saved after reset", game.leave().character.xpSession, nil)
 end
 
 do
@@ -1151,8 +1158,10 @@ do
   expectEqual("another character: open", second.isOpen(), false)
   second.type("xp")
   expectEqual("another character", second.values(), NOTHING)
-  expectEqual("the first character again", newGame(saved, "login", { xp = 300 }).values(),
-    "5,140 | 00:01:10 | 8 Min | 0 | 0 | 0 | 100 | 100")
+  game = newGame(saved, "login", { xp = 300 })
+  expectEqual("the first character again: open", game.isOpen(), false)
+  game.type("xp")
+  expectEqual("the first character again", game.values(), "5,140 | 00:01:10 | 8 Min | 0 | 0 | 0 | 100 | 100")
 end
 
 do
@@ -1221,7 +1230,269 @@ do
     for key, value in pairs(before) do expectSame(name .. "." .. key, value, after[key]) end
     for key in pairs(after) do assert(before[key] ~= nil, name .. "." .. key .. " is new") end
   end
+  old.character.trackerWindow, old.character.xpWindow = { isOpen = true }, { isOpen = false } -- all that is new
   expectSame("after the update", old, new)
+end
+
+-- Open or closed, as the player left it
+
+do
+  local game = start()
+  game.gain(100)
+  game.wait(40)
+  game.close()
+  game = newGame(game.leave(), "reload", { xp = 300 })
+  expectEqual("closed while running, open after a reload", game.isOpen(), false)
+  expectEqual("closed while running, raised after a reload", game.raised, nil)
+  expectEqual("closed while running, listens to after a reload", game.listens(), RUNNING_EVENTS)
+  game.say(KILL)
+  game.gain(50)
+  game.wait(50)
+  game.type("xp")
+  expect("the session went on behind the closed window", game, "6,000 | 00:01:30 | 6 Min | 0 | 50 | 0 | 100 | 150",
+    " |  | Pause | light")
+end
+
+for _, arrival in ipairs({ "login", "reload" }) do
+  local at = ", after a " .. arrival
+  local game = newGame(open().leave(), arrival)
+  expect("left open without a session" .. at, game, NOTHING, NO_SESSION)
+  expectEqual("left open without a session, corner" .. at, game.corner(), FIRST_CORNER)
+  expectEqual("left open without a session, sounds" .. at, #game.sounds, 0)
+  expectEqual("left open without a session, listens to" .. at, game.listens(), VISIBLE_EVENTS)
+  game.press("Start")
+  game.press("Pause")
+  game = newGame(game.leave(), arrival)
+  expectEqual("left open with a session" .. at, game.values(), "-- | 00:00:00 | -- | 0 | 0 | 0 | 0 | 0")
+  game.close()
+  game = newGame(game.leave(), arrival)
+  expectEqual("left closed with a session" .. at, game.isOpen(), false)
+  game.type("xp")
+  game.press("Reset")
+  game.close()
+  game = newGame(game.leave(), arrival)
+  expectEqual("left closed without a session" .. at, game.isOpen(), false)
+end
+
+-- The first login after the update, also with a table that is none. The window opens if there is a usable session.
+for _, window in ipairs({ "missing", "text", 5, true }) do
+  for name, session in pairs({ usable = newSession(), missing = false, damaged = { kills = 5 } }) do
+    for _, arrival in ipairs({ "login", "reload" }) do
+      local at = (", window %s, session %s, %s"):format(tostring(window), name, arrival)
+      local isOpen = name == "usable"
+      local game = newGame({ character = {
+        xpSession = session or nil, xpWindow = window ~= "missing" and window or nil,
+      } }, arrival)
+      expectEqual("open after the update" .. at, game.isOpen(), isOpen)
+      expectEqual("saved after the update" .. at, game.savedWindow(), "isOpen " .. tostring(isOpen))
+      game = newGame(game.leave(), arrival)
+      expectEqual("open the next time" .. at, game.isOpen(), isOpen)
+      game.type("xp")
+      game = newGame(game.leave(), arrival)
+      expectEqual("open after the player has changed it" .. at, game.isOpen(), not isOpen)
+    end
+  end
+end
+for _, case in ipairs({ { {}, false }, { { isOpen = "text" }, true }, { { isOpen = {} }, true } }) do
+  local game = newGame({ character = { xpSession = newSession(), xpWindow = case[1] } })
+  expectEqual("open with a damaged field", game.isOpen(), case[2])
+  game.type("xp")
+  expectEqual("saved over a damaged field", game.savedWindow(), "isOpen " .. tostring(not case[2]))
+end
+
+do
+  local game = resume()
+  game.close()
+  local first = game.leave()
+  local second = open({ account = first.account }).leave()
+  for name, case in pairs({ first = { first, false }, second = { second, true } }) do
+    game = newGame({ account = second.account, character = case[1].character })
+    expectEqual("two characters, open for the " .. name, game.isOpen(), case[2])
+  end
+end
+
+-- What the player did not do is not saved, and a loading screen opens and closes nothing.
+for _, isOpen in ipairs({ true, false }) do
+  local at = isOpen and ", window open" or ", window closed"
+  local game = resume()
+  if not isOpen then game.close() end
+  game.raised = nil
+  local function expectSame(name)
+    expectEqual("open after " .. name .. at, game.BaggregateXP:IsShown(), isOpen)
+    expectEqual("saved after " .. name .. at, game.savedWindow(), "isOpen " .. tostring(isOpen))
+  end
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  expectSame("a loading screen")
+  game.showInterface(false)
+  expectSame("hiding the interface")
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  expectSame("a loading screen without the interface")
+  game.showInterface(true)
+  expectSame("showing the interface")
+  expectEqual("raised by any of them" .. at, game.raised, nil)
+  game.showInterface(false)
+  expectEqual("logged out while the interface was hidden" .. at, newGame(game.leave()).isOpen(), isOpen)
+end
+
+-- Every way to close and to open it
+for name, act in pairs({
+  ["the button"] = function(game) game.press("XP", game.BaggregatePanel) end,
+  ["the command"] = function(game) game.type("xp") end,
+  ["the X"] = function(game)
+    if game.isOpen() then game.close() else game.type("xp") end
+  end,
+  ["the command while the interface is hidden"] = function(game)
+    game.showInterface(false)
+    game.type("xp")
+    game.showInterface(true)
+  end,
+}) do
+  local game = resume()
+  game.type("")
+  for _, isOpen in ipairs({ false, true }) do
+    act(game)
+    expectEqual("open after " .. name, game.isOpen(), isOpen)
+    expectEqual("saved after " .. name, game.savedWindow(), "isOpen " .. tostring(isOpen))
+  end
+  act(game)
+  expectEqual("open after a login after " .. name, newGame(game.leave()).isOpen(), false)
+end
+
+for _, isOpen in ipairs({ true, false }) do
+  for name, session in pairs({ ["a session"] = newSession({ level = 60 }), ["no session"] = false }) do
+    local game = newGame({ character = { xpSession = session or nil, xpWindow = { isOpen = isOpen } } }, "login",
+      { level = 60, xp = 0, xpMax = 0 })
+    expectEqual("at level 60 with " .. name .. ", open as it was left", game.isOpen(), isOpen)
+  end
+end
+
+-- The chat line about a paused session whose window stays closed
+
+local GOLD_LINE = "Baggregate: Your gold session is paused. Open it with Gold on the bag panel."
+local XP_LINE = "Baggregate: Your XP session is paused. Open it with XP on the bag panel."
+local BOTH_LINE = "Baggregate: Your gold and XP sessions are paused. Open them with Gold and XP on the bag panel."
+
+-- A character with a paused session in both trackers. isGoldOpen, isXPOpen: how the windows were left
+local function pausedCharacter(isGoldOpen, isXPOpen)
+  return { character = {
+    session = GOLD_SESSION, trackerWindow = { isOpen = isGoldOpen },
+    xpSession = newSession(), xpWindow = { isOpen = isXPOpen },
+  } }
+end
+local function expectChat(name, game, expected)
+  expectEqual("chat, " .. name, table.concat(game.chat, "\n"), expected)
+end
+
+for name, case in pairs({
+  ["both closed"] = { false, false, BOTH_LINE }, ["only the gold tracker closed"] = { false, true, GOLD_LINE },
+  ["only the XP tracker closed"] = { true, false, XP_LINE }, ["both open"] = { true, true, "" },
+}) do
+  local saved, expected = pausedCharacter(case[1], case[2]), case[3]
+  for _, at in ipairs({ "first login", "second login" }) do
+    local game = newGame(saved, "login", { xp = 500 })
+    game.pass(2.5)
+    expectChat(name .. ", before three seconds, " .. at, game, "")
+    game.fire("PLAYER_ENTERING_WORLD", false, false)
+    game.pass(0.5)
+    expectChat(name .. ", " .. at, game, expected)
+    game.fire("PLAYER_ENTERING_WORLD", false, false)
+    game.wait(60)
+    expectChat(name .. ", a minute later, " .. at, game, expected)
+    saved = game.leave()
+  end
+
+  local game = newGame(saved, "login", { xp = 500 })
+  game.showInterface(false)
+  game.pass(3)
+  expectChat(name .. ", interface hidden", game, expected)
+
+  game = newGame(saved, "reload", { xp = 500 })
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  game.wait(60)
+  expectChat(name .. ", after a reload", game, "")
+end
+
+do
+  local game = start()
+  game.type("tracker")
+  game.press("Start", game.tracker)
+  game.close()
+  game.type("tracker")
+  local saved = game.leave()
+  game = newGame(saved, "reload")
+  game.wait(5)
+  expectChat("closed while running, after a reload", game, "")
+  game = newGame(saved, "login")
+  game.wait(5)
+  expectChat("closed while running, after a login", game, BOTH_LINE)
+end
+
+-- What the player does in the first three seconds
+for name, case in pairs({
+  ["gold opened"] = { XP_LINE, function(game) game.type("tracker") end },
+  ["XP opened"] = { GOLD_LINE, function(game) game.type("xp") end },
+  ["both opened"] = { "", function(game) game.type("tracker") game.type("xp") end },
+  ["gold opened while the interface is hidden"] = { XP_LINE, function(game)
+    game.showInterface(false)
+    game.type("tracker")
+  end },
+  ["both opened and closed"] = { BOTH_LINE, function(game)
+    for _, word in ipairs({ "tracker", "xp", "tracker", "xp" }) do game.type(word) end
+  end },
+  ["gold reset"] = { XP_LINE, function(game)
+    game.type("tracker")
+    game.press("Reset", game.tracker)
+    game.type("tracker")
+  end },
+  ["XP reset"] = { GOLD_LINE, function(game)
+    game.type("xp")
+    game.press("Reset")
+    game.type("xp")
+  end },
+  ["gold resumed"] = { XP_LINE, function(game)
+    game.type("tracker")
+    game.press("Resume", game.tracker)
+    game.type("tracker")
+  end },
+  ["XP resumed"] = { GOLD_LINE, function(game)
+    game.type("xp")
+    game.press("Resume")
+    game.type("xp")
+  end },
+  ["the highest level reached"] = { GOLD_LINE, function(game)
+    game.change("PLAYER_LEVEL_CHANGED", { level = 60, xp = 0, xpMax = 0 })
+  end },
+}) do
+  local game = newGame(pausedCharacter(false, false), "login", { xp = 500 })
+  game.pass(1)
+  case[2](game)
+  game.wait(5)
+  expectChat(name .. " before the line", game, case[1])
+end
+
+for isGoldOpen, expected in pairs({ [false] = GOLD_LINE, [true] = "" }) do
+  local game = newGame(pausedCharacter(isGoldOpen, false), "login", { level = 60, xp = 0, xpMax = 0 })
+  game.wait(5)
+  expectChat("at the highest level", game, expected)
+end
+
+for name, character in pairs({
+  ["no session"] = { trackerWindow = { isOpen = false }, xpWindow = { isOpen = false } },
+  ["nothing saved"] = {},
+  ["damaged sessions"] = { session = "text", xpSession = { kills = 5 } },
+  ["the first login after the update"] = { session = GOLD_SESSION, xpSession = newSession() },
+}) do
+  local game = newGame({ character = character }, "login", { xp = 500 })
+  game.wait(5)
+  expectChat(name, game, "")
+end
+
+do -- the words of the client on the two buttons
+  local texts = { BONUS_ROLL_REWARD_MONEY = "Geld", XP = "EP" }
+  local game = newGame(pausedCharacter(false, false), "login", { xp = 500 }, texts)
+  game.wait(5)
+  expectChat("in German", game,
+    "Baggregate: Your gold and XP sessions are paused. Open them with Geld and EP on the bag panel.")
 end
 
 do

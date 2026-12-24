@@ -26,8 +26,8 @@
 
 ## 2. As you left it
 
-- [ ] 2.1 Give the tests what this group needs: `C_Timer.After` in the tests that log in takes a time and keeps the callback until the test lets that time pass; a stand-in for `ChatFrameUtil.DisplaySystemMessageInPrimary` that collects the lines; both names in `.luacheckrc` as far as they are missing. Verify all checks pass before `UI.lua` is touched
-- [ ] 2.2 Save open and closed, and bring it back (decisions 5 and 6, without `isSmall` and `top`). Verify all checks pass, and `tests/tracker_test.lua` and `tests/xp_test.lua` cover, each for its tracker:
+- [x] 2.1 Give the tests what this group needs: `C_Timer.After` in the tests that log in takes a time and keeps the callback until the test lets that time pass; a stand-in for `ChatFrameUtil.DisplaySystemMessageInPrimary` that collects the lines; both names in `.luacheckrc` as far as they are missing. Verify all checks pass before `UI.lua` is touched
+- [x] 2.2 Save open and closed, and bring it back (decisions 5 and 6, without `isSmall` and `top`). Verify all checks pass, and `tests/tracker_test.lua` and `tests/xp_test.lua` cover, each for its tracker:
   - "Closed stays closed" after `/reload` with a running session: the time and what was looted behind the closed window count
   - "Open without a session", "Session waiting after login" and "No session after login", each with login and `/reload`
   - "Update with a session": saved data without the new table, first with a session, then without, and after closing it once it stays closed. The same with a damaged session, and with a table field that holds a text or a number instead of a table
@@ -36,7 +36,7 @@
   - closed by button, X and command, and closed while the whole interface is hidden: each is saved. Hiding and showing the interface alone changes nothing in the saved table
   - at level 60 the XP window comes back as it was left
   - the comparison "nothing is saved after reset" now asks for the session only
-- [ ] 2.3 Add the chat line (decision 7) with `ns.getGoldStatus` and `ns.getXPStatus` as far as it needs them (decision 11), with the texts of sheet "Chat line". Verify all checks pass, and `tests/xp_test.lua`, which has both trackers, covers: "Both closed", "One open" both ways round, "Closed at logout while running", "Opened before the line", also with Reset, "Reload", another loading screen, "XP session at the highest level", an interface that is hidden when the time is up, no session at all, and exactly one line per login. No line before three seconds
+- [x] 2.3 Add the chat line (decision 7) with `ns.getGoldStatus` and `ns.getXPStatus` as far as it needs them (decision 11), with the texts of sheet "Chat line". Verify all checks pass, and `tests/xp_test.lua`, which has both trackers, covers: "Both closed", "One open" both ways round, "Closed at logout while running", "Opened before the line", also with Reset, "Reload", another loading screen, "XP session at the highest level", an interface that is hidden when the time is up, no session at all, and exactly one line per login. No line before three seconds
 
 ## 3. Small form
 
@@ -68,7 +68,7 @@ After this group everything works, but the notes of a small window can be read o
 
 ## 5. Entry at the minimap
 
-- [ ] 5.1 Add the three fields to `Baggregate.toc`, the functions to `UI.lua`, `number` and `seconds` to both statuses, `notes` to that of gold, and `ns.formatMinutes` (decisions 11 and 14; sheet "Entry at the minimap"). The three names go into `.luacheckrc` under `globals`. Verify all checks pass, and `tests/xp_test.lua` reads the names from the TOC, calls them as the game does (AC:110-146), and covers: "Click" and "Right-click" with the window open and closed, large and small, a click without a mouse button, "Pointing with both windows closed", no session, first minute, loot that could not be counted, "Price still loading" with the window open and closed, "Korean client", two of these notes at once, "Highest level with a session" and without one, the tooltip gone after leaving and after a click, no field set on the line of the list, and "Bag panel being dragged" if it can be built there, else in `tests/panel_test.lua`
+- [ ] 5.1 Add the three fields to `Baggregate.toc`, the functions to `UI.lua`, `hasSession`, `number` and `seconds` to both statuses, `notes` to that of gold, and `ns.formatMinutes` (decisions 11 and 14; sheet "Entry at the minimap"). The three names go into `.luacheckrc` under `globals`. Verify all checks pass, and `tests/xp_test.lua` reads the names from the TOC, calls them as the game does (AC:110-146), and covers: "Click" and "Right-click" with the window open and closed, large and small, a click without a mouse button, "Pointing with both windows closed", no session, first minute, loot that could not be counted, "Price still loading" with the window open and closed, "Korean client", two of these notes at once, "Highest level with a session" and without one, the tooltip gone after leaving and after a click, no field set on the line of the list, and "Bag panel being dragged" if it can be built there, else in `tests/panel_test.lua`
 
 ## 6. Documentation
 

@@ -93,3 +93,4 @@ The owner has not seen these. The order from 2026-12-24 is: "if there will be an
 6. **An XP session at level 60 gets no chat line,** although the approved sentence says "at every login until you resume or reset it". It cannot be resumed there, only reset. Default: no line.
 7. **While the gold tracker is small, the history cannot be opened,** because the History button is in the large window only. One that is already open stays open. Default: make the tracker large first, no second way to the history.
 8. **The tooltip of the entry at the minimap has one more white line than the approved picture:** under gold per hour it says when the price of a looted item is still loading, or that items are not counted in this language. Without it the number would look final. Default: show it.
+9. **A `/reload` within three seconds after login drops the chat line,** and none comes until the next login. Default: accept it.

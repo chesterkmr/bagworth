@@ -1,5 +1,5 @@
 -- The bag panel, the parts that the windows of the addon draw alike and the places where they open, the saved tables,
--- and the /baggregate command.
+-- the line in the chat after a login, and the /baggregate command.
 -- Shows totals from Summary.lua. Does not read bags or decide prices, shares or qualities.
 
 local addonName, ns = ...
@@ -103,6 +103,12 @@ local NO_ROOM = { -- in the tooltip of the title, by the chosen side
   below = "Does not fit below at the moment.",
 }
 local PAUSE, RESUME = "Pause", "Resume"
+local SECONDS_BEFORE_CHAT = 3 -- after a login, as the game waits before a line of its own
+local PAUSED = { -- in the chat. %s: the words on the buttons of the bag panel
+  gold = "Baggregate: Your gold session is paused. Open it with %s on the bag panel.",
+  xp = "Baggregate: Your XP session is paused. Open it with %s on the bag panel.",
+  both = "Baggregate: Your gold and XP sessions are paused. Open them with %s and %s on the bag panel.",
+}
 local SENTENCES = {
   empty = "Your bags are empty.",
   noPrice = "Nothing in your bags has a vendor price.",
@@ -553,12 +559,16 @@ end
 -- Lets the button on the bag panel and the X of the window open and close it, and lets the player drag it.
 -- measureAndDraw: runs when the window appears and for another Text Size, for that also while it is closed.
 -- Returns what the button does, for the command.
+-- window.state: what ns.openAsLeft brings back after a login or a reload.
 function ns.connectWindow(window, button, measureAndDraw)
+  window.state = {} -- until the saved one is there
   local function drawButton()
     ns.setSwitch(button, window:IsShown()) -- still true if only the whole interface was hidden
   end
   local function toggle()
-    window:SetShown(not window:IsShown())
+    -- Only here, where the player acts. OnShow and OnHide also run when the whole interface is hidden.
+    window.state.isOpen = not window:IsShown()
+    window:SetShown(window.state.isOpen)
     if window:IsShown() then
       ns.placeWindow(window)
     end
@@ -581,6 +591,28 @@ function ns.connectWindow(window, button, measureAndDraw)
   -- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
   EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", measureAndDraw, window)
   return toggle
+end
+
+-- For a login or a reload, after the session was taken over: opens the window if the player had left it open, with or
+-- without a session. While nothing is saved about the window yet, it opens if there is a session.
+-- name: of the window's table in BaggregateCharacterDB, which is { isOpen = whether it is open }.
+function ns.openAsLeft(window, name, hasSession)
+  if type(BaggregateCharacterDB[name]) ~= "table" then
+    BaggregateCharacterDB[name] = { isOpen = hasSession }
+  end
+  window.state = BaggregateCharacterDB[name]
+  if window.state.isOpen then
+    window:Show()
+    if window:IsUserPlaced() then
+      -- What opened before could not see this window and may lie under it, so it looks for its place once more.
+      for _, other in ipairs(movableWindows) do
+        if other:IsShown() and not other:IsUserPlaced() then
+          ns.placeWindow(other)
+        end
+      end
+    end
+    ns.placeWindow(window)
+  end
 end
 
 -- isNeeded: [event] = whether the frame should listen to it
@@ -1471,11 +1503,28 @@ local function fillMenu(_, menu)
   end
 end
 
+-- Writes at most one line, about the paused sessions whose window is closed at this moment. At the highest level an XP
+-- session has stopped by itself.
+local function tellPaused()
+  local gold, xp = ns.getGoldStatus(), ns.getXPStatus()
+  local isGoldHidden = gold.isPaused and not gold.isOpen
+  local isXPHidden = xp.isPaused and not xp.isOpen and not xp.isHighest
+  local line
+  if isGoldHidden and isXPHidden then
+    line = PAUSED.both:format(BONUS_ROLL_REWARD_MONEY, XP)
+  elseif isGoldHidden then
+    line = PAUSED.gold:format(BONUS_ROLL_REWARD_MONEY)
+  elseif isXPHidden then
+    line = PAUSED.xp:format(XP)
+  end
+  if line then
+    ChatFrameUtil.DisplaySystemMessageInPrimary(line)
+  end
+end
+
 -- The saved choice does not exist before ADDON_LOADED, and Filter asks for it as soon as it has its menu.
 -- The bags open the panel, which needs the saved choice too, so they are followed only from then on.
-local eventFrame = CreateFrame("Frame")
-eventFrame:RegisterEvent("ADDON_LOADED")
-eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
+local function onAddonLoaded(loadedAddonName)
   if loadedAddonName ~= addonName then return end
   -- The session of this character. First, so that a damaged BaggregateDB cannot keep it from being there.
   if type(BaggregateCharacterDB) ~= "table" then
@@ -1503,6 +1552,20 @@ eventFrame:SetScript("OnEvent", function(_, _, loadedAddonName)
   -- The event also comes at a vendor or a mailbox.
   panel:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
   panel:SetScript("OnEvent", queueLook)
+end
+
+local eventFrame = CreateFrame("Frame")
+eventFrame:RegisterEvent("ADDON_LOADED")
+eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+  if event == "ADDON_LOADED" then
+    onAddonLoaded(...)
+  else
+    local isLogin = ... -- false after a reload and at every other loading screen
+    if isLogin then
+      C_Timer.After(SECONDS_BEFORE_CHAT, tellPaused)
+    end
+  end
 end)
 
 SLASH_BAGGREGATE1 = "/baggregate"

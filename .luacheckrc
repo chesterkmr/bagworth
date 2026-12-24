@@ -18,6 +18,7 @@ read_globals = {
   "C_Item",
   "C_Timer",
   "CANCEL",
+  "ChatFrameUtil",
   "ColorManager",
   "ContainerFrameCombinedBags",
   "COPPER_PER_GOLD",

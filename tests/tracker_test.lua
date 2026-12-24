@@ -64,7 +64,9 @@ end
 local function newGame(saved, now, arrival, texts, prices)
   local game = { sounds = {}, scale = 1, isColorblind = false, prices = prices or {}, asked = 0, texts = 0 }
   game.player, game.zone, game.serverTime = "Anna", "Duskwood", TUESDAY -- a test can change them at any time
-  local tickers, callbacks, nextFrame = {}, {}, {}
+  local tickers, callbacks = {}, {}
+  local function getTime() return now end
+  local after, callBack = standIns.newAfter(getTime)
 
   -- Our own frames, with sizes, places and texts that can be measured
 
@@ -146,20 +148,15 @@ local function newGame(saved, now, arrival, texts, prices)
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
-    GetTime = function() return now end,
+    GetTime = getTime,
     GetServerTime = function() return game.serverTime end,
     GetRealZoneText = function() return game.zone end,
     UnitName = function(unit)
       expectEqual("whose name", unit, "player")
       return game.player, "Realm"
     end,
-    C_Timer = {
-      NewTicker = newTicker,
-      After = function(seconds, callback)
-        expectEqual("seconds until the next frame", seconds, 0)
-        table.insert(nextFrame, callback)
-      end,
-    },
+    C_Timer = { NewTicker = newTicker, After = after },
+    ChatFrameUtil = strict("ChatFrameUtil", { DisplaySystemMessageInPrimary = doNothing }), -- see tests/xp_test.lua
     issecretvalue = function(value) return value == HIDDEN end,
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
@@ -248,6 +245,8 @@ local function newGame(saved, now, arrival, texts, prices)
   -- The session itself, for what only loot can change.
   function game.session() return globals.BaggregateCharacterDB.session end
 
+  function game.savedWindow() return standIns.listFields(globals.BaggregateCharacterDB.trackerWindow) end
+
   -- The saved sessions from the first to the last: start, zone, character, seconds, copper
   function game.history()
     local lines = {}
@@ -262,12 +261,7 @@ local function newGame(saved, now, arrival, texts, prices)
 
   -- Time
 
-  function game.nextFrame()
-    local due = nextFrame
-    nextFrame = {}
-    for _, callback in ipairs(due) do callback() end
-    return #due
-  end
+  game.nextFrame = callBack
   function game.pass(seconds)
     now = now + seconds
     if seconds >= 1 then -- longer than any motion
@@ -395,9 +389,11 @@ local function newGame(saved, now, arrival, texts, prices)
   end
 
   -- What the client does before the first loading screen ends, for a window that was dragged before the last logout.
-  function game.restorePlace(left, top)
-    window.isPlaced = true
-    window.points = { TOPLEFT = { relativeTo = uiParent, relativePoint = "BOTTOMLEFT", x = left, y = top } }
+  -- frame: the tracker if left out.
+  function game.restorePlace(left, top, frame)
+    frame = frame or window
+    frame.isPlaced = true
+    frame.points = { TOPLEFT = { relativeTo = uiParent, relativePoint = "BOTTOMLEFT", x = left, y = top } }
   end
 
   -- setting: "scale" or "isColorblind"
@@ -581,7 +577,7 @@ do
   game.press("Reset")
   expect("reset while running", game, NOTHING, NOTHING_COUNTED .. " | Sell Price | Start", "no Reset")
   expectEqual("sounds", table.concat(game.sounds, " "), "on on off on off")
-  expectEqual("nothing is saved after reset", next(game.leave().character), nil)
+  expectEqual("nothing is saved after reset", game.leave().character.session, nil)
 end
 
 do
@@ -736,6 +732,148 @@ do
   expectEqual("logout behind the loading screen, clock", saved.character.session.runningSince, 9000)
 end
 
+-- Open or closed, as the player left it
+
+do
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  game.press("Start")
+  game.lootCoins(3, 8)
+  game.wait(40)
+  game.close()
+  game = newGame(game.leave(), 5, "reload", nil, { [CLOTH] = 13 })
+  expectEqual("closed while running, open after a reload", game.isOpen(), false)
+  expectEqual("closed while running, raised after a reload", game.raised, nil)
+  game.lootCoins(2, 0)
+  game.lootItem(CLOTH, 2)
+  game.wait(50)
+  game.type("tracker")
+  expect("the session went on behind the closed window", game, "2g 13s | 00:01:30 | 5s 8c | 26c | 5s 34c",
+    " | Sell Price | Pause", "light")
+end
+
+for _, arrival in ipairs({ "login", "reload" }) do
+  local at = ", after a " .. arrival
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  game = newGame(game.leave(), 1000, arrival)
+  expect("left open without a session" .. at, game, NOTHING, " | Sell Price | Start", "no Reset")
+  expectEqual("left open without a session, corner" .. at, game.corner(), FIRST_CORNER)
+  expectEqual("left open without a session, sounds" .. at, #game.sounds, 0)
+  game.press("Start")
+  game.press("Pause")
+  game = newGame(game.leave(), 1000, arrival)
+  expectEqual("left open with a session" .. at, game.values(), "-- | 00:00:00 | 0c | 0c | 0c")
+  game.close()
+  game = newGame(game.leave(), 1000, arrival)
+  expectEqual("left closed with a session" .. at, game.isOpen(), false)
+  game.type("tracker")
+  game.press("Reset")
+  game.close()
+  game = newGame(game.leave(), 1000, arrival)
+  expectEqual("left closed without a session" .. at, game.isOpen(), false)
+end
+
+-- The first login after the update, also with a table that is none. The window opens if there is a usable session.
+for _, window in ipairs({ "missing", "text", 5, true }) do
+  for name, session in pairs({ usable = farmed().character.session, missing = false, damaged = { coins = 5 } }) do
+    for _, arrival in ipairs({ "login", "reload" }) do
+      local at = (", window %s, session %s, %s"):format(tostring(window), name, arrival)
+      local isOpen = name == "usable"
+      local game = newGame({ character = {
+        session = session or nil, trackerWindow = window ~= "missing" and window or nil,
+      } }, 1000, arrival)
+      expectEqual("open after the update" .. at, game.isOpen(), isOpen)
+      expectEqual("saved after the update" .. at, game.savedWindow(), "isOpen " .. tostring(isOpen))
+      game = newGame(game.leave(), 1000, arrival)
+      expectEqual("open the next time" .. at, game.isOpen(), isOpen)
+      game.type("tracker")
+      game = newGame(game.leave(), 1000, arrival)
+      expectEqual("open after the player has changed it" .. at, game.isOpen(), not isOpen)
+    end
+  end
+end
+for _, case in ipairs({ { {}, false }, { { isOpen = "text" }, true }, { { isOpen = {} }, true } }) do
+  local saved = farmed()
+  saved.character.trackerWindow = case[1]
+  local game = newGame(saved, 1000, "login")
+  expectEqual("open with a damaged field", game.isOpen(), case[2])
+  game.type("tracker")
+  expectEqual("saved over a damaged field", game.savedWindow(), "isOpen " .. tostring(not case[2]))
+end
+
+do
+  local game = newGame(farmed(), 1000, "login")
+  game.close()
+  local first = game.leave()
+  game = newGame({ account = first.account }, 1000, "login")
+  game.type("tracker")
+  local second = game.leave()
+  for name, case in pairs({ first = { first, false }, second = { second, true } }) do
+    game = newGame({ account = second.account, character = case[1].character }, 1000, "login")
+    expectEqual("two characters, open for the " .. name, game.isOpen(), case[2])
+  end
+end
+
+-- What the player did not do is not saved, and a loading screen opens and closes nothing.
+for _, isOpen in ipairs({ true, false }) do
+  local at = isOpen and ", window open" or ", window closed"
+  local game = newGame(farmed(), 1000, "login")
+  if not isOpen then game.close() end
+  game.raised = nil
+  local function expectSame(name)
+    expectEqual("open after " .. name .. at, game.BaggregateTracker:IsShown(), isOpen)
+    expectEqual("saved after " .. name .. at, game.savedWindow(), "isOpen " .. tostring(isOpen))
+  end
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  expectSame("a loading screen")
+  game.showInterface(false)
+  expectSame("hiding the interface")
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  expectSame("a loading screen without the interface")
+  game.showInterface(true)
+  expectSame("showing the interface")
+  expectEqual("raised by any of them" .. at, game.raised, nil)
+  game.showInterface(false)
+  expectEqual("logged out while the interface was hidden" .. at, newGame(game.leave(), 1000, "login").isOpen(), isOpen)
+end
+
+-- Every way to close and to open it
+for name, act in pairs({
+  ["the button"] = function(game) game.press("Gold") end,
+  ["the command"] = function(game) game.type("tracker") end,
+  ["the X"] = function(game)
+    if game.isOpen() then game.close() else game.type("tracker") end
+  end,
+  ["the command while the interface is hidden"] = function(game)
+    game.showInterface(false)
+    game.type("tracker")
+    game.showInterface(true)
+  end,
+}) do
+  local game = newGame(farmed(), 1000, "login")
+  game.type("")
+  for _, isOpen in ipairs({ false, true }) do
+    act(game)
+    expectEqual("open after " .. name, game.isOpen(), isOpen)
+    expectEqual("saved after " .. name, game.savedWindow(), "isOpen " .. tostring(isOpen))
+  end
+  act(game)
+  expectEqual("open after a login after " .. name, newGame(game.leave(), 1000, "login").isOpen(), false)
+end
+
+-- An error while the window opens, here because the client has no Text Size, does not change what the player wanted.
+do
+  local game = newGame(farmed(), 1000, "loading")
+  game.scale = nil
+  expectEqual("opening by itself with an error works", pcall(game.fire, "PLAYER_ENTERING_WORLD", true, false), false)
+  expectEqual("saved after an error at login", game.savedWindow(), "isOpen true")
+  game = newGame(nil, 1000, "login")
+  game.scale = nil
+  expectEqual("opening with an error works", pcall(game.type, "tracker"), false)
+  expectEqual("saved after an error at the command", game.savedWindow(), "isOpen true")
+end
+
 -- Text Size, colorblind mode and the place of the window
 
 do
@@ -811,6 +949,31 @@ do
   game.fire("PLAYER_ENTERING_WORLD", true, false)
   expectEqual("dragged before the update", game.corner(), "100 600")
   expectEqual("dragged before the update, raised", game.raised, game.BaggregateTracker)
+end
+
+-- Both trackers were left open. The gold tracker opens first, when the XP tracker is not in sight yet.
+for _, arrival in ipairs({ "login", "reload" }) do
+  for _, session in ipairs({ false, farmed().character.session }) do
+    local at = (", %s session, after a %s"):format(session and "with a" or "without a", arrival)
+    -- goldPlace, xpPlace: { left, top } of a window that was dragged
+    local function expectCorners(name, goldPlace, xpPlace, gold, xp)
+      local game = newGame({ character = {
+        session = session or nil, trackerWindow = { isOpen = true }, xpWindow = { isOpen = true },
+      } }, 1000, "loading")
+      if goldPlace then game.restorePlace(goldPlace[1], goldPlace[2]) end
+      if xpPlace then game.restorePlace(xpPlace[1], xpPlace[2], game.BaggregateXP) end
+      game.fire("PLAYER_ENTERING_WORLD", arrival == "login", arrival == "reload")
+      expectEqual(name .. ", gold tracker" .. at, game.corner(), gold)
+      expectEqual(name .. ", XP tracker" .. at, game.corner(game.BaggregateXP), xp)
+      expectEqual(name .. ", raised" .. at, game.raised, game.BaggregateXP)
+    end
+    expectCorners("none dragged", nil, nil, FIRST_CORNER, "276 577")
+    -- The XP tracker is 301 wide, because this test counts the grammar codes in its texts as letters.
+    expectCorners("XP dragged to the place of gold", nil, { 20, 550 }, "329 550", "20 550")
+    expectCorners("XP dragged elsewhere", nil, { 1000, 550 }, FIRST_CORNER, "1000 550")
+    expectCorners("gold dragged to the place of XP", { 20, 550 }, nil, "20 550", "280 550")
+    expectCorners("both dragged, one over the other", { 30, 560 }, { 20, 550 }, "30 560", "20 550")
+  end
 end
 
 do
@@ -1609,7 +1772,6 @@ do
   local saved = game.leave()
   for _, arrival in ipairs({ "reload", "login" }) do
     local later = newGame(saved, 1000, arrival)
-    later.type("tracker")
     expect("what Reset told, after a " .. arrival, later, NOTHING, " | Sell Price | Start", "no Reset")
   end
   game.press("Start")

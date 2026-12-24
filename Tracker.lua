@@ -333,6 +333,11 @@ end
 ns.toggleTracker = ns.connectWindow(tracker, ns.goldButton, measureAndDraw)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndDraw, tracker)
 
+-- For the line in the chat after a login
+function ns.getGoldStatus()
+  return { isOpen = tracker:IsShown(), isPaused = session ~= nil and session.runningSince == nil }
+end
+
 -- The saved session
 
 -- A damaged session counts as none instead of raising an error. One from v0.0.1-alpha is not damaged: it only has no
@@ -354,9 +359,8 @@ local function openSaved(isLogin, isReload)
     ns.reopenSession(saved, GetTime(), isReload)
     session = saved
     countWaiting() -- first, so that nothing moves when the window opens
-    tracker:Show()
-    ns.placeWindow(tracker)
   end
+  ns.openAsLeft(tracker, "trackerWindow", session ~= nil)
 end
 
 -- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so UI.lua has seen to the saved table by then.
