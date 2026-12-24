@@ -23,9 +23,9 @@ The loop:
 1. For a new feature, `researcher` goes first, before you interview the user. Pass its findings on to `designer` and `planner`, marked as findings, not decisions. Small fixes skip this.
 2. If the player will see it, `designer` goes next. Open its mockup for the user and let them pick or approve.
 3. `planner` writes the plan, on top of the approved mockup. Take its questions to the user. Build nothing before the user approves the plan.
-4. For each task group, `coder` builds it, then `reviewer` and `bughunter` check it in parallel. Without Lua or TOC changes, `reviewer` alone is enough.
-5. Findings go back to `coder`, and the same checks run again. If findings are still open after two such rounds, ask the user.
-6. Commit, then start the next group.
+4. `coder` builds the task groups one after the other. After each one, the main session reads the diff, runs the checks and commits. No `reviewer` and no `bughunter` yet.
+5. Once all groups are built, `reviewer` and `bughunter` check the whole change once, in parallel. Without Lua or TOC changes, `reviewer` alone is enough.
+6. Their findings go back to `coder` in one list. The main session reads the fixes and runs the checks. Only a fix for a serious finding (lost or wrong amounts, errors, something blocked in a fight) goes back to the agent that found it. If such a finding is then still open, ask the user.
 7. After the user's in-game check, `designer` compares their screenshot with the mockup. What differs goes to `coder`.
 
 - Only one agent writes in the repo at a time. Readers can run in parallel, but not while another agent writes.
@@ -40,7 +40,7 @@ The loop:
 - `Summary.lua`: turns a list of items into totals per quality; no WoW API, so it can be tested
 - `Bags.lua`: the only file that reads bags and item data
 - `Earnings.lua`: time and gold of a farming session, what the history keeps of it, time and XP of an XP session, and the reading of loot and kill messages; no WoW API, so it can be tested
-- `UI.lua`: the bag panel, its place beside the game's bags, the parts and the places of our other windows, the saved choice in `BaggregateDB`, and the `/baggregate` command
+- `UI.lua`: the bag panel, its place beside the game's bags, the parts and the places of our other windows, the saved choice in `BaggregateDB`, the line in the chat after a login, the entry in the game's addon list at the minimap, and the `/baggregate` command
 - `Tracker.lua`: the tracker window, the loot events, and the saved session in `BaggregateCharacterDB`
 - `History.lua`: the history window with the best session, the list of `BaggregateDB.history`, and deleting
 - `XP.lua`: the XP window, the XP events, and the saved XP session in `BaggregateCharacterDB`
@@ -73,7 +73,7 @@ The agents have the ones they need preloaded.
 
 ## Features go through OpenSpec
 
-`/opsx:propose` writes the plan, `/opsx:apply` builds it after the user agrees, `/opsx:archive` closes it. The designer's `mockup.html` and `build-sheet.md` lie in the change's folder. Run the commands through the agents: `planner` for the first and last, `coder` for the second. Small fixes that do not change what the player sees need no plan and go straight to `coder`.
+`/opsx:propose` writes the plan, `/opsx:apply` builds it after the user agrees, `/opsx:archive` closes it. The designer's `mockup.html` and `build-sheet.md` lie in the change's folder. Run the commands through the agents: `planner` for the first and last, `coder` for the second. Small fixes that do not change what the player sees need no plan and go straight to `coder`. They get no `reviewer` and no `bughunter`: the diff and the checks are enough.
 
 ## Commits
 
