@@ -152,8 +152,9 @@ local function newGame(stacks, saved, staysClosed)
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
-  local environment = strict("_G", globals,
-    { BaggregateDB = true, BaggregateCharacterDB = true, SLASH_BAGGREGATE1 = true })
+  local writable = standIns.newWritable(toc)
+  writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
+  local environment = strict("_G", globals, writable)
   globals._G = environment
 
   local ns = {}
@@ -219,7 +220,8 @@ local function newGame(stacks, saved, staysClosed)
     game.layOut()
   end
 
-  function game.typeCommand() globals.SlashCmdList.BAGGREGATE("") end
+  function game.typeCommand(word) globals.SlashCmdList.BAGGREGATE(word or "") end
+  function game.clickEntry(mouseButton) environment[toc.entry.click]("Baggregate", mouseButton) end -- at the minimap
   -- When the interface comes back, each bag window lays out the bags again. Here that is before the panel's OnShow. In
   -- which order the game does it is not known.
   uiParent:SetScript("OnShow", function() afterLayout() end)
@@ -1527,6 +1529,43 @@ do
   expectSide("landing on a tracker", game, LEFT_OF, nil)
   expectEqual("the tracker does not move", getCorner(), corner)
   expectEqual("the panel lies over the tracker", game.raised, game.BaggregatePanel)
+end
+
+-- A tracker opens while the player carries the panel over the place where it would stand.
+for name, case in pairs({
+  ["gold by command"] = { "BaggregateTracker", function(game) game.typeCommand("tracker") end },
+  ["gold at the minimap"] = { "BaggregateTracker", function(game) game.clickEntry("LeftButton") end },
+  ["XP by command"] = { "BaggregateXP", function(game) game.typeCommand("xp") end },
+  ["XP at the minimap"] = { "BaggregateXP", function(game) game.clickEntry("RightButton") end },
+}) do
+  local game = dragGame({ 1000, 400 })
+  local window, act = game[case[1]], case[2]
+  game.pickUp()
+  game.carry(20, 250)
+  local landing = game.landing()
+  act(game)
+  local function expectBeside(at)
+    expectEqual(name .. ", beside the carried panel" .. at, window:GetLeft(), 20 + WIDTH + 8)
+    expectEqual(name .. ", open" .. at, window:IsVisible(), true)
+  end
+  expectBeside("")
+  expectEqual(name .. ", saved", window.state.isOpen, true)
+  expectEqual(name .. ", sound", table.concat(game.sounds, " "), "on")
+  expectEqual(name .. ", the panel", game.place(), "BOTTOMLEFT at BOTTOMLEFT 20 250 of the screen")
+  expectEqual(name .. ", the blue place", game.landing(), landing)
+  game.carry(926, 420)
+  expectBeside(" that has gone on")
+  game.letGo()
+  expectSide(name .. ", dropped", game, ABOVE, "above")
+  expectBeside(" that was dropped")
+
+  game.pickUp()
+  act(game)
+  expectEqual(name .. ", closed", window:IsVisible(), false)
+  expectEqual(name .. ", sounds", table.concat(game.sounds, " "), "on quit")
+  game.carry(737, 142)
+  game.letGo()
+  expectSide(name .. ", dropped after closing", game, LEFT_OF, nil)
 end
 
 print("panel_test: ok")

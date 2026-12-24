@@ -233,7 +233,7 @@ local function newGame(entries, session, texts)
   game.box = box
   for name, text in pairs(texts or {}) do globals[name] = text end
 
-  local writable = { SLASH_BAGGREGATE1 = true }
+  local writable = standIns.newWritable(toc)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local ns = {

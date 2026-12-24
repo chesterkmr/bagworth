@@ -5,6 +5,9 @@
 ## Version: @project-version@
 ## Category: Inventory
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
+## AddonCompartmentFunc: BaggregateMinimapClick
+## AddonCompartmentFuncOnEnter: BaggregateMinimapEnter
+## AddonCompartmentFuncOnLeave: BaggregateMinimapLeave
 ## SavedVariables: BaggregateDB
 ## SavedVariablesPerCharacter: BaggregateCharacterDB
 

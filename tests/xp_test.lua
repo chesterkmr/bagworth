@@ -1,8 +1,9 @@
 -- Run from the repo root: luajit tests/xp_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, gives the character XP,
 -- plays logging in and out, the clock, the mouse and the Text Size, and looks at what the XP window shows, what it
--- saves and where it stands, and at the line in the chat about paused sessions of both trackers. What the TOC lets the
--- game save is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
+-- saves and where it stands. Also at what tells about both trackers: the line in the chat about paused sessions and the
+-- entry at the minimap. What the TOC lets the game save is copied from one login to the next. The stand-ins stop the
+-- test at any global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -38,6 +39,12 @@ local HIDDEN = setmetatable({}, { __index = function() error("the addon looks in
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
+end
+
+local function expectSameTable(name, before, after)
+  if type(before) ~= "table" then return expectEqual(name, after, before) end
+  for key, value in pairs(before) do expectSameTable(name .. "." .. key, value, after[key]) end
+  for key in pairs(after) do assert(before[key] ~= nil, name .. "." .. key .. " is new") end
 end
 
 -- What the game writes to the disk and reads again: other tables with the same values.
@@ -196,11 +203,12 @@ local function newGame(saved, arrival, fields, texts)
 
   -- Loading. The saved tables are there only when the files have run, and nothing may ask for them before.
 
-  local writable = { SLASH_BAGGREGATE1 = true }
+  local writable = standIns.newWritable(toc)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local ns = {
-    startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing, getVendorPrice = doNothing,
+    startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing,
+    getVendorPrice = function() return game.price end, -- of every item, nil while it is loading
   }
   for _, file in ipairs(toc.files) do
     if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
@@ -354,6 +362,25 @@ local function newGame(saved, arrival, fields, texts)
   game.takeTooltip, game.updateTooltip = tooltip.take, tooltip.update
   function game.tooltip() return resolve(tooltip.read()) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
+
+  -- The entry in the game's list at the minimap. Its functions get what the game gives them:
+  -- Blizzard_Minimap/Mainline/AddonCompartment.lua:110-146. The line of the list stops the test when the addon sets a
+  -- field of it or calls anything of it.
+  -- game.lineRight: its right edge, in units of its own scale, which is game.lineScale.
+  game.lineRight, game.lineScale = 1300, 1
+  local entryLine = strict("line of the list", {
+    IsVisible = function() return true end, UpdateTooltip = false,
+    GetRight = function() return game.lineRight end, GetEffectiveScale = function() return game.lineScale end,
+  })
+  function game.pointAtEntry() environment[toc.entry.enter]("Baggregate", entryLine) end
+  function game.leaveEntry() environment[toc.entry.leave]("Baggregate", entryLine) end
+  -- Without closing the list, after which the game says that the mouse has left the line.
+  function game.clickEntry(mouseButton) environment[toc.entry.click]("Baggregate", mouseButton) end
+  function game.useLineAnew() -- in a menu of someone else, which gives it a tooltip
+    globals.GameTooltip:SetOwner(entryLine, "ANCHOR_LEFT")
+    globals.GameTooltip_SetTitle(globals.GameTooltip, "Another menu")
+    globals.GameTooltip:Show()
+  end
   function game.escape()
     for _, name in ipairs(specialFrames) do
       if game[name]:IsShown() then game[name]:Hide() end
@@ -1269,13 +1296,8 @@ do
   expectEqual("after the update: XP window open", game.isOpen(), false)
   local new = game.leave()
   expectEqual("after the update: XP session", new.character.xpSession, nil)
-  local function expectSame(name, before, after)
-    if type(before) ~= "table" then return expectEqual(name, after, before) end
-    for key, value in pairs(before) do expectSame(name .. "." .. key, value, after[key]) end
-    for key in pairs(after) do assert(before[key] ~= nil, name .. "." .. key .. " is new") end
-  end
   old.character.trackerWindow, old.character.xpWindow = { isOpen = true }, { isOpen = false } -- all that is new
-  expectSame("after the update", old, new)
+  expectSameTable("after the update", old, new)
 end
 
 -- Open or closed, as the player left it
@@ -1546,6 +1568,279 @@ do
   expect("reset of an hour", game, NOTHING, NO_SESSION)
   expectEqual("the history after Reset", #game.history(), 0)
   expectEqual("saved after Reset", game.leave().character.xpSession, nil)
+end
+
+-- The entry at the minimap
+
+-- gold, xp: the lines below the name of each tracker, with their first one the end of that line.
+local function entryOf(gold, xp)
+  return ("ANCHOR_LEFT Baggregate\n\nGold per Hour: %s\n\nXP per Hour: %s\n\n<Click for the gold tracker> (green)\n"
+    .. "<Right-click for the XP tracker> (green)"):format(gold, xp)
+end
+local function expectEntry(name, game, gold, xp)
+  game.pointAtEntry()
+  expectEqual("the entry, " .. name, game.tooltip(), entryOf(gold, xp))
+  game.leaveEntry()
+  expectEqual("the entry after leaving, " .. name, game.tooltip(), "")
+end
+
+local INCOMPLETE = "\nSome loot could not be counted. (white)"
+local LOADING = "\nRetrieving item information (white)"
+local NOT_COUNTED = "\nNot counted in this language (white)"
+local NO_ENTRY = "No session (gold)" -- instead of the number
+
+-- Every state, right after a login or a reload, with each way in which both windows can have been left. Nothing depends
+-- on them. gold, xp: fields of the sessions, no session if left out.
+for name, case in pairs({
+  ["no session"] = { NO_ENTRY, NO_ENTRY },
+  ["paused"] = { "30000c (gold)\nPaused: 30 Min (white)", "6,000 (gold)\nPaused: 1 Hr (white)", gold = {}, xp = {} },
+  ["running"] = { "30000c (gold)\nRunning: 30 Min (white)", "6,000 (gold)\nRunning: 1 Hr (white)",
+    gold = { runningSince = 7 }, xp = { runningSince = 7 }, arrival = "reload" },
+  ["only gold, running"] = { "30000c (gold)\nRunning: 30 Min (white)", NO_ENTRY,
+    gold = { runningSince = 7 }, arrival = "reload" },
+  ["only XP, paused"] = { NO_ENTRY, "6,000 (gold)\nPaused: 1 Hr (white)", xp = {} },
+  ["first minute"] = { "-- (gold)\nRunning: < 1 minute (white)", "-- (gold)\nRunning: < 1 minute (white)",
+    gold = { runningSince = 7, activeSeconds = 59.9 }, xp = { runningSince = 7, activeSeconds = 59.9 },
+    arrival = "reload" },
+  ["a full minute"] = { "900000c (gold)\nPaused: 1 Min (white)", "360,000 (gold)\nPaused: 1 Min (white)",
+    gold = { activeSeconds = 60 }, xp = { activeSeconds = 60 } },
+  ["nothing counted"] = { "0c (gold)\nPaused: 30 Min (white)", "0 (gold)\nPaused: 1 Hr (white)",
+    gold = { coins = 0 }, xp = { kills = 0, quests = 0, other = 0 } },
+  ["highest level"] = { "30000c (gold)\nPaused: 30 Min (white)", "6,000 (gold)\nMax Level: 1 Hr (white)",
+    gold = {}, xp = {}, level = 60 },
+  ["highest level, running before the reload"] = { NO_ENTRY, "6,000 (gold)\nMax Level: 1 Hr (white)",
+    xp = { runningSince = 7, level = 60 }, arrival = "reload", level = 60 },
+  ["highest level, first minute"] = { NO_ENTRY, "-- (gold)\nMax Level: < 1 minute (white)",
+    xp = { activeSeconds = 10 }, level = 60 },
+  ["highest level without a session"] = { "30000c (gold)\nPaused: 30 Min (white)", "Max Level (gold)",
+    gold = {}, level = 60 },
+  ["loot that could not be counted"] = { "30000c (gold)\nPaused: 30 Min (white)" .. INCOMPLETE, NO_ENTRY,
+    gold = { isIncomplete = true } },
+  ["price still loading"] = { "30000c (gold)\nPaused: 30 Min (white)" .. LOADING, NO_ENTRY,
+    gold = { waiting = { ["[Sword]"] = 1 } } },
+  ["both"] = { "30000c (gold)\nPaused: 30 Min (white)" .. INCOMPLETE .. LOADING, NO_ENTRY,
+    gold = { isIncomplete = true, waiting = { ["[Sword]"] = 1 } } },
+  ["both in the first minute"] = { "-- (gold)\nPaused: < 1 minute (white)" .. INCOMPLETE .. LOADING, NO_ENTRY,
+    gold = { activeSeconds = 5, isIncomplete = true, hasShare = true, waiting = { ["[Sword]"] = 1 } } },
+  ["Korean"] = { "30000c (gold)\nPaused: 30 Min (white)" .. NOT_COUNTED, NO_ENTRY,
+    gold = {}, texts = standIns.texts.Korean },
+  ["Korean, both"] = { "30000c (gold)\nPaused: 30 Min (white)" .. INCOMPLETE .. NOT_COUNTED, NO_ENTRY,
+    gold = { isIncomplete = true, waiting = { ["[Sword]"] = 1 } }, texts = standIns.texts.Korean },
+  ["Korean, no session"] = { NO_ENTRY, NO_ENTRY, texts = standIns.texts.Korean },
+}) do
+  local gold = case.gold and copy(GOLD_SESSION)
+  for field, value in pairs(case.gold or {}) do gold[field] = value end
+  local character = { level = case.level or 20, xp = 500 }
+  for left, state in pairs({ closed = { isOpen = false }, large = { isOpen = true },
+    small = { isOpen = true, isSmall = true } }) do
+    local saved = { character = {
+      session = gold, trackerWindow = state, xpSession = case.xp and newSession(case.xp), xpWindow = state,
+    } }
+    local game = newGame(saved, case.arrival, character, case.texts)
+    expectEntry(name .. ", " .. left, game, case[1], case[2])
+    expectEntry(name .. ", again, " .. left, game, case[1], case[2])
+    expectSameTable("saved after pointing, " .. name .. ", " .. left,
+      newGame(saved, case.arrival, character, case.texts).leave(), game.leave())
+  end
+end
+
+do -- the highest level is reached behind the closed window
+  local game = resume({ runningSince = 7, level = 59 }, "reload")
+  game.close()
+  game.reachLevel(0, 2000)
+  expectEntry("highest level behind a closed window", game, NO_ENTRY, "6,500 (gold)\nMax Level: 1 Hr (white)")
+end
+
+-- What was drawn last says nothing: the note about loading comes to the window a tick later than to the entry, and a
+-- closed window keeps it.
+do
+  local game = start()
+  game.type("tracker")
+  game.press("Start", game.tracker)
+  game.wait(60)
+  local function expectGold(name, number, minutes, notes)
+    expectEntry(name, game, ("%s (gold)\nRunning: %d Min (white)%s"):format(number, minutes, notes),
+      ("0 (gold)\nRunning: %d Min (white)"):format(minutes))
+  end
+  expectGold("nothing looted", "0c", 1, "")
+  game.fire("CHAT_MSG_LOOT", "You receive loot: [Sword]")
+  expectGold("price loading, before the tick", "0c", 1, LOADING)
+  game.tick()
+  expectGold("price loading, after the tick", "0c", 1, LOADING)
+  game.type("tracker")
+  expectGold("price loading, closed", "0c", 1, LOADING)
+  game.price = 50
+  expectGold("the price is there but not yet reported", "0c", 1, LOADING)
+  game.fire("GET_ITEM_INFO_RECEIVED", 7, true)
+  game.pass(0)
+  expectGold("the price has arrived, closed", "3000c", 1, "")
+  game.price = nil
+  game.fire("CHAT_MSG_LOOT", "You receive loot: [Shield]")
+  expectGold("the next price loading, closed", "3000c", 1, LOADING)
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  expectGold("hidden loot, closed", "3000c", 1, INCOMPLETE .. LOADING)
+  game.pass(60)
+  expectGold("a minute later, closed", "1500c", 2, INCOMPLETE .. LOADING)
+end
+
+-- XP behind a closed window waits for its name for a second. Then the entry counts it without any help.
+do
+  local game = resume({ runningSince = 7 }, "reload")
+  game.close()
+  game.gain(50)
+  game.pass(0.5)
+  expectEntry("XP without a name", game, NO_ENTRY, "5,990 (gold)\nRunning: 1 Hr (white)")
+  game.pass(4.5)
+  expectEntry("XP that nobody has named", game, NO_ENTRY, "6,040 (gold)\nRunning: 1 Hr (white)")
+  expectEqual("saved Other after pointing", game.session().other, 550)
+
+  game.type("xp")
+  game.gain(50)
+  game.pass(1.5)
+  game.pointAtEntry()
+  game.tick()
+  expectEqual("the open window follows after pointing", game.amounts(), " 4,000 | 1,500 | 600 | 6,100")
+end
+
+-- Pointing in between changes nothing of what is counted, named, saved or kept in the history.
+for _, isOpen in ipairs({ false, true }) do
+  local function play(points)
+    local game = start()
+    game.type("tracker")
+    game.press("Start", game.tracker)
+    if not isOpen then
+      game.type("tracker")
+      game.type("xp")
+    end
+    local function pass(seconds)
+      if points then game.pointAtEntry() end
+      game.pass(seconds)
+      if points then
+        game.pointAtEntry()
+        game.leaveEntry()
+      end
+    end
+    game.gain(50)
+    pass(0.9)
+    game.say(KILL) -- after its XP
+    pass(0.1)
+    game.say(KILL) -- before its XP
+    pass(4.9)
+    game.gain(50)
+    pass(0.1)
+    game.gain(30)
+    pass(1.5)
+    game.turnIn(30) -- too late for the 30 before, but in time for these
+    pass(2)
+    game.gain(30)
+    pass(0.5)
+    game.say(KILL) -- its XP comes too late
+    pass(5)
+    game.gain(50)
+
+    game.fire("CHAT_MSG_MONEY", "You loot 5 Silver")
+    game.fire("CHAT_MSG_LOOT", "You receive loot: [Sword]")
+    pass(60)
+    game.price = 20
+    pass(1) -- the price is there, but the game has not reported it
+    local saved = game.leave()
+    return saved, game
+  end
+
+  local expected, plain = play(false)
+  local saved, game = play(true)
+  local at = isOpen and ", open" or ", closed"
+  expectSameTable("pointing in between" .. at, expected, saved)
+  local session = saved.character.xpSession
+  expectEqual("Kills, Quests, Other" .. at, session.kills .. " " .. session.quests .. " " .. session.other, "100 30 80")
+  expectEqual("coins, items" .. at, saved.character.session.coins .. " " .. saved.character.session.items, "500 0")
+
+  -- And the next opening and Reset find the same.
+  for _, one in ipairs({ plain, game }) do
+    if not isOpen then one.type("tracker") end
+    one.press("Reset", one.tracker)
+  end
+  expectEqual("sessions in the history" .. at, #game.history(), 1)
+  expectSameTable("the history" .. at, plain.history(), game.history())
+end
+
+-- A click does what the button on the bag panel does, whatever the mouse button is called, or if the game names none.
+for _, mouseButton in ipairs({ "LeftButton", "RightButton", "MiddleButton", "Other", false }) do
+  local isXP = mouseButton == "RightButton"
+  local name = "click with " .. tostring(mouseButton)
+  for _, isSmall in ipairs({ false, true }) do
+    local saved = pausedCharacter(false, false)
+    saved.character.trackerWindow.isSmall, saved.character.xpWindow.isSmall = isSmall, isSmall
+    local game, other = newGame(saved, "login", { xp = 500 }), newGame(saved, "login", { xp = 500 })
+    game.type("")
+    other.type("")
+    for _, isOpen in ipairs({ true, false, true }) do
+      game.pointAtEntry()
+      game.clickEntry(mouseButton or nil)
+      expectEqual("tooltip after a " .. name, game.tooltip(), "")
+      game.leaveEntry()
+      other.press(isXP and "XP" or "Gold", other.BaggregatePanel)
+      local function describe(which)
+        local states = { table.concat(which.sounds, " ") }
+        for frameName, saves in pairs({ BaggregateTracker = "trackerWindow", BaggregateXP = "xpWindow" }) do
+          local frame = which[frameName]
+          table.insert(states, ("%s %s %s %s %s"):format(
+            frameName, tostring(frame:IsVisible()), which.corner(frame), frame:GetHeight(), which.savedWindow(saves)))
+        end
+        return table.concat(states, ", ") .. ", " .. which.panelButton("Gold") .. " " .. which.panelButton("XP")
+      end
+      expectEqual(name .. ", as with the button", describe(game), describe(other))
+      expectEqual(name .. ", open", game[isXP and "BaggregateXP" or "BaggregateTracker"]:IsVisible(), isOpen)
+      expectEqual(name .. ", the other one", game[isXP and "BaggregateTracker" or "BaggregateXP"]:IsVisible(), false)
+    end
+    expectEqual(name .. ", sounds", table.concat(game.sounds, " "), "on quit on")
+    expectSameTable(name .. ", saved", other.leave(), game.leave())
+  end
+end
+
+do -- closing with a right-click, while the session goes on
+  local game = start()
+  game.clickEntry("RightButton")
+  expectEqual("open after a right-click", game.isOpen(), false)
+  game.pass(65)
+  expectEntry("closed with a right-click", game, NO_ENTRY, "0 (gold)\nRunning: 1 Min (white)")
+end
+
+-- The tooltip of someone else stays, also when the game uses the line for another menu.
+for name, act in pairs({
+  leaving = function(game) game.leaveEntry() end, ["a click"] = function(game) game.clickEntry("LeftButton") end,
+}) do
+  local game = newGame()
+  game.pointAtEntry()
+  game.takeTooltip()
+  act(game)
+  expectEqual("the tooltip of someone else after " .. name, game.tooltip(), "Hearthstone")
+  game.pointAtEntry()
+  act(game)
+  game.useLineAnew()
+  game.clickEntry() -- by a macro
+  expectEqual("the tooltip of another menu after " .. name, game.tooltip(), "ANCHOR_LEFT Another menu")
+end
+
+-- Beside the list, on the side with more room. The middle of the screen is at 682.5.
+for _, case in ipairs({
+  { 1300, 1, "ANCHOR_LEFT" }, { 683, 1, "ANCHOR_LEFT" }, { 682, 1, "ANCHOR_RIGHT" }, { 150, 1, "ANCHOR_RIGHT" },
+  { 900, 0.7, "ANCHOR_RIGHT" }, { 600, 1.2, "ANCHOR_LEFT" }, -- the game has scaled the list with the minimap
+}) do
+  local game = newGame()
+  game.lineRight, game.lineScale = case[1], case[2]
+  game.pointAtEntry()
+  expectEqual(("side of the tooltip with the line at %g, scale %g"):format(case[1], case[2]),
+    game.tooltip():match("^%S+"), case[3])
+end
+
+do -- it is drawn once
+  local game = resume({ runningSince = 7 }, "reload")
+  game.pointAtEntry()
+  local text = game.tooltip()
+  game.wait(120)
+  game.updateTooltip()
+  expectEqual("the entry two minutes later", game.tooltip(), text)
 end
 
 -- Pointing at Reset

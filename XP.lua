@@ -25,7 +25,7 @@ local FILLING, RESTED_FILLING = "UI-HUD-ExperienceBar-Fill-Experience", "UI-HUD-
 
 local readKill = ns.createKillReader(_G) -- the client keeps its texts there under their names
 
-local window = ns.createSessionWindow("BaggregateXP", "XP per Hour",
+local window = ns.createSessionWindow("BaggregateXP", ns.XP_PER_HOUR,
   "Ends the session.", "XP sessions are not saved yet.")
 local barBox = window.barBox
 
@@ -107,7 +107,7 @@ local function formatHoursAndMinutes(hours, minutes)
 end
 
 -- Not SecondsToTime: it changes to days. minutes: full ones, nil or false for "--".
-local function formatMinutes(minutes)
+function ns.formatMinutes(minutes)
   if not minutes then return ns.NO_VALUE end
   if minutes == 0 then return LESS_THAN_ONE_MINUTE end
   local hours, rest = math.floor(minutes / 60), minutes % 60
@@ -194,7 +194,7 @@ local function drawAmounts(now)
   window.number:SetText(formatXP(perHour))
   window.note:SetText(session and not perHour and not isHighest() and ns.FIRST_MINUTE or "")
   -- At the highest level the session still holds the reading of the level before.
-  levelRow.value:SetText(formatMinutes(session and not isHighest() and ns.getMinutesToLevel(session, exact)))
+  levelRow.value:SetText(ns.formatMinutes(session and not isHighest() and ns.getMinutesToLevel(session, exact)))
 
   for _, source in ipairs(sources) do
     local amount = session and session[source.key]
@@ -427,9 +427,20 @@ end
 ns.toggleXP = ns.connectWindow(window, ns.xpButton, measureAndDraw, writeDetails)
 window:HookScript("OnHide", listen)
 
--- For the line in the chat after a login
+-- As ns.getGoldStatus. Also returns isHighest, but no notes.
 function ns.getXPStatus()
-  return { isOpen = window:IsShown(), isPaused = isPaused(), isHighest = isHighest() }
+  local status = {
+    isOpen = window:IsShown(), hasSession = session ~= nil, isPaused = isPaused(), isHighest = isHighest(),
+  }
+  if session then
+    local now = GetTime()
+    -- Behind a closed window no tick does this. It gets the time, so XP that a message may still name goes on waiting.
+    ns.settleXP(session, now)
+    local perHour = ns.getXPPerHour(session, now)
+    status.number = perHour and formatXP(perHour)
+    status.seconds = ns.getSeconds(session, now)
+  end
+  return status
 end
 
 -- The saved session

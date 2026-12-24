@@ -202,7 +202,7 @@ local function newGame(saved, now, arrival, texts, prices)
 
   -- Loading. The saved tables are there only when the files have run, and nothing may ask for them before.
 
-  local writable = { SLASH_BAGGREGATE1 = true }
+  local writable = standIns.newWritable(toc)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local ns = { startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing }

@@ -5,6 +5,9 @@ std = "lua51"
 globals = {
   "BaggregateCharacterDB",
   "BaggregateDB",
+  "BaggregateMinimapClick",
+  "BaggregateMinimapEnter",
+  "BaggregateMinimapLeave",
   "SLASH_BAGGREGATE1",
   "SlashCmdList",
   "StaticPopupDialogs",

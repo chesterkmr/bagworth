@@ -1,5 +1,5 @@
 -- The bag panel, the parts that the windows of the addon draw alike and the places where they open, the saved tables,
--- the line in the chat after a login, and the /baggregate command.
+-- the line in the chat after a login, the entry in the game's addon list at the minimap, and the /baggregate command.
 -- Shows totals from Summary.lua. Does not read bags or decide prices, shares or qualities.
 
 local addonName, ns = ...
@@ -89,6 +89,7 @@ ns.sizes = {
 ns.NO_VALUE = "--" -- what the other windows show for an amount they do not have
 ns.FIRST_MINUTE = "Shown after one minute."
 ns.NO_SESSION = "No session"
+ns.GOLD_PER_HOUR, ns.XP_PER_HOUR = "Gold per Hour", "XP per Hour" -- the titles of the trackers
 ns.LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
 ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing about item quality
 
@@ -200,10 +201,11 @@ function ns.addTooltip(frame, anchor, write, isNeeded)
   frame:HookScript("OnHide", ns.hideTooltip)
 end
 
--- Writes a line with an amount at its right end into the tooltip. isTitle: whether it is the first one, which is white.
-function ns.addAmount(name, amount, isTitle)
+-- Writes a line with an amount at its right end into the tooltip. isWhite: whether the name is white too, as in the
+-- first line.
+function ns.addAmount(name, amount, isWhite)
   GameTooltip_AddColoredDoubleLine(GameTooltip, name, amount,
-    isTitle and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR)
+    isWhite and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR)
 end
 
 -- Writes the notes below a gap into the tooltip, nothing without any.
@@ -1700,6 +1702,64 @@ local function tellPaused()
   end
   if line then
     ChatFrameUtil.DisplaySystemMessageInPrimary(line)
+  end
+end
+
+-- The entry in the game's addon list at the minimap. The game calls the three functions that the TOC names. Its line of
+-- the list serves other menus too, so it gets no field and no script of ours, which rules out ns.addTooltip.
+do -- because Lua allows a file 200 locals at a time, and this one is close to that
+  -- Writes what one tracker has to say into the tooltip. status: from ns.getGoldStatus or ns.getXPStatus.
+  local function writeStatus(name, status)
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    if not status.hasSession then
+      ns.addAmount(name, status.isHighest and GUILD_RECRUITMENT_MAXLEVEL or ns.NO_SESSION)
+      return
+    end
+    ns.addAmount(name, status.number or ns.NO_VALUE)
+    local word = "Running"
+    if status.isHighest then -- the session has stopped by itself
+      word = GUILD_RECRUITMENT_MAXLEVEL
+    elseif status.isPaused then
+      word = QUEUED_STATUS_SUSPENDED
+    end
+    ns.addAmount(word, ns.formatMinutes(math.floor(status.seconds / 60)), true)
+    for _, text in ipairs(status.notes or {}) do
+      GameTooltip_AddHighlightLine(GameTooltip, text)
+    end
+  end
+
+  local pointedLine -- the line of the list under the mouse
+
+  local function leaveLine()
+    if pointedLine then
+      ns.hideTooltip(pointedLine)
+      pointedLine = nil -- the game may use it for something else from now on
+    end
+  end
+
+  function BaggregateMinimapEnter(_, line)
+    pointedLine = line
+    -- To the side with more room. On the other one the client may push the tooltip back over the list.
+    local isOnLeft = edgeOf(line, "GetRight") < UIParent:GetWidth() / 2
+    GameTooltip:SetOwner(line, isOnLeft and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
+    GameTooltip_SetTitle(GameTooltip, addonName)
+    writeStatus(ns.GOLD_PER_HOUR, ns.getGoldStatus())
+    writeStatus(ns.XP_PER_HOUR, ns.getXPStatus())
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    GameTooltip_AddInstructionLine(GameTooltip, "<Click for the gold tracker>")
+    GameTooltip_AddInstructionLine(GameTooltip, "<Right-click for the XP tracker>")
+    GameTooltip:Show()
+  end
+
+  BaggregateMinimapLeave = leaveLine
+
+  function BaggregateMinimapClick(_, mouseButton)
+    leaveLine() -- the list closes with the click
+    if mouseButton == "RightButton" then
+      ns.toggleXP()
+    else
+      ns.toggleTracker()
+    end
   end
 end
 

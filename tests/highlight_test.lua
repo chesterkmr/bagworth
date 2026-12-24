@@ -336,8 +336,9 @@ local function newGame(bags)
   }
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   for index = 1, KEYRING_WINDOW do globals["ContainerFrame" .. index] = windows[index].window end
-  local environment = strict("_G", globals,
-    { BaggregateDB = true, BaggregateCharacterDB = true, SLASH_BAGGREGATE1 = true })
+  local writable = standIns.newWritable(standIns.readToc())
+  writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
+  local environment = strict("_G", globals, writable)
   globals._G = environment
 
   local ns = {

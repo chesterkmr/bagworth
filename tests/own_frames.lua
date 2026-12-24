@@ -25,20 +25,32 @@ function standIns.strict(label, members, writable)
   })
 end
 
--- What Baggregate.toc tells the game. Returns { files, account, character }: the files in their order, and
--- [name] = true for each table saved for the whole account and for each character.
+-- What Baggregate.toc tells the game. Returns { files, account, character, entry }: the files in their order,
+-- [name] = true for each table saved for the whole account and for each character, and in the fields click, enter and
+-- leave the names of the functions for the entry at the minimap.
 function standIns.readToc()
-  local toc = { files = {}, account = {}, character = {} }
+  local toc = { files = {}, account = {}, character = {}, entry = {} }
+  local entryFields = {
+    AddonCompartmentFunc = "click", AddonCompartmentFuncOnEnter = "enter", AddonCompartmentFuncOnLeave = "leave",
+  }
   local saved = { SavedVariables = toc.account, SavedVariablesPerCharacter = toc.character }
   for line in io.lines("Baggregate.toc") do
     local field, names = line:match("^## (%a+): (.*)")
     if saved[field] then
       for name in names:gmatch("[%w_]+") do saved[field][name] = true end
     end
+    if entryFields[field] then toc.entry[entryFields[field]] = names end
     local file = line:match("^%s*([^#%s].-)%s*$")
     if file then table.insert(toc.files, file) end
   end
   return toc
+end
+
+-- The global names that the addon may set while its files load, for strict. toc: from readToc.
+function standIns.newWritable(toc)
+  local writable = { SLASH_BAGGREGATE1 = true }
+  for _, name in pairs(toc.entry) do writable[name] = true end
+  return writable
 end
 
 -- named: gets every frame that has a name, under that name. named.cursor is the picture of the cursor, nil for the

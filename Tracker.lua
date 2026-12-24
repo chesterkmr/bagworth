@@ -25,7 +25,7 @@ local NOT_SAVED = { -- by the reason from ns.toEntry
 
 local reader = ns.createReader(_G) -- the client keeps its texts there under their names
 
-local tracker = ns.createSessionWindow("BaggregateTracker", "Gold per Hour",
+local tracker = ns.createSessionWindow("BaggregateTracker", ns.GOLD_PER_HOUR,
   "Ends the session and saves it to the history.", ns.LEFT_OUT)
 local number, barBox, note = tracker.number, tracker.barBox, tracker.note
 local mainButton, resetButton = tracker.mainButton, tracker.resetButton
@@ -132,9 +132,9 @@ local function getNotes(perHour)
   return notes
 end
 
--- Returns what is missing in the items, nil for nothing. Goes by showsLoading.
-local function getItemsNote()
-  return reader.onlyCoins and ONLY_COINS or showsLoading and RETRIEVING_ITEM_INFO or nil
+-- Returns what is missing in the items, nil for nothing.
+local function getItemsNote(isLoading)
+  return reader.onlyCoins and ONLY_COINS or isLoading and RETRIEVING_ITEM_INFO or nil
 end
 
 -- copper: nil for "--".
@@ -167,7 +167,7 @@ local function drawAmounts(now)
   for _, text in ipairs(dimmedWhileLoading) do
     text:SetAlpha(showsLoading and sizes.LOADING_ALPHA or 1)
   end
-  itemsNote:SetText(getItemsNote() or SELL_PRICE)
+  itemsNote:SetText(getItemsNote(showsLoading) or SELL_PRICE)
   local noteText = afterReset
   if session then
     noteText = getNotes(perHour)[1]
@@ -367,7 +367,7 @@ local function writeDetails()
   addMoney(COINS, coinsAmount)
   addMoney(ITEMS, itemsAmount)
   local notes = getNotes(ns.getPerHour(session, GetTime()))
-  notes[#notes + 1] = getItemsNote() -- may be nil
+  notes[#notes + 1] = getItemsNote(showsLoading) -- may be nil
   ns.addNotes(notes)
 end
 
@@ -383,9 +383,24 @@ end
 ns.toggleTracker = ns.connectWindow(tracker, ns.goldButton, measureAndDraw, writeDetails)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndDraw, tracker)
 
--- For the line in the chat after a login
+-- For the line in the chat after a login and the entry at the minimap. Never goes by what was drawn last, because a
+-- closed window draws nothing.
+-- Returns { isOpen, hasSession, isPaused }, with a session also number, seconds and notes. number: gold per hour as a
+-- text, nil for "--". notes: a list of what it leaves out.
 function ns.getGoldStatus()
-  return { isOpen = tracker:IsShown(), isPaused = session ~= nil and session.runningSince == nil }
+  local status = { isOpen = tracker:IsShown(), hasSession = session ~= nil }
+  if session then
+    local now = GetTime()
+    local perHour = ns.getPerHour(session, now)
+    status.isPaused = session.runningSince == nil
+    status.number = perHour and GetMoneyString(perHour, true)
+    status.seconds = ns.getSeconds(session, now)
+    status.notes = { getItemsNote(next(session.waiting) ~= nil) } -- empty for nil
+    if session.isIncomplete then
+      table.insert(status.notes, 1, INCOMPLETE)
+    end
+  end
+  return status
 end
 
 -- The saved session
