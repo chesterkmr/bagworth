@@ -69,6 +69,10 @@ local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
 local MIN_PLAIN_ROW_HEIGHT = 24 -- of a row without an icon
 local GAP_BETWEEN_BUTTONS = 8
 local WIDEST_CLOCK = "00:00:00" -- the widest time there is room for
+local TITLE_LEFT, TITLE_RIGHT = 58, -52 -- room for two buttons, with the same middle as the template's 30 and -24
+local MIN_SMALL_HEIGHT = 80 -- of the window. The corners of the frame need that much.
+local GAP_BEFORE_PAUSED = 8
+local PLAY_SIZE, PLAY_OVERHANG, GAP_AFTER_PLAY = 32, 6, 12 -- its art leaves the overhang empty on the left
 local NUMBER_SECONDS = 10 -- how long the number stays as it is while no amount changes
 
 -- What the other windows of the addon need of these, so that no number is written in two files.
@@ -103,6 +107,8 @@ local NO_ROOM = { -- in the tooltip of the title, by the chosen side
   below = "Does not fit below at the moment.",
 }
 local PAUSE, RESUME = "Pause", "Resume"
+local PLAY_ART, PAUSE_ART = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-", "Interface\\TimeManager\\PauseButton"
+local PAUSE_PRESSED = 0.6 -- brightness, because the game has no picture of it pressed
 local SECONDS_BEFORE_CHAT = 3 -- after a login, as the game waits before a line of its own
 local PAUSED = { -- in the chat. %s: the words on the buttons of the bag panel
   gold = "Baggregate: Your gold session is paused. Open it with %s on the bag panel.",
@@ -211,7 +217,7 @@ end
 
 -- Returns the box of the bar with its background. The window gives it its size and place.
 function ns.createBarBox(window)
-  local barBox = CreateFrame("Frame", nil, window.content)
+  local barBox = CreateFrame("Frame", nil, window.body or window.content)
   local background = barBox:CreateTexture(nil, "BACKGROUND")
   background:SetAtlas("common-stat-bar-BG")
   background:SetAllPoints(barBox)
@@ -285,7 +291,7 @@ end
 -- columns: the names of its columns from the left, the three coins if left out.
 -- Returns the row with its parts in the fields icon, border, name and one for each column.
 function ns.createRow(window, name, columns)
-  local row = CreateFrame("Frame", nil, window.content)
+  local row = CreateFrame("Frame", nil, window.body or window.content)
   row.content, row.columns = window.content, columns or COINS -- for placeRow
   row.icon = row:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(ICON_SIZE, ICON_SIZE)
@@ -403,7 +409,7 @@ end
 
 -- The game's red button. words: every text it can show. It starts with the first.
 function ns.createButton(window, words)
-  local button = CreateFrame("Button", nil, window.content, "UIPanelButtonTemplate")
+  local button = CreateFrame("Button", nil, window.body or window.content, "UIPanelButtonTemplate")
   button:SetNormalFontObject("UserScaledFontGameNormal")
   button:SetHighlightFontObject("UserScaledFontGameHighlight")
   button:SetDisabledFontObject("UserScaledFontGameDisable")
@@ -442,22 +448,29 @@ end
 
 -- What every window with a session has as well
 
--- Returns a window from ns.createWindow with more parts, in the fields closeButton, clockBox, clock, barBox, note,
--- divider, mainButton and resetButton. The window sets what the last two do.
+-- Returns a window from ns.createWindow with more parts, in the fields closeButton, sizeButton, clockBox, clock, body,
+-- barBox, note, divider, mainButton, resetButton, smallBody, playButton and pausedWord. The large form shows body, the
+-- small one smallBody. The window sets what mainButton, resetButton and playButton do.
 -- whatResetDoes, whatIsNotSaved: the two lines that appear while the player points at Reset.
 function ns.createSessionWindow(name, title, whatResetDoes, whatIsNotSaved)
   local window = ns.createWindow(name, title)
   local content = window.content
   window.closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButtonDefaultAnchors")
+  window.sizeButton = CreateFrame("Frame", nil, window, "MaximizeMinimizeButtonFrameTemplate")
+  window.sizeButton:SetPoint("RIGHT", window.closeButton, "LEFT", 0, 0)
+  window:SetTitleOffsets(TITLE_LEFT, TITLE_RIGHT)
 
   window.clockBox = CreateFrame("Frame", nil, content)
   window.clock = window.clockBox:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
 
+  -- Everything below the clock. The parts of it still hang on the content, which it covers.
+  window.body = CreateFrame("Frame", nil, content)
+  window.body:SetAllPoints(content)
   window.barBox = ns.createBarBox(window)
-  window.note = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
+  window.note = window.body:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
   window.note:SetPoint("TOP", window.barBox, "BOTTOM", 0, 0)
 
-  window.divider = content:CreateTexture(nil, "ARTWORK")
+  window.divider = window.body:CreateTexture(nil, "ARTWORK")
   window.divider:SetAtlas("Options_HorizontalDivider")
 
   window.mainButton = ns.createButton(window, { START, PAUSE, RESUME })
@@ -473,22 +486,49 @@ function ns.createSessionWindow(name, title, whatResetDoes, whatIsNotSaved)
   end)
   window.resetButton:HookScript("OnLeave", ns.hideTooltip)
   window.resetButton:HookScript("OnHide", ns.hideTooltip)
+
+  window.smallBody = CreateFrame("Frame", nil, content)
+  window.smallBody:SetAllPoints(content)
+  window.playButton = CreateFrame("Button", nil, window.smallBody)
+  window.playButton:SetSize(PLAY_SIZE, PLAY_SIZE)
+  window.playButton:SetDisabledTexture(PLAY_ART .. "Disabled")
+  window.playButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+  window.pausedWord = window.smallBody:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+  window.pausedWord:SetPoint("LEFT", window.clockBox, "RIGHT", GAP_BEFORE_PAUSED, 0)
+  window.pausedWord:SetText(QUEUED_STATUS_SUSPENDED)
   return window
 end
 
--- Places everything from the title bar down to the note line. Returns where the rows begin, from the upper edge of the
--- content.
+local function getClockHeight()
+  return TextSizeManager:GetScaledValue(ROW_TEXT) + NUMBER_PADDING
+end
+
+-- Shows the parts of the present form and places everything from the title bar down to the note line, for both forms.
+-- Widens the content if the small form needs more, so that both are equally wide.
+-- Returns where the rows begin, from the upper edge of the content.
 function ns.layOutTop(window, widths)
   local content = window.content
-  local numberHeight = ns.getNumberHeight()
-  local clockHeight = TextSizeManager:GetScaledValue(ROW_TEXT) + NUMBER_PADDING
+  local isLarge = not window.state.isSmall
+  window.body:SetShown(isLarge)
+  window.smallBody:SetShown(not isLarge)
 
+  local clockWidth = ns.measureWidest(window.clock, { WIDEST_CLOCK })
+  window.pausedWord:SetFontHeight(ns.getTitleHeight())
+  -- The time stays in the middle, so each side of it needs room for the wider of button and word.
+  local sideWidth = math.max(
+    PLAY_SIZE - PLAY_OVERHANG + GAP_AFTER_PLAY,
+    GAP_BEFORE_PAUSED + ns.measureWidest(window.pausedWord, { QUEUED_STATUS_SUSPENDED })
+  )
+  widths.content = math.max(widths.content, clockWidth + 2 * sideWidth)
+
+  local numberHeight, clockHeight = ns.getNumberHeight(), getClockHeight()
   local top = SESSION_GAP_ABOVE_NUMBER
+  window.playButton:SetPoint("LEFT", content, "TOPLEFT", -PLAY_OVERHANG, -top - (numberHeight + clockHeight) / 2)
   window.light:SetSize(widths.content, numberHeight + clockHeight + 2 * LIGHT_OVERHANG)
   window.light:SetPoint("TOP", content, "TOP", 0, LIGHT_OVERHANG - top)
   window.number:SetPoint("CENTER", content, "TOP", 0, -top - numberHeight / 2)
   top = top + numberHeight
-  window.clockBox:SetSize(ns.measureWidest(window.clock, { WIDEST_CLOCK }), clockHeight)
+  window.clockBox:SetSize(clockWidth, clockHeight)
   window.clockBox:SetPoint("TOP", content, "TOP", 0, -top)
   top = top + clockHeight
 
@@ -497,7 +537,8 @@ function ns.layOutTop(window, widths)
   return top + BAR_BOX_HEIGHT + ns.getNoteHeight() + SESSION_GAP_ABOVE_ROWS
 end
 
--- Places everything from the divider down to the buttons and gives the window its size. Its top left corner stays.
+-- Places everything from the divider down to the buttons and gives the window the size of its present form. Its top
+-- left corner stays. The field fullHeight keeps the height of the large form.
 -- top: where the rows above end, from the upper edge of the content.
 function ns.layOutBottom(window, totalRow, widths, top)
   local content = window.content
@@ -509,6 +550,13 @@ function ns.layOutBottom(window, totalRow, widths, top)
   ns.placeRow(totalRow, widths, top, totalHeight)
   top = top + totalHeight + SESSION_GAP_ABOVE_BUTTONS + ns.getButtonHeight()
 
+  window.fullHeight = TITLE_BAR_HEIGHT + top + PADDING_BOTTOM
+  if window.state.isSmall then
+    top = math.max(
+      SESSION_GAP_ABOVE_NUMBER + ns.getNumberHeight() + getClockHeight(),
+      MIN_SMALL_HEIGHT - TITLE_BAR_HEIGHT - PADDING_BOTTOM
+    )
+  end
   ns.fitWindow(window, widths, top)
   ns.holdCorner(window)
 end
@@ -521,8 +569,8 @@ local function setTicker(window, onTick)
   window.ticker = onTick and C_Timer.NewTicker(1, onTick)
 end
 
--- Sets light, both buttons and the side on which the clock is held, and calls onTick every second while the session
--- runs. Only while the window is visible. session: nil without one.
+-- Sets light, buttons, the word "Paused" of the small form and the side on which the clock is held, and calls onTick
+-- every second while the session runs. Only while the window is visible. session: nil without one.
 -- Returns whether the session is paused.
 function ns.drawSession(window, session, onTick)
   local isRunning = session ~= nil and session.runningSince ~= nil
@@ -530,6 +578,11 @@ function ns.drawSession(window, session, onTick)
 
   window.light:SetShown(isRunning)
   window.mainButton:SetText(isRunning and PAUSE or isPaused and RESUME or START)
+  window.playButton:SetNormalTexture(isRunning and PAUSE_ART or PLAY_ART .. "Up")
+  window.playButton:SetPushedTexture(isRunning and PAUSE_ART or PLAY_ART .. "Down")
+  local brightness = isRunning and PAUSE_PRESSED or 1
+  window.playButton:GetPushedTexture():SetVertexColor(brightness, brightness, brightness)
+  window.pausedWord:SetShown(isPaused)
   window.resetButton:SetEnabled(session ~= nil)
   if not session then
     ns.hideTooltip(window.resetButton) -- a disabled button may get no OnLeave
@@ -556,8 +609,10 @@ function ns.drawClock(window, session, now)
   return math.floor(seconds / NUMBER_SECONDS)
 end
 
--- Lets the button on the bag panel and the X of the window open and close it, and lets the player drag it.
--- measureAndDraw: runs when the window appears and for another Text Size, for that also while it is closed.
+-- Lets the button on the bag panel and the X of the window open and close it, lets its arrow make it small and large,
+-- and lets the player drag it.
+-- measureAndDraw: runs when the window appears or changes its form, and for another Text Size, for that also while the
+-- window is closed.
 -- Returns what the button does, for the command.
 -- window.state: what ns.openAsLeft brings back after a login or a reload.
 function ns.connectWindow(window, button, measureAndDraw)
@@ -575,32 +630,67 @@ function ns.connectWindow(window, button, measureAndDraw)
     drawButton() -- OnShow and OnHide do not run if the player has hidden the whole interface
     PlaySound(window:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
   end
+  -- For whatever changes the height. The upper left corner stays, but at the lower edge of the screen the window moves
+  -- up as far as it must, and state.top keeps where it belongs.
+  local function measureInPlace(isNewForm)
+    if not window.fullHeight then
+      measureAndDraw() -- the first time there is no size yet, and the client may have put the window at any corner
+      return
+    end
+    -- Read before the size changes, because the client may push the window up as it grows. A window let go below the
+    -- lower edge is seen with its upper edge at its own height, but GetTop may still tell the lower one.
+    local left, top = window:GetLeft(), window.state.top or math.max(window:GetTop(), window:GetHeight())
+    measureAndDraw() -- also holds the corner, which is enough for a Text Size while nothing is kept
+    if isNewForm or window.state.top then
+      -- Not ns.moveTo: a larger text would then move a window at the right edge to the left for good.
+      setCorner(window, left, math.max(top, window:GetHeight()))
+    end
+    window.state.top = window:GetHeight() > top and top or nil
+  end
+  local function setForm(isSmall)
+    window.state.isSmall = isSmall
+    measureInPlace(true)
+    window:Raise()
+  end
 
   button:SetScript("OnClick", toggle)
   -- Instead of the template's own handler, which calls HideUIPanel. An addon may not do that in combat.
   window.closeButton:SetScript("OnClick", toggle)
+  -- Both run before the template changes its picture, so only state.isSmall tells the form. It also makes the sound.
+  window.sizeButton:SetOnMinimizedCallback(function() setForm(true) end)
+  window.sizeButton:SetOnMaximizedCallback(function() setForm(false) end)
   window:SetScript("OnShow", function()
     drawButton()
-    measureAndDraw()
+    measureInPlace() -- the Text Size may have changed while the window was closed
   end)
   window:SetScript("OnHide", function()
     drawButton()
     setTicker(window, nil)
   end)
-  ns.makeMovable(window, ns.holdCorner)
+  ns.makeMovable(window, function()
+    window.state.top = nil
+    ns.holdCorner(window)
+  end)
   -- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
-  EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", measureAndDraw, window)
+  EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", function() measureInPlace() end, window)
   return toggle
 end
 
 -- For a login or a reload, after the session was taken over: opens the window if the player had left it open, with or
 -- without a session. While nothing is saved about the window yet, it opens if there is a session.
--- name: of the window's table in BaggregateCharacterDB, which is { isOpen = whether it is open }.
+-- name: of the window's table in BaggregateCharacterDB, which is { isOpen = whether it is open, isSmall = whether it
+-- has its small form, top = where its upper edge belongs, only while the window had to move up from there }.
 function ns.openAsLeft(window, name, hasSession)
   if type(BaggregateCharacterDB[name]) ~= "table" then
     BaggregateCharacterDB[name] = { isOpen = hasSession }
   end
   window.state = BaggregateCharacterDB[name]
+  if type(window.state.top) ~= "number" then
+    window.state.top = nil
+  end
+  if window.state.isSmall then
+    window.sizeButton:Minimize(nil, true) -- only the picture: no callback, no sound
+  end
   if window.state.isOpen then
     window:Show()
     if window:IsUserPlaced() then
@@ -1177,8 +1267,9 @@ end
 -- Returns the left and the upper edge for ns.placeWindow. Goes from one frame in the way to the next. If that leads off
 -- the left of the screen, it may start again to the right. If it leads off the right, it starts again and then comes
 -- back to the left. Each of these ways keeps its direction, so it comes to an end.
+-- A small window is placed as if it were large, so that it never has to move when it grows.
 local function findPlace(window, tracker)
-  local width, height = window:GetWidth(), window:GetHeight()
+  local width, height = window:GetWidth(), window.fullHeight or window:GetHeight()
   local screenWidth, highestBottom = UIParent:GetWidth(), UIParent:GetHeight() - height
   local left, bottom
 
@@ -1246,6 +1337,9 @@ end
 function ns.placeWindow(window, tracker)
   if not window:IsUserPlaced() then
     ns.moveTo(window, findPlace(window, tracker)) -- also keeps it from going beyond the left edge
+    if window.state then -- the history has none
+      window.state.top = nil
+    end
   end
   window:Raise()
 end

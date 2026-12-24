@@ -73,7 +73,7 @@ local function newGame(saved, now, arrival, texts, prices)
   local created, Own, createFrame = standIns.newFrames(game)
   local uiParent = createFrame()
   uiParent:SetSize(SCREEN_WIDTH, SCREEN_HEIGHT)
-  standIns.addPlaces(game, Own, uiParent)
+  local edgesOf = standIns.addPlaces(game, Own, uiParent)
 
   local createText = Own.CreateFontString
   function Own:CreateFontString(_, _, font)
@@ -361,6 +361,9 @@ local function newGame(saved, now, arrival, texts, prices)
     button.scripts.OnClick(button, "LeftButton", false)
   end
 
+  function game.clickArrow(word) standIns.clickArrow(window, word) end
+  function game.clickPlay() standIns.clickPlay(window) end
+
   -- The mouse on Reset. A disabled button does not notice that it comes.
   function game.pointAtReset()
     local button = window.resetButton
@@ -412,7 +415,7 @@ local function newGame(saved, now, arrival, texts, prices)
 
   local function rowOf(name)
     return find("row " .. name, function(object)
-      return object.text == name and object.parent.copper and object.parent.parent == window.content
+      return object.text == name and object.parent.copper and object.parent.parent == window.body
     end).parent
   end
   local function smallTextIn(parent)
@@ -425,10 +428,12 @@ local function newGame(saved, now, arrival, texts, prices)
     return object.font == "UserScaledFontNumberNormalRight" and object.parent.parent == window.content
       and not object.parent.copper
   end)
-  local pausedText = find("word in the bar", function(object) return object.text == "Paused" end)
+  local pausedText = find("word in the bar", function(object)
+    return object.text == globals.QUEUED_STATUS_SUSPENDED and object.parent.edge
+  end)
   local bars = {}
   for _, object in ipairs(created) do
-    if object.edge and object.parent.parent == window.content then table.insert(bars, object) end
+    if object.edge and object.parent.parent == window.body then table.insert(bars, object) end
   end
 
   local function amountOf(row)
@@ -458,16 +463,17 @@ local function newGame(saved, now, arrival, texts, prices)
   -- Gold per hour, time, coins, items, Total
   function game.values()
     assert(game.isOpen(), "the window is closed")
+    assert(not window.smallBody:IsVisible(), "parts of the small form in the large one")
     return table.concat({ window.number.text, clock.text, amountOf(coins), amountOf(items), amountOf(total) }, " | ")
   end
 
   -- The note line, the line under Items, the word on the first button
   function game.words()
-    return table.concat({ smallTextIn(window.content).text, smallTextIn(items).text, game.mainWord() }, " | ")
+    return table.concat({ smallTextIn(window.body).text, smallTextIn(items).text, game.mainWord() }, " | ")
   end
   function game.mainWord()
     return find("first button", function(object)
-      return object.template == "UIPanelButtonTemplate" and object.parent == window.content
+      return object.template == "UIPanelButtonTemplate" and object.parent == window.body
     end).text
   end
 
@@ -510,6 +516,10 @@ local function newGame(saved, now, arrival, texts, prices)
     assert(#bars == 2 and not bars[2].edge:IsShown(), "the last part has no line")
     return ("%.2f %.2f %s"):format(bars[1].value, bars[2].value, bars[1].edge:IsShown() and "line" or "no line")
   end
+
+  -- See standIns.readSmall and standIns.measureSmall.
+  function game.small() return standIns.readSmall(window, created) end
+  function game.smallLayout() return standIns.measureSmall(window, edgesOf) end
 
   function game.size() return window.width .. " " .. window.height end
   -- The left and the upper edge of a window that hangs on one point of the screen. frame: the tracker if left out.
@@ -1016,6 +1026,218 @@ for name, expected in pairs({
   local game = newGame(nil, 1000, "login", { [name] = ("x"):rep(100) })
   game.type("tracker")
   expectEqual("width with a long " .. name, game.BaggregateTracker.width, expected)
+end
+
+-- The small form. Where it goes on the screen is in tests/xp_test.lua, for both trackers.
+
+local SMALL_SIZE, SMALL_SIZE_AT_200 = "252 84", 32 + 350 .. " 122" -- 84 and 122 are from the build sheet
+
+local function openSmall(...)
+  local game = newGame(...)
+  if not game.isOpen() then game.type("tracker") end
+  game.clickArrow("Minimize")
+  return game
+end
+
+-- Every state, one after the other. None changes the size or moves anything.
+for _, scale in ipairs({ 1, 2 }) do
+  local at = ", Text Size " .. scale
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  game.set("scale", scale)
+  local largeSize, corner, places = game.size(), game.corner(), game.smallLayout()
+  game.clickArrow("Minimize")
+  local function expectSmall(name, expected)
+    expectEqual("small, " .. name .. at, game.small(), expected)
+    expectEqual("small, " .. name .. ", size" .. at, game.size(), scale == 1 and SMALL_SIZE or SMALL_SIZE_AT_200)
+    expectEqual("small, " .. name .. ", corner" .. at, game.corner(), corner)
+    expectEqual("small, " .. name .. ", places" .. at, game.smallLayout(), places)
+  end
+
+  expectSmall("no session", "-- | -- | play")
+  game.clickPlay()
+  expectSmall("start", "-- | 00:00:00 | pause | light")
+  game.wait(40)
+  expectSmall("first minute", "-- | 00:00:40 | pause | light")
+  game.clickPlay()
+  expectSmall("paused", "-- | 00:00:40 | Paused | play")
+  expectEqual("small, paused, tickers" .. at, game.countTickers(), 0)
+  expectEqual("small, paused, listens to" .. at, game.listens(), "")
+  game.pass(300)
+  game.clickPlay()
+  expectSmall("resumed", "-- | 00:00:40 | pause | light")
+  expectEqual("small, resumed, tickers" .. at, game.countTickers(), 1)
+  expectEqual("small, resumed, listens to" .. at, game.listens(), "LOOT MONEY")
+  game.lootCoins(3, 0)
+  game.wait(20)
+  expectSmall("the minute is full", "1g 80s | 00:01:00 | pause | light")
+  expectEqual("sounds of arrow and play button" .. at, table.concat(game.sounds, " "), "on on on off on")
+
+  game.clickArrow("Maximize")
+  expect("large again" .. at, game, "1g 80s | 00:01:00 | 3s | 0c | 3s", " | Sell Price | Pause", "light")
+  expectEqual("large again, size" .. at, game.size(), largeSize)
+  expectEqual("large again, corner" .. at, game.corner(), corner)
+  expectEqual("large again, places" .. at, game.smallLayout(), places)
+  expectEqual("sounds after Maximize" .. at, table.concat(game.sounds, " "), "on on on off on on")
+  game.press("Reset")
+  game.clickArrow("Minimize")
+  expectSmall("after Reset", "-- | -- | play")
+
+  -- The box of the title, arrow, X, the box of the clock, "Paused" and play button
+  expectEqual("places in the small form" .. at, places, scale == 1
+    and "58 1 142 0, 196 -3 28 28, 224 -3 28 28, 100 54 56 16, 164 56 36 12, 12 33 32 32"
+    or "58 1 272 0, 326 -3 28 28, 354 -3 28 28, 137 78 112 30, 257 84 54 18, 12 52 32 32")
+end
+
+do -- after login, with loot and with a price that is missing
+  local game = openSmall(farmed(), 1000, "login")
+  expectEqual("small after login", game.small(), "4g 82s | 00:42:17 | Paused | play")
+  game = openSmall(farmed({ waiting = { link = 1 }, isIncomplete = true, hasShare = true }), 1000, "login")
+  expectEqual("small with every note", game.small(), "4g 82s | 00:42:17 | Paused | play")
+  game = openSmall(nil, 1000, "login", KOREAN)
+  expectEqual("small with only coins", game.small(), "-- | -- | play")
+end
+
+-- The sizes at every Text Size, and with long words for "Paused"
+do
+  local game = openSmall(nil, 1000, "login")
+  game.set("scale", 0.8)
+  expectEqual("never lower than the corners of the frame need", game.BaggregateTracker.height, 80)
+end
+for letters, width in pairs({ [11] = 32 + 350, [20] = 32 + 112 + 2 * (8 + 180) }) do
+  local game = newGame(nil, 1000, "login", { QUEUED_STATUS_SUSPENDED = ("x"):rep(letters) })
+  game.type("tracker")
+  game.set("scale", 2)
+  expectEqual(letters .. " letters for Paused, large", game.size(), width .. " 352")
+  game.clickArrow("Minimize")
+  expectEqual(letters .. " letters for Paused, small", game.size(), width .. " 122")
+end
+
+-- Counting goes on as in the large form, but nothing lights up.
+do
+  local game = openSmall(farmed({ runningSince = 7 }), 1000, "reload", nil, { [CLOTH] = 13 })
+  game.lootCoins(3, 0)
+  expectEqual("coins while small", game.small(), "4g 86s | 00:42:17 | pause | light")
+  game.lootItem(CLOTH, 100)
+  expectEqual("an item while small", game.small(), "5g 5s | 00:42:17 | pause | light")
+  game.clickArrow("Maximize")
+  expectEqual("loot while small, large again", game.values(), "5g 5s | 00:42:17 | 1g 25s 35c | 2g 30s 80c | 3g 56s 15c")
+  expectEqual("loot while small, motion", game.motion(), "")
+
+  game.lootCoins(3, 0)
+  game.clickArrow("Minimize")
+  game.clickArrow("Maximize")
+  expectEqual("motion that had begun before", game.motion(), "")
+
+  game.clickArrow("Minimize")
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  game.lootItem(SWORD)
+  game.wait(1)
+  expectEqual("hidden loot and a missing price while small", game.small(), "5g 9s | 00:42:18 | pause | light")
+  game.clickArrow("Maximize")
+  expectEqual("their notes after Maximize", game.words(), INCOMPLETE .. " | " .. LOADING .. " | Pause")
+  game.clickArrow("Minimize")
+  game.arrive(SWORD, 200)
+  game.nextFrame()
+  expectEqual("a price while small", game.small(), "5g 12s | 00:42:18 | pause | light")
+end
+
+-- Another Text Size and colorblind mode while small, open and closed
+for name, change in pairs({
+  ["200%"] = function(game) game.set("scale", 2) end,
+  ["colorblind mode"] = function(game) game.set("isColorblind", true) end,
+}) do
+  for _, isClosed in ipairs({ false, true }) do
+    local at = ", " .. name .. (isClosed and ", window closed" or ", window open")
+    -- expected: large when the setting changes
+    local game, expected = openSmall(farmed(), 1000, "login"), newGame(farmed(), 1000, "login")
+    for _, each in ipairs({ game, expected }) do
+      if isClosed then each.close() end
+      change(each)
+      if isClosed then each.type("tracker") end
+    end
+    local corner = expected.corner()
+    if not isClosed then expectEqual("changed while large, corner" .. at, corner, FIRST_CORNER) end
+    expected.clickArrow("Minimize")
+    expectEqual("changed while small" .. at, game.small(), expected.small())
+    expectEqual("changed while small, size" .. at, game.size(), expected.size())
+    expectEqual("changed while small, corner" .. at, game.corner(), corner)
+    game.clickArrow("Maximize")
+    expected.clickArrow("Maximize")
+    expectEqual("changed while small, large again" .. at, game.values(), expected.values())
+    expectEqual("changed while small, size of the large form" .. at, game.size(), expected.size())
+    expectEqual("changed while small, places of the large form" .. at, game.layout(), expected.layout())
+  end
+end
+
+-- Small stays small, large stays large
+for _, arrival in ipairs({ "login", "reload" }) do
+  local at = ", after a " .. arrival
+  local word = arrival == "login" and "Paused | play" or "pause | light"
+  local game = openSmall(farmed({ runningSince = 7 }), 1000, "reload")
+  expectEqual("saved as small" .. at, game.savedWindow(), "isOpen true, isSmall true")
+  game.close()
+  game.type("tracker")
+  expectEqual("small, closed and opened" .. at, game.small(), "4g 82s | 00:42:17 | pause | light")
+  game = newGame(game.leave(), 1000, arrival)
+  expectEqual("left open and small" .. at, game.small(), "4g 82s | 00:42:17 | " .. word)
+  expectEqual("left open and small, size" .. at, game.size(), SMALL_SIZE)
+  expectEqual("left open and small, sounds" .. at, #game.sounds, 0)
+  game.close()
+  game = newGame(game.leave(), 1000, arrival)
+  expectEqual("left closed and small: open" .. at, game.isOpen(), false)
+  expectEqual("left closed and small, sounds" .. at, #game.sounds, 0)
+  expectEqual("left closed and small, raised" .. at, game.raised, nil)
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  game.type("tracker")
+  expectEqual("left closed and small, opened" .. at, game.small(), "4g 82s | 00:42:17 | " .. word)
+  game.clickArrow("Maximize")
+  expectEqual("saved as large" .. at, game.savedWindow(), "isOpen true, isSmall false")
+  game = newGame(game.leave(), 1000, arrival)
+  expectEqual("left large, size" .. at, game.size(), SIZE)
+  game.clickArrow("Minimize") -- the only one that can be clicked
+end
+
+-- The interface is hidden while the window is small, and the command closes and opens it meanwhile.
+do
+  local game = openSmall(farmed(), 1000, "login")
+  game.showInterface(false)
+  game.showInterface(true)
+  expectEqual("small after the interface was hidden", game.small(), "4g 82s | 00:42:17 | Paused | play")
+  game.showInterface(false)
+  game.type("tracker")
+  game.type("tracker")
+  game.showInterface(true)
+  expectEqual("small, closed and opened while the interface was hidden", game.small(),
+    "4g 82s | 00:42:17 | Paused | play")
+  expectEqual("saved after that", game.savedWindow(), "isOpen true, isSmall true")
+end
+
+-- What is saved counts as yes or no, whatever it holds.
+for _, case in ipairs({ { "text", SMALL_SIZE }, { {}, SMALL_SIZE }, { 0, SMALL_SIZE }, { false, SIZE } }) do
+  local saved = farmed()
+  saved.character.trackerWindow = { isOpen = true, isSmall = case[1] }
+  expectEqual("size with a damaged field", newGame(saved, 1000, "login").size(), case[2])
+end
+
+do
+  local small = openSmall(farmed(), 1000, "login").leave()
+  local game = newGame({ account = small.account }, 1000, "login")
+  game.type("tracker")
+  expectEqual("the size for another character", game.size(), SIZE)
+  game = newGame({ account = game.leave().account, character = small.character }, 1000, "login")
+  expectEqual("the size for the first one again", game.size(), SMALL_SIZE)
+end
+
+do -- one small, one large
+  local game = newGame(farmed(), 1000, "login")
+  game.type("xp")
+  local xp = game.BaggregateXP
+  local size, corner = xp.width .. " " .. xp.height, game.corner(xp)
+  game.clickArrow("Minimize")
+  expectEqual("size of the XP tracker", xp.width .. " " .. xp.height, size)
+  expectEqual("corner of the XP tracker", game.corner(xp), corner)
+  expectEqual("form of the XP tracker", xp.body:IsVisible(), true)
 end
 
 -- Saved sessions that wait for a price, are incomplete or damaged

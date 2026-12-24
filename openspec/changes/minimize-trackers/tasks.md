@@ -42,9 +42,9 @@
 
 After this group everything works, but the notes of a small window can be read only after Maximize.
 
-- [ ] 3.1 Give the tests a stand-in for `MaximizeMinimizeButtonFrameTemplate` that does what the real one does (SUP.lua:672-745): the callback runs before the picture changes, `Minimize(nil, true)` and `Maximize(nil, true)` skip it, only the button that is shown can be clicked, and a click plays the sound. Put it into `tests/own_frames.lua`. Verify all checks pass
-- [ ] 3.2 Move everything below the clock into `window.body` (decision 8). Verify all checks pass, no expected size, place or text changes, and only the finders named in `design.md` under "Tests" do. The bag panel and the history have no `body`
-- [ ] 3.3 Build the small form with arrow, title offsets, play button, "Paused" and "Max Level" (decisions 8, 9 and 10; sheet "Parts", "Layout of the small window", "Text in the small window" and "States of the small window"). The form is saved in `isSmall` and comes back. Verify all checks pass, and the tests of both trackers cover:
+- [x] 3.1 Give the tests a stand-in for `MaximizeMinimizeButtonFrameTemplate` that does what the real one does (SUP.lua:672-745): the callback runs before the picture changes, `Minimize(nil, true)` and `Maximize(nil, true)` skip it, only the button that is shown can be clicked, and a click plays the sound. Put it into `tests/own_frames.lua`. Verify all checks pass
+- [x] 3.2 Move everything below the clock into `window.body` (decision 8). Verify all checks pass, no expected size, place or text changes, and only the finders named in `design.md` under "Tests" do. The bag panel and the history have no `body`
+- [x] 3.3 Build the small form with arrow, title offsets, play button, "Paused" and "Max Level" (decisions 8, 9 and 10; sheet "Parts", "Layout of the small window", "Text in the small window" and "States of the small window"). The form is saved in `isSmall` and comes back. Verify all checks pass, and the tests of both trackers cover:
   - sizes: 252 by 84, at 200% 122 high, never lower than 80, always as wide as the large form, and the size of the large form as before. At 200% with the letters of the tests, a word of 11 letters for "Paused" leaves both trackers as wide as they are, and one of 20 letters makes both forms wider. The first fails if button and word are added up instead of taking the larger one. Two comparisons in `tests/xp_test.lua` give "Paused" 100 letters and change on purpose: "width with a long QUEUED_STATUS_SUSPENDED" from 644 to 1,304, which is 32 + 56 + 2 x (8 + 600), and "the word in the bar grows as the title does", at 200%, from 944 to 1,960, which is 32 + 112 + 2 x (8 + 900). The second no longer looks at the word in the bar, so do the same there with `GUILD_RECRUITMENT_MAXLEVEL`, which gives 944
   - every row of sheet "States of the small window", with what is visible and what is not
   - "Pause and resume", "Start", "Highest level", and for XP the click while the level is not known
@@ -52,7 +52,7 @@ After this group everything works, but the notes of a small window can be read o
   - "Changed settings while small", also while closed, and "Highest level reached while small"
   - "History open while the gold tracker gets small": it stays open and in place, and its button is out of sight
   - "Small stays small" after closing, `/reload` and login, "One small, one large", and one click sound per click
-- [ ] 3.4 Build the place (decisions 2, 3 and 4) with `top` in the saved table. Verify all checks pass, and the tests cover:
+- [x] 3.4 Build the place (decisions 2, 3 and 4) with `top` in the saved table. Verify all checks pass, and the tests cover:
   - "At the lower edge of the screen" and in the lower right corner, "Reload in between" with a window that counts as dragged, "Dragged in between", "Another text size in between" up and down, closed and opened in between, and a saved `top` that is a text. At the right edge after 200% the upper edge comes back and the left one may have moved in
   - "Large window let go below the edge", once with a stand-in in which `GetTop()` tells where it was let go and once where it is seen: at 100% the small gold tracker has its upper edge at 254 from the bottom both times, the XP tracker at 333
   - "Placed by an earlier version": the corner that the client restored stays through Minimize and Maximize

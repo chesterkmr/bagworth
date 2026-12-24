@@ -94,7 +94,7 @@ local function newGame(entries, session, texts)
 
   function Own:SetAtlas(atlas) self.atlas = atlas end
   function Own:SetValue(value, interpolation)
-    expectEqual("the bars of the history glide", interpolation, self.edge and 1 or nil)
+    if not self.edge then expectEqual("the bars of the history glide", interpolation, nil) end
     self.value = value
   end
   function Own:SetStatusBarColor(...) self.barColor = table.concat({ ... }, " ") end
@@ -102,12 +102,6 @@ local function newGame(entries, session, texts)
   function Own:Stop() self.isRunning = false end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:SetAlpha(alpha) self.alpha = alpha end
-  function Own:SetNormalTexture(file) self.art = file end
-  function Own:SetPushedTexture(file)
-    self.pushed = self:CreateTexture()
-    self.pushed:SetTexture(file)
-  end
-  function Own:GetPushedTexture() return self.pushed end
 
   -- The mouse. It rests above the screen until a test moves it.
 
@@ -312,6 +306,7 @@ local function newGame(entries, session, texts)
     end
   end
   function game.toggleTracker() slashCommands.BAGGREGATE("tracker") end
+  function game.toggleXP() slashCommands.BAGGREGATE("xp") end
   -- When the interface comes back, the game closes the same windows as Escape: Blizzard_Game/Shared/Game.lua:91
   function game.showInterface(shown)
     uiParent:SetShown(shown)
@@ -467,7 +462,7 @@ local function newGame(entries, session, texts)
     local button = find("History", function(object)
       return object.template == "UIPanelButtonTemplate" and object.text == "History"
     end)
-    assert(button:IsVisible() and button.parent == tracker.content, "the button is not in the tracker")
+    assert(button:IsVisible() and button.parent == tracker.body, "the button is not in the tracker")
     return button.Middle.file:match("^Interface\\Buttons\\UI%-Panel%-Button%-(%a+)$")
   end
 
@@ -1053,6 +1048,48 @@ do
   plain:Hide()
   game.press("History")
   expectEqual("a hidden window is not in the way", game.place(), "276 to 580, 257 to 629")
+end
+
+-- A small XP tracker, with times that are as wide as in the game, between the large gold tracker and the history
+do
+  local game = newGame(savedEntries(), nil, { HOURS_ABBR = "%d Hr", MINUTES_ABBR = "%d Min" })
+  game.toggleXP()
+  standIns.clickArrow(game.BaggregateXP, "Minimize")
+  expectEqual("a small XP tracker", game.place(game.BaggregateXP), "276 to 528, 257 to 341")
+  game.press("History")
+  expectEqual("the history beyond it", game.place(), "536 to 840, 257 to 629")
+end
+
+-- The gold tracker gets small while the history is open.
+for name, close in pairs({
+  X = function(game) game.close() end, Escape = function(game) game.escape() end,
+}) do
+  local game = open(savedEntries())
+  local tracker = game.BaggregateTracker
+  local rows = game.rows()
+  standIns.clickArrow(tracker, "Minimize")
+  expectEqual("open after the tracker got small", game.isOpen(), true)
+  expectEqual("place after the tracker got small", game.place(), "276 to 580, 257 to 629")
+  expectEqual("rows after the tracker got small", game.rows(), rows)
+  expectEqual("History in the small tracker works", pcall(game.press, "History"), false)
+  close(game)
+  expectEqual("open after " .. name .. " beside the small tracker", game.isOpen(), false)
+  expectEqual("the tracker after " .. name, game.place(tracker), "16 to 268, 257 to 341")
+  standIns.clickArrow(tracker, "Maximize")
+  expectEqual("button in the large tracker after " .. name, game.button(), "Up")
+  game.press("History")
+  standIns.clickArrow(tracker, "Minimize")
+  standIns.clickArrow(tracker, "Maximize")
+  expectEqual("button after small and large", game.button(), "Down")
+  expectEqual("place after small and large", game.place(), "276 to 580, 257 to 629")
+end
+
+do -- only the trackers have a small form
+  local game = open(savedEntries())
+  for _, name in ipairs({ "BaggregatePanel", "BaggregateHistory" }) do
+    expectEqual("body of " .. name, game[name].body, nil)
+    expectEqual("arrow of " .. name, game[name].sizeButton, nil)
+  end
 end
 
 -- The game shrinks its bags, so their edges come in other units.

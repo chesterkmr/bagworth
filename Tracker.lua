@@ -276,7 +276,8 @@ end
 
 -- The buttons
 
-mainButton:SetScript("OnClick", function()
+-- What Start, Pause and Resume do, and the button of the small form
+local function startOrPause()
   local now = GetTime()
   if not session then
     local zone = GetRealZoneText() -- may be empty
@@ -292,7 +293,9 @@ mainButton:SetScript("OnClick", function()
     or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()
-end)
+end
+mainButton:SetScript("OnClick", startOrPause)
+tracker.playButton:SetScript("OnClick", startOrPause)
 
 resetButton:SetScript("OnClick", function()
   -- A price that arrived in this frame would otherwise be counted only on the next one.

@@ -61,7 +61,8 @@ end
 -- As the client shows it: of the words in a grammar code only one is left.
 local function resolve(text) return (text:gsub("|4(.-):.-;", "%1")) end
 
--- saved: { character, account }, the two saved tables. arrival: "login", also if left out, or "reload".
+-- saved: { character, account }, the two saved tables, and what game.places returned, if windows were dragged.
+-- arrival: "login", also if left out, or "reload".
 -- fields: what differs from a character of level 20 with 200 of 1,000 XP. texts: texts of the client that differ.
 local function newGame(saved, arrival, fields, texts)
   local game = { sounds = {}, chat = {}, scale = 1, texts = 0 }
@@ -101,7 +102,6 @@ local function newGame(saved, arrival, fields, texts)
   function Own:SetAtlas(atlas) self.atlas = atlas end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:UnregisterEvent(event) self.events[event] = nil end
-  function Own:SetVertexColor(...) self.tint = table.concat({ ... }, " ") end
 
   -- A bar keeps its texture, and with it the mask, when it gets another atlas.
   function Own:GetStatusBarTexture()
@@ -218,6 +218,12 @@ local function newGame(saved, arrival, fields, texts)
   globals.BaggregateCharacterDB = copy(saved and saved.character)
   game.fire("ADDON_LOADED", "Baggregate")
   local window, tracker = game.BaggregateXP, game.BaggregateTracker
+  for name, place in pairs(saved and saved.places or {}) do -- the client does this before the first loading screen ends
+    game[name].isPlaced = true
+    game[name].points = { TOPLEFT = {
+      relativeTo = uiParent, relativePoint = "BOTTOMLEFT", x = place[1], y = place[2],
+    } }
+  end
   game.fire("PLAYER_ENTERING_WORLD", arrival ~= "reload", arrival == "reload")
 
   -- Logout or reload. Returns what the game has saved. The client already says 0 XP then.
@@ -229,8 +235,17 @@ local function newGame(saved, arrival, fields, texts)
       character = toc.character.BaggregateCharacterDB and copy(globals.BaggregateCharacterDB),
     }
   end
+  -- Left and upper edge of each tracker that was dragged. The client keeps them from one login to the next.
+  function game.places()
+    local places = {}
+    for _, frame in ipairs({ "BaggregateXP", "BaggregateTracker" }) do
+      if game[frame]:IsUserPlaced() then places[frame] = { game[frame]:GetLeft(), game[frame]:GetTop() } end
+    end
+    return places
+  end
   function game.session() return globals.BaggregateCharacterDB.xpSession end
-  function game.savedWindow() return standIns.listFields(globals.BaggregateCharacterDB.xpWindow) end
+  -- name: "xpWindow", also if left out, or "trackerWindow"
+  function game.savedWindow(name) return standIns.listFields(globals.BaggregateCharacterDB[name or "xpWindow"]) end
   function game.history() return globals.BaggregateDB.history end
 
   -- Time
@@ -300,7 +315,8 @@ local function newGame(saved, arrival, fields, texts)
   end
   local function buttonWith(word, parent)
     return find("button " .. word, function(object)
-      return object.template == "UIPanelButtonTemplate" and object.text == word and object.parent == parent.content
+      return object.template == "UIPanelButtonTemplate" and object.text == word
+        and object.parent == (parent.body or parent.content)
     end)
   end
 
@@ -312,6 +328,9 @@ local function newGame(saved, arrival, fields, texts)
     button.scripts.OnMouseUp(button, "LeftButton")
     button.scripts.OnClick(button, "LeftButton", false)
   end
+  -- frame: as for press.
+  function game.clickArrow(action, frame) standIns.clickArrow(frame or window, action) end
+  function game.clickPlay() standIns.clickPlay(window) end
   function game.close()
     window.closeButton.scripts.OnClick(window.closeButton, "LeftButton", false)
   end
@@ -333,15 +352,16 @@ local function newGame(saved, arrival, fields, texts)
   end
   function game.showInterface(shown) uiParent:SetShown(shown) end
 
-  -- When the mouse is released, the game picks the anchor. Here it is the lower right corner.
-  function game.drag(left, top)
-    window.scripts.OnDragStart(window, window.dragButton)
-    assert(window.isMoving and window.dragButton == "LeftButton", "the window does not follow the mouse")
-    window.points = { BOTTOMRIGHT = {
+  -- When the mouse is released, the game picks the anchor. Here it is the lower right corner. frame: as for press.
+  function game.drag(left, top, frame)
+    frame = frame or window
+    frame.scripts.OnDragStart(frame, frame.dragButton)
+    assert(frame.isMoving and frame.dragButton == "LeftButton", "the window does not follow the mouse")
+    frame.points = { BOTTOMRIGHT = {
       relativeTo = uiParent, relativePoint = "BOTTOMRIGHT",
-      x = left + window.width - SCREEN_WIDTH, y = top - window.height,
+      x = left + frame.width - SCREEN_WIDTH, y = top - frame.height,
     } }
-    window.scripts.OnDragStop(window)
+    frame.scripts.OnDragStop(frame)
   end
   function game.setScale(scale)
     game.scale = scale
@@ -352,7 +372,7 @@ local function newGame(saved, arrival, fields, texts)
 
   local rows = {}
   for _, object in ipairs(created) do
-    if object.value and object.parent == window.content then rows[object.name.text] = object end
+    if object.value and object.parent == window.body then rows[object.name.text] = object end
   end
   local strip, bright, dark = unpack((function()
     local bars = {}
@@ -374,6 +394,7 @@ local function newGame(saved, arrival, fields, texts)
   -- See NOTHING for the order.
   function game.values()
     assert(game.isOpen(), "the window is closed")
+    assert(not window.smallBody:IsVisible(), "parts of the small form in the large one")
     local values = { window.number.text, window.clock.text }
     for _, name in ipairs({ "To next level", "Rested", "Kills", "Quests", "Other", "Total" }) do
       table.insert(values, resolve(rows[name].value.text))
@@ -449,6 +470,16 @@ local function newGame(saved, arrival, fields, texts)
       table.insert(places, ("%s %g to %g"):format(name, end_ - left, end_ - right))
     end
     return table.concat(places, ", ")
+  end
+
+  -- See standIns.readSmall and standIns.measureSmall.
+  function game.small() return standIns.readSmall(window, created) end
+  function game.smallLayout() return standIns.measureSmall(window, edgesOf) end
+  function game.showsClock() return window.clock:IsVisible() end
+  function game.highestWord()
+    return find("Max Level", function(object)
+      return object.text == "Max Level" and object.parent == window.smallBody
+    end)
   end
 
   function game.size() return window.width .. " " .. window.height end
@@ -690,7 +721,8 @@ for name, expected in pairs({
   COVENANT_MISSIONS_XP_TO_LEVEL = 32 + 600 + 16 + 84, TUTORIAL_TITLE26 = 32 + 600 + 16 + 84,
   QUICKBUTTON_NAME_KILLS = 32 + 32 + 600 + 16 + 84, QUESTS_LABEL = 32 + 32 + 600 + 16 + 84,
   OTHER = 32 + 32 + 600 + 16 + 84, TOTAL = 32 + 32 + 600 + 16 + 84,
-  QUEUED_STATUS_SUSPENDED = 32 + 600 + 12, GUILD_RECRUITMENT_MAXLEVEL = 32 + 600 + 12,
+  QUEUED_STATUS_SUSPENDED = 32 + 56 + 2 * (8 + 600), -- in the small form, beside the time
+  GUILD_RECRUITMENT_MAXLEVEL = 32 + 600 + 12,
 }) do
   local game = newGame(nil, "login", nil, { [name] = ("x"):rep(100) })
   game.type("xp")
@@ -701,6 +733,9 @@ do
   local game = open(nil, "login", nil, { COVENANT_MISSIONS_XP_TO_LEVEL = long, HOURS_ABBR = "%d", MINUTES_ABBR = "%d" })
   expectEqual("width with short times", game.BaggregateXP.width, 32 + 600 + 16 + #"8,888,888" * 7)
   game = open(nil, "login", nil, { QUEUED_STATUS_SUSPENDED = long })
+  game.setScale(2)
+  expectEqual("the word beside the time grows as the title does", game.BaggregateXP.width, 32 + 112 + 2 * (8 + 900))
+  game = open(nil, "login", nil, { GUILD_RECRUITMENT_MAXLEVEL = long })
   game.setScale(2)
   expectEqual("the word in the bar grows as the title does", game.BaggregateXP.width, 32 + 900 + 12)
 end
@@ -1553,6 +1588,199 @@ do
   expectEqual("Reset of the other tracker leaves the tooltip", game.tooltip(), EXPLANATION)
 end
 
+-- The small form
+
+local SMALL_SIZE, SMALL_SIZE_AT_200 = "252 84", SIZE_AT_200:match("%d+") .. " 122" -- 84, 122: from the build sheet
+
+-- Every state, one after the other. None changes the size or moves anything.
+for _, scale in ipairs({ 1, 2 }) do
+  local at = ", Text Size " .. scale
+  local game = open(nil, "login", { level = 59 })
+  game.setScale(scale)
+  local largeSize, corner, places, layout = game.size(), game.corner(), game.smallLayout(), game.layout()
+  game.clickArrow("Minimize")
+  local function expectSmall(name, expected)
+    expectEqual("small, " .. name .. at, game.small(), expected)
+    expectEqual("small, " .. name .. ", size" .. at, game.size(), scale == 1 and SMALL_SIZE or SMALL_SIZE_AT_200)
+    expectEqual("small, " .. name .. ", corner" .. at, game.corner(), corner)
+    expectEqual("small, " .. name .. ", places" .. at, game.smallLayout(), places)
+  end
+
+  expectSmall("no session", "-- | -- | play")
+  game.clickPlay()
+  expectSmall("start", "-- | 00:00:00 | pause | light")
+  game.gain(100)
+  game.wait(40)
+  expectSmall("first minute", "-- | 00:00:40 | pause | light")
+  game.clickPlay()
+  expectSmall("paused", "-- | 00:00:40 | Paused | play")
+  expectEqual("small, paused, tickers" .. at, game.countTickers(), 0)
+  expectEqual("small, paused, listens to" .. at, game.listens(), VISIBLE_EVENTS)
+  game.pass(300)
+  game.gain(50)
+  game.clickPlay()
+  expectSmall("resumed", "-- | 00:00:40 | pause | light")
+  expectEqual("small, resumed, tickers" .. at, game.countTickers(), 1)
+  game.wait(20)
+  expectSmall("the minute is full", "6,000 | 00:01:00 | pause | light")
+  expectEqual("sounds of arrow and play button" .. at, table.concat(game.sounds, " "), "on on on off on")
+
+  game.clickArrow("Maximize")
+  expect("large again" .. at, game, "6,000 | 00:01:00 | 6 Min | 0 | 0 | 0 | 100 | 100", " |  | Pause | light",
+    "bright purple to 0.35 at 1, dark purple to 0.25 at 0.5")
+  expectEqual("large again, size" .. at, game.size(), largeSize)
+  expectEqual("large again, corner" .. at, game.corner(), corner)
+  expectEqual("large again, places" .. at, game.smallLayout() .. game.layout(), places .. layout)
+  expectEqual("sounds after Maximize" .. at, table.concat(game.sounds, " "), "on on on off on on")
+
+  game.clickArrow("Minimize")
+  game.reachLevel(0, 2000)
+  expectSmall("highest level reached", "45,000 | Max Level | play | disabled") -- with the rest of the level before
+  expectEqual("small, highest level reached, tickers" .. at, game.countTickers(), 0)
+  expectEqual("the time while small at the highest level" .. at, game.showsClock(), false)
+  game.clickArrow("Maximize")
+  expect("highest level reached, large again" .. at, game, "45,000 | 00:01:00 | -- | -- | 0 | 0 | 750 | 750",
+    " | Max Level | Resume disabled", "no lines")
+  expectEqual("the time while large at the highest level" .. at, game.showsClock(), true)
+  game.press("Reset")
+  game.clickArrow("Minimize")
+  expectSmall("highest level without a session", "-- | Max Level | play | disabled")
+  game = newGame(game.leave(), "login", { level = 60, xp = 0, xpMax = 0 })
+  expectEqual("highest level, left open and small" .. at, game.small(), "-- | Max Level | play | disabled")
+
+  -- The box of the title, arrow, X, the box of the clock, "Paused" and play button
+  expectEqual("places in the small form" .. at, places, scale == 1
+    and "58 1 142 0, 196 -3 28 28, 224 -3 28 28, 100 54 56 16, 164 56 36 12, 12 33 32 32"
+    or "58 1 262 0, 316 -3 28 28, 344 -3 28 28, 132 78 112 30, 252 84 54 18, 12 52 32 32")
+end
+
+do -- the highest level is reached while a session is paused and small
+  local game = resume({ level = 59 })
+  game.clickArrow("Minimize")
+  expectEqual("small, paused with XP", game.small(), "6,000 | 01:00:00 | Paused | play")
+  game.reachLevel(0, 2000)
+  expectEqual("small, highest level reached while paused", game.small(), "6,000 | Max Level | play | disabled")
+end
+
+do -- "Max Level" stands in the middle of the time
+  local game = open(nil, "login", { level = 60 })
+  local word, clockBox = game.highestWord(), game.BaggregateXP.clockBox
+  expectEqual("font of Max Level", word.font, "GameFontHighlight")
+  for _, scale in ipairs({ 1, 2 }) do
+    game.setScale(scale)
+    expectEqual("Max Level from left to right", word:GetLeft() + word:GetRight(),
+      clockBox:GetLeft() + clockBox:GetRight())
+    expectEqual("Max Level from top to bottom", word:GetTop() + word:GetBottom(),
+      clockBox:GetTop() + clockBox:GetBottom())
+    expectEqual("height of Max Level", word:GetStringHeight(), 6 + 6 * scale) -- grows half as fast
+  end
+end
+
+-- Until the client knows the level, the button does nothing. Pause always works.
+do
+  local game = open(nil, "login", { xp = 0, xpMax = 0 })
+  game.clickArrow("Minimize")
+  game.clickPlay()
+  expectEqual("small, no maximum yet", game.small(), "-- | -- | play")
+  expectEqual("small, no maximum yet, session", game.session(), nil)
+  expectEqual("small, no maximum yet, sounds", table.concat(game.sounds, " "), "on on")
+  game.change("PLAYER_XP_UPDATE", { xp = 200, xpMax = 1000 })
+  game.clickPlay()
+  expectEqual("small, started when the maximum was there", game.small(), "-- | 00:00:00 | pause | light")
+  game.change("PLAYER_XP_UPDATE", { xp = 0, xpMax = 0 })
+  game.clickPlay()
+  expectEqual("small, Pause without a maximum", game.small(), "-- | 00:00:00 | Paused | play")
+end
+
+-- The sizes at every Text Size, and with long words for "Paused"
+do
+  local game = open()
+  game.clickArrow("Minimize")
+  game.setScale(0.8)
+  expectEqual("never lower than the corners of the frame need", game.BaggregateXP.height, 80)
+end
+for letters, width in pairs({ [11] = SIZE_AT_200:match("%d+"), [20] = 32 + 112 + 2 * (8 + 180) }) do
+  local game = open(nil, "login", nil, { QUEUED_STATUS_SUSPENDED = ("x"):rep(letters) })
+  game.setScale(2)
+  expectEqual(letters .. " letters for Paused, large", game.size(), width .. " 451")
+  game.clickArrow("Minimize")
+  expectEqual(letters .. " letters for Paused, small", game.size(), width .. " 122")
+end
+
+-- Counting goes on as in the large form, but nothing lights up.
+do
+  local game = resume({ runningSince = 7 }, "reload")
+  game.clickArrow("Minimize")
+  game.say(KILL)
+  game.gain(50)
+  expectEqual("a kill while small", game.small(), "6,050 | 01:00:00 | pause | light")
+  game.clickArrow("Maximize")
+  expectEqual("a kill while small, large again", game.amounts(), " 4,050 | 1,500 | 500 | 6,050")
+  expectEqual("a kill while small, bar", game.bar(), "bright purple to 0.55 at 1, dark purple to 0.20 at 0.5")
+  expectEqual("a kill while small, motion", game.motion(), "")
+  game.say(KILL)
+  game.gain(50)
+  game.clickArrow("Minimize")
+  game.clickArrow("Maximize")
+  expectEqual("motion that had begun before", game.motion(), "")
+end
+
+-- Another Text Size while small, open and closed. expected: large when it changes.
+for _, isClosed in ipairs({ false, true }) do
+  local at = isClosed and ", window closed" or ", window open"
+  local game, expected = resume(), resume()
+  game.clickArrow("Minimize")
+  for _, each in ipairs({ game, expected }) do
+    if isClosed then each.close() end
+    each.setScale(2)
+    if isClosed then each.type("xp") end
+  end
+  expectEqual("changed while small" .. at, game.small(), "6,000 | 01:00:00 | Paused | play")
+  expectEqual("changed while small, size" .. at, game.size(), SMALL_SIZE_AT_200)
+  expectEqual("changed while small, corner" .. at, game.corner(), expected.corner())
+  game.clickArrow("Maximize")
+  expectEqual("changed while small, large again" .. at, game.values(), expected.values())
+  expectEqual("changed while small, size of the large form" .. at, game.size(), expected.size())
+  expectEqual("changed while small, places of the large form" .. at, game.layout(), expected.layout())
+end
+
+-- Small stays small, large stays large
+for _, arrival in ipairs({ "login", "reload" }) do
+  local at = ", after a " .. arrival
+  local small = "6,000 | 01:00:00 | " .. (arrival == "login" and "Paused | play" or "pause | light")
+  local game = resume({ runningSince = 7 }, "reload")
+  game.clickArrow("Minimize")
+  expectEqual("saved as small" .. at, game.savedWindow(), "isOpen true, isSmall true")
+  game.close()
+  game.type("xp")
+  expectEqual("small, closed and opened" .. at, game.small(), "6,000 | 01:00:00 | pause | light")
+  game = newGame(game.leave(), arrival, { xp = 500 })
+  expectEqual("left open and small" .. at, game.small(), small)
+  expectEqual("left open and small, size" .. at, game.size(), SMALL_SIZE)
+  expectEqual("left open and small, sounds" .. at, #game.sounds, 0)
+  game.close()
+  game = newGame(game.leave(), arrival, { xp = 500 })
+  expectEqual("left closed and small: open" .. at, game.isOpen(), false)
+  expectEqual("left closed and small, sounds" .. at, #game.sounds, 0)
+  expectEqual("left closed and small, raised" .. at, game.raised, nil)
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  game.type("xp")
+  expectEqual("left closed and small, opened" .. at, game.small(), small)
+  game.clickArrow("Maximize")
+  expectEqual("saved as large" .. at, game.savedWindow(), "isOpen true, isSmall false")
+  game = newGame(game.leave(), arrival, { xp = 500 })
+  expectEqual("left large, size" .. at, game.size(), SIZE)
+  game.clickArrow("Minimize") -- the only one that can be clicked
+end
+
+do -- one small, one large
+  local game = newGame({ character = { session = GOLD_SESSION, xpSession = newSession() } }, "login", { xp = 500 })
+  game.clickArrow("Minimize")
+  expectEqual("form of the gold tracker", game.tracker.body:IsVisible(), true)
+  expectEqual("height of the gold tracker", game.tracker.height, 254)
+  expectEqual("saved for the gold tracker", game.savedWindow("trackerWindow"), "isOpen true")
+end
+
 -- The highest level
 
 do
@@ -1663,7 +1891,7 @@ do
   game.type("tracker")
   local goldCorner = game.corner(game.tracker)
   game.type("xp")
-  -- The gold tracker is 254 high, so its upper edge lies at 257 + 254, in the letters of this test 310 wide.
+  -- The gold tracker is 254 high, so its upper edge lies at 257 + 254.
   local besideGold = ("%g %g"):format(16 + game.tracker.width + 8, 257 + 254)
   expectEqual("beside the gold tracker", game.corner(), besideGold)
   expectEqual("the gold tracker does not move", game.corner(game.tracker), goldCorner)
@@ -1692,6 +1920,279 @@ do
   local game = open()
   game.setScale(2)
   expectEqual("the corner stays at 200%, never dragged", game.corner(), FIRST_CORNER)
+end
+
+-- The place of both trackers when their form changes
+
+for _, case in ipairs({
+  { frame = "BaggregateTracker", other = "BaggregateXP", command = "tracker", saved = "trackerWindow", full = 254 },
+  { frame = "BaggregateXP", other = "BaggregateTracker", command = "xp", saved = "xpWindow", full = 333 },
+}) do
+  local SMALL, SMALL_AT_200, FULL = 84, 122, case.full
+  local FULL_AT_200 = case.command == "xp" and 451 or 352
+  -- tellsHeldEdges: see addPlaces in tests/own_frames.lua
+  for _, tellsHeldEdges in ipairs({ false, true }) do
+    local at = (", %s, held edges %s"):format(case.frame, tellsHeldEdges and "told" or "not told")
+
+    local function logIn(saved, arrival)
+      local game = newGame(saved, arrival)
+      game.tellsHeldEdges = tellsHeldEdges
+      return game
+    end
+    -- Opens the tracker alone, in this form.
+    local function openAs(word)
+      local game = logIn()
+      game.type(case.command)
+      if word == "small" then game.clickArrow("Minimize", game[case.frame]) end
+      return game
+    end
+    local function comeBack(game, arrival)
+      local places, saved = game.places(), game.leave()
+      saved.places = places
+      return logIn(saved, arrival)
+    end
+    local function click(game, word) game.clickArrow(word, game[case.frame]) end
+    local function reopen(game)
+      game.type(case.command)
+      game.type(case.command)
+    end
+    local function expectPlace(name, game, corner, saved)
+      expectEqual(name .. at, game.corner(game[case.frame]), corner)
+      if saved then expectEqual(name .. ", saved" .. at, game.savedWindow(case.saved), "isOpen true, " .. saved) end
+    end
+
+    -- At the lower edge, below it, and in the lower right corner. seen: where the small window stands
+    local rightmost = SCREEN_WIDTH - openAs("small")[case.frame].width
+    for name, place in pairs({
+      ["at the lower edge"] = { 500, SMALL }, ["below the lower edge"] = { 500, 50 },
+      ["just above the lower edge"] = { 500, SMALL + 60 }, ["in the lower right corner"] = { rightmost, SMALL },
+    }) do
+      local seen = math.max(place[2], SMALL)
+      local smallCorner, largeCorner = place[1] .. " " .. seen, place[1] .. " " .. FULL
+      local pushed = "isSmall false, top " .. seen
+      local function openThere()
+        local game = openAs("small")
+        game.drag(place[1], place[2], game[case.frame])
+        return game
+      end
+
+      local game = openThere()
+      for round = 1, 3 do
+        game.raised = nil
+        click(game, "Maximize")
+        expectPlace("Maximize " .. name .. ", " .. round, game, largeCorner, pushed)
+        expectEqual("raised by Maximize" .. at, game.raised, game[case.frame])
+        game.raised = nil
+        click(game, "Minimize")
+        expectPlace("Minimize " .. name .. ", " .. round, game, smallCorner, "isSmall true")
+        expectEqual("raised by Minimize" .. at, game.raised, game[case.frame])
+      end
+
+      for change, act in pairs({
+        ["a reload"] = function() return comeBack(game, "reload") end,
+        ["a login"] = function() return comeBack(game, "login") end,
+        ["closing and opening"] = reopen,
+        ["a loading screen"] = function() game.fire("PLAYER_ENTERING_WORLD", false, false) end,
+        ["hiding the interface"] = function()
+          game.showInterface(false)
+          game.showInterface(true)
+        end,
+        ["a login while closed"] = function()
+          game.type(case.command)
+          game = comeBack(game, "login")
+          game.type(case.command)
+        end,
+        ["200% and back"] = function()
+          game.setScale(2)
+          game.setScale(1)
+        end,
+        ["200% and back while closed"] = function()
+          game.type(case.command)
+          game.setScale(2)
+          game.type(case.command)
+          game.setScale(1)
+        end,
+      }) do
+        game = openThere()
+        click(game, "Maximize")
+        game = act(game) or game
+        expectEqual("still pushed up after " .. change .. ", " .. name .. at, game.savedWindow(case.saved),
+          "isOpen true, " .. pushed)
+        click(game, "Minimize")
+        expectEqual("upper edge after " .. change .. ", " .. name .. at, game[case.frame]:GetTop(), seen)
+        if not change:find("200%", 1, true) then
+          expectPlace("corner after " .. change .. ", " .. name, game, smallCorner, "isSmall true")
+        end
+      end
+
+      -- 200% is still on at Minimize. The small window is 122 high then, and may have moved in from the right.
+      game = openThere()
+      click(game, "Maximize")
+      game.setScale(2)
+      click(game, "Minimize")
+      local higher = math.max(seen, SMALL_AT_200)
+      expectEqual("upper edge at 200%, " .. name .. at, game[case.frame]:GetTop(), higher)
+      assert(game[case.frame]:GetLeft() <= place[1], "moved to the right" .. at)
+      expectEqual("saved at 200%, " .. name .. at, game.savedWindow(case.saved),
+        "isOpen true, isSmall true" .. (higher > seen and ", top " .. seen or ""))
+      click(game, "Maximize")
+      expectEqual("upper edge of the large form at 200%, " .. name .. at, game[case.frame]:GetTop(), FULL_AT_200)
+      game.setScale(1)
+      click(game, "Minimize")
+      expectEqual("upper edge at 100% again, " .. name .. at, game[case.frame]:GetTop(), seen)
+
+      game = openThere()
+      click(game, "Maximize")
+      game.drag(600, 500, game[case.frame])
+      expectPlace("dragged in between, " .. name, game, "600 500", "isSmall false")
+      click(game, "Minimize")
+      expectPlace("dragged in between, small, " .. name, game, "600 500", "isSmall true")
+    end
+
+    -- Another Text Size, with room for the large form at 100% only, and without any
+    for name, steps in pairs({
+      ["large at 200%, small at 100%"] = { "Maximize", 2, "Minimize", 1 },
+      ["large, 200% and back"] = { "Maximize", 2, 1, "Minimize" },
+      ["large, in several steps"] = { "Maximize", 1.5, 2, 1.5, 1, "Minimize" },
+      ["small, 200% and back"] = { 2, 1 },
+      ["small, in several steps"] = { 1.5, 2, 1.5, 1 },
+      ["small, 200% while closed"] = { "close", 2, "open", 1 },
+    }) do
+      for _, top in ipairs({ SMALL, FULL + 40 }) do
+        local game = openAs("small")
+        game.drag(rightmost, top, game[case.frame])
+        for _, step in ipairs(steps) do
+          if step == "close" or step == "open" then
+            game.type(case.command)
+          elseif type(step) == "number" then
+            game.setScale(step)
+          else
+            click(game, step)
+          end
+        end
+        local what = name .. ", from " .. top .. at
+        expectEqual("upper edge, " .. what, game[case.frame]:GetTop(), top)
+        expectEqual("saved, " .. what, game.savedWindow(case.saved), "isOpen true, isSmall true")
+        -- A client that tells the held edge has forgotten the old left one.
+        if not tellsHeldEdges then
+          expectEqual("left edge, " .. what, game[case.frame]:GetLeft(), rightmost)
+        end
+      end
+    end
+
+    -- The client brings a dragged window back at another corner, while it has no size yet.
+    local game = logIn()
+    local screen = game[case.frame].points.CENTER.relativeTo
+    game[case.frame]:ClearAllPoints()
+    game[case.frame]:SetPoint("BOTTOMLEFT", screen, "BOTTOMLEFT", 500, 200)
+    game[case.frame]:SetUserPlaced(true)
+    game.type(case.command)
+    expectPlace("back at its lower left corner", game, "500 " .. 200 + FULL)
+    click(game, "Minimize")
+    expectPlace("back at its lower left corner, small", game, "500 " .. 200 + FULL, "isSmall true")
+
+    -- From 200% down to 100%
+    game = openAs("small")
+    game.setScale(2)
+    game.drag(500, SMALL_AT_200, game[case.frame])
+    click(game, "Maximize")
+    expectPlace("Maximize at 200%", game, "500 " .. FULL_AT_200, "isSmall false, top " .. SMALL_AT_200)
+    game.setScale(1)
+    click(game, "Minimize")
+    expectPlace("Minimize after 200%", game, "500 " .. SMALL_AT_200, "isSmall true")
+
+    -- The large window is let go below the lower edge, so it is seen with its upper edge at its own height.
+    game = openAs("large")
+    game.drag(500, 100, game[case.frame])
+    click(game, "Minimize")
+    expectPlace("large, let go below the edge", game, "500 " .. FULL, "isSmall true")
+    click(game, "Maximize")
+    expectPlace("large, let go below the edge, large again", game, "500 " .. FULL, "isSmall false")
+
+    -- Dragged with v0.0.4-alpha, which has saved nothing about the window, and with a damaged place of the small one
+    for name, state in pairs({ ["an earlier version"] = false, ["a damaged field"] = { isOpen = true, top = "84" } }) do
+      game = logIn({
+        character = { session = GOLD_SESSION, xpSession = newSession(), [case.saved] = state or nil },
+        places = { [case.frame] = { 500, 400 } },
+      }, "login")
+      expectPlace("placed by " .. name, game, "500 400")
+      expectEqual("large after " .. name .. at, game[case.frame].height, FULL)
+      click(game, "Minimize")
+      expectPlace("placed by " .. name .. ", small", game, "500 400", "isSmall true")
+      click(game, "Maximize")
+      expectPlace("placed by " .. name .. ", large again", game, "500 400", "isSmall false")
+    end
+
+    -- One right below the other: the one that grows covers the other.
+    game = logIn()
+    for _, frame in ipairs({ "BaggregateTracker", "BaggregateXP" }) do
+      game.type(frame == "BaggregateXP" and "xp" or "tracker")
+      game.clickArrow("Minimize", game[frame])
+    end
+    game.drag(100, 500, game[case.frame])
+    game.drag(100, 500 - SMALL, game[case.other])
+    click(game, "Maximize")
+    expectPlace("the upper one grows", game, "100 500")
+    expectEqual("the lower one stays" .. at, game.corner(game[case.other]), "100 " .. 500 - SMALL)
+    expectEqual("height of the lower one" .. at, game[case.other].height, SMALL)
+    expectEqual("the upper one is raised" .. at, game.raised, game[case.frame])
+
+    -- Never dragged, in line with a large one at the lower edge. The next opening finds another place and forgets the
+    -- old one.
+    game = logIn()
+    game.type(case.other == "BaggregateXP" and "xp" or "tracker")
+    game.drag(16, game[case.other].height, game[case.other])
+    game.type(case.command)
+    click(game, "Minimize")
+    expectEqual("in line with one at the lower edge" .. at, game[case.frame]:GetTop(), 333)
+    game.setScale(2)
+    click(game, "Maximize")
+    expectEqual("pushed up beside it" .. at, game.savedWindow(case.saved), "isOpen true, isSmall false, top 333")
+    reopen(game)
+    expectEqual("another place" .. at, game.savedWindow(case.saved), "isOpen true, isSmall false")
+    local corner = game.corner(game[case.frame])
+    click(game, "Minimize")
+    expectEqual("small at the other place" .. at, game.corner(game[case.frame]), corner)
+  end
+
+  -- Never dragged: a small tracker opens where the large one would, alone and beside the other in both its forms.
+  for _, beside in ipairs({ "nothing", "small", "large" }) do
+    local at = (", %s, beside: %s"):format(case.frame, beside)
+    local game = newGame()
+    local tracker, other = game[case.frame], game[case.other]
+    if beside ~= "nothing" then
+      game.type(case.other == "BaggregateXP" and "xp" or "tracker")
+      if beside == "small" then game.clickArrow("Minimize", other) end
+    end
+    game.type(case.command)
+    local corner, otherCorner = game.corner(tracker), game.corner(other)
+    for _ = 1, 2 do
+      game.clickArrow("Minimize", tracker)
+      expectEqual("never dragged, made small" .. at, game.corner(tracker), corner)
+      game.type(case.command)
+      game.type(case.command)
+      expectEqual("never dragged, opened small" .. at, game.corner(tracker) .. ", " .. tracker.height,
+        corner .. ", 84")
+      game.clickArrow("Maximize", tracker)
+      expectEqual("never dragged, large again" .. at, game.corner(tracker) .. ", " .. tracker.height,
+        corner .. ", " .. case.full)
+      expectEqual("never dragged, the other one" .. at, game.corner(other), otherCorner)
+      expectEqual("never dragged, counted as dragged" .. at, tracker:IsUserPlaced(), false)
+    end
+  end
+end
+
+do -- both after a login, never dragged, in all four mixes
+  for _, isGoldSmall in ipairs({ false, true }) do
+    for _, isXPSmall in ipairs({ false, true }) do
+      local game = newGame({ character = {
+        trackerWindow = { isOpen = true, isSmall = isGoldSmall }, xpWindow = { isOpen = true, isSmall = isXPSmall },
+      } }, "login")
+      expectEqual("both after a login, heights", game.tracker.height .. " " .. game.BaggregateXP.height,
+        (isGoldSmall and 84 or 254) .. " " .. (isXPSmall and 84 or 333))
+      expectEqual("both after a login, corners", game.corner(game.tracker) .. ", " .. game.corner(), "16 511, 276 511")
+    end
+  end
 end
 
 print("xp_test: ok")

@@ -60,6 +60,11 @@ mark:SetPoint("CENTER", strip:GetStatusBarTexture(), "RIGHT", 0, STRIP_LOWER)
 local word = front:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
 word:SetPoint("CENTER", barBox, "CENTER", 0, 0)
 
+-- Takes the place of the time in the small form.
+local highestWord = window.smallBody:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+highestWord:SetPoint("CENTER", window.clockBox, "CENTER", 0, 0)
+highestWord:SetText(GUILD_RECRUITMENT_MAXLEVEL)
+
 -- A row without an icon. Its name takes the place of the icon.
 local function createPlainRow(name)
   local row = ns.createRow(window, name, COLUMNS)
@@ -118,6 +123,7 @@ end
 local function layOut()
   ns.fitTexts(window)
   word:SetFontHeight(ns.getTitleHeight())
+  highestWord:SetFontHeight(ns.getTitleHeight())
   ns.fitButton(window.mainButton)
   ns.fitButton(window.resetButton)
 
@@ -259,7 +265,12 @@ end
 -- Draws all that changes when the session starts, stops or ends, and at the highest level.
 local function drawState()
   ns.drawSession(window, session, drawTime)
-  window.mainButton:SetEnabled(not isHighest())
+  local canStart = not isHighest()
+  window.mainButton:SetEnabled(canStart)
+  window.playButton:SetEnabled(canStart)
+  highestWord:SetShown(not canStart)
+  window.pausedWord:SetShown(canStart and isPaused())
+  window.clock:SetShown(canStart or not window.state.isSmall)
   word:SetText(isHighest() and GUILD_RECRUITMENT_MAXLEVEL or isPaused() and QUEUED_STATUS_SUSPENDED or "")
   shownTens = ns.drawClock(window, session, GetTime())
 end
@@ -336,7 +347,8 @@ end
 
 -- The buttons
 
-window.mainButton:SetScript("OnClick", function()
+-- What Start, Pause and Resume do, and the button of the small form
+local function startOrPause()
   local now = GetTime()
   local isRunning = session and session.runningSince
   -- The client does not know the level yet. Without a reading now, the next one would also count XP from before the
@@ -357,7 +369,9 @@ window.mainButton:SetScript("OnClick", function()
     or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()
-end)
+end
+window.mainButton:SetScript("OnClick", startOrPause)
+window.playButton:SetScript("OnClick", startOrPause)
 
 window.resetButton:SetScript("OnClick", function()
   session = nil

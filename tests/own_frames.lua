@@ -81,8 +81,17 @@ function standIns.newFrames(named)
   function Own:GetFontString() return self.Text end
   function Own:SetTexture(file) self.file = file end
   function Own:SetColorTexture(...) self.color = table.concat({ ... }, " ") end
-  function Own:SetVertexColor() self.isTinted = true end
+  function Own:SetVertexColor(...) self.isTinted, self.tint = true, table.concat({ ... }, " ") end
   function Own:SetAllPoints(region) self.covers = region end
+  -- The pictures of a button
+  function Own:SetNormalTexture(file) self.art = file end
+  function Own:SetPushedTexture(file)
+    self.pushed = self.pushed or self:CreateTexture()
+    self.pushed:SetTexture(file)
+  end
+  function Own:GetPushedTexture() return self.pushed end
+  function Own:SetDisabledTexture(file) self.disabledArt = file end
+  function Own:SetHighlightTexture(file, blendMode) self.highlight = file .. " " .. blendMode end
   function Own:SetFrameLevel(level) self.level = level end
   function Own:SetFrameStrata(strata) self.strata = strata end
   function Own:RegisterForDrag(button) self.dragButton = button end
@@ -157,6 +166,39 @@ function standIns.newFrames(named)
         frame:UpdateCursor()
       end
     end
+    -- Size and place of the X: Blizzard_SharedXML/Camelot/SharedUIPanelTemplates.lua:1-5
+    if template == "UIPanelCloseButtonDefaultAnchors" then
+      frame:SetSize(28, 28)
+      frame:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 3)
+    end
+    -- The red arrow: Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:672-745 and .xml:1070-1105, as big as the
+    -- X. Each of its two buttons is named after what a click on it does. The callback runs before the picture changes.
+    if template == "MaximizeMinimizeButtonFrameTemplate" then
+      frame:SetSize(28, 28)
+      frame.MaximizeButton, frame.MinimizeButton = newOwn(frame), newOwn(frame)
+      frame.MaximizeButton:SetAllPoints(frame)
+      frame.MinimizeButton:SetAllPoints(frame)
+      frame.MaximizeButton:Hide()
+      function frame:SetOnMaximizedCallback(callback) self.maximizedCallback = callback end
+      function frame:SetOnMinimizedCallback(callback) self.minimizedCallback = callback end
+      function frame:Maximize(_, skipsCallback)
+        if self.maximizedCallback and not skipsCallback then self.maximizedCallback(self) end
+        self.MaximizeButton:Hide()
+        self.MinimizeButton:Show()
+      end
+      function frame:Minimize(_, skipsCallback)
+        if self.minimizedCallback and not skipsCallback then self.minimizedCallback(self) end
+        self.MaximizeButton:Show()
+        self.MinimizeButton:Hide()
+      end
+      for _, word in ipairs({ "Maximize", "Minimize" }) do
+        frame[word .. "Button"].scripts.OnClick = function(button)
+          assert(button:IsVisible(), word .. " cannot be clicked while it is hidden")
+          frame[word](frame)
+          table.insert(named.sounds, "on") -- IG_MAINMENU_OPTION_CHECKBOX_ON
+        end
+      end
+    end
     return frame
   end
 
@@ -206,6 +248,14 @@ function standIns.addPlaces(game, Own, uiParent)
     local isText = object.font ~= nil
     local left, right = resolve(x, object.width or isText and object:GetUnboundedStringWidthForText(object.text) or 0)
     local bottom, top = resolve(y, object.height or isText and object:GetStringHeight() or 0)
+    -- The client holds our windows on the screen. Whether they then tell the edges that the player sees or those where
+    -- they were put is not known, so a test can choose with game.tellsHeldEdges.
+    if game.tellsHeldEdges and object.isClamped then
+      local width, height = right - left, top - bottom
+      left = math.max(0, math.min(left, uiParent.width - width))
+      top = math.max(height, math.min(top, uiParent.height))
+      return left, left + width, top, top - height
+    end
     return left, right, top, bottom
   end
   function Own:GetLeft() return (edgesOf(self)) end
@@ -216,6 +266,12 @@ function standIns.addPlaces(game, Own, uiParent)
   function Own:GetWidth() return self.width or self.points and self:GetRight() - self:GetLeft() or 0 end
   function Own:GetHeight() return self.height or self.points and self:GetTop() - self:GetBottom() or 0 end
   function Own:Raise() game.raised = self end
+  function Own:SetClampedToScreen(isClamped) self.isClamped = isClamped end
+  -- Blizzard_SharedXML/PortraitFrame.lua:25-28
+  function Own:SetTitleOffsets(left, right)
+    self.TitleContainer:SetPoint("TOPLEFT", self, "TOPLEFT", left, -1)
+    self.TitleContainer:SetPoint("TOPRIGHT", self, "TOPRIGHT", right, -1)
+  end
 
   function Own:SetMovable(movable) self.isMovable = movable end
   function Own:StartMoving(fromMouse)
@@ -227,6 +283,69 @@ function standIns.addPlaces(game, Own, uiParent)
   function Own:SetUserPlaced(isPlaced) self.isPlaced = isPlaced end
   function Own:IsUserPlaced() return self.isPlaced or false end
   return edgesOf
+end
+
+-- The small form of a tracker
+
+local PLAY, PAUSE = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-", "Interface\\TimeManager\\PauseButton"
+
+-- word: "Minimize" or "Maximize", what the arrow has to offer at this moment.
+function standIns.clickArrow(window, word)
+  local button = window.sizeButton[word .. "Button"]
+  button.scripts.OnClick(button, "LeftButton", false)
+end
+
+function standIns.clickPlay(window)
+  local button = window.playButton
+  assert(button:IsVisible() and not button.isDisabled, "the play button cannot be pressed")
+  button.scripts.OnClick(button, "LeftButton", false)
+end
+
+-- Returns every text in sight below the title, so nothing of the large form may be among them, then the picture on the
+-- button and whether there is light. created: what newFrames returned.
+function standIns.readSmall(window, created)
+  assert(window:IsVisible(), "the window is closed")
+  assert(not window.barBox:IsVisible() and not window.divider:IsVisible(), "bar or divider in the small form")
+  local function isInContent(object)
+    return object ~= nil and (object == window.content or isInContent(object.parent))
+  end
+  local parts = {}
+  for _, object in ipairs(created) do
+    if object.text and object.text ~= "" and object:IsVisible() and isInContent(object) then
+      table.insert(parts, object.text)
+    end
+  end
+
+  local button = window.playButton
+  assert(button:IsVisible(), "no play button in the small form")
+  assert(button.disabledArt == PLAY .. "Disabled", "art of the play button while it is disabled")
+  assert(button.highlight == "Interface\\Buttons\\UI-Common-MouseHilight ADD", "the play button under the mouse")
+  local pressed = button.pushed.file .. " " .. button.pushed.tint
+  if button.art == PAUSE then
+    assert(pressed == PAUSE .. " 0.6 0.6 0.6", "the pause button while it is pressed")
+    table.insert(parts, "pause")
+  else
+    assert(button.art == PLAY .. "Up" and pressed == PLAY .. "Down 1 1 1", "art of the play button")
+    table.insert(parts, "play")
+  end
+  if button.isDisabled then table.insert(parts, "disabled") end
+  if window.light:IsVisible() then table.insert(parts, "light") end
+  return table.concat(parts, " | ")
+end
+
+-- Of the box of the title, arrow, X, box of the clock, "Paused" and play button: left, top, width and height, from the
+-- upper left corner of the window. The first four stand in both forms.
+-- edgesOf: what addPlaces returned.
+function standIns.measureSmall(window, edgesOf)
+  local places = {}
+  for _, object in ipairs({
+    window.title, window.sizeButton, window.closeButton, window.clockBox, window.pausedWord, window.playButton,
+  }) do
+    local left, right, top, bottom = edgesOf(object)
+    table.insert(places,
+      ("%g %g %g %g"):format(left - window:GetLeft(), window:GetTop() - top, right - left, top - bottom))
+  end
+  return table.concat(places, ", ")
 end
 
 -- For NineSliceUtil.ApplyIdenticalCornersLayout. Of the nine pieces only the filling, which the addon moves. In the

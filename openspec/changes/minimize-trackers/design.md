@@ -50,13 +50,14 @@ So a tracker that was never dragged never has to move when it grows. On its line
 At a click on the arrow, in this order:
 1. Read the left edge and the wanted upper edge: `wanted = state.top or math.max(window:GetTop(), window:GetHeight())`. Before the size changes, because the client may already push the window up when it grows. The height counts, because a large window let go below the lower edge is seen with its upper edge at its own height, while `GetTop()` may still tell the lower one where it was let go. The small window would then drop by as much.
 2. Set the form, lay out, draw.
-3. `ns.moveTo(window, left, wanted)`, which moves it up only as far as needed.
+3. Anchor the window at `left` and `math.max(wanted, height)`, which moves it up only as far as needed. Not with `ns.moveTo`: it would move a window at the right edge to the left for good once a larger text has made it wider.
 4. Keep `wanted` in `state.top` if the window now stands higher than that, else clear it.
 5. `Raise()`.
 
+**Another Text Size changes the height too, so steps 1, 3 and 4 also run for it**, and at every opening but the first after a login, because the Text Size may have changed while the window was closed. Without them a window at the lower edge stayed as high as the larger text had pushed it, or Minimize went to that place. Here step 3 runs only if `state.top` was already kept; otherwise the corner that the layout holds stays, as in v0.0.4-alpha.
 `state.top` is also cleared when a drag ends and when `ns.placeWindow` finds a place for a window that was never dragged. Closing and opening keep it.
 Tried in a throwaway copy with the tests' stand-ins: a window dragged small to the lower edge and to the lower right corner, both ways, with 200% in between, with a drag in between, closed and opened in between. The upper edge came back to the unit each time, and after the drag the new corner stayed. The left edge came back too, but 200% was tried away from the right edge only.
-**The left edge is not remembered.** At the right edge a larger text makes both forms wider, so the window moves in to the left. If `GetLeft()` then tells the held edge, or the arrow is clicked meanwhile, it stays there when the text gets smaller. The first is so today.
+**The left edge is not remembered.** At the right edge a larger text makes both forms wider, so the window moves in to the left. If `GetLeft()` then tells the held edge, it stays there when the text gets smaller. That is so today.
 *Rejected:* the distance, as in the sheet. With another Text Size in between, the window has moved by another distance than the one remembered. And it is not known whether `GetTop()` tells the pushed or the wanted edge while the client holds a window on the screen. The sheet names the place as its fallback.
 
 **4. Nothing else about places changes.**
@@ -103,7 +104,7 @@ The frame that waits for `ADDON_LOADED` also hears `PLAYER_ENTERING_WORLD`. Only
 ### The small form
 
 **8. A frame for everything below the clock.**
-`ns.createSessionWindow` makes `window.body`, a frame that covers `window.content`. Bar box, note, divider, rows and the red buttons become its children and keep their anchors. The small form hides `body` and shows a second frame, `window.smallBody`, with the play button and the word "Paused". Title, light, number and clock stay where they are.
+`ns.createSessionWindow` makes `window.body`, a frame that covers `window.content`. Bar box, note, divider, rows and the red buttons become its children and keep their anchors. The small form hides `body` and shows a second frame, `window.smallBody`, with the play button and the word "Paused". Title, light, number and clock stay where they are. A long "Max Level" in place of the time is not measured for the small form: the longest of the client's languages, Russian, fits beside the button.
 - `ns.createBarBox`, `ns.createRow` and `ns.createButton` take `window.body or window.content`, so the bag panel stays as it is.
 - `ns.layOutTop` and `ns.layOutBottom` lay out both forms at every measuring, and `ns.layOutBottom` ends with the height of the present one: that of the sheet, at least 80 (`ns.fitWindow` calls `NineSliceUtil.UpdateCornerCropping`).
 - `measureAndDraw` runs at every switch, so nothing old is left and no motion goes on.
