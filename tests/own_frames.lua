@@ -78,6 +78,8 @@ function standIns.newFrames(named)
   function Own:EnableMouse() self.takesMouse = true end
   function Own:EnableMouseMotion() self.takesMouse = true end
   function Own:SetText(text) self.text = text end
+  function Own:GetText() return self.text end
+  function Own:IsEnabled() return not self.isDisabled end
   function Own:GetFontString() return self.Text end
   function Own:SetTexture(file) self.file = file end
   function Own:SetColorTexture(...) self.color = table.concat({ ... }, " ") end
@@ -368,37 +370,81 @@ function standIns.openPlain(ns, width, height, tracker)
   return window
 end
 
--- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take and read. It stops
--- the test when the addon hides it while it belongs to someone else.
+-- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take, read and update. It
+-- stops the test when the addon writes a field of it, or hides it while it belongs to someone else.
 -- gold: what the test has as NORMAL_FONT_COLOR.
 function standIns.newTooltip(gold)
-  local tooltip = {}
-  function tooltip:SetOwner(owner, anchor) self.owner, self.anchor, self.text = owner, anchor, nil end
-  function tooltip:IsOwned(owner) return self.owner == owner end
-  function tooltip:Show() self.isShown = true end
-  function tooltip:Hide()
-    assert(self.owner ~= "someone else", "the tooltip of someone else is hidden")
-    self.owner, self.text, self.isShown = nil, nil, false
+  local tooltip, white = {}, { r = 1, g = 1, b = 1 }
+  local methods = {}
+  function methods.SetOwner(_, owner, anchor)
+    tooltip.owner, tooltip.anchor, tooltip.place, tooltip.text, tooltip.isShown = owner, anchor, nil, nil, false
+  end
+  function methods.IsOwned(_, owner) return tooltip.owner == owner end
+  function methods.SetPoint(_, point, relativeTo, relativePoint, x, y)
+    assert(tooltip.anchor == "ANCHOR_NONE" and not tooltip.place, "the tooltip already has a place")
+    assert(relativeTo.template == "DefaultPanelFlatTemplate", "the tooltip does not hang on a window")
+    tooltip.place = ("%s at %s %g %g"):format(point, relativePoint, x, y)
+  end
+  function methods.Show() tooltip.isShown = true end
+  function methods.Hide()
+    assert(tooltip.owner ~= "someone else", "the tooltip of someone else is hidden")
+    tooltip.owner, tooltip.text, tooltip.isShown = nil, nil, false
   end
 
   function tooltip.take() tooltip.owner, tooltip.text = "someone else", "Hearthstone" end
-  -- One of the addon with its anchor and with a mark on every gold or green line. Without a tooltip an empty text.
+  -- One of the addon with its anchor, or the point it hangs on, and with a mark on every line that is not white and
+  -- large as the first one. Without a tooltip an empty text.
   function tooltip.read()
     if not tooltip.text then return "" end
     if tooltip.owner == "someone else" then return tooltip.text end
     assert(tooltip.isShown and tooltip.owner:IsVisible(), "a tooltip without its owner")
-    return tooltip.anchor .. " " .. tooltip.text
+    local place = tooltip.anchor
+    if place == "ANCHOR_NONE" then place = assert(tooltip.place, "a tooltip without a place") end
+    return place .. " " .. tooltip.text
+  end
+  -- What the game does every 0.2 seconds: Blizzard_GameTooltip/Mainline/GameTooltip.lua:444-462
+  function tooltip.update()
+    local owner = tooltip.isShown and tooltip.owner
+    if owner and owner.UpdateTooltip then owner:UpdateTooltip() end
   end
 
+  local function addLine(text, mark)
+    assert(tooltip.owner ~= "someone else", "a line in the tooltip of someone else")
+    tooltip.text = (tooltip.text and tooltip.text .. "\n" or "") .. text .. mark
+  end
   return {
-    GameTooltip = tooltip,
+    GameTooltip = standIns.strict("GameTooltip", methods),
     GameTooltip_SetTitle = function(_, text, color)
       assert(color == nil or color == gold, "the first line is neither white nor gold")
-      tooltip.text = text .. (color and " (gold)" or "")
+      tooltip.text = nil
+      addLine(text, color and " (gold)" or "")
     end,
-    GameTooltip_AddNormalLine = function(_, text) tooltip.text = tooltip.text .. "\n" .. text .. " (gold)" end,
-    GameTooltip_AddInstructionLine = function(_, text) tooltip.text = tooltip.text .. "\n" .. text .. " (green)" end,
+    GameTooltip_AddNormalLine = function(_, text) addLine(text, " (gold)") end,
+    GameTooltip_AddHighlightLine = function(_, text) addLine(text, " (white)") end,
+    GameTooltip_AddInstructionLine = function(_, text) addLine(text, " (green)") end,
+    GameTooltip_AddBlankLineToTooltip = function() addLine("", "") end,
+    -- The right column is always white.
+    GameTooltip_AddColoredDoubleLine = function(_, left, right, leftColor, rightColor)
+      assert(rightColor == white and (leftColor == white or leftColor == gold), "colors of the two columns")
+      assert(right ~= "", "an empty column")
+      addLine(left .. ": " .. right, leftColor == gold and " (gold)" or tooltip.text and " (white)" or "")
+    end,
+    HIGHLIGHT_FONT_COLOR = white,
+    HERO_TALENTS_COLLAPSE = "Minimize", HERO_TALENTS_EXPAND = "Maximize",
   }, tooltip
+end
+
+-- The mouse of a test. Returns what moves it to a frame, or away from all without one. As in the game, the frame before
+-- hears that it leaves, and a disabled button does not hear that it comes.
+function standIns.newMouse()
+  local pointed
+  return function(frame)
+    if pointed and pointed:IsVisible() then pointed.scripts.OnLeave(pointed, true) end
+    pointed = frame
+    if not frame then return end
+    assert(frame:IsVisible(), "the mouse cannot be on a hidden frame")
+    if not frame.isDisabled then frame.scripts.OnEnter(frame, true) end
+  end
 end
 
 -- The fields of a saved table in words, such as "isOpen true"

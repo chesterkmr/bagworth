@@ -72,7 +72,7 @@ Tried in a throwaway copy with the tests' stand-ins: a window dragged small to t
 ```
 
 - `window.state` is that table. Only the two trackers have one, so `ns.placeWindow` has to do without it for the history. It starts as an empty one when the file loads, so nothing has to ask whether it is there, and `openSaved` puts the saved one in its place.
-- Written where the player acts: `toggle` (button, X, command, minimap), the arrow, the end of a drag. Never in `OnShow` or `OnHide`, because Alt+Z hides the windows too.
+- Written where the player acts: `toggle` (button, X, command, minimap), the arrow, the end of a drag. `isOpen` and `isSmall` never in `OnShow` or `OnHide`, because Alt+Z hides the windows too. `top` is also written at an opening and at another Text Size (`measureInPlace`, decision 3).
 - **Missing or no table:** the first login of this character with this version. `isOpen` is then whether a usable session was found, the rest is empty, and the table is saved at once. So the window opens by itself for the last time.
 - `isOpen` and `isSmall` count as yes or no, whatever they hold. `top` counts only as a number.
 - Older versions ignore both fields. No version field, no migration.
@@ -135,13 +135,13 @@ While the client does not know the level yet, the click does nothing, as Start a
 `UI.lua` makes the chat line and the tooltip of the entry from them. XP first lets waiting XP settle (`ns.settleXP`), as its tick does, because behind a closed window nothing ticks. Neither needs a visible window.
 
 **12. One helper for the new tooltips, in `UI.lua`.**
-`ns.addTooltip(frame, anchor, write)`: on `OnEnter` it sets the owner, calls `write` and shows the tooltip. `write` returns false for none. The same function is the field `UpdateTooltip` of our own frame, which the game calls every 0.2 seconds while that frame owns the tooltip (UI `Blizzard_GameTooltip/Mainline/GameTooltip.lua:444-462`). So an arriving price, a new level and Pause turning into Resume need nothing of their own. Hidden with `ns.hideTooltip` on `OnLeave` and `OnHide`.
+`ns.addTooltip(frame, anchor, write, isNeeded)`: on `OnEnter` it sets the owner, calls `write` and shows the tooltip. `isNeeded` may be left out. It returns whether there is anything to say, and is asked before the tooltip is taken: taking it first would remove one of someone else for nothing, such as at the large window. The large window and a disabled play button say nothing. The same function is the field `UpdateTooltip` of our own frame, which the game calls every 0.2 seconds while that frame owns the tooltip (UI `Blizzard_GameTooltip/Mainline/GameTooltip.lua:444-462`). So an arriving price, a new level and Pause turning into Resume need nothing of their own. Hidden with `ns.hideTooltip` on `OnLeave` and `OnHide`.
 Used for the X, both arrows, the play button and the small window. Hooked, because the templates may have handlers of their own. The arrows are the two buttons inside the template, `MaximizeButton` and `MinimizeButton`: they get the mouse, not the frame around them. For the small window `anchor` is a function, because its side depends on the place on the screen (sheet). Two columns come from `GameTooltip_AddColoredDoubleLine` (TT:180). The first line has the large font on both sides (UI `Blizzard_SharedXML/SharedTooltipTemplates.xml:12-13`).
-A drag hides it in `ns.makeMovable`. It comes back when the pointer leaves and returns.
+A drag hides the last hint of ours in `ns.makeMovable`, whichever frame it belongs to, because the mouse can slip from the window onto the X before the drag begins. It comes back when the pointer leaves and returns.
 Reset keeps its own handlers: it is approved, tested, and only its text would move.
 
 **13. The notes of the gold tracker become a list.**
-Today `drawAmounts` picks one of them. A function returns all that apply, in that order, and the large window writes the first. The tooltip writes all, then "Not counted in this language" or the loading note, or without a session what Reset did (`afterReset`). So both forms cannot disagree.
+Today `drawAmounts` picks one of them. A function returns all that apply, in that order, and the large window writes the first. The tooltip writes all, then "Not counted in this language" or the loading note, or without a session what Reset did (`afterReset`) and "Not counted in this language" where only coins count, so that the player knows it before Start. So both forms cannot disagree.
 
 ### The entry at the minimap
 

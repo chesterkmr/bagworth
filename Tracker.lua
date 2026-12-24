@@ -109,6 +109,34 @@ local afterReset
 
 local shownTens, showsLoading -- what the last drawing went by: the tens of the counted seconds, the loading note
 
+-- Returns coins, items and Total of the session, nil for each that is "--".
+local function getAmounts()
+  if not session then return end
+  local itemsAmount = not reader.onlyCoins and session.items or nil
+  return session.coins, itemsAmount, session.coins + (itemsAmount or 0)
+end
+
+-- Returns every note about the session that applies now. The large form has room for the first one only.
+-- perHour: nil in the first minute
+local function getNotes(perHour)
+  local notes = {}
+  if session.isIncomplete then
+    table.insert(notes, INCOMPLETE)
+  end
+  if not perHour then
+    table.insert(notes, ns.FIRST_MINUTE)
+  end
+  if session.hasShare then
+    table.insert(notes, GROUP_SHARE)
+  end
+  return notes
+end
+
+-- Returns what is missing in the items, nil for nothing. Goes by showsLoading.
+local function getItemsNote()
+  return reader.onlyCoins and ONLY_COINS or showsLoading and RETRIEVING_ITEM_INFO or nil
+end
+
 -- copper: nil for "--".
 local function setAmount(row, copper)
   if copper then
@@ -125,11 +153,10 @@ end
 local function drawAmounts(now)
   local perHour = session and ns.getPerHour(session, now)
   number:SetText(perHour and GetMoneyString(perHour, true) or ns.NO_VALUE)
-  local coinsAmount = session and session.coins
-  local itemsAmount = session and not reader.onlyCoins and session.items or nil
+  local coinsAmount, itemsAmount, total = getAmounts()
   setAmount(coins.row, coinsAmount)
   setAmount(items.row, itemsAmount)
-  setAmount(totalRow, session and coinsAmount + (itemsAmount or 0))
+  setAmount(totalRow, total)
 
   local shares = ns.getShares({ coinsAmount or 0, itemsAmount or 0 })
   coins.bar:SetValue(shares[1], Enum.StatusBarInterpolation.ExponentialEaseOut)
@@ -140,19 +167,12 @@ local function drawAmounts(now)
   for _, text in ipairs(dimmedWhileLoading) do
     text:SetAlpha(showsLoading and sizes.LOADING_ALPHA or 1)
   end
-  itemsNote:SetText(reader.onlyCoins and ONLY_COINS or showsLoading and RETRIEVING_ITEM_INFO or SELL_PRICE)
-
-  local noteText = ""
-  if not session then
-    noteText = afterReset or ""
-  elseif session.isIncomplete then
-    noteText = INCOMPLETE
-  elseif not perHour then
-    noteText = ns.FIRST_MINUTE
-  elseif session.hasShare then
-    noteText = GROUP_SHARE
+  itemsNote:SetText(getItemsNote() or SELL_PRICE)
+  local noteText = afterReset
+  if session then
+    noteText = getNotes(perHour)[1]
   end
-  note:SetText(noteText)
+  note:SetText(noteText or "")
 end
 
 -- Runs every second.
@@ -324,6 +344,33 @@ function ns.setHistoryButton(isOpen)
   ns.setSwitch(historyButton, isOpen)
 end
 
+-- The tooltip of the small form
+
+local function addMoney(name, copper, isTitle)
+  ns.addAmount(name, copper and GetMoneyString(copper, true) or ns.NO_VALUE, isTitle)
+end
+
+local function writeDetails()
+  if not session then
+    GameTooltip_SetTitle(GameTooltip, ns.NO_SESSION)
+    if afterReset then
+      GameTooltip_AddHighlightLine(GameTooltip, afterReset)
+    end
+    if reader.onlyCoins then -- so that the player knows it before Start, as in the large form
+      GameTooltip_AddHighlightLine(GameTooltip, ONLY_COINS)
+    end
+    return
+  end
+
+  local coinsAmount, itemsAmount, total = getAmounts()
+  addMoney(TOTAL, total, true)
+  addMoney(COINS, coinsAmount)
+  addMoney(ITEMS, itemsAmount)
+  local notes = getNotes(ns.getPerHour(session, GetTime()))
+  notes[#notes + 1] = getItemsNote() -- may be nil
+  ns.addNotes(notes)
+end
+
 -- Opening, closing and changed settings
 
 local function measureAndDraw()
@@ -333,7 +380,7 @@ local function measureAndDraw()
   end
 end
 
-ns.toggleTracker = ns.connectWindow(tracker, ns.goldButton, measureAndDraw)
+ns.toggleTracker = ns.connectWindow(tracker, ns.goldButton, measureAndDraw, writeDetails)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndDraw, tracker)
 
 -- For the line in the chat after a login

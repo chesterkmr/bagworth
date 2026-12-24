@@ -74,6 +74,7 @@ local MIN_SMALL_HEIGHT = 80 -- of the window. The corners of the frame need that
 local GAP_BEFORE_PAUSED = 8
 local PLAY_SIZE, PLAY_OVERHANG, GAP_AFTER_PLAY = 32, 6, 12 -- its art leaves the overhang empty on the left
 local NUMBER_SECONDS = 10 -- how long the number stays as it is while no amount changes
+local HINT_RIGHT, HINT_BELOW, HINT_ABOVE = 4, 4, 6 -- from a left corner of the small form to its tooltip
 
 -- What the other windows of the addon need of these, so that no number is written in two files.
 ns.sizes = {
@@ -87,6 +88,7 @@ ns.sizes = {
 }
 ns.NO_VALUE = "--" -- what the other windows show for an amount they do not have
 ns.FIRST_MINUTE = "Shown after one minute."
+ns.NO_SESSION = "No session"
 ns.LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
 ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing about item quality
 
@@ -107,6 +109,8 @@ local NO_ROOM = { -- in the tooltip of the title, by the chosen side
   below = "Does not fit below at the moment.",
 }
 local PAUSE, RESUME = "Pause", "Resume"
+local GOES_ON, KEPT = "The session goes on.", "The session is kept." -- while the player points at the X
+local REOPEN = "Open the window again with %s on the bag panel." -- %s: the word on that button
 local PLAY_ART, PAUSE_ART = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-", "Interface\\TimeManager\\PauseButton"
 local PAUSE_PRESSED = 0.6 -- brightness, because the game has no picture of it pressed
 local SECONDS_BEFORE_CHAT = 3 -- after a login, as the game waits before a line of its own
@@ -166,6 +170,52 @@ function ns.hideTooltip(owner)
   end
 end
 
+local hinted -- the last frame that got a tooltip from ns.addTooltip
+
+-- Lets a tooltip appear while the player points at the frame. The game calls its field UpdateTooltip every 0.2 seconds
+-- while the tooltip belongs to it, so the tooltip follows whatever changes meanwhile.
+-- anchor: one of the game's, or a function that takes the tooltip for the frame and gives it a place.
+-- write: writes the lines.
+-- isNeeded: returns whether there is anything to say, left out if there always is. Asked before the tooltip is taken,
+-- because someone else may have it.
+-- Call this after the frame has set its own OnHide, which would otherwise replace the one here.
+function ns.addTooltip(frame, anchor, write, isNeeded)
+  local function show()
+    if isNeeded and not isNeeded() then
+      ns.hideTooltip(frame)
+      return
+    end
+    if type(anchor) == "function" then
+      anchor(frame)
+    else
+      GameTooltip:SetOwner(frame, anchor)
+    end
+    write()
+    GameTooltip:Show()
+    hinted = frame
+  end
+  frame.UpdateTooltip = show
+  frame:HookScript("OnEnter", show)
+  frame:HookScript("OnLeave", ns.hideTooltip)
+  frame:HookScript("OnHide", ns.hideTooltip)
+end
+
+-- Writes a line with an amount at its right end into the tooltip. isTitle: whether it is the first one, which is white.
+function ns.addAmount(name, amount, isTitle)
+  GameTooltip_AddColoredDoubleLine(GameTooltip, name, amount,
+    isTitle and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR, HIGHLIGHT_FONT_COLOR)
+end
+
+-- Writes the notes below a gap into the tooltip, nothing without any.
+function ns.addNotes(notes)
+  if #notes > 0 then
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+  end
+  for _, text in ipairs(notes) do
+    GameTooltip_AddHighlightLine(GameTooltip, text)
+  end
+end
+
 local movableWindows = {} -- those that ns.placeWindow keeps apart
 
 -- Lets the player drag the window with the left button. onMoved(window) runs when the drag has ended, also when the
@@ -186,6 +236,9 @@ function ns.makeMovable(window, onMoved)
   window:RegisterForDrag("LeftButton")
   window:SetScript("OnDragStart", function()
     isMoving = true
+    if hinted then -- not the window alone: the mouse may have slipped onto one of its buttons
+      ns.hideTooltip(hinted)
+    end
     window:StartMoving()
   end)
   window:SetScript("OnDragStop", stop)
@@ -575,6 +628,7 @@ end
 function ns.drawSession(window, session, onTick)
   local isRunning = session ~= nil and session.runningSince ~= nil
   local isPaused = session ~= nil and not isRunning
+  window.session = session -- for the tooltip of the X
 
   window.light:SetShown(isRunning)
   window.mainButton:SetText(isRunning and PAUSE or isPaused and RESUME or START)
@@ -610,12 +664,13 @@ function ns.drawClock(window, session, now)
 end
 
 -- Lets the button on the bag panel and the X of the window open and close it, lets its arrow make it small and large,
--- and lets the player drag it.
+-- lets the player drag it, and adds the tooltips of X, arrow, play button and small form.
 -- measureAndDraw: runs when the window appears or changes its form, and for another Text Size, for that also while the
 -- window is closed.
+-- writeDetails: writes the tooltip of the small form. Must not change the session.
 -- Returns what the button does, for the command.
 -- window.state: what ns.openAsLeft brings back after a login or a reload.
-function ns.connectWindow(window, button, measureAndDraw)
+function ns.connectWindow(window, button, measureAndDraw, writeDetails)
   window.state = {} -- until the saved one is there
   local function drawButton()
     ns.setSwitch(button, window:IsShown()) -- still true if only the whole interface was hidden
@@ -671,6 +726,38 @@ function ns.connectWindow(window, button, measureAndDraw)
     window.state.top = nil
     ns.holdCorner(window)
   end)
+
+  -- Below the small form, or above it in the lower half of the screen, so that no button is covered.
+  local function hangOnWindow(frame)
+    GameTooltip:SetOwner(frame, "ANCHOR_NONE")
+    if window:GetTop() + window:GetBottom() < UIParent:GetHeight() then
+      GameTooltip:SetPoint("BOTTOMLEFT", window, "TOPLEFT", HINT_RIGHT, HINT_ABOVE)
+    else
+      GameTooltip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", HINT_RIGHT, -HINT_BELOW)
+    end
+  end
+  ns.addTooltip(window, hangOnWindow, writeDetails, function() return window.state.isSmall end)
+  ns.addTooltip(window.playButton, hangOnWindow, function()
+    GameTooltip_SetTitle(GameTooltip, window.mainButton:GetText()) -- both do the same
+  end, function()
+    return window.playButton:IsEnabled() -- at the highest level it gets disabled under the mouse
+  end)
+  ns.addTooltip(window.sizeButton.MinimizeButton, "ANCHOR_LEFT", function()
+    GameTooltip_SetTitle(GameTooltip, HERO_TALENTS_COLLAPSE)
+  end)
+  ns.addTooltip(window.sizeButton.MaximizeButton, "ANCHOR_LEFT", function()
+    GameTooltip_SetTitle(GameTooltip, HERO_TALENTS_EXPAND)
+  end)
+  ns.addTooltip(window.closeButton, "ANCHOR_RIGHT", function()
+    local reopen = REOPEN:format(button.words[1])
+    if not window.session then
+      GameTooltip_SetTitle(GameTooltip, reopen)
+      return
+    end
+    GameTooltip_SetTitle(GameTooltip, window.session.runningSince and GOES_ON or KEPT)
+    GameTooltip_AddNormalLine(GameTooltip, reopen)
+  end)
+
   -- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
   EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", function() measureInPlace() end, window)
   return toggle

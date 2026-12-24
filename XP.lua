@@ -381,6 +381,36 @@ window.resetButton:SetScript("OnClick", function()
   draw()
 end)
 
+-- The tooltip of the small form. The rows are out of sight there, but as up to date as in the large one.
+
+local function addRow(row, isTitle)
+  ns.addAmount(row.name:GetText(), row.value:GetText(), isTitle)
+end
+
+local function writeDetails()
+  local canLevel = not isHighest()
+  if not session then
+    GameTooltip_SetTitle(GameTooltip, canLevel and ns.NO_SESSION or GUILD_RECRUITMENT_MAXLEVEL)
+    if canLevel then
+      addRow(restedRow)
+    end
+    return
+  end
+
+  if canLevel then
+    addRow(levelRow, true)
+    addRow(restedRow)
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+  end
+  addRow(totalRow, not canLevel)
+  for _, source in ipairs(sources) do
+    addRow(source.row)
+  end
+  if canLevel and not ns.getXPPerHour(session, GetTime()) then
+    ns.addNotes({ ns.FIRST_MINUTE })
+  end
+end
+
 -- Opening, closing and changed settings
 
 local function measureAndDraw()
@@ -394,7 +424,7 @@ local function measureAndDraw()
 end
 
 -- Escape does not close the window, and colorblind mode changes nothing in it.
-ns.toggleXP = ns.connectWindow(window, ns.xpButton, measureAndDraw)
+ns.toggleXP = ns.connectWindow(window, ns.xpButton, measureAndDraw, writeDetails)
 window:HookScript("OnHide", listen)
 
 -- For the line in the chat after a login

@@ -343,7 +343,16 @@ local function newGame(saved, arrival, fields, texts)
     local button = (frame or window).resetButton
     button.scripts.OnLeave(button, true)
   end
-  game.takeTooltip, game.tooltip = tooltip.take, tooltip.read
+  local moveMouse = standIns.newMouse()
+  -- part: "window", "X", "play" or, as standIns.clickArrow has it, the word of the arrow. Nothing: away from all.
+  -- frame: as for press.
+  function game.pointAt(part, frame)
+    frame = frame or window
+    local parts = { window = frame, X = frame.closeButton, play = frame.playButton }
+    moveMouse(part and (parts[part] or frame.sizeButton[part .. "Button"]))
+  end
+  game.takeTooltip, game.updateTooltip = tooltip.take, tooltip.update
+  function game.tooltip() return resolve(tooltip.read()) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
   function game.escape()
     for _, name in ipairs(specialFrames) do
@@ -1828,6 +1837,183 @@ for _, isClosed in ipairs({ false, true }) do
   game.press("Reset")
   expect("reset at level 60" .. at, game, "-- | -- | -- | -- | -- | -- | -- | --",
     " | Max Level | Start disabled | no Reset", "no lines")
+end
+
+-- Pointing at the X of both trackers, in both forms
+
+for _, case in ipairs({
+  { frame = "BaggregateTracker", command = "tracker", word = "Gold" },
+  { frame = "BaggregateXP", command = "xp", word = "XP" },
+}) do
+  local reopen = ("Open the window again with %s on the bag panel."):format(case.word)
+  for _, isSmall in ipairs({ false, true }) do
+    local game = newGame()
+    local frame = game[case.frame]
+    game.type(case.command)
+    if isSmall then game.clickArrow("Minimize", frame) end
+    game.pointAt("X", frame)
+    local function expectHint(name, sentence)
+      game.updateTooltip()
+      expectEqual(("X of %s, %s, %s"):format(case.frame, isSmall and "small" or "large", name), game.tooltip(),
+        "ANCHOR_RIGHT " .. (sentence and sentence .. "\n" .. reopen .. " (gold)" or reopen))
+    end
+    local function clickMain() frame.mainButton.scripts.OnClick(frame.mainButton, "LeftButton", false) end
+
+    expectHint("no session")
+    clickMain()
+    expectHint("running", "The session goes on.")
+    clickMain()
+    expectHint("paused", "The session is kept.")
+    clickMain()
+    expectHint("resumed", "The session goes on.")
+    frame.resetButton.scripts.OnClick(frame.resetButton, "LeftButton", false)
+    expectHint("after Reset")
+  end
+end
+
+do -- the words of the client on the two buttons
+  local game = newGame(nil, "login", nil, { BONUS_ROLL_REWARD_MONEY = "Geld", XP = "EP" })
+  for command, word in pairs({ tracker = "Geld", xp = "EP" }) do
+    game.type(command)
+    game.pointAt("X", command == "tracker" and game.tracker or nil)
+    expectEqual("the word on the button", game.tooltip(),
+      ("ANCHOR_RIGHT Open the window again with %s on the bag panel."):format(word))
+  end
+end
+
+-- Pointing at arrow, play button and the small window
+
+local BELOW = "TOPLEFT at BOTTOMLEFT 4 -4 " -- where the tooltip hangs. The other place is in tests/tracker_test.lua.
+local X_KEPT = "ANCHOR_RIGHT The session is kept.\nOpen the window again with XP on the bag panel. (gold)"
+
+do
+  local game = open()
+  for _, word in ipairs({ "Minimize", "Maximize", "Minimize" }) do
+    game.pointAt(word)
+    expectEqual("pointing at the arrow", game.tooltip(), "ANCHOR_LEFT " .. word)
+    game.clickArrow(word)
+    expectEqual("the hint of an arrow that is gone", game.tooltip(), "")
+  end
+  game.pointAt("play")
+  expectEqual("pointing at the play button", game.tooltip(), BELOW .. "Start")
+  for _, word in ipairs({ "Pause", "Resume", "Pause" }) do
+    game.clickPlay()
+    game.updateTooltip()
+    expectEqual("clicked under the mouse", game.tooltip(), BELOW .. word)
+  end
+end
+
+-- Time to the next level, rested XP, Total, Kills, Quests, Other. The last two parameters may be missing.
+local function detailsOf(toLevel, rested, total, kills, quests, other, isFirstMinute)
+  return ("%sTo next level: %s\nRested: %s (gold)\n\nTotal: %s (gold)\nKills: %s (gold)\nQuests: %s (gold)\n"
+    .. "Other: %s (gold)%s"):format(BELOW, toLevel, rested, total, kills, quests, other,
+    isFirstMinute and "\n\n" .. FIRST_MINUTE .. " (white)" or "")
+end
+
+do
+  local game = open(nil, "login", { level = 59, rested = 600 })
+  game.clickArrow("Minimize")
+  game.pointAt("window")
+  local function expectDetails(name, expected)
+    game.updateTooltip()
+    expectEqual("pointing at the small window, " .. name, game.tooltip(), expected)
+  end
+  expectDetails("no session", BELOW .. "No session\nRested: 600 (gold)")
+  game.rest(1500)
+  expectDetails("rested XP grows without a session", BELOW .. "No session\nRested: 1,500 (gold)")
+  game.clickPlay()
+  expectDetails("start", detailsOf("--", "1,500", "0", "0", "0", "0", true))
+  game.say(KILL)
+  game.gain(50)
+  expectDetails("a kill", detailsOf("--", "1,500", "50", "50", "0", "0", true))
+  game.turnIn(50)
+  game.gain(50)
+  game.wait(60)
+  expectDetails("the minute is full", detailsOf("7 Min", "1,500", "100", "50", "50", "0"))
+  game.clickPlay()
+  expectDetails("paused", detailsOf("7 Min", "1,500", "100", "50", "50", "0"))
+  game.clickPlay()
+
+  -- The highest level is reached under the mouse, which is on the window, the X or the play button.
+  local saved = game.leave()
+  for _, isFirstMinute in ipairs({ false, true }) do
+    if isFirstMinute then saved.character.xpSession.activeSeconds = 10 end
+    for part, expected in pairs({
+      window = BELOW .. "Total: 800\nKills: 50 (gold)\nQuests: 50 (gold)\nOther: 700 (gold)", X = X_KEPT, play = "",
+    }) do
+      game = newGame(saved, "reload", { level = 59, xp = 300 })
+      game.pointAt(part)
+      game.reachLevel(0, 2000)
+      expectDetails("highest level, " .. part, expected)
+      if part == "X" then
+        game.clickArrow("Maximize")
+        game.pointAt("X")
+        expectDetails("highest level, X of the large form", X_KEPT)
+      elseif part == "window" then
+        game.clickArrow("Maximize")
+        game.press("Reset")
+        game.clickArrow("Minimize")
+        game.pointAt("window")
+        expectDetails("highest level without a session", BELOW .. "Max Level")
+        game.pointAt("play")
+        expectDetails("the disabled play button", "")
+        game.pointAt("X")
+        expectDetails("X at the highest level", "ANCHOR_RIGHT Open the window again with XP on the bag panel.")
+      end
+    end
+  end
+end
+
+do -- pointing settles nothing, although the XP has waited for its name for long enough
+  local game = resume({ runningSince = 7 }, "reload")
+  game.clickArrow("Minimize")
+  game.gain(50)
+  game.pass(5)
+  for _, part in ipairs({ "window", "play", "X", "Maximize", "window" }) do
+    game.pointAt(part)
+    game.updateTooltip()
+  end
+  expectEqual("the amounts while pointing", game.tooltip(), detailsOf("5 Min", "0", "6,000", "4,000", "1,500", "500"))
+  expectEqual("XP without a name while pointing", game.session().unnamed, 50)
+  expectEqual("saved Other while pointing", game.session().other, 500)
+  game.tick()
+  game.updateTooltip()
+  expectEqual("the amounts after the tick", game.tooltip(),
+    detailsOf("4 Min", "0", "6,050", "4,000", "1,500", "550"))
+end
+
+-- What takes a hint away, at each part that has one
+for ending, act in pairs({
+  leaving = function(game) game.pointAt() end,
+  ["closing with the X"] = function(game) game.close() end,
+  dragging = function(game) game.drag(300, 500) end,
+  ["hiding the interface"] = function(game) game.showInterface(false) end,
+}) do
+  for _, place in ipairs({
+    "large X", "large Minimize", "small X", "small Maximize", "small play", "small window",
+  }) do
+    local form, part = place:match("(%a+) (%a+)")
+    for _, isTaken in ipairs({ false, true }) do
+      local name = ("%s at the %s%s"):format(ending, place, isTaken and ", taken by someone else" or "")
+      local game = resume()
+      if form == "small" then game.clickArrow("Minimize") end
+      game.pointAt(part)
+      assert(game.tooltip() ~= "", "no hint: " .. name)
+      if isTaken then game.takeTooltip() end
+      act(game)
+      game.updateTooltip()
+      expectEqual("hint after " .. name, game.tooltip(), isTaken and "Hearthstone" or "")
+    end
+  end
+end
+
+do
+  local game = resume()
+  game.pointAt("window")
+  expectEqual("pointing at the large window", game.tooltip(), "")
+  game.takeTooltip()
+  game.pointAt("window")
+  expectEqual("the tooltip of someone else at the large window", game.tooltip(), "Hearthstone")
 end
 
 -- Opening and closing
