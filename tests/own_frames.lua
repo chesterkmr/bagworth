@@ -25,7 +25,7 @@ function standIns.strict(label, members, writable)
   })
 end
 
--- What Baggregate.toc tells the game. Returns { files, account, character, entry }: the files in their order,
+-- What Baggregate.toc tells the game. Returns { files, account, character, entry }: the Lua files in their order,
 -- [name] = true for each table saved for the whole account and for each character, and in the fields click, enter and
 -- leave the names of the functions for the entry at the minimap.
 function standIns.readToc()
@@ -41,7 +41,7 @@ function standIns.readToc()
     end
     if entryFields[field] then toc.entry[entryFields[field]] = names end
     local file = line:match("^%s*([^#%s].-)%s*$")
-    if file then table.insert(toc.files, file) end
+    if file and file:find("%.lua$") then table.insert(toc.files, file) end
   end
   return toc
 end
@@ -149,6 +149,11 @@ function standIns.newFrames(named)
       frame.scripts.OnMouseUp = setArt("Interface\\Buttons\\UI-Panel-Button-Up")
       frame.scripts.OnShow = frame.scripts.OnMouseUp
       frame.scripts.OnShow()
+    end
+    -- Filter puts its font back whenever it is switched off and on: Blizzard_Menu/MenuTemplates.lua:1044-1054
+    if template == "WowStyle1FilterDropdownTemplate" then
+      function frame:Disable() self.Text:SetFontObject(self.disableFontObject) end
+      function frame:Enable() self.Text:SetFontObject(self.baseFontObject) end
     end
     -- The game's bar for dragging: Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:1538-1634. It moves the
     -- window itself unless the callback returns nothing.
@@ -297,6 +302,58 @@ function standIns.addPlaces(game, Own, uiParent)
   function Own:SetUserPlaced(isPlaced) self.isPlaced = isPlaced end
   function Own:IsUserPlaced() return self.isPlaced or false end
   return edgesOf
+end
+
+-- Gives texts a font. A font of Fonts.xml is as high as the game's font that it inherits, until the addon sets another
+-- height, which every text in it follows. Any font that neither Fonts.xml nor heights has stops the test.
+-- Own: the methods from newFrames. heights: [name] = height of each font of the game at the normal Text Size. A test
+-- may change it before a login.
+-- Returns GetFontInfo, which knows only the fonts of Fonts.xml, and the function that tells how high a line of a text
+-- is at the moment and how high its font is at the normal Text Size.
+function standIns.addFonts(Own, heights)
+  local fonts = {}
+  for line in io.lines("Fonts.xml") do
+    local name, inherited = line:match('<Font name="(.-)" inherits="(.-)"')
+    if name then
+      local height = assert(heights[inherited], "the test does not know how high this font is: " .. inherited)
+      local font = { normalHeight = height, height = height }
+      function font.SetFontHeight(_, newHeight) font.height = newHeight end
+      fonts[name] = font
+    end
+  end
+
+  local function check(font)
+    assert(fonts[font] or heights[font], "there is no font with this name: " .. tostring(font))
+    return font
+  end
+  local createText = Own.CreateFontString
+  function Own:CreateFontString(_, _, font)
+    local text = createText(self)
+    text.font = check(font)
+    return text
+  end
+  function Own:SetFontObject(font) self.font = check(font) end
+  function Own:SetNormalFontObject(font) self.Text.font = check(font) end
+  function Own.SetHighlightFontObject(_, font) check(font) end
+  function Own.SetDisabledFontObject(_, font) check(font) end
+  function Own:SetFontHeight(height) self.fontHeight = height end
+
+  local function getFontInfo(name)
+    local font = assert(fonts[name], "Fonts.xml does not have this font: " .. name)
+    return { height = font.height, fontObject = font }
+  end
+  local function getLineHeight(text)
+    local font = fonts[text.font] or { height = heights[text.font], normalHeight = heights[text.font] }
+    return text.fontHeight or font.height, font.normalHeight
+  end
+  return getFontInfo, getLineHeight
+end
+
+-- For EventRegistry.TriggerEvent. callbacks: [event][owner] = function, as the test has kept them.
+function standIns.newTrigger(callbacks)
+  return function(_, event, ...)
+    for owner, func in pairs(callbacks[event] or {}) do func(owner, ...) end
+  end
 end
 
 -- The small form of a tracker

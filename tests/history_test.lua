@@ -12,10 +12,10 @@ local SCREEN_WIDTH, SCREEN_HEIGHT = 1365, 768 -- as in the build sheet
 local SIZE = "304 372" -- of the window, from the build sheet
 local LETTER_WIDTH = 0.5 -- of the height of the font
 
--- Those that start with UserScaled follow the Text Size.
+-- Of the game's fonts at the normal Text Size
 local FONT_HEIGHTS = {
-  NumberFontNormalLarge = 16, GameFontHighlight = 12, UserScaledFontGameNormal = 12,
-  UserScaledFontGameHighlight = 12, UserScaledFontGameHighlightSmall = 10, UserScaledFontNumberNormalRight = 14,
+  NumberFontNormalLarge = 16, GameFontNormal = 12, GameFontHighlight = 12, GameFontHighlightOutline = 12,
+  GameFontHighlightSmall = 10, GameFontDisable = 12, NumberFontNormalRight = 14,
 }
 
 local NOTHING_SAVED = "No sessions yet. Reset in the gold tracker saves one."
@@ -58,8 +58,9 @@ local BEST = "200g | Eastern Plaguelands | 12/22/26 00:30:00 Thornwick"
 
 -- Logs in with a paused session of half an hour that made 3 gold per hour, so that the tracker is open.
 -- entries: the saved history. session: fields of the session that differ. texts: texts of the client that differ.
-local function newGame(entries, session, texts)
-  local game = { sounds = {}, scale = 1, isColorblind = false }
+-- startScale: the game's Text Size, 1 if left out. ourSize: that of our windows, as it is saved.
+local function newGame(entries, session, texts, startScale, ourSize)
+  local game = { sounds = {}, scale = startScale or 1, isColorblind = false }
   local callbacks = {}
 
   -- Our own frames, with sizes, places and texts that can be measured
@@ -69,18 +70,7 @@ local function newGame(entries, session, texts)
   uiParent:SetSize(SCREEN_WIDTH, SCREEN_HEIGHT)
   local edgesOf = standIns.addPlaces(game, Own, uiParent)
 
-  local createText = Own.CreateFontString
-  function Own:CreateFontString(_, _, font)
-    local text = createText(self)
-    text.font = font
-    return text
-  end
-  function Own:SetNormalFontObject(font) self.Text.font = font end
-  function Own:SetFontHeight(height) self.fontHeight = height end
-  local function getLineHeight(text)
-    local scale = text.font:find("^UserScaled") and game.scale or 1
-    return text.fontHeight or FONT_HEIGHTS[text.font] * scale
-  end
+  local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
   -- A text with a width of its own wraps between its words.
   function Own:GetStringHeight()
     local letterWidth, lines, right = getLineHeight(self) * LETTER_WIDTH, 1, 0
@@ -168,6 +158,7 @@ local function newGame(entries, session, texts)
     callbacks[event] = callbacks[event] or {}
     callbacks[event][owner] = func
   end
+  local triggerEvent = standIns.newTrigger(callbacks)
 
   -- The game's bag window. Edges from the lower left corner of the screen.
   local bag = { isVisible = false, scale = 1 }
@@ -190,12 +181,9 @@ local function newGame(entries, session, texts)
       IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
     }),
     GetMoneyString = getMoneyString, HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d",
-    TextSizeManager = {
-      GetScaledValue = function(_, value) return value * game.scale end,
-      GetScaledValueWeighted = function(_, value) return value * (1 + (game.scale - 1) / 2) end,
-      GetFontBaseHeight = function(_, font) return FONT_HEIGHTS[font] or 0 end,
-    },
-    EventRegistry = { RegisterCallback = registerCallback },
+    TextSizeManager = strict("TextSizeManager", { GetScale = function() return game.scale end }),
+    GetFontInfo = getFontInfo,
+    EventRegistry = { RegisterCallback = registerCallback, TriggerEvent = triggerEvent },
     CVarCallbackRegistry = { RegisterCallback = registerCallback },
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     NORMAL_FONT_COLOR = gold,
@@ -244,7 +232,7 @@ local function newGame(entries, session, texts)
   end
 
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
-  globals.BaggregateDB = { history = entries }
+  globals.BaggregateDB = { history = entries, textSize = ourSize }
   globals.BaggregateCharacterDB = { session = {
     activeSeconds = 1800, coins = 15000, items = 0, waiting = {}, isIncomplete = false,
     startedAt = newEntry(24).startedAt, zone = "Duskwood",
@@ -271,10 +259,10 @@ local function newGame(entries, session, texts)
     return find(font, function(object) return object.parent == parent and object.font == font end)
   end
   list = find("list", function(object) return object.template == "WowScrollBoxList" end)
-  local bestZone = textIn(window.content, "UserScaledFontGameNormal")
+  local bestZone = textIn(window.content, "BaggregateFontNormal")
   local bestFacts = find("best facts", function(object) return object.day and object.parent == window.content end)
-  local sentence = textIn(window.content, "UserScaledFontGameHighlight")
-  local leftOut = textIn(window.content, "UserScaledFontGameHighlightSmall")
+  local sentence = textIn(window.content, "BaggregateFontHighlight")
+  local leftOut = textIn(window.content, "BaggregateFontHighlightSmall")
   local lines = {}
   for _, object in ipairs(created) do
     if object.atlas == "UI-Character-Info-ScrollLine-Long" then table.insert(lines, object) end
@@ -344,8 +332,12 @@ local function newGame(entries, session, texts)
   -- setting: "scale" or "isColorblind"
   function game.set(setting, value)
     game[setting] = value
-    local event = setting == "scale" and "TextSizeManager.OnTextScaleUpdated" or "colorblindMode"
-    for owner, func in pairs(callbacks[event]) do func(owner) end
+    triggerEvent(nil, setting == "scale" and "TextSizeManager.OnTextScaleUpdated" or "colorblindMode")
+  end
+  -- What the options page does with the Text Size of our windows. nil for the game's.
+  function game.choose(textSize)
+    globals.BaggregateDB.textSize = textSize
+    ns.applyTextSize()
   end
   game.scroll = list.scroll
 
@@ -511,7 +503,8 @@ local function newGame(entries, session, texts)
   end
 
   -- No text is cut off, runs into another one or leaves its place.
-  function game.expectFit(name)
+  -- size: the Text Size that counts, the game's if left out.
+  function game.expectFit(name, size)
     local function expectOrder(what, ...)
       local places = { ... }
       for index = 2, #places do
@@ -519,7 +512,7 @@ local function newGame(entries, session, texts)
       end
     end
     local function expectFacts(what, facts, left, right)
-      local gap = 8 * game.scale
+      local gap = 8 * (size or game.scale)
       expectOrder(what, left, facts.day:GetLeft(), facts.day:GetRight(), facts.length:GetLeft() - gap)
       expectOrder(what, facts.length:GetRight(), facts.character:GetLeft() - gap)
       local lastRight = facts.character:GetRight()
@@ -643,10 +636,10 @@ end
 
 -- In Chinese the small font is 15 high instead of 10. It stands in the best session and in five rows.
 do
-  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 15
+  FONT_HEIGHTS.GameFontHighlightSmall = 15
   local game = open(savedEntries())
   expectEqual("height with a higher small font", game.BaggregateHistory.height, 372 + 6 * 5)
-  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 10
+  FONT_HEIGHTS.GameFontHighlightSmall = 10
 end
 
 do
@@ -747,7 +740,7 @@ for name, case in pairs({
   ["four sessions, letters a little higher"] = { 12, 4, { [1] = LEFT_OUT, [2] = "" } },
   ["no session, letters much higher"] = { 20, 0, { [1] = LEFT_OUT, [2] = "" } },
 }) do
-  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = case[1]
+  FONT_HEIGHTS.GameFontHighlightSmall = case[1]
   local game = open(repeated(case[2], 21, "Westfall", 3600, "Anna", 10000))
   for _, scale in ipairs({ 1, 2, 1 }) do
     game.set("scale", scale)
@@ -756,7 +749,7 @@ for name, case in pairs({
     game.expectFit(at)
   end
 end
-FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 10
+FONT_HEIGHTS.GameFontHighlightSmall = 10
 
 do
   local entries = repeated(4, 21, "Westfall", 3600, "Anna", 10000)
@@ -829,6 +822,59 @@ for _, isClosed in ipairs({ false, true }) do
   game.scroll(2)
   game.set("isColorblind", true)
   expectEqual("the list after colorblind mode", game.rows():match("^%a+"), "Felwood")
+end
+
+-- A Text Size of our own takes the place of the game's. The sizes at 100% and 200% are those that the game's gives.
+
+-- game, ours: both Text Sizes. The game's is there before the login, and so is ours, as it is saved.
+local function openAt(game, ours)
+  return open(savedEntries(), nil, nil, game, ours)
+end
+-- size: the one that counts.
+local function measureAll(game, size)
+  game.expectFit("a Text Size of our own", size)
+  return table.concat({ game.size(), game.place(), game.layout(), game.rowLayout() }, ", ")
+end
+local AT_100, AT_200 = measureAll(openAt(1), 1), measureAll(openAt(2), 2)
+local SIZE_AT_200 = 48 + 457 .. " 538" -- the width of a row at 200% is from above
+assert(AT_100:find(SIZE, 1, true) == 1 and AT_200:find(SIZE_AT_200, 1, true) == 1, "sizes at 100% and 200%")
+
+for name, case in pairs({
+  ["the game at 200%, ours medium"] = { 2, "medium", AT_100, 1 },
+  ["the game at 100%, ours gigantic"] = { 1, "gigantic", AT_200, 2 },
+  ["a word that nobody knows"] = { 2, "tiny", AT_200, 2 },
+  ["a number"] = { 2, 1, AT_200, 2 },
+}) do
+  expectEqual(name, measureAll(openAt(case[1], case[2]), case[4]), case[3])
+end
+
+-- The game's Text Size changes.
+do
+  local game = openAt(1, "medium")
+  game.set("scale", 2)
+  expectEqual("the game changes, ours is medium", measureAll(game, 1), AT_100)
+  game.choose(nil)
+  expectEqual("the game's Text Size again, size", game.size(), SIZE_AT_200)
+  game.set("scale", 1)
+  expectEqual("the game changes, without ours, size", game.size(), SIZE)
+end
+
+-- Ours changes, with the window open and closed.
+for _, isClosed in ipairs({ false, true }) do
+  local game = openAt(1)
+  game.drag(game.BaggregateHistory, 500, 100)
+  for _, case in ipairs({
+    { "gigantic", SIZE_AT_200, 2 }, { "medium", SIZE, 1 }, { "gigantic", SIZE_AT_200, 2 }, { nil, SIZE, 1 },
+  }) do
+    if isClosed then game.close() end
+    game.choose(case[1])
+    if isClosed then game.press("History") end
+    local name = tostring(case[1]) .. (isClosed and ", closed in between" or ", open")
+    expectEqual("size, " .. name, game.size(), case[2])
+    expectEqual("corner, " .. name, game.place():match("^%d+") .. " " .. game.place():match(", (%d+)"), "500 100")
+    expectRows("rows, " .. name, game, 1)
+    game.expectFit(name, case[3])
+  end
 end
 
 -- Reset while the history is open or closed

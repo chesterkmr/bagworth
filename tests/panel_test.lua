@@ -17,6 +17,12 @@ local RIGHT_OF, BELOW = "BOTTOMLEFT at BOTTOMRIGHT 11 0 of ", "BOTTOMRIGHT at BO
 local ABOVE_IN_LEFT_HALF, BELOW_IN_LEFT_HALF = "BOTTOMLEFT at TOPLEFT 0 8 of ", "BOTTOMLEFT at BOTTOMLEFT 0 -341 of "
 local HEIGHT, ROW, FULL_HEIGHT = 183, 28, 333 -- of the panel with one row, of each further row, and below the bags
 
+-- Of the game's fonts at the normal Text Size. That of the number is the one that UI.lua gives it.
+local FONT_HEIGHTS = {
+  NumberFontNormalLarge = 24, GameFontNormal = 12, GameFontHighlight = 12, GameFontHighlightOutline = 12,
+  GameFontHighlightSmall = 10, GameFontDisable = 12, NumberFontNormalRight = 14,
+}
+
 -- An item without a price is still loading.
 local RAG = { id = 1, quality = 0, price = 10 }
 local CLOTH = { id = 2, quality = 1, price = 13 }
@@ -32,8 +38,9 @@ end
 
 -- Logs in and opens a bag. stacks: a list of { item, count }, all in the backpack.
 -- saved: what game.save returned at the last logout. staysClosed: true for a game without an open bag.
-local function newGame(stacks, saved, staysClosed)
-  local game = { color = { r = 1, g = 1, b = 1 }, textSize = 1, sounds = {} }
+-- startSize: the game's Text Size, which it reports before the saved tables are there. 1 if left out.
+local function newGame(stacks, saved, staysClosed, startSize)
+  local game = { color = { r = 1, g = 1, b = 1 }, textSize = startSize or 1, sounds = {} }
   game.barWidth = 0 -- of the game's action bars at the right edge of the screen
   local timers, tickers, callbacks, croppedHeights = {}, {}, {}, {}
   local fillMenu -- what UI.lua fills the menu of Filter with
@@ -42,7 +49,11 @@ local function newGame(stacks, saved, staysClosed)
   local created, Own, createFrame = standIns.newFrames(game)
   game.created = created
   function Own:UnregisterAllEvents() self.events = {} end
-  function Own.GetUnboundedStringWidthForText(_, text) return #text * LETTER_WIDTH * game.textSize end
+  local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
+  function Own:GetUnboundedStringWidthForText(text)
+    local height, normalHeight = getLineHeight(self)
+    return #text * LETTER_WIDTH * (height / normalHeight)
+  end
   function Own:GetUnboundedStringWidth() return self:GetUnboundedStringWidthForText(self.text) end
   function Own:SetAlpha(alpha) self.alpha = alpha end
   function Own:SetValue(value) self.value = value end
@@ -124,15 +135,15 @@ local function newGame(stacks, saved, staysClosed)
       ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
     },
     ColorManager = { GetColorDataForItemQuality = function() return game.color end },
-    TextSizeManager = {
-      GetScaledValue = function(_, value) return value * game.textSize end,
-      GetScaledValueWeighted = function(_, value) return value * (1 + (game.textSize - 1) / 2) end,
-      GetFontBaseHeight = function() return 10 end,
+    TextSizeManager = strict("TextSizeManager", { GetScale = function() return game.textSize end }),
+    GetFontInfo = getFontInfo,
+    EventRegistry = {
+      RegisterCallback = function(_, event, func, owner)
+        callbacks[event] = callbacks[event] or {}
+        callbacks[event][owner] = func
+      end,
+      TriggerEvent = standIns.newTrigger(callbacks),
     },
-    EventRegistry = { RegisterCallback = function(_, event, func, owner)
-      callbacks[event] = callbacks[event] or {}
-      callbacks[event][owner] = func
-    end },
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return game.barWidth end }),
     CVarCallbackRegistry = { RegisterCallback = doNothing },
     AnchorUtil = { CreateAnchor = createAnchor }, DropdownButtonMixin = { Event = {} },
@@ -176,6 +187,7 @@ local function newGame(stacks, saved, staysClosed)
   -- Only the one of the bag panel. The other windows have owners of their own.
   local function tellPanel(event) callbacks[event][ns](ns) end
 
+  globals.EventRegistry:TriggerEvent("TextSizeManager.OnTextScaleUpdated", game.textSize)
   globals.BaggregateDB = saved
   fire("ADDON_LOADED", "Baggregate")
   function game.save() return toc.account.BaggregateDB and globals.BaggregateDB or nil end
@@ -245,6 +257,11 @@ local function newGame(stacks, saved, staysClosed)
   function game.setTextSize(textSize)
     game.textSize = textSize
     tellPanel("TextSizeManager.OnTextScaleUpdated")
+  end
+  -- What the options page does with the Text Size of our windows. nil for the game's.
+  function game.choose(textSize)
+    globals.BaggregateDB.textSize = textSize
+    ns.applyTextSize()
   end
 
   -- Ticks or clears a quality in the menu of Filter.
@@ -333,6 +350,28 @@ local function newGame(stacks, saved, staysClosed)
   end
   -- Where Filter is on the screen, from its lower left corner.
   function game.filterPlace() return game.filter:GetLeft() .. " " .. game.filter:GetBottom() end
+
+  local function textIn(font)
+    for _, object in ipairs(created) do
+      if object.parent == panel.content and object.font == font then return object end
+    end
+  end
+  -- How high everything is that follows the Text Size: title, number, name and amount of a row, loading note, buttons,
+  -- Filter and its text, an entry in the menu of Filter and its text
+  function game.heights()
+    local entry = uiParent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    fillMenu(nil, {
+      CreateCheckbox = function()
+        return { AddInitializer = function(_, initialize) initialize({ fontString = entry }) end }
+      end,
+    })
+    local function heightOf(text) return (getLineHeight(text)) end
+    return ("title %g, number %g, row %g %g, note %g, buttons %g %g, Filter %g %g, menu %g %g"):format(
+      heightOf(panel.title), heightOf(panel.number), heightOf(rows[1].name), heightOf(rows[1].copper),
+      heightOf(textIn("BaggregateFontHighlightSmall")), game.ns.goldButton.height, game.ns.xpButton.height,
+      game.filter.height, heightOf(game.filter.Text), entry.height, heightOf(entry))
+  end
+  function game.sentenceWidth() return textIn("BaggregateFontHighlight").width end
 
   function game.colorsOf(quality) return bars[quality + 1].tint .. ", " .. rows[quality + 1].border.tint end
   function game.width() return panel.width end
@@ -755,6 +794,64 @@ do
     expectEqual("six rows below that are loading, height" .. at, game.height(), height)
     game.change({})
     expectEqual("no row below, height" .. at, game.height(), height)
+  end
+end
+
+-- A Text Size of our own takes the place of the game's.
+do
+  local loadingRows = { { { id = 8, quality = 0 }, 1 }, unpack(SIX_ROWS) } -- the first is still loading
+  local function openAt(textSize, ours) return newGame(loadingRows, { textSize = ours }, false, textSize) end
+  local function measure(game)
+    local sizes = ("%g by %g, %s"):format(game.width(), game.height(), game.heights())
+    game.change({}) -- the sentence is measured only while it is there
+    sizes = sizes .. ", sentence " .. game.sentenceWidth()
+    game.change(loadingRows)
+    return sizes
+  end
+
+  -- By hand from the build sheet of show-bag-value: title and sentence grow half as fast, a button is at least 22 high
+  -- and an entry 20. The widest part is the loading note.
+  local AT_100 = 32 + #LOADING * 10 .. " by 333, title 12, number 24, row 12 14, note 10, buttons 22 22, Filter 18 12,"
+    .. " menu 20 12, sentence 160"
+  local AT_200 = 32 + #LOADING * 20 .. " by 425, title 18, number 48, row 24 28, note 20, buttons 32 32, Filter 28 24,"
+    .. " menu 32 24, sentence 240"
+  for name, case in pairs({
+    ["the game at 100%"] = { 1, nil, AT_100 },
+    ["the game at 200%"] = { 2, nil, AT_200 },
+    ["the game at 200%, ours medium"] = { 2, "medium", AT_100 },
+    ["the game at 100%, ours gigantic"] = { 1, "gigantic", AT_200 },
+    ["a word that nobody knows"] = { 2, "tiny", AT_200 },
+    ["a number"] = { 2, 1, AT_200 },
+  }) do
+    local game = openAt(case[1], case[2])
+    expectEqual(name, measure(game), case[3])
+    expectEqual(name .. ", still saved", game.save().textSize, case[2])
+  end
+
+  -- The words and sizes of the game's own setting, from the build sheet of add-options-page
+  for word, size in pairs({
+    small = 0.8571, medium = 1, large = 1.1429, extraLarge = 1.4286, huge = 1.7143, gigantic = 2,
+  }) do
+    expectEqual(word, measure(openAt(1.2, word)), measure(openAt(size)))
+  end
+
+  local game = openAt(1, "medium")
+  game.setTextSize(2)
+  expectEqual("the game changes, ours is medium", measure(game), AT_100)
+  game.choose(nil)
+  expectEqual("the game's Text Size again", measure(game), AT_200)
+  game.setTextSize(1)
+  expectEqual("the game changes, without ours", measure(game), AT_100)
+
+  for _, isClosed in ipairs({ false, true }) do
+    for _, case in ipairs({ { "gigantic", AT_200 }, { "medium", AT_100 }, { "gigantic", AT_200 }, { nil, AT_100 } }) do
+      if isClosed then game.closeBag(1) end
+      game.choose(case[1])
+      if isClosed then game.openBag(1, 1000, 300) end
+      local name = tostring(case[1]) .. (isClosed and ", closed in between" or ", open")
+      expectEqual(name, measure(game), case[2])
+      expectEqual(name .. ", place", game.place(), LEFT_OF .. "bag 1")
+    end
   end
 end
 

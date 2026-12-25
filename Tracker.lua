@@ -49,7 +49,7 @@ local pausedText = coins.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight
 pausedText:SetPoint("CENTER", barBox, "CENTER", 0, 0)
 pausedText:SetText(QUEUED_STATUS_SUSPENDED)
 
-local itemsNote = items.row:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
+local itemsNote = items.row:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
 itemsNote:SetPoint("TOPLEFT", items.row.name, "BOTTOMLEFT", 0, -GAP_ABOVE_ITEMS_NOTE)
 
 local totalRow = ns.createRow(tracker, TOTAL)

@@ -1,6 +1,6 @@
 "Decision" is a decision in `design.md`, "sheet" is [build-sheet.md](build-sheet.md). Names in quotes are scenarios of the specs, unless "sheet" stands before them. "All checks" are `luacheck .` and every test in `tests/`. New names of the game go into `.luacheckrc` in the task that first uses them.
 
-**Approved on 2026-12-25 with "Yes, but build later". Do not begin before the owner says so.**
+**Approved on 2026-12-25 with "Yes, but build later". On the same day the owner said to build groups 1 to 4.**
 
 **Order.** Each group is one coder run and ends with an addon that works and with all checks passing.
 
@@ -17,10 +17,10 @@
 ## 1. Text size of our own
 
 - [ ] 1.1 Add `Fonts.xml` with the five fonts, list it before `UI.lua` in `Baggregate.toc` (decisions 1 and 3), and give the tests what it needs (`design.md`, "Tests"): `readToc` gives only the Lua files; `tests/toc_test.lua` asks of a listed `.xml` that it is there, and of an `.xml` in the root that it is listed; `tests/own_frames.lua` gets the stand-in for `GetFontInfo`, which knows only the names in `Fonts.xml`, takes the heights from the test, and gives each font a `SetFontHeight` that every text in this font follows; `EventRegistry` gets `TriggerEvent` wherever a test has it. No Lua file of the addon changes yet. Verify `xmllint --noout Fonts.xml` is silent and all checks pass
-- [ ] 1.2 Add `ns.scale`, `ns.getTextSize` and `ns.applyTextSize`, and replace every font, call and registration that decision 4 counts. Remove `HALF_SCALED`, and add no local at file level (decision 2, also for groups 2 and 3). Verify:
+- [x] 1.2 Add `ns.scale`, `ns.getTextSize` and `ns.applyTextSize`, and replace every font, call and registration that decision 4 counts. Remove `HALF_SCALED`, and add no local at file level (decision 2, also for groups 2 and 3). Verify:
   - all checks pass, and in the existing tests only names of fonts and stand-ins have changed, no expected value
   - `grep -n "UserScaled" *.lua` finds nothing, and `grep -n "TextSizeManager" *.lua` finds only `UI.lua`: the size in `ns.scale` and the event in `onAddonLoaded`
-- [ ] 1.3 Test the saved size, by setting `BaggregateDB.textSize` before the addon loads and by changing it and calling `ns.applyTextSize()`. Verify `tests/panel_test.lua`, `tests/tracker_test.lua`, `tests/xp_test.lua` and `tests/history_test.lua` each cover for their window:
+- [x] 1.3 Test the saved size, by setting `BaggregateDB.textSize` before the addon loads and by changing it and calling `ns.applyTextSize()`. Verify `tests/panel_test.lua`, `tests/tracker_test.lua`, `tests/xp_test.lua` and `tests/history_test.lua` each cover for their window:
   - "Ours instead of the game's": the game at 200% and ours `"medium"` give the sizes of 100% without a setting, the game at 100% and ours `"gigantic"` those of 200%
   - "The game's setting changes", with ours chosen and without
   - "Open windows": the size follows at once, and the upper left corner of the trackers and the history stays. For a tracker also small, and closed in between

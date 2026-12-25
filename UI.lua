@@ -1,5 +1,6 @@
--- The bag panel, the parts that the windows of the addon draw alike and the places where they open, the saved tables,
--- the line in the chat after a login, the entry in the game's addon list at the minimap, and the /baggregate command.
+-- The bag panel, the parts that the windows of the addon draw alike, their Text Size and the places where they open,
+-- the saved tables, the line in the chat after a login, the entry in the game's addon list at the minimap, and the
+-- /baggregate command.
 -- Shows totals from Summary.lua. Does not read bags or decide prices, shares or qualities.
 
 local addonName, ns = ...
@@ -20,7 +21,6 @@ local NUMBER_PADDING, ROW_PADDING, BUTTON_PADDING = 2, 8, 8 -- added to the heig
 local MIN_ROW_HEIGHT, MIN_BUTTON_HEIGHT = 28, 22
 local BUTTON_TEXT_PADDING, BUTTON_CLICK_OVERHANG = 28, 1
 local SENTENCE_WIDTH = 160
-local HALF_SCALED = { useScaleWeight = true } -- for what grows half as fast as the Text Size
 
 local LIGHT_OVERHANG = 3
 local LOADING_ALPHA = 0.65
@@ -354,11 +354,11 @@ function ns.createRow(window, name, columns)
   row.border = row:CreateTexture(nil, "OVERLAY")
   row.border:SetTexture("Interface\\Common\\WhiteIconFrame")
   row.border:SetAllPoints(row.icon)
-  row.name = row:CreateFontString(nil, "ARTWORK", "UserScaledFontGameNormal")
+  row.name = row:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
   row.name:SetPoint("LEFT", row.icon, "RIGHT", GAP_BEFORE_NAME, 0)
   row.name:SetText(name)
   for _, column in ipairs(row.columns) do
-    row[column] = row:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
+    row[column] = row:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
     row[column]:SetPoint("RIGHT", row, "RIGHT", -ROW_OVERHANG, 0)
   end
   return row
@@ -424,33 +424,73 @@ function ns.fitWindow(window, widths, height)
   NineSliceUtil.UpdateCornerCropping(window, windowHeight)
 end
 
--- Heights that follow the player's Text Size, that of the title half as fast.
+-- The Text Size: the one saved for our windows or, without one, the game's.
+do -- because Lua allows a file 200 locals at a time, and this one is close to that
+  -- The sizes of the game's own setting, by the word in BaggregateDB.textSize
+  local SIZES = { small = 0.8571, medium = 1, large = 1.1429, extraLarge = 1.4286, huge = 1.7143, gigantic = 2 }
+
+  -- The fonts of Fonts.xml. Read before anything changes them, so height is that at the normal Text Size.
+  local fonts = {}
+  for _, name in ipairs({
+    "BaggregateFontNormal", "BaggregateFontHighlight", "BaggregateFontHighlightSmall", "BaggregateFontDisable",
+    "BaggregateFontNumber",
+  }) do
+    fonts[name] = GetFontInfo(name)
+  end
+
+  -- Returns the saved word, nil for the game's Text Size. An unknown one, for example from a later version, counts as
+  -- none.
+  function ns.getTextSize()
+    local word = BaggregateDB.textSize
+    if SIZES[word] then return word end
+  end
+
+  -- Returns the value for the Text Size that counts. weight: 0.5 for what grows half as fast, 1 if left out.
+  function ns.scale(value, weight)
+    local size = SIZES[ns.getTextSize()] or TextSizeManager:GetScale()
+    if weight then
+      size = 1 + (size - 1) * weight
+    end
+    return value * size
+  end
+
+  -- Call this whenever the Text Size that counts may have changed. The windows listen to the event and measure
+  -- themselves anew, so the fonts come first. Never trigger the game's own event: other addons listen to it.
+  function ns.applyTextSize()
+    for _, font in pairs(fonts) do
+      font.fontObject:SetFontHeight(ns.scale(font.height))
+    end
+    EventRegistry:TriggerEvent("Baggregate.TextSize")
+  end
+
+  -- Of a line in the small font. Asked for, because that font is higher in some languages.
+  function ns.getNoteHeight()
+    return ns.scale(fonts.BaggregateFontHighlightSmall.height)
+  end
+end
+
+-- Heights that follow the Text Size, that of the title half as fast.
 
 function ns.getTitleHeight()
-  return TextSizeManager:GetScaledValueWeighted(TITLE_TEXT, HALF_SCALED)
+  return ns.scale(TITLE_TEXT, 0.5)
 end
 
 function ns.getNumberHeight()
-  return TextSizeManager:GetScaledValue(NUMBER_TEXT) + NUMBER_PADDING
-end
-
--- Of a line in the small font. Asked for, because that font is higher in some languages.
-function ns.getNoteHeight()
-  return TextSizeManager:GetScaledValue(TextSizeManager:GetFontBaseHeight("UserScaledFontGameHighlightSmall"))
+  return ns.scale(NUMBER_TEXT) + NUMBER_PADDING
 end
 
 function ns.getRowHeight(minHeight)
-  return math.max(minHeight, TextSizeManager:GetScaledValue(ROW_TEXT) + ROW_PADDING)
+  return math.max(minHeight, ns.scale(ROW_TEXT) + ROW_PADDING)
 end
 
 function ns.getButtonHeight()
-  return math.max(MIN_BUTTON_HEIGHT, TextSizeManager:GetScaledValue(BUTTON_TEXT) + BUTTON_PADDING)
+  return math.max(MIN_BUTTON_HEIGHT, ns.scale(BUTTON_TEXT) + BUTTON_PADDING)
 end
 
 -- The fonts of title and number do not follow the Text Size by themselves.
 function ns.fitTexts(window)
   window.title:SetFontHeight(ns.getTitleHeight())
-  window.number:SetFontHeight(TextSizeManager:GetScaledValue(NUMBER_TEXT))
+  window.number:SetFontHeight(ns.scale(NUMBER_TEXT))
 end
 
 -- Returns how much room the widest of the texts needs in the font of fontString, without writing any of them.
@@ -465,9 +505,9 @@ end
 -- The game's red button. words: every text it can show. It starts with the first.
 function ns.createButton(window, words)
   local button = CreateFrame("Button", nil, window.body or window.content, "UIPanelButtonTemplate")
-  button:SetNormalFontObject("UserScaledFontGameNormal")
-  button:SetHighlightFontObject("UserScaledFontGameHighlight")
-  button:SetDisabledFontObject("UserScaledFontGameDisable")
+  button:SetNormalFontObject("BaggregateFontNormal")
+  button:SetHighlightFontObject("BaggregateFontHighlight")
+  button:SetDisabledFontObject("BaggregateFontDisable")
   button:SetHitRectInsets(0, 0, -BUTTON_CLICK_OVERHANG, -BUTTON_CLICK_OVERHANG)
   button:SetText(words[1])
   button.words = words
@@ -516,13 +556,13 @@ function ns.createSessionWindow(name, title, whatResetDoes, whatIsNotSaved)
   window:SetTitleOffsets(TITLE_LEFT, TITLE_RIGHT)
 
   window.clockBox = CreateFrame("Frame", nil, content)
-  window.clock = window.clockBox:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
+  window.clock = window.clockBox:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
 
   -- Everything below the clock. The parts of it still hang on the content, which it covers.
   window.body = CreateFrame("Frame", nil, content)
   window.body:SetAllPoints(content)
   window.barBox = ns.createBarBox(window)
-  window.note = window.body:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
+  window.note = window.body:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
   window.note:SetPoint("TOP", window.barBox, "BOTTOM", 0, 0)
 
   window.divider = window.body:CreateTexture(nil, "ARTWORK")
@@ -555,7 +595,7 @@ function ns.createSessionWindow(name, title, whatResetDoes, whatIsNotSaved)
 end
 
 local function getClockHeight()
-  return TextSizeManager:GetScaledValue(ROW_TEXT) + NUMBER_PADDING
+  return ns.scale(ROW_TEXT) + NUMBER_PADDING
 end
 
 -- Shows the parts of the present form and places everything from the title bar down to the note line, for both forms.
@@ -761,7 +801,7 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails)
   end)
 
   -- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
-  EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", function() measureInPlace() end, window)
+  EventRegistry:RegisterCallback("Baggregate.TextSize", function() measureInPlace() end, window)
   return toggle
 end
 
@@ -821,18 +861,18 @@ local flareMotion = ns.createFade(flare, FLARE_ALPHA)
 
 -- The texts have no width of their own, except the sentence, so the client never cuts them off.
 number:SetPoint("CENTER", light, "CENTER", 0, 0)
-local sentence = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlight")
+local sentence = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight")
 
 local barBox = ns.createBarBox(panel)
-local note = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
+local note = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
 note:SetPoint("TOP", barBox, "BOTTOM", 0, 0)
 
 -- Never give Filter an is-default callback: it would show the template's red reset button.
 -- The template has read its font settings by now, so its text is set again in measureAnew.
 local filter = CreateFrame("DropdownButton", nil, content, "WowStyle1FilterDropdownTemplate")
 filter:SetHitRectInsets(-FILTER_ART_OVERHANG, -FILTER_ART_OVERHANG, -FILTER_ART_OVERHANG, -FILTER_ART_OVERHANG)
-filter.baseFontObject = "UserScaledFontGameNormal"
-filter.disableFontObject = "UserScaledFontGameDisable"
+filter.baseFontObject = "BaggregateFontNormal"
+filter.disableFontObject = "BaggregateFontDisable"
 filter.resizeToTextPadding = FILTER_TEXT_PADDING
 filter.Text:SetFontObject(filter.baseFontObject)
 filter.Text:SetHeight(0)
@@ -1147,7 +1187,7 @@ local function layOut(rows, isLoading)
     end
   elseif not isLoading then
     top = top + GAP_ABOVE_ROWS
-    sentence:SetWidth(TextSizeManager:GetScaledValueWeighted(SENTENCE_WIDTH, HALF_SCALED))
+    sentence:SetWidth(ns.scale(SENTENCE_WIDTH, 0.5))
     sentence:SetPoint("TOP", content, "TOP", 0, -top)
     top = top + sentence:GetStringHeight()
   end
@@ -1620,7 +1660,7 @@ local function measureAndRedraw()
 end
 
 EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", redraw, ns)
-EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", measureAndRedraw, ns)
+EventRegistry:RegisterCallback("Baggregate.TextSize", measureAndRedraw, ns)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndRedraw, ns)
 
 -- Runs after the game has laid out its bag windows, which it does whenever one opens, closes or moves.
@@ -1675,8 +1715,8 @@ end
 -- The menu does not follow the Text Size by itself. Returns nothing, so that the menu measures the entry.
 local function fitEntry(entry)
   local text = entry.fontString
-  text:SetFontObject("UserScaledFontGameHighlight")
-  text:SetHeight(math.max(MIN_ENTRY_HEIGHT, TextSizeManager:GetScaledValue(BUTTON_TEXT) + BUTTON_PADDING))
+  text:SetFontObject("BaggregateFontHighlight")
+  text:SetHeight(math.max(MIN_ENTRY_HEIGHT, ns.scale(BUTTON_TEXT) + BUTTON_PADDING))
   text:SetTextToFit(text:GetText())
 end
 
@@ -1782,6 +1822,9 @@ local function onAddonLoaded(loadedAddonName)
   if BaggregateDB.history == nil then
     BaggregateDB.history = {}
   end
+  -- Only now, because the game may report its Text Size before the saved choice is there.
+  ns.applyTextSize()
+  EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", ns.applyTextSize, ns)
   filter:SetupMenu(fillMenu)
   hooksecurefunc("UpdateContainerFrameAnchors", function()
     followBags()

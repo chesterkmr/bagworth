@@ -1,0 +1,9 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+  <!-- The fonts of our windows. Letters, color and shadow come from the font of the game that each one inherits. None is
+       marked canBeUserScaled, so the game's Text Scale leaves their height alone: ns.applyTextSize in UI.lua sets it. -->
+  <Font name="BaggregateFontNormal" inherits="GameFontNormal" virtual="true"/>
+  <Font name="BaggregateFontHighlight" inherits="GameFontHighlight" virtual="true"/>
+  <Font name="BaggregateFontHighlightSmall" inherits="GameFontHighlightSmall" virtual="true"/>
+  <Font name="BaggregateFontDisable" inherits="GameFontDisable" virtual="true"/>
+  <Font name="BaggregateFontNumber" inherits="NumberFontNormalRight" virtual="true"/>
+</Ui>

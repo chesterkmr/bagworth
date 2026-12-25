@@ -45,6 +45,10 @@ local function newGame(bags)
   local uiParent = createFrame()
   uiParent:SetSize(1365, 768)
   standIns.addPlaces(game, Own, uiParent)
+  local getFontInfo = standIns.addFonts(Own, {
+    NumberFontNormalLarge = 16, GameFontNormal = 12, GameFontHighlight = 12, GameFontHighlightSmall = 10,
+    GameFontDisable = 12, NumberFontNormalRight = 14,
+  })
   function Own:GetWidth() return self.width or SLOT_SIZE end
   function Own:GetHeight() return self.height or SLOT_SIZE end
   function Own:IsMouseOver() return self == mouseOver or self == vanished end
@@ -285,7 +289,6 @@ local function newGame(bags)
   -- Loading
 
   local function doNothing() end
-  local function sameValue(_, value) return value end
   local color = { r = 1, g = 1, b = 1 }
   local slashCommands = {}
   local globals = {
@@ -314,10 +317,9 @@ local function newGame(bags)
       GetColorDataForItemQuality = function() return color end,
       GetAtlasDataForNewItemQuality = function(quality) return GLOWS[quality] end,
     },
-    TextSizeManager = {
-      GetScaledValue = sameValue, GetScaledValueWeighted = sameValue, GetFontBaseHeight = function() return 10 end,
-    },
-    EventRegistry = { RegisterCallback = doNothing },
+    TextSizeManager = strict("TextSizeManager", { GetScale = function() return 1 end }),
+    GetFontInfo = getFontInfo,
+    EventRegistry = { RegisterCallback = doNothing, TriggerEvent = doNothing },
     CVarCallbackRegistry = { RegisterCallback = doNothing },
     AnchorUtil = { CreateAnchor = doNothing },
     NineSliceUtil = {

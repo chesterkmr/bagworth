@@ -16,10 +16,10 @@ local SIZE_AT_200 = 32 + 13 * 12 + 16 + 12 * 14 .. " 451"
 local FIRST_CORNER = "16 550.5" -- 16 from the left, in the middle: 768 / 2 + 333 / 2
 local LETTER_WIDTH = 0.5 -- of the height of the font
 
--- Those that start with UserScaled follow the Text Size.
+-- Of the game's fonts at the normal Text Size
 local FONT_HEIGHTS = {
-  NumberFontNormalLarge = 16, GameFontHighlight = 12, GameFontHighlightOutline = 12, UserScaledFontGameNormal = 12,
-  UserScaledFontGameHighlight = 12, UserScaledFontGameHighlightSmall = 10, UserScaledFontNumberNormalRight = 14,
+  NumberFontNormalLarge = 16, GameFontNormal = 12, GameFontHighlight = 12, GameFontHighlightOutline = 12,
+  GameFontHighlightSmall = 10, GameFontDisable = 12, NumberFontNormalRight = 14,
 }
 
 local FIRST_MINUTE = "Shown after one minute."
@@ -68,11 +68,12 @@ end
 -- As the client shows it: of the words in a grammar code only one is left.
 local function resolve(text) return (text:gsub("|4(.-):.-;", "%1")) end
 
--- saved: { character, account }, the two saved tables, and what game.places returned, if windows were dragged.
+-- saved: { character, account }, the two saved tables, what game.places returned, if windows were dragged, and scale,
+-- the game's Text Size, 1 if left out.
 -- arrival: "login", also if left out, or "reload".
 -- fields: what differs from a character of level 20 with 200 of 1,000 XP. texts: texts of the client that differ.
 local function newGame(saved, arrival, fields, texts)
-  local game = { sounds = {}, chat = {}, scale = 1, texts = 0 }
+  local game = { sounds = {}, chat = {}, scale = saved and saved.scale or 1, texts = 0 }
   local now = 1000
   local function getTime() return now end
   local after, callBack = standIns.newAfter(getTime)
@@ -88,18 +89,8 @@ local function newGame(saved, arrival, fields, texts)
   uiParent:SetSize(SCREEN_WIDTH, SCREEN_HEIGHT)
   local edgesOf = standIns.addPlaces(game, Own, uiParent)
 
-  local createText = Own.CreateFontString
-  function Own:CreateFontString(_, _, font)
-    local text = createText(self)
-    text.font = font
-    return text
-  end
-  function Own:SetNormalFontObject(font) self.Text.font = font end
-  function Own:SetFontHeight(height) self.fontHeight = height end
-  function Own:GetStringHeight()
-    local scale = self.font:find("^UserScaled") and game.scale or 1
-    return self.fontHeight or FONT_HEIGHTS[self.font] * scale
-  end
+  local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
+  function Own:GetStringHeight() return (getLineHeight(self)) end
   function Own:GetUnboundedStringWidthForText(text) return #resolve(text) * self:GetStringHeight() * LETTER_WIDTH end
   local setText = Own.SetText
   function Own:SetText(text)
@@ -136,6 +127,7 @@ local function newGame(saved, arrival, fields, texts)
     callbacks[event] = callbacks[event] or {}
     callbacks[event][owner] = func
   end
+  local triggerEvent = standIns.newTrigger(callbacks)
 
   local function newTicker(seconds, callback)
     expectEqual("seconds between two ticks", seconds, 1)
@@ -163,12 +155,9 @@ local function newGame(saved, arrival, fields, texts)
       IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
     }),
     HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d",
-    TextSizeManager = {
-      GetScaledValue = function(_, value) return value * game.scale end,
-      GetScaledValueWeighted = function(_, value) return value * (1 + (game.scale - 1) / 2) end,
-      GetFontBaseHeight = function(_, font) return FONT_HEIGHTS[font] or 0 end,
-    },
-    EventRegistry = { RegisterCallback = registerCallback },
+    TextSizeManager = strict("TextSizeManager", { GetScale = function() return game.scale end }),
+    GetFontInfo = getFontInfo,
+    EventRegistry = { RegisterCallback = registerCallback, TriggerEvent = triggerEvent },
     CVarCallbackRegistry = { RegisterCallback = registerCallback },
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
@@ -401,7 +390,12 @@ local function newGame(saved, arrival, fields, texts)
   end
   function game.setScale(scale)
     game.scale = scale
-    for owner, func in pairs(callbacks["TextSizeManager.OnTextScaleUpdated"]) do func(owner, scale) end
+    triggerEvent(nil, "TextSizeManager.OnTextScaleUpdated", scale)
+  end
+  -- What the options page does with the Text Size of our windows. nil for the game's.
+  function game.choose(textSize)
+    globals.BaggregateDB.textSize = textSize
+    ns.applyTextSize()
   end
 
   -- What the window shows
@@ -699,8 +693,8 @@ do
     "Interface\\Icons\\INV_Misc_Bone_Skull_02 QuestNormal Interface\\Icons\\XP_Icon")
   expectEqual("borders", look.borders, "0.7 0.7 0.7, 0.7 0.7 0.7, 0.7 0.7 0.7")
   expectEqual("rows with a border", look.borderShown, "false false true false")
-  expectEqual("fonts", look.fonts, "GameFontHighlightOutline UserScaledFontGameNormal UserScaledFontNumberNormalRight"
-    .. " NumberFontNormalLarge")
+  expectEqual("fonts", look.fonts,
+    "GameFontHighlightOutline BaggregateFontNormal BaggregateFontNumber NumberFontNormalLarge")
   expectEqual("lines", look.lines, "9 lines")
   expectEqual("mark", look.mark, "10 by 14, RIGHT +5")
   expectEqual("the mark hangs on the end of the strip", look.markHangsOnStrip, true)
@@ -741,14 +735,14 @@ end
 
 -- In Chinese the small font is 15 high instead of 10.
 do
-  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 15
+  FONT_HEIGHTS.GameFontHighlightSmall = 15
   local game = open()
   expectEqual("height with a higher small font", game.BaggregateXP.height, 333 + 5)
   game.setScale(2)
   expectEqual("height with a higher small font at 200%", game.BaggregateXP.height, 451 + 10)
-  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 40
+  FONT_HEIGHTS.GameFontHighlightSmall = 40
   expectEqual("width with a wide note", open().BaggregateXP.width, 32 + #FIRST_MINUTE * 20)
-  FONT_HEIGHTS.UserScaledFontGameHighlightSmall = 10
+  FONT_HEIGHTS.GameFontHighlightSmall = 10
 end
 
 -- Each text of the client counts for the width, shown or not. 32: the edges of the window. A text has 100 letters.
@@ -2046,6 +2040,67 @@ for _, isClosed in ipairs({ false, true }) do
   expectEqual("changed while small, large again" .. at, game.values(), expected.values())
   expectEqual("changed while small, size of the large form" .. at, game.size(), expected.size())
   expectEqual("changed while small, places of the large form" .. at, game.layout(), expected.layout())
+end
+
+-- A Text Size of our own takes the place of the game's. The sizes at 100% and 200% are those that the game's gives.
+
+-- game, ours: both Text Sizes. The game's is there before the login, and so is ours, as it is saved.
+local function openAt(game, ours)
+  return newGame({ scale = game, account = { textSize = ours }, character = { xpWindow = { isOpen = true } } })
+end
+-- Size and place of the window and of what is in it, in the large form and in the small one
+local function measureForms(game)
+  local large = game.size() .. ", " .. game.corner() .. ", " .. game.layout() .. ", " .. game.smallLayout()
+  game.clickArrow("Minimize")
+  local small = game.size() .. ", " .. game.corner() .. ", " .. game.smallLayout()
+  game.clickArrow("Maximize")
+  return large .. "\n" .. small
+end
+local AT_100, AT_200 = measureForms(openAt(1)), measureForms(openAt(2))
+assert(AT_100:find(SIZE, 1, true) and AT_100:find("\n" .. SMALL_SIZE, 1, true), "sizes at 100%")
+assert(AT_200:find(SIZE_AT_200, 1, true) and AT_200:find("\n" .. SMALL_SIZE_AT_200, 1, true), "sizes at 200%")
+
+for name, case in pairs({
+  ["the game at 200%, ours medium"] = { 2, "medium", AT_100 },
+  ["the game at 100%, ours gigantic"] = { 1, "gigantic", AT_200 },
+  ["a word that nobody knows"] = { 2, "tiny", AT_200 },
+  ["a number"] = { 2, 1, AT_200 },
+}) do
+  expectEqual(name, measureForms(openAt(case[1], case[2])), case[3])
+end
+
+-- The game's Text Size changes.
+do
+  local game = openAt(1, "medium")
+  game.setScale(2)
+  expectEqual("the game changes, ours is medium", measureForms(game), AT_100)
+  expectEqual("the game has changed, medium after the next login",
+    measureForms(openAt(2, game.leave().account.textSize)), AT_100)
+  game.choose(nil)
+  expectEqual("the game's Text Size again, size", game.size(), SIZE_AT_200)
+  game.setScale(1)
+  expectEqual("the game changes, without ours, size", game.size(), SIZE)
+end
+
+-- Ours changes, with the window in both forms, open and closed.
+for _, isSmall in ipairs({ false, true }) do
+  for _, isClosed in ipairs({ false, true }) do
+    local at = (isSmall and ", small" or ", large") .. (isClosed and ", closed in between" or ", open")
+    local game = openAt(1)
+    game.drag(500, 600)
+    if isSmall then game.clickArrow("Minimize") end
+    for _, case in ipairs({
+      { "gigantic", SIZE_AT_200, SMALL_SIZE_AT_200 }, { "medium", SIZE, SMALL_SIZE },
+      { "gigantic", SIZE_AT_200, SMALL_SIZE_AT_200 }, { nil, SIZE, SMALL_SIZE },
+    }) do
+      if isClosed then game.close() end
+      game.choose(case[1])
+      if isClosed then game.type("xp") end
+      local name = tostring(case[1]) .. at
+      expectEqual("size, " .. name, game.size(), isSmall and case[3] or case[2])
+      expectEqual("corner, " .. name, game.corner(), "500 600")
+    end
+  end
 end
 
 -- Small stays small, large stays large

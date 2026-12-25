@@ -40,7 +40,7 @@ local closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButtonDefaul
 local function createFacts(parent)
   local facts = CreateFrame("Frame", nil, parent)
   for _, name in ipairs({ "day", "length", "character", "word" }) do
-    facts[name] = facts:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
+    facts[name] = facts:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
   end
   facts.day:SetPoint("LEFT", facts, "LEFT", 0, 0)
   facts.sign = facts:CreateTexture(nil, "ARTWORK")
@@ -51,7 +51,7 @@ local function createFacts(parent)
   return facts
 end
 
-local bestZone = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameNormal")
+local bestZone = content:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
 local bestFacts = createFacts(content)
 
 local function createThinLine()
@@ -67,18 +67,18 @@ scrollBar:SetPoint("TOPLEFT", list, "TOPRIGHT", GAP_BEFORE_SCROLL_BAR, 0)
 scrollBar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", GAP_BEFORE_SCROLL_BAR, 0)
 scrollBar:SetHideIfUnscrollable(true)
 
-local sentence = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlight")
+local sentence = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight")
 sentence:SetWidth(SENTENCE_WIDTH)
 sentence:SetPoint("CENTER", list, "CENTER", 0, 0)
 sentence:SetText(NOTHING_SAVED)
 
 -- In the empty place of the last row. It grows upwards.
-local leftOut = content:CreateFontString(nil, "ARTWORK", "UserScaledFontGameHighlightSmall")
+local leftOut = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
 leftOut:SetPoint("BOTTOM", list, "BOTTOM", 0, GAP_BELOW_LEFT_OUT)
 leftOut:SetText(ns.LEFT_OUT)
 
 -- Never shows anything. The amounts are measured with it, because at that time there may be no row yet.
-local ruler = content:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
+local ruler = content:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
 
 -- What the entries say
 
@@ -118,7 +118,7 @@ end
 
 -- Goes over all entries and not only the visible ones, so that nothing changes its width while the player scrolls.
 local function measure(history)
-  widths = { day = 0, length = 0, gap = TextSizeManager:GetScaledValue(GAP_BETWEEN_FACTS) }
+  widths = { day = 0, length = 0, gap = ns.scale(GAP_BETWEEN_FACTS) }
   for _, entry in ipairs(history) do
     widths.day = math.max(widths.day, widthOf(bestFacts.day, dayOf(entry)))
     widths.length = math.max(widths.length, widthOf(bestFacts.length, ns.formatClock(entry.seconds)))
@@ -138,7 +138,7 @@ local function measure(history)
     )
   end
 
-  heights = { zone = TextSizeManager:GetScaledValue(sizes.ROW_TEXT), facts = ns.getNoteHeight() }
+  heights = { zone = ns.scale(sizes.ROW_TEXT), facts = ns.getNoteHeight() }
   -- Rounded up, because the list rounds its own height. With a fraction, five entries could get a scroll bar.
   heights.row = math.ceil(ROW_MARGIN + heights.zone + GAP_ABOVE_FACTS + heights.facts + GAP_ABOVE_BAR + BAR_HEIGHT
     + ROW_MARGIN)
@@ -228,9 +228,9 @@ local function setFacts(facts, entry)
 end
 
 local function createRowParts(row)
-  row.zone = row:CreateFontString(nil, "ARTWORK", "UserScaledFontGameNormal")
-  row.largerCoin = row:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
-  row.smallerCoin = row:CreateFontString(nil, "ARTWORK", "UserScaledFontNumberNormalRight")
+  row.zone = row:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
+  row.largerCoin = row:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
+  row.smallerCoin = row:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
   row.facts = createFacts(row)
 
   row.bar = CreateFrame("StatusBar", nil, row)
@@ -308,7 +308,7 @@ ScrollUtil.InitScrollBoxListWithScrollBar(list, scrollBar, view)
 local function layOut()
   local width = widths.row + ROOM_AFTER_ROW
   local numberHeight = ns.getNumberHeight()
-  local zoneHeight = TextSizeManager:GetScaledValue(ZONE_TEXT) + LINE_PADDING
+  local zoneHeight = ns.scale(ZONE_TEXT) + LINE_PADDING
   local factsHeight = heights.facts + LINE_PADDING
 
   local top = GAP_ABOVE_NUMBER
@@ -328,7 +328,7 @@ local function layOut()
   view:SetPanExtent(heights.row) -- the view would keep the step of the first Text Size it has seen
   list:SetSize(widths.row + 2 * sizes.ROW_OVERHANG, VISIBLE_ROWS * heights.row)
   list:SetPoint("TOPLEFT", content, "TOPLEFT", -sizes.ROW_OVERHANG, -top)
-  leftOut:SetWidth(math.min(TextSizeManager:GetScaledValue(LEFT_OUT_WIDTH), widths.row))
+  leftOut:SetWidth(math.min(ns.scale(LEFT_OUT_WIDTH), widths.row))
   top = top + VISIBLE_ROWS * heights.row
   lowerLine:SetSize(width, THIN_LINE_HEIGHT)
   lowerLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
@@ -437,5 +437,5 @@ function ns.toggleHistory(tracker)
 end
 
 -- The owner is the window: an owner has one callback per event, and the other windows have their own.
-EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", redraw, window)
+EventRegistry:RegisterCallback("Baggregate.TextSize", redraw, window)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", redraw, window)

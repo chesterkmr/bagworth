@@ -48,6 +48,7 @@ read_globals = {
   "GameTooltip_AddInstructionLine",
   "GameTooltip_AddNormalLine",
   "GameTooltip_SetTitle",
+  "GetFontInfo",
   "GetMoneyString",
   "GetRealZoneText",
   "GetServerTime",

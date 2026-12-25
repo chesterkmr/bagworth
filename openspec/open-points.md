@@ -4,7 +4,7 @@ Last brought up to date: 2026-12-25. Whoever settles or finds a point changes it
 
 ## What comes next
 
-1. **The settings page,** change `add-options-page`. The plan is approved with "Yes, but build later": do not begin before the owner says so. It goes out as v0.0.6-alpha.
+1. **The settings page,** change `add-options-page`. The plan is approved, and on 2026-12-25 the owner said to build it. It is being built. It goes out as v0.0.6-alpha.
 2. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them after the settings page, because they get a switch there; its build sheet keeps a row for it. Not researched and not planned. Questions so far: Where are the prices shown? Which price counts in the bag panel and in the trackers? Which of TSM's price sources? What happens without a price, or without TSM? What does a history mean that mixes both kinds?
 3. **A history for XP sessions.** Decided on 2026-12-23 as a later change of its own. Until then Reset throws the XP session away. What waits for it is in the proposal of `track-xp`, under "Not part of this change" and "Added on 2026-12-23".
 
