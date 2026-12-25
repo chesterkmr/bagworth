@@ -412,8 +412,9 @@ local function newGame(saved, arrival, fields, texts)
     end
     error("there is no " .. what)
   end
+  -- rawget: what lies over a bag slot hangs on a window of the game, where the walk ends
   local function isInPage(object)
-    return object ~= nil and (object == page or isInPage(object.parent))
+    return object ~= nil and (object == page or isInPage(rawget(object, "parent")))
   end
   -- label: of the row, or for the previews "Item highlight" and "Text Size" with "Preview " before it
   local function rowOf(label)
@@ -497,7 +498,7 @@ local function newGame(saved, arrival, fields, texts)
   end
   function game.childrenOf(label, accepts)
     local children, row = {}, rowOf(label)
-    local function isInRow(object) return object ~= nil and (object == row or isInRow(object.parent)) end
+    local function isInRow(object) return object ~= nil and (object == row or isInRow(rawget(object, "parent"))) end
     for _, object in ipairs(created) do
       if isInRow(object.parent) and accepts(object) then table.insert(children, object) end
     end

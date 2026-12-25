@@ -1089,17 +1089,20 @@ local function highlight(part)
         -- The slots of a bag collapsed in the controller interface count as visible but have no place.
         if button:IsVisible() and button:GetLeft() then
           used = used + 1
-          if not overlays[used] then
-            -- Not a child of the panel: a click raises the panel with all its children, over any window that lies on
-            -- the bags.
-            overlays[used] = ns.createOverlay(UIParent)
-            overlays[used]:SetFrameStrata("MEDIUM") -- like the panel and the bags
-          end
+          -- Never create it inside the bag window: the game's controller navigation hooks CreateFrame and would look
+          -- for the buttons of an open window anew, which it refuses to an addon in a fight.
+          overlays[used] = overlays[used] or ns.createOverlay(UIParent)
           local overlay = overlays[used]
           local standsOut = isCounted[button:GetBagID() .. ":" .. button:GetID()] or false
           if standsOut then
             missing = missing - 1
           end
+          -- A child of the bag window: the game raises that window with all its children when it opens, very likely
+          -- without telling it in GetFrameLevel, so a child of UIParent stays below the bags. Not a child of the
+          -- panel: a click raises the panel with all its children, over any window that lies on the bags.
+          -- Set each time, because the overlay may have covered a slot of another window, and before the level,
+          -- because a new parent changes it.
+          overlay:SetParent(window)
           overlay:SetAllPoints(button)
           overlay:SetFrameLevel(button:GetFrameLevel() + OVERLAY_RAISE)
           ns.drawOverlay(overlay, part.quality, standsOut)

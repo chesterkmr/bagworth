@@ -1,3 +1,7 @@
+## v0.0.7-alpha (unreleased)
+
+For WoW Forever. When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, the bag window covered this.
+
 ## v0.0.6-alpha
 
 For WoW Forever. **A right-click at the minimap now opens the options, and no longer the XP tracker.** Open the XP tracker with the XP button on the bag panel or with `/baggregate xp`. A click still opens the gold tracker. The options are new in this version.

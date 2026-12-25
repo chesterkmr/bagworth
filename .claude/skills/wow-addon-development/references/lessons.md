@@ -22,3 +22,10 @@ Add an entry after every report from the game that our checks should have caught
 - **What it was (proven):** the test printed exactly 0.125 with `%.2f`. One version of LuaJIT makes 0.12 of it, the one on GitHub 0.13. The addon was right.
 - **Why it got through:** before the push, the tests had run with only one of the two versions.
 - **Rule:** no expected value on a rounding tie. See "Tests" in `wow-addon-coding`.
+
+## 2026-12-25: a highlight behind the bags
+
+- **Reported:** while pointing at a row of the bag panel, the other items in the bags do not go dark, and those of the row are hard to tell from them, whichever look is chosen. With a screenshot.
+- **What it was (concluded, not yet confirmed in the game):** the overlays were shown in the right places, but behind the bag window. They were children of `UIParent`. The game raises a bag window when it opens, very likely by a number that `GetFrameLevel` does not tell.
+- **Why it got through:** the stand-in was kinder than the client. `tests/highlight_test.lua` added the raise to the level that an item button tells, so the overlays seemed to lie on top. It also asked for `UIParent` as their parent and so held on to the mistake. The checks of `highlight-bag-items` in the game were still open at every release.
+- **Rule:** a stand-in keeps apart what the client keeps apart, and a test checks what the player sees, not only the values that our code sets. See "Tests" and "Window" in `wow-addon-coding`.

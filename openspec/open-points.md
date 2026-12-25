@@ -23,6 +23,10 @@ Read in the code on 2026-12-25, and each is still there. "Noted" marks what was 
 - **Login with the interface hidden:** a window that was never dragged is placed before it is measured, so it can stand at a wrong height or over another one until it is opened again. Since v0.0.3-alpha.
 - **A window that was never dragged can lie over another one although there is a free place,** because the search only goes sideways. Rare. Since v0.0.3-alpha.
 
+**The blue place of the bag panel**
+
+- **Another open window may cover it** while the panel is dragged. It is a child of `UIParent` and not toplevel, so the game may not raise it. The panel still lands there. Only inferred. Since v0.0.5-alpha.
+
 **Tooltips and the line in the chat**
 
 - **`/reload` within three seconds after login** drops the line about a paused session. The next one comes at the next login. Since v0.0.5-alpha.
@@ -56,6 +60,8 @@ Two reports of 2026-12-23 are explained but not reproduced: that a session was m
 | **Together** | **82** |
 
 Counted anew in every `tasks.md` on 2026-12-25. Task 1.1 of `add-options-page` is open too, but it is no check in the game, see "What comes next". No agent can tick these. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
+
+The highlight in the bags lay behind the bag window in every version up to v0.0.6-alpha. The fix is built but not yet seen in the game, and it goes out with the next version.
 
 No check in the game covers two situations yet: kills with experience messages switched off in the chat settings, and a kill right before a loading screen.
 

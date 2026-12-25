@@ -9,6 +9,11 @@ local strict = standIns.strict
 local COMBINED, REAGENT_WINDOW, KEYRING_WINDOW = 0, 6, 7 -- 1 to 5 are the windows of separate bags
 local KEYRING, LAST_BAG = -1, 5
 local SLOT_SIZE, RAISE = 37, 5
+local SLOT_LEVEL = 10 -- Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:77
+-- How far a window lies above all others once the game has raised it. That is not known, so what lies over what has to
+-- be right with a small and with a large gap. Inside a window the highest level that counts here is that of its title:
+-- Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:600.
+local GAPS, TITLE_LEVEL = { 1, 100000 }, 510
 local GLOW_SIZE = SLOT_SIZE * (39 / 37) -- in this order, or it differs from UI.lua by a rounding error
 local WHITE_GLOW, DARK_COLOR = "bags-glow-white", "0 0 0 0.6"
 local WHITE_FRAME = "Interface\\Common\\WhiteIconFrame"
@@ -58,6 +63,9 @@ local function newGame(bags, look)
   function Own:SetAtlas(atlas) self.atlas = atlas end
   function Own:SetBlendMode(mode) self.blendMode = mode end
   function Own:SetAlpha(alpha) self.alpha = alpha end
+  function Own:SetToplevel(isToplevel) self.isToplevel = isToplevel end
+  -- A new parent changes strata and level, so Blizzard_SharedXMLBase/FrameUtil.lua:591-600 puts both back after it.
+  function Own:SetParent(parent) self.parent, self.strata, self.level = parent, nil, nil end
   function Own:SetStatusBarColor(red) self.brightness = red end
 
   local function rowOf(name)
@@ -67,13 +75,50 @@ local function newGame(bags, look)
     error("no row for " .. name)
   end
 
+  -- What lies over what, among windows of one strata. The game raises a window when it opens or is clicked, with
+  -- everything in it, and GetFrameLevel does not tell. A child of UIParent is never raised.
+
+  local raisedAs, raiseCount = {}, 0 -- [window] = which raise was its last, counted over all windows
+
+  local function raise(window)
+    raiseCount = raiseCount + 1
+    raisedAs[window] = raiseCount
+  end
+
+  -- window: the one that was raised, nil for none. level: what GetFrameLevel tells of the part in it.
+  local function heightOf(window, level, gap)
+    return level + (window and raisedAs[window] * (gap + TITLE_LEVEL) - TITLE_LEVEL or 0)
+  end
+
+  -- Returns the raised window that a frame of ours lies in, nil for none.
+  local function raisedWindowOf(frame)
+    while frame and not raisedAs[frame] do frame = frame.parent end
+    return frame
+  end
+
+  -- window, level: those of the slot
+  local function expectRightAbove(overlay, window, level)
+    for _, gap in ipairs(GAPS) do
+      local slotHeight = heightOf(window, level, gap)
+      local height = heightOf(raisedWindowOf(overlay), overlay.level or 0, gap)
+      assert(height > slotHeight, "an overlay lies below its slot, with a gap of " .. gap)
+      for other in pairs(raisedAs) do
+        local otherHeight = heightOf(other, 0, gap)
+        assert(otherHeight < slotHeight or otherHeight > height,
+          "an overlay lies over a window that covers the slot, with a gap of " .. gap)
+      end
+    end
+  end
+
   -- The game's bag windows and item buttons. What the test knows about them is kept outside of them.
 
-  local windows, buttons, freeButtons, highestLevel = {}, {}, {}, 0
+  local windows, buttons, freeButtons = {}, {}, {}
 
   for index = COMBINED, KEYRING_WINDOW do
     local state = { buttons = {} }
-    function state.isVisible() return state.isOpen and not state.isBelowHiddenFrame or false end
+    function state.isVisible()
+      return state.isOpen and not state.isBelowHiddenFrame and uiParent:IsVisible() or false
+    end
     state.window = strict("bag window", {
       IsVisible = state.isVisible,
       GetID = function() return state.id end,
@@ -111,17 +156,27 @@ local function newGame(bags, look)
     for _, timer in ipairs(dueTimers) do timer() end
   end
 
+  local function takeButtons(owner)
+    for _, button in ipairs(owner.buttons) do
+      buttons[button].owner = nil
+      table.insert(freeButtons, button)
+    end
+    owner.buttons = {}
+  end
+
+  -- Also for a window that is open already, which the game then fills anew.
   -- bagIDs: the bags in this window. options: isBelowHiddenFrame, and collapsed = a bag whose slots have no place.
   function game.open(index, bagIDs, options)
     local owner = windows[index]
     options = options or {}
+    takeButtons(owner)
     owner.isOpen, owner.id, owner.isBelowHiddenFrame = true, bagIDs[1], options.isBelowHiddenFrame
-    highestLevel = highestLevel + 100 -- the game raises a window when it opens
+    raise(owner.window)
     for _, bag in ipairs(bagIDs) do
       for slot = 1, #game.bags[bag] do
         local button = table.remove(freeButtons) or newButton()
         local state = buttons[button]
-        state.owner, state.bag, state.slot, state.level = owner, bag, slot, highestLevel
+        state.owner, state.bag, state.slot, state.level = owner, bag, slot, SLOT_LEVEL + index
         state.hasPlace = bag ~= options.collapsed
         table.insert(owner.buttons, button)
       end
@@ -132,12 +187,15 @@ local function newGame(bags, look)
   function game.close(index)
     local owner = windows[index]
     owner.isOpen = false
-    for _, button in ipairs(owner.buttons) do
-      buttons[button].owner = nil
-      table.insert(freeButtons, button)
-    end
-    owner.buttons = {}
+    takeButtons(owner)
     layOut()
+  end
+
+  -- Another window of the game opens over everything that is open.
+  function game.openAnotherWindow() raise(strict("window", {})) end
+  function game.clickPanel()
+    assert(game.BaggregatePanel.isToplevel, "a click on the panel does not raise it")
+    raise(game.BaggregatePanel)
   end
 
   -- The shared tooltip
@@ -266,10 +324,15 @@ local function newGame(bags, look)
       if buttons[button] and object:IsVisible() then
         assert(button.IsVisible(), "an overlay was left over a slot that is no longer open")
         assert(not lookByButton[button], "two overlays lie over one slot")
-        expectEqual("parent of the overlay", object.parent, uiParent)
-        expectEqual("layer of the overlay", object.strata, "MEDIUM")
-        expectEqual("level of the overlay", object.level, buttons[button].level + RAISE)
+        local slot = buttons[button]
+        expectRightAbove(object, slot.owner.window, slot.level)
+        expectEqual("parent of the overlay", object.parent, slot.owner.window)
+        expectEqual("strata of its own", object.strata, nil) -- it has that of the bag window
+        expectEqual("level of the overlay", object.level, slot.level + RAISE)
         expectEqual("the overlay takes the mouse", object.takesMouse, nil)
+        -- What the controller navigation could go to: Blizzard_GamepadSmartNavigation/Utility.lua:263-278
+        expectEqual("kind of the overlay", object.frameType, "Frame")
+        expectEqual("a script of the overlay", next(object.scripts), nil)
         lookByButton[button] = lookOf(object)
       end
     end
@@ -328,7 +391,17 @@ local function newGame(bags, look)
   local slashCommands = {}
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
-    CreateFrame = createFrame,
+    -- The game's controller navigation hooks this and looks for the buttons of an open window anew when a frame is
+    -- created in it: Blizzard_GamepadSmartNavigation/SmartNavigation.lua:260, 1799. It refuses that in a fight.
+    CreateFrame = function(frameType, name, parent, template)
+      for index = COMBINED, KEYRING_WINDOW do
+        assert(parent ~= windows[index].window, "a frame was created inside a bag window")
+      end
+      assert(not buttons[parent], "a frame was created inside an item button")
+      local frame = createFrame(frameType, name, parent, template)
+      frame.frameType = frameType
+      return frame
+    end,
     UIParent = uiParent,
     UISpecialFrames = {},
     SlashCmdList = slashCommands,
@@ -398,6 +471,10 @@ local function newGame(bags, look)
   function game.savedLook() return globals.BaggregateDB.highlight end
   function game.typeCommand() slashCommands.BAGGREGATE("") end
   function game.hideInterface() uiParent:Hide() end
+  function game.showInterface()
+    uiParent:Show()
+    layOut()
+  end
   return game
 end
 
@@ -561,6 +638,7 @@ do
   expect("before closing the bags", game, "0:*. 1:**", "Common: 1 item is in a closed bag.")
   game.close(1)
   expect("the first bag closes", game, "1:**", "Common: 2 items are in closed bags.")
+  expectEqual("the overlays that are left over are hidden", game.countOverlays(), "4 2")
   game.close(2)
   expect("closing the bags with the keyboard", game, "")
   expectEqual("no overlay is left when the bags have closed", game.countOverlays(), "4 0")
@@ -583,6 +661,63 @@ for name, disappear in pairs({
   expectEqual("no overlay is left after " .. name, game.countOverlays(), "3 0")
   game.reportEnter("Common")
   expectEqual("the row is reported as pointed at after " .. name, game.countOverlays(), "3 0")
+end
+
+-- No overlay comes back with the window it hangs on
+
+do
+  local game = newGame({ [0] = "cu", [1] = "cc" })
+  game.open(1, { 0 })
+  game.open(2, { 1 })
+  game.pointAt("Common")
+  game.pointAt(nil)
+  game.close(1)
+  game.open(1, { 0 })
+  expect("a bag closed and opened again away from the row", game, "0:__ 1:__")
+  game.pointAt("Common")
+  game.close(2)
+  game.open(2, { 1 })
+  expect("a bag closed and opened again while pointing", game, "0:*. 1:**")
+  expectEqual("overlays for a bag closed and opened again", game.countOverlays(), "4 4")
+end
+
+for name, isPointed in pairs({ ["on the row"] = true, ["beside the rows"] = false }) do
+  local game = newGame({ [0] = "cu-" })
+  game.open(COMBINED, { 0 })
+  game.pointAt("Common")
+  game.hideInterface()
+  if not isPointed then game.pointAt(nil) end
+  game.showInterface()
+  expect("the interface comes back with the mouse " .. name, game, isPointed and "0:*.." or "0:___")
+end
+
+do -- the player closes the panel, and the bags after it
+  local game = newGame({ [0] = "cu" })
+  game.open(COMBINED, { 0 })
+  game.pointAt("Common")
+  game.typeCommand()
+  game.pointAt(nil)
+  game.close(COMBINED)
+  game.open(COMBINED, { 0 })
+  expect("the bags open again after the panel was closed", game, "0:__")
+end
+
+-- What lies on the bags stays on top of the overlays
+
+do
+  local game = newGame({ [0] = "cu", [1] = "uc" })
+  game.open(1, { 0 })
+  game.openAnotherWindow()
+  game.pointAt("Common")
+  expect("a window lies on the bag", game, "0:*.", "Common: 1 item is in a closed bag.")
+  game.clickPanel()
+  expect("a click on the panel, a window lies on the bag", game, "0:*.", "Common: 1 item is in a closed bag.")
+  game.pointAt("Uncommon")
+  expect("another row after the click", game, "0:.*", "Uncommon: 1 item is in a closed bag.")
+  game.open(2, { 1 })
+  expect("a bag opens over the window", game, "0:.* 1:*.")
+  game.close(1)
+  expect("the bag below the window closes", game, "1:*.", "Uncommon: 1 item is in a closed bag.")
 end
 
 -- The panel is dragged by a row
@@ -634,6 +769,11 @@ do
   game.open(COMBINED, { 0, 1 }, { collapsed = 1 })
   game.pointAt("Common")
   expect("buttons without a place", game, "0:*. 1:___", "Common: 2 items are in closed bags.")
+  game.open(COMBINED, { 0, 1 })
+  expect("the bag is no longer collapsed", game, "0:*. 1:*.*")
+  game.open(COMBINED, { 0, 1 }, { collapsed = 0 })
+  expect("another bag is collapsed while pointing", game, "0:__ 1:*.*", "Common: 1 item is in a closed bag.")
+  expectEqual("overlays while a bag is collapsed", game.countOverlays(), "5 3")
 end
 
 do
@@ -665,6 +805,17 @@ do
   expect("before the bag is opened", game, "0:*.", "Common: 2 items are in closed bags.")
   game.open(2, { 1 })
   expect("bag opened", game, "0:*. 1:**.")
+end
+
+do
+  local game = newGame({ [0] = "cucc" })
+  game.open(1, { 0 })
+  game.pointAt("Common")
+  expect("before the bag is swapped for a smaller one", game, "0:*.**")
+  game.change({ [0] = "uc" })
+  game.open(1, { 0 })
+  expect("slots go away while pointing", game, "0:.*")
+  expectEqual("overlays after slots went away", game.countOverlays(), "4 2")
 end
 
 do
