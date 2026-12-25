@@ -101,15 +101,28 @@ To work on the addon, clone the repo instead, create the folder `Baggregate` in 
 
 There is no build step. After a change, copy the changed files again and type `/reload` in the game. After a change to `Baggregate.toc` or a new file, restart the game if `/reload` does not pick it up.
 
-A link to your clone would save the copying, but it is not yet confirmed that the Forever client loads an addon through one. It must be named `Baggregate`, like the `.toc` file. Remove the `Baggregate` folder from the install first, or the link ends up inside it:
+A link to your clone would save the copying, but it is not yet confirmed that the Forever client loads an addon through one. It must be named `Baggregate`, like the `.toc` file. Remove the `Baggregate` folder from the install first, or the link ends up inside it.
+
+On a Mac:
 
 ```sh
 ln -s /path/to/your/clone "/Applications/World of Warcraft/_forever_/Interface/AddOns/Baggregate"
 ```
 
+On Windows, in PowerShell, without admin rights:
+
+```powershell
+New-Item -ItemType Junction -Path "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\Baggregate" -Target "C:\path\to\your\clone"
+```
+
 ### Checks
 
-`brew install luacheck luajit` once, then from the repo root:
+Install the tools once:
+
+- On a Mac: `brew install luacheck luajit`
+- On Windows: `winget install DEVCOM.LuaJIT`, and put `luacheck.exe` from the [luacheck releases](https://github.com/lunarmodules/luacheck/releases) into a folder that is on the PATH
+
+Then from the repo root, on Windows in Git Bash:
 
 ```sh
 luacheck .

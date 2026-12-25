@@ -41,11 +41,22 @@ When the owner has picked a direction, remove the others from the mockup, finish
 
 ## Look at it
 
+On a Mac:
+
 ```sh
 shot="$(mktemp -d)/mockup.png"; echo "$shot"
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --no-first-run \
   --user-data-dir="$(mktemp -d)" --hide-scrollbars --force-device-scale-factor=2 --window-size=1200,900 \
   --virtual-time-budget=2000 --screenshot="$shot" "file://$PWD/openspec/changes/<change>/mockup.html"
+```
+
+On Windows, in Git Bash. Chrome and Read do not understand its `/tmp/...` and `/c/...` paths, so `cygpath -m` turns them into Windows paths:
+
+```sh
+shot="$(cygpath -m "$(mktemp -d)")/mockup.png"; echo "$shot"
+"/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --no-first-run \
+  --user-data-dir="$(cygpath -m "$(mktemp -d)")" --hide-scrollbars --force-device-scale-factor=2 --window-size=1200,900 \
+  --virtual-time-budget=2000 --screenshot="$shot" "file:///$(cygpath -m "$PWD")/openspec/changes/<change>/mockup.html"
 ```
 
 Open the image with Read. The picture ends at the window height, so raise it until everything is in. To see a moment of a motion, stop it there in the CSS. Look for edges that do not line up, cut text, weak contrast and a second thing competing for attention, fix them, and render again. Never hand over a mockup you have not seen. If Chrome is missing, say that you could not look.
