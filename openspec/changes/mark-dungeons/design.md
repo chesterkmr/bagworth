@@ -1,8 +1,8 @@
 ## Context
 
-Both trackers save the zone in which Start was pressed, one text, and both histories show it (`Tracker.lua:317`, `History.lua:93`, and the same for XP after `keep-xp-history`). Nobody notes where the time of a session was spent.
+Both trackers save the zone in which Start was pressed, one text (`startOrPause`, `Tracker.lua:297` and `XP.lua:390`), and the window of both histories shows it (`zoneOf`, `HistoryWindow.lua:33`). Nobody notes where the time of a session was spent.
 
-**How everything looks and what it says is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html).** This file does not repeat it. "KX" is the `design.md` of `keep-xp-history`, which is built first. Client build 1.60.1 (71619). Nothing was run in game.
+**How everything looks and what it says is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html).** This file does not repeat it. "KX" is the `design.md` of `keep-xp-history`, which is built. The names of functions, fields and tests here are those of its code (commit 01537d6). Client build 1.60.1 (71619). Nothing was run in game.
 
 Sources, below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/`: Docs = `Blizzard_APIDocumentationGenerated/`. GS = `Resources/GlobalStrings/enUS.lua` in `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`.
 
@@ -129,17 +129,21 @@ A session without `zones` is an old one: `ns.enterZone` leaves it alone, and its
 
 **8. The name of a zone is one part, drawn by `HistoryWindow.lua` for the rows and for the top.**
 Sheet, "The name of a place". One local function creates the three pieces (sign, text, second sign), one tells the width of the whole for an entry, and one draws it from a given left end. The top calls the last with the middle less half the width.
+- **At the top** the place of the name is set in `layOut` today, `bestZone` at its middle, and its text later in `update`. The left end now depends on the best entry. So `update` draws the whole part, and `layOut` only keeps where its middle is. Without a best entry the text is empty and both signs are hidden, also while `upperNote` stands in the same place.
 - **Both signs are set or hidden at every drawing,** because rows are reused.
-- **They are textures of the row itself, or of the content at the top,** not of a frame of their own. The facts are a child frame and so lie above them, as the sheet wants where the rim reaches into the facts line. That also leaves the text where the tests look for it: `row.zone` stays the text, and the zone at the top stays a text of the content.
+- **They are textures of the row itself, or of `window.content` at the top,** not of a frame of their own. The facts are a child frame and so lie above them, as the sheet wants where the rim reaches into the facts line. That also leaves the text where the tests look for it: `row.zone` stays the text, and the zone at the top stays a text of the content.
 - Atlas and word for each kind stand in one local table. A kind that is not in it has no sign.
-- `measure` takes the width of the whole part where it takes that of the zone today.
+- `measure(entries, title, upperText, lowerText)` takes the width of the whole part where it takes that of `zoneOf(entry)` today, in the loop over all entries. The best entry is one of them, so the top needs no line of its own. The title counts for the width as before.
 - `ns.scale` for 18 and 3. No tint, and never `SetAtlas` with the size of the art, which does not grow.
-- The question before deleting needs no change: it takes `zone` of the entry.
+- The question before deleting needs no change: `askToDelete` takes `zoneOf(entry)`, the name alone. So `zoneOf` stays as it is.
 
 **9. The lines of the places are written by `HistoryWindow.lua` for both tooltips.**
-KX lets each history describe the tooltip of a row. From now on the shared file writes block 1 of the sheet and then lets the history write what is its own, with a blank line between two blocks and none before the first. A history also says whether it has anything of its own for this entry: XP always, gold only for an incomplete one. With neither, no tooltip.
-- `ns.addAmount` for each line, `ns.formatMinutes` with full minutes. It says "< 1 minute" below one.
-- **A gold row that is only incomplete is written as today,** with `GameTooltip_SetTitle`, so that its test stays. `ns.addNotes` begins with a blank line, so it is for the case with places above.
+KX lets each history describe the tooltip of a row in two fields of `kind`: `needsTooltip(entry)` and `writeTooltip(entry)`. From now on the shared file writes block 1 of the sheet and then lets the history write what is its own, with a blank line between two blocks and none before the first.
+- **`needsTooltip(entry)` stays as it is** and now means whether the history has anything of its own for this entry: XP always, gold only for an incomplete one. The `OnEnter` of a row shows a tooltip if there is block 1 or `needsTooltip` is true, and calls `writeTooltip` only for the second. With neither, no tooltip.
+- **`writeTooltip(entry, isBelowPlaces)`** gets a second value: whether block 1 stands above. Then the history itself begins with the blank line. XP calls `GameTooltip_AddBlankLineToTooltip` before its first amount.
+- **A gold row that is only incomplete is written as today,** with `GameTooltip_SetTitle`, so that its test stays. With places above it uses `ns.addNotes`, which begins with the blank line.
+- `ns.addAmount` for each line of block 1, `ns.formatMinutes` with full minutes. It says "< 1 minute" below one. That function stands in `XP.lua`, which loads after `HistoryWindow.lua`, so call it only while drawing the tooltip.
+- The comment on `kind` in `HistoryWindow.lua` says what the two fields mean now.
 
 ## What meets
 
@@ -159,17 +163,22 @@ KX lets each history describe the tooltip of a row. From now on the shared file 
 
 ## Tests
 
-**Tried,** decisions 1 to 7 for the gold tracker, on main without `keep-xp-history`: `luacheck` wants only the new name of the game, and all tests pass after these changes:
+**Tried** on 2026-12-26, decisions 1 to 9 for both trackers and both histories, on main with KX built (commit 01537d6): `luacheck` wants only the new names of the game, and with these changes no expectation of any test is wrong:
 
 | Test | What changes |
 |---|---|
-| `tests/own_frames.lua` | `GetInstanceInfo` for all tests that load the whole TOC |
-| `tests/history_test.lua` | Its game needs `issecretvalue`, which only the other tests have. **No expected value changes,** because entries without `zones` look as before |
-| `tests/tracker_test.lua` | "the session" of a switched off tracker has the three new fields. Nothing else |
+| `tests/own_frames.lua` | `GetInstanceInfo`, the words of the three kinds, `PARENS_TEMPLATE` and `CreateAtlasMarkup`. `newHistoryGlobals` is the place for them: every test that loads `HistoryWindow.lua` calls it |
+| `tests/history_test.lua`, `tests/xp_history_test.lua` | Their games need `issecretvalue`, which `tests/tracker_test.lua`, `tests/xp_test.lua` and `tests/options_test.lua` have. **No expected value changes,** because entries without `zones` look as before |
+| `tests/tracker_test.lua`, `tests/xp_test.lua` | "the session" of a switched off tracker has the three new fields. Nothing else |
+| `tests/earnings_test.lua` | "saving a running XP session" has `zones` too. `standIns.listFields` writes a table as its address, so the list needs a check of its own. In "an XP session from before the history" the test takes away three fields, as v0.0.7-alpha did not know them. Now it has to take away the three new ones as well, and then its expected value stays |
 
-20,000 random sessions with pauses, logouts, reloads and loading screens, saved with 14 digits as in a file: each zone was off by less than a millionth of a second, no list was dropped without a reason, and the zones were never more than the length, apart from the last digits of a number.
+In the try an entry with places had the right blocks and blank lines in both tooltips, also a gold one that is incomplete.
 
-**Not tried, because it is not built:** the XP side and the window. In `tests/xp_test.lua` "the session" of a switched off tracker gets the three fields too. The case of `keep-xp-history` that an entry has exactly its fields (task 2.1 there) gets `zones`, and the case that `zone` is that of Start (task 2.3 there) now says that it is the longest, as "zone and day are those of Start" in `tests/tracker_test.lua` does.
+Before KX was built, the gold side was tried with 20,000 random sessions with pauses, logouts, reloads and loading screens, saved with 14 digits as in a file: each zone was off by less than a millionth of a second, no list was dropped without a reason, and the zones were never more than the length, apart from the last digits of a number.
+
+Two cases keep their expected values, but not what they say: "zone and day are those of Start" in `tests/tracker_test.lua` and "zone, time and first level are those of Start" in `tests/xp_test.lua`. In both the zone of Start is also the longest one, so their names have to say that. The new cases of task 2.3 have another zone with more time.
+
+**Not tried:** how the signs look, the places at 110% and 200%, and the longest names.
 
 ## Where this departs from the project skills
 

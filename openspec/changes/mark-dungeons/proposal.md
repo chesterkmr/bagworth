@@ -16,7 +16,7 @@ Not part of this change:
 - Correcting a session by hand, and marking sessions that were saved before.
 - Saying which zone a dungeon lies in, and a table of our own for that.
 
-**Builds on `keep-xp-history`,** which is planned and committed but not built. It comes first. This plan is written against its result: the window that both histories share, the XP entries, and the new fields of the XP session.
+**Builds on `keep-xp-history`,** which was built on 2026-12-26 and is not released. This plan is written against its code: the window that both histories share, the XP entries, and the new fields of the XP session.
 
 ## Capabilities
 
@@ -31,7 +31,7 @@ Not part of this change:
 
 | | What follows |
 |---|---|
-| **Both in one version** (recommended) | No player ever sees an XP history without signs. Only sessions that were running or paused at the update have none. The changelog has one section, and its sentence that place and day are those of Start is replaced before anyone reads it |
+| **Both in one version** (recommended) | No player ever sees an XP history without signs. Only sessions that were running or paused at the update have none. The changelog has one section. Its sentences that place and day are those of Start and that the gold history has not changed are replaced before anyone reads them |
 | **`keep-xp-history` first, this one later** | Everything works, in this order only. XP sessions saved in between keep the zone of Start and get no sign, and the XP session of the moment counts as an old one a second time. The changelog needs a section of its own, which has to say that the rule has changed |
 
 Either way the game has to be restarted completely, because there is a new file.

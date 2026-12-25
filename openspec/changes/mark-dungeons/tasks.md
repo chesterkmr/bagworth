@@ -5,7 +5,7 @@
 | Group | Needs |
 |---|---|
 | 1 One look at the client, by the owner | nothing. Can be done at any time, and nothing waits for it |
-| 2 Both trackers note the zones | groups 1 to 4 of KX |
+| 2 Both trackers note the zones | groups 1 to 4 of KX, which are built |
 | 3 Both histories show them | 2 |
 | 4 Documentation | 3 |
 | 5 Checks in the game | 4 |
@@ -27,16 +27,16 @@
   - which ones are listed: 59.9 and 60 seconds, four zones above a minute, one that names the session with less than a minute, equal times in second place, and time without a name
   - `ns.reopenSession`: after a login, after a reload, with `zonedSeconds` unequal to `activeSeconds`, without `zones`, and with `zones` that is no table. The list goes only in the last three
   - a session that stops at the highest level in `ns.readXP`
-  - an entry holds exactly the fields of KX and `zones`, without a kind for an open zone. Without any name it has neither `zone` nor `zones`. The entry has tables of its own, not those of the session
+  - an entry holds exactly the fields of today and `zones`, without a kind for an open zone. "saving a running XP session" and "an XP session from before the history" change as `design.md` says under "Tests". Without any name it has neither `zone` nor `zones`. The entry has tables of its own, not those of the session
   - the seconds of all zones and the time without a zone together are the length of the session, over many pauses, reloads and changes of zone with fractions
 - [ ] 2.2 `Zones.lua` with `ns.getZone()` (decision 1), listed right after `Earnings.lua` in `Baggregate.toc`, and the new `tests/zones_test.lua`, which loads it as `tests/bags_test.lua` loads `Bags.lua`. Verify all checks pass, and the test covers: each of the three kinds, "none", a kind that nobody knows, an empty name inside, an empty zone text outside and inside, and name, kind and zone text hidden one by one and all together. A hidden value is one that raises an error as soon as anything but `issecretvalue` touches it, as `HIDDEN` in `tests/tracker_test.lua`
-- [ ] 2.3 Both trackers follow (decision 2): Start, Resume and the three events in `Tracker.lua` and `XP.lua`. Neither calls `GetRealZoneText` any more. Give the tests what they need: `GetInstanceInfo` in `tests/own_frames.lua`, where a test can change zone, name and kind and play a loading screen in the order of the client (leaving, then entering), and `issecretvalue` in `tests/history_test.lua` and wherever else it is missing. Verify all checks pass, `grep -n "GetRealZoneText\|GetInstanceInfo" *.lua` finds only `Zones.lua`, only the expectations that `design.md` lists under "Tests" change, and `tests/tracker_test.lua` and `tests/xp_test.lua` cover:
+- [ ] 2.3 Both trackers follow (decision 2): Start, Resume and the three events in `Tracker.lua` and `XP.lua`. Neither calls `GetRealZoneText` any more. Give the tests what they need: `GetInstanceInfo` in `tests/own_frames.lua`, where a test can change zone, name and kind and play a loading screen in the order of the client (leaving, then entering), and `issecretvalue` in `tests/history_test.lua` and `tests/xp_history_test.lua`. Today each test has a `GetRealZoneText` of its own, which follows `game.zone` in `tests/tracker_test.lua`, `tests/xp_test.lua` and `tests/xp_history_test.lua`. Verify all checks pass, `grep -n "GetRealZoneText\|GetInstanceInfo" *.lua` finds only `Zones.lua`, only the expectations that `design.md` lists under "Tests" change, and `tests/tracker_test.lua` and `tests/xp_test.lua` cover:
   - "On the way to a dungeon", with the window large, small and closed, and "Loading screen"
   - "Paused on the way", "Reload inside", "Logout inside", "Tracker switched off", "Started at different places", and for XP "Highest level in a dungeon"
   - "Running during the update" with a session saved by v0.0.7-alpha, running and paused, "XP session from v0.0.7-alpha", and both scenarios of "An earlier version", for which the test adds time to `activeSeconds` alone
   - "Hidden in a battleground" and "Everything is hidden": no error, and time and amounts go on
   - neither event is listened to without a running session, and neither reaches the reader of loot messages or the reading of the XP bar
-  - "Start at the entrance" and "Session over several days" of `session-history`: the name is that of the longest zone, the day that of Start
+  - "Start at the entrance" and "Session over several days" of `session-history`: the name is that of the longest zone, the day that of Start. "zone and day are those of Start" and "zone, time and first level are those of Start" get names that fit
 
 ## 3. Both histories show them
 
@@ -47,7 +47,7 @@
   - the width of the window with the three worst names of the sheet: name, sign and amount are 16 apart or more, and height and rows stay 372 and 50, at 200% 538 and 74
   - rows that show an entry with a sign, with a plus and without either one after the other
   - "The question before deleting"
-- [ ] 3.2 The places in both tooltips (decision 9; sheet, "Tooltip of a row"). `tests/own_frames.lua` gets `PARENS_TEMPLATE` and `CreateAtlasMarkup`. Verify all checks pass, and the tests cover:
+- [ ] 3.2 The places in both tooltips (decision 9; sheet, "Tooltip of a row"). `tests/own_frames.lua` gets `PARENS_TEMPLATE` and `CreateAtlasMarkup`. The comment on `kind` in `HistoryWindow.lua` says what `needsTooltip` and `writeTooltip` do now. Verify all checks pass, and the tests cover:
   - all scenarios of "Naming the places" and those of "Pointing at an XP entry", with the exact lines and the blank lines between the blocks
   - "Other places" with 59 and 60 seconds, and time without a name in it
   - a gold entry that is only incomplete: the same tooltip as before. A gold entry with one open zone: none
@@ -57,11 +57,11 @@
 ## 4. Documentation
 
 - [ ] 4.1 README.md. Verify `grep -n "eleven \`.lua\`\|where and on which day you pressed Start\|with the place and day of its start" README.md` finds nothing, and that it says:
-  - under both histories: what names a session, the three signs, the plus, and what pointing at a row shows. The full text once, for the gold history, and the other one refers to it
+  - under "The gold history" and "The XP history": what names a session, the three signs, the plus, and what pointing at a row shows. The full text once, for the gold history, and the other one refers to it. "Each row" of the gold history no longer says where you pressed Start, only on which day
   - that the place of Start is not told, that a loading screen counts under "Other places", that runs are not counted, that the zone around a dungeon is not told, and that sessions from before the update have no sign
-  - under "Install" twelve `.lua` files
-  - under "Testing in the game": step 12 and the step for the XP history name the place with the most time, and a new last step: Start outside, a longer time in a dungeon, Reset, the sign, the tooltip
-- [ ] 4.2 CHANGELOG.md. While the section of KX is unreleased, it goes in there and replaces the sentence about the place of Start. Otherwise a new section at the top. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the released sections are unchanged, and it says for players, in short sentences:
+  - under "Install" twelve `.lua` files instead of eleven
+  - under "Testing in the game": step 12 and step 21, the last one today, which is about the XP history, name the place with the most time and the day of Start, and a new last step 22: Start outside, a longer time in a dungeon, Reset, the sign, the tooltip
+- [ ] 4.2 CHANGELOG.md. While the section of KX, `## v0.0.8-alpha (unreleased)`, is unreleased, it goes in there. Then "Place and day are those where you pressed Start." under "The XP history" keeps only the day, "**The gold history** has not changed." under "The rest" goes, and the two new files at the top become three. Otherwise a new section at the top. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the released sections are unchanged, and it says for players, in short sentences:
   - first, that a session now has the name of the place with the most time, also in the gold history
   - signs, plus and tooltip, and assumptions 2 to 17 of `proposal.md` in player language
   - that the update needs a complete restart
@@ -76,9 +76,10 @@
   - changed: "- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the counting and splitting of XP, the time in each zone, what both histories keep and compare, and the reading of loot and kill messages in `Earnings.lua`"
   - new, after it: "- `tests/zones_test.lua`: checks `Zones.lua` with stand-ins for the game's functions"
 - [ ] 4.5 `openspec/open-points.md`. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`, and that it has:
-  - this change under "What comes next" and in the table of open checks, with the new sum
-  - its assumptions under "Defaults the owner has not confirmed", with a sentence of its own that number 1 replaces a decision of the owner from 2026-12-23
-  - the order of archiving now in its proposal, with the two older checks that have to be read with the new rule
+  - the point of this change under "What comes next": it is built, no longer only planned
+  - its row in the table of open checks and the new sum. The sentence that it is not in the table goes
+  - its assumptions under "Defaults the owner has not confirmed" without "not built yet". That number 1 replaces a decision of the owner from 2026-12-23 stands there already and stays
+  - under "Archiving", where the order already names its proposal, the two older checks that have to be read with the new rule
 - [ ] 4.6 Verify `openspec validate --all --strict` passes and all checks pass
 
 ## 5. In-game checks by the owner
