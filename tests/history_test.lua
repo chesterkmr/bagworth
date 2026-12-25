@@ -504,6 +504,13 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     }, ", ")
   end
 
+  -- How high the zone and both amounts in the first row are
+  function game.textHeights()
+    local row = list.getRows()[1]
+    local zone, larger, smaller = getLineHeight(row.zone), getLineHeight(row.largerCoin), getLineHeight(row.smallerCoin)
+    return ("%g %g %g"):format(zone, larger, smaller)
+  end
+
   -- Of the X in the first row: both textures, and the place and size of the second while it is pressed
   function game.deleteArt()
     local button = list.getRows()[1].delete
@@ -881,6 +888,7 @@ for _, isClosed in ipairs({ false, true }) do
     expectEqual("size, " .. name, game.size(), case[2])
     expectEqual("corner, " .. name, game.place():match("^%d+") .. " " .. game.place():match(", (%d+)"), "500 100")
     expectRows("rows, " .. name, game, 1)
+    expectEqual("texts, " .. name, game.textHeights(), case[3] == 2 and "24 28 28" or "12 14 14")
     game.expectFit(name, case[3])
   end
 end

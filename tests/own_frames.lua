@@ -88,6 +88,7 @@ function standIns.newFrames(named)
     end
   end
   function Own:RegisterEvent(event) self.events[event] = true end
+  function Own:UnregisterEvent(event) self.events[event] = nil end
   function Own:EnableMouse() self.takesMouse = true end
   function Own:EnableMouseMotion() self.takesMouse = true end
   function Own:SetText(text) self.text = text end
@@ -461,8 +462,9 @@ function standIns.addFonts(Own, heights)
   end
   function Own:SetFontObject(font) self.font = check(font) end
   function Own:SetNormalFontObject(font) self.Text.font = check(font) end
-  function Own.SetHighlightFontObject(_, font) check(font) end
-  function Own.SetDisabledFontObject(_, font) check(font) end
+  -- The text of a button has these two while the player points at it and while it is gray.
+  function Own:SetHighlightFontObject(font) self.highlightFont = check(font) end
+  function Own:SetDisabledFontObject(font) self.disabledFont = check(font) end
   function Own:SetFontHeight(height) self.fontHeight = height end
 
   local function getFontInfo(name)

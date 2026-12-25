@@ -256,6 +256,10 @@ local function newGame(saved, arrival, fields, texts)
     for _, callback in pairs(copy(tickers)) do callback() end
   end
   function game.lootSilver(silver) game.fire("CHAT_MSG_MONEY", "You loot " .. silver .. " Silver") end
+  function game.kill(xp) -- its message, and then the XP
+    game.fire("CHAT_MSG_COMBAT_XP_GAIN", ("Young Wolf dies, you gain %d experience."):format(xp))
+    game.gainXP(xp)
+  end
   function game.gainXP(xp)
     character.xp = character.xp + xp
     game.fire("PLAYER_XP_UPDATE", "player")
@@ -279,6 +283,13 @@ local function newGame(saved, arrival, fields, texts)
     expectEqual("the page listens to both or to none", colorCallbacks[game.options.page] ~= nil,
       colorblindCallbacks[game.options.page] ~= nil)
     return colorCallbacks[game.options.page] ~= nil
+  end
+  -- Whether any frame of the addon listens to this event
+  function game.isHeard(event)
+    for _, frame in ipairs(created) do
+      if frame.events[event] then return true end
+    end
+    return false
   end
   function game.setColorblind(isColorblind)
     game.isColorblind = isColorblind
@@ -887,12 +898,58 @@ for _, isOpen in ipairs({ true, false }) do
   game.reachLevel(60)
   expectEqual("the session has stopped by itself" .. at, game.character().xpSession.runningSince, nil)
   expectNotes("the highest level is reached", game, "", "")
-end
-do -- the highest level is reached beside the page while the player has paused the session
-  local game = openPage({ character = { xpSession = newXPSession({ level = 59 }) } }, "login", { level = 59 })
-  expectEqual("note one level below", game.note("XP tracker"), PAUSED)
+
+  -- The same while the player has paused the session. Behind a closed window only the page hears of it.
+  game = newPage(nil, newXPSession({ level = 58 }), "login", { level = 58 })
+  expectNotes("two levels below, paused", game, "", PAUSED)
+  game.reachLevel(59)
+  expectNotes("one level below, paused", game, "", PAUSED)
+  local before = copy(game.character())
   game.reachLevel(60)
-  expectEqual("note at the highest level", game.note("XP tracker"), "")
+  expectNotes("the highest level is reached, paused", game, "", "")
+  expectEqual("sounds of the new levels" .. at, game.takeSounds(), "")
+  if isOpen then before.xpSession.level = 60 end -- the window takes a reading of its own
+  expectSameTable("saved at the highest level" .. at, before, game.character())
+end
+
+-- What comes while both trackers are switched off on the page is not counted, neither at once nor later.
+for _, isOpen in ipairs({ true, false }) do
+  local at = isOpen and ", windows open" or ", windows closed"
+  local game = openPage({ character = {
+    session = newGoldSession({ runningSince = 7 }), trackerWindow = { isOpen = isOpen },
+    xpSession = newXPSession({ runningSince = 7 }), xpWindow = { isOpen = isOpen },
+  } }, "reload")
+  local function expectCounted(name, coins, kills, others)
+    local character = game.character()
+    expectEqual("coins, " .. name .. at, character.session.coins, coins)
+    expectEqual("XP of kills, " .. name .. at, character.xpSession.kills, kills)
+    expectEqual("other XP, " .. name .. at, character.xpSession.other, others)
+  end
+  local function earn()
+    game.lootSilver(5)
+    game.kill(50)
+  end
+  local function switchBoth()
+    game.click("Gold tracker")
+    game.click("XP tracker")
+  end
+
+  earn()
+  expectCounted("before", 15500, 4050, 500)
+  switchBoth()
+  local before = copy(game.character())
+  earn()
+  expectSameTable("saved while both are off" .. at, before, game.character())
+  switchBoth()
+  if not isOpen then
+    game.type("tracker")
+    game.type("xp")
+  end
+  game.press("Resume", game.BaggregateTracker)
+  game.press("Resume", game.BaggregateXP)
+  expectCounted("switched on and resumed", 15500, 4050, 500)
+  earn()
+  expectCounted("afterwards", 16000, 4100, 500)
 end
 
 -- "Resumed beside the open page", with every button of the large form and with the one of the small form
@@ -1120,11 +1177,14 @@ end
 do -- a page that is not in sight costs nothing
   local game = newGame()
   expectEqual("listens before it was shown", game.isPageListening(), false)
+  expectEqual("hears of a new level before", game.isHeard("PLAYER_LEVEL_CHANGED"), false)
   for _, leave in ipairs({ game.options.close, game.options.showAnother }) do
     game.options.show()
     expectEqual("listens while it is shown", game.isPageListening(), true)
+    expectEqual("hears of a new level", game.isHeard("PLAYER_LEVEL_CHANGED"), true)
     leave()
     expectEqual("listens after it was shown", game.isPageListening(), false)
+    expectEqual("hears of a new level afterwards", game.isHeard("PLAYER_LEVEL_CHANGED"), false)
   end
 end
 

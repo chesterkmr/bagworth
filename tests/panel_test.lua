@@ -397,6 +397,18 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
       heightOf(textIn("BaggregateFontHighlightSmall")), game.ns.goldButton.height, game.ns.xpButton.height,
       game.filter.height, heightOf(game.filter.Text), entry.height, heightOf(entry))
   end
+  -- The text of a button while nothing happens to it, while the player points at it and while it is gray, then the text
+  -- of Filter while that is disabled. All our buttons get their fonts in the same place.
+  function game.heightsByState()
+    local button, heights = ns.goldButton, {}
+    for _, font in ipairs({ button.Text.font, button.highlightFont, button.disabledFont }) do
+      table.insert(heights, (getLineHeight({ font = font })))
+    end
+    game.filter:Disable()
+    table.insert(heights, (getLineHeight(game.filter.Text)))
+    game.filter:Enable()
+    return table.concat(heights, " ")
+  end
   function game.sentenceWidth() return textIn("BaggregateFontHighlight").width end
 
   function game.colorsOf(quality) return bars[quality + 1].tint .. ", " .. rows[quality + 1].border.tint end
@@ -878,6 +890,10 @@ do
       expectEqual(name, measure(game), case[2])
       expectEqual(name .. ", place", game.place(), LEFT_OF .. "bag 1")
     end
+  end
+
+  for word, heights in pairs({ medium = "12 12 12 12", gigantic = "24 24 24 24" }) do
+    expectEqual("button and Filter in every state, " .. word, openAt(1, word).heightsByState(), heights)
   end
 end
 

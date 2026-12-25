@@ -83,7 +83,6 @@ local function newGame(saved, now, arrival, texts, prices)
 
   function Own:SetAlpha(alpha) self.alpha = alpha end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
-  function Own:UnregisterEvent(event) self.events[event] = nil end
   local setText = Own.SetText
   function Own:SetText(text)
     game.texts = game.texts + 1

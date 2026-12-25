@@ -99,7 +99,6 @@ local function newGame(saved, arrival, fields, texts)
   end
   function Own:SetAtlas(atlas) self.atlas = atlas end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
-  function Own:UnregisterEvent(event) self.events[event] = nil end
 
   -- A bar keeps its texture, and with it the mask, when it gets another atlas.
   function Own:GetStatusBarTexture()

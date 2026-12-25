@@ -400,16 +400,20 @@ table.insert(drawers, drawResetButton)
 places.half:HookScript("OnEnter", drawResetButton)
 resetButton:HookScript("OnEnter", drawResetButton)
 
--- Opening, closing and changed settings of the game
+-- Opening, closing, and what changes in the game meanwhile
 
+page:SetScript("OnEvent", ns.drawOptions)
 page:HookScript("OnShow", function()
   EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", ns.drawOptions, page)
   CVarCallbackRegistry:RegisterCallback("colorblindMode", ns.drawOptions, page)
+  -- For the note about a paused XP session: behind a closed window, XP.lua does not hear of the highest level.
+  page:RegisterEvent("PLAYER_LEVEL_CHANGED")
   ns.drawOptions()
 end)
 page:HookScript("OnHide", function()
   EventRegistry:UnregisterCallback("ColorManager.OnColorDataUpdated", page)
   CVarCallbackRegistry:UnregisterCallback("colorblindMode", page)
+  page:UnregisterEvent("PLAYER_LEVEL_CHANGED")
   StaticPopup_Hide(RESET_QUESTION)
   StaticPopup_Hide(DEFAULTS_QUESTION)
 end)

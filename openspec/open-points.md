@@ -4,7 +4,7 @@ Last brought up to date: 2026-12-25. Whoever settles or finds a point changes it
 
 ## What comes next
 
-1. **The settings page,** change `add-options-page`. Its groups 1 to 4 were built and committed on 2026-12-25. Still to come: the check of the whole change by `reviewer` and `bughunter`, which has not been done, and the owner's checks 5.1 to 5.10 in the game. It goes out as v0.0.6-alpha.
+1. **The settings page,** change `add-options-page`. Its groups 1 to 4 were built and committed on 2026-12-25. On the same day `reviewer` and `bughunter` checked the whole change and found no defects, and their small findings are fixed. Still to come: the owner's checks 5.1 to 5.10 in the game, and the run of `xmllint` below. It goes out as v0.0.6-alpha.
    - Task 1.1 is open only because `xmllint` is not installed on the Windows PC. `xmllint --noout Fonts.xml` has to run once, for example on the Mac, and say nothing.
 2. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them after the settings page, because they get a switch there; its build sheet keeps a row for it. Not researched and not planned. Questions so far: Where are the prices shown? Which price counts in the bag panel and in the trackers? Which of TSM's price sources? What happens without a price, or without TSM? What does a history mean that mixes both kinds?
 3. **A history for XP sessions.** Decided on 2026-12-23 as a later change of its own. Until then Reset throws the XP session away. What waits for it is in the proposal of `track-xp`, under "Not part of this change" and "Added on 2026-12-23".
@@ -37,12 +37,6 @@ Read in the code on 2026-12-25, and each is still there. "Noted" marks what was 
 
 Rarer ones stand under "Risks / Trade-offs" in `design.md` of `track-xp`, `move-bag-panel` and `highlight-bag-items`.
 
-## Found while building, not accepted yet
-
-Nobody has decided whether this one is fixed or accepted.
-
-- **"Your session is paused." can stay beside the XP switch although Resume does nothing any more.** It takes a paused XP session whose window is closed, and a character that reaches the highest level while the options page is open. The note goes as soon as the page is drawn again, for example when it is opened anew. No amount is affected. Not in a released version yet.
-
 ## Open with testers
 
 Two reports of 2026-12-23 are explained but not reproduced: that a session was missing from the history, and that the gold tracker counted loot of another group member. See `lessons.md` of the skill `wow-addon-development`. Still missing: the version, the language of the game, the steps, a screenshot of the line in the chat, and whether the session was missing at once or only after the next login.
@@ -74,6 +68,7 @@ The addon is built on them, and each is easy to change. If a later change touche
 - `track-xp`, "Assumptions to confirm": 5
 - `keep-session-history`, "Assumptions to confirm": 7
 - `track-earnings`, "Assumptions to confirm": 2, numbers 14 and 15
+- `add-options-page`, "What the player loses or is not told": 1. "XP that waits for the name of its source when you switch the XP tracker off counts as Other, as it does with Pause. An item looted before you switch the gold tracker off still counts when its price arrives." It was put to the owner on 2026-12-25. No answer is recorded.
 
 ## Archiving
 
