@@ -77,7 +77,7 @@ The game's layout function runs, and with it `followBags`, whenever a window clo
 | What the player does | What the game does |
 |---|---|
 | Switches between combined and separate bags | One call: `CloseAllBags()` hides one window after the other, each with a layout. Then `OpenBag` for each bag that was open (CF:2474-2499) |
-| Puts on a bag, with combined bags | One call at `BAG_CONTAINER_UPDATE`: hides the window, then opens it (CF:2502-2534) |
+| Puts on a bag, with combined bags | One call at `BAG_CONTAINER_UPDATE`: hides the window, then opens it (CF:2502-2534). With separate bags it closes nothing (CF:2503) |
 | Takes off or replaces a bag | Two events. `BAG_CLOSED` hides the window that shows this bag, which is the only one with combined bags, and notes it (CF:594-596, 2536-2547). `BAG_CONTAINER_UPDATE` opens what is noted and still has slots. W has them in this order, with `BAG_UPDATE` between them and `BAG_UPDATE_DELAYED` at the end of the same frame |
 
 At the first layout without a bag nothing tells whether the bags come back. So the panel hides at once, as today, and `followBags` keeps in one new local, `leftOpen`, whether it was shown:
@@ -95,11 +95,15 @@ Every layout already queues that look on the next frame, so there is no new time
 *Rejected:* comparing `GetTime()` at closing and opening. Only the wiki says that it stands still within a frame, and the look is there anyway.
 *Rejected for now:* reading the game's own note, `ContainerFrameSettingsManager.checkReopenBags`. It is an inner matter of the game. It is the way out if check 4.3 shows that the two events of the third row come in different frames: then `leftOpen` has to live until that note is empty.
 
-**9. A hidden interface is not a closed bag.**
-Today every bag window that disappears with the interface runs its `OnHide` and so a layout, `followBags` sees no visible bag and hides the panel for good. When the interface comes back, the combined window lays out again and the option decides. Separate bags do not (CF:811-838), and the panel stays away. Both break "until the bags close".
+**9. When the interface is hidden with the bags open, no bag has closed.**
+It can be hidden in two ways:
+- **With the game's own key.** It calls `CloseAllWindows` before it hides anything (`Blizzard_FrameXML/Bindings_Camelot.xml:1310-1318`), and that begins with `CloseAllBags` (`Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1174-1176`). So the panel closes with the last bag, as at any closing, and the option decides at the next opening. Nothing in this decision is about the key.
+- **By something else, with the bags open,** for example a movie, which only hides `UIParent` and shows it again (`Blizzard_FrameXML/MovieFrame.lua:59-75`). That is read in the source, not seen, and there is no practical check for it in the game.
+
+The rest is about the second way. Until now every bag window that disappeared with the interface ran its `OnHide` and so a layout, `followBags` saw no visible bag and hid the panel for good. When the interface came back, the combined window laid out again and the option decided. Separate bags do not (CF:811-838), and the panel stayed away. Both break "until the bags close".
 So `followBags` returns at once while `UIParent:IsShown()` is false. The panel stays shown below the hidden `UIParent` and comes back with it.
-The game may close the bags meanwhile, and a window that is out of sight runs no `OnHide`. So `EventRegistry:RegisterCallback("UI.TopLevelParentShown", ...)` queues one look when the interface is back (`Blizzard_UIParent/UIParent.lua:5-7`): it sets `wereBagsLaidOut` and calls `queueLook()`, as the hook does. It is registered beside that hook, on `UpdateContainerFrameAnchors`. Tried with combined and with separate bags: the panel comes back as it was, and it closes if the bags have closed meanwhile.
-The panel's own `OnHide` runs as before: a drag ends, the highlight goes, the scan stops.
+The game may close the bags meanwhile, and a window that is out of sight runs no `OnHide`. So `EventRegistry:RegisterCallback("UI.TopLevelParentShown", ...)` queues one look when the interface is back (`Blizzard_UIParent/UIParent.lua:5-7`): it sets `wereBagsLaidOut` and calls `queueLook()`, as the hook does. It is registered beside that hook, on `UpdateContainerFrameAnchors`. **The look comes on the next frame, so the panel closes one frame after the interface is back.** Not at once: whether the bag windows count as visible already at that event is not known.
+`tests/panel_test.lua` covers both ways, with combined and with separate bags. The panel's own `OnHide` runs as before: a drag ends, the highlight goes, the scan stops.
 
 **10. Where no side has room, `spotNow` asks for "above" with the left edges in line.** `spotAt` gets a third argument for the edge that is in line, left out everywhere else. `nearestSpot` starts from `spotNow`, so the blue place follows by itself. If the panel has room there after all, because the bank was only in the way of the right-aligned place, it covers nothing.
 *Rejected:* left edges for "above" in general. It would move the panel of everyone who has chosen above.
@@ -125,7 +129,10 @@ The file then holds 197 at its end. `tests/toc_test.lua` fails with one too many
 | A bag is swapped while another one stays open | The bags count as open all the time |
 | The bag that was taken off was the only open one | Nothing is reopened. The panel is hidden already, and the next frame forgets `leftOpen` |
 | A bag is swapped during a drag of the panel | The drag ends, no side is chosen, and the panel is back at its side |
-| Interface hidden during a drag | As today: the drag ends. The panel comes back with the interface |
+| The game's key hides the interface with the bags open | Bags and panel close first. When the interface is back, both are closed |
+| A movie hides the interface with the bags open | Panel and coin come back as they were |
+| The bags close behind a movie | The panel closes one frame after the interface is back |
+| The interface is hidden during a drag | The drag ends, no side is chosen. After a movie the panel is back at its side, with the key it closes with the bags |
 | The mouse is on the coin when the bags close | The tooltip goes with the button (`ns.addTooltip`). When the game reopens the window in one go, it comes back when the mouse points at the coin anew |
 | The mouse is held on the coin when the bags close | Its `OnShow` draws it anew the next time |
 | `/baggregate` while the mouse is on the coin | Art at once, tooltip within 0.2 seconds (`UpdateTooltip`) |
@@ -141,7 +148,7 @@ The file then holds 197 at its end. `tests/toc_test.lua` fails with one too many
   - `SmartNavigation_MarkFrameIgnored` takes only a button of ours and stops the test in a fight. `C_RestrictedActions` says whether there is one.
   - `newTooltip` allows a tooltip only at one of our windows so far. It learns to take the button too.
 - **`CreateFrame` with a bag window as its parent** passes only while the files load and that window is closed, and stops the test at any other time. In `tests/highlight_test.lua` it stays forbidden at all times.
-- **The hidden interface:** today `tests/panel_test.lua` lays out the bags only when the interface comes back. The client does it when it hides, once for each open window, and when it comes back only for the combined window. The stand-in does the same from now on, and tells `EventRegistry` as `UIParent` does. All tests of today pass with it.
+- **The hidden interface:** today `tests/panel_test.lua` lays out the bags only when the interface comes back. The client does it when it hides, once for each open window, and when it comes back only for the combined window. The stand-in does the same from now on, and tells `EventRegistry` as `UIParent` does. All tests of today pass with it. The game's key is a case of its own: the bags close, then the interface hides.
 - **`tests/button_test.lua`** is new and loads every file of the TOC but `Bags.lua`, as `tests/options_test.lua` does. Its bag windows run `OnShow` and `OnHide` of what hangs on them, are raised after they are shown, and have no `Show` or `Hide` that the addon could call. It checks what the player sees: the button lies over border, title and X of its window and under whatever covers that window.
 - **Six places in `tests/panel_test.lua` get other expected values,** all where no side has room (tried): "no room beside the bank", "no side has room", both "bars of 720", the block "no side has room, blue place" with its place for each chosen side, "above, bars of 720, bank open", and "above, held on the screen". Everything else there and in the other tests keeps its values.
 
@@ -155,6 +162,7 @@ The file then holds 197 at its end. `tests/toc_test.lua` fails with one too many
 | `UI.TopLevelParentShown`, for `EventRegistry` | `Blizzard_UIParent/UIParent.lua:5-7` |
 | `OnMouseDown`, `OnMouseUp` of a button, with the mouse button as second value | `Blizzard_SharedXML/UI.xsd:406-407`, used with it in `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:354` |
 | Layer `HIGHLIGHT` | `Blizzard_SharedXML/UI.xsd:38`, used in CF.xml:61 |
+| `frame:CreateTexture(name, layer, template, subLevel)` | Docs`SimpleFrameAPIDocumentation.lua:131`. The fourth value orders pictures inside one layer. The three of the light have 0, 1 and 2 from bottom to top, and the first one leaves it out. That a missing one counts as 0 is inferred |
 | Pictures: `Interface\Buttons\UI-Panel-Button-Highlight`, `Interface\Buttons\CheckButtonHilight`, atlas `coin-gold` | the sheet |
 
 `SetTexCoord`, `SetBlendMode`, `SetAtlas`, `SetHitRectInsets`, `SetFrameLevel`, `GetFrameLevel`, `HookScript` and `EventRegistry` are in `forever-api.md`.

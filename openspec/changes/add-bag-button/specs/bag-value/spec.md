@@ -3,7 +3,7 @@
 ### Requirement: Opens and closes with the bags
 The panel SHALL appear when the player opens any of their bags in the game's own bag windows and disappear when the last one is closed. This SHALL work with combined and with separate bags. While "Open with the bags" is switched off on the options page, the panel SHALL NOT appear with the bags, and SHALL still disappear with the last one. Where another requirement says that the panel appears with the bags, that holds while it is switched on.
 
-As long as a bag is open, the panel SHALL stay open or closed as the player left it. This SHALL also hold when the game closes the bags and opens them again in one go, and when the player hides the whole interface and brings it back.
+As long as a bag is open, the panel SHALL stay open or closed as the player left it. This SHALL also hold when the game closes the bags and opens them again in one go, and when something such as a movie hides the whole interface while a bag is open. The game's own key for hiding the interface closes the bags first, so the panel SHALL close with them.
 
 #### Scenario: Combined bags
 - **WHEN** the player uses combined bags and opens them
@@ -51,12 +51,12 @@ As long as a bag is open, the panel SHALL stay open or closed as the player left
 - **THEN** the panel closes, and "Open with the bags" decides the next time a bag opens
 
 #### Scenario: The interface is hidden
-- **WHEN** the bags are open and the player hides the whole interface and brings it back
+- **WHEN** a movie hides the whole interface while the bags are open, and the interface comes back
 - **THEN** the panel is open if it was open before, and closed if it was closed
 
 #### Scenario: The bags close while the interface is hidden
-- **WHEN** the panel was open beside the bags, and the game closes the bags while the interface is hidden
-- **THEN** the panel closes as soon as the interface is back
+- **WHEN** a movie hides the interface while the panel is open beside the bags, and the game closes the bags before the interface is back
+- **THEN** the panel is seen for one frame at most when the interface is back, and is closed then
 
 ### Requirement: Place next to the bags
 Beside open bags the panel SHALL stand directly at one of their four sides: left, above, right or below. It SHALL stand at the side the player has chosen, which is left until the player chooses another one. A side has room when the panel fits there on the screen and covers neither an open bag nor the open bank window. On the right, the screen ends where the game's right action bars begin. It MAY be shifted along that side to stay on the screen.

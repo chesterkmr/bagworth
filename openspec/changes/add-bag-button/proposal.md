@@ -6,7 +6,7 @@ While the bags are open, nothing on the screen opens or closes the bag panel. Wh
 
 - **A small button with a gold coin in the title bar of the bag window, left of the X.** One click opens the bag panel, the next one closes it. It is in the window of combined bags and on the backpack.
 - While the panel is open, the button is pressed in and has a gold frame. Pointing at it says what a click does.
-- **What the player clicks counts until the bags close.** Swapping a bag, switching between combined and separate bags, or hiding the interface for a moment no longer opens a panel that the player has closed, and no longer closes one that they have opened.
+- **What the player clicks counts until the bags close.** Swapping a bag, switching between combined and separate bags, or a movie that hides the interface no longer opens a panel that the player has closed, and no longer closes one that they have opened.
 - **Where no side of the bags has room, the panel lies in line with the left edge of the bags** and no longer with the right one, so that coin and X stay free.
 - The tooltip of "Open with the bags" on the options page names the coin.
 
@@ -57,7 +57,7 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 **How it works**
 
 10. If the game closes and reopens the bags in one go, because you swapped a bag or switched between combined and separate bags, the panel stays as you left it, open or closed, whatever the option says, and it does not blink. If the bag you took off was the only open one, the panel closes with it.
-11. If you hide the whole interface and bring it back, the panel is as you left it too. Until now "Open with the bags" decided then, or the panel stayed away.
+11. If you hide the interface with the game's own key, the game closes your bags first, and the panel closes with them. When the interface is back, both are closed, and "Open with the bags" decides the next time the bags open, as before. Only when something else hides the interface while your bags are open, for example a movie, is the panel afterwards as you left it. Until now "Open with the bags" decided then, or the panel stayed away.
 12. The coin makes the same sounds as Gold and XP on the panel. When the bags or the command open the panel, there is no sound, as before.
 13. The coin does not grow with a text size, neither with the game's nor with ours. It stands in the game's title bar, which does not grow either. It gets smaller together with bags that the game has made smaller.
 14. Only a left-click does something. A right-click on the coin does nothing.

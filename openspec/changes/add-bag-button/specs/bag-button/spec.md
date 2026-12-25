@@ -56,7 +56,7 @@ While the panel is open, the button SHALL be pressed in and have a gold frame. W
 - **THEN** a coin that is in sight, or comes into sight later, shows the panel as it is
 
 #### Scenario: The interface comes back
-- **WHEN** the player hides the whole interface with the bags open and brings it back
+- **WHEN** a movie hides the whole interface while the bags are open, and the interface comes back
 - **THEN** the coin shows the panel as it is
 
 #### Scenario: Let go beside the button

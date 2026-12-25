@@ -15,7 +15,7 @@
 
 - [x] 1.1 Give the tests the client's order, before `UI.lua` is touched (`design.md`, "Tests"): the function in `tests/own_frames.lua` that plays the three rows of decision 8, and in `tests/panel_test.lua` a hidden interface that lays out once for each open bag window when it hides, and when it comes back only for the combined window. The interface that comes back also triggers `UI.TopLevelParentShown`. Verify all checks pass with today's `UI.lua` and no expected value changed, as they did when it was tried
 - [x] 1.2 `followBags` and `queueLook` with `leftOpen` (decision 8), one new local at file level (decision 11). Correct the comment above `followBags`. Verify all checks pass, and `tests/panel_test.lua` covers, each with the option on and off:
-  - "A bag is swapped while the panel is open" and "A bag is swapped while the panel is closed", for both rows about a bag, with combined bags and with a single separate one
+  - "A bag is swapped while the panel is open" and "A bag is swapped while the panel is closed", for putting on a bag with combined bags, and for replacing one with combined bags and with a single separate one. Putting on a bag with separate bags closes nothing (decision 8)
   - "Between combined and separate bags" in both directions, with the chosen side above
   - at the end of the same frame, before the next one begins, the panel is already as it was left, and it was scanned and placed anew
   - "The only open bag is taken off": hidden at the first layout without a bag, and at the next opening the option decides
@@ -52,16 +52,16 @@
 - [ ] 3.2 CHANGELOG.md, section `## v0.0.7-alpha (unreleased)`, for players, below the sentence about the highlight. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the sections below are unchanged, and it says:
   - the coin, where it is, what a click does, and that everyone has it after the update, without an option to hide it
   - that a click counts until the bags close, and that the option then decides again
-  - that the panel stays as you left it when you swap a bag, switch between combined and separate bags, or hide the interface
+  - that the panel stays as you left it when you swap a bag or switch between combined and separate bags. Nothing about hiding the interface: the game's own key closes the bags first, as before, and a movie is too rare to name
   - that the panel lies in line with the left edge of the bags where no side has room
   - that the sticks of a controller skip the coin, and that bag addons which replace the game's bags have none
 - [ ] 3.3 Skills. The line about the button in `wow-addon-design` is written already. Verify after it that each new name of the game in the Lua files is in `forever-api.md` with a source, and:
   - `wow-addon-coding`, "Globals and files": the numbers about locals from decision 11, "196" becomes 197, and the date. `BagButton.lua` in the list of files that create anything visible
-  - `wow-addon-coding`, "Window": the one exception from "Never create a frame with an open bag window as its parent": `BagButton.lua` creates its two buttons while the files load, when the windows are closed (decision 2). That a hidden interface is not a closed bag, and what `leftOpen` is for (decisions 8 and 9). That only `ns.panel:IsShown()` tells whether the panel is open
+  - `wow-addon-coding`, "Window": the one exception from "Never create a frame with an open bag window as its parent": `BagButton.lua` creates its two buttons while the files load, when the windows are closed (decision 2). What `leftOpen` is for (decision 8). That the game's key for hiding the interface closes the bags first, and that no bag has closed when something else hides it, such as a movie (decision 9). That only `ns.panel:IsShown()` tells whether the panel is open
   - `wow-addon-coding`, "Tests": `tests/button_test.lua`, and that bags close and reopen in the client's order with the function in `own_frames.lua`
   - `wow-addon-design`, "Pick the surface": the coin in the rows about the bag panel and about opening it
-  - `wow-addon-development`, "Smoke test": one line for the coin, a swapped bag and the hidden interface
-  - `forever-api.md`: the table "Functions of the game that are new here" of `design.md`, the order in which the game closes and reopens bags (decision 8), and which bag windows lay out when the interface comes back (decision 9)
+  - `wow-addon-development`, "Smoke test": one line for the coin and a swapped bag
+  - `forever-api.md`: the table "Functions of the game that are new here" of `design.md`, the order in which the game closes and reopens bags (decision 8), what the game's key for hiding the interface does before it, and which bag windows lay out when the interface comes back (decision 9)
 - [ ] 3.4 The list of files in `CLAUDE.md`. Verify exactly these two lines are new and nothing else in it has changed:
   - after `UI.lua`: "- `BagButton.lua`: the button with the coin in the title bar of the game's bag windows, which opens and closes the bag panel"
   - after `tests/panel_test.lua`: "- `tests/button_test.lua`: checks the button with the coin: its look, place, clicks and tooltip, also while the game closes and reopens the bags, with the stand-ins of `tests/own_frames.lua`"
@@ -73,7 +73,7 @@
 Every point of sheet "To look at in the game" is in here. What to do if one fails stands there and under "Risks" in `design.md`. Restart the game completely after the update, because there is a new file.
 
 - [ ] 4.1 **Owner:** open the bags, combined and separate. The coin is left of the X, sharp and at the same height, and does not touch "Backpack". Point at it, press it, click it: it gets brighter, then pressed in with a gold frame. The tooltip covers neither the panel nor the X. Send a screenshot of each, with the panel open and closed
-- [ ] 4.2 **Owner:** with "Open with the bags" off and on, open and close the panel with the coin, then close and open the bags: the option decides again. Do it once with `/baggregate` instead, and hide the interface once and bring it back: coin and panel always agree, and the panel is as you left it
+- [ ] 4.2 **Owner:** with "Open with the bags" off and on, open and close the panel with the coin, then close and open the bags: the option decides again. Do it once with `/baggregate` instead: coin and panel always agree
 - [ ] 4.3 **Owner:** with combined bags, and again with a single separate bag open, replace that bag by another one in the bag bar. Then switch between combined and separate bags in the menu of the bag's picture. Each once with the panel open and once closed: it stays as it was and does not blink
 - [ ] 4.4 **Owner:** the highlight. Point at a row with combined and with separate bags: glow and darkening lie over the bags. Open a window that lies on the bags and point again: it stays on top. Then open the bank with combined bags: coin and X stay free
 - [ ] 4.5 **Owner:** in a fight, click the coin twice and point at a row, then use an item from the bags. Type `/reload` in a fight. There is no line about a blocked action in the chat
