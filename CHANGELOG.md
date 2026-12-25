@@ -6,8 +6,9 @@ After the update, restart the game completely: this version has two new files, `
 
 ### The XP history
 
-- **A new History button** in the large XP tracker opens it: your finished XP sessions in one list for all your characters, the one started last on top, each with its length, levels, character and XP per hour. Place and day are those where you pressed Start.
+- **A new History button** in the large XP tracker opens it: your finished XP sessions in one list for all your characters, the one started last on top, each with its length, levels, character and XP per hour. Place and day are those where you pressed Start. Two characters with the same first name look alike.
 - **It opens only there.** While the XP tracker is small, closed or switched off, you cannot open it. If it is already open, it stays open when you make the tracker small or close it.
+- **It closes** with Escape, when you close the game's options, and when you lose control of your character, for example through fear, as the gold history does.
 - **The best XP per hour** stands at the top. It only counts sessions of at least 10 minutes whose last level is your present level or up to 2 below it, from any of your characters, because XP per hour grows with the level. All others stay in the list without a bar, however good they were.
 - **When you reach a new level,** the best number can get smaller, because the best session is then too far below your level. The list keeps it.
 - **The 10 minutes** are only named when you point at a session that is shorter, and in the window while there is nothing to compare. After Reset, the tracker says "Saved to the history." about a short session too, and not that it will never be the best one.
@@ -20,11 +21,14 @@ After the update, restart the game completely: this version has two new files, `
 - **The line under the bar** says "Saved to the history." or why the session was not saved: it was under one minute, nothing was counted, or it made less than 1 XP per hour. Pointing at Reset names only the first two reasons beforehand.
 - **XP sessions that you reset before this update are gone.**
 - **An XP session that you started before this update** goes on. After Reset it stands in the history with the day of the Reset, "Unknown" as the place, and only its last level.
+- **If the game crashes,** the sessions saved since your last login, logout or `/reload` are missing from the history, as with gold.
+- **If you go back to v0.0.7-alpha,** it does not show your saved XP sessions, and its Reset throws the session away. After you update again, the saved ones are back.
 
 ### The rest
 
 - **When you switch the XP tracker off,** its history closes too. What is saved is kept, but until you switch the tracker on again, you cannot open the history or delete from it. Switching one tracker off does not touch the history of the other.
 - **Text Size and Reset Position** on the options page count for both histories.
+- **On a small screen** there is no room for both trackers, both histories and the bag panel at once. The one you open last then lies over another. A click brings the other to the front, and you can drag them.
 - **The XP tracker is wider** in some languages, such as German, French and Russian, because of its third button, and so is its small window. In English it is wider only with very large text.
 - **The gold history** has not changed.
 

@@ -57,9 +57,9 @@ The gold history keeps your finished farming sessions, so that you can compare p
 - **Incomplete** means that some loot was not counted: the tracker said so during the session, or the price of an item was still loading when you pressed Reset. In Korean, and in any other language where only coins count, every session is incomplete.
 - **To delete a session**, point at its row and click the red X. The game asks first. A deleted session cannot be brought back.
 
-All your characters share one list, and nothing leaves it unless you delete it.
+All your characters share one list, and nothing leaves it unless you delete it. In both histories, two characters with the same first name look alike.
 
-You can drag the window. It closes with its X and with Escape, and stays open when you close the gold tracker or make it small. If the game crashes, the sessions saved since your last login, logout or `/reload` are lost.
+You can drag the window. It closes with its X, with Escape and when you lose control of your character, for example through fear. It stays open when you close the gold tracker or make it small. If the game crashes, the sessions saved since your last login, logout or `/reload` are lost.
 
 ## The XP tracker
 
@@ -85,7 +85,7 @@ Dragging, closing, logging out, `/reload` and a crash work as in the gold tracke
 
 ## The XP history
 
-The XP history keeps your finished XP sessions. Open and close it with the **History** button in the large XP tracker, also at level 60. There is no other way to open it. It works like the [gold history](#the-gold-history): one list for all your characters, the session started last on top, a red X for deleting, and the same ways to drag and close it. It stays open when you close the XP tracker or make it small. This is different:
+The XP history keeps your finished XP sessions. Open and close it with the **History** button in the large XP tracker, also at level 60. There is no other way to open it. It works like the [gold history](#the-gold-history): one list for all your characters, the session started last on top, a red X for deleting, the same ways to drag and close it, and the same loss if the game crashes. It stays open when you close the XP tracker or make it small. This is different:
 
 - **The number at the top** is the best XP per hour among the sessions that are compared. These are the ones of at least 10 minutes whose last level is your present level or up to 2 below it, whichever of your characters they belong to. The title names the levels, for example "Best XP per Hour, Levels 21-23". XP per hour grows with the level, so if all sessions counted, the best one would usually be from your highest character. And in a session of a few minutes, one large quest would be enough to make it the best. In one of just over 10 minutes it still can be.
 - **When you reach a new level**, the best number can get smaller, because the best session is then too far below your level. It stays in the list.
