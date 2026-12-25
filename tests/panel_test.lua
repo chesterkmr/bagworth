@@ -15,6 +15,7 @@ local ROOM = WIDTH + 11 -- what the panel needs left of the bags
 local LEFT_OF, ABOVE = "BOTTOMRIGHT at BOTTOMLEFT -11 0 of ", "BOTTOMRIGHT at TOPRIGHT 0 8 of "
 local RIGHT_OF, BELOW = "BOTTOMLEFT at BOTTOMRIGHT 11 0 of ", "BOTTOMRIGHT at BOTTOMRIGHT 0 -341 of "
 local ABOVE_IN_LEFT_HALF, BELOW_IN_LEFT_HALF = "BOTTOMLEFT at TOPLEFT 0 8 of ", "BOTTOMLEFT at BOTTOMLEFT 0 -341 of "
+local WITHOUT_ROOM = ABOVE_IN_LEFT_HALF -- at any side, in both halves of the screen
 local HEIGHT, ROW, FULL_HEIGHT = 183, 28, 333 -- of the panel with one row, of each further row, and below the bags
 
 -- Of the game's fonts at the normal Text Size. That of the number is the one that UI.lua gives it.
@@ -57,7 +58,8 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   end
   function Own:GetUnboundedStringWidth() return self:GetUnboundedStringWidthForText(self.text) end
   function Own:SetAlpha(alpha) self.alpha = alpha end
-  function Own:SetValue(value) self.value = value end
+  function Own:SetValue(value) self.value, self.isGliding = value, true end
+  function Own:SetToTargetValue() self.isGliding = false end
   function Own:SetStatusBarColor(...) self.tint = table.concat({ ... }, " ") end
   Own.SetVertexColor = Own.SetStatusBarColor
   function Own.SetupMenu(_, fill) fillMenu = fill end
@@ -180,11 +182,14 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     timers = {}
     for _, timer in ipairs(dueTimers) do timer() end
   end
-  local function fire(event, ...)
+  local function tell(event, ...)
     for index = 1, #created do
       local frame = created[index]
       if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
     end
+  end
+  local function fire(event, ...)
+    tell(event, ...)
     nextFrame()
   end
   -- Only the one of the bag panel. The other windows have owners of their own.
@@ -211,11 +216,11 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     if left then edges[name] = { left = left, top = top, right = right, bottom = bottom } end
   end
   function game.putBank(...) putWindow("bank", ...) end
-  -- left, top: from the lower left corner of the screen, in units of the bag.
+  -- left, top: from the lower left corner of the screen, in units of the bag. width, height: 178 and 258 if left out.
   -- number: 0 for the combined bags, -1 for the keyring.
-  function game.putBag(number, left, top)
+  function game.putBag(number, left, top, width, height)
     local name = ({ [0] = "combined bags", [-1] = "keyring" })[number] or "bag " .. number
-    putWindow(name, left, top, left and left + 178, left and top - 258)
+    putWindow(name, left, top, left and left + (width or 178), left and top - (height or 258))
   end
   function game.openBag(number, left, top) -- also moves a bag that is open
     game.putBag(number, left, top)
@@ -225,6 +230,18 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     game.putBag(number, nil)
     game.layOut()
   end
+  -- The game closes bags and opens bags in one go, and the next frame has not begun afterwards.
+  -- closed, opened: lists of { number, left, top }, as for putBag. isByEvents: as for standIns.reopenBags.
+  function game.reopen(closed, opened, isByEvents)
+    standIns.reopenBags({
+      hide = function(bag) game.putBag(bag[1], nil) end,
+      show = function(bag) game.putBag(unpack(bag)) end,
+      isCombined = function(bag) return bag[1] == 0 end,
+      layOut = function() afterLayout() end,
+      update = function() tell("BAG_UPDATE", 0) end,
+    }, closed, opened, isByEvents)
+  end
+  game.nextFrame = nextFrame
   function game.meet() fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW") end -- a banker, a vendor or a mailbox
   function game.openBank(...)
     game.putBank(...)
@@ -237,16 +254,32 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
 
   function game.typeCommand(word) globals.SlashCmdList.BAGGREGATE(word or "") end
   function game.clickEntry(mouseButton) environment[toc.entry.click]("Baggregate", mouseButton) end -- at the minimap
-  -- When the interface comes back, each bag window lays out the bags again. Here that is before the panel's OnShow. In
-  -- which order the game does it is not known.
-  uiParent:SetScript("OnShow", function() afterLayout() end)
-  function game.showInterface(shown)
+  -- Each open bag window lays out the bags when it disappears with the interface. When the interface comes back, only
+  -- the combined one does: Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:808, 811-838, 2860. Whether that comes
+  -- before or after the scripts of our panel is not known, so a test can choose with game.laysOutLate.
+  for isLate, frame in pairs({ [false] = uiParent, [true] = createFrame("Frame", nil, uiParent) }) do
+    local function isTurn() return isLate == (game.laysOutLate or false) end
+    frame:SetScript("OnShow", function()
+      if frame == uiParent then -- Blizzard_UIParent/UIParent.lua:5-7
+        globals.EventRegistry:TriggerEvent("UI.TopLevelParentShown")
+      end
+      if isTurn() and isOpen["combined bags"] then afterLayout() end
+    end)
+    frame:SetScript("OnHide", function()
+      for name, isWindowOpen in pairs(isOpen) do
+        if isTurn() and isWindowOpen and name ~= "bank" then afterLayout() end
+      end
+    end)
+  end
+  -- isSameFrame: true if the next frame should not begin yet.
+  function game.showInterface(shown, isSameFrame)
     uiParent:SetShown(shown)
-    nextFrame()
+    if not isSameFrame then nextFrame() end
   end
 
+  function game.fill(changedStacks) stacks = changedStacks end -- does not tell the addon anything
   function game.change(changedStacks)
-    stacks = changedStacks
+    game.fill(changedStacks)
     fire("BAG_UPDATE", 0)
   end
   function game.load(item, price)
@@ -467,6 +500,12 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     end
     return 0
   end
+  -- How many lights have started, together with the parts of the bar that glide to their place.
+  function game.motions()
+    local count = 0
+    for _, object in ipairs(created) do count = count + (object.starts or 0) + (object.isGliding and 1 or 0) end
+    return count
+  end
   function game.art() return blue, light, title, tickers end
 
   -- The mouse on the title
@@ -580,7 +619,7 @@ do
   game.openBank(16, 650, 1000 - ROOM, 150)
   expectEqual("just enough room beside the bank", game.place(), LEFT_OF .. "bag 1")
   game.openBank(16, 650, 1000 - ROOM + 1, 150)
-  expectEqual("no room beside the bank", game.place(), ABOVE .. "bag 2")
+  expectEqual("no room beside the bank", game.place(), WITHOUT_ROOM .. "bag 2")
 end
 
 do
@@ -612,14 +651,16 @@ for name, case in pairs({
   -- The game's own bags: 85 above the lower edge of the screen and 10 before the bars
   ["the bank is closed"] = { LEFT_OF .. "bag 1", bags = { { 1177, 343 } } },
   ["the bank is open"] = { ABOVE .. "bag 1", bags = { { 1177, 343 } }, bank = { 16, 650, 915, 150 } },
-  ["no side has room"] = { ABOVE .. "bag 2", bags = { { 1177, 343 }, { 1177, 609 } }, bank = { 16, 650, 915, 150 } },
+  ["no side has room"] = {
+    WITHOUT_ROOM .. "bag 2", bags = { { 1177, 343 }, { 1177, 609 } }, bank = { 16, 650, 915, 150 },
+  },
   ["bars of 288"] = { ABOVE .. "bag 1", bags = { { 889, 343 } }, bank = { 16, 650, 740, 150 }, bars = 288 },
-  ["bars of 720"] = { ABOVE .. "bag 1", bags = { { 457, 343 } }, bank = { 16, 650, 440, 150 }, bars = 720 },
+  ["bars of 720"] = { WITHOUT_ROOM .. "bag 1", bags = { { 457, 343 } }, bank = { 16, 650, 440, 150 }, bars = 720 },
   ["bars of 288, right is saved"] = {
     ABOVE .. "bag 1", side = "right", bags = { { 889, 343 } }, bank = { 16, 650, 740, 150 }, bars = 288,
   },
   ["bars of 720, right is saved"] = {
-    ABOVE .. "bag 1", side = "right", bags = { { 457, 343 } }, bank = { 16, 650, 440, 150 }, bars = 720,
+    WITHOUT_ROOM .. "bag 1", side = "right", bags = { { 457, 343 } }, bank = { 16, 650, 440, 150 }, bars = 720,
   },
 
   -- Bags that another addon has moved
@@ -653,6 +694,31 @@ do
   local case = { bags = { { 100, 768 } }, bank = { 300, 480, 700, 100 } }
   expectEqual("one row right of a high bag", placeOf(case), RIGHT_OF .. "bag 1")
   expectEqual("six rows right of a high bag", placeOf(case, SIX_ROWS), ABOVE_IN_LEFT_HALF .. "bag 1")
+end
+
+-- Without room at any side the panel leaves the upper right corner of the combined bags free, where the coin begins 378
+-- from their left edge. A panel of 375, here because of the loading note, is about the widest that does.
+for width, case in pairs({
+  [WIDTH] = { { { RAG, 5 } }, 1 }, [375] = { { { { id = 8, quality = 0 }, 1 } }, 1.27 },
+}) do
+  for _, side in ipairs({ "left", "above", "right", "below" }) do
+    local at = (", panel of %d, chosen: %s"):format(width, side)
+    local game = newGame(case[1], { panelSide = side }, true, case[2])
+    game.tellsHeldEdges = true
+    game.putBank(16, 650, 915, 150)
+    game.putBag(0, 925, 645, 430, 560)
+    game.layOut()
+    expectEqual("width" .. at, game.width(), width)
+    expectEqual("the coin stays free" .. at, game.place(), WITHOUT_ROOM .. "combined bags")
+    assert(game.BaggregatePanel:GetRight() - 925 <= 378, "the panel covers the coin" .. at)
+  end
+end
+
+-- At the right edge of the screen, 1365 from the left one, it only goes as far to the left as it must.
+for bagLeft, panelLeft in pairs({ [1112] = 1112, [1113] = 1113, [1114] = 1113, [1177] = 1113 }) do
+  local _, game = placeOf({ bags = { { bagLeft, 768 } }, bank = { 16, 768, bagLeft, 0 } })
+  game.tellsHeldEdges = true
+  expectEqual("no side has room, bag at " .. bagLeft, game.BaggregatePanel:GetLeft(), panelLeft)
 end
 
 -- The side, with a choice
@@ -760,7 +826,7 @@ do
   game.openBag(-1, 1000, 300)
   game.showInterface(false)
   game.typeCommand()
-  game.showInterface(true) -- the bags are laid out before the panel was ever drawn
+  game.showInterface(true)
   expect("the first drawing comes with the interface", game, "50", "Poor 50 100%", "")
   expectEqual("beside the keyring", game.place(), LEFT_OF .. "keyring")
 end
@@ -1052,10 +1118,10 @@ for _, side in ipairs({ "left", "above", "right", "below" }) do
   game.pickUp()
   for left = 0, 1113, 371 do
     game.carry(left, 100)
-    expectEqual("no side has room, blue place", game.landing(), "1103 585 252 183")
+    expectEqual("no side has room, blue place", game.landing(), "1113 585 252 183")
   end
   game.letGo()
-  expectSide("no side has room, chosen: " .. side, game, ABOVE, saved)
+  expectSide("no side has room, chosen: " .. side, game, WITHOUT_ROOM, saved)
 end
 
 -- Beside the game's own bags, wherever the panel is carried
@@ -1079,7 +1145,8 @@ for bars, case in pairs({ [0] = { 1177, 915 }, [288] = { 889, 740 }, [720] = { 4
       game.carry(unpack(corner))
       isSeen[game.landing()] = true
     end
-    local above = ("%d 351 252 183"):format(bagLeft + 178 - WIDTH)
+    local hasNoRoom = bars == 720 and isBankOpen -- at any side
+    local above = ("%d 351 252 183"):format(hasNoRoom and bagLeft or bagLeft + 178 - WIDTH)
     expectEqual("above" .. at, isSeen[above], true)
     expectEqual("left" .. at, isSeen[("%d 85 252 183"):format(bagLeft - ROOM)], not isBankOpen or nil)
     local count = 0
@@ -1444,7 +1511,7 @@ for name, case in pairs({
   ["right"] = { "793 1041 140 328", MIDDLE, AT_RIGHT },
   ["below"] = { "530 778 99 437", HIGH, { 526, 101 } },
   ["left, held at the top of the screen"] = { "341 589 583 771", { 600, 868 }, { 337, 585 } },
-  ["above, held on the screen"] = { "1107 1355 583 771", { 1177, 768 }, { 0, 0 }, { 16, 768, 1177, 0 } },
+  ["above, held on the screen"] = { "1117 1365 583 771", { 1177, 768 }, { 0, 0 }, { 16, 768, 1177, 0 } },
 }) do
   local game = dragGame(case[2], nil, case[4])
   local blue, light = game.art()
@@ -1661,6 +1728,184 @@ do
     expectEqual("a saved value that is no false: " .. tostring(value), isShown(game), true)
     expectEqual("still saved: " .. tostring(value), game.save().opensWithBags, value)
   end
+end
+
+-- The panel stays as the player left it until the bags close
+
+-- closed: the bags that are open, as for game.reopen. opens: what "Open with the bags" says. isOpen: whether the player
+-- leaves the panel open.
+local function leftGame(closed, opens, isOpen, side)
+  local game = newGame({ { RAG, 5 } }, { opensWithBags = opens, panelSide = side }, true)
+  for _, bag in ipairs(closed) do game.openBag(unpack(bag)) end
+  expectEqual("the option decides at first", game.BaggregatePanel:IsShown(), opens)
+  if opens ~= isOpen then game.typeCommand() end
+  return game
+end
+-- The bags hold one sword by now, and the panel has to know it. place: where an open panel stands.
+local function expectLeft(name, game, isOpen, place)
+  expectEqual(name .. ", shown", game.BaggregatePanel:IsVisible(), isOpen)
+  if isOpen then
+    expect(name, game, "200", "Uncommon 200 100%", "")
+    expectEqual(name .. ", place", game.place(), place)
+  end
+  expectEqual(name .. ", motions and sounds", game.motions() + #game.sounds, 0)
+end
+-- The player closes all bags, which closes the panel before anything else happens, and opens them again later.
+local function expectAnew(name, game, bags, opens)
+  game.reopen(bags, {})
+  expectEqual(name .. ", then the bags close", game.BaggregatePanel:IsShown(), false)
+  game.nextFrame()
+  expectEqual(name .. ", then the bags are closed", game.BaggregatePanel:IsShown(), false)
+  for _, bag in ipairs(bags) do game.openBag(unpack(bag)) end
+  expectEqual(name .. ", then the bags open again", game.BaggregatePanel:IsShown(), opens)
+end
+-- Calls check for the option on and off, each with the panel left open and closed.
+local function forEachWay(check)
+  for _, opens in ipairs({ true, false }) do
+    for _, isOpen in ipairs({ true, false }) do
+      check(opens, isOpen, (", option %s, panel %s"):format(opens and "on" or "off", isOpen and "open" or "closed"))
+    end
+  end
+end
+
+-- Above is chosen. There is room above the bags in the middle, but not above the high ones.
+for name, case in pairs({
+  ["a bag is put on, combined"] = {
+    closed = { { 0, unpack(MIDDLE) } }, opened = { { 0, unpack(HIGH) } }, place = LEFT_OF .. "combined bags",
+  },
+  ["a bag is replaced, combined"] = {
+    closed = { { 0, unpack(MIDDLE) } }, opened = { { 0, unpack(HIGH) } }, place = LEFT_OF .. "combined bags",
+    isByEvents = true,
+  },
+  ["a bag is replaced, a single separate one"] = {
+    closed = { { 1, unpack(MIDDLE) } }, opened = { { 1, unpack(HIGH) } }, place = LEFT_OF .. "bag 1",
+    isByEvents = true,
+  },
+  ["from combined to separate bags"] = {
+    closed = { { 0, unpack(MIDDLE) } }, opened = { { 1, 789, 300 }, { 2, 789, 566 }, { 3, unpack(MIDDLE) } },
+    place = ABOVE .. "bag 3",
+  },
+  ["from separate to combined bags"] = {
+    closed = { { 1, 789, 300 }, { 2, 789, 566 }, { 3, unpack(MIDDLE) } }, opened = { { 0, unpack(MIDDLE) } },
+    place = ABOVE .. "combined bags",
+  },
+}) do
+  forEachWay(function(opens, isOpen, at)
+    local game = leftGame(case.closed, opens, isOpen, "above")
+    game.fill({ { SWORD, 1 } })
+    game.reopen(case.closed, case.opened, case.isByEvents)
+    expectLeft(name .. at .. ", in the same frame", game, isOpen, case.place)
+    game.nextFrame()
+    expectLeft(name .. at .. ", in the next frame", game, isOpen, case.place)
+    expectAnew(name .. at, game, case.opened, opens)
+  end)
+end
+
+forEachWay(function(opens, isOpen, at)
+  local bag, other = { 1, unpack(MIDDLE) }, { 2, 411, 400 }
+  local game = leftGame({ bag }, opens, isOpen)
+  game.reopen({ bag }, {}, true)
+  expectEqual("the only open bag is taken off" .. at, game.BaggregatePanel:IsShown(), false)
+  game.nextFrame()
+  game.openBag(unpack(other))
+  expectEqual("another bag opens after it" .. at, game.BaggregatePanel:IsShown(), opens)
+
+  for _, swapped in ipairs({ bag, other }) do
+    game = leftGame({ bag, other }, opens, isOpen)
+    local hides = 0
+    game.BaggregatePanel:HookScript("OnHide", function() hides = hides + 1 end)
+    game.reopen({ swapped }, { swapped }, true)
+    game.nextFrame()
+    local name = ("bag %d is replaced beside another one"):format(swapped[1]) .. at
+    expectEqual(name, game.BaggregatePanel:IsShown(), isOpen)
+    expectEqual(name .. ", hidden in between", hides, 0)
+    if isOpen then expectEqual(name .. ", place", game.place(), LEFT_OF .. "bag 2") end
+    expectAnew(name, game, { bag, other }, opens)
+  end
+end)
+
+for _, opens in ipairs({ true, false }) do
+  for _, side in ipairs({ "left", "above" }) do
+    local name = ("a bag is replaced during a drag, option %s, chosen: %s"):format(tostring(opens), side)
+    local saved, place = side ~= "left" and side or nil, side == "left" and LEFT_OF or ABOVE
+    local bag = { 1, unpack(MIDDLE) }
+    local game = leftGame({ bag }, opens, true, saved)
+    game.pickUp()
+    game.carry(unpack(AT_RIGHT))
+    game.reopen({ bag }, { bag }, true)
+    expectSide(name, game, place, saved)
+    game.letGo()
+    game.nextFrame()
+    expectSide(name .. ", let go", game, place, saved)
+    expectEqual(name .. ", shown", game.BaggregatePanel:IsVisible(), true)
+    expectEqual(name .. ", light", game.lights(), 0)
+  end
+end
+
+-- The whole interface is hidden with the bags open and comes back, as at a movie: Blizzard_FrameXML/MovieFrame.lua:62.
+-- The game's own key for it closes all bags first: Blizzard_FrameXML/Bindings_Camelot.xml:1310-1318.
+for kind, bags in pairs({
+  combined = { { 0, unpack(MIDDLE) } }, separate = { { 1, unpack(MIDDLE) }, { 2, 411, 400 } },
+}) do
+  local place = kind == "combined" and LEFT_OF .. "combined bags" or LEFT_OF .. "bag 2"
+  for _, laysOutLate in ipairs({ false, true }) do
+    forEachWay(function(opens, isOpen, at)
+      at = (", %s bags, laid out %s"):format(kind, laysOutLate and "late" or "early") .. at
+      local function newHidden()
+        local game = leftGame(bags, opens, isOpen)
+        game.laysOutLate = laysOutLate
+        game.showInterface(false)
+        expectEqual("the interface is hidden, the panel in sight" .. at, game.BaggregatePanel:IsVisible(), false)
+        game.fill({ { SWORD, 1 } })
+        return game
+      end
+
+      local game = newHidden()
+      game.showInterface(true, true)
+      expectLeft("the interface is back" .. at .. ", in the same frame", game, isOpen, place)
+      game.nextFrame()
+      expectLeft("the interface is back" .. at .. ", in the next frame", game, isOpen, place)
+      expectAnew("the interface is back" .. at, game, bags, opens)
+
+      game = newHidden()
+      game.typeCommand()
+      game.showInterface(true)
+      expectLeft("the command while the interface is hidden" .. at, game, not isOpen, place)
+      expectAnew("the command while the interface is hidden" .. at, game, bags, opens)
+
+      game = newHidden()
+      for _, bag in ipairs(bags) do game.putBag(bag[1], nil) end -- out of sight they close without a layout
+      game.showInterface(true)
+      expectEqual("the bags have closed meanwhile" .. at, game.BaggregatePanel:IsShown(), false)
+      game.openBag(unpack(bags[1]))
+      expectEqual("the bags have closed meanwhile, then one opens" .. at, game.BaggregatePanel:IsShown(), opens)
+
+      for _, bagOpens in ipairs({ false, true }) do -- while the interface is hidden
+        game = leftGame(bags, opens, isOpen)
+        game.laysOutLate = laysOutLate
+        game.reopen(bags, {})
+        game.showInterface(false)
+        if bagOpens then game.openBag(unpack(bags[1])) end
+        game.showInterface(true)
+        expectEqual("hidden by the key" .. at, game.BaggregatePanel:IsShown(), bagOpens and opens)
+      end
+    end)
+  end
+end
+
+for _, side in ipairs({ "left", "above" }) do
+  local saved, place = side ~= "left" and side or nil, side == "left" and LEFT_OF or ABOVE
+  local name = "the interface is back after a drag, chosen: " .. side
+  local game = leftGame({ { 1, unpack(MIDDLE) } }, false, true, saved)
+  game.pickUp()
+  game.carry(unpack(AT_RIGHT))
+  game.showInterface(false)
+  expectEqual("the interface is hidden during a drag, left over", game.leftovers(), "")
+  game.showInterface(true)
+  game.letGo()
+  expectSide(name, game, place, saved)
+  expectEqual(name .. ", shown", game.BaggregatePanel:IsVisible(), true)
+  expectEqual(name .. ", light", game.lights(), 0)
 end
 
 -- The buttons of trackers that are switched off

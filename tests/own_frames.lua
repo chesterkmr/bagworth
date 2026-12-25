@@ -485,6 +485,32 @@ function standIns.newTrigger(callbacks)
   end
 end
 
+-- The game closes bag windows and opens them again, all in one frame, in the order of the client. The numbers are lines
+-- of Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua. What the player does:
+-- 1. Switches between combined and separate bags. One call closes all windows and opens each bag that was open, 2474.
+-- 2. Puts on a bag, with combined bags. One call closes the window and opens it, 2502.
+-- 3. Takes off or replaces a bag. The first event closes the window that shows it, 594 and 2536, and the second one
+--    opens it again if there is a bag, 2518. BAG_UPDATE comes between them:
+--    github.com/DomenikIrrgang/wowlua, docs/reference/api/notes/BAG_UPDATE.md
+-- The game lays out its bags after each window that closes, 808, or opens, 1314. The combined one also does it in its
+-- OnShow, 2860.
+-- closed, opened: lists of windows, as the functions of the test take them. With nothing in opened this is also how the
+-- player closes the bags. isByEvents: true for the third row.
+-- act: what the test does for the game: hide(window), show(window), isCombined(window), layOut() and update() for
+-- BAG_UPDATE. None of them may call back what waits for the next frame.
+function standIns.reopenBags(act, closed, opened, isByEvents)
+  for _, window in ipairs(closed) do
+    act.hide(window)
+    act.layOut()
+  end
+  if isByEvents then act.update() end
+  for _, window in ipairs(opened) do
+    act.show(window)
+    if act.isCombined(window) then act.layOut() end
+    act.layOut()
+  end
+end
+
 -- The small form of a tracker
 
 local PLAY, PAUSE = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-", "Interface\\TimeManager\\PauseButton"

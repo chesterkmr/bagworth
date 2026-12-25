@@ -13,8 +13,8 @@
 
 ## 1. The panel stays as it was left
 
-- [ ] 1.1 Give the tests the client's order, before `UI.lua` is touched (`design.md`, "Tests"): the function in `tests/own_frames.lua` that plays the three rows of decision 8, and in `tests/panel_test.lua` a hidden interface that lays out once for each open bag window when it hides, and when it comes back only for the combined window. The interface that comes back also triggers `UI.TopLevelParentShown`. Verify all checks pass with today's `UI.lua` and no expected value changed, as they did when it was tried
-- [ ] 1.2 `followBags` and `queueLook` with `leftOpen` (decision 8), one new local at file level (decision 11). Correct the comment above `followBags`. Verify all checks pass, and `tests/panel_test.lua` covers, each with the option on and off:
+- [x] 1.1 Give the tests the client's order, before `UI.lua` is touched (`design.md`, "Tests"): the function in `tests/own_frames.lua` that plays the three rows of decision 8, and in `tests/panel_test.lua` a hidden interface that lays out once for each open bag window when it hides, and when it comes back only for the combined window. The interface that comes back also triggers `UI.TopLevelParentShown`. Verify all checks pass with today's `UI.lua` and no expected value changed, as they did when it was tried
+- [x] 1.2 `followBags` and `queueLook` with `leftOpen` (decision 8), one new local at file level (decision 11). Correct the comment above `followBags`. Verify all checks pass, and `tests/panel_test.lua` covers, each with the option on and off:
   - "A bag is swapped while the panel is open" and "A bag is swapped while the panel is closed", for both rows about a bag, with combined bags and with a single separate one
   - "Between combined and separate bags" in both directions, with the chosen side above
   - at the end of the same frame, before the next one begins, the panel is already as it was left, and it was scanned and placed anew
@@ -22,11 +22,11 @@
   - closed by the player and opened again in a later frame: the option decides. The panel is hidden at once at the closing, before any timer runs
   - a swap while another bag stays open changes nothing, and a swap during a drag ends the drag and saves no side
   - it fails when `leftOpen` is not cleared in the next frame, and when it is never set
-- [ ] 1.3 The hidden interface (decision 9). Verify all checks pass, and `tests/panel_test.lua` covers "The interface is hidden" with combined and with separate bags, option on and off, panel open and closed; "The bags close while the interface is hidden"; `/baggregate` typed while it is hidden; and that a drag still ends
-- [ ] 1.4 No side has room (decision 10): the third argument of `spotAt`. Verify all checks pass, and:
+- [x] 1.3 The hidden interface (decision 9). Verify all checks pass, and `tests/panel_test.lua` covers "The interface is hidden" with combined and with separate bags, option on and off, panel open and closed; "The bags close while the interface is hidden"; `/baggregate` typed while it is hidden; and that a drag still ends
+- [x] 1.4 No side has room (decision 10): the third argument of `spotAt`. Verify all checks pass, and:
   - only the six places in `tests/panel_test.lua` that `design.md` names under "Tests" get other expected values. The blue place is "1113 585 252 183" instead of "1103 585 252 183", the one held on the screen "1117 1365 583 771" instead of "1107 1355 583 771"
   - it covers "The coin stays free" with a combined window 430 wide and a panel of 252 and of 375: the panel ends left of 378 from the left edge of the bags. And "No side has room at the right edge of the screen"
-- [ ] 1.5 Verify that the room for locals is what decision 11 says. In a copy of `UI.lua` outside the repo, compile with `luajit -bl` after adding 1 and then 2 locals right above the block of the minimap, and 3 and then 4 at the end: the smaller number passes, the larger one does not. If the numbers differ, report them, because task 3.3 writes them down
+- [x] 1.5 Verify that the room for locals is what decision 11 says. In a copy of `UI.lua` outside the repo, compile with `luajit -bl` after adding 1 and then 2 locals right above the block of the minimap, and 3 and then 4 at the end: the smaller number passes, the larger one does not. If the numbers differ, report them, because task 3.3 writes them down
 
 ## 2. The coin
 

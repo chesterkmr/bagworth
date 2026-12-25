@@ -1343,12 +1343,13 @@ local heightAtLook -- contentHeight when the panel last looked for a side
 -- Returns where the panel would stand at that side of the bags: what its lower corner hangs on, its place on the
 -- screen, and whether it has room there. The client holds the panel on the screen, so along that side it is held there
 -- first and then looked at.
--- bags: from measureBags.
-local function spotAt(side, bags)
+-- bags: from measureBags. edgeInLine: "LEFT" or "RIGHT", for above and below the bags. bags.outerEdge if left out.
+local function spotAt(side, bags, edgeInLine)
   local width = panel:GetWidth()
   local height = TITLE_BAR_HEIGHT + getHeightAt(side, heightAtLook) + PADDING_BOTTOM
 
-  local bag, corner, bagEdge, bagCorner = bags.lowest, bags.outerEdge, "BOTTOM", bags.outerEdge
+  edgeInLine = edgeInLine or bags.outerEdge
+  local bag, corner, bagEdge, bagCorner = bags.lowest, edgeInLine, "BOTTOM", edgeInLine
   local x, y = 0, 0
   if side == "left" then
     corner, bagCorner, x = "RIGHT", "LEFT", -GAP_BESIDE_BAGS
@@ -1395,7 +1396,7 @@ local function chosenSide()
 end
 
 -- Returns the spot at the player's side, or else at the first side with room. Without any the panel is above the bags,
--- held on the screen.
+-- held on the screen. Their left edges are in line then, so that the upper right corner of the bags stays free.
 local function spotNow(bags)
   local spot = spotAt(chosenSide() or "left", bags)
   if spot.hasRoom then return spot end
@@ -1403,7 +1404,7 @@ local function spotNow(bags)
     spot = spotAt(side, bags)
     if spot.hasRoom then return spot end
   end
-  return spotAt("above", bags)
+  return spotAt("above", bags, "LEFT")
 end
 
 -- Returns the spot with room that is nearest to the carried panel, from middle to middle. If two are equally near, the
@@ -1789,11 +1790,15 @@ EventRegistry:RegisterCallback("Baggregate.TextSize", measureAndRedraw, ns)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndRedraw, ns)
 
 -- Runs after the game has laid out its bag windows, which it does whenever one opens, closes or moves.
--- Only the first bag opens the panel and only the last one closes it. If the player closes the panel
--- in between, it stays closed until the bags are opened anew.
+-- Only the first bag opens the panel and only the last one closes it. In between it stays as the player leaves it.
+-- When the player swaps a bag or switches between combined and separate bags, the game closes the bags and opens them
+-- again in one frame. Nothing tells that they will come back, so the panel closes too. leftOpen says how it was.
+-- When the whole interface is hidden, for example by a movie, no bag has closed. The panel comes back with it.
 -- BaggregateDB.opensWithBags: false if the first bag should not open it. Anything else counts as on.
 local bagsWereOpen = false
+local leftOpen -- whether the panel was open when the last bag closed, nil from the next frame on
 local function followBags()
+  if not UIParent:IsShown() then return end
   local bagsAreOpen = false
   for _, window in ipairs(bagWindows) do
     if window:IsVisible() and window:GetID() ~= Enum.BagIndex.Keyring then
@@ -1803,8 +1808,9 @@ local function followBags()
   if bagsAreOpen ~= bagsWereOpen then
     bagsWereOpen = bagsAreOpen
     if not bagsAreOpen then
+      leftOpen = panel:IsShown()
       panel:Hide()
-    elseif BaggregateDB.opensWithBags ~= false then
+    elseif leftOpen or leftOpen == nil and BaggregateDB.opensWithBags ~= false then
       panel:Show()
     end
   end
@@ -1827,6 +1833,7 @@ local function queueLook()
       wereBagsLaidOut = false
       followBags()
     end
+    leftOpen = nil -- last, because the look itself may find the bags closed
   end)
 end
 
@@ -1980,6 +1987,11 @@ local function onAddonLoaded(loadedAddonName)
     wereBagsLaidOut = true
     queueLook() -- another addon may move the bags after this
   end)
+  -- The game may close the bags while the interface is hidden, and then lays out nothing when it comes back.
+  EventRegistry:RegisterCallback("UI.TopLevelParentShown", function()
+    wereBagsLaidOut = true
+    queueLook()
+  end, ns)
   -- Open bags are not laid out again when the bank opens, which may take the room beside them.
   -- The bank window opens at this event and has its final width only at the end of it, so look a frame later.
   -- The event also comes at a vendor or a mailbox.
