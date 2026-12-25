@@ -1,0 +1,77 @@
+# Open points
+
+Last brought up to date: 2026-12-25. Whoever settles or finds a point changes it here in the same commit.
+
+## What comes next
+
+1. **The settings page,** change `add-options-page`. The plan is approved with "Yes, but build later": do not begin before the owner says so. It goes out as v0.0.6-alpha.
+2. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them after the settings page, because they get a switch there; its build sheet keeps a row for it. Not researched and not planned. Questions so far: Where are the prices shown? Which price counts in the bag panel and in the trackers? Which of TSM's price sources? What happens without a price, or without TSM? What does a history mean that mixes both kinds?
+3. **A history for XP sessions.** Decided on 2026-12-23 as a later change of its own. Until then Reset throws the XP session away. What waits for it is in the proposal of `track-xp`, under "Not part of this change" and "Added on 2026-12-23".
+
+Without a place in this order: publishing on CurseForge or Wago. Never decided. What it needs is in `release.md` of the skill `wow-addon-development`.
+
+## Known small bugs, accepted
+
+Read in the code on 2026-12-25, and each is still there. "Noted" marks what was not checked again. "Since" is the first version with it.
+
+**Places of the windows**
+
+- **After a visit to v0.0.4-alpha** a small tracker can drop to the lower edge of the screen. It takes a tracker that had moved up there when it was made large, and was then dragged in the older version. That version does not know the saved `top`. Since v0.0.5-alpha.
+- **A large tracker opens too high once,** if it had moved up at the lower edge, and Text Size got smaller while it was closed, with a login or `/reload` before it opens again. The next opening is right. Noted: by up to 128. Since v0.0.5-alpha.
+- **At the right edge, after 200% text and back,** a window stays further to the left. Only the upper edge is remembered (decision 5 of `minimize-trackers`). Noted: that the client reports the edge it has pushed the window to. Since v0.0.1-alpha.
+- **Login with the interface hidden:** a window that was never dragged is placed before it is measured, so it can stand at a wrong height or over another one until it is opened again. Since v0.0.3-alpha.
+- **A window that was never dragged can lie over another one although there is a free place,** because the search only goes sideways. Rare. Since v0.0.3-alpha.
+
+**Tooltips and the line in the chat**
+
+- **`/reload` within three seconds after login** drops the line about a paused session. The next one comes at the next login. Since v0.0.5-alpha.
+- **In the upper right corner of the screen** the hint of the X covers a small tracker while the mouse is on the X. Noted. Since v0.0.5-alpha.
+- **The hint of Reset can stay during a drag,** if the mouse slips from the window onto the button before the drag begins. A drag hides only the hints made with `ns.addTooltip`. Since v0.0.4-alpha.
+- **The row note about closed bags can replace the tooltip of another addon,** if the panel redraws while the mouse is on that row. Since v0.0.1-alpha.
+
+**Numbers**
+
+- **The entry at the minimap and an open tracker can differ,** because the window works out its number only every 10 seconds while no amount changes. By up to 14% in the second minute of a session, by less than 8% after two minutes. Since v0.0.5-alpha.
+- **XP within half a second of a click:** a kill right before Pause may not count, one right before Start or Resume may count. Since v0.0.3-alpha.
+
+Rarer ones stand under "Risks / Trade-offs" in `design.md` of `track-xp`, `move-bag-panel` and `highlight-bag-items`.
+
+## Open with testers
+
+Two reports of 2026-12-23 are explained but not reproduced: that a session was missing from the history, and that the gold tracker counted loot of another group member. See `lessons.md` of the skill `wow-addon-development`. Still missing: the version, the language of the game, the steps, a screenshot of the line in the chat, and whether the session was missing at once or only after the next login.
+
+## Open in the game
+
+| Change | Unticked checks |
+|---|---|
+| `show-bag-value` | 13 |
+| `highlight-bag-items` | 7 |
+| `track-earnings` | 11 |
+| `keep-session-history` | 14 |
+| `track-xp` | 8 |
+| `move-bag-panel` | 10 |
+| `minimize-trackers` | 9 |
+| **Together** | **72** |
+
+`add-options-page` is not in it, because it is not built. No agent can tick these. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
+
+No check in the game covers two situations yet: kills with experience messages switched off in the chat settings, and a kill right before a loading screen.
+
+## Defaults the owner has not confirmed
+
+The addon is built on them, and each is easy to change. If a later change touches one, ask then. They stand in the proposals:
+
+- `minimize-trackers`, "Not asked yet": 9. The main ones (1, 2, 4, 6, 7 and 8) were told to the owner after the release of v0.0.5-alpha, with the offer to change them. No answer is recorded.
+- `move-bag-panel`, "Assumptions to confirm": 7
+- `track-xp`, "Assumptions to confirm": 5
+- `keep-session-history`, "Assumptions to confirm": 7
+- `track-earnings`, "Assumptions to confirm": 2, numbers 14 and 15
+
+## Archiving
+
+Nothing is archived yet, and `openspec/specs` is empty. It waits for the owner's checks. The order is in the proposal of `add-options-page`, under "Order of archiving".
+
+## Small things in the documents
+
+- The build sheet of `track-xp` cites line 48 of `StatusTrackingBarTemplate.xml` for the atlas of the divider. It is line 52.
+- Decision 14 of `move-bag-panel` does not say what happens when the keyring closes during a drag.

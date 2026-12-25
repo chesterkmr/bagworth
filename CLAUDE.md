@@ -53,6 +53,7 @@ The loop:
 - `tests/tracker_test.lua`: checks what the tracker window shows, counts and saves, with stand-ins it shares with other tests in `tests/own_frames.lua`
 - `tests/history_test.lua`: checks what the history window shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
 - `tests/xp_test.lua`: checks what the XP window shows, counts and saves, and where it opens, with the stand-ins of `tests/own_frames.lua`
+- `openspec/open-points.md`: what comes next, known small bugs that were accepted, and what is still open with testers and in the game
 
 ## Checks
 
@@ -90,4 +91,6 @@ These rules replace any "no commits unless asked" rule from a parent or global C
 - Agents never read or use code from the ElvUI repository (`tukui-org/ElvUI`). Its AGENTS.md forbids using it as AI input, and its license reserves all rights.
 - This repo is public. Keep account names, character names and local paths out of it.
 - Agents keep temporary files in a new folder from `mktemp -d` and delete nothing they did not create.
+- The owner may be playing WoW on the same Mac. Run at most three scripts at once, at low priority (`nice -n 19`), and start a hidden browser only while the game is closed.
+- The temp folder can be cleared at any time. Before a pause, put approved designs and findings that are needed later into the change's folder.
 - If a parent folder has a CLAUDE.md, its general rules (persona, reality filter) still apply here, except its commit rule. The persona is for talking to the user, not for files or agent reports. Its React, NestJS and Prisma sections do not.
