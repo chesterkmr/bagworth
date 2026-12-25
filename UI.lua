@@ -705,15 +705,22 @@ function ns.drawClock(window, session, now)
   return math.floor(seconds / NUMBER_SECONDS)
 end
 
+-- Whether the player has switched the tracker off for this character. Anything else than true counts as on.
+function ns.isOff(window)
+  return window.state.isOff == true
+end
+
 -- Lets the button on the bag panel and the X of the window open and close it, lets its arrow make it small and large,
 -- lets the player drag it, and adds the tooltips of X, arrow, play button and small form.
 -- measureAndDraw: runs when the window appears or changes its form, and for another Text Size, for that also while the
 -- window is closed.
 -- writeDetails: writes the tooltip of the small form. Must not change the session.
--- Returns what the button does, for the command.
+-- stop: runs when the tracker is switched off. Pauses a running session and makes no sound.
+-- Returns what the button does, for the command, and the function that switches the tracker off or on.
 -- window.state: what ns.openAsLeft brings back after a login or a reload.
-function ns.connectWindow(window, button, measureAndDraw, writeDetails)
+function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
   window.state = {} -- until the saved one is there
+  window.panelButton = button -- for ns.openAsLeft
   local function drawButton()
     ns.setSwitch(button, window:IsShown()) -- still true if only the whole interface was hidden
   end
@@ -726,6 +733,20 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails)
     end
     drawButton() -- OnShow and OnHide do not run if the player has hidden the whole interface
     PlaySound(window:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
+  end
+  -- The rest of window.state stays, so that the window comes back as it was.
+  local function switch(isOn)
+    if isOn == not ns.isOff(window) then return end -- it is so already
+    window.state.isOff = not isOn or nil
+    if not isOn then
+      stop()
+      window:Hide()
+    elseif window.state.isOpen then
+      window:Show()
+      ns.placeWindow(window)
+    end
+    button:SetShown(isOn)
+    ns.arrangeButtons()
   end
   -- For whatever changes the height. The upper left corner stays, but at the lower edge of the screen the window moves
   -- up as far as it must, and state.top keeps where it belongs.
@@ -802,13 +823,15 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails)
 
   -- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
   EventRegistry:RegisterCallback("Baggregate.TextSize", function() measureInPlace() end, window)
-  return toggle
+  return toggle, switch
 end
 
 -- For a login or a reload, after the session was taken over: opens the window if the player had left it open, with or
--- without a session. While nothing is saved about the window yet, it opens if there is a session.
+-- without a session. While nothing is saved about the window yet, it opens if there is a session. If the tracker is
+-- switched off, it opens nothing and takes the button away.
 -- name: of the window's table in BaggregateCharacterDB, which is { isOpen = whether it is open, isSmall = whether it
--- has its small form, top = where its upper edge belongs, only while the window had to move up from there }.
+-- has its small form, top = where its upper edge belongs, only while the window had to move up from there, isOff = true
+-- only while the tracker is switched off, which leaves the others as they are }.
 function ns.openAsLeft(window, name, hasSession)
   if type(BaggregateCharacterDB[name]) ~= "table" then
     BaggregateCharacterDB[name] = { isOpen = hasSession }
@@ -820,7 +843,10 @@ function ns.openAsLeft(window, name, hasSession)
   if window.state.isSmall then
     window.sizeButton:Minimize(nil, true) -- only the picture: no callback, no sound
   end
-  if window.state.isOpen then
+  if ns.isOff(window) then
+    window.panelButton:Hide()
+    ns.arrangeButtons()
+  elseif window.state.isOpen then
     window:Show()
     if window:IsUserPlaced() then
       -- What opened before could not see this window and may lie under it, so it looks for its place once more.
@@ -963,22 +989,61 @@ for index = 1, NUM_CONTAINER_FRAMES do
   table.insert(bagWindows, _G["ContainerFrame" .. index])
 end
 
+-- How the slots of the bags look while the player points at a row.
+do -- because Lua allows a file 200 locals at a time, and this one is close to that
+  -- The looks in BaggregateDB.highlight: a strong glow, a white frame, only the others darkened, and none at all
+  local LOOKS = { strong = true, frame = true, dark = true, off = true }
+
+  -- Returns the saved word, nil for the glow. An unknown one, for example from a later version, counts as the glow.
+  function ns.getHighlight()
+    local word = BaggregateDB.highlight
+    if LOOKS[word] then return word end
+  end
+
+  local function createGlow(overlay)
+    local glow = overlay:CreateTexture(nil, "ARTWORK")
+    glow:SetBlendMode("ADD")
+    glow:SetPoint("CENTER", overlay, "CENTER", 0, 0)
+    return glow
+  end
+
+  -- Returns a frame that can lie over a slot, with the parts of every look. Whoever creates it gives it its place.
+  function ns.createOverlay(parent)
+    local overlay = CreateFrame("Frame", nil, parent)
+    overlay.glow, overlay.secondGlow = createGlow(overlay), createGlow(overlay)
+    overlay.frame = overlay:CreateTexture(nil, "ARTWORK")
+    overlay.frame:SetTexture("Interface\\Common\\WhiteIconFrame")
+    overlay.frame:SetAllPoints(overlay)
+    overlay.dark = overlay:CreateTexture(nil, "ARTWORK")
+    overlay.dark:SetColorTexture(BLACK.r, BLACK.g, BLACK.b, DARK_ALPHA)
+    overlay.dark:SetAllPoints(overlay)
+    return overlay
+  end
+
+  -- Gives the overlay the look that counts. Sets every part each time, because the overlay may have had another look or
+  -- another quality before. Call this when it has its place, because the glow goes by its size.
+  -- isCounted: whether the slot belongs to the row. quality: of the item in it, only needed then.
+  function ns.drawOverlay(overlay, quality, isCounted)
+    local look = ns.getHighlight()
+    if isCounted then
+      -- The game's glow on new items. Where it names none, the game takes the white one too.
+      local atlas = ColorManager.GetAtlasDataForNewItemQuality(quality) or "bags-glow-white"
+      local size = overlay:GetWidth() * GLOW_SIZE
+      for _, glow in ipairs({ overlay.glow, overlay.secondGlow }) do
+        glow:SetAtlas(atlas)
+        glow:SetSize(size, size)
+      end
+    end
+    overlay.glow:SetShown(isCounted and (look == nil or look == "strong"))
+    overlay.secondGlow:SetShown(isCounted and look == "strong")
+    overlay.frame:SetShown(isCounted and look == "frame")
+    overlay.dark:SetShown(not isCounted)
+    overlay:SetShown(look ~= "off")
+  end
+end
+
 -- What lies over the slots of the open bags: one frame per slot, created on first use, then reused.
 local overlays = {}
-
--- Not a child of the panel: a click raises the panel with all its children, over any window that lies on the bags.
-local function createOverlay()
-  local overlay = CreateFrame("Frame", nil, UIParent)
-  overlay:SetFrameStrata("MEDIUM") -- like the panel and the bags
-  overlay.glow = overlay:CreateTexture(nil, "ARTWORK")
-  overlay.glow:SetBlendMode("ADD")
-  overlay.glow:SetPoint("CENTER", overlay, "CENTER", 0, 0)
-  overlay.dark = overlay:CreateTexture(nil, "ARTWORK")
-  overlay.dark:SetColorTexture(BLACK.r, BLACK.g, BLACK.b, DARK_ALPHA)
-  overlay.dark:SetAllPoints(overlay)
-  table.insert(overlays, overlay)
-  return overlay
-end
 
 local function clearHighlight()
   for _, overlay in ipairs(overlays) do
@@ -1003,17 +1068,17 @@ local function explainMissing(part, count, isAnyWindowOpen)
   GameTooltip:Show()
 end
 
--- Lets the items counted in the row glow and darkens every other slot. Never write to a bag window or an item
+-- Lets the items counted in the row stand out and darkens every other slot. Never write to a bag window or an item
 -- button, and never hook one: the game could then block using items in combat. Never store a button either,
 -- because the game hands them out anew each time a bag opens.
 local function highlight(part)
+  if ns.getHighlight() == "off" then return end
+
   local isCounted = {}
   for _, item in ipairs(part.items) do
     isCounted[item.bag .. ":" .. item.slot] = true
   end
 
-  -- The game's glow on new items. Where it names none, the game takes the white one too.
-  local glowAtlas = ColorManager.GetAtlasDataForNewItemQuality(part.quality) or "bags-glow-white"
   local used, missing, isAnyWindowOpen = 0, #part.items, false
   for _, window in ipairs(bagWindows) do
     if window:IsVisible() then
@@ -1022,19 +1087,20 @@ local function highlight(part)
         -- The slots of a bag collapsed in the controller interface count as visible but have no place.
         if button:IsVisible() and button:GetLeft() then
           used = used + 1
-          local overlay = overlays[used] or createOverlay()
-          local glows = isCounted[button:GetBagID() .. ":" .. button:GetID()] or false
-          if glows then
+          if not overlays[used] then
+            -- Not a child of the panel: a click raises the panel with all its children, over any window that lies on
+            -- the bags.
+            overlays[used] = ns.createOverlay(UIParent)
+            overlays[used]:SetFrameStrata("MEDIUM") -- like the panel and the bags
+          end
+          local overlay = overlays[used]
+          local standsOut = isCounted[button:GetBagID() .. ":" .. button:GetID()] or false
+          if standsOut then
             missing = missing - 1
-            overlay.glow:SetAtlas(glowAtlas) -- every time: the overlay may have glowed for another quality before
           end
           overlay:SetAllPoints(button)
           overlay:SetFrameLevel(button:GetFrameLevel() + OVERLAY_RAISE)
-          local glowSize = overlay:GetWidth() * GLOW_SIZE
-          overlay.glow:SetSize(glowSize, glowSize)
-          overlay.glow:SetShown(glows)
-          overlay.dark:SetShown(not glows)
-          overlay:Show()
+          ns.drawOverlay(overlay, part.quality, standsOut)
         end
       end
     end
@@ -1105,10 +1171,14 @@ end
 local function measureAnew()
   widths = ns.measureColumns(parts[1].row)
   filter:SetText(FILTER) -- also sets its width from the text
-  ns.fitButton(ns.goldButton)
-  ns.fitButton(ns.xpButton)
-  grow("content", filter:GetWidth() + GAP_BEFORE_MARKS + markBox:GetWidth()
-    + GAP_AFTER_MARKS + ns.goldButton:GetWidth() + GAP_BETWEEN_BUTTONS + ns.xpButton:GetWidth())
+  local width, gap = filter:GetWidth() + GAP_BEFORE_MARKS + markBox:GetWidth(), GAP_AFTER_MARKS
+  for _, button in ipairs({ ns.goldButton, ns.xpButton }) do
+    ns.fitButton(button)
+    if button:IsShown() then -- not while its tracker is switched off
+      width, gap = width + gap + button:GetWidth(), GAP_BETWEEN_BUTTONS
+    end
+  end
+  grow("content", width)
 end
 
 local function drawParts(rows, isLoading, isOpening)
@@ -1473,6 +1543,44 @@ function ns.placeWindow(window, tracker)
   window:Raise()
 end
 
+-- Whether the bag panel, a tracker or the history has a place that the player has chosen.
+function ns.hasMovedWindow()
+  for _, window in ipairs(movableWindows) do
+    if window:IsUserPlaced() then return true end
+  end
+  return chosenSide() ~= nil or chosenPlace() ~= nil
+end
+
+-- Forgets every place that the player has chosen. What is open goes to its first place at once, as if it was opened in
+-- the order bag panel, gold tracker, XP tracker, history. What is closed goes there when it opens.
+function ns.resetPlaces()
+  BaggregateDB.panelSide, BaggregateDB.panelPlace = nil, nil
+  for _, window in ipairs(movableWindows) do
+    window:SetUserPlaced(false)
+    if window:IsShown() then
+      window:ClearAllPoints() -- so that none is in the way of another at its old place
+    end
+  end
+  if panel:IsVisible() then
+    place(true)
+  end
+
+  local gold -- the first tracker, because Tracker.lua loads before XP.lua
+  for _, window in ipairs(movableWindows) do
+    if window.state then
+      gold = gold or window
+      if window:IsShown() then
+        ns.placeWindow(window)
+      end
+    end
+  end
+  for _, window in ipairs(movableWindows) do
+    if not window.state and window:IsShown() then
+      ns.placeWindow(window, gold:IsShown() and gold or nil)
+    end
+  end
+end
+
 -- Asks for the focus and for the place, because each alone can be wrong. A row below another window has its place
 -- under the mouse but not the focus. It gets no OnEnter, so no OnLeave would ever end its highlight. And when the
 -- rows have just changed their places under a mouse that did not move, the focus may still be on the old row.
@@ -1659,6 +1767,18 @@ local function measureAndRedraw()
   end
 end
 
+-- Call this after the button of a tracker was shown or hidden. The last one that is left goes to the right corner, and
+-- an open panel gets the width it needs now.
+function ns.arrangeButtons()
+  ns.goldButton:ClearAllPoints()
+  if ns.xpButton:IsShown() then
+    ns.goldButton:SetPoint("RIGHT", ns.xpButton, "LEFT", -GAP_BETWEEN_BUTTONS, 0)
+  else
+    ns.goldButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+  end
+  measureAndRedraw()
+end
+
 EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", redraw, ns)
 EventRegistry:RegisterCallback("Baggregate.TextSize", measureAndRedraw, ns)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndRedraw, ns)
@@ -1666,6 +1786,7 @@ CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndRedraw, ns)
 -- Runs after the game has laid out its bag windows, which it does whenever one opens, closes or moves.
 -- Only the first bag opens the panel and only the last one closes it. If the player closes the panel
 -- in between, it stays closed until the bags are opened anew.
+-- BaggregateDB.opensWithBags: false if the first bag should not open it. Anything else counts as on.
 local bagsWereOpen = false
 local function followBags()
   local bagsAreOpen = false
@@ -1676,7 +1797,11 @@ local function followBags()
   end
   if bagsAreOpen ~= bagsWereOpen then
     bagsWereOpen = bagsAreOpen
-    panel:SetShown(bagsAreOpen)
+    if not bagsAreOpen then
+      panel:Hide()
+    elseif BaggregateDB.opensWithBags ~= false then
+      panel:Show()
+    end
   end
   -- When the interface comes back, the bags may be laid out before the panel's OnShow. If the panel was never drawn,
   -- there is nothing to place yet, and its first drawing is a look anyway.
@@ -1727,11 +1852,11 @@ local function fillMenu(_, menu)
 end
 
 -- Writes at most one line, about the paused sessions whose window is closed at this moment. At the highest level an XP
--- session has stopped by itself.
+-- session has stopped by itself. A tracker that is switched off is left out.
 local function tellPaused()
   local gold, xp = ns.getGoldStatus(), ns.getXPStatus()
-  local isGoldHidden = gold.isPaused and not gold.isOpen
-  local isXPHidden = xp.isPaused and not xp.isOpen and not xp.isHighest
+  local isGoldHidden = gold.isPaused and not gold.isOpen and not gold.isOff
+  local isXPHidden = xp.isPaused and not xp.isOpen and not xp.isHighest and not xp.isOff
   local line
   if isGoldHidden and isXPHidden then
     line = PAUSED.both:format(BONUS_ROLL_REWARD_MONEY, XP)
@@ -1856,11 +1981,19 @@ SLASH_BAGGREGATE1 = "/baggregate"
 -- text: what the player typed after the command. The game has already trimmed it.
 SlashCmdList.BAGGREGATE = function(text)
   local word = text:lower()
+  local name, status, toggle -- of the tracker that the word stands for, nil for any other word
   if word == "tracker" then
-    ns.toggleTracker()
+    name, status, toggle = "gold", ns.getGoldStatus(), ns.toggleTracker
   elseif word == "xp" then
-    ns.toggleXP()
-  else
+    name, status, toggle = "XP", ns.getXPStatus(), ns.toggleXP
+  end
+
+  if not name then
     panel:SetShown(not panel:IsShown())
+  elseif status.isOff then
+    ChatFrameUtil.DisplaySystemMessageInPrimary(
+      ("Baggregate: The %s tracker is switched off. Switch it on again with /baggregate options."):format(name))
+  else
+    toggle()
   end
 end

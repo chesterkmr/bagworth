@@ -59,7 +59,8 @@ local BEST = "200g | Eastern Plaguelands | 12/22/26 00:30:00 Thornwick"
 -- Logs in with a paused session of half an hour that made 3 gold per hour, so that the tracker is open.
 -- entries: the saved history. session: fields of the session that differ. texts: texts of the client that differ.
 -- startScale: the game's Text Size, 1 if left out. ourSize: that of our windows, as it is saved.
-local function newGame(entries, session, texts, startScale, ourSize)
+-- trackerWindow: what is saved about the window of the tracker, nothing if left out.
+local function newGame(entries, session, texts, startScale, ourSize, trackerWindow)
   local game = { sounds = {}, scale = startScale or 1, isColorblind = false }
   local callbacks = {}
 
@@ -176,6 +177,9 @@ local function newGame(entries, session, texts, startScale, ourSize)
     GetTime = function() return 1000 end, GetServerTime = function() return 0 end,
     UnitName = function() return "Anna" end, GetRealZoneText = function() return "Westfall" end,
     C_Timer = { NewTicker = doNothing, After = doNothing }, -- no time passes in this test
+    ChatFrameUtil = strict("ChatFrameUtil", {
+      DisplaySystemMessageInPrimary = function(text) game.lastLine = text end,
+    }),
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
       IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
@@ -233,7 +237,7 @@ local function newGame(entries, session, texts, startScale, ourSize)
 
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
   globals.BaggregateDB = { history = entries, textSize = ourSize }
-  globals.BaggregateCharacterDB = { session = {
+  globals.BaggregateCharacterDB = { trackerWindow = trackerWindow, session = {
     activeSeconds = 1800, coins = 15000, items = 0, waiting = {}, isIncomplete = false,
     startedAt = newEntry(24).startedAt, zone = "Duskwood",
   } }
@@ -295,6 +299,9 @@ local function newGame(entries, session, texts, startScale, ourSize)
   end
   function game.toggleTracker() slashCommands.BAGGREGATE("tracker") end
   function game.toggleXP() slashCommands.BAGGREGATE("xp") end
+  -- What the options page does with the switch of the gold tracker
+  function game.switchTracker(isOn) ns.switchTracker(isOn) end
+  function game.resetPlaces() ns.resetPlaces() end -- what it does for Reset Position
   -- When the interface comes back, the game closes the same windows as Escape: Blizzard_Game/Shared/Game.lua:91
   function game.showInterface(shown)
     uiParent:SetShown(shown)
@@ -1201,6 +1208,30 @@ for name, case in pairs({
   expectEqual(name, game.place(), case.place)
 end
 
+-- Reset Position with a bag in the way. Beside the gold tracker is no room for the history, and it still opens there.
+-- With every window: tests/xp_test.lua
+do
+  local function newWithBag()
+    local game = newGame(savedEntries())
+    game.toggleTracker()
+    game.openBag(100, 800, 400, 658)
+    game.toggleTracker()
+    game.press("History")
+    return game
+  end
+  local fresh, game = newWithBag(), newWithBag()
+  game.drag(game.BaggregateTracker, 16, 20)
+  game.drag(game.BaggregateHistory, 300, 20)
+  game.resetPlaces()
+  for name, place in pairs({
+    BaggregateTracker = "808 to 1060, 257 to 511", BaggregateHistory = "1061 to 1365, 257 to 629",
+  }) do
+    expectEqual("never dragged beside a wide bag, " .. name, fresh.place(fresh[name]), place)
+    expectEqual("reset beside a wide bag, " .. name, game.place(game[name]), place)
+    expectEqual("reset beside a wide bag, counted as dragged, " .. name, game[name]:IsUserPlaced(), false)
+  end
+end
+
 -- The button, the X and Escape
 
 for _, isClickFirst in ipairs({ false, true }) do
@@ -1466,6 +1497,51 @@ for way, close in pairs({
   close(game)
   expectEqual("the question after closing with " .. way, game.box.isOpen, false)
   expectEqual("saved after closing with " .. way, zonesIn(entries), "Felwood, Westfall, Tanaris")
+end
+
+-- The gold tracker is switched off. With it goes the only way to the history.
+for _, isTrackerClosed in ipairs({ false, true }) do
+  for _, isAsking in ipairs({ false, true }) do
+    local at = (isTrackerClosed and ", tracker closed" or ", tracker open") .. (isAsking and ", asking" or "")
+    local entries = threeEntries()
+    local game = open(entries)
+    if isAsking then game.askToDelete(2) end
+    if isTrackerClosed then game.toggleTracker() end
+    local sounds = #game.sounds
+    game.switchTracker(false)
+    expectEqual("open after switching off" .. at, game.isOpen(), false)
+    expectEqual("the question after switching off" .. at, game.box.isOpen, false)
+    expectEqual("saved after switching off" .. at, zonesIn(entries), "Felwood, Westfall, Tanaris")
+    expectEqual("History while off works" .. at, pcall(game.press, "History"), false)
+    expectEqual("sounds of the switch" .. at, #game.sounds, sounds)
+
+    game.switchTracker(true)
+    expectEqual("open after switching on" .. at, game.isOpen(), false)
+    expectEqual("sounds of the switch back on" .. at, #game.sounds, sounds)
+    if isTrackerClosed then game.toggleTracker() end
+    expectEqual("the button after switching on" .. at, game.button(), "Up")
+    game.press("History")
+    expectEqual("opened again" .. at, game.zones(), "Felwood, Westfall, Tanaris")
+    game.press("Reset")
+    expectEqual("the session that was kept" .. at, game.zones(), "Duskwood, Felwood, Westfall, Tanaris")
+  end
+end
+
+do -- a login with the tracker off
+  local entries = threeEntries()
+  local game = newGame(entries, nil, nil, nil, nil, { isOpen = true, isOff = true })
+  expectEqual("the tracker after a login with it off", game.BaggregateTracker:IsShown(), false)
+  expectEqual("the history after a login with the tracker off", game.isOpen(), false)
+  game.toggleTracker()
+  assert(game.lastLine:find("switched off", 1, true), "the chat does not answer the command")
+  expectEqual("the tracker after its command", game.BaggregateTracker:IsShown(), false)
+  expectEqual("the history after the command", game.isOpen(), false)
+  expectEqual("saved after a login with the tracker off", zonesIn(entries), "Felwood, Westfall, Tanaris")
+  game.switchTracker(true)
+  expectEqual("the tracker, switched on after the login", game.BaggregateTracker:IsVisible(), true)
+  expectEqual("the history, switched on after the login", game.isOpen(), false)
+  game.press("History")
+  expectEqual("the history opened after that", game.zones(), "Felwood, Westfall, Tanaris")
 end
 
 do

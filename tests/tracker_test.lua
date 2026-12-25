@@ -63,7 +63,7 @@ end
 -- texts: texts of the client to use instead of the usual ones.
 -- prices: [link] = copper for what the client knows at once. More can arrive later.
 local function newGame(saved, now, arrival, texts, prices)
-  local game = { sounds = {}, isColorblind = false, prices = prices or {}, asked = 0, texts = 0 }
+  local game = { sounds = {}, chat = {}, isColorblind = false, prices = prices or {}, asked = 0, texts = 0 }
   game.scale = saved and saved.scale or 1
   game.player, game.zone, game.serverTime = "Anna", "Duskwood", TUESDAY -- a test can change them at any time
   local tickers, callbacks = {}, {}
@@ -149,7 +149,9 @@ local function newGame(saved, now, arrival, texts, prices)
       return game.player, "Realm"
     end,
     C_Timer = { NewTicker = newTicker, After = after },
-    ChatFrameUtil = strict("ChatFrameUtil", { DisplaySystemMessageInPrimary = doNothing }), -- see tests/xp_test.lua
+    ChatFrameUtil = strict("ChatFrameUtil", {
+      DisplaySystemMessageInPrimary = function(text) table.insert(game.chat, text) end,
+    }),
     issecretvalue = function(value) return value == HIDDEN end,
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
@@ -370,6 +372,12 @@ local function newGame(saved, now, arrival, texts, prices)
 
   function game.openPlain(...) return standIns.openPlain(ns, ...) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
+  -- What the options page does with the switch of the gold tracker. It never makes a sound.
+  function game.switch(isOn)
+    local sounds = #game.sounds
+    ns.switchTracker(isOn)
+    expectEqual("sounds of the switch", #game.sounds, sounds)
+  end
   function game.showInterface(shown) uiParent:SetShown(shown) end
 
   -- When the mouse is released, the game picks the anchor. Here it is the lower right corner.
@@ -476,10 +484,11 @@ local function newGame(saved, now, arrival, texts, prices)
     end).text
   end
 
-  -- How the Gold button on the bag panel looks: "Up" or "Down"
+  -- How the Gold button on the bag panel looks: "Up" or "Down", "gone" while the open panel does not have it
   function game.goldButton()
     local button = buttonWith("Gold")
-    assert(button.parent == game.BaggregatePanel.content and button:IsVisible(), "the bag panel is closed")
+    assert(button.parent == game.BaggregatePanel.content and button.parent:IsVisible(), "the bag panel is closed")
+    if not button:IsVisible() then return "gone" end
     expectEqual("art in the middle of the button", button.Middle.file, button.Left.file)
     expectEqual("art at the right of the button", button.Right.file, button.Left.file)
     return button.Left.file:match("^Interface\\Buttons\\UI%-Panel%-Button%-(%a+)$")
@@ -1805,6 +1814,340 @@ do
     expectEqual("counted once after " .. arrival,
       newGame(game.leave(), 1000, "reload", nil, { [SWORD] = 200 }).session().items, 400)
   end
+end
+
+-- Switched off and on
+
+local OFF_LINE = "Baggregate: The gold tracker is switched off. Switch it on again with /baggregate options."
+
+-- While the tracker is off, there is no window, no tick and nothing that listens to loot. waits: whether an item still
+-- waits for its price.
+local function expectOff(name, game, waits)
+  expectEqual(name .. ", window", game.BaggregateTracker:IsShown(), false)
+  expectEqual(name .. ", tickers", game.countTickers(), 0)
+  expectEqual(name .. ", listens to", game.listens(), waits and "ITEM" or "")
+end
+
+for _, isClosed in ipairs({ false, true }) do
+  for _, form in ipairs({ "large", "small" }) do
+    local at = (", %s, window %s"):format(form, isClosed and "closed" or "open")
+    local game = newGame(nil, 1000, "login", nil, { [CLOTH] = 13 })
+    game.type("tracker")
+    game.press("Start")
+    if form == "small" then game.clickArrow("Minimize") end
+    if isClosed then game.close() end
+    game.lootCoins(5, 0)
+    game.pass(70.5)
+    game.switch(false)
+    expectOff("switched off" .. at, game)
+    expectEqual("the session" .. at, (standIns.listFields(game.session()):gsub("table: [^,]+", "{}")),
+      "activeSeconds 70.5, coins 500, isIncomplete false, items 0, startedAt " .. TUESDAY
+        .. ", waiting {}, zone Duskwood")
+
+    game.lootCoins(3, 0)
+    game.lootItem(CLOTH)
+    game.fire("CHAT_MSG_LOOT", HIDDEN)
+    game.pass(300)
+    game.tick()
+    game.nextFrame()
+    expectOff("loot while off" .. at, game)
+    game.switch(true)
+    expectEqual("open after switching on" .. at, game.isOpen(), not isClosed)
+    expectEqual("tickers after switching on" .. at, game.countTickers(), 0)
+    expectEqual("listens to after switching on" .. at, game.listens(), "")
+    if isClosed then game.type("tracker") end
+    if form == "small" then
+      expectEqual("small after switching on" .. at, game.small(), "2g 55s | 00:01:10 | Paused | play")
+      game.clickArrow("Maximize")
+    end
+    expect("switched on again" .. at, game, "2g 55s | 00:01:10 | 5s | 0c | 5s", " | Sell Price | Resume",
+      "Paused, dark bars")
+    game.pass(50)
+    game.press("Resume")
+    game.lootCoins(1, 0)
+    game.wait(10)
+    expect("resumed" .. at, game, "2g 68s | 00:01:20 | 6s | 0c | 6s", " | Sell Price | Pause", "light")
+    game.press("Reset")
+    expectEqual("in the history" .. at, game.history(), TUESDAY .. " Duskwood Anna 80.5 600")
+  end
+end
+
+-- An item was looted before, and its price comes at some time. It counts once.
+for name, act in pairs({
+  ["while off"] = function(game)
+    game.switch(false)
+    expectOff("a price is missing", game, true)
+    game.arrive(SWORD, 200)
+    game.nextFrame()
+    expectOff("a price while off", game)
+    expectEqual("counted while off", game.session().items, 400)
+    game.switch(true)
+  end,
+  ["after switching on"] = function(game)
+    game.switch(false)
+    game.switch(true)
+    expect("a price is missing after switching on", game, "-- | 00:00:00 | 0c | 0c | 0c",
+      FIRST_MINUTE .. " | " .. LOADING .. " | Resume", "Paused, dark bars, dimmed")
+    game.arrive(SWORD, 200)
+    game.nextFrame()
+  end,
+  ["in the same frame"] = function(game)
+    game.arrive(SWORD, 200)
+    game.switch(false)
+    expectEqual("counts that are still to come", game.nextFrame(), 1)
+    game.switch(true)
+  end,
+  ["in the same frame, off and on"] = function(game)
+    game.arrive(SWORD, 200)
+    game.switch(false)
+    game.switch(true)
+    game.nextFrame()
+  end,
+  ["after Resume"] = function(game)
+    game.switch(false)
+    game.switch(true)
+    game.press("Resume")
+    game.arrive(SWORD, 200)
+    game.nextFrame()
+    game.press("Pause")
+  end,
+}) do
+  local game = newWaiting()
+  act(game)
+  game.fire("GET_ITEM_INFO_RECEIVED", 1, true)
+  game.nextFrame()
+  expect("a price " .. name, game, "-- | 00:00:00 | 0c | 4s | 4s", FIRST_MINUTE .. " | Sell Price | Resume",
+    "Paused, dark bars")
+  expectEqual("listens to after a price " .. name, game.listens(), "")
+end
+
+-- The same over a login or a reload while the tracker is off
+for _, arrival in ipairs({ "login", "reload" }) do
+  for _, isKnown in ipairs({ false, true }) do
+    local at = (", %s, price %s"):format(arrival, isKnown and "known at once" or "missing")
+    local game = newWaiting()
+    game.lootCoins(3, 0)
+    game.switch(false)
+    game = newGame(game.leave(), 1000, arrival, nil, { [SWORD] = isKnown and 200 or nil })
+    expectOff("arrived while off" .. at, game, not isKnown)
+    if not isKnown then
+      game.arrive(SWORD, 200)
+      game.nextFrame()
+    end
+    game = newGame(game.leave(), 1000, arrival, nil, { [SWORD] = 200 })
+    expectOff("arrived again while off" .. at, game)
+    game.switch(true)
+    expect("counted once" .. at, game, "-- | 00:00:00 | 3s | 4s | 7s", FIRST_MINUTE .. " | Sell Price | Resume",
+      "Paused, dark bars")
+  end
+end
+
+-- The window comes back as it was, and no other window moves.
+for _, isSmall in ipairs({ false, true }) do
+  for _, corner in ipairs({ "dragged", "never dragged" }) do
+    local at = (isSmall and ", small, " or ", large, ") .. corner
+    local game = newGame(farmed(), 1000, "login")
+    local plain = game.openPlain(252, 333)
+    if corner == "dragged" then game.drag(500, 600) end
+    if isSmall then game.clickArrow("Minimize") end
+    game.type("")
+    local before, saved = game.size() .. ", " .. game.corner(), game.savedWindow()
+    local plainCorner = game.corner(plain)
+    game.switch(false)
+    expectEqual("the button while off" .. at, game.goldButton(), "gone")
+    expectEqual("saved while off" .. at, game.savedWindow(), (saved:gsub("isOpen", "isOff true, isOpen", 1)))
+    game.switch(true)
+    expectEqual("size and place" .. at, game.size() .. ", " .. game.corner(), before)
+    expectEqual("the other window" .. at, game.corner(plain), plainCorner)
+    expectEqual("the button after switching on" .. at, game.goldButton(), "Down")
+    expectEqual("saved after switching on" .. at, game.savedWindow(), saved)
+    expectEqual("counts as dragged" .. at, game.BaggregateTracker:IsUserPlaced(), corner == "dragged")
+    if isSmall then game.clickArrow("Maximize") else game.clickArrow("Minimize") end
+  end
+end
+
+do -- pushed up from the lower edge
+  local game = openSmall(farmed(), 1000, "login")
+  game.drag(300, 84)
+  game.clickArrow("Maximize")
+  game.switch(false)
+  expectEqual("pushed up, saved while off", game.savedWindow(), "isOff true, isOpen true, isSmall false, top 84")
+  game.switch(true)
+  expectEqual("pushed up, place", game.corner(), "300 254")
+  game.clickArrow("Minimize")
+  expectEqual("pushed up, small again", game.corner(), "300 84")
+end
+
+for name, arrive in pairs({
+  ["at once"] = function(game) return game end,
+  ["after a login"] = function(game) return newGame(game.leave(), 1000, "login") end,
+}) do -- a closed window
+  local game = newGame(farmed(), 1000, "login")
+  game.close()
+  game.switch(false)
+  game = arrive(game)
+  game.type("")
+  expectEqual("closed, the button while off, " .. name, game.goldButton(), "gone")
+  game.raised = nil
+  game.switch(true)
+  expectEqual("closed, open after switching on " .. name, game.isOpen(), false)
+  expectEqual("closed, raised after switching on " .. name, game.raised, nil)
+  expectEqual("closed, the button after switching on " .. name, game.goldButton(), "Up")
+  expectEqual("closed, saved after switching on " .. name, game.savedWindow(), "isOpen false")
+  game.press("Gold")
+  expectEqual("closed, opened with the button " .. name, game.values(), "4g 82s | 00:42:17 | " .. FARMED)
+end
+
+-- Logging in while it is off
+for _, arrival in ipairs({ "login", "reload" }) do
+  for _, isSmall in ipairs({ false, true }) do
+    local at = (", %s, after a %s"):format(isSmall and "small" or "large", arrival)
+    local game = newGame(farmed({ runningSince = 7 }), 1000, "reload")
+    game.wait(20)
+    if isSmall then game.clickArrow("Minimize") end
+    game.switch(false)
+    for round = 1, 2 do
+      game = newGame(game.leave(), 1000, arrival)
+      local name = "round " .. round .. at
+      expectOff(name, game)
+      expectEqual("raised, " .. name, game.raised, nil)
+      expectEqual("sounds, " .. name, #game.sounds, 0)
+      expectEqual("time, " .. name, game.session().activeSeconds, 2557)
+      game.lootCoins(3, 0)
+      game.wait(30)
+      game.fire("PLAYER_ENTERING_WORLD", false, false)
+      expectOff("a loading screen, " .. name, game)
+    end
+    game.type("")
+    expectEqual("the button" .. at, game.goldButton(), "gone")
+    game.switch(true)
+    expectEqual("the button after switching on" .. at, game.goldButton(), "Down")
+    if isSmall then
+      expectEqual("switched on" .. at, game.small(), "4g 78s | 00:42:37 | Paused | play")
+      game.clickArrow("Maximize")
+    end
+    expect("switched on, large" .. at, game, "4g 78s | 00:42:37 | " .. FARMED, " | Sell Price | Resume",
+      "Paused, dark bars")
+    expectEqual("open after the next login" .. at, newGame(game.leave(), 1000, "login").isOpen(), true)
+  end
+end
+
+-- v0.0.5-alpha does not know the switch, counts, and saves the session as running. Then this version comes back.
+for _, arrival in ipairs({ "login", "reload" }) do
+  local at = ", after a " .. arrival
+  local game = newGame(farmed({ runningSince = 7 }), 1000, "reload")
+  game.lootCoins(3, 0)
+  game.wait(20)
+  local saved = game.leave()
+  assert(saved.character.session.runningSince, "the session is not saved as running")
+  saved.character.trackerWindow.isOff = true
+  for round = 1, 2 do
+    game = newGame(saved, 5000, arrival)
+    expectOff("running while off, round " .. round .. at, game)
+    game.pass(400)
+    game.lootCoins(3, 0)
+    saved = game.leave()
+    expectEqual("running while off, saved clock, round " .. round .. at, saved.character.session.runningSince, nil)
+    expectEqual("running while off, saved time, round " .. round .. at, saved.character.session.activeSeconds, 2557)
+  end
+  game.switch(true)
+  expect("running while off, switched on" .. at, game, "4g 83s | 00:42:37 | 1g 25s 35c | 2g 17s 80c | 3g 43s 15c",
+    " | Sell Price | Resume", "Paused, dark bars")
+end
+
+do -- the command
+  local game = newGame(farmed(), 1000, "login")
+  game.type("")
+  game.switch(false)
+  for count, word in ipairs({ "tracker", "Tracker" }) do
+    game.type(word)
+    expectOff("the command while off", game)
+    expectEqual("lines in the chat", #game.chat, count)
+    expectEqual("the line in the chat", game.chat[count], OFF_LINE)
+  end
+  expectEqual("sounds of the command while off", #game.sounds, 0)
+  expectEqual("the bag panel after the command", game.BaggregatePanel:IsVisible(), true)
+  expectEqual("saved after the command", game.savedWindow(), "isOff true, isOpen true")
+  game.switch(true)
+  game.type("tracker")
+  expectEqual("the command after switching on", game.isOpen(), false)
+  expectEqual("the chat after switching on", #game.chat, 2)
+end
+
+-- Switched to what it is already
+do
+  local game = newGame(farmed({ runningSince = 7 }), 1000, "reload")
+  game.type("tracker")
+  local plain = game.openPlain(252, 333)
+  game.type("tracker") -- beside the other window, which then closes
+  plain:Hide()
+  game.raised = nil
+  local corner, texts, events = game.corner(), game.texts, game.listens()
+  assert(corner ~= FIRST_CORNER, "it stands where it would open now")
+  game.switch(true)
+  expectEqual("on already, corner", game.corner(), corner)
+  expectEqual("on already, raised", game.raised, nil)
+  expectEqual("on already, texts written", game.texts, texts)
+  expectEqual("on already, listens to", game.listens(), events)
+  expectEqual("on already, tickers", game.countTickers(), 1)
+  expectEqual("on already, saved", game.savedWindow(), "isOpen true")
+  game.wait(1)
+  expectEqual("on already, the clock goes on", game.values(), "4g 82s | 00:42:18 | " .. FARMED)
+
+  game.close()
+  game.switch(true)
+  expectEqual("on already and closed: open", game.isOpen(), false)
+  game.switch(false)
+  game.pass(100)
+  local before = game.savedWindow() .. ", " .. standIns.listFields(game.session())
+  game.switch(false)
+  expectOff("off already", game)
+  expectEqual("off already, saved", game.savedWindow() .. ", " .. standIns.listFields(game.session()), before)
+end
+
+-- What is no true counts as on, and stays until the player switches.
+for _, value in ipairs({ "true", 1, {}, false }) do
+  local saved = farmed({ runningSince = 7 })
+  saved.character.trackerWindow = { isOpen = true, isOff = value }
+  local game = newGame(saved, 1000, "reload")
+  local name = "isOff " .. tostring(value)
+  expect(name, game, "4g 82s | 00:42:17 | " .. FARMED, " | Sell Price | Pause", "light")
+  expectEqual(name .. ", saved", type(game.leave().character.trackerWindow.isOff), type(value))
+  game.type("tracker")
+  game.type("tracker")
+  game.type("")
+  expectEqual(name .. ", the button", game.goldButton(), "Down")
+  expectEqual(name .. ", the chat", #game.chat, 0)
+  game.switch(false)
+  expectOff(name .. ", switched off", game)
+  expectEqual(name .. ", saved after switching off", game.savedWindow(), "isOff true, isOpen true")
+end
+
+do -- without a session, and with the interface hidden
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  game.switch(false)
+  expectOff("without a session", game)
+  game.switch(true)
+  expect("without a session, switched on", game, NOTHING, " | Sell Price | Start", "no Reset")
+  game.press("Start")
+  game.showInterface(false)
+  game.switch(false)
+  game.showInterface(true)
+  expectOff("switched off while the interface was hidden", game)
+  game.showInterface(false)
+  game.switch(true)
+  game.showInterface(true)
+  expectEqual("switched on while the interface was hidden", game.values(), "-- | 00:00:00 | 0c | 0c | 0c")
+end
+
+do -- another character
+  local game = newGame(farmed(), 1000, "login")
+  game.switch(false)
+  local first = game.leave()
+  expectEqual("saved for the whole account", first.account.isOff, nil)
+  game = newGame({ account = first.account, character = farmed().character }, 1000, "login")
+  expectEqual("on for another character", game.isOpen(), true)
 end
 
 -- A language in which loot reads like a purchase

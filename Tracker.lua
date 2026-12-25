@@ -317,6 +317,16 @@ end
 mainButton:SetScript("OnClick", startOrPause)
 tracker.playButton:SetScript("OnClick", startOrPause)
 
+-- When the tracker is switched off. As Pause, but without a sound, and the window is not drawn, because it closes. An
+-- item that waits for its price goes on waiting, as in every paused session.
+local function stop()
+  if session and session.runningSince then
+    ns.pauseSession(session, GetTime())
+  end
+  listen()
+  ns.closeHistory() -- from History.lua. Its only way in is the button in this window.
+end
+
 resetButton:SetScript("OnClick", function()
   -- A price that arrived in this frame would otherwise be counted only on the next one.
   ns.countWaiting(session, ns.getVendorPrice)
@@ -380,15 +390,15 @@ local function measureAndDraw()
   end
 end
 
-ns.toggleTracker = ns.connectWindow(tracker, ns.goldButton, measureAndDraw, writeDetails)
+ns.toggleTracker, ns.switchTracker = ns.connectWindow(tracker, ns.goldButton, measureAndDraw, writeDetails, stop)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndDraw, tracker)
 
 -- For the line in the chat after a login and the entry at the minimap. Never goes by what was drawn last, because a
 -- closed window draws nothing.
--- Returns { isOpen, hasSession, isPaused }, with a session also number, seconds and notes. number: gold per hour as a
--- text, nil for "--". notes: a list of what it leaves out.
+-- Returns { isOff, isOpen, hasSession, isPaused }, with a session also number, seconds and notes. isOff: whether the
+-- tracker is switched off. number: gold per hour as a text, nil for "--". notes: a list of what it leaves out.
 function ns.getGoldStatus()
-  local status = { isOpen = tracker:IsShown(), hasSession = session ~= nil }
+  local status = { isOff = ns.isOff(tracker), isOpen = tracker:IsShown(), hasSession = session ~= nil }
   if session then
     local now = GetTime()
     local perHour = ns.getPerHour(session, now)
@@ -426,6 +436,9 @@ local function openSaved(isLogin, isReload)
     countWaiting() -- first, so that nothing moves when the window opens
   end
   ns.openAsLeft(tracker, "trackerWindow", session ~= nil)
+  if ns.isOff(tracker) then
+    stop() -- v0.0.5-alpha does not know the switch and may have left the session running
+  end
 end
 
 -- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so UI.lua has seen to the saved table by then.

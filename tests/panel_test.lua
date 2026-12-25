@@ -39,7 +39,8 @@ end
 -- Logs in and opens a bag. stacks: a list of { item, count }, all in the backpack.
 -- saved: what game.save returned at the last logout. staysClosed: true for a game without an open bag.
 -- startSize: the game's Text Size, which it reports before the saved tables are there. 1 if left out.
-local function newGame(stacks, saved, staysClosed, startSize)
+-- otherTexts: texts of the client that differ.
+local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   local game = { color = { r = 1, g = 1, b = 1 }, textSize = startSize or 1, sounds = {} }
   game.barWidth = 0 -- of the game's action bars at the right edge of the screen
   local timers, tickers, callbacks, croppedHeights = {}, {}, {}, {}
@@ -163,6 +164,7 @@ local function newGame(stacks, saved, staysClosed, startSize)
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
+  for name, text in pairs(otherTexts or {}) do globals[name] = text end
   local writable = standIns.newWritable(toc)
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
   local environment = strict("_G", globals, writable)
@@ -350,6 +352,21 @@ local function newGame(stacks, saved, staysClosed, startSize)
   end
   -- Where Filter is on the screen, from its lower left corner.
   function game.filterPlace() return game.filter:GetLeft() .. " " .. game.filter:GetBottom() end
+  -- What stands at the lower edge: Filter with its distance from the left end of the content, and each button in sight
+  -- with that of both its ends from the right one.
+  function game.buttons()
+    local content = panel.content
+    local places = { ("Filter %g"):format(game.filter:GetLeft() - content:GetLeft()) }
+    for name, button in pairs({ gold = ns.goldButton, xp = ns.xpButton }) do
+      if button:IsVisible() then
+        expectEqual("lower edge of a button", button:GetBottom(), content:GetBottom())
+        local right = content:GetRight()
+        table.insert(places, ("%s %g to %g"):format(name, right - button:GetLeft(), right - button:GetRight()))
+      end
+    end
+    table.sort(places)
+    return table.concat(places, ", ")
+  end
 
   local function textIn(font)
     for _, object in ipairs(created) do
@@ -1565,6 +1582,179 @@ do
   expectEqual("a right click during a drag, light and sound", game.lights() + #game.sounds, 0)
   game.letGo()
   expectSide("dropped after a right click", game, ABOVE, "above")
+end
+
+-- Open with the bags
+
+do
+  local stacks = { { RAG, 5 } }
+  local function isShown(game) return game.BaggregatePanel:IsVisible() end
+  local game = newGame(stacks, { opensWithBags = false })
+  expectEqual("switched off, a bag opens", isShown(game), false)
+  game.openBag(2, 800, 300)
+  expectEqual("switched off, a second bag opens", isShown(game), false)
+  game.typeCommand()
+  expect("switched off, by command", game, "50", "Poor 50 100%", "")
+  expectPlace("switched off, by command", game, LEFT_OF .. "bag 2")
+  game.closeBag(2)
+  expectPlace("switched off, one of two bags closes", game, LEFT_OF .. "bag 1")
+  expectEqual("switched off, one of two bags closes, shown", isShown(game), true)
+  game.closeBag(1)
+  expectEqual("switched off, the last bag closes", isShown(game), false)
+  game.openBag(1, 1000, 300)
+  expectEqual("switched off, a bag opens again", isShown(game), false)
+
+  -- Open already, by command
+  game = commandGame({ opensWithBags = false })
+  expectPlace("switched off, without bags", game, IN_THE_MIDDLE)
+  game.openBag(1, 1000, 300)
+  expectEqual("switched off, open before the bags, shown", isShown(game), true)
+  expectPlace("switched off, open before the bags", game, LEFT_OF .. "bag 1")
+  game.closeBag(1)
+  expectEqual("switched off, open before the bags, which close", isShown(game), false)
+
+  -- What the options page does while the panel stands beside open bags
+  game = newGame(stacks)
+  game.save().opensWithBags = false
+  game.layOut()
+  expectEqual("switched off beside open bags, shown", isShown(game), true)
+  expectPlace("switched off beside open bags", game, LEFT_OF .. "bag 1")
+  game.closeBag(1)
+  expectEqual("switched off beside open bags, which close", isShown(game), false)
+  game.openBag(1, 1000, 300)
+  expectEqual("switched off beside open bags, which open again", isShown(game), false)
+  expectEqual("switched off, after the next login", isShown(newGame(stacks, game.save())), false)
+  game.save().opensWithBags = nil
+  game.layOut()
+  expectEqual("switched on beside open bags", isShown(game), false)
+  game.closeBag(1)
+  game.openBag(1, 1000, 300)
+  expectEqual("switched on beside open bags, which open again", isShown(game), true)
+
+  for _, value in ipairs({ 0, "no", "", {}, true }) do
+    game = newGame(stacks, { opensWithBags = value })
+    expectEqual("a saved value that is no false: " .. tostring(value), isShown(game), true)
+    expectEqual("still saved: " .. tostring(value), game.save().opensWithBags, value)
+  end
+end
+
+-- The buttons of trackers that are switched off
+
+do
+  -- Filter has no width here. Then come 10, the marks with 44, 16, Gold with 300 + 28, 8, and XP with 250 + 28.
+  local WIDE = { BONUS_ROLL_REWARD_MONEY = ("G"):rep(30), XP = ("X"):rep(25) }
+  local stacks = { { RAG, 5 }, { SWORD, 1 } }
+  local BOTH = { off = {}, "Filter 0, gold 614 to 286, xp 278 to 0", 32 + 54 + 16 + 328 + 8 + 278 }
+  for name, case in pairs({
+    ["both on"] = BOTH,
+    ["XP off"] = { off = { "switchXP" }, "Filter 0, gold 328 to 0", 32 + 54 + 16 + 328 },
+    ["gold off"] = { off = { "switchTracker" }, "Filter 0, xp 278 to 0", 32 + 54 + 16 + 278 },
+    ["both off"] = { off = { "switchTracker", "switchXP" }, "Filter 0", WIDTH },
+    ["both off, XP first"] = { off = { "switchXP", "switchTracker" }, "Filter 0", WIDTH },
+  }) do
+    for _, isClosed in ipairs({ false, true }) do
+      for _, hasMarks in ipairs({ false, true }) do
+        local at = (", %s, panel %s%s"):format(name, isClosed and "closed" or "open", hasMarks and ", with marks" or "")
+        local game = newGame(stacks, nil, false, nil, WIDE)
+        if hasMarks then game.click("Poor") end
+        local rows = game.rows()
+        local function expectButtons(what, expected)
+          if isClosed then game.typeCommand() end
+          expectEqual("buttons" .. what .. at, game.buttons(), expected[1])
+          expectEqual("width" .. what .. at, game.width(), expected[2])
+          expectEqual("place" .. what .. at, game.place(), LEFT_OF .. "bag 1")
+          expectEqual("rows" .. what .. at, game.rows(), rows)
+          expectEqual("marks" .. what .. at, game.marks(), hasMarks and "2 10 10 10 10 10" or "")
+          if isClosed then game.typeCommand() end
+        end
+        if isClosed then game.typeCommand() end
+        expectButtons(" before", BOTH)
+        for _, switch in ipairs(case.off) do game.ns[switch](false) end
+        expectButtons("", case)
+        for _, switch in ipairs(case.off) do game.ns[switch](true) end
+        expectButtons(" afterwards", BOTH)
+        expectEqual("sounds" .. at, #game.sounds, 0)
+        expectEqual("shown at the end" .. at, game.BaggregatePanel:IsVisible(), not isClosed)
+      end
+    end
+  end
+
+  -- With the words and amounts of every day the buttons are not the widest part.
+  local game = newGame(stacks)
+  for _, switch in ipairs({ "switchXP", "switchTracker" }) do
+    game.ns[switch](false)
+    expectEqual("width after " .. switch, game.width(), WIDTH)
+  end
+  game.change({ { GEM, 1 } })
+  assert(game.width() > WIDTH, "a large amount needs more room without the buttons too")
+end
+
+-- Reset Position
+
+for name, case in pairs({
+  ["a side"] = { "above", nil }, ["a place"] = { nil, { left = 300, bottom = 200 } },
+  ["both"] = { "above", { left = 300, bottom = 200 } },
+}) do
+  for _, isClosed in ipairs({ false, true }) do
+    local at = (", %s, panel %s"):format(name, isClosed and "closed" or "open")
+    local function newMoved(isWithoutBags)
+      local game = newGame({ { RAG, 5 } }, {
+        panelSide = case[1], panelPlace = case[2] and { left = case[2].left, bottom = case[2].bottom },
+      }, true)
+      if not isWithoutBags then game.openBag(1, unpack(MIDDLE)) end
+      if game.BaggregatePanel:IsVisible() == isClosed then game.typeCommand() end
+      return game
+    end
+    local function expectReset(what, game, place)
+      expectEqual("moved before the reset" .. what .. at, game.ns.hasMovedWindow(), true)
+      game.ns.resetPlaces()
+      expectEqual("moved after the reset" .. what .. at, game.ns.hasMovedWindow(), false)
+      expectEqual("shown after the reset" .. what .. at, game.BaggregatePanel:IsVisible(), not isClosed)
+      if isClosed then game.typeCommand() end
+      expectPlace("after the reset" .. what .. at, game, place, nil, nil)
+      expectEqual("light and sound of the reset" .. what .. at, game.lights() + #game.sounds, 0)
+    end
+
+    local game = newMoved()
+    if not isClosed then
+      expectEqual("beside the bags before the reset" .. at, game.place(), (case[1] and ABOVE or LEFT_OF) .. "bag 1")
+    end
+    expectReset(" beside the bags", game, LEFT_OF .. "bag 1")
+    game.closeBag(1)
+    game.typeCommand()
+    expectPlace("after the reset, without the bags" .. at, game, IN_THE_MIDDLE, nil, nil)
+
+    game = newMoved(true)
+    if not isClosed then
+      expectEqual("without bags before the reset" .. at, game.place(), case[2] and cornerAt(300, 200) or IN_THE_MIDDLE)
+    end
+    expectReset(" without bags", game, IN_THE_MIDDLE)
+    game.openBag(1, unpack(MIDDLE))
+    expectPlace("after the reset, beside the bags" .. at, game, LEFT_OF .. "bag 1", nil, nil)
+  end
+end
+
+do -- whether the player has moved the panel
+  local game = dragGame(MIDDLE)
+  local function expectMoved(name, isMoved) expectEqual("moved, " .. name, game.ns.hasMovedWindow(), isMoved) end
+  expectMoved("never dragged", false)
+  game.drag(unpack(AT_LEFT))
+  expectMoved("dropped where it was", false)
+  game.drag(unpack(AT_ABOVE))
+  expectMoved("dragged above the bags", true)
+  game.ns.resetPlaces()
+  expectSide("reset beside the bags", game, LEFT_OF, nil)
+  expectMoved("reset beside the bags", false)
+  game.closeBag(1)
+  game.typeCommand()
+  game.drag(500, 420)
+  expectMoved("dragged without bags", true)
+  game.ns.resetPlaces()
+  expectPlace("reset without bags", game, IN_THE_MIDDLE, nil, nil)
+  expectMoved("reset without bags", false)
+
+  game = newGame({ { RAG, 5 } }, { panelSide = "middle", panelPlace = { left = "300" } })
+  expectMoved("saved places that nobody understands", false)
 end
 
 -- Our other windows

@@ -2,8 +2,8 @@
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, gives the character XP,
 -- plays logging in and out, the clock, the mouse and the Text Size, and looks at what the XP window shows, what it
 -- saves and where it stands. Also at what tells about both trackers: the line in the chat about paused sessions and the
--- entry at the minimap. What the TOC lets the game save is copied from one login to the next. The stand-ins stop the
--- test at any global name they do not have.
+-- entry at the minimap. And at Reset Position, which moves every window. What the TOC lets the game save is copied from
+-- one login to the next. The stand-ins stop the test at any global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -232,10 +232,10 @@ local function newGame(saved, arrival, fields, texts)
       character = toc.character.BaggregateCharacterDB and copy(globals.BaggregateCharacterDB),
     }
   end
-  -- Left and upper edge of each tracker that was dragged. The client keeps them from one login to the next.
+  -- Left and upper edge of each window that was dragged. The client keeps them from one login to the next.
   function game.places()
     local places = {}
-    for _, frame in ipairs({ "BaggregateXP", "BaggregateTracker" }) do
+    for _, frame in ipairs({ "BaggregateXP", "BaggregateTracker", "BaggregateHistory" }) do
       if game[frame]:IsUserPlaced() then places[frame] = { game[frame]:GetLeft(), game[frame]:GetTop() } end
     end
     return places
@@ -375,6 +375,27 @@ local function newGame(saved, arrival, fields, texts)
       if game[name]:IsShown() then game[name]:Hide() end
     end
   end
+  -- What the options page does with the switch of a tracker. It never makes a sound.
+  -- word: "XP", also if left out, or "Gold", as on the buttons of the bag panel.
+  function game.switch(isOn, word)
+    local sounds = #game.sounds
+    ns[word == "Gold" and "switchTracker" or "switchXP"](isOn)
+    expectEqual("sounds of the switch", #game.sounds, sounds)
+  end
+  -- What the options page does for Reset Position. No sound either, and nothing opens or closes.
+  function game.resetPlaces()
+    local function describe()
+      local states = { #game.sounds }
+      for _, frame in ipairs({ "BaggregatePanel", "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }) do
+        table.insert(states, frame .. " " .. tostring(game[frame]:IsShown()))
+      end
+      return table.concat(states, ", ")
+    end
+    local before = describe()
+    ns.resetPlaces()
+    expectEqual("sounds and open windows after the reset", describe(), before)
+  end
+  game.hasMovedWindow = ns.hasMovedWindow
   function game.showInterface(shown) uiParent:SetShown(shown) end
 
   -- When the mouse is released, the game picks the anchor. Here it is the lower right corner. frame: as for press.
@@ -491,13 +512,18 @@ local function newGame(saved, arrival, fields, texts)
     assert(button:IsVisible(), "the bag panel is closed")
     return button.Middle.file:match("^Interface\\Buttons\\UI%-Panel%-Button%-(%a+)$")
   end
-  -- From the left end of the bag panel to the right: each button and its distance from the right end of the content
+  -- From the left end of the bag panel to the right: each button in sight and its distance from the right end of the
+  -- content
   function game.panelButtons()
     local places, panel = {}, game.BaggregatePanel
+    assert(panel:IsVisible(), "the bag panel is closed")
     for _, name in ipairs({ "Gold", "XP" }) do
-      local left, right = edgesOf(buttonWith(name, panel))
-      local end_ = select(2, edgesOf(panel.content))
-      table.insert(places, ("%s %g to %g"):format(name, end_ - left, end_ - right))
+      local button = buttonWith(name, panel)
+      if button:IsVisible() then
+        local left, right = edgesOf(button)
+        local end_ = select(2, edgesOf(panel.content))
+        table.insert(places, ("%s %g to %g"):format(name, end_ - left, end_ - right))
+      end
     end
     return table.concat(places, ", ")
   end
@@ -1536,6 +1562,40 @@ for isGoldOpen, expected in pairs({ [false] = GOLD_LINE, [true] = "" }) do
   expectChat("at the highest level", game, expected)
 end
 
+-- Trackers that are switched off
+for name, case in pairs({
+  ["gold off"] = { true, nil, XP_LINE }, ["XP off"] = { nil, true, GOLD_LINE }, ["both off"] = { true, true, "" },
+  ["no true"] = { "true", 1, BOTH_LINE },
+}) do
+  for _, isOpen in ipairs({ false, true }) do -- how the windows were left. One that is off stays closed either way.
+    local saved = pausedCharacter(isOpen, isOpen)
+    saved.character.trackerWindow.isOff, saved.character.xpWindow.isOff = case[1], case[2]
+    local expected = not isOpen and case[3] or ""
+    for _, arrival in ipairs({ "login", "reload" }) do
+      local game = newGame(saved, arrival, { xp = 500 })
+      game.wait(5)
+      expectChat(("%s, windows left %s, %s"):format(name, isOpen and "open" or "closed", arrival), game,
+        arrival == "login" and expected or "")
+    end
+  end
+end
+
+for tracker, line in pairs({ Gold = XP_LINE, XP = GOLD_LINE }) do -- in the first three seconds
+  local game = newGame(pausedCharacter(false, false), "login", { xp = 500 })
+  game.pass(1)
+  game.switch(false, tracker)
+  game.wait(5)
+  expectChat(tracker .. " switched off before the line", game, line)
+
+  local saved = pausedCharacter(false, false)
+  saved.character[tracker == "Gold" and "trackerWindow" or "xpWindow"].isOff = true
+  game = newGame(saved, "login", { xp = 500 })
+  game.pass(1)
+  game.switch(true, tracker)
+  game.wait(5)
+  expectChat(tracker .. " switched on before the line", game, BOTH_LINE)
+end
+
 for name, character in pairs({
   ["no session"] = { trackerWindow = { isOpen = false }, xpWindow = { isOpen = false } },
   ["nothing saved"] = {},
@@ -1562,6 +1622,294 @@ do
   expect("reset of an hour", game, NOTHING, NO_SESSION)
   expectEqual("the history after Reset", #game.history(), 0)
   expectEqual("saved after Reset", game.leave().character.xpSession, nil)
+end
+
+-- Switched off and on
+
+local OFF_LINES = {
+  Gold = "Baggregate: The gold tracker is switched off. Switch it on again with /baggregate options.",
+  XP = "Baggregate: The XP tracker is switched off. Switch it on again with /baggregate options.",
+}
+
+local function expectOff(name, game)
+  expectEqual(name .. ", window", game.BaggregateXP:IsShown(), false)
+  expectEqual(name .. ", tickers", game.countTickers(), 0)
+  expectEqual(name .. ", listens to", game.listens(), "")
+end
+
+for _, isClosed in ipairs({ false, true }) do
+  for _, form in ipairs({ "large", "small" }) do
+    local at = (", %s, window %s"):format(form, isClosed and "closed" or "open")
+    local game = start()
+    if form == "small" then game.clickArrow("Minimize") end
+    game.say(KILL)
+    game.gain(50)
+    if isClosed then game.close() end
+    game.pass(70.5)
+    game.switch(false)
+    expectOff("switched off" .. at, game)
+    expectEqual("the session" .. at, (standIns.listFields(game.session()):gsub("table: [^,]+", "{}")),
+      "activeSeconds 70.5, inLevel 50, kills 50, level 20, named {}, other 0, quests 0, unnamed 0,"
+        .. " unnamedSince 1000, xp 250, xpMax 1000")
+
+    game.say(KILL)
+    game.gain(50)
+    game.turnIn(30)
+    game.gain(30)
+    game.pass(300)
+    game.tick()
+    expectOff("XP while off" .. at, game)
+    game.switch(true)
+    expectEqual("open after switching on" .. at, game.isOpen(), not isClosed)
+    expectEqual("tickers after switching on" .. at, game.countTickers(), 0)
+    expectEqual("listens to after switching on" .. at, game.listens(), isClosed and "" or VISIBLE_EVENTS)
+    if isClosed then game.type("xp") end
+    if form == "small" then
+      expectEqual("small after switching on" .. at, game.small(), "2,550 | 00:01:10 | Paused | play")
+      game.clickArrow("Maximize")
+    end
+    expect("switched on again" .. at, game, "2,550 | 00:01:10 | 15 Min | 0 | 50 | 0 | 0 | 50", " | Paused | Resume")
+    game.gain(20) -- still paused
+    game.press("Resume")
+    game.gain(10)
+    game.wait(10)
+    expectEqual("resumed" .. at, game.values(), "2,680 | 00:01:20 | 14 Min | 0 | 50 | 0 | 10 | 60")
+  end
+end
+
+-- XP whose source is still to be named, or a name whose XP is still to come. When the tracker is switched off, the
+-- first goes to Other and the second is forgotten.
+for _, isClosed in ipairs({ false, true }) do
+  for name, case in pairs({
+    ["never named"] = { function(game) game.gain(50) end, nil, 50 },
+    ["named while off"] = { function(game) game.gain(50) end, function(game) game.say(KILL) end, 50 },
+    ["a quest names it while off"] = { function(game) game.gain(50) end, function(game) game.turnIn(50) end, 50 },
+    ["the XP comes while off"] = { function(game) game.say(KILL) end, function(game) game.gain(50) end, 0 },
+    ["nothing comes"] = { function(game) game.say(KILL) end, nil, 0 },
+  }) do
+    local at = name .. (isClosed and ", window closed" or ", window open")
+    local game = start()
+    if isClosed then game.close() end
+    case[1](game)
+    game.pass(0.3)
+    game.switch(false)
+    expectEqual("in Other at once, " .. at, game.session().other, case[3])
+    expectEqual("waits no longer, " .. at, game.session().unnamed + #game.session().named, 0)
+    if case[2] then case[2](game) end
+    game.pass(0.3)
+    game.switch(true)
+    if isClosed then game.type("xp") end
+    expectEqual("switched on, " .. at, game.amounts(), (" 0 | 0 | %d | %d"):format(case[3], case[3]))
+    game.press("Resume")
+    game.gain(50)
+    game.wait(2)
+    expectEqual("XP after Resume, " .. at, game.amounts(), (" 0 | 0 | %d | %d"):format(case[3] + 50, case[3] + 50))
+  end
+end
+
+for _, isReported in ipairs({ true, false }) do -- a new level while it is off
+  local at = isReported and "" or ", which no event tells"
+  local game = resume({ runningSince = 7 }, "reload")
+  game.switch(false)
+  if isReported then
+    game.gain(100)
+    game.reachLevel(160, 2000)
+  else
+    game.change("nothing", { level = 21, xp = 160, xpMax = 2000 })
+  end
+  game.pass(500)
+  game.switch(true)
+  expect("a new level while off" .. at, game, "6,000 | 01:00:00 | 18 Min | 0 | 4,000 | 1,500 | 500 | 6,000",
+    " | Paused | Resume", "bright purple to 0.08 at 0.32, dark purple to 0.08 at 0.16")
+  game.press("Resume")
+  game.gain(50)
+  game.wait(1)
+  expectEqual("counts on in the new level" .. at, game.amounts(), " 4,000 | 1,500 | 550 | 6,050")
+end
+
+-- The highest level: the session has stopped by itself, or does so while the tracker is off.
+for _, isReachedWhileOff in ipairs({ false, true }) do
+  local at = isReachedWhileOff and ", reached while off" or ", reached before"
+  local game = resume({ level = 59, runningSince = 7 }, "reload")
+  if isReachedWhileOff then game.switch(false) end
+  game.reachLevel(0, 2000)
+  local other = game.session().other
+  expectEqual("the rest of the last level" .. at, other, isReachedWhileOff and 500 or 1000)
+  if not isReachedWhileOff then game.switch(false) end
+  expectOff("at the highest level" .. at, game)
+  expectEqual("the session at the highest level" .. at, game.session().other, other)
+  game.switch(true)
+  expect("switched on at the highest level" .. at, game, isReachedWhileOff
+    and "6,000 | 01:00:00 | -- | -- | 4,000 | 1,500 | 500 | 6,000"
+    or "6,500 | 01:00:00 | -- | -- | 4,000 | 1,500 | 1,000 | 6,500", " | Max Level | Resume disabled", "no lines")
+end
+
+-- The window comes back as it was, and the gold tracker does not move.
+for _, isSmall in ipairs({ false, true }) do
+  for _, corner in ipairs({ "dragged", "never dragged" }) do
+    local at = (isSmall and ", small, " or ", large, ") .. corner
+    local game = newGame({ character = { session = GOLD_SESSION, xpSession = newSession() } }, "login", { xp = 500 })
+    if corner == "dragged" then game.drag(500, 600) end
+    if isSmall then game.clickArrow("Minimize") end
+    game.type("")
+    local before, saved, buttons = game.size() .. ", " .. game.corner(), game.savedWindow(), game.panelButtons()
+    local goldCorner = game.corner(game.tracker)
+    game.switch(false)
+    expectEqual("the buttons while off" .. at, game.panelButtons(), "Gold 52 to 0")
+    expectEqual("saved while off" .. at, game.savedWindow(), (saved:gsub("isOpen", "isOff true, isOpen", 1)))
+    game.switch(true)
+    expectEqual("size and place" .. at, game.size() .. ", " .. game.corner(), before)
+    expectEqual("the gold tracker" .. at, game.corner(game.tracker), goldCorner)
+    expectEqual("the buttons after switching on" .. at, game.panelButtons(), buttons)
+    expectEqual("the look of the button" .. at, game.panelButton("XP"), "Down")
+    expectEqual("saved after switching on" .. at, game.savedWindow(), saved)
+  end
+end
+
+do -- a closed window
+  local game = resume()
+  game.close()
+  game.type("")
+  game.switch(false)
+  game.switch(true)
+  expectEqual("closed, open after switching on", game.isOpen(), false)
+  expectEqual("closed, listens to after switching on", game.listens(), "")
+  expectEqual("closed, the button after switching on", game.panelButton("XP"), "Up")
+  expectEqual("closed, saved after switching on", game.savedWindow(), "isOpen false")
+end
+
+-- Logging in while one or both are off. Both were left open.
+for _, arrival in ipairs({ "login", "reload" }) do
+  for name, case in pairs({
+    ["gold off"] = { isGoldOff = true, "XP 40 to 0" }, ["XP off"] = { isXPOff = true, "Gold 52 to 0" },
+    ["both off"] = { isGoldOff = true, isXPOff = true, "" }, ["both on"] = { "Gold 100 to 48, XP 40 to 0" },
+  }) do
+    local at = (", %s, after a %s"):format(name, arrival)
+    local game = newGame(pausedCharacter(true, true), "login", { xp = 500 })
+    if case.isGoldOff then game.switch(false, "Gold") end
+    if case.isXPOff then game.switch(false) end
+    game = newGame(game.leave(), arrival, { xp = 500 })
+    local function expectOpen(what)
+      expectEqual("gold tracker " .. what .. at, game.tracker:IsShown(), not case.isGoldOff)
+      expectEqual("XP tracker " .. what .. at, game.isOpen(), not case.isXPOff)
+    end
+    expectOpen("after it")
+    game.fire("PLAYER_ENTERING_WORLD", false, false)
+    expectOpen("after a loading screen")
+    game.type("")
+    expectEqual("buttons" .. at, game.panelButtons(), case[1])
+    expectEqual("sounds" .. at, #game.sounds, 0)
+    game.type("")
+    if case.isGoldOff then game.switch(true, "Gold") end
+    if case.isXPOff then game.switch(true) end
+    expectEqual("both open" .. at, game.tracker:IsVisible() and game.isOpen(), true)
+    game.type("")
+    expectEqual("buttons after switching on" .. at, game.panelButtons(), "Gold 100 to 48, XP 40 to 0")
+    expectEqual("the session" .. at, game.amounts(), " 4,000 | 1,500 | 500 | 6,000")
+    expectEqual("the word on the button" .. at, game.words(), " | Paused | Resume")
+  end
+end
+
+-- v0.0.5-alpha does not know the switch, counts, and saves the session as running. Then this version comes back.
+for _, arrival in ipairs({ "login", "reload" }) do
+  local at = ", after a " .. arrival
+  local game = resume({ runningSince = 7 }, "reload")
+  game.say(KILL)
+  game.gain(50)
+  game.wait(20)
+  game.gain(20)
+  local saved = game.leave()
+  assert(saved.character.xpSession.runningSince, "the session is not saved as running")
+  saved.character.xpWindow.isOff = true
+  for round = 1, 2 do
+    game = newGame(saved, arrival, { xp = 570 })
+    expectOff("running while off, round " .. round .. at, game)
+    game.gain(30)
+    game.say(KILL)
+    game.pass(400)
+    saved = game.leave()
+    expectEqual("running while off, saved clock, round " .. round .. at, saved.character.xpSession.runningSince, nil)
+    expectEqual("running while off, saved time, round " .. round .. at, saved.character.xpSession.activeSeconds, 3620)
+  end
+  game.switch(true)
+  expectEqual("running while off, switched on" .. at, game.amounts(), " 4,050 | 1,500 | 520 | 6,070")
+  expectEqual("running while off, words" .. at, game.words(), " | Paused | Resume")
+end
+
+do -- the command
+  local game = newGame(pausedCharacter(true, true), "login", { xp = 500 })
+  game.switch(false)
+  game.type("xp")
+  expectChat("the command while XP is off", game, OFF_LINES.XP)
+  game.switch(false, "Gold")
+  game.type("XP")
+  game.type("tracker")
+  expectChat("the commands while both are off", game,
+    table.concat({ OFF_LINES.XP, OFF_LINES.XP, OFF_LINES.Gold }, "\n"))
+  expectOff("the commands while both are off", game)
+  expectEqual("the gold tracker after its command", game.tracker:IsShown(), false)
+  expectEqual("sounds of the commands while off", #game.sounds, 0)
+  game.switch(true)
+  game.type("xp")
+  game.type("xp")
+  expectEqual("the command after switching on", game.isOpen(), true)
+  expectEqual("lines in the chat after switching on", #game.chat, 3)
+end
+
+-- Switched to what it is already
+do
+  local game = newGame(nil, "login")
+  game.type("tracker")
+  game.type("xp")
+  game.press("Start")
+  game.type("tracker")
+  game.gain(50)
+  game.raised = nil
+  local corner, texts, events = game.corner(), game.texts, game.listens()
+  assert(corner ~= FIRST_CORNER, "it stands where it would open now")
+  game.switch(true)
+  expectEqual("on already, corner", game.corner(), corner)
+  expectEqual("on already, raised", game.raised, nil)
+  expectEqual("on already, texts written", game.texts, texts)
+  expectEqual("on already, listens to", game.listens(), events)
+  expectEqual("on already, tickers", game.countTickers(), 1)
+  expectEqual("on already, XP still waits", game.session().unnamed, 50)
+  expectEqual("on already, saved", game.savedWindow(), "isOpen true")
+
+  game.switch(false)
+  game.pass(100)
+  local before = game.savedWindow() .. ", " .. standIns.listFields(game.session())
+  game.switch(false)
+  expectOff("off already", game)
+  expectEqual("off already, saved", game.savedWindow() .. ", " .. standIns.listFields(game.session()), before)
+end
+
+-- What is no true counts as on, and stays until the player switches.
+for _, value in ipairs({ "true", 1, {}, false }) do
+  local game = newGame({ character = {
+    xpSession = newSession({ runningSince = 7 }), xpWindow = { isOpen = true, isOff = value },
+  } }, "reload", { xp = 500 })
+  local name = "isOff " .. tostring(value)
+  expectEqual(name .. ", open", game.isOpen(), true)
+  expectEqual(name .. ", words", game.words(), " |  | Pause | light")
+  expectEqual(name .. ", saved", type(game.leave().character.xpWindow.isOff), type(value))
+  game.type("xp")
+  expectChat(name, game, "")
+  game.switch(false)
+  expectEqual(name .. ", saved after switching off", game.savedWindow(), "isOff true, isOpen false")
+end
+
+do -- without a session, and before the client knows the level
+  local game = open(nil, "login", { xp = 0, xpMax = 0 })
+  game.switch(false)
+  expectOff("without a session", game)
+  game.switch(true)
+  expect("without a session, switched on", game, NOTHING, NO_SESSION, "no lines")
+  game.change("PLAYER_XP_UPDATE", { xp = 200, xpMax = 1000 })
+  game.press("Start")
+  game.change("PLAYER_XP_UPDATE", { xp = 0, xpMax = 0 })
+  game.switch(false)
+  expectEqual("switched off without a maximum", game.session().runningSince, nil)
 end
 
 -- The entry at the minimap
@@ -2728,6 +3076,164 @@ do -- both after a login, never dragged, in all four mixes
         (isGoldSmall and 84 or 254) .. " " .. (isXPSmall and 84 or 333))
       expectEqual("both after a login, corners", game.corner(game.tracker) .. ", " .. game.corner(), "16 511, 276 511")
     end
+  end
+end
+
+-- Reset Position
+
+-- Opens these windows one after the other, each in its own way. names: such as "gold history"
+local function openInOrder(game, names)
+  for name in names:gmatch("%a+") do
+    if name == "history" then
+      game.press("History", game.tracker)
+    else
+      game.type(({ panel = "", gold = "tracker", xp = "xp" })[name])
+    end
+  end
+end
+-- The upper left corner of each window that is open
+local function describeOpen(game)
+  local places = {}
+  for _, case in ipairs({
+    { "panel", "BaggregatePanel" }, { "gold", "BaggregateTracker" }, { "xp", "BaggregateXP" },
+    { "history", "BaggregateHistory" },
+  }) do
+    if game[case[2]]:IsShown() then table.insert(places, case[1] .. " " .. game.corner(game[case[2]])) end
+  end
+  return table.concat(places, ", ")
+end
+local function expectForgotten(name, game)
+  expectEqual(name .. ", moved", game.hasMovedWindow(), false)
+  expectEqual(name .. ", counted as dragged", next(game.places()), nil)
+end
+-- keepsPlacedMark: see addPlaces in tests/own_frames.lua
+local function newDragged(saved, keepsPlacedMark)
+  local game = newGame(saved)
+  game.keepsPlacedMark = keepsPlacedMark
+  return game
+end
+
+-- Open windows. Each stands where another one belongs, and the panel where the gold tracker belongs.
+for names, expected in pairs({
+  ["panel gold xp history"] = "panel 556.5 469, gold 16 511, xp 276 511, history 816.5 511",
+  ["gold xp history"] = "gold 16 511, xp 276 511, history 536 511",
+  ["gold history"] = "gold 16 511, history 276 511", ["gold xp"] = "gold 16 511, xp 276 511",
+  ["panel gold"] = "panel 556.5 469, gold 16 511", ["gold"] = "gold 16 511", ["xp"] = "xp 16 550.5",
+  -- The history alone, and beside an XP tracker. The gold tracker, from which it was opened, is closed.
+  ["history"] = "history 16 570", ["xp history"] = "xp 16 550.5, history 276 550.5",
+}) do
+  local hasGold = names:find("gold", 1, true) ~= nil
+  if hasGold or names == "xp" then
+    local fresh = newGame()
+    openInOrder(fresh, names)
+    expectEqual("never dragged, " .. names, describeOpen(fresh), expected)
+    expectForgotten("never dragged, " .. names, fresh)
+  end
+  for _, keepsPlacedMark in ipairs({ false, true }) do
+    local at = (", %s, mark %s"):format(names, keepsPlacedMark and "kept" or "not kept")
+    local game = newDragged({ account = { panelPlace = { left = 10, bottom = 200 } } }, keepsPlacedMark)
+    openInOrder(game, hasGold and names or "gold " .. names)
+    if names:find("history", 1, true) then game.drag(16, 450, game.BaggregateHistory) end
+    if names:find("xp", 1, true) then game.drag(40, 500) end
+    game.drag(276, 480, game.tracker)
+    if not hasGold then game.type("tracker") end
+    expectEqual("moved" .. at, game.hasMovedWindow(), true)
+    game.resetPlaces()
+    expectEqual("after the reset" .. at, describeOpen(game), expected)
+    expectForgotten("after the reset" .. at, game)
+    if hasGold and names ~= "gold" and names ~= "panel gold" then
+      expectEqual("the last one is raised" .. at, game.raised,
+        names:find("history", 1, true) and game.BaggregateHistory or game.BaggregateXP)
+    end
+
+    -- Afterwards nothing comes back. The history and the panel are closed after a login.
+    for _, arrival in ipairs({ "reload", "login" }) do
+      local places, saved = game.places(), game.leave()
+      saved.places = places
+      expectEqual("saved place of the panel, " .. arrival .. at, saved.account.panelPlace, nil)
+      game = newGame(saved, arrival)
+      expectForgotten("after a " .. arrival .. at, game)
+      openInOrder(game, "panel" .. (game.tracker:IsShown() and "" or " gold") .. (game.isOpen() and "" or " xp"))
+      expectEqual("the panel after a " .. arrival .. at, describeOpen(game):match("panel [%d.]+ [%d.]+"),
+        "panel 556.5 469")
+      if game.corner(game.tracker) ~= "16 511" then -- the XP tracker was there first
+        expectEqual("both trackers after a " .. arrival .. at, describeOpen(game):match("gold.*"),
+          "gold 276 550.5, xp 16 550.5")
+      else
+        expectEqual("both trackers after a " .. arrival .. at, describeOpen(game):match("gold.*"),
+          "gold 16 511, xp 276 511")
+      end
+    end
+  end
+end
+
+-- One tracker that was dragged. form: how it is when the places are reset.
+for _, case in ipairs({
+  { frame = "BaggregateTracker", command = "tracker", saved = "trackerWindow", word = "Gold", corner = "16 511",
+    full = 254 },
+  { frame = "BaggregateXP", command = "xp", saved = "xpWindow", word = "XP", corner = "16 550.5", full = 333 },
+}) do
+  for _, keepsPlacedMark in ipairs({ false, true }) do
+    for form, height in pairs({ large = case.full, small = 84, ["pushed up"] = case.full }) do
+      for _, state in ipairs({ "open", "closed", "off", "closed and off" }) do
+        local at = (", %s, %s, %s, mark %s"):format(case.frame, form, state, keepsPlacedMark and "kept" or "not kept")
+        local game = newDragged(nil, keepsPlacedMark)
+        local frame = game[case.frame]
+        game.type(case.command)
+        if form ~= "large" then game.clickArrow("Minimize", frame) end
+        game.drag(500, form == "pushed up" and 84 or 400, frame)
+        local saved = "isOpen true"
+        if form == "small" then saved = "isOpen true, isSmall true" end
+        if form == "pushed up" then
+          game.clickArrow("Maximize", frame)
+          expectEqual("pushed up" .. at, game.savedWindow(case.saved), "isOpen true, isSmall false, top 84")
+          saved = "isOpen true, isSmall false"
+        end
+        if state:find("closed", 1, true) then game.type(case.command) end
+        if state:find("off", 1, true) then game.switch(false, case.word) end
+
+        expectEqual("moved" .. at, game.hasMovedWindow(), true)
+        game.resetPlaces()
+        expectForgotten("reset" .. at, game)
+        if state:find("off", 1, true) then game.switch(true, case.word) end
+        if state:find("closed", 1, true) then
+          expectEqual("closed after the reset" .. at, frame:IsShown(), false)
+          game.type(case.command)
+        end
+        expectEqual("after the reset" .. at, game.corner(frame) .. " " .. frame.height, case.corner .. " " .. height)
+        expectEqual("saved after the reset" .. at, game.savedWindow(case.saved), saved)
+        expectForgotten("opened after the reset" .. at, game)
+        if form == "small" then
+          game.clickArrow("Maximize", frame)
+          expectEqual("large after the reset" .. at, game.corner(frame), case.corner)
+        end
+      end
+    end
+  end
+end
+
+do -- the history, dragged and closed
+  local game = newGame()
+  openInOrder(game, "gold history")
+  game.drag(700, 700, game.BaggregateHistory)
+  game.press("History", game.tracker)
+  game.resetPlaces()
+  expectForgotten("the history was closed", game)
+  game.press("History", game.tracker)
+  expectEqual("the history opened after the reset", describeOpen(game), "gold 16 511, history 276 511")
+end
+
+do -- whether anything was moved, one window after the other
+  for _, frame in ipairs({ "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }) do
+    local game = newGame()
+    openInOrder(game, "gold xp history")
+    expectEqual("moved before a drag", game.hasMovedWindow(), false)
+    game.drag(700, 700, game[frame])
+    expectEqual("moved after a drag of " .. frame, game.hasMovedWindow(), true)
+    game.resetPlaces()
+    expectEqual("moved after the reset of " .. frame, game.hasMovedWindow(), false)
+    game.drag(700, 700, game[frame])
+    expectEqual("moved after another drag of " .. frame, game.hasMovedWindow(), true)
   end
 end
 

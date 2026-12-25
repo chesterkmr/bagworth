@@ -232,15 +232,19 @@ local POINTS = {
 }
 
 -- Gives our own frames anchors and edges, and lets the player drag them. game.raised is the last one that was raised.
+-- Without an anchor a frame has no edges to tell.
 -- Own: the methods from newFrames. uiParent: its size is that of the screen, and a test may change it.
 -- Returns the function that all edges come from.
 function standIns.addPlaces(game, Own, uiParent)
   function Own:SetWidth(width) self.width = width end
   function Own:SetHeight(height) self.height = height end
-  -- Whether new anchors take the mark "placed by the player" away is not known. Here they do.
-  function Own:ClearAllPoints() self.points, self.isPlaced = nil, false end
+  -- Whether new anchors take the mark "placed by the player" away is not known. Here they do, unless a test sets
+  -- game.keepsPlacedMark.
+  function Own:ClearAllPoints()
+    self.points, self.isPlaced = nil, game.keepsPlacedMark and self.isPlaced or false
+  end
   function Own:SetPoint(point, relativeTo, relativePoint, x, y)
-    self.points, self.isPlaced = self.points or {}, false
+    self.points, self.isPlaced = self.points or {}, game.keepsPlacedMark and self.isPlaced or false
     self.points[point] = { relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
   end
 
@@ -252,6 +256,7 @@ function standIns.addPlaces(game, Own, uiParent)
       return object:GetLeft() * scale, object:GetRight() * scale, object:GetTop() * scale, object:GetBottom() * scale
     end
     if object.covers then return edgesOf(object.covers) end
+    if not object.points then return end
     local x, y = {}, {} -- [part of the width or height] = where it lies
     for point, anchor in pairs(object.points) do
       local left, right, top, bottom = edgesOf(anchor.relativeTo)

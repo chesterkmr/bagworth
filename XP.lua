@@ -347,6 +347,20 @@ end
 
 -- The buttons
 
+-- XP that still waits for its name goes to Other, and nothing that comes later is named any more.
+local function pause(now)
+  ns.settleXP(session)
+  ns.pauseSession(session, now)
+end
+
+-- When the tracker is switched off. As Pause, but without a sound, and the window is not drawn, because it closes.
+local function stop()
+  if session and session.runningSince then
+    pause(GetTime())
+  end
+  listen()
+end
+
 -- What Start, Pause and Resume do, and the button of the small form
 local function startOrPause()
   local now = GetTime()
@@ -359,8 +373,7 @@ local function startOrPause()
     session = ns.startXPSession(now, UnitLevel("player"), UnitXP("player"), UnitXPMax("player"))
     BaggregateCharacterDB.xpSession = session
   elseif isRunning then
-    ns.settleXP(session)
-    ns.pauseSession(session, now)
+    pause(now)
   else
     takeReading() -- first, so that XP from the pause does not count
     ns.resumeSession(session, now)
@@ -424,13 +437,14 @@ local function measureAndDraw()
 end
 
 -- Escape does not close the window, and colorblind mode changes nothing in it.
-ns.toggleXP = ns.connectWindow(window, ns.xpButton, measureAndDraw, writeDetails)
+ns.toggleXP, ns.switchXP = ns.connectWindow(window, ns.xpButton, measureAndDraw, writeDetails, stop)
 window:HookScript("OnHide", listen)
 
 -- As ns.getGoldStatus. Also returns isHighest, but no notes.
 function ns.getXPStatus()
   local status = {
-    isOpen = window:IsShown(), hasSession = session ~= nil, isPaused = isPaused(), isHighest = isHighest(),
+    isOff = ns.isOff(window), isOpen = window:IsShown(), hasSession = session ~= nil, isPaused = isPaused(),
+    isHighest = isHighest(),
   }
   if session then
     local now = GetTime()
@@ -468,6 +482,9 @@ local function openSaved(isLogin, isReload)
     listen()
   end
   ns.openAsLeft(window, "xpWindow", session ~= nil)
+  if ns.isOff(window) then
+    stop() -- v0.0.5-alpha does not know the switch and may have left the session running
+  end
 end
 
 -- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so UI.lua has seen to the saved table by then.

@@ -425,6 +425,11 @@ end
 -- Instead of the template's own handler, which calls HideUIPanel. An addon may not do that in combat.
 closeButton:SetScript("OnClick", close)
 
+-- For when the gold tracker is switched off. Without a sound.
+function ns.closeHistory()
+  window:Hide()
+end
+
 -- tracker: the window to open beside, until the player has dragged this one.
 function ns.toggleHistory(tracker)
   if window:IsShown() then

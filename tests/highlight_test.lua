@@ -11,6 +11,7 @@ local KEYRING, LAST_BAG = -1, 5
 local SLOT_SIZE, RAISE = 37, 5
 local GLOW_SIZE = SLOT_SIZE * (39 / 37) -- in this order, or it differs from UI.lua by a rounding error
 local WHITE_GLOW, DARK_COLOR = "bags-glow-white", "0 0 0 0.6"
+local WHITE_FRAME = "Interface\\Common\\WhiteIconFrame"
 local ONLY_GAME_WINDOWS = "Highlighting works only in the game's own bag windows."
 
 local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", [8] = "WoW Token" }
@@ -30,7 +31,8 @@ local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
 end
 
-local function newGame(bags)
+-- look: the saved look of the highlight, nil for none.
+local function newGame(bags, look)
   local game = { bags = bags }
   local mouseOver -- the row under the mouse, also when a window covers it
   local focus -- the row the game last reported as pointed at
@@ -55,6 +57,8 @@ local function newGame(bags)
   function Own:IsMouseMotionFocus() return self == focus end
   function Own:SetAtlas(atlas) self.atlas = atlas end
   function Own:SetBlendMode(mode) self.blendMode = mode end
+  function Own:SetAlpha(alpha) self.alpha = alpha end
+  function Own:SetStatusBarColor(red) self.brightness = red end
 
   local function rowOf(name)
     for _, object in ipairs(created) do
@@ -208,29 +212,38 @@ local function newGame(bags)
 
   -- What lies over the slots
 
-  -- "*" for the glow and "." for the dark layer. The glow must have the color of the item below it.
+  -- "*" for the glow, "+" for two of them, "#" for the white frame and "." for the dark layer. The glow must have the
+  -- color of the item below it.
   local function lookOf(overlay)
     local slot = buttons[overlay.covers]
     local item = ITEMS[game.bags[slot.bag]:sub(slot.slot, slot.slot)]
-    local look
+    local looks = {}
     for _, texture in ipairs(created) do
       if texture.parent == overlay and texture.shown then
-        assert(not look, "an overlay shows the glow and the dark layer at once")
-        if not texture.color then
+        if texture.color then
+          expectEqual("color of the dark layer", texture.color, DARK_COLOR)
+          expectEqual("the dark layer covers the slot", texture.covers, overlay)
+          table.insert(looks, ".")
+        elseif texture.file then
+          expectEqual("picture of the frame", texture.file, WHITE_FRAME)
+          expectEqual("the frame covers the slot", texture.covers, overlay)
+          expectEqual("the frame is tinted", texture.isTinted, nil)
+          table.insert(looks, "#")
+        else
           expectEqual("atlas of the glow", texture.atlas, item and GLOWS[item.quality] or WHITE_GLOW)
           expectEqual("blend mode of the glow", texture.blendMode, "ADD")
+          expectEqual("place of the glow", texture.points.CENTER.relativeTo, overlay)
           expectEqual("width of the glow", texture.width, GLOW_SIZE)
           expectEqual("height of the glow", texture.height, GLOW_SIZE)
           expectEqual("the glow is tinted", texture.isTinted, nil)
-          look = "*"
-        else
-          expectEqual("color of the dark layer", texture.color, DARK_COLOR)
-          expectEqual("the dark layer covers the slot", texture.covers, overlay)
-          look = "."
+          table.insert(looks, "*")
         end
       end
     end
-    return assert(look, "an overlay shows nothing")
+    local all = table.concat(looks):gsub("^%*%*$", "+")
+    if all == "" and game.savedLook() == "dark" then return "_" end -- nothing covers the item
+    assert(#all == 1, "an overlay shows nothing, or parts of two looks at once: " .. all)
+    return all
   end
 
   -- Returns how many overlays exist and how many are shown, also while the interface is hidden.
@@ -245,7 +258,7 @@ local function newGame(bags)
     return all .. " " .. shown
   end
 
-  -- The open bags as "bag:slots", with one character per slot: "*" glows, "." is dark, "_" looks as always.
+  -- The open bags as "bag:slots", with one character per slot: "_" looks as always, for the others see lookOf.
   function game.look()
     local lookByButton = {}
     for _, object in ipairs(created) do
@@ -254,6 +267,7 @@ local function newGame(bags)
         assert(button.IsVisible(), "an overlay was left over a slot that is no longer open")
         assert(not lookByButton[button], "two overlays lie over one slot")
         expectEqual("parent of the overlay", object.parent, uiParent)
+        expectEqual("layer of the overlay", object.strata, "MEDIUM")
         expectEqual("level of the overlay", object.level, buttons[button].level + RAISE)
         expectEqual("the overlay takes the mouse", object.takesMouse, nil)
         lookByButton[button] = lookOf(object)
@@ -284,6 +298,27 @@ local function newGame(bags)
       end
     end
     return table.concat(names, " ")
+  end
+
+  -- The rows with a light strip, and the parts of the bar that are brighter than the others. Both by quality.
+  function game.lit()
+    local lit, bars, isAnyDark = {}, {}, false
+    for quality = 0, 5 do
+      for _, object in ipairs(created) do
+        if object.parent == rowOf(QUALITY_NAMES[quality]) and object.atlas and object.atlas:find("mouseover%-middle$")
+          and object.alpha > 0 then
+          table.insert(lit, "row " .. QUALITY_NAMES[quality])
+        end
+      end
+    end
+    for _, object in ipairs(created) do
+      if object.edge then table.insert(bars, object) end -- from Poor upward
+    end
+    for _, bar in ipairs(bars) do isAnyDark = isAnyDark or bar.brightness < 1 end
+    for index, bar in ipairs(bars) do
+      if isAnyDark and bar.brightness == 1 then table.insert(lit, "bar " .. QUALITY_NAMES[index - 1]) end
+    end
+    return table.concat(lit, ", ")
   end
 
   -- Loading
@@ -342,6 +377,7 @@ local function newGame(bags)
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
   local environment = strict("_G", globals, writable)
   globals._G = environment
+  globals.BaggregateDB = { highlight = look }
 
   local ns = {
     startBagWatch = function(callback)
@@ -350,12 +386,16 @@ local function newGame(bags)
     end,
     stopBagWatch = function() onItems = nil end,
   }
+  game.ns = ns
   assert(loadfile("Summary.lua"))("Baggregate", ns)
   setfenv(assert(loadfile("UI.lua")), environment)("Baggregate", ns)
   for index = 1, #created do
     local frame = created[index]
     if frame.events.ADDON_LOADED then frame.scripts.OnEvent(frame, "ADDON_LOADED", "Baggregate") end
   end
+  -- What the options page does with the look. nil for the glow.
+  function game.choose(word) globals.BaggregateDB.highlight = word end
+  function game.savedLook() return globals.BaggregateDB.highlight end
   function game.typeCommand() slashCommands.BAGGREGATE("") end
   function game.hideInterface() uiParent:Hide() end
   return game
@@ -414,6 +454,89 @@ do
   game.change({ [0] = "tu" })
   game.pointAt("WoW Token")
   expect("a quality for which the game names no glow, in a slot that glowed green", game, "0:*.")
+end
+
+-- The looks. Pointed at are Common and then Uncommon, in the bag "cu-c" beside a closed one with a Common item.
+
+local LOOKS = {
+  glow = { nil, "0:*..*", "0:.*.." }, strong = { "strong", "0:+..+", "0:.+.." },
+  frame = { "frame", "0:#..#", "0:.#.." }, dark = { "dark", "0:_.._", "0:._.." }, off = { "off", "0:____", "0:____" },
+}
+local function newLooks(word)
+  local game = newGame({ [0] = "cu-c", [1] = "c" }, word)
+  game.open(1, { 0 })
+  return game
+end
+-- case: one of LOOKS, or one that looks like it.
+local function expectLook(name, game, case)
+  local isOff = case[1] == "off"
+  game.pointAt("Common")
+  expect(name .. ", Common", game, case[2], not isOff and "Common: 1 item is in a closed bag." or nil)
+  expectEqual(name .. ", Common is lit", game.lit(), "row Common, bar Common")
+  game.pointAt("Uncommon")
+  expect(name .. ", Uncommon", game, case[3])
+  expectEqual(name .. ", Uncommon is lit", game.lit(), "row Uncommon, bar Uncommon")
+  if isOff then expectEqual(name .. ", overlays in sight", game.countOverlays():match("%d+$"), "0") end
+  game.pointAt(nil)
+  expect(name .. ", nothing", game, "0:____")
+  expectEqual(name .. ", nothing is lit", game.lit(), "")
+end
+
+for name, case in pairs(LOOKS) do
+  expectLook("saved: " .. name, newLooks(case[1]), case)
+end
+for _, word in ipairs({ "glow", "sparkle", "", 5, true }) do
+  local game = newLooks(word)
+  expectLook("a look that nobody knows: " .. tostring(word), game, LOOKS.glow)
+  expectEqual("still saved: " .. tostring(word), game.savedLook(), word)
+end
+
+-- From each look to each other, on the same overlays
+for before, from in pairs(LOOKS) do
+  for after, to in pairs(LOOKS) do
+    local name = ("from %s to %s"):format(before, after)
+    local game = newLooks(from[1])
+    game.pointAt("Common")
+    expectEqual(name .. ", before", game.look(), from[2])
+    game.choose(to[1])
+    expectLook(name, game, to)
+    game.choose(from[1])
+    expectLook(name .. " and back", game, from)
+    local isAlwaysOff = before == "off" and after == "off"
+    expectEqual(name .. ", number of overlays", game.countOverlays(), isAlwaysOff and "0 0" or "4 0")
+
+    game.pointAt("Uncommon")
+    game.choose(to[1])
+    game.change({}) -- draws anew under the mouse
+    expectEqual(name .. ", while pointing", game.look(), to[3])
+  end
+end
+
+do -- Off, with nothing in sight
+  local game = newGame({ [0] = "cc" }, "off")
+  game.typeCommand()
+  game.pointAt("Common")
+  expect("Off without a bag window", game, "")
+  expectEqual("Off without a bag window, lit", game.lit(), "row Common, bar Common")
+  game.choose(nil)
+  game.change({})
+  expect("the glow again without a bag window", game, "", "Common: " .. ONLY_GAME_WINDOWS)
+end
+
+do -- an overlay that lies elsewhere, as those of the preview will
+  local game = newLooks()
+  local overlay = game.ns.createOverlay(game.BaggregatePanel)
+  game.pointAt("Common")
+  for _, name in ipairs({ "glow", "off", "strong", "off", "dark", "frame" }) do
+    game.choose(LOOKS[name][1])
+    game.ns.drawOverlay(overlay, 1, true)
+    expectEqual("elsewhere, shown with " .. name, overlay:IsShown(), name ~= "off")
+  end
+  game.pointAt(nil)
+  expectEqual("elsewhere, after pointing at a row", overlay:IsShown(), true)
+  expectEqual("parent of an overlay elsewhere", overlay.parent, game.BaggregatePanel)
+  game.ns.drawOverlay(overlay, nil, false)
+  expectEqual("elsewhere, a slot that does not count", overlay.dark:IsShown() and not overlay.frame:IsShown(), true)
 end
 
 -- Highlight ends

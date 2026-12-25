@@ -29,13 +29,13 @@
 
 ## 2. What the settings do
 
-- [ ] 2.1 Open with the bags (decision 6). Verify all checks pass, and `tests/panel_test.lua` covers "Switched off", "Switched off, and the panel is open already", switching it off while the panel stands beside open bags, and a saved value that is no `false`, such as `0` or `"no"`: on
-- [ ] 2.2 The looks of the highlight (decision 7; sheet, "Highlight looks"). `createOverlay` becomes `ns.createOverlay` (decision 2). Verify all checks pass, the existing cases of `tests/highlight_test.lua` keep their values, and it covers:
+- [x] 2.1 Open with the bags (decision 6). Verify all checks pass, and `tests/panel_test.lua` covers "Switched off", "Switched off, and the panel is open already", switching it off while the panel stands beside open bags, and a saved value that is no `false`, such as `0` or `"no"`: on
+- [x] 2.2 The looks of the highlight (decision 7; sheet, "Highlight looks"). `createOverlay` becomes `ns.createOverlay` (decision 2). Verify all checks pass, the existing cases of `tests/highlight_test.lua` keep their values, and it covers:
   - "Another look", "Only darken the rest", "Off", and "Items in a closed bag with the look Off", also without any bag window
   - Strong glow shows the art of the quality twice, both 39 of 37
   - from each look to each other on the same overlays: nothing is left of the one before
   - an unknown word: Glow
-- [ ] 2.3 Switch the trackers off and on (decisions 8 and 9, without the entry at the minimap): `stop`, `ns.switchTracker`, `ns.switchXP`, `ns.closeHistory`, `isOff` in both statuses, `ns.openAsLeft`, `openSaved`, the buttons and the width of the panel, `tellPaused`, and the lines for `/baggregate tracker` and `xp`. No sound from any of it. Verify all checks pass, and:
+- [x] 2.3 Switch the trackers off and on (decisions 8 and 9, without the entry at the minimap): `stop`, `ns.switchTracker`, `ns.switchXP`, `ns.closeHistory`, `isOff` in both statuses, `ns.openAsLeft`, `openSaved`, the buttons and the width of the panel, `tellPaused`, and the lines for `/baggregate tracker` and `xp`. No sound from any of it. Verify all checks pass, and:
   - `tests/tracker_test.lua` covers "With a running session", "Price arrives after switching off" with the price before and after switching on again, "Window as it was" small and large, "Closed window", "Login with a tracker off" and the same with `/reload`, "Command while off", and that no tick and no loot event is left while it is off
   - `tests/xp_test.lua` covers the same for XP where it applies, "XP without a name yet" with the message coming afterwards and with it never coming, "Level reached while off", switching off at the highest level, and in the chat "Tracker switched off" both ways round and with both off
   - both cover a session that is saved as running while its tracker is off, after a login and after a `/reload`: it is paused with what it had, and the time until then counts once
@@ -43,7 +43,7 @@
   - `tests/panel_test.lua` covers "Buttons on the bag panel" for gold off, XP off and both off, with the panel open and closed, with and without the marks of Filter, and the width: 252 with both off and short amounts
   - switching to what it is already changes nothing: no window moves, nothing is paused
   - an `isOff` that is not `true`: on
-- [ ] 2.4 `ns.resetPlaces` and `ns.hasMovedWindow` (decision 10). Verify all checks pass. `tests/xp_test.lua`, which has all windows, covers "Open windows" with the values that never-dragged windows have there today, "Closed windows", "A tracker that is off", a small tracker, one with a saved `top`, the history beside the gold tracker and without it, and `/reload` afterwards with nothing placed by the client. `tests/panel_test.lua` covers the panel with a chosen side, with a chosen place, with both, open and closed. Both cover `ns.hasMovedWindow` before, after a drag and after the reset
+- [x] 2.4 `ns.resetPlaces` and `ns.hasMovedWindow` (decision 10). Verify all checks pass. `tests/xp_test.lua`, which has all windows, covers "Open windows" with the values that never-dragged windows have there today, "Closed windows", "A tracker that is off", a small tracker, one with a saved `top`, the history beside the gold tracker and without it, and `/reload` afterwards with nothing placed by the client. `tests/panel_test.lua` covers the panel with a chosen side, with a chosen place, with both, open and closed. Both cover `ns.hasMovedWindow` before, after a drag and after the reset
 
 ## 3. The page
 
