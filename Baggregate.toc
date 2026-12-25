@@ -18,6 +18,7 @@ Fonts.xml
 UI.lua
 BagButton.lua
 Tracker.lua
+HistoryWindow.lua
 History.lua
 XP.lua
 Options.lua

@@ -16,8 +16,8 @@
 
 Nothing changes for the player, and no test changes.
 
-- [ ] 1.1 Move the window from `History.lua` into the new `HistoryWindow.lua` as `ns.createHistory(kind)`, listed right before `History.lua` in `Baggregate.toc` (decision 7). `History.lua` keeps what the table of decision 7 names under "Gold", colorblind mode, and `ns.toggleHistory`, `ns.closeHistory` and `ns.showSaved`. "No best" and "nothing saved" are already told apart (decision 8), although gold never has one without the other. The comments at the top of both files say what is where. Verify all checks pass and `git status --short tests` shows nothing
-- [ ] 1.2 Verify that the parts are where they belong: `grep -niE "copper|coin|gold|level" HistoryWindow.lua` finds at most comments and `sizes.GAP_BEFORE_GOLD`, `grep -n "SetPoint\|CreateTexture" History.lua` finds only the two coin columns, and both files together are not much longer than the 446 lines of today (`wc -l`). `UI.lua`, `Tracker.lua` and `XP.lua` are unchanged
+- [x] 1.1 Move the window from `History.lua` into the new `HistoryWindow.lua` as `ns.createHistory(kind)`, listed right before `History.lua` in `Baggregate.toc` (decision 7). `History.lua` keeps what the table of decision 7 names under "Gold", colorblind mode, and `ns.toggleHistory`, `ns.closeHistory` and `ns.showSaved`. "No best" and "nothing saved" are already told apart (decision 8), although gold never has one without the other. The comments at the top of both files say what is where. Verify all checks pass and `git status --short tests` shows nothing
+- [x] 1.2 Verify that the parts are where they belong: `grep -niE "copper|coin|gold|level" HistoryWindow.lua` finds at most comments and `sizes.GAP_BEFORE_GOLD`, `grep -n "SetPoint\|CreateTexture" History.lua` finds only the two coin columns, and both files together are not much longer than the 446 lines of today (`wc -l`). `UI.lua`, `Tracker.lua` and `XP.lua` are unchanged
 
 ## 2. Reset saves the XP session
 
