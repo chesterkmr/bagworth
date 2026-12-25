@@ -2,6 +2,8 @@
 
 `History.lua` is the window of the gold history, 446 lines, written for one list and one tracker. `XP.lua` throws its session away on Reset. The rules of saving, sorting and finding the best session are in `Earnings.lua`.
 
+**Built on 2026-12-26,** commits 53de241 to 01537d6. "Today" in this file means the state before that, and so do the line numbers in our own files. Where the build turned out different, the text below was corrected afterwards.
+
 **How everything looks and what it says is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html).** This file does not repeat it. Client build 1.60.1 (71619). Nothing was run in game.
 
 Sources, below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/`: Docs = `Blizzard_APIDocumentationGenerated/`. GS = `Resources/GlobalStrings/enUS.lua` in `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`.
@@ -46,10 +48,12 @@ Today `ns.readXP` takes over the level while the session is paused too. A sessio
 - Resume in `XP.lua` sets `session.level` to the present level, right after its reading and before the clock runs.
 
 Nothing else reads this field except the test for the highest level in `ns.readXP`, `level > session.level`, and that is only asked of a running session. No new field, and nothing for older sessions to miss.
+**Resume alone is enough for the new level.** If a session is paused at level 20, resumed at 23 and reset at once, its last level is 23, because from Resume on it counted time there, although all its XP came at level 20. The entry says "Level 20-23", and at level 23 it is compared. `tests/xp_test.lua` expects this in "levels gained in a pause, resumed, no XP after it" and "resumed and paused again", and it stays.
 *Rejected:* a field of its own for the last counted level. It would be missing in every older session, and v0.0.7-alpha would not keep it up to date.
 
 **3. The present level is read at every drawing,** with `UnitLevel("player")`, in `XPHistory.lua`. While the window is visible it listens to `PLAYER_LEVEL_CHANGED` and draws anew with the list where it is: the row height stays the same, as after deleting.
 That `UnitLevel` has the new level at this event is inferred: the game's player frame reads it there (`Blizzard_UnitFrame/Mainline/PlayerFrame.lua:119, 321`). Check 5.4 settles it, and the sheet has the way out.
+**While the player drags the window,** `update` draws everything as always, but leaves out `holdCorner`, which would give the window new anchors in the middle of the drag. `ns.makeMovable` in `UI.lua` keeps `window.isBeingDragged` for this. The end of the drag sets the corner, also if the window closes in the middle of it. This holds for every drawing during a drag, not only for a new level, and for the gold history too. If the title or the best number gets wider, the window gets its new size at once. What the client does with a window that gets another size in the middle of a drag is not known.
 
 ### What is saved
 
@@ -75,24 +79,27 @@ That `UnitLevel` has the new level at this event is inferred: the game's player 
 ns.createHistory(kind)  -->  { window, update(keepsPlace), toggle(tracker), close(), showSaved(entry) }
 ```
 
-The function builds one window with everything that belongs to it: `bestRate`, `widths`, `heights` and the row pointed at are locals of that call, so two windows cannot get at each other's. What `kind` says:
+The function builds one window with everything that belongs to it: `bestRate`, `widths`, `heights` and the row pointed at are locals of that call, so two windows cannot get at each other's. What `kind` holds:
 
 | Field | Gold (`History.lua`) | XP (`XPHistory.lua`) |
 |---|---|---|
-| Name of the window, name and text of its question | `BaggregateHistory`, `BAGGREGATE_DELETE_SESSION`, as today | `BaggregateXPHistory`, `BAGGREGATE_DELETE_XP_SESSION`, sheet |
-| Its saved list | `BaggregateDB.history` | `BaggregateDB.xpHistory` |
-| The sentence without a session | as today | sheet |
-| Its tracker's button | `ns.setHistoryButton` | `ns.setXPHistoryButton` |
-| Title, best entry and best rate, asked once for each drawing | "Best Gold per Hour", `ns.getBest` | with the levels, `ns.getBestXP` |
-| Two lines when there is no best entry although something is saved | none, it cannot happen | sheet, "Nothing to compare" |
-| Rate of an entry; the rate as one text, for the number and the question | `ns.getRate`, `GetMoneyString` | `ns.getXPRate`, `BreakUpLargeNumbers` |
-| Whether an entry is compared | always | decision 1 |
-| Amount in a row: create it, its width, write it | two coin columns | one text |
-| Columns between length and character | none | the levels |
-| Sign and word for incomplete | yes | not created |
-| Tooltip of a row | only if incomplete | always, with `ns.addAmount` and `ns.addNotes` |
+| `name`: of the window. `question`, `questionText`: name and text of its question | `BaggregateHistory`, `BAGGREGATE_DELETE_SESSION`, as today | `BaggregateXPHistory`, `BAGGREGATE_DELETE_XP_SESSION`, sheet |
+| `nothingSaved`: the sentence without a session | as today | sheet |
+| `columns`: list of `{ name, textOf(entry) }`, what the facts have between length and character | empty | the levels |
+| `marksIncomplete`: whether an incomplete entry gets sign and word | yes | left out, so neither is created |
+| `getEntries()`: its saved list | `BaggregateDB.history` | `BaggregateDB.xpHistory` |
+| `setButton(isOpen)`: draws the button of its tracker | `ns.setHistoryButton` | `ns.setXPHistoryButton` |
+| `startDrawing(entries, ruler)`: comes first at every drawing. Returns title, best entry and best rate | Measures the column of the smaller coins with `ruler`. "Best Gold per Hour", `ns.getBest` | Reads the present level. The title with the levels, `ns.getBestXP` |
+| `sayNothingCompared()`: returns the two lines for when there is no best entry although something is saved | left out, it cannot happen | sheet, "Nothing to compare" |
+| `isCompared(entry)` | always | decision 1 |
+| `getRate(entry)`. `formatRate(rate)`: the rate as one text, for the number and the question | `ns.getRate`, `GetMoneyString` | `ns.getXPRate`, `BreakUpLargeNumbers` |
+| `createAmount(row)`, `getAmountWidth(rate, ruler)`, `drawAmount(row, rate, middle)`: the amount in a row | two coin columns | one text |
+| `needsTooltip(entry)`: whether its row has a tooltip | only if incomplete | always |
+| `writeTooltip(entry)`: what it says | "Incomplete: some loot was not counted.", as today with `GameTooltip_SetTitle` | the amounts with `ns.addAmount`, the reasons with `ns.addNotes` |
 
-Everything else is in the shared file: frame, X, Escape, dragging, light, number, thin lines, list, scroll bar, both sentences, `pointAt`, `leave`, the red X, strip, flash, bar, `dayOf`, `zoneOf`, `measure`, `layOut`, `update`, opening, closing, sounds, the options of the question, and a new Text Size. The title counts for the width in both (sheet, "Layout"): for gold it is never the widest part. The coder may join or split fields, as long as nothing is written twice and the shared file knows neither coins nor levels.
+`ruler` is a text that never shows anything. Amounts are measured with it, because there may be no row yet. `middle` is how far the middle of the amount is below the top of the row.
+
+Everything else is in the shared file: frame, X, Escape, dragging, light, number, thin lines, list, scroll bar, both sentences, `pointAt`, `leave`, the red X, strip, flash, bar, `dayOf`, `zoneOf`, `measure`, `layOut`, `update`, opening, closing, sounds, the options of the question, and a new Text Size. The title counts for the width in both (sheet, "Layout"): for gold it is never the widest part. That came with group 3. In group 1 the title was not measured yet. Nothing is written twice, and the shared file knows neither coins nor levels.
 - **The names of the fields that `tests/history_test.lua` reads stay:** `zone`, `largerCoin`, `smallerCoin`, `facts` with `day`, `length`, `character`, `sign` and `word`, `bar`, `flash`, `strip`, `delete`, `entry`.
 - **Colorblind mode** is registered by `History.lua` alone, with its window as the owner. The sheet says that it changes nothing in the XP history.
 - Order in the TOC: `Tracker.lua`, `HistoryWindow.lua`, `History.lua`, `XP.lua`, `XPHistory.lua`, `Options.lua`. The gold window is created first, which the tests go by.
@@ -181,6 +188,8 @@ So in both histories two characters with the same first name look alike, or thei
 | A new level while a new entry lights up | The light ends, everything is drawn anew |
 | A new level while the player points at a row | Strip, X and tooltip go. They come back when the game finds the mouse on a row again |
 | A new level while the question is open | It stays and means the same session |
+| A new level while the player drags the window | Everything is drawn anew at once, the corner only when the drag ends, see decision 3 |
+| Resume at a higher level, and Reset at once | The last level is the new one, see decision 2 |
 | A new level and the Reset of the same session | The entry has the new level if the reading came first, and the next drawing goes by the new level |
 | Only sessions that are not compared, fewer than five | The two lines on top, the list, and below it what is left out |
 | The last compared entry is deleted | The two lines. With the last entry of all: the sentence of the empty list |
@@ -192,18 +201,18 @@ So in both histories two characters with the same first name look alike, or thei
 ## Tests
 
 - **Group 1 changes no test.** `git diff --stat tests` is empty, and all checks pass. That is the proof that the move changes nothing.
-- **Tried,** with a second window on the list for Escape, a second History button in the XP tracker, the three new fields, the list `xpHistory`, decision 2 and the new lines at Reset: `tests/history_test.lua`, `tests/panel_test.lua`, `tests/button_test.lua`, `tests/highlight_test.lua` and `tests/toc_test.lua` pass as they are. **Only these expectations change:**
+- **Tried** before the build, with a second window on the list for Escape, a second History button in the XP tracker, the three new fields, the list `xpHistory`, decision 2 and the new lines at Reset: `tests/history_test.lua`, `tests/panel_test.lua`, `tests/button_test.lua`, `tests/highlight_test.lua` and `tests/toc_test.lua` pass as they are. The build changed no expectation in them either. **Only these expectations changed** (`git diff d5f6f6b..01537d6 -- tests`):
 
 | Test | What changes |
 |---|---|
 | `tests/earnings_test.lua` | "highest level reached while paused, level": 59 instead of 60 |
-| `tests/tracker_test.lua` | "saved for the whole account" and "windows that Escape closes" name one more |
+| `tests/tracker_test.lua` | "saved for the whole account" and "windows that Escape closes" name one more. "windows that listen to Baggregate.TextSize": 5 instead of 4 |
 | `tests/options_test.lua` | "the account": `xpHistory` is new, an empty list. "saved at the highest level": the level stays, so the line that sets it to 60 goes |
-| `tests/xp_test.lua` | The text at Reset (`EXPLANATION`, near line 2243). "the session" of a switched off tracker has three more fields. "after the update": `xpHistory` is new. "windows that Escape closes" names one more |
+| `tests/xp_test.lua` | The text at Reset (`EXPLANATION`, near line 2243). "the session" of a switched off tracker has three more fields. "after the update": `xpHistory` is new. "windows that Escape closes" names one more. "width with a wide note": the longest of all five notes counts, "Not saved: nothing was counted.", because the four after Reset are measured too. The widths with a long word on Start or Reset: 16 and the History button more |
 
-  Beside these, `tests/xp_test.lua` gets the note after every Reset, and `tests/options_test.lua` the new wording of the sheet. No size of the XP window changes at 100% or 200% with the letters of that test.
+  Beside these, `tests/xp_test.lua` gets the note after every Reset, also in the tooltip of the small form ("highest level without a session"). `tests/options_test.lua` gets the new wording of the sheet, and with it both notes of the gold tracker beside the XP tracker that is off. No size of the XP window changes at 100% or 200% with the letters of that test.
 - **`tests/xp_history_test.lua`** is new, loads every file of the TOC but `Bags.lua`, and covers what `kind` changes and what the player sees. What the shared window does is in `tests/history_test.lua` already: there one case each is enough.
-- **`tests/own_frames.lua`** gets the second question and both texts of the levels. The mouse on the rows and the breaking of lines, which only `tests/history_test.lua` has today, move there. No expected value of that test changes.
+- **`tests/own_frames.lua`** gets the second question and both texts of the levels. The mouse on the rows and the breaking of lines, which only `tests/history_test.lua` has today, move there (`addRowMouse`, `addLetters`). The title of a window becomes a text with a font (`GetTitleText` and `SetTitle` in `addFonts`), so that it can be read and measured. No expected value of `tests/history_test.lua` changes, and two cases that look at the title are new there.
 
 ## Where this departs from the project skills
 

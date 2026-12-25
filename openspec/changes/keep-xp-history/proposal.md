@@ -34,7 +34,7 @@ Not part of this change:
 
 ## Order of archiving
 
-The order in the proposal of `add-bag-button` stays, and **this change comes after those nine, as the tenth and last:** `show-bag-value`, `highlight-bag-items`, `track-earnings`, `keep-session-history`, `track-xp`, `move-bag-panel`, `minimize-trackers`, `add-options-page`, `add-bag-button`, `keep-xp-history`. It replaces older requirements in their newest wording: two from `track-xp`, two from `minimize-trackers` and five from `add-options-page`. All ten were archived in this order in a throwaway copy, and the result is valid in strict mode.
+The order in the proposal of `add-bag-button` stays, and **this change comes after those nine, as the tenth and last:** `show-bag-value`, `highlight-bag-items`, `track-earnings`, `keep-session-history`, `track-xp`, `move-bag-panel`, `minimize-trackers`, `add-options-page`, `add-bag-button`, `keep-xp-history`. It replaces older requirements in their newest wording: two from `track-xp`, two from `minimize-trackers` and five from `add-options-page`. All ten were archived in this order in a throwaway copy, and the result is valid in strict mode. `mark-dungeons` was planned later. If it is built, it follows as the eleventh, and its proposal goes on with this order.
 
 **Before the older changes are archived, these checks have to be read with the new rules,** if they are done with a version that holds this change: 9.3 of `keep-session-history` (both trackers say the same at Reset), 7.7 there (Escape closes both histories), and 5.5 and 5.7 of `add-options-page` (five windows, and with XP switched off its history closes too). Then archive all ten together, in this order.
 
@@ -75,4 +75,4 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 19. XP per hour is the large number, not percent of a level.
 20. At level 60 Reset still saves the session, and the history can still be opened. The line after Reset stays there until `/reload` or logout, because there is no next Start.
 21. There is no limit on saved sessions, and one list for all characters.
-22. The last level of a session is the one at which it last counted. If you pause at level 20, play on and press Reset at level 23, the history says level 20.
+22. The last level of a session is the one at which it last counted. If you pause at level 20, play on and press Reset at level 23, the history says level 20. If you press Resume at level 23 before that, even right before Reset, it says levels 20 to 23, and the session counts as one of level 23, although all its XP came at level 20.

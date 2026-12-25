@@ -76,7 +76,7 @@ After Reset the XP tracker SHALL say in the line under its bar what became of th
 - **THEN** it says "Max Level" and below that what became of the session
 
 ### Requirement: Which XP sessions are compared
-The XP history SHALL compare only sessions of at least 10 minutes of counted time whose last level is the present level of the character being played or up to 2 below it, whichever character they belong to. The last level SHALL be the one at which the session last counted, not one reached while it was paused. All other sessions SHALL stay in the list without a bar.
+The XP history SHALL compare only sessions of at least 10 minutes of counted time whose last level is the present level of the character being played or up to 2 below it, whichever character they belong to. The last level SHALL be the one at which the session last counted, not one reached while it was paused. From Resume on a session SHALL count at the level that the character then has, even if no XP comes after it. All other sessions SHALL stay in the list without a bar.
 
 #### Scenario: Near enough
 - **WHEN** the character is level 23 and three sessions of an hour ended at levels 23, 21 and 20
@@ -93,6 +93,10 @@ The XP history SHALL compare only sessions of at least 10 minutes of counted tim
 #### Scenario: Levels gained in a pause
 - **WHEN** a session was counted at level 20 and paused, the character reaches level 23 without it, and the player presses Reset
 - **THEN** its entry says level 20, and it is not compared
+
+#### Scenario: Resumed at a higher level without more XP
+- **WHEN** a session was started at level 20, counted there for an hour and paused, the character reaches level 23 without it, and the player presses Resume and at once Reset
+- **THEN** its entry says levels 20 to 23, although all its XP came at level 20, and it is compared
 
 #### Scenario: Several levels in one session
 - **WHEN** a session was started at level 18 and reset at level 22, and the character is level 23
