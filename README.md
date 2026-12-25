@@ -6,7 +6,7 @@ For WoW Forever. **In development.**
 
 ## What it does
 
-Open your bags, and a panel titled "Sell Price" opens to the left of them, until you drag it to another side. It closes with the last bag. In the [settings](#settings) you can switch off that it opens with them.
+Open your bags, and a panel titled "Sell Price" opens to the left of them, until you drag it to another side. It closes with the last bag. The coin at the top of your backpack, left of the X, closes and opens it while the bags are open. What you click counts until the bags close. With separate bags the coin is only on the backpack, and the sticks of a controller skip it. In the [settings](#settings) you can switch off that it opens with them.
 
 - **The number at the top** is the vendor price of everything in the rows below it.
 - **The bar** shows how much of that each item quality makes up.
@@ -99,7 +99,7 @@ In a fight these three do not open it: the chat says so, and the page does not o
 
 Every change counts at once and is kept. Until you change something, everything is as described above. Open with the bags, Item highlight and Text Size count for all your characters, the switches of the two trackers only for the one you are playing.
 
-- **Open with the bags:** when this is off, the bag panel does not open with your bags. Open it with `/baggregate`. It still closes with the last bag.
+- **Open with the bags:** when this is off, the bag panel does not open with your bags. Open it with the coin at the top of your backpack or with `/baggregate`. It still closes with the last bag.
 - **Item highlight:** how the items of a row stand out in your bags while you point at it: Glow, Strong glow, White frame, Only darken the rest, or Off. With Off nothing changes in the bags, only the row and its part of the bar light up, and nothing says any more that some of the items are in closed bags. Six slots below it show the look.
 - **Text Size:** for the bag panel, the menu of Filter, the trackers and the history. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A row below it shows the size. The page itself, the tooltips and the boxes that ask do not follow this setting.
 - **Gold tracker** and **XP tracker** switch a tracker off and on, see below.
@@ -134,7 +134,7 @@ When you close the game's options, the game also closes your bags, the bag panel
 
 If a later version of the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
-To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the eight `.lua` files beside them into that folder.
+To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the nine `.lua` files beside them into that folder.
 
 ## Development
 
@@ -175,7 +175,7 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 1. Open the bags. If you never dragged the panel, it opens to the left of them. It covers none. Close them, and it closes with the last one.
 2. Open the bank with the bags. If the bank leaves no room at the side of the panel, it steps aside, for example from the left to above the bags, and the tooltip of its title says so. If the bags stay open when you close the bank, it goes back.
 3. Compare one row with the prices in the item tooltips, stacks included. Then sell an item: the numbers follow at once.
-4. Point at a row. It lights up, and the other parts of the bar darken. In the open bags the items it counts glow in the color of their quality, gray and white ones white, and every other slot goes dark. All of it ends when the mouse leaves. With separate bags, close one that holds some of the items and point at the row again: a tooltip says how many are in closed bags.
+4. Point at a row. It lights up, and the other parts of the bar darken. In the open bags the items it counts glow in the color of their quality, gray and white ones white, and every other slot goes dark. The glow and the dark lie over the bags, with combined and with separate bags. A window that lies on the bags, such as the gold tracker after you have dragged it there, stays on top. All of it ends when the mouse leaves. With separate bags, close one that holds some of the items and point at the row again: a tooltip says how many are in closed bags.
 5. Click Filter and switch a quality off. Its row disappears, the total drops, the marks appear, and the button stays where it is. Type `/reload`: the quality is still off.
 6. Close the bags and type `/baggregate`. If you never dragged the panel without open bags, it opens centred, a little above the middle of the screen. Drag it to a corner. The command or Escape closes it, and the command opens it in that corner again. Right-click its title: it is back in the middle.
 7. Open the bags and drag the panel by a row to a place above them. A blue place shows where it will land, and it lands there even if you let go far from the bags. Close the bags and open them again: the panel is above them. Point at its title: the cursor changes, and a tooltip offers the right-click. Right-click the title: the panel is on the left again.
@@ -188,9 +188,10 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 14. Press Pause and kill something: nothing is added. Press Resume and type `/reload`: the window is open again, and the session goes on. Log out and in again: the window is open, and the session is paused, with the same time and amounts. Press Escape: the window stays open. Press Reset: time and amounts are "--" again, and the history has no new entry.
 15. Start a session in both trackers and click the red arrow of each: only the number, the time and a pause button are left, and the arrow stays under the mouse. Point at the small window: a tooltip shows the amounts. Click the pause button: "Paused" appears. Type `/reload`: both windows are small again. Drag one to the lower edge of the screen and click its arrow: the large window is completely on the screen. Click again: the small one is back in its place.
 16. Open the addon list at the minimap and point at Baggregate: a tooltip shows gold and XP per hour, and whether the sessions are running or paused. Click the entry: the gold tracker closes, or opens in the form it had. Right-click it: the game's options open at the page Baggregate.
-17. On that page, choose another Item highlight and another Text Size, once from the list and once with an arrow: the preview below each follows, and open windows of the addon change their text at once. Close the options, open the bags and point at a row: its items stand out in the look you chose. Open the page with `/baggregate options` and switch "Open with the bags" off. Close the bags and open them again: the panel stays closed until you type `/baggregate`. Type `/reload`: every choice is still there. Click Defaults and then Reset: all of them are back to how they were at first. In a fight, `/baggregate options` opens nothing, and the chat says why.
+17. On that page, choose another Item highlight and another Text Size, once from the list and once with an arrow: the preview below each follows, and open windows of the addon change their text at once. Close the options, open the bags and point at a row: its items stand out in the look you chose. Open the page with `/baggregate options` and switch "Open with the bags" off. Close the bags and open them again: the panel stays closed until you click the coin at the top of the backpack. Type `/reload`: every choice is still there. Click Defaults and then Reset: all of them are back to how they were at first. In a fight, `/baggregate options` opens nothing, and the chat says why.
 18. Start a session in the large gold tracker, press History and switch the gold tracker off on the page: both windows close, Gold is gone from the bag panel, and the page says that session and history are kept. Loot something, log out and in: no window opens, and no line comes in the chat. Point at the entry at the minimap: it shows only XP per hour. Switch the tracker on again: it opens, paused, with the time and amounts it had, and the page says "Your session is paused." Press Resume in its window: the note is gone.
 19. Drag the bag panel, both trackers and the history to other places, and click Reset Position on the page. A box asks: with Cancel nothing moves. Click it again and then Reset: every window that is open stands where it opened at first, and the button is gray. Type `/reload`: no window is back at its old place.
+20. Open the bags. With combined and with separate bags there is a button with a gold coin left of the X, with separate ones only on the backpack. Click it: the bag panel closes, and the gold frame around the coin is gone. Click it again: both are back. Point at it: a tooltip says what the next click does. Then swap a bag in the bag bar, and switch between combined and separate bags in the menu of the bag's picture, each once with the panel open and once with it closed: panel and coin stay as they were. Close the bags and open them again: "Open with the bags" decides again.
 
 ## License
 

@@ -4,10 +4,11 @@ Last brought up to date: 2026-12-25. Whoever settles or finds a point changes it
 
 ## What comes next
 
-1. **The settings page,** change `add-options-page`. Its groups 1 to 4 were built and committed on 2026-12-25. On the same day `reviewer` and `bughunter` checked the whole change and found no defects, and their small findings are fixed. It goes out as v0.0.6-alpha on 2026-12-25, on the owner's order. Still to come after the release: the owner's checks 5.1 to 5.10 in the game, and the run of `xmllint` below.
+1. **The coin at the bags,** change `add-bag-button`, ordered by the owner on 2026-12-25. Its groups 1 to 3 were built on the same day. Still to come: the check of the whole change by `reviewer` and `bughunter`, then the release as v0.0.7-alpha together with the fix of the highlight (commit e811ff3), and after it the owner's checks 4.1 to 4.6 in the game and the designer's comparison 4.7.
+2. **The settings page,** change `add-options-page`. Its groups 1 to 4 were built and committed on 2026-12-25. On the same day `reviewer` and `bughunter` checked the whole change and found no defects, and their small findings are fixed. It goes out as v0.0.6-alpha on 2026-12-25, on the owner's order. Still to come after the release: the owner's checks 5.1 to 5.10 in the game, and the run of `xmllint` below.
    - Task 1.1 is open only because `xmllint` is not installed on the Windows PC. `xmllint --noout Fonts.xml` has to run once, for example on the Mac, and say nothing.
-2. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them after the settings page, because they get a switch there; its build sheet keeps a row for it. Not researched and not planned. Questions so far: Where are the prices shown? Which price counts in the bag panel and in the trackers? Which of TSM's price sources? What happens without a price, or without TSM? What does a history mean that mixes both kinds?
-3. **A history for XP sessions.** Decided on 2026-12-23 as a later change of its own. Until then Reset throws the XP session away. What waits for it is in the proposal of `track-xp`, under "Not part of this change" and "Added on 2026-12-23".
+3. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them after the settings page, because they get a switch there; its build sheet keeps a row for it. Not researched and not planned. Questions so far: Where are the prices shown? Which price counts in the bag panel and in the trackers? Which of TSM's price sources? What happens without a price, or without TSM? What does a history mean that mixes both kinds?
+4. **A history for XP sessions.** Decided on 2026-12-23 as a later change of its own. Until then Reset throws the XP session away. What waits for it is in the proposal of `track-xp`, under "Not part of this change" and "Added on 2026-12-23".
 
 Without a place in this order: publishing on CurseForge or Wago. Never decided. What it needs is in `release.md` of the skill `wow-addon-development`.
 
@@ -39,7 +40,7 @@ Read in the code on 2026-12-25, and each is still there. "Noted" marks what was 
 - **The entry at the minimap and an open tracker can differ,** because the window works out its number only every 10 seconds while no amount changes. By up to 14% in the second minute of a session, by less than 8% after two minutes. Since v0.0.5-alpha.
 - **XP within half a second of a click:** a kill right before Pause may not count, one right before Start or Resume may count. Since v0.0.3-alpha.
 
-Rarer ones stand under "Risks / Trade-offs" in `design.md` of `track-xp`, `move-bag-panel` and `highlight-bag-items`.
+Rarer ones stand under "Risks / Trade-offs" in `design.md` of `track-xp`, `move-bag-panel`, `highlight-bag-items` and `add-bag-button`.
 
 ## Open with testers
 
@@ -57,11 +58,12 @@ Two reports of 2026-12-23 are explained but not reproduced: that a session was m
 | `move-bag-panel` | 10 |
 | `minimize-trackers` | 9 |
 | `add-options-page` | 10 |
-| **Together** | **82** |
+| `add-bag-button` | 7 |
+| **Together** | **89** |
 
 Counted anew in every `tasks.md` on 2026-12-25. Task 1.1 of `add-options-page` is open too, but it is no check in the game, see "What comes next". No agent can tick these. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
 
-The highlight in the bags lay behind the bag window in every version up to v0.0.6-alpha. The fix is built but not yet seen in the game, and it goes out with the next version.
+The highlight in the bags lay behind the bag window in every version up to v0.0.6-alpha. The fix is built but not yet seen in the game, and it goes out with v0.0.7-alpha. Check 4.4 of `add-bag-button` looks at it.
 
 No check in the game covers two situations yet: kills with experience messages switched off in the chat settings, and a kill right before a loading screen.
 
@@ -75,10 +77,11 @@ The addon is built on them, and each is easy to change. If a later change touche
 - `keep-session-history`, "Assumptions to confirm": 7
 - `track-earnings`, "Assumptions to confirm": 2, numbers 14 and 15
 - `add-options-page`, "What the player loses or is not told": 1. "XP that waits for the name of its source when you switch the XP tracker off counts as Other, as it does with Pause. An item looted before you switch the gold tracker off still counts when its price arrives." It was put to the owner on 2026-12-25. No answer is recorded.
+- `add-bag-button`, "Assumptions to confirm": 15, numbers 1 to 15, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, because the owner said on 2026-12-25 "stop asking and just do". Numbers 1 to 9 are what the player loses or is not told. The main ones: everyone has the coin, and no option hides it (1). A click counts only until the last bag closes, and nothing in the game says so (2).
 
 ## Archiving
 
-Nothing is archived yet, and `openspec/specs` is empty. It waits for the owner's checks. The order is in the proposal of `add-options-page`, under "Order of archiving".
+Nothing is archived yet, and `openspec/specs` is empty. It waits for the owner's checks. The order is in the proposal of `add-bag-button`, under "Order of archiving": the one from the proposal of `add-options-page`, and after it `add-bag-button` as the ninth and last.
 
 ## Small things in the documents
 

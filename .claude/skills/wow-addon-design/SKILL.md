@@ -63,10 +63,10 @@ The window should feel modern and rich, and be easy and pleasant to use. It does
 
 | Need | Default |
 |---|---|
-| The bag panel | Child of `UIParent`, attached to the bags. It closes with them, so it has no close button. It opens with them too, unless the player has switched that off. It can be dragged, but only to another side of the bags. While no bag window of the game is open, it can be put anywhere |
+| The bag panel | Child of `UIParent`, attached to the bags. It closes with them, so it has no close button. It opens with them too, unless the player has switched that off. While they are open, the coin in their title bar opens and closes it. It can be dragged, but only to another side of the bags. While no bag window of the game is open, it can be put anywhere |
 | A window that stands on its own | `DefaultPanelFlatTemplate` with `SetTitle()`, movable. It has no close button of its own: add `UIPanelCloseButtonDefaultAnchors` |
 | Detail about one row | `GameTooltip` |
-| Opening it | `/baggregate`. The trackers also have their buttons on the bag panel, and there is one entry in the game's addon list at the minimap. A click opens the gold tracker, with gold switched off the XP tracker, and with both off the bag panel. A right-click always opens the options page. No minimap button of our own and no library for one |
+| Opening it | `/baggregate`, and for the bag panel the coin in the title bar of the bags. The trackers also have their buttons on the bag panel, and there is one entry in the game's addon list at the minimap. A click opens the gold tracker, with gold switched off the XP tracker, and with both off the bag panel. A right-click always opens the options page. No minimap button of our own and no library for one |
 | Options | A row on our page in the game's options, a canvas page. See "Options page" in `ui-templates.md` |
 
 Edit Mode: no documented way for addon frames to join it was found. Use a normal movable frame.

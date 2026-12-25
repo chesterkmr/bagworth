@@ -45,28 +45,28 @@
 
 ## 3. Documentation
 
-- [ ] 3.1 README.md. Verify `grep -n "eight" README.md` finds nothing, and that it says:
+- [x] 3.1 README.md. Verify `grep -n "eight" README.md` finds nothing, and that it says:
   - the four texts of sheet "Texts that change". After the first one, in the same paragraph: "What you click counts until the bags close. With separate bags the coin is only on the backpack, and the sticks of a controller skip it."
   - under "Install", nine `.lua` files instead of eight
   - under "Testing in the game", step 4: the highlight lies over the bags, and a window that lies on the bags stays on top. A new last step for the coin: click it with the bags open, swap a bag, and switch between combined and separate bags
-- [ ] 3.2 CHANGELOG.md, section `## v0.0.7-alpha (unreleased)`, for players, below the sentence about the highlight. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the sections below are unchanged, and it says:
+- [x] 3.2 CHANGELOG.md, section `## v0.0.7-alpha (unreleased)`, for players, below the sentence about the highlight. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the sections below are unchanged, and it says:
   - the coin, where it is, what a click does, and that everyone has it after the update, without an option to hide it
   - that a click counts until the bags close, and that the option then decides again
   - that the panel stays as you left it when you swap a bag or switch between combined and separate bags. Nothing about hiding the interface: the game's own key closes the bags first, as before, and a movie is too rare to name
   - that the panel lies in line with the left edge of the bags where no side has room
   - that the sticks of a controller skip the coin, and that bag addons which replace the game's bags have none
-- [ ] 3.3 Skills. The line about the button in `wow-addon-design` is written already. Verify after it that each new name of the game in the Lua files is in `forever-api.md` with a source, and:
+- [x] 3.3 Skills. The line about the button in `wow-addon-design` is written already. Verify after it that each new name of the game in the Lua files is in `forever-api.md` with a source, and:
   - `wow-addon-coding`, "Globals and files": the numbers about locals from decision 11, "196" becomes 197, and the date. `BagButton.lua` in the list of files that create anything visible
   - `wow-addon-coding`, "Window": the one exception from "Never create a frame with an open bag window as its parent": `BagButton.lua` creates its two buttons while the files load, when the windows are closed (decision 2). What `leftOpen` is for (decision 8). That the game's key for hiding the interface closes the bags first, and that no bag has closed when something else hides it, such as a movie (decision 9). That only `ns.panel:IsShown()` tells whether the panel is open
   - `wow-addon-coding`, "Tests": `tests/button_test.lua`, and that bags close and reopen in the client's order with the function in `own_frames.lua`
   - `wow-addon-design`, "Pick the surface": the coin in the rows about the bag panel and about opening it
   - `wow-addon-development`, "Smoke test": one line for the coin and a swapped bag
   - `forever-api.md`: the table "Functions of the game that are new here" of `design.md`, the order in which the game closes and reopens bags (decision 8), what the game's key for hiding the interface does before it, and which bag windows lay out when the interface comes back (decision 9)
-- [ ] 3.4 The list of files in `CLAUDE.md`. Verify exactly these two lines are new and nothing else in it has changed:
+- [x] 3.4 The list of files in `CLAUDE.md`. Verify exactly these two lines are new and nothing else in it has changed:
   - after `UI.lua`: "- `BagButton.lua`: the button with the coin in the title bar of the game's bag windows, which opens and closes the bag panel"
   - after `tests/panel_test.lua`: "- `tests/button_test.lua`: checks the button with the coin: its look, place, clicks and tooltip, also while the game closes and reopens the bags, with the stand-ins of `tests/own_frames.lua`"
-- [ ] 3.5 `openspec/open-points.md`: this change under "What comes next" and that it goes out as v0.0.7-alpha with the highlight fix; its row in the table of open checks and the new sum; assumptions 1 to 15 under "Defaults the owner has not confirmed"; the order of archiving now in the proposal of this change, after that of `add-options-page`. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`
-- [ ] 3.6 Verify `openspec validate --all --strict` passes and all checks pass
+- [x] 3.5 `openspec/open-points.md`: this change under "What comes next" and that it goes out as v0.0.7-alpha with the highlight fix; its row in the table of open checks and the new sum; assumptions 1 to 15 under "Defaults the owner has not confirmed"; the order of archiving now in the proposal of this change, after that of `add-options-page`. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`
+- [x] 3.6 Verify `openspec validate --all --strict` passes and all checks pass
 
 ## 4. In-game checks by the owner
 

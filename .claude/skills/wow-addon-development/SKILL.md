@@ -124,6 +124,7 @@ You cannot see the game. Give the user the steps that match the change, wait for
 - [ ] Drag every window, use Reset Position and type `/reload`: no old place comes back
 - [ ] Drag the bag panel above the bags, and to a corner while the bags are closed. `/reload`: it opens at both places again. A right-click on its title puts it back, on the left and in the middle
 - [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag
+- [ ] Click the coin at the top of the bags twice: the bag panel closes and opens. Swap a bag, and switch between combined and separate bags, each once with the panel open and once closed: panel and coin stay as they were
 - [ ] Open the window with empty bags, or as close to that as possible
 - [ ] Open and close it in combat, and make a tracker small and large there
 - [ ] Compare one row with the tooltip prices of its items, stacks included
