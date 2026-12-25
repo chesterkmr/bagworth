@@ -1,7 +1,7 @@
 -- The history of the XP tracker: what is its own in the window of HistoryWindow.lua, which draws the entries and
--- deletes them. Here are its texts, XP per hour, the levels of an entry, the tooltip of a row, and the present level of
--- the character. That one decides which entries are compared, as Earnings.lua says. The list is
--- BaggregateDB.xpHistory, which XP.lua fills.
+-- deletes them. Here are its texts, XP per hour, the levels of an entry, its amounts in the tooltip and why it is not
+-- compared, and the present level of the character. That one decides which entries are compared, as Earnings.lua says.
+-- The list is BaggregateDB.xpHistory, which XP.lua fills.
 
 local _, ns = ...
 
@@ -53,7 +53,10 @@ local history = ns.createHistory({
     row.amount:SetPoint("RIGHT", row, "TOPRIGHT", -ns.sizes.ROW_OVERHANG, -middle)
   end,
   needsTooltip = function() return true end,
-  writeTooltip = function(entry)
+  writeTooltip = function(entry, isBelowPlaces)
+    if isBelowPlaces then
+      GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    end
     ns.addAmount(TOTAL, BreakUpLargeNumbers(getTotal(entry)), true)
     ns.addAmount(QUICKBUTTON_NAME_KILLS, BreakUpLargeNumbers(entry.kills))
     ns.addAmount(QUESTS_LABEL, BreakUpLargeNumbers(entry.quests))

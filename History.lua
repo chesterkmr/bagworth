@@ -1,6 +1,6 @@
 -- The history of the gold tracker: what is its own in the window of HistoryWindow.lua, which draws the entries and
--- deletes them. Here are its texts, gold per hour in two columns of coins, the tooltip of an incomplete entry, and
--- colorblind mode, which changes the coins. The list is BaggregateDB.history, which Tracker.lua fills.
+-- deletes them. Here are its texts, gold per hour in two columns of coins, what the tooltip says of an incomplete
+-- entry, and colorblind mode, which changes the coins. The list is BaggregateDB.history, which Tracker.lua fills.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -49,7 +49,14 @@ local history = ns.createHistory({
       -sizes.ROW_OVERHANG - smallerCoinWidth - sizes.GAP_BETWEEN_COINS, -middle)
   end,
   needsTooltip = function(entry) return entry.isIncomplete end,
-  writeTooltip = function() GameTooltip_SetTitle(GameTooltip, "Incomplete: some loot was not counted.") end,
+  writeTooltip = function(_, isBelowPlaces)
+    local note = "Incomplete: some loot was not counted."
+    if isBelowPlaces then
+      ns.addNotes({ note })
+    else
+      GameTooltip_SetTitle(GameTooltip, note)
+    end
+  end,
 })
 
 ns.toggleHistory, ns.closeHistory, ns.showSaved = history.toggle, history.close, history.showSaved

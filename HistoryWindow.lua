@@ -1,7 +1,8 @@
 -- The window that both histories share: the best session on top, and below it every saved session of all characters,
--- with pointing at a row and deleting. What is different in a history stands in its own file, History.lua or
--- XPHistory.lua, which hands it to ns.createHistory. Earnings.lua says what an entry holds and which one is the best,
--- and the parts that look as in the other windows come from UI.lua.
+-- with pointing at a row and deleting. Also the signs of the game beside a name, for a dungeon, a raid or a
+-- battleground, and the time in each zone in the tooltip. What is different in a history stands in its own file,
+-- History.lua or XPHistory.lua, which hands it to ns.createHistory. Earnings.lua says what an entry holds and which one
+-- is the best, and the parts that look as in the other windows come from UI.lua.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -16,6 +17,8 @@ local VISIBLE_ROWS = 5
 local ROW_MARGIN, GAP_ABOVE_FACTS, GAP_ABOVE_BAR = 5, 2, 6
 local GAP_BETWEEN_FACTS, ROOM_AFTER_FACTS = 8, 24
 local SIGN_SIZE, GAP_AFTER_SIGN = 12, 3
+local ZONE_SIGN_SIZE, GAP_BESIDE_ZONE_SIGN = 18, 3 -- both grow with the Text Size
+local TOOLTIP_SIGN_SIZE = 16
 local BAR_HEIGHT, BAR_ART_OVERHANG, MIN_SHARE = 8, 2, 0.03
 local LOWER_WITHOUT_BAR = (GAP_ABOVE_BAR + BAR_HEIGHT) / 2 -- puts the lines of a row without a bar in its middle
 local DELETE_SIZE, DELETE_CLICK_OVERHANG, DELETE_ALPHA = 14, 5, 0.5
@@ -29,6 +32,16 @@ local ROOM_BESIDE_TITLE = 6 -- how much less room the frame leaves for the title
 
 local OTHER_COLOR = { r = 0.7, g = 0.7, b = 0.7 } -- of the bars that are not the best
 local DELETE_ART = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
+
+local SECONDS_PER_MINUTE = 60
+
+-- The sign and the word of the game for each kind of a zone, as Zones.lua tells it. An open zone has none. A kind that
+-- is not here counts as open.
+local KINDS = {
+  party = { atlas = "questlog-questtypeicon-dungeon", word = MAP_LEGEND_DUNGEON },
+  raid = { atlas = "questlog-questtypeicon-raid", word = MAP_LEGEND_RAID },
+  pvp = { atlas = "questlog-questtypeicon-pvp", word = BATTLEGROUND },
+}
 
 local function zoneOf(entry)
   return entry.zone or UNKNOWN
@@ -53,6 +66,89 @@ local function showTooltip(owner, write, ...)
   GameTooltip:Show()
 end
 
+-- The name of a zone with its signs, for a row and for the top
+
+-- Returns the text of the name and the atlas of each sign, nil for none: the one in front of a dungeon, a raid or a
+-- battleground, and the one behind an open zone, of the longest of them in the entry. Never both.
+local function describeZone(entry)
+  local name = zoneOf(entry)
+  for place, zone in ipairs(entry.zones or {}) do -- the longest first
+    local kind = KINDS[zone.kind]
+    if kind and place == 1 then return name, kind.atlas end
+    if kind then return name .. " +", nil, kind.atlas end
+  end
+  return name
+end
+
+-- Returns the text for the name, with its signs in the fields front and behind. They are textures of the parent itself,
+-- so that the line with the facts, which is a frame, lies above them.
+local function createZone(parent)
+  local zone = parent:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
+  zone.front, zone.behind = parent:CreateTexture(nil, "ARTWORK"), parent:CreateTexture(nil, "ARTWORK")
+  return zone
+end
+
+-- Returns how much room name and signs need, with its fractions. zone: any text from createZone.
+local function getZoneWidth(zone, entry)
+  local name, front, behind = describeZone(entry)
+  local width = zone:GetUnboundedStringWidthForText(name)
+  if front or behind then
+    width = width + ns.scale(ZONE_SIGN_SIZE) + ns.scale(GAP_BESIDE_ZONE_SIGN)
+  end
+  return width
+end
+
+-- Sets both signs every time, because a row may have shown another entry before.
+-- entry: nil for an empty name. parent: as for createZone. left, middle: where the whole begins, and its middle, from
+-- the upper left corner of the parent.
+local function drawZone(zone, entry, parent, left, middle)
+  local name, front, behind = "", nil, nil
+  if entry then
+    name, front, behind = describeZone(entry)
+  end
+  local size, gap = ns.scale(ZONE_SIGN_SIZE), ns.scale(GAP_BESIDE_ZONE_SIGN)
+  local function drawSign(sign, atlas)
+    sign:SetShown(atlas ~= nil)
+    if atlas then
+      sign:SetAtlas(atlas) -- not with the size of the art, which does not grow
+      sign:SetSize(size, size)
+    end
+  end
+  drawSign(zone.front, front)
+  drawSign(zone.behind, behind)
+  zone:SetText(name)
+  zone.front:SetPoint("LEFT", parent, "TOPLEFT", left, -middle)
+  zone:SetPoint("LEFT", parent, "TOPLEFT", front and left + size + gap or left, -middle)
+  zone.behind:SetPoint("LEFT", zone, "RIGHT", gap, 0)
+end
+
+-- The zones in the tooltip
+
+-- Not for a single open zone: the row says it all.
+local function tellsZones(entry)
+  return entry.zones ~= nil and (#entry.zones > 1 or KINDS[entry.zones[1].kind] ~= nil)
+end
+
+-- Writes each zone of the entry with its time, and the time of the session that belongs to none of them.
+local function addZones(entry)
+  local function addTime(name, seconds)
+    ns.addAmount(name, ns.formatMinutes(math.floor(seconds / SECONDS_PER_MINUTE))) -- from XP.lua, which loads later
+  end
+  local elsewhere = entry.seconds
+  for _, zone in ipairs(entry.zones) do
+    local kind, name = KINDS[zone.kind], zone.name
+    if kind then
+      name = CreateAtlasMarkup(kind.atlas, TOOLTIP_SIGN_SIZE, TOOLTIP_SIGN_SIZE) .. " " .. name .. " "
+        .. PARENS_TEMPLATE:format(kind.word)
+    end
+    addTime(name, zone.seconds)
+    elsewhere = elsewhere - zone.seconds
+  end
+  if elsewhere >= SECONDS_PER_MINUTE then
+    addTime("Other places", elsewhere)
+  end
+end
+
 -- Creates the window of one history. Everything in it belongs to this call, so two histories cannot get at each
 -- other's parts. kind says what is different in this one. An entry is a saved session, a rate what it made per hour.
 --   name: the global name of the window
@@ -71,7 +167,10 @@ end
 --   getRate(entry), formatRate(rate): the second for the number on top and the question
 --   createAmount(row), getAmountWidth(rate, ruler), drawAmount(row, rate, middle): the rate in a row. middle: how far
 --     its middle is below the top of the row
---   needsTooltip(entry), writeTooltip(entry): for pointing at a row
+--   needsTooltip(entry): whether the tooltip of a row has something to say that is this history's own. The zones of the
+--     entry stand in it anyway. With neither, there is no tooltip.
+--   writeTooltip(entry, isBelowPlaces): writes that, and is called only if needsTooltip is true. isBelowPlaces: whether
+--     the zones stand above it already. Then it begins with a blank line.
 -- Returns { window, update, toggle, close, showSaved }.
 function ns.createHistory(kind)
   local window = ns.createWindow(kind.name, "") -- every drawing sets the title
@@ -105,7 +204,7 @@ function ns.createHistory(kind)
     return facts
   end
 
-  local bestZone = content:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
+  local bestZone = createZone(content)
   local bestFacts = createFacts(content)
 
   local function createThinLine()
@@ -175,9 +274,10 @@ function ns.createHistory(kind)
       widthOf(lowerNote, lowerText)
     )
     for _, entry in ipairs(entries) do
+      local zoneWidth = math.ceil(getZoneWidth(bestZone, entry))
       widths.row = math.max(
         widths.row,
-        widthOf(bestZone, zoneOf(entry)) + sizes.GAP_BEFORE_GOLD + kind.getAmountWidth(kind.getRate(entry), ruler),
+        zoneWidth + sizes.GAP_BEFORE_GOLD + kind.getAmountWidth(kind.getRate(entry), ruler),
         getFactsWidth(entry) + ROOM_AFTER_FACTS
       )
     end
@@ -214,6 +314,16 @@ function ns.createHistory(kind)
   local function leave(row)
     if row == pointed and not (row:IsMouseOver() and list:IsMouseOver()) then
       pointAt(nil)
+    end
+  end
+
+  local function writeTooltip(entry)
+    local isBelowPlaces = tellsZones(entry)
+    if isBelowPlaces then
+      addZones(entry)
+    end
+    if kind.needsTooltip(entry) then
+      kind.writeTooltip(entry, isBelowPlaces)
     end
   end
 
@@ -270,7 +380,7 @@ function ns.createHistory(kind)
   end
 
   local function createRowParts(row)
-    row.zone = row:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
+    row.zone = createZone(row)
     kind.createAmount(row)
     row.facts = createFacts(row)
 
@@ -298,8 +408,8 @@ function ns.createHistory(kind)
     row:EnableMouseMotion(true) -- no clicks, so that the window can be dragged by its rows
     row:SetScript("OnEnter", function()
       pointAt(row)
-      if kind.needsTooltip(row.entry) then
-        showTooltip(row, kind.writeTooltip, row.entry)
+      if tellsZones(row.entry) or kind.needsTooltip(row.entry) then
+        showTooltip(row, writeTooltip, row.entry)
       end
     end)
     row:SetScript("OnLeave", function()
@@ -322,8 +432,7 @@ function ns.createHistory(kind)
 
     local top = isCompared and ROW_MARGIN or ROW_MARGIN + LOWER_WITHOUT_BAR
     local middle = top + heights.zone / 2
-    row.zone:SetText(zoneOf(entry))
-    row.zone:SetPoint("LEFT", row, "TOPLEFT", sizes.ROW_OVERHANG, -middle)
+    drawZone(row.zone, entry, row, sizes.ROW_OVERHANG, middle)
     kind.drawAmount(row, rate, middle)
 
     setFacts(row.facts, entry)
@@ -345,6 +454,8 @@ function ns.createHistory(kind)
   ScrollUtil.InitScrollBoxListWithScrollBar(list, scrollBar, view)
 
   -- Stacks everything from the title bar down and gives the window its size.
+  -- Returns where the middle of the zone on top belongs, from the left and from the top of the content. Where the zone
+  -- begins depends on the best entry.
   local function layOut()
     local width = widths.row + ROOM_AFTER_ROW
     local numberHeight = ns.getNumberHeight()
@@ -356,8 +467,8 @@ function ns.createHistory(kind)
     light:SetPoint("TOPLEFT", content, "TOPLEFT", 0, sizes.LIGHT_OVERHANG - top)
     number:SetPoint("CENTER", content, "TOPLEFT", width / 2, -top - numberHeight / 2)
     top = top + numberHeight
-    bestZone:SetPoint("CENTER", content, "TOPLEFT", width / 2, -top - zoneHeight / 2)
-    upperNote:SetPoint("CENTER", content, "TOPLEFT", width / 2, -top - zoneHeight / 2)
+    local zoneMiddle = top + zoneHeight / 2
+    upperNote:SetPoint("CENTER", content, "TOPLEFT", width / 2, -zoneMiddle)
     top = top + zoneHeight
     bestFacts:SetPoint("CENTER", content, "TOPLEFT", width / 2, -top - factsHeight / 2)
     lowerNote:SetPoint("CENTER", content, "TOPLEFT", width / 2, -top - factsHeight / 2)
@@ -377,6 +488,7 @@ function ns.createHistory(kind)
     top = top + THIN_LINE_HEIGHT
 
     ns.fitWindow(window, { content = width - INTO_MARGIN }, top)
+    return width / 2, zoneMiddle
   end
 
   local function holdCorner()
@@ -404,7 +516,7 @@ function ns.createHistory(kind)
     end
     ns.fitTexts(window)
     measure(entries, title, upperText, lowerText)
-    layOut()
+    local zoneCenter, zoneMiddle = layOut()
     -- What the client does with new anchors while it moves the window is not known. The end of a drag sets them.
     if not window.isBeingDragged then
       holdCorner()
@@ -413,7 +525,7 @@ function ns.createHistory(kind)
     window:SetTitle(title)
     light:SetShown(best ~= nil)
     number:SetText(best and kind.formatRate(bestRate) or ns.NO_VALUE)
-    bestZone:SetText(best and zoneOf(best) or "")
+    drawZone(bestZone, best, content, zoneCenter - (best and getZoneWidth(bestZone, best) or 0) / 2, zoneMiddle)
     bestFacts:SetShown(best ~= nil)
     if best then
       setFacts(bestFacts, best)

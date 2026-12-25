@@ -1,8 +1,8 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
 -- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, its boxes
 -- for questions, the parts of the game that only the button in the title bar of the bags, only the two histories, only
--- the XP window or only the options page needs, the mouse on the rows of a history, the way of the character from zone
--- to zone, and the client's texts about loot and kills.
+-- the XP window or only the options page needs, the mouse on the rows of a history, the names in them with their signs,
+-- the way of the character from zone to zone, and the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -826,6 +826,72 @@ function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
   end
 end
 
+-- Gives an entry of a history the zones it was spent in, and the name of the first. Returns the entry.
+-- Each zone: { name, seconds, kind }, the longest first, no kind for an open zone.
+function standIns.spendIn(entry, ...)
+  entry.zones = {}
+  for index, zone in ipairs({ ... }) do
+    entry.zones[index] = { name = zone[1], seconds = zone[2], kind = zone[3] }
+  end
+  entry.zone = entry.zones[1].name
+  return entry
+end
+
+-- The name of a zone in a row or at the top of a history, together with the signs in sight beside it.
+-- zone: the text. created: from newFrames. Returns {
+--   words: from left to right, such as "[dungeon] Deadmines" or "Westfall + [raid]"
+--   places: how far each of these parts begins from the first one, and how wide it is
+--   left, right, middle: of the whole, on the screen
+-- }
+function standIns.readZone(zone, created)
+  local parts = { { left = zone:GetLeft(), right = zone:GetRight(), word = zone.text } }
+  local middle = (zone:GetTop() + zone:GetBottom()) / 2
+  for _, object in ipairs(created) do
+    local word = object.parent == zone.parent and (object.atlas or ""):match("^questlog%-questtypeicon%-(%a+)$")
+    if word and object:IsVisible() then
+      assert(not object.usesArtSize and not object.isTinted, "the sign has the size of its art or a tint")
+      assert(object.width == object.height, "the sign is not a square")
+      assert(math.abs((object:GetTop() + object:GetBottom()) / 2 - middle) < 1e-6, "the sign is not in the middle")
+      table.insert(parts, { left = object:GetLeft(), right = object:GetRight(), word = "[" .. word .. "]" })
+    end
+  end
+  table.sort(parts, function(one, other) return one.left < other.left end)
+  local words, places = {}, {}
+  for index, part in ipairs(parts) do
+    words[index] = part.word
+    places[index] = ("%g %g"):format(part.left - parts[1].left, part.right - part.left)
+  end
+  return {
+    words = table.concat(words, " "), places = table.concat(places, ", "),
+    left = parts[1].left, right = parts[#parts].right, middle = middle,
+  }
+end
+
+-- Lets a test look at the names in a history. game gets names, bestName, namePlaces and bestNamePlaces.
+-- window: the history. list: what has getRows. bestZone: the name at the top. created: from newFrames.
+function standIns.addNames(game, window, list, bestZone, created)
+  -- Of each visible row from the top down, with the signs
+  function game.names()
+    local names = {}
+    for index, row in ipairs(list.getRows()) do names[index] = standIns.readZone(row.zone, created).words end
+    return table.concat(names, "\n")
+  end
+  function game.bestName() return standIns.readZone(bestZone, created).words end
+  -- Of a visible row: where the whole begins, its middle from the top of the row, and the places of its parts
+  function game.namePlaces(index)
+    local row = list.getRows()[index]
+    local zone = standIns.readZone(row.zone, created)
+    return ("%g %g: %s"):format(zone.left - row:GetLeft(), row:GetTop() - zone.middle, zone.places)
+  end
+  -- At the top: how far the middle of the whole is from that of the number, its middle from the top of the window, and
+  -- the places of its parts
+  function game.bestNamePlaces()
+    local zone = standIns.readZone(bestZone, created)
+    local distance = (zone.left + zone.right - window.number:GetLeft() - window.number:GetRight()) / 2
+    return ("%.3f %g: %s"):format(math.abs(distance), window:GetTop() - zone.middle, zone.places)
+  end
+end
+
 -- Lets a test move the character. game gets walk, travel and zoneEvents. It has fire and pass, and its GetRealZoneText
 -- goes by the field zone. created: from newFrames.
 function standIns.addTravel(game, created)
@@ -1224,6 +1290,8 @@ function standIns.newHistoryGlobals(createFrame, game)
     HISTORY = "History", INCOMPLETE = "Incomplete", UNKNOWN = "Unknown",
     -- English, because German has "%1$d" in the second, which only the format of the client understands.
     UNIT_LEVEL_TEMPLATE = "Level %d", MEETINGSTONE_LEVEL = "Level %d-%d",
+    MAP_LEGEND_DUNGEON = "Dungeon", MAP_LEGEND_RAID = "Raid", BATTLEGROUND = "Battleground", PARENS_TEMPLATE = "(%s)",
+    CreateAtlasMarkup = function(atlas, width, height) return ("<%s %dx%d>"):format(atlas, width, height) end,
     GetInstanceInfo = function() -- outside it names the continent
       if game.instance then return unpack(game.instance) end
       return "Kalimdor", "none"

@@ -74,7 +74,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
   standIns.addLetters(Own, getLineHeight, LETTER_WIDTH)
 
-  function Own:SetAtlas(atlas) self.atlas = atlas end
+  function Own:SetAtlas(atlas, usesArtSize) self.atlas, self.usesArtSize = atlas, usesArtSize end
   function Own:SetValue(value, interpolation)
     if not self.edge then expectEqual("the bars of the history glide", interpolation, nil) end
     self.value = value
@@ -346,6 +346,8 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     return first.zone.text:match("%d+$") - 1 + (first:GetTop() - list:GetTop()) / first.height
   end
 
+  standIns.addNames(game, window, list, bestZone, created) -- the names with their signs
+
   -- The rows with strip and X: their zones, and how bright the X is
   function game.lit()
     local lit = {}
@@ -471,7 +473,8 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
 
     local innerLeft, innerRight = window:GetLeft() + 18, window:GetRight() - 12
     expectOrder("number", innerLeft, window.number:GetLeft(), window.number:GetRight(), innerRight)
-    expectOrder("best zone", innerLeft, bestZone:GetLeft(), bestZone:GetRight(), innerRight)
+    local zoneOnTop = standIns.readZone(bestZone, created)
+    expectOrder("best zone", innerLeft, zoneOnTop.left, zoneOnTop.right, innerRight)
     if bestFacts:IsVisible() then expectFacts("best facts", bestFacts, innerLeft, innerRight) end
     if leftOut:IsVisible() then
       expectOrder("what is left out", innerLeft, leftOut:GetLeft(), leftOut:GetRight(), innerRight)
@@ -479,8 +482,9 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     end
     for index, row in ipairs(list.getRows()) do
       local left, right = row:GetLeft() + 6, row:GetRight() - 6
-      expectOrder("amounts of row " .. index, left, row.zone:GetLeft())
-      expectOrder("amounts of row " .. index, row.zone:GetRight() + 16, row.largerCoin:GetLeft())
+      local zone = standIns.readZone(row.zone, created)
+      expectOrder("amounts of row " .. index, left, zone.left)
+      expectOrder("amounts of row " .. index, zone.right + 16, row.largerCoin:GetLeft())
       expectOrder("amounts of row " .. index, row.largerCoin:GetRight() + 8, row.smallerCoin:GetLeft())
       expectOrder("amounts of row " .. index, row.smallerCoin:GetRight(), right)
       expectFacts("facts of row " .. index, row.facts, left, right - 24)
@@ -1336,6 +1340,255 @@ for _, leavesAtOnce in ipairs({ true, false }) do
   game.set("scale", 2)
   game.escape()
   expectEqual("the tooltip of someone else" .. at, game.tooltip(), "Hearthstone")
+end
+
+-- Dungeon, raid, battleground or open zone. The zones of an entry: name, seconds, kind.
+
+local spendIn = standIns.spendIn
+local TIMES = { HOURS_ABBR = "%d Hr", MINUTES_ABBR = "%d Min" } -- without the letters of a grammar code
+
+-- What the row and the top say, with the signs in sight
+for _, case in ipairs({
+  { "[dungeon] Wailing Caverns", { "Wailing Caverns", 3600, "party" } },
+  { "[raid] Molten Core", { "Molten Core", 3600, "raid" } },
+  { "[pvp] Alterac Valley", { "Alterac Valley", 3600, "pvp" } },
+  { "Westfall", { "Westfall", 3600 } },
+  { "Westfall", { "Westfall", 2400 }, { "Duskwood", 1200 } },
+  { "The Barrens + [dungeon]", { "The Barrens", 2400 }, { "Wailing Caverns", 1800, "party" } },
+  { "The Barrens + [raid]", { "The Barrens", 1800 }, { "Molten Core", 1200, "raid" },
+    { "Wailing Caverns", 600, "party" } },
+  { "The Barrens + [dungeon]", { "The Barrens", 1800 }, { "Wailing Caverns", 1200, "party" },
+    { "Molten Core", 600, "raid" } },
+  { "The Barrens + [pvp]", { "The Barrens", 1800 }, { "Orgrimmar", 1200 }, { "Warsong Gulch", 600, "pvp" } },
+  { "[dungeon] Wailing Caverns", { "Wailing Caverns", 3120, "party" }, { "The Barrens", 480 } },
+  { "[dungeon] Scholomance", { "Scholomance", 1800, "party" }, { "Stratholme", 1800, "party" } },
+  { "Blackrock Depths + [dungeon]", { "Blackrock Depths", 2400 }, { "Blackrock Depths", 1200, "party" } },
+  { "Nagrand", { "Nagrand", 3600, "arena" } }, -- a kind that only a later version knows
+}) do
+  for _, isIncomplete in ipairs({ false, true }) do
+    local entry = spendIn(newEntry(21, nil, 3600, "Anna", 10000, isIncomplete), unpack(case, 2))
+    local game = open({ entry })
+    local name = case[1] .. (isIncomplete and ", incomplete" or "")
+    expectEqual("the name in a row", game.names(), case[1])
+    expectEqual("the name at the top", game.bestName(), case[1])
+    expectEqual("the mark for incomplete beside " .. name, game.rows():find("Anna Incomplete", 1, true) ~= nil,
+      isIncomplete)
+    expectEqual("size with " .. name, game.size(), SIZE)
+    game.expectFit(name)
+  end
+end
+
+-- "Open zone" and "Saved before the update": all as in an entry without zones, also one with the name of a dungeon
+for _, name in ipairs({ "Westfall", "Wailing Caverns" }) do
+  for _, scale in ipairs({ 1, 1.1, 2 }) do
+    local old = open({ newEntry(21, name, 3600, "Anna", 10000) }, nil, nil, scale)
+    expectEqual("the name in an old row", old.names(), name)
+    expectEqual("the name of an old one at the top", old.bestName(), name)
+    old.point(1)
+    expectEqual("the tooltip of an old one", old.tooltip(), "")
+    for _, zones in ipairs({ { { name, 3600 } }, { { name, 1800 }, { "Duskwood", 1200 }, { "Tanaris", 600 } } }) do
+      local game = open({ spendIn(newEntry(21, nil, 3600, "Anna", 10000), unpack(zones)) }, nil, nil, scale)
+      local at = (" in %d open zones, %s, Text Size %g"):format(#zones, name, scale)
+      expectEqual("the row" .. at, game.rows(), old.rows())
+      expectEqual("the top" .. at, game.best(), old.best())
+      expectEqual("sizes and places" .. at, measureAll(game, scale), measureAll(old, scale))
+      expectEqual("the name in the row" .. at, game.names() .. " " .. game.namePlaces(1),
+        name .. " " .. old.namePlaces(1))
+      expectEqual("the name at the top" .. at, game.bestName() .. " " .. game.bestNamePlaces(),
+        name .. " " .. old.bestNamePlaces())
+    end
+  end
+end
+
+-- Where the parts stand. In a row the whole begins where facts and bar do, 6 from its edge, and at the top it is
+-- centred. A letter is 6 wide.
+for scale, middle in pairs({ 12, [1.1] = 12.7, [2] = 19 }) do
+  local at = ", Text Size " .. scale
+  local dungeon = spendIn(newEntry(21, nil, 3600, "Anna", 20000), { "Wailing Caverns", 3600, "party" })
+  local mixed = spendIn(newEntry(21, nil, 3600, "Anna", 10000), { "The Barrens", 1900 },
+    { "Wailing Caverns", 1700, "party" })
+  local game = open({ dungeon, mixed })
+  game.set("scale", scale)
+  local signFirst = ("0 %g, %g %g"):format(18 * scale, 21 * scale, #"Wailing Caverns" * 6 * scale)
+  local plusLast = ("0 %g, %g %g"):format(#"The Barrens +" * 6 * scale, (#"The Barrens +" * 6 + 3) * scale, 18 * scale)
+  expectEqual("sign and name" .. at, game.namePlaces(1), ("6 %g: %s"):format(middle, signFirst))
+  expectEqual("name, plus and sign" .. at, game.namePlaces(2), ("6 %g: %s"):format(middle, plusLast))
+
+  local plain = open({ newEntry(21, "Wailing Caverns", 3600, "Anna", 20000) }, nil, nil, scale)
+  local top = plain.bestNamePlaces():match("^%S+ (%S+):")
+  expectEqual("sign and name at the top" .. at, game.bestNamePlaces(), ("0.000 %s: %s"):format(top, signFirst))
+  dungeon.copper = 5000
+  game.press("History")
+  game.press("History")
+  expectEqual("name, plus and sign at the top" .. at, game.bestNamePlaces(), ("0.000 %s: %s"):format(top, plusLast))
+  game.expectFit("signs" .. at, scale)
+end
+
+-- The longest names that the build sheet has: gold per hour, how the row writes that, the name in the row, the zones.
+-- A letter with an accent is as wide as two others.
+local longest = {}
+for name, case in pairs({
+  English = { 1234, "1,234g", "Excavation Site: Wetlands", { "Excavation Site: Wetlands", 3600, "party" } },
+  ["Spanish (Mexico)"] = { 74, "74g", "Sitio de Excavación: Los Humedales",
+    { "Sitio de Excavación: Los Humedales", 3600, "party" } },
+  Portuguese = { 1234, "1,234g", "Contraforte de Eira dos Montes +",
+    { "Contraforte de Eira dos Montes", 1900 }, { "Ravina Brado Guerreiro", 1700, "pvp" } },
+}) do
+  local entries = repeated(6, 2, "Westfall", 3600, "Anna", 10000)
+  table.insert(longest, spendIn(newEntry(1, nil, 3600, "Anna", case[1] * 10000), unpack(case, 4)))
+  table.insert(entries, longest[#longest])
+  local game = open(entries)
+  for _, scale in ipairs({ 1, 2 }) do
+    game.set("scale", scale)
+    -- Name, sign with its gap, both coins, 16 before the larger one and 8 before the smaller one
+    local width = (#case[3] * 6 + 21 + (#case[2] + #"88c") * 7) * scale + 16 + 8
+    local at = (" with the longest name in %s, Text Size %d"):format(name, scale)
+    expectEqual("size" .. at, game.size(), 48 + math.max(256, width) .. (scale == 1 and " 372" or " 538"))
+    game.scroll(2)
+    expectEqual("height of a row" .. at, game.rowLayout():match("^%S+ %S+ %S+ (%S+),"), scale == 1 and "50" or "74")
+    game.expectFit("the longest name in " .. name, scale)
+  end
+end
+do -- "Longest names and largest text": all in one list
+  local game = open(longest, nil, nil, 2)
+  local widest = (#"Contraforte de Eira dos Montes +" * 6 + 21 + (#"1,234g" + #"88c") * 7) * 2 + 16 + 8
+  expectEqual("size with all of the longest names", game.size(), 48 + widest .. " 538")
+  expectEqual("how many names", select(2, game.names():gsub("%[%a+%]", "")), 3)
+  game.expectFit("all of the longest names")
+end
+
+-- "Scrolling". A frame that leaves the list comes back five rows further, so it always gets a name of another kind.
+do
+  local entries, names = {}, {}
+  for index = 1, 20 do
+    local entry = newEntry(21, nil, 3600, "Anna", 10000)
+    if index % 3 == 1 then
+      entries[index], names[index] = spendIn(entry, { "Cave " .. index, 3600, "party" }), "[dungeon] Cave " .. index
+    elseif index % 3 == 2 then
+      entries[index] = spendIn(entry, { "Zone " .. index, 1900 }, { "Core", 1700, "raid" })
+      names[index] = "Zone " .. index .. " + [raid]"
+    else
+      entry.zone = "Zone " .. index
+      entries[index], names[index] = entry, entry.zone
+    end
+  end
+  local game = open(entries)
+  local first = 1
+  for _, step in ipairs({ 1, 1, 1, 5, 7, -2, -1, -1, -5, -6 }) do
+    game.scroll(step)
+    first = first + step
+    expectEqual("names from entry " .. first, game.names(), table.concat(names, "\n", first, first + 4))
+    game.expectFit("names from entry " .. first)
+  end
+end
+
+-- The question names the zone alone. With each deletion the top gets another kind of name.
+do
+  local entries = {
+    spendIn(newEntry(23, nil, 3600, "Anna", 30000), { "Wailing Caverns", 3120, "party" }, { "The Barrens", 480 }),
+    spendIn(newEntry(22, nil, 3600, "Anna", 20000), { "The Barrens", 1900 }, { "Molten Core", 1700, "raid" }),
+    newEntry(21, "Duskwood", 3600, "Anna", 10000),
+  }
+  local game = open(entries)
+  for index, case in ipairs({
+    { "[dungeon] Wailing Caverns", "Wailing Caverns, 12/23/26, 3g" },
+    { "The Barrens + [raid]", "The Barrens, 12/22/26, 2g" }, { "Duskwood", "Duskwood, 12/21/26, 1g" },
+  }) do
+    expectEqual("the best session, number " .. index, game.bestName(), case[1])
+    game.askToDelete(1)
+    expectEqual("the question", game.box.text, "Delete this session?\n" .. case[2] .. " per hour")
+    game.box.press("Delete")
+  end
+  expectEqual("no best session any more", game.bestName(), "")
+end
+
+-- Pointing at a row
+
+local function inside(kind, name, word)
+  return ("<questlog-questtypeicon-%s 16x16> %s (%s)"):format(kind, name, word)
+end
+local CAVERNS = inside("dungeon", "Wailing Caverns", "Dungeon")
+
+-- Each case: the counted seconds, the tooltip, its zones
+for name, case in pairs({
+  ["dungeon run"] = { 3600, CAVERNS .. ": 52 Min (gold)\nThe Barrens: 8 Min (gold)",
+    { "Wailing Caverns", 3120, "party" }, { "The Barrens", 480 } },
+  ["six zones"] = { 3000, "A: 21 Min (gold)\nB: 14 Min (gold)\nC: 9 Min (gold)\nOther places: 6 Min (gold)",
+    { "A", 1260 }, { "B", 840 }, { "C", 540 } },
+  ["one open zone"] = { 3600, "", { "Westfall", 3600 } },
+  ["one open zone, and ten minutes elsewhere"] = { 3600, "", { "Westfall", 3000 } },
+  ["one dungeon"] = { 3600, CAVERNS .. ": 1 Hr (gold)", { "Wailing Caverns", 3600, "party" } },
+  ["one raid"] = { 5400, inside("raid", "Molten Core", "Raid") .. ": 1 Hr 30 Min (gold)",
+    { "Molten Core", 5400, "raid" } },
+  ["one battleground"] = { 900, inside("pvp", "Warsong Gulch", "Battleground") .. ": 15 Min (gold)",
+    { "Warsong Gulch", 900, "pvp" } },
+  ["a kind that nobody knows"] = { 3600, "Nagrand: 40 Min (gold)\n" .. CAVERNS .. ": 20 Min (gold)",
+    { "Nagrand", 2400, "arena" }, { "Wailing Caverns", 1200, "party" } },
+  ["a short way to the entrance"] = { 3520, inside("dungeon", "Deadmines", "Dungeon") .. ": 58 Min (gold)",
+    { "Deadmines", 3480, "party" } },
+  ["59 seconds elsewhere"] = { 659, CAVERNS .. ": 10 Min (gold)", { "Wailing Caverns", 600, "party" } },
+  ["60 seconds elsewhere"] = { 660, CAVERNS .. ": 10 Min (gold)\nOther places: 1 Min (gold)",
+    { "Wailing Caverns", 600, "party" } },
+  ["less than a minute"] = { 70, CAVERNS .. ": < 1 minute (gold)", { "Wailing Caverns", 30, "party" } },
+  ["full minutes only"] = { 3599.9, "A: 29 Min (gold)\nB: 29 Min (gold)", { "A", 1799.95 }, { "B", 1799.95 } },
+  ["a zone and a dungeon of the same name"] = { 3000,
+    inside("dungeon", "Blackrock Depths", "Dungeon") .. ": 40 Min (gold)\nBlackrock Depths: 10 Min (gold)",
+    { "Blackrock Depths", 2400, "party" }, { "Blackrock Depths", 600 } },
+}) do
+  for _, isIncomplete in ipairs({ false, true }) do
+    local game = open({ spendIn(newEntry(21, nil, case[1], "Anna", 10000, isIncomplete), unpack(case, 3)) }, nil, TIMES)
+    game.point(1)
+    local expected = case[2]
+    if isIncomplete then -- without places as before the update, which is a title and no note
+      expected = expected == "" and WHY_INCOMPLETE or expected .. "\n\n" .. WHY_INCOMPLETE .. " (white)"
+    end
+    expectEqual("tooltip, " .. name .. (isIncomplete and ", incomplete" or ""), game.tooltip(), expected)
+  end
+end
+
+do -- the words and the brackets of the client
+  local texts = { MAP_LEGEND_DUNGEON = "Donjon", PARENS_TEMPLATE = "[%s]", MINUTES_ABBR = "%d min" }
+  local game = open({ spendIn(newEntry(21, nil, 600, "Anna", 10000), { "Mortemines", 600, "party" }) }, nil, texts)
+  game.point(1)
+  expectEqual("tooltip in another language", game.tooltip(),
+    "<questlog-questtypeicon-dungeon 16x16> Mortemines [Donjon]: 10 min (gold)")
+end
+
+do -- from the row to its X and back, and to a row that has nothing to tell
+  local entries = { spendIn(newEntry(22, nil, 600, "Anna", 10000), { "Wailing Caverns", 600, "party" }),
+    spendIn(newEntry(21, nil, 600, "Anna", 10000), { "Westfall", 600 }) }
+  local game = open(entries, nil, TIMES)
+  for _ = 1, 2 do
+    game.point(1)
+    expectEqual("tooltip of the dungeon", game.tooltip(), CAVERNS .. ": 10 Min (gold)")
+    game.pointAtX(1)
+    expectEqual("tooltip of its X", game.tooltip(), "Delete (gold)")
+  end
+  game.point(1)
+  game.point(2)
+  expectEqual("tooltip of the open zone below", game.tooltip(), "")
+end
+
+-- From Reset to the row, with zones as the tracker notes them. The session was started in Duskwood and is 30 minutes
+-- long. Each case: what the row says, the tooltip, its zones
+for _, case in ipairs({
+  { "[dungeon] Wailing Caverns", CAVERNS .. ": 22 Min (gold)\nDuskwood: 8 Min (gold)",
+    { "Duskwood", 480 }, { "Wailing Caverns", 1320, "party" } },
+  -- "A dungeon that is not named", as the fourth longest and with less than a minute. 100 seconds have no name.
+  { "Duskwood", "Duskwood: 10 Min (gold)\nWestfall: 8 Min (gold)\nElwynn Forest: 6 Min (gold)\n"
+    .. "Other places: 5 Min (gold)",
+    { "Wailing Caverns", 240, "party" }, { "Duskwood", 600 }, { "Westfall", 480 }, { "Elwynn Forest", 380 } },
+  { "Duskwood", "", { "Duskwood", 1741 }, { "Wailing Caverns", 59, "party" } },
+  { "Duskwood + [dungeon]", "Duskwood: 29 Min (gold)\n" .. CAVERNS .. ": 1 Min (gold)",
+    { "Duskwood", 1740 }, { "Wailing Caverns", 60, "party" } },
+}) do
+  local zones = spendIn({}, unpack(case, 3)).zones
+  local game = open({}, { zones = zones, zonedSeconds = 1800 }, TIMES)
+  game.press("Reset")
+  expectEqual("the row after Reset", game.names(), case[1])
+  expectEqual("the top after Reset", game.bestName(), case[1])
+  game.point(1)
+  expectEqual("the tooltip after Reset, " .. case[1], game.tooltip(), case[2])
 end
 
 -- Deleting

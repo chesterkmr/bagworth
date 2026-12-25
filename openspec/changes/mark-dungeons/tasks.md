@@ -40,19 +40,19 @@
 
 ## 3. Both histories show them
 
-- [ ] 3.1 The name with its signs, in the rows and at the top (decision 8; sheet, "The name of a place", "Size of the window" and "States"). `tests/own_frames.lua` gets the words of the three kinds. Verify all checks pass, **no expected value of `tests/history_test.lua` and `tests/xp_history_test.lua` changes for entries without `zones`,** and the first of the two covers every case, the second one of each and what only the XP history has:
+- [x] 3.1 The name with its signs, in the rows and at the top (decision 8; sheet, "The name of a place", "Size of the window" and "States"). `tests/own_frames.lua` gets the words of the three kinds. Verify all checks pass, **no expected value of `tests/history_test.lua` and `tests/xp_history_test.lua` changes for entries without `zones`,** and the first of the two covers every case, the second one of each and what only the XP history has:
   - all scenarios of "Signs in both histories", with the atlas and that no tint is set
   - places at 100%, 110% and 200%: the sign at 0 and in the middle of the zone line, 18, gap 3, and behind an open zone a space, "+", gap 3 and the sign, each growing with the text. The top is centred as a whole
   - in the XP history a row that is not compared: sign and name 7 lower
   - the width of the window with the three worst names of the sheet: name, sign and amount are 16 apart or more, and height and rows stay 372 and 50, at 200% 538 and 74
   - rows that show an entry with a sign, with a plus and without either one after the other
   - "The question before deleting"
-- [ ] 3.2 The places in both tooltips (decision 9; sheet, "Tooltip of a row"). `tests/own_frames.lua` gets `PARENS_TEMPLATE` and `CreateAtlasMarkup`. The comment on `kind` in `HistoryWindow.lua` says what `needsTooltip` and `writeTooltip` do now. Verify all checks pass, and the tests cover:
+- [x] 3.2 The places in both tooltips (decision 9; sheet, "Tooltip of a row"). `tests/own_frames.lua` gets `PARENS_TEMPLATE` and `CreateAtlasMarkup`. The comment on `kind` in `HistoryWindow.lua` says what `needsTooltip` and `writeTooltip` do now. Verify all checks pass, and the tests cover:
   - all scenarios of "Naming the places" and those of "Pointing at an XP entry", with the exact lines and the blank lines between the blocks
   - "Other places" with 59 and 60 seconds, and time without a name in it
   - a gold entry that is only incomplete: the same tooltip as before. A gold entry with one open zone: none
   - after pointing at the X and back, the places are there again
-- [ ] 3.3 Verify that old sessions look as before: a list of entries without `zones`, some named after a dungeon, gives in both tests the same rows, top, widths and tooltips as at the start of group 2 (`git diff` of both tests shows no changed line for them)
+- [x] 3.3 Verify that old sessions look as before: a list of entries without `zones`, some named after a dungeon, gives in both tests the same rows, top, widths and tooltips as at the start of group 2 (`git diff` of both tests shows no changed line for them)
 
 ## 4. Documentation
 
