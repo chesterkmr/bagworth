@@ -112,7 +112,7 @@ When the player switches a tracker off, a running session SHALL be paused exactl
 - **AND** with both off, only Filter is left, and the panel is at least as wide as with nothing in it
 
 ### Requirement: Notes beside the tracker switches
-Beside the switch of a tracker the page SHALL say what the player would not see otherwise. For the gold tracker while it is off: "Your session is paused and kept, and so is the history.", or without a session "The history is kept." For the XP tracker while it is off: "Your session is paused and kept.", or without a session nothing. For a tracker that is on and whose session is paused, whatever paused it: "Your session is paused." While its session runs, without a session, and for an XP session that has stopped at the highest level, it SHALL say nothing beside a tracker that is on. A note SHALL follow at once when the player starts, pauses, resumes or resets the session in the window while the page is open.
+Beside the switch of a tracker the page SHALL say what the player would not see otherwise. For the gold tracker while it is off: "Your session is paused and kept, and so is the history.", or without a session "The history is kept." For the XP tracker while it is off: "Your session is paused and kept.", or without a session nothing. For a tracker that is on and whose session is paused, whatever paused it: "Your session is paused." But beside a tracker that is on it SHALL say nothing while its session runs, without a session, and for the XP tracker at the highest level, whether its session has stopped by itself or the player had paused it before. An XP tracker that is off SHALL keep its note at the highest level. A note SHALL follow at once when the player starts, pauses, resumes or resets the session in the window while the page is open. "Your session is paused." beside the XP tracker SHALL go at once when the character reaches the highest level while the page is open, with the window of the tracker open or closed.
 
 #### Scenario: Switched off and on again
 - **WHEN** a gold session runs and the player switches the gold tracker off and on again
@@ -127,8 +127,9 @@ Beside the switch of a tracker the page SHALL say what the player would not see 
 - **THEN** the note is gone at once, and Pause brings it back
 
 #### Scenario: Stopped at the highest level
-- **WHEN** the character has the highest level, the XP tracker is on, and its session has stopped by itself
+- **WHEN** the character has the highest level, the XP tracker is on, and its session has stopped by itself or was paused by the player before
 - **THEN** nothing stands beside its switch
+- **AND** if "Your session is paused." stood there when the level was reached, it is gone at once, with the window open or closed
 
 ### Requirement: Reset Position
 Reset Position SHALL put the bag panel back to the left of the bags and, without bags, to the middle, for all characters, and the trackers and the history of this character to where they open when they were never dragged. It SHALL first ask "Reset the window positions?" in the game's own box, each time. Windows that are open SHALL stay open and move at once, closed ones SHALL stay closed, and small ones small. The old places SHALL NOT come back after `/reload` or logging in. While no window has ever been moved, the button SHALL be gray and say so.
