@@ -187,6 +187,7 @@ local function newGame(saved, now, arrival, texts, prices)
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(ENGLISH) do globals[name] = text end

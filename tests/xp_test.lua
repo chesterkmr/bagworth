@@ -127,6 +127,7 @@ local function newGame(saved, arrival, fields, texts)
     callbacks[event] = callbacks[event] or {}
     callbacks[event][owner] = func
   end
+  local function unregisterCallback(_, event, owner) callbacks[event][owner] = nil end
   local triggerEvent = standIns.newTrigger(callbacks)
 
   local function newTicker(seconds, callback)
@@ -157,8 +158,10 @@ local function newGame(saved, arrival, fields, texts)
     HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d",
     TextSizeManager = strict("TextSizeManager", { GetScale = function() return game.scale end }),
     GetFontInfo = getFontInfo,
-    EventRegistry = { RegisterCallback = registerCallback, TriggerEvent = triggerEvent },
-    CVarCallbackRegistry = { RegisterCallback = registerCallback },
+    EventRegistry = {
+      RegisterCallback = registerCallback, UnregisterCallback = unregisterCallback, TriggerEvent = triggerEvent,
+    },
+    CVarCallbackRegistry = { RegisterCallback = registerCallback, UnregisterCallback = unregisterCallback },
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
@@ -176,7 +179,10 @@ local function newGame(saved, arrival, fields, texts)
       IsVisible = function() return false end, GetLeft = doNothing, GetTop = doNothing,
     }),
     NUM_CONTAINER_FRAMES = 0,
-    NORMAL_FONT_COLOR = gold, ColorManager = { GetColorDataForItemQuality = function() return gold end },
+    NORMAL_FONT_COLOR = gold, ColorManager = {
+      GetColorDataForItemQuality = function() return gold end,
+      GetColorDataForBagItemQuality = function() return gold end, GetAtlasDataForNewItemQuality = doNothing,
+    },
     NineSliceUtil = {
       UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
     },
@@ -185,6 +191,7 @@ local function newGame(saved, arrival, fields, texts)
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(xpGlobals) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end
@@ -1914,10 +1921,12 @@ end
 
 -- The entry at the minimap
 
--- gold, xp: the lines below the name of each tracker, with their first one the end of that line.
+-- gold, xp: the lines below the name of each tracker, with their first one the end of that line. nil for a tracker that
+-- is switched off.
 local function entryOf(gold, xp)
-  return ("ANCHOR_LEFT Baggregate\n\nGold per Hour: %s\n\nXP per Hour: %s\n\n<Click for the gold tracker> (green)\n"
-    .. "<Right-click for the XP tracker> (green)"):format(gold, xp)
+  return ("ANCHOR_LEFT Baggregate\n%s%s\n<Click for the %s> (green)\n<Right-click for the options> (green)"):format(
+    gold and "\nGold per Hour: " .. gold .. "\n" or "", xp and "\nXP per Hour: " .. xp .. "\n" or "",
+    gold and "gold tracker" or xp and "XP tracker" or "bag panel")
 end
 local function expectEntry(name, game, gold, xp)
   game.pointAtEntry()
@@ -2106,46 +2115,89 @@ for _, isOpen in ipairs({ false, true }) do
   expectSameTable("the history" .. at, plain.history(), game.history())
 end
 
--- A click does what the button on the bag panel does, whatever the mouse button is called, or if the game names none.
-for _, mouseButton in ipairs({ "LeftButton", "RightButton", "MiddleButton", "Other", false }) do
-  local isXP = mouseButton == "RightButton"
-  local name = "click with " .. tostring(mouseButton)
-  for _, isSmall in ipairs({ false, true }) do
-    local saved = pausedCharacter(false, false)
-    saved.character.trackerWindow.isSmall, saved.character.xpWindow.isSmall = isSmall, isSmall
-    local game, other = newGame(saved, "login", { xp = 500 }), newGame(saved, "login", { xp = 500 })
-    game.type("")
-    other.type("")
-    for _, isOpen in ipairs({ true, false, true }) do
-      game.pointAtEntry()
-      game.clickEntry(mouseButton or nil)
-      expectEqual("tooltip after a " .. name, game.tooltip(), "")
-      game.leaveEntry()
-      other.press(isXP and "XP" or "Gold", other.BaggregatePanel)
-      local function describe(which)
-        local states = { table.concat(which.sounds, " ") }
-        for frameName, saves in pairs({ BaggregateTracker = "trackerWindow", BaggregateXP = "xpWindow" }) do
-          local frame = which[frameName]
-          table.insert(states, ("%s %s %s %s %s"):format(
-            frameName, tostring(frame:IsVisible()), which.corner(frame), frame:GetHeight(), which.savedWindow(saves)))
-        end
-        return table.concat(states, ", ") .. ", " .. which.panelButton("Gold") .. " " .. which.panelButton("XP")
-      end
-      expectEqual(name .. ", as with the button", describe(game), describe(other))
-      expectEqual(name .. ", open", game[isXP and "BaggregateXP" or "BaggregateTracker"]:IsVisible(), isOpen)
-      expectEqual(name .. ", the other one", game[isXP and "BaggregateTracker" or "BaggregateXP"]:IsVisible(), false)
+-- A click does what the button on the bag panel does, for the first tracker that is on. With both off it does what the
+-- command does. So with every mouse button but the right one, or if the game names none. That one opens the options
+-- page and nothing else. on: the words on the buttons of the trackers that are on.
+for _, on in ipairs({ "Gold XP", "XP", "Gold", "" }) do
+  local isGoldOn, isXPOn = on:find("Gold") ~= nil, on:find("XP") ~= nil
+  local word = isGoldOn and "Gold" or isXPOn and "XP" or nil
+  local target = isGoldOn and "BaggregateTracker" or isXPOn and "BaggregateXP" or "BaggregatePanel"
+  local entry = entryOf(isGoldOn and "30000c (gold)\nPaused: 30 Min (white)" or nil,
+    isXPOn and "6,000 (gold)\nPaused: 1 Hr (white)" or nil)
+  local function describe(game)
+    local states = { table.concat(game.sounds, " ") }
+    for _, frameName in ipairs({ "BaggregatePanel", "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }) do
+      local frame = game[frameName]
+      table.insert(states, ("%s %s %s %s"):format(
+        frameName, tostring(frame:IsVisible()), game.corner(frame), frame:GetHeight()))
     end
-    expectEqual(name .. ", sounds", table.concat(game.sounds, " "), "on quit on")
-    expectSameTable(name .. ", saved", other.leave(), game.leave())
+    table.insert(states, game.savedWindow("trackerWindow"))
+    table.insert(states, game.savedWindow("xpWindow"))
+    for button in game.BaggregatePanel:IsVisible() and on:gmatch("%a+") or function() end do
+      table.insert(states, game.panelButton(button))
+    end
+    return table.concat(states, ", ")
+  end
+
+  for _, mouseButton in ipairs({ "LeftButton", "RightButton", "MiddleButton", "Other", false }) do
+    local isRight = mouseButton == "RightButton"
+    local name = ("click with %s, on: %s"):format(tostring(mouseButton), on)
+    for _, isSmall in ipairs({ false, true }) do
+      local saved = pausedCharacter(false, false)
+      saved.character.trackerWindow.isSmall, saved.character.xpWindow.isSmall = isSmall, isSmall
+      saved.character.trackerWindow.isOff = not isGoldOn or nil
+      saved.character.xpWindow.isOff = not isXPOn or nil
+      local game, other = newGame(saved, "login", { xp = 500 }), newGame(saved, "login", { xp = 500 })
+      if word or isRight then -- so that the buttons on the bag panel are in sight
+        game.type("")
+        other.type("")
+      end
+      for _, isOpen in ipairs({ true, false, true }) do
+        game.pointAtEntry()
+        expectEqual("tooltip before a " .. name, game.tooltip(), entry)
+        game.clickEntry(mouseButton or nil)
+        expectEqual("tooltip after a " .. name, game.tooltip(), "")
+        game.leaveEntry()
+        expectEqual(name .. ", the options", game.options.isOpen(), isRight)
+        if isRight then
+          expectEqual(name .. ", the page", game.options.page:IsVisible(), true)
+          game.options.close()
+        elseif word then
+          other.press(word, other.BaggregatePanel)
+        else
+          other.type("")
+        end
+        expectEqual(name .. ", as with button or command", describe(game), describe(other))
+        if not isRight then expectEqual(name .. ", open", game[target]:IsVisible(), isOpen) end
+      end
+      expectEqual(name .. ", sounds", table.concat(game.sounds, " "), word and not isRight and "on quit on" or "")
+      expectEqual(name .. ", chat", #game.chat, 0)
+      expectSameTable(name .. ", saved", other.leave(), game.leave())
+    end
   end
 end
 
-do -- closing with a right-click, while the session goes on
+do -- the target changes with the switches, also between pointing and the click
+  local game = newGame()
+  game.pointAtEntry()
+  game.switch(false, "Gold")
+  game.clickEntry("LeftButton")
+  expectEqual("gold switched off before the click", game.isOpen(), true)
+  game.switch(false)
+  expectEntry("both switched off", game, nil, nil)
+  game.switch(true, "Gold")
+  expectEntry("gold switched on again", game, NO_ENTRY, nil)
+  game.switch(true)
+  expectEntry("both switched on again", game, NO_ENTRY, NO_ENTRY)
+end
+
+do -- closing with a click while gold is switched off and the XP session goes on
   local game = start()
-  game.clickEntry("RightButton")
-  expectEqual("open after a right-click", game.isOpen(), false)
+  game.switch(false, "Gold")
+  game.clickEntry("LeftButton")
+  expectEqual("open after a click", game.isOpen(), false)
   game.pass(65)
-  expectEntry("closed with a right-click", game, NO_ENTRY, "0 (gold)\nRunning: 1 Min (white)")
+  expectEntry("closed with a click", game, nil, "0 (gold)\nRunning: 1 Min (white)")
 end
 
 -- The tooltip of someone else stays, also when the game uses the line for another menu.

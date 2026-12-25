@@ -19,3 +19,4 @@ UI.lua
 Tracker.lua
 History.lua
 XP.lua
+Options.lua

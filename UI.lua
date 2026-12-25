@@ -666,6 +666,7 @@ end
 
 -- Sets light, buttons, the word "Paused" of the small form and the side on which the clock is held, and calls onTick
 -- every second while the session runs. Only while the window is visible. session: nil without one.
+-- Call this after every change of the session, because the options page follows from here too.
 -- Returns whether the session is paused.
 function ns.drawSession(window, session, onTick)
   local isRunning = session ~= nil and session.runningSince ~= nil
@@ -690,6 +691,7 @@ function ns.drawSession(window, session, onTick)
   window.clock:SetPoint(point, window.clockBox, point, 0, 0)
 
   setTicker(window, isRunning and onTick)
+  ns.drawOptions() -- from Options.lua. Says beside the switch of a tracker that its session is paused.
   return isPaused
 end
 
@@ -1849,6 +1851,13 @@ local function fillMenu(_, menu)
   for _, quality in ipairs(QUALITIES) do
     menu:CreateCheckbox(nameOf(quality), isSwitchedOn, switchQuality, quality):AddInitializer(fitEntry)
   end
+  menu:CreateDivider()
+  menu:CreateButton(OPTIONS, ns.openOptions):AddInitializer(fitEntry) -- from Options.lua. A click closes the menu.
+end
+
+-- What the command does, and a click at the minimap while both trackers are switched off.
+function ns.togglePanel()
+  panel:SetShown(not panel:IsShown())
 end
 
 -- Writes at most one line, about the paused sessions whose window is closed at this moment. At the highest level an XP
@@ -1870,11 +1879,15 @@ local function tellPaused()
   end
 end
 
--- The entry in the game's addon list at the minimap. The game calls the three functions that the TOC names. Its line of
--- the list serves other menus too, so it gets no field and no script of ours, which rules out ns.addTooltip.
+-- The entry in the game's addon list at the minimap. A right-click always opens the options page, any other click opens
+-- or closes the first of our windows that is not switched off. The game calls the three functions that the TOC names.
+-- Its line of the list serves other menus too, so it gets no field and no script of ours, which rules out
+-- ns.addTooltip.
 do -- because Lua allows a file 200 locals at a time, and this one is close to that
-  -- Writes what one tracker has to say into the tooltip. status: from ns.getGoldStatus or ns.getXPStatus.
+  -- Writes what one tracker has to say into the tooltip, nothing while it is switched off.
+  -- status: from ns.getGoldStatus or ns.getXPStatus.
   local function writeStatus(name, status)
+    if status.isOff then return end
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
     if not status.hasSession then
       ns.addAmount(name, status.isHighest and GUILD_RECRUITMENT_MAXLEVEL or ns.NO_SESSION)
@@ -1891,6 +1904,13 @@ do -- because Lua allows a file 200 locals at a time, and this one is close to t
     for _, text in ipairs(status.notes or {}) do
       GameTooltip_AddHighlightLine(GameTooltip, text)
     end
+  end
+
+  -- Returns what a click opens and closes: its name for the tooltip, and the function that does it.
+  local function getTarget()
+    if not ns.getGoldStatus().isOff then return "gold tracker", ns.toggleTracker end
+    if not ns.getXPStatus().isOff then return "XP tracker", ns.toggleXP end
+    return "bag panel", ns.togglePanel
   end
 
   local pointedLine -- the line of the list under the mouse
@@ -1911,8 +1931,8 @@ do -- because Lua allows a file 200 locals at a time, and this one is close to t
     writeStatus(ns.GOLD_PER_HOUR, ns.getGoldStatus())
     writeStatus(ns.XP_PER_HOUR, ns.getXPStatus())
     GameTooltip_AddBlankLineToTooltip(GameTooltip)
-    GameTooltip_AddInstructionLine(GameTooltip, "<Click for the gold tracker>")
-    GameTooltip_AddInstructionLine(GameTooltip, "<Right-click for the XP tracker>")
+    GameTooltip_AddInstructionLine(GameTooltip, ("<Click for the %s>"):format((getTarget())))
+    GameTooltip_AddInstructionLine(GameTooltip, "<Right-click for the options>")
     GameTooltip:Show()
   end
 
@@ -1921,9 +1941,10 @@ do -- because Lua allows a file 200 locals at a time, and this one is close to t
   function BaggregateMinimapClick(_, mouseButton)
     leaveLine() -- the list closes with the click
     if mouseButton == "RightButton" then
-      ns.toggleXP()
+      ns.openOptions()
     else
-      ns.toggleTracker()
+      local _, toggle = getTarget()
+      toggle()
     end
   end
 end
@@ -1988,8 +2009,10 @@ SlashCmdList.BAGGREGATE = function(text)
     name, status, toggle = "XP", ns.getXPStatus(), ns.toggleXP
   end
 
-  if not name then
-    panel:SetShown(not panel:IsShown())
+  if word == "options" then
+    ns.openOptions()
+  elseif not name then
+    ns.togglePanel()
   elseif status.isOff then
     ChatFrameUtil.DisplaySystemMessageInPrimary(
       ("Baggregate: The %s tracker is switched off. Switch it on again with /baggregate options."):format(name))

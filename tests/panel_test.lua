@@ -162,6 +162,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end -- only for the tracker window
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(otherTexts or {}) do globals[name] = text end
@@ -277,6 +278,8 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
       end
       return { AddInitializer = doNothing }
     end
+    menu.CreateDivider = doNothing
+    function menu.CreateButton() return { AddInitializer = doNothing } end
     fillMenu(nil, menu)
   end
 
@@ -377,11 +380,17 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   -- Filter and its text, an entry in the menu of Filter and its text
   function game.heights()
     local entry = uiParent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    local lastEntry = uiParent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    local function withInitializer(text)
+      return function()
+        return { AddInitializer = function(_, initialize) initialize({ fontString = text }) end }
+      end
+    end
     fillMenu(nil, {
-      CreateCheckbox = function()
-        return { AddInitializer = function(_, initialize) initialize({ fontString = entry }) end }
-      end,
+      CreateCheckbox = withInitializer(entry), CreateDivider = doNothing, CreateButton = withInitializer(lastEntry),
     })
+    expectEqual("height of the last entry", lastEntry.height, entry.height)
+    expectEqual("text height of the last entry", getLineHeight(lastEntry), getLineHeight(entry))
     local function heightOf(text) return (getLineHeight(text)) end
     return ("title %g, number %g, row %g %g, note %g, buttons %g %g, Filter %g %g, menu %g %g"):format(
       heightOf(panel.title), heightOf(panel.number), heightOf(rows[1].name), heightOf(rows[1].copper),
@@ -1823,7 +1832,10 @@ for name, case in pairs({
   ["gold by command"] = { "BaggregateTracker", function(game) game.typeCommand("tracker") end },
   ["gold at the minimap"] = { "BaggregateTracker", function(game) game.clickEntry("LeftButton") end },
   ["XP by command"] = { "BaggregateXP", function(game) game.typeCommand("xp") end },
-  ["XP at the minimap"] = { "BaggregateXP", function(game) game.clickEntry("RightButton") end },
+  ["XP at the minimap"] = { "BaggregateXP", function(game)
+    game.ns.switchTracker(false)
+    game.clickEntry("LeftButton")
+  end },
 }) do
   local game = dragGame({ 1000, 400 })
   local window, act = game[case[1]], case[2]

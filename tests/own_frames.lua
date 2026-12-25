@@ -1,6 +1,7 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
--- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, the parts
--- of the game that only the history or only the XP window needs, and the client's texts about loot and kills.
+-- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, its boxes
+-- for questions, the parts of the game that only the history, only the XP window or only the options page needs, and
+-- the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -92,6 +93,7 @@ function standIns.newFrames(named)
   function Own:SetText(text) self.text = text end
   function Own:GetText() return self.text end
   function Own:IsEnabled() return not self.isDisabled end
+  function Own:SetMotionScriptsWhileDisabled(hears) self.hearsWhileDisabled = hears end
   function Own:GetFontString() return self.Text end
   function Own:SetTexture(file) self.file = file end
   function Own:SetColorTexture(...) self.color = table.concat({ ... }, " ") end
@@ -111,6 +113,7 @@ function standIns.newFrames(named)
   function Own:RegisterForDrag(button) self.dragButton = button end
   function Own:RegisterForClicks(...) self.clicks = table.concat({ ... }, " ") end
   function Own:SetDontSavePosition(isNotSaved) self.isNotSaved = isNotSaved end
+  function Own:SetParent(parent) self.parent = parent end
   function Own:IsShown() return self.shown end
   function Own:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
   -- As in the game, the handlers run for everything that appears or disappears: also for what lies in a window that
@@ -218,6 +221,120 @@ function standIns.newFrames(named)
         end
       end
     end
+    -- The box of the game's options pages: Blizzard_Settings_Shared/Blizzard_SettingControls.xml:4-10, 80-97 and
+    -- .lua:28-68, 573-606. It lights up its row and shows its tooltip by itself, but it makes no sound.
+    if template == "SettingsCheckboxTemplate" then
+      frame:SetSize(30, 29)
+      frame.HoverBackground = newOwn(frame)
+      frame.HoverBackground.shown = false
+      frame.HoverBackground:SetPoint("TOPLEFT", parent, "TOPLEFT", -10, 0)
+      frame.HoverBackground:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -5, 0)
+      frame.tooltipPlace = { frame, "ANCHOR_RIGHT", 0, 0 }
+      function frame:SetTooltipFunc(write) self.writeTooltip = write end
+      function frame:SetCustomTooltipAnchoring(...) self.tooltipPlace = { ... } end
+      function frame:OnEnter()
+        named.settingsTooltip:SetOwner(unpack(self.tooltipPlace))
+        self.writeTooltip()
+        named.settingsTooltip:Show()
+        self.HoverBackground:Show()
+      end
+      function frame:OnLeave()
+        named.settingsTooltip:Hide()
+        self.HoverBackground:Hide()
+      end
+      frame.scripts.OnEnter, frame.scripts.OnLeave = frame.OnEnter, frame.OnLeave
+      function frame:SetChecked(isChecked)
+        assert(type(isChecked) == "boolean", "SetChecked needs true or false")
+        self.isChecked = isChecked
+      end
+      function frame:GetChecked() return self.isChecked end
+      function frame:Click()
+        self.isChecked = not self.isChecked
+        self.scripts.OnClick(self, "LeftButton", false)
+      end
+    end
+    -- The list of the game's options pages with an arrow on each side: Blizzard_SharedXML/Mainline/
+    -- SharedUIPanelTemplates.lua:1364-1449, Blizzard_Menu/DropdownButton.lua and MenuTemplates.lua:813-873. An arrow
+    -- changes only the text of the list. Which arrow is gray is worked out with a new menu, after a choice in the open
+    -- list, and whenever SignalUpdate is called.
+    if template == "SettingsDropdownWithButtonsTemplate" then
+      frame:SetSize(223, 38)
+      local list, back, forward = newOwn(frame), newOwn(frame), newOwn(frame)
+      frame.Dropdown, frame.DecrementButton, frame.IncrementButton = list, back, forward
+      list:SetSize(122, 25)
+      list:SetPoint("CENTER", frame, "CENTER", 0, 0)
+      back:SetSize(26, 25)
+      back:SetPoint("RIGHT", list, "LEFT", -5, 0)
+      forward:SetSize(26, 25)
+      forward:SetPoint("LEFT", list, "RIGHT", 4, 0)
+
+      local entries, fill = {}, nil
+      local function findChosen()
+        local chosen
+        for index, entry in ipairs(entries) do
+          if entry.isChosen(entry.data) then
+            assert(not chosen, "two entries of a list are chosen")
+            chosen = index
+          end
+        end
+        return assert(chosen, "no entry of a list is chosen")
+      end
+      local function pick(index)
+        local entry = entries[index]
+        assert(entry.choose(entry.data) == nil, "an answer to the list, which should close")
+        list.text = entries[findChosen()].text
+      end
+      function list.SignalUpdate()
+        if #entries == 0 then return end
+        local chosen = findChosen()
+        list.text = entries[chosen].text
+        back.isDisabled, forward.isDisabled = chosen == 1, chosen == #entries
+      end
+      function list.GenerateMenu()
+        if not fill then return end
+        entries = {}
+        fill(list, { CreateHighlightRadio = function(_, text, isChosen, choose, data)
+          table.insert(entries, { text = text, isChosen = isChosen, choose = choose, data = data })
+        end })
+        list.SignalUpdate()
+      end
+      function list.SetupMenu(_, newFill)
+        fill = newFill
+        if list:IsShown() then list.GenerateMenu() end -- also while the page around it is hidden
+      end
+      list.scripts.OnShow = list.GenerateMenu
+      for _, part in ipairs({ list, back, forward }) do
+        part.scripts.OnEnter, part.scripts.OnLeave = function() end, function() end
+      end
+
+      -- For the tests. step: 1 or -1, a click on an arrow. choose: a click on an entry of the open list.
+      function frame.step(step)
+        local arrow = step < 0 and back or forward
+        assert(arrow:IsVisible() and not arrow.isDisabled, "this arrow cannot be pressed")
+        pick(findChosen() + step)
+        table.insert(named.sounds, "on") -- IG_MAINMENU_OPTION_CHECKBOX_ON
+      end
+      function frame.choose(text)
+        assert(list:IsVisible(), "the list is not in sight")
+        list.GenerateMenu()
+        for index, entry in ipairs(entries) do
+          if entry.text == text then
+            pick(index)
+            return list.SignalUpdate()
+          end
+        end
+        error("the list has no " .. text)
+      end
+      -- What the list shows, with a sign for each arrow that can be pressed
+      function frame.read()
+        return (back.isDisabled and "" or "< ") .. list.text .. (forward.isDisabled and "" or " >")
+      end
+      function frame.readEntries()
+        local texts = {}
+        for index, entry in ipairs(entries) do texts[index] = entry.text end
+        return table.concat(texts, ", ")
+      end
+    end
     return frame
   end
 
@@ -287,8 +404,12 @@ function standIns.addPlaces(game, Own, uiParent)
   function Own:GetTop() return select(3, edgesOf(self)) end
   function Own:GetBottom() return select(4, edgesOf(self)) end
   -- A frame has a size also while it has no anchor.
-  function Own:GetWidth() return self.width or self.points and self:GetRight() - self:GetLeft() or 0 end
-  function Own:GetHeight() return self.height or self.points and self:GetTop() - self:GetBottom() or 0 end
+  function Own:GetWidth()
+    return self.width or (self.points or self.covers) and self:GetRight() - self:GetLeft() or 0
+  end
+  function Own:GetHeight()
+    return self.height or (self.points or self.covers) and self:GetTop() - self:GetBottom() or 0
+  end
   function Own:Raise() game.raised = self end
   function Own:SetClampedToScreen(isClamped) self.isClamped = isClamped end
   -- Blizzard_SharedXML/PortraitFrame.lua:25-28
@@ -312,11 +433,12 @@ end
 -- Gives texts a font. A font of Fonts.xml is as high as the game's font that it inherits, until the addon sets another
 -- height, which every text in it follows. Any font that neither Fonts.xml nor heights has stops the test.
 -- Own: the methods from newFrames. heights: [name] = height of each font of the game at the normal Text Size. A test
--- may change it before a login.
+-- may change it before a login. The fonts that only the options page has are known without it.
 -- Returns GetFontInfo, which knows only the fonts of Fonts.xml, and the function that tells how high a line of a text
 -- is at the moment and how high its font is at the normal Text Size.
 function standIns.addFonts(Own, heights)
   local fonts = {}
+  heights.GameFontHighlightHuge, heights.GameFontHighlightLarge, heights.GameFontNormalSmall = 20, 16, 10
   for line in io.lines("Fonts.xml") do
     local name, inherited = line:match('<Font name="(.-)" inherits="(.-)"')
     if name then
@@ -509,7 +631,7 @@ function standIns.newTooltip(gold)
 end
 
 -- The mouse of a test. Returns what moves it to a frame, or away from all without one. As in the game, the frame before
--- hears that it leaves, and a disabled button does not hear that it comes.
+-- hears that it leaves, and a disabled button does not hear that it comes, unless it was told to.
 function standIns.newMouse()
   local pointed
   return function(frame)
@@ -517,7 +639,7 @@ function standIns.newMouse()
     pointed = frame
     if not frame then return end
     assert(frame:IsVisible(), "the mouse cannot be on a hidden frame")
-    if not frame.isDisabled then frame.scripts.OnEnter(frame, true) end
+    if not frame.isDisabled or frame.hearsWhileDisabled then frame.scripts.OnEnter(frame, true) end
   end
 end
 
@@ -547,8 +669,51 @@ function standIns.newAfter(getTime)
   return after, callBack
 end
 
--- Everything of the game that only the history needs, for the globals of a test. Also returns the game's box for
--- questions, for the player's answers.
+-- The game's boxes for questions, for the globals of a test. Also returns [name] = box, one for each question of the
+-- addon, for the player's answers.
+-- As in the game, a second question of the same kind takes the place of the first, one of another kind gets a box of
+-- its own, and a box still has the data of the last call after it was closed.
+-- Blizzard_StaticPopup/StaticPopup.lua:309, 450, 695, 846
+local function newQuestions()
+  local boxes, known = {}, {}
+  for _, name in ipairs({ "BAGGREGATE_DELETE_SESSION", "BAGGREGATE_RESET_POSITION", "BAGGREGATE_DEFAULTS" }) do
+    boxes[name], known[name] = { isOpen = false, count = 0 }, true
+  end
+  local questions = standIns.strict("StaticPopupDialogs", {}, known)
+
+  for _, box in pairs(boxes) do
+    function box.cancel()
+      if box.question.OnCancel then box.question.OnCancel(box, box.data) end
+      box.isOpen = false
+    end
+    function box.press(word)
+      assert(box.isOpen, "nothing was asked")
+      if word == box.question.button2 then return box.cancel() end
+      assert(word == box.question.button1, "there is no button " .. word)
+      box.isOpen = box.question.OnAccept(box, box.data) or false -- a returned value keeps it open
+    end
+    -- Returns whether there was a question to close. If so, Escape does nothing else.
+    function box.escape()
+      if not box.isOpen or not box.question.hideOnEscape then return false end
+      box.cancel()
+      return true
+    end
+  end
+
+  local function ask(which, firstText, secondText, data)
+    local box = boxes[which]
+    if box.isOpen then box.cancel() end
+    box.question, box.data, box.isOpen, box.count = questions[which], data, true, box.count + 1
+    box.text = box.question.text:format(firstText, secondText)
+  end
+  local function closeBox(which)
+    assert(boxes[which], "the addon closes a question of the game").isOpen = false
+  end
+  return { StaticPopupDialogs = questions, StaticPopup_Show = ask, StaticPopup_Hide = closeBox }, boxes
+end
+
+-- Everything of the game that only the history needs, for the globals of a test, with the boxes for questions. Also
+-- returns the box that asks before a session is deleted, and all of them, as newQuestions does.
 -- createFrame: what newFrames returned.
 function standIns.newHistoryGlobals(createFrame)
   local VISIBLE_ROWS = 5
@@ -656,39 +821,8 @@ function standIns.newHistoryGlobals(createFrame)
     end
   end
 
-  -- As in the game, a second question of the same kind takes the place of the first, and the box still has the data of
-  -- the last call after it was closed. Blizzard_StaticPopup/StaticPopup.lua:309, 450, 695, 846
-  local QUESTION = "BAGGREGATE_DELETE_SESSION"
-  local questions = standIns.strict("StaticPopupDialogs", {}, { [QUESTION] = true })
-  local box = { isOpen = false }
-  local function cancel()
-    if box.question.OnCancel then box.question.OnCancel(box, box.data) end
-    box.isOpen = false
-  end
-  local function ask(which, firstText, secondText, data)
-    if box.isOpen then cancel() end
-    box.question, box.data, box.isOpen = questions[which], data, true
-    box.text = box.question.text:format(firstText, secondText)
-  end
-  local function closeBox(which)
-    assert(which == QUESTION, "the addon closes a question of the game")
-    box.isOpen = false
-  end
-  function box.press(word)
-    assert(box.isOpen, "nothing was asked")
-    if word == box.question.button2 then return cancel() end
-    assert(word == box.question.button1, "there is no button " .. word)
-    box.isOpen = box.question.OnAccept(box, box.data) or false -- a returned value keeps it open
-  end
-  -- Returns whether there was a question to close. If so, Escape does nothing else.
-  function box.escape()
-    if not box.isOpen or not box.question.hideOnEscape then return false end
-    cancel()
-    return true
-  end
-
-  return {
-    StaticPopupDialogs = questions, StaticPopup_Show = ask, StaticPopup_Hide = closeBox,
+  local questionGlobals, boxes = newQuestions()
+  local globals = {
     DELETE = "Delete", CANCEL = "Cancel",
     CreateScrollBoxListLinearView = newView,
     ScrollUtil = { InitScrollBoxListWithScrollBar = initList },
@@ -702,7 +836,9 @@ function standIns.newHistoryGlobals(createFrame)
     end,
     FormatShortDate = function(day, month, year) return ("%d/%02d/%02d"):format(month, day, year) end,
     HISTORY = "History", INCOMPLETE = "Incomplete", UNKNOWN = "Unknown",
-  }, box
+  }
+  for name, value in pairs(questionGlobals) do globals[name] = value end
+  return globals, boxes.BAGGREGATE_DELETE_SESSION, boxes
 end
 
 -- Everything of the game that only the XP window needs, for the globals of a test. Also returns the character, which a
@@ -732,6 +868,105 @@ function standIns.newXPGlobals()
     HOURS_ABBR = "%d |4Hr:Hr;", MINUTES_ABBR = "%d |4Min:Min;", TIME_UNIT_DELIMITER = " ",
     LESS_THAN_ONE_MINUTE = "< 1 minute",
   }, character
+end
+
+-- Everything of the game that only the options page needs, for the globals of a test. The words are those of the
+-- English client. game.options is the game's window of options: page, our frame in it, isInFight, which a test can
+-- change, show, showAnother and close, which the player can do in any fight, and readTooltip.
+-- game: what the test looks at. createFrame, uiParent: as for newFrames and addPlaces.
+function standIns.newOptionsGlobals(game, createFrame, uiParent)
+  local options = { isInFight = false }
+  game.options = options
+
+  -- The tooltip of all options pages. It belongs to them alone, so nobody asks whose it is.
+  local tooltip = {}
+  local methods = {}
+  function methods.SetOwner(_, owner, anchor, x, y)
+    tooltip.owner, tooltip.place, tooltip.text = owner, ("%s %d %d"):format(anchor, x or 0, y or 0), nil
+    tooltip.isShown = false
+  end
+  function methods.Show() tooltip.isShown = tooltip.text ~= nil end
+  function methods.Hide() tooltip.owner, tooltip.text, tooltip.isShown = nil, nil, false end
+  game.settingsTooltip = standIns.strict("SettingsTooltip", methods)
+  -- Returns the text, or an empty one without a tooltip, then its anchor and what it hangs on.
+  function options.readTooltip()
+    if not tooltip.isShown then return "" end
+    assert(tooltip.owner:IsVisible(), "a tooltip without its owner")
+    return tooltip.text, tooltip.place, tooltip.owner
+  end
+
+  -- The window and the part of it that shows a page: Blizzard_Settings_Shared/Blizzard_SettingsPanel.xml:4-110
+  local window, canvas
+  local isOursShown = false
+  local function open()
+    if not window then
+      window = createFrame("Frame", nil, uiParent)
+      window.shown = false
+      window:SetSize(920, 724)
+      window:SetPoint("CENTER", uiParent, "CENTER", 0, 0)
+      canvas = createFrame("Frame", nil, window)
+      canvas:SetSize(665, 601)
+      canvas:SetPoint("TOPLEFT", window, "TOPLEFT", 233, -76)
+    end
+    window:Show()
+  end
+  -- What the game does with the frame of a page: Blizzard_SettingsPanel.lua:920-968
+  function options.show()
+    open()
+    if isOursShown then return end
+    isOursShown = true
+    options.page:SetParent(canvas)
+    options.page:ClearAllPoints()
+    options.page:SetAllPoints(canvas)
+    options.page:Show()
+  end
+  function options.showAnother()
+    open()
+    if not isOursShown then return end
+    isOursShown = false
+    options.page:SetParent(nil)
+    options.page:ClearAllPoints()
+    options.page:Hide()
+  end
+  function options.close() window:Hide() end
+  function options.isOpen() return window ~= nil and window:IsVisible() end
+
+  local category = { GetID = function() return 7 end }
+  local isRegistered = false
+  local function initTooltip(name, text)
+    assert(tooltip.owner, "a tooltip that belongs to nothing")
+    if type(text) == "function" then text = text() end
+    tooltip.text = name .. " (white)\n" .. text .. " (gold)"
+  end
+  return {
+    Settings = standIns.strict("Settings", {
+      RegisterCanvasLayoutCategory = function(frame, name)
+        assert(not frame.shown and not frame.parent and not frame.width, "the game places and shows the page")
+        options.page, options.name = frame, name
+        return category
+      end,
+      RegisterAddOnCategory = function(registered)
+        assert(registered == category, "another page is registered")
+        isRegistered = true
+      end,
+      OpenToCategory = function(categoryID)
+        assert(not options.isInFight, "an action of the addon is blocked in a fight")
+        assert(isRegistered and categoryID == category.GetID(), "there is no such page")
+        options.show()
+      end,
+      InitTooltip = initTooltip,
+    }),
+    SettingsTooltip = game.settingsTooltip,
+    InCombatLockdown = function() return options.isInFight end,
+    ERR_NOT_IN_COMBAT = "You can't do that while in combat",
+    OPTIONS = "Options", PREVIEW = "Preview", OFF = "Off",
+    SETTINGS_DEFAULTS = "Defaults", RESET_POSITION = "Reset Position",
+    HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE = "Text Size",
+    ACCESSIBILITY_LABEL = "Accessibility", ACCESSIBILITY_FONT_SIZE_LABEL = "Text Scale",
+    ACCESSIBILITY_FONT_SIZE_SMALL_LABEL = "Small", ACCESSIBILITY_FONT_SIZE_MEDIUM_LABEL = "Medium",
+    ACCESSIBILITY_FONT_SIZE_LARGE_LABEL = "Large", ACCESSIBILITY_FONT_SIZE_EXTRA_LARGE_LABEL = "Extra Large",
+    ACCESSIBILITY_FONT_SIZE_HUGE_LABEL = "Huge", ACCESSIBILITY_FONT_SIZE_GIGANTIC_LABEL = "Gigantic",
+  }
 end
 
 -- The client's texts about loot, from GlobalStrings/<language>.lua in github.com/Ketho/BlizzardInterfaceResources,
