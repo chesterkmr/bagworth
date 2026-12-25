@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: add-bag-button, mockup to try</title>
+<style>
+/* One CSS pixel is one UI unit. --t is the player's Text Size: only the text of our own windows grows with it. */
+:root { --t: 1; --gold: #ffd100; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 32px 48px; width: 1280px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 4px; }
+p { margin: 0 0 10px; max-width: 900px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.stage { background: linear-gradient(170deg, #6b5644, #4b382c 45%, #5d4634); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+.stage + .stage { margin-top: 12px; }
+figure { margin: 0; }
+figcaption { font: 600 12px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-bottom: 12px; max-width: 430px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; }
+.beside { display: flex; align-items: flex-end; gap: 11px; }
+.above { display: grid; justify-items: end; gap: 8px; }
+.crop { position: relative; overflow: hidden; border-radius: 4px; background: #3d2e24; }
+.crop > * { position: absolute; }
+
+/* ---------- drawn by hand after the game's parts ---------- */
+.ui { font-family: "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif; font-weight: 600; line-height: 1; color: #fff; text-shadow: 1px 1px 0 #000; font-size: calc(12px * var(--t)); white-space: nowrap; user-select: none; cursor: default; }
+.num { font-family: "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", sans-serif; font-weight: 700; font-size: calc(14px * var(--t)); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000; }
+.coin { display: inline-block; width: .93em; height: .93em; border-radius: 50%; margin-left: .1em; vertical-align: -.13em; box-shadow: inset 0 0 0 .08em rgba(0,0,0,.35), 0 0 1px #000; }
+.coin.g { background: linear-gradient(150deg, #fff0a0, #f2b81f 45%, #a96a08); }
+.coin.s { background: linear-gradient(150deg, #fff, #b9c0c7 45%, #6d757d); }
+.coin.c { background: linear-gradient(150deg, #ffcf9f, #c9723a 45%, #7a3a14); }
+
+/* the bronze frame that the bags and our panel share: 5 of metal, 18 of dark title bar, 3 of metal */
+.frame { position: absolute; inset: -3px 0 0 0; z-index: -1; border-radius: 5px; background: #242021; box-shadow: 0 0 0 1px #120b05, inset 0 0 0 1px #c6a064, inset 0 0 0 4px #80602f, inset 0 0 0 5px #1a1008; }
+.frame::after { content: ""; position: absolute; left: 5px; right: 5px; top: 5px; height: 21px; background: linear-gradient(#24190f, #1a110a); border-bottom: 3px solid #8a6838; box-shadow: 0 1px 0 #120b05; }
+.bag { position: relative; isolation: isolate; --t: 1; }
+.bag > * { position: absolute; }
+.name { top: 5px; height: 14px; display: block; overflow: hidden; text-overflow: ellipsis; text-align: center; color: var(--gold); line-height: 14px; }
+.face { left: -6px; top: -2px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #a5773f, #59371a 70%); box-shadow: inset 0 0 0 1px #c6a064, inset 0 0 0 4px #80602f, inset 0 0 0 5px #1a1008, 0 0 0 1px #120b05; }
+.face::after { content: ""; position: absolute; left: 11px; top: 13px; width: 18px; height: 15px; border-radius: 3px 3px 7px 7px; background: #c99a5b; box-shadow: inset 0 5px 0 #8b5e2d; }
+.x { right: 0; top: -2px; width: 27px; height: 26px; border-radius: 5px; background: linear-gradient(#a81610, #5b0604); box-shadow: inset 0 0 0 1px #17100b, inset 0 0 0 3px #c3ab94, inset 0 0 0 4px #2a0402; }
+.x::before, .x::after { content: ""; position: absolute; left: 6px; top: 11px; width: 15px; height: 4px; background: #f6c93b; transform: rotate(45deg); }
+.x::after { transform: rotate(-45deg); }
+.x:hover { filter: brightness(1.35); }
+.search { top: 37px; height: 20px; border-radius: 5px; background: #100d0d; box-shadow: inset 0 0 0 1px #8f7a62; color: #6f6a66; line-height: 20px; padding-left: 24px; }
+.search::before { content: ""; position: absolute; left: 9px; top: 5px; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8b8681; }
+.search::after { content: ""; position: absolute; left: 15px; top: 13px; width: 5px; height: 2px; background: #8b8681; transform: rotate(45deg); }
+.sort { right: 13px; top: 39px; width: 20px; height: 18px; border-radius: 3px; background: linear-gradient(#5a584f, #2f2d29); box-shadow: inset 0 0 0 1px #8d8f8c; }
+.sort::before { content: ""; position: absolute; left: 3px; top: 7px; width: 11px; height: 8px; border-radius: 2px 5px 3px 3px; background: linear-gradient(120deg, #f0dc2e, #a88d10); }
+.sort::after { content: ""; position: absolute; right: 2px; top: 4px; width: 8px; height: 3px; background: #a86f49; transform: rotate(-28deg); }
+.slot { width: 37px; height: 37px; background: #131112; box-shadow: inset 0 0 0 1px #4b463f; }
+.icon { position: absolute; inset: 0; overflow: hidden; box-shadow: 0 0 0 1px #000; }
+.icon svg { display: block; width: 100%; height: 100%; }
+.icon::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--q), inset 0 0 0 3px rgba(0,0,0,.45); }
+.icon.plain::after { display: none; }
+.count { position: absolute; right: 4px; bottom: 3px; }
+.money { left: 8px; right: 8px; bottom: 8px; height: 16px; border-radius: 5px; background: #0f0c0c; box-shadow: inset 0 0 0 1px #6f604d; display: flex; justify-content: flex-end; align-items: center; gap: 5px; padding-right: 5px; }
+.hint { left: 37px; top: 38px; width: 18px; height: 18px; border-radius: 50%; background: #e9e4d8; box-shadow: 0 1px 2px #000; }
+.hint::after { content: ""; position: absolute; left: 5px; top: 5px; width: 8px; height: 8px; border: solid #2a2520; border-width: 2px 0; box-shadow: inset 0 1px 0 #e9e4d8, inset 0 3px 0 #2a2520; }
+
+/* ---------- the button, 22 by 22: the art of Gold and XP with cropped ends, one gold coin of 14, and while it is on the game's gold frame around it ---------- */
+.key { width: 22px; height: 22px; border: 0; padding: 0; background: none; display: block; cursor: default; }
+.key::before { content: ""; position: absolute; inset: 1px 0; border-radius: 4px; background: linear-gradient(#7d0505, #560202); box-shadow: inset 0 0 0 1px #0a0909, inset 0 0 0 2px #5c5d61, inset 0 0 0 3px #0d0202; }
+.key::after { content: ""; position: absolute; left: 4.5px; top: 5px; width: 13px; height: 12px; border-radius: 50%; transform: rotate(-35deg) skewX(-8deg); background: linear-gradient(150deg, #ffe45a, #e2ab14 50%, #a87706); box-shadow: 0 0 0 .5px #4a3200, inset 0 -1px 0 1px rgba(255,225,90,.45); }
+.key i { position: absolute; inset: -1px; } /* 24 by 24 to click */
+.key b { display: none; position: absolute; inset: 0; border-radius: 4px; border: 2px solid #f7e883; box-shadow: 0 0 1px #8a7526, inset 0 0 3px 1px rgba(214,180,60,.75); }
+.key.is-on::before, .key.is-down::before, .key:active::before { background: linear-gradient(#070101 6px, #5e0303 6px, #4a0202); box-shadow: inset 0 0 0 1px #0a0909, inset 0 0 0 2px #5c5d61, inset -2px 0 0 2px #070101; }
+.key.is-on::after, .key.is-down::after, .key:active::after { top: 6px; }
+.key.is-on b { display: block; }
+.key:hover::before, .key.is-hover::before { filter: brightness(1.7); }
+.key:hover::after, .key.is-hover::after { filter: brightness(1.25); }
+.gray { filter: grayscale(1); }
+.foreign { width: 58px; height: 18px; border-radius: 3px; background: linear-gradient(#3a4a3a, #1f2a20); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #87a089; font-size: 10px; line-height: 18px; text-align: center; }
+
+/* ---------- our panel, as approved in show-bag-value and track-xp ---------- */
+.fbtn, .rbtn { position: relative; border: 0; font: inherit; color: var(--gold); text-shadow: inherit; cursor: default; padding: 0; height: max(22px, calc(12px * var(--t) + 8px)); }
+.fbtn { width: calc(30px * var(--t) + 48px); border-radius: 4px; background: linear-gradient(#2b241c, #1a150f); box-shadow: inset 0 0 0 1px #0c0b0b, inset 0 0 0 2px #7b6a50; }
+.fbtn::after { content: ""; position: absolute; right: 8px; top: 50%; margin-top: -4px; border: 4px solid transparent; border-left: 5px solid #f0c030; border-right: 0; }
+.rbtn { padding: 0 14px; border-radius: 4px; background: linear-gradient(#8d0f0d, #6b0806 60%, #520403); box-shadow: inset 0 0 0 1px #0c0b0b, inset 0 0 0 2px #7d8183, inset 0 0 0 3px #1b0404; }
+.panel { position: relative; isolation: isolate; width: max-content; min-width: 252px; padding: 32px 14px 14px 18px; flex: none; }
+.panel > .frame { left: 4px; }
+.panel > .name { position: absolute; left: 4px; right: 0; font-size: calc(12px * (1 + (var(--t) - 1) / 2)); }
+.hero { position: relative; isolation: isolate; text-align: center; font-size: calc(24px * var(--t)); padding: 1px 0; height: calc(24px * var(--t) + 2px); }
+.hero .coin { margin-right: .28em; } .hero span span:last-child .coin { margin-right: 0; } .hero span span + span .unit, .hero .unit { margin-right: .3em; }
+.hero::before { content: ""; position: absolute; inset: -3px 0; z-index: -1; background: radial-gradient(50% 60% at 50% 50%, rgba(214,190,146,.30), rgba(214,190,146,.12) 60%, transparent); }
+.track { height: 29px; margin: 4px -4px 0; padding: 7px 6px; position: relative; }
+.track::before { content: ""; position: absolute; inset: 5px 2px; border-radius: 5px; background: #060505; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8a6838, inset 0 0 0 2px #2d2a26; }
+.bar { position: relative; display: flex; gap: 2px; height: 15px; border-radius: 3px; overflow: hidden; }
+.bar i { position: relative; background: var(--q); min-width: 4px; }
+.bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,.18), rgba(0,0,0,.20) 35%, rgba(0,0,0,.52)); }
+.rows { display: grid; grid-template-columns: 24px auto 1fr auto auto; margin-top: 12px; }
+.row { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: max(28px, calc(14px * var(--t) + 8px)); margin: 0 -6px; padding: 0 6px; }
+.row .pic { position: relative; width: 24px; height: 24px; }
+.row .label { padding: 0 16px 0 8px; min-width: calc(62px * var(--t) + 24px); color: var(--gold); }
+.row .m { text-align: right; }
+.row .m + .m { padding-left: 8px; min-width: calc(29px * var(--t) + 8px); }
+.foot { display: flex; align-items: center; margin-top: 16px; gap: 8px; }
+.foot .rbtn:nth-child(2) { margin-left: auto; }
+
+/* ---------- the game's tooltip and the mouse ---------- */
+.tip { z-index: 60; pointer-events: none; width: max-content; background: rgba(9,10,16,.95); border-radius: 5px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8d8a84, inset 0 0 0 2px #23252c; padding: 10px; line-height: 1.2; }
+.tip > * { display: block; font-style: normal; max-width: 280px; white-space: normal; } .tip > * + * { margin-top: 3px; }
+.tip > b { font-size: 14px; font-weight: 600; } .tip > .n { color: var(--gold); } .tip > .do { color: #19ff19; }
+.mouse { z-index: 70; width: 17px; height: 22px; pointer-events: none; }
+.big { position: relative; display: block; width: 22px; height: 22px; zoom: 3; }
+.tile { display: inline-block; padding: 12px 14px; background: #1f160e; border-radius: 4px; }
+.edge { position: absolute; left: -12px; right: -12px; border-top: 1px dashed #fff; z-index: 40; }
+.edge b { position: absolute; right: 0; bottom: 3px; font: 600 11px system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; }
+.controls { margin: 0 0 10px; font: 600 13px system-ui, sans-serif; }
+.controls button { font: inherit; padding: 6px 12px; margin-right: 10px; } .controls label { margin-right: 16px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs>
+  <symbol id="fang" viewBox="0 0 32 32"><rect width="32" height="32" fill="#4a3b36"/><path d="M8 6c9-2 15 6 14 21C16 22 9 17 8 6z" fill="#e9dcc0"/><path d="M12 9c5 3 7 8 9 15" stroke="#a08c6c" stroke-width="1.5" fill="none"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="hide" viewBox="0 0 32 32"><rect width="32" height="32" fill="#33402f"/><path d="M7 7l6 3h6l6-3-2 8 3 9-7-1-3 3-3-3-7 1 3-9z" fill="#a9713f"/><path d="M12 14l8 7M20 13l-6 9" stroke="#6d4322" stroke-width="1.5"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="blade" viewBox="0 0 32 32"><rect width="32" height="32" fill="#3b3f46"/><path d="M8 25L19 13l-1-5 6 2-1 5L11 27z" fill="#b8a58f"/><path d="M6 20l7 7" stroke="#6b4a2a" stroke-width="3"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="cloth" viewBox="0 0 32 32"><rect width="32" height="32" fill="#3a2a4c"/><path d="M5 12l15-6 7 6-15 6z" fill="#d9c7f2"/><path d="M5 12v7l7 6v-7z" fill="#8d73b8"/><path d="M12 18l15-6v7l-15 6z" fill="#b39adb"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="ore" viewBox="0 0 32 32"><rect width="32" height="32" fill="#2b2f36"/><path d="M6 21l5-10 9-3 7 8-3 9-13 1z" fill="#8a94a3"/><path d="M11 11l5 6 11-1M16 17l-5 9" stroke="#4d5663" stroke-width="1.5" fill="none"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="herb" viewBox="0 0 32 32"><rect width="32" height="32" fill="#1e3323"/><path d="M16 28V12" stroke="#7bbf5c" stroke-width="2"/><path d="M16 18c-8 0-9-6-9-9 7 0 9 4 9 9zM16 15c0-7 5-9 9-9 0 6-3 9-9 9z" fill="#8fd66b"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="water" viewBox="0 0 32 32"><rect width="32" height="32" fill="#22384a"/><path d="M13 5h6v6c5 3 6 6 6 9a9 8 0 0 1-18 0c0-3 1-6 6-9z" fill="#cfe9f7"/><path d="M9 19h14a7 7 0 0 1-14 1z" fill="#4aa3d8"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="sword" viewBox="0 0 32 32"><rect width="32" height="32" fill="#1d3a35"/><path d="M26 4l-1 6-12 13-3-3L22 6z" fill="#dfe9ee"/><path d="M7 17l8 8" stroke="#e0b050" stroke-width="3"/><path d="M10 22l-5 5" stroke="#8a5a2c" stroke-width="3"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="boots" viewBox="0 0 32 32"><rect width="32" height="32" fill="#2e3823"/><path d="M10 5h8v13l8 4v5H10z" fill="#a87a45"/><path d="M10 9h8M10 24h16" stroke="#5f3f1d" stroke-width="2"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="ring" viewBox="0 0 32 32"><rect width="32" height="32" fill="#2a2440"/><circle cx="16" cy="19" r="8" fill="none" stroke="#e6bd55" stroke-width="3"/><path d="M12 9l4-5 4 5-4 4z" fill="#62e07d"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="shield" viewBox="0 0 32 32"><rect width="32" height="32" fill="#1b2c45"/><path d="M16 4l10 4c0 10-3 16-10 20C9 24 6 18 6 8z" fill="#5c86bd"/><path d="M16 8v16M10 13h12" stroke="#dfe8f3" stroke-width="2.5"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="stone" viewBox="0 0 32 32"><rect width="32" height="32" fill="#2b2f33"/><ellipse cx="16" cy="17" rx="10" ry="8" fill="#c9c3b6"/><path d="M12 17c1-4 7-4 7 0s-5 3-4 0" stroke="#3d7fb8" stroke-width="2" fill="none"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="mouse" viewBox="0 0 17 22"><path d="M1 1l14 11-6 1 4 7-3 1-4-7-5 4z" fill="#e8d9b0" stroke="#1a1208" stroke-width="1.4"/></symbol>
+</svg>
+
+<header>
+  <h1>Baggregate: a button at the bags for the bag panel</h1>
+  <p>Change <code>add-bag-button</code>, direction "Beside the X", chosen by the main session on 2026-12-25. While the bags are open, one click at the bag window opens and closes the panel "Sell Price", also with "Open with the bags" switched off. The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the bag slots are 37 wide as in the game.</p>
+  <p class="warn"><b>This is an approximation.</b> The game's frame, buttons, coins, icons and fonts are not copied here. They are redrawn by hand, so places and sizes are close, while fonts, art and colors differ in the game.</p>
+</header>
+<main id="page"></main>
+
+<script>
+const Q = [["Poor", "#9d9d9d"], ["Common", "#ffffff"], ["Uncommon", "#1eff00"], ["Rare", "#0070dd"]];
+// [art, quality, count, copper each]. A price of 0 means the item has no vendor price.
+const ITEMS = [
+  ["stone", 1, 1, 0], ["sword", 2, 1, 43610], ["cloth", 1, 20, 1000], ["fang", 0, 14, 312],
+  ["cloth", 1, 15, 1000], ["ore", 1, 10, 1250], ["shield", 3, 1, 42000], ["hide", 0, 9, 605],
+  ["herb", 1, 11, 1245], ["boots", 2, 1, 30215], ["blade", 0, 1, 8607], ["water", 1, 5, 10], ["ring", 2, 1, 23705]];
+const fill = count => [...ITEMS, ...Array(count - ITEMS.length).fill(null)];
+const ROWS = Q.map((_, q) => {
+  const own = ITEMS.filter(item => item[1] === q && item[3]);
+  const best = own.reduce((top, item) => item[2] * item[3] > top[2] * top[3] ? item : top);
+  return { q, copper: own.reduce((sum, item) => sum + item[2] * item[3], 0), art: best[0] };
+});
+const TOTAL = ROWS.reduce((sum, row) => sum + row.copper, 0);
+console.assert(TOTAL === 219195, "amounts do not add up");
+
+const parts = copper => [["g", Math.floor(copper / 10000)], ["s", Math.floor(copper / 100) % 100], ["c", copper % 100]];
+const amount = ([unit, value], cb) => value + (cb ? `<span class="unit">${unit}</span>` : `<span class="coin ${unit}"></span>`);
+const art = (name, plain) => `<span class="icon ${plain ? "plain" : ""}"><svg><use href="#${name}"/></svg></span>`;
+
+// ---------- our panel ----------
+const panel = ({ t = 1, cb } = {}) => `<div class="ui panel" style="--t:${t}"><i class="frame"></i><span class="name">Sell Price</span>
+  <div class="hero num"><span>${parts(TOTAL).map(part => `<span>${amount(part, cb)}</span>`).join("")}</span></div>
+  <div class="track"><div class="bar">${ROWS.map(row => `<i style="--q:${Q[row.q][1]};width:${row.copper / TOTAL * 100}%"></i>`).join("")}</div></div>
+  <div class="rows">${ROWS.map(row => `<div class="row" style="--q:${Q[row.q][1]}"><span class="pic">${art(row.art)}</span><span class="label">${Q[row.q][0]}</span>${parts(row.copper).map(part => `<span class="m num">${part[1] ? amount(part, cb) : ""}</span>`).join("")}</div>`).join("")}</div>
+  <div class="foot"><button class="fbtn">Filter</button><button class="rbtn">Gold</button><button class="rbtn">XP</button></div></div>`;
+
+// ---------- the button and its tooltip ----------
+// look: off, hover, down, on, onhover
+const LOOK = { off: "", hover: "is-hover", down: "is-down", on: "is-on", onhover: "is-on is-hover" };
+const key = (look, place = "") => `<button class="key ${LOOK[look]}" style="${place}" aria-label="Sell Price"><b></b><i></i></button>`;
+const tip = (isOn, place) => `<div class="tip" style="${place}"><b>Sell Price</b>${isOn ? "" : `<i class="n">The vendor price of the items in your bags.</i>`}<i class="do">&lt;Click to ${isOn ? "hide" : "show"}&gt;</i></div>`;
+
+// ---------- the bag windows, every part at its place in the game ----------
+// kind: combined, backpack or other (a separate bag without search, sort and button)
+const bag = ({ kind = "combined", look = "off", hint, title, controller, foreign, cb } = {}) => {
+  const w = kind === "combined" ? 430 : 178, columns = kind === "combined" ? 10 : 4;
+  const items = kind === "combined" ? fill(48) : kind === "backpack" ? fill(16) : Array(12).fill(null);
+  const top = kind === "other" ? 48 : controller ? 63 : 75, lead = (columns - items.length % columns) % columns;
+  const h = top + Math.ceil(items.length / columns) * 42 - 5 + (kind === "combined" ? 28 : kind === "backpack" ? 25 : 9);
+  const x = w - 52; // 2 left of the X
+  const isOn = look === "on" || look === "onhover", isPointed = hint ?? (look === "hover" || look === "onhover");
+  const name = title ?? { combined: "Combined Backpack", backpack: "Backpack", other: "Mageweave Bag" }[kind];
+  return `<div class="ui bag" style="width:${w}px;height:${h}px"><i class="frame"></i><i class="face"></i>
+    <span class="name" style="left:35px;right:24px">${name}</span>${controller ? "" : `<i class="x" data-act="close"></i>`}
+    ${kind === "other" ? "" : `<span class="search" style="left:${kind === "combined" ? 57 : 37}px;right:${controller ? 12 : kind === "combined" ? 38 : 40}px">Search</span>`}
+    ${kind === "other" || controller ? "" : `<i class="sort"></i>`}${controller ? `<i class="hint"></i>` : ""}
+    ${items.map((item, index) => { const at = lead + index; return `<span class="slot" style="left:${7 + at % columns * 42}px;top:${top + Math.floor(at / columns) * 42}px;${item ? `--q:${item[1] === 1 ? "#a8a8a8" : Q[item[1]][1]}` : ""}">${item ? art(item[0], item[1] === 0) + (item[2] > 1 ? `<span class="count num">${item[2]}</span>` : "") : ""}</span>`; }).join("")}
+    ${kind === "other" ? "" : `<div class="money num">${parts(120488).map(part => `<span>${amount(part, cb)}</span>`).join("")}</div>`}
+    ${kind === "other" ? "" : key(look, `left:${x}px;top:0`)}
+    ${foreign ? `<span class="foreign" style="left:${w - 90}px;top:2px">Other addon</span>` : ""}
+    ${isPointed ? tip(isOn, `right:52px;top:26px`) + `<svg class="mouse" style="left:${x + 11}px;top:11px"><use href="#mouse"/></svg>` : ""}</div>`;
+};
+
+const fig = (title, body, text = "") => `<figure><figcaption>${title}${text ? `<small>${text}</small>` : ""}</figcaption>${body}</figure>`;
+const beside = (own, bags) => `<div class="beside">${own}${bags}</div>`;
+// The upper part of a window. left: room for a tooltip that reaches out of it.
+const crop = (body, width, height, left = 8) => `<div class="crop" style="width:${width}px;height:${height}px"><div style="left:${left}px;top:5px">${body}</div></div>`;
+const zoomed = look => `<span class="tile"><span class="big">${key(look, "position:absolute;left:0;top:0")}</span></span>`;
+const section = (id, title, text, ...stages) => `<section id="${id}"><h2>${title}</h2><p>${text}</p>${stages.map(body => `<div class="stage">${body}</div>`).join("")}</section>`;
+
+document.getElementById("page").innerHTML = [
+  section("main", "The button beside the X",
+    "A small red button with one gold coin, in the title bar left of the X, in both kinds of bag window. The first thing seen is the coin: the panel it opens is made of coins too. Our two trackers have their arrow in the same spot.",
+    fig("On: the panel is open. All bags in one window", beside(panel(), bag({ look: "on" }))) +
+    fig("On. Separate bags: at the backpack", beside(panel(), bag({ kind: "backpack", look: "on" })))),
+  section("size", "Off and on at real size", "While the panel is open, a bright gold frame stands around the coin. It is the frame that the game itself puts around a chosen picture, and in the bar with the bags the game marks an open bag with a light around it too. The frame is there or it is not, so it needs no color: the row in gray shows the same.",
+    fig("Off", crop(bag(), 446, 80)) + fig("On", crop(bag({ look: "on" }), 446, 80)),
+    fig("Off", crop(bag({ kind: "backpack" }), 194, 80)) + fig("On", crop(bag({ kind: "backpack", look: "on" }), 194, 80)) +
+    fig("Off, without color", `<div class="gray">${crop(bag({ kind: "backpack" }), 194, 80)}</div>`) + fig("On, without color", `<div class="gray">${crop(bag({ kind: "backpack", look: "on" }), 194, 80)}</div>`)),
+  section("tips", "Pointed at", "The tooltip says what the click does. It hangs below the title bar, inside the bag window or to its left, and never lies over the panel, the X or the sort button.",
+    fig("Off: the panel is closed", crop(bag({ look: "hover" }), 446, 160)) + fig("On", crop(bag({ look: "onhover" }), 446, 160)),
+    fig("Off", crop(bag({ kind: "backpack", look: "hover" }), 374, 160, 188)) + fig("On", crop(bag({ kind: "backpack", look: "onhover" }), 194, 160))),
+  section("button", "The button, three times as large",
+    "The same red art as Gold and XP on the panel, 22 wide and 22 high. Pointed at, red and coin get brighter at once. Pressed, the upper edge goes dark and the coin moves down by 1. It is never disabled, because the panel has something to say even with empty bags. Nothing moves or blinks by itself.",
+    fig("Off", zoomed("off")) + fig("Pointed at", zoomed("hover")) + fig("Pressed", zoomed("down")) + fig("On", zoomed("on")) + fig("On, pointed at", zoomed("onhover")) +
+    fig("Real size, beside an empty slot", `<span class="tile" style="position:relative;width:150px;height:62px">${key("off", "position:absolute;left:14px;top:20px")}${key("on", "position:absolute;left:50px;top:20px")}<span class="slot" style="position:absolute;left:92px;top:12px"></span></span>`)),
+  section("states", "Every situation", "The panel itself is not changed.",
+    fig("Panel above the bags, pointed at", `<div class="above">${panel()}${bag({ look: "onhover" })}</div>`, "The tooltip leaves the panel free here as well.") +
+    fig("No room at any side, for example with the bank open", `<div style="position:relative;width:430px;height:500px"><div class="edge" style="top:14px"><b>upper edge of the screen</b></div><div style="position:absolute;left:0;top:180px">${bag({ look: "on" })}</div><div style="position:absolute;left:0;top:17px;z-index:5">${panel()}</div></div>`, "The panel has to cover the top of the bags, as today. New: it lies in line with their left edge, so that button and X stay free."),
+    fig("The backpack is closed, another bag is still open", beside(panel(), bag({ kind: "other" })), "The button is gone together with search and sort, which the game keeps at the backpack too. The panel stays open. It closes with the last bag, with Escape or /baggregate, and the button is back with the backpack.") +
+    fig("Controller interface", crop(bag({ controller: true, look: "on" }), 446, 200), "The game hides X and sort button there. The button stays in its place. The sticks jump over it, so it needs the mouse; /baggregate works as well."),
+    fig("Another addon has a button in the same spot", crop(bag({ foreign: true }), 446, 130), "What the player loses: this button is covered. The panel still opens with the bags and with /baggregate.") +
+    fig("The longest title found, in German", crop(bag({ title: "Kombinierter Rucksack" }), 446, 130), "Room for about twice its length before it would reach the button."),
+    ["Rucksack", "Sac à dos", "Рюкзак", "배낭"].map(title => fig(title, crop(bag({ kind: "backpack", title }), 194, 80))).join("") +
+    fig("Longer than any title of the game", crop(bag({ kind: "backpack", title: "Adventurer's Backpack" }), 194, 80), "The button would hide its end. No language needs that.")),
+  section("access", "Colorblind mode, 200% text, small and large interface",
+    "The button is a picture in the game's own title bar, which does not grow with Text Size. So the button does not either. With the interface scale it shrinks and grows like the X beside it.",
+    fig("Colorblind mode", beside(panel({ cb: true }), bag({ kind: "backpack", look: "on", cb: true })), "Letters for coins in the amounts. The coin on the button stays: it only has to say money, not which coin.") +
+    fig("Text Size 200%", beside(panel({ t: 2 }), bag({ kind: "backpack", look: "on" })), "Only our panel grows."),
+    fig("Smallest: 1080 lines, interface at 64%, bags shrunk to 75%", `<div style="zoom:.675">${bag({ look: "on" })}</div>`, "Real pixels. The coin is about 9 wide.") +
+    fig("Large: 1080 lines, interface at 100%", `<div style="zoom:1.41">${crop(bag({ look: "on" }), 446, 130)}</div>`, "Real pixels.")),
+  `<section id="live"><h2>Try it</h2><p>Click the coin, the X, and the buttons here. A click on the coin counts until the bags close. Then the option decides again.</p>
+    <div class="controls"><button data-act="bags">Open or close the bags</button><button data-act="combine">Combine bags, or separate them</button><label><input type="checkbox" id="opens"> Open with the bags</label></div>
+    <div class="stage" style="min-height:360px;align-items:flex-end;justify-content:flex-end" id="box"></div></section>`,
+].join("");
+
+// ---------- the live window ----------
+const live = { kind: "combined", opens: false, bags: true, panel: false, pointed: false };
+const box = document.getElementById("box");
+const draw = () => {
+  box.innerHTML = live.bags || live.panel ? beside(live.panel ? panel() : "", live.bags ? bag({ kind: live.kind, look: live.panel ? "on" : "off", hint: live.pointed }) : "") : "";
+  box.querySelector(".mouse")?.remove(); // the real one is there
+};
+const setBags = isOpen => {
+  live.bags = isOpen; live.pointed = false;
+  live.panel = isOpen && live.opens;
+};
+document.getElementById("live").addEventListener("click", event => {
+  const act = event.target.closest("[data-act]")?.dataset.act;
+  if (event.target.closest("#box .key")) live.panel = !live.panel;
+  else if (act === "bags") setBags(!live.bags);
+  else if (act === "close") setBags(false);
+  else if (act === "combine") live.kind = live.kind === "combined" ? "backpack" : "combined"; // the panel stays as it was left
+  else return;
+  draw();
+});
+document.getElementById("opens").addEventListener("change", event => { live.opens = event.target.checked; });
+box.addEventListener("mousemove", event => {
+  const isPointed = Boolean(event.target.closest(".key"));
+  if (isPointed !== live.pointed) { live.pointed = isPointed; draw(); }
+});
+box.addEventListener("mouseleave", () => { live.pointed = false; draw(); });
+draw();
+
+// mockup.html?only=main shows one section only.
+const only = new URLSearchParams(location.search).get("only");
+if (only) for (const part of document.querySelectorAll("main > section")) part.hidden = part.id !== only;
+</script>
+</body>
+</html>
