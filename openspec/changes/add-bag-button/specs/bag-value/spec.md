@@ -63,6 +63,8 @@ Beside open bags the panel SHALL stand directly at one of their four sides: left
 
 When the chosen side has no room, the panel SHALL stand at the first side with room, in the order left, above, right, below, and SHALL go back to the chosen side as soon as that has room again. When no side has room, it SHALL stand above the bags with its left edge in line with that of the leftmost bag, and MAY cover their top. It SHALL stay completely on screen. A row that appears or disappears MUST NOT change the side.
 
+Where no side has room, the panel SHALL come to the front once, when the bags have opened or when the bank or another bag has just taken the last side with room. After that, bags that the player clicks and windows that lie on them SHALL stay in front of it. When a wide new amount or a larger text takes the last room, or one more separate bag opens while the panel already lies over the bags, the bags MAY lie in front of it. Closing and opening the panel with the coin SHALL then bring it to the front.
+
 #### Scenario: Room on the left
 - **WHEN** the player has never dragged the panel, the bags are open, and the space left of them is wider than the panel
 - **THEN** the panel is directly left of the leftmost bag window and covers no bag
@@ -94,6 +96,11 @@ When the chosen side has no room, the panel SHALL stand at the first side with r
 #### Scenario: No side has room
 - **WHEN** the panel fits at no side, for example with the largest text and the open bank on a small screen
 - **THEN** the panel stands above the bags, completely on the screen, with its left edge in line with that of the leftmost bag, and covers their top
+
+#### Scenario: In front of the bags
+- **WHEN** no side has room, and the bags open with the panel, or the player opens the bank beside open bags and panel
+- **THEN** the whole panel lies in front of the bags, with the buttons Gold and XP
+- **AND** when the player then clicks the bags, they lie in front of the panel and stay there, also when loot arrives
 
 #### Scenario: The coin stays free
 - **WHEN** combined bags of full size and the bank are open, no side has room, and the panel is at most 375 wide

@@ -79,7 +79,7 @@ While the player points at the coin, a tooltip SHALL say "Sell Price" and what a
 - **THEN** the tooltip is gone
 
 ### Requirement: The bags work as without the coin
-The button MUST NOT change what happens when the player opens, closes or sorts the bags or clicks, drags or points at an item, in and out of a fight. A click on it MUST NOT open or close a bag. With a controller, the steps from slot to slot SHALL NOT stop at it.
+The button MUST NOT change what happens when the player opens, closes or sorts the bags or clicks, drags or points at an item, in and out of a fight. A click on it MUST NOT open or close a bag. With a controller, the steps from slot to slot SHALL NOT stop at it, except after a `/reload` during a fight, until the next login or `/reload`.
 
 #### Scenario: Using an item in a fight
 - **WHEN** the player has clicked the coin and then uses an item from the bags during a fight
@@ -92,3 +92,4 @@ The button MUST NOT change what happens when the player opens, closes or sorts t
 #### Scenario: Reload in a fight
 - **WHEN** the player types `/reload` during a fight
 - **THEN** the coin is there and works, and no message about a blocked action appears
+- **AND** with a controller each step to the side across the coin lands on it, until the next login or `/reload`

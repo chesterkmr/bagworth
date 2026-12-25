@@ -58,7 +58,7 @@ On or off follows the panel itself, whatever opened or closed it: bags, button, 
 ## Texts that change
 | Where | New |
 |---|---|
-| Tooltip of "Open with the bags", `Options.lua:327` | "The bag panel opens and closes together with your bags. When this is off, open it with the coin at the top of your backpack." |
+| Tooltip of "Open with the bags", `Options.lua:327` | "The bag panel opens and closes together with your bags. When this is off, open it with the coin at the top of your backpack or with /baggregate." |
 | README, "What it does", first paragraph, after "It closes with the last bag." | "The coin at the top of your backpack, left of the X, closes and opens it while the bags are open." |
 | README, Settings, "Open with the bags" | "when this is off, the bag panel does not open with your bags. Open it with the coin at the top of your backpack or with `/baggregate`. It still closes with the last bag." |
 | README, check 17 | "the panel stays closed until you click the coin at the top of the backpack" |
