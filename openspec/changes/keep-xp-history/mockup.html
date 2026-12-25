@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: keep-xp-history, mockup in the game's own look</title>
+<style>
+/* One CSS pixel is one UI unit. --t is the player's Text Size: only text grows with it. */
+:root { --t: 1; --gold: #ffd100; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 32px 48px; width: 1200px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 4px; }
+p { margin: 0 0 10px; max-width: 860px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.stage { background: linear-gradient(170deg, #5f7a63, #4a5a48 45%, #6e5e44); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+figure { margin: 0; }
+figcaption { font: 600 12px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-bottom: 10px; min-height: 49px; max-width: 304px; }
+figcaption.w252 { max-width: 252px; } figcaption.w560 { max-width: 540px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; }
+.replay { font: 600 13px system-ui, sans-serif; padding: 6px 12px; margin: 0 6px 10px 0; }
+.ruler { display: flex; gap: 5px; }
+.slot { width: 37px; height: 37px; background: #131211; box-shadow: inset 0 0 0 1px #4b463f; }
+.pair { display: flex; gap: 8px; align-items: flex-start; }
+.gray { filter: grayscale(1); }
+
+/* ---------- drawn after the game's parts, as in the mockups of the gold history and the XP tracker ---------- */
+.ui { font-family: "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif; font-weight: 600; line-height: 1; color: #fff; text-shadow: 1px 1px 0 #000; font-size: calc(12px * var(--t)); white-space: nowrap; user-select: none; font-variant-numeric: lining-nums tabular-nums; }
+.num { font-family: "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", sans-serif; font-weight: 700; font-size: calc(14px * var(--t)); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
+.small { font-size: calc(10px * var(--t)); }
+.gold { color: var(--gold); }
+.coin { display: inline-block; width: .93em; height: .93em; border-radius: 50%; margin-left: .1em; vertical-align: -.13em; box-shadow: inset 0 0 0 .08em rgba(0,0,0,.35), 0 0 1px #000; }
+.coin.g { background: linear-gradient(150deg, #fff0a0, #f2b81f 45%, #a96a08); }
+.coin.s { background: linear-gradient(150deg, #fff, #b9c0c7 45%, #6d757d); }
+.coin.c { background: linear-gradient(150deg, #ffcf9f, #c9723a 45%, #7a3a14); }
+
+.win { position: relative; isolation: isolate; }
+.win::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 3px;
+  background: linear-gradient(#5a5854, #34322f 12px, #262422 19px, #0b0a0a 19px, #0b0a0a 20px, rgba(15,14,13,.97) 20px);
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #a09a8e, inset 0 0 0 3px #55524d, inset 0 0 0 4px #0b0a0a; }
+.titlebar { position: absolute; top: 0; left: 4px; right: 0; height: 21px; display: flex; align-items: center; justify-content: center; padding: 2px 4px 0 0; color: var(--gold); font-size: calc(12px * (1 + (var(--t) - 1) / 2)); }
+.x, .mm { position: absolute; right: 0; top: -3px; width: 28px; height: 28px; border-radius: 5px; background: linear-gradient(#b3271b, #5b0b06); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #d9a26a, inset 0 0 0 3px #3a0402; }
+.x::before, .x::after { content: ""; position: absolute; left: 7px; top: 12.5px; width: 14px; height: 3px; background: #ffd77a; transform: rotate(45deg); }
+.x::after { transform: rotate(-45deg); }
+.mm { right: 28px; } .mm svg { position: absolute; inset: 6px; width: 16px; height: 16px; }
+.x:hover, .mm:hover { filter: brightness(1.5); } .x:active, .mm:active { filter: brightness(.6); }
+.tile { display: inline-flex; align-items: center; gap: 8px; padding: 14px; background: #0f0e0d; }
+
+/* the game's red button */
+.rbtn { position: relative; border: 0; font: inherit; color: var(--gold); text-shadow: inherit; cursor: default; padding: 0 14px; min-height: max(22px, calc(12px * var(--t) + 8px)); border-radius: 3px; background: linear-gradient(#a3221a, #7a130d 45%, #4e0805); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #b9846a, inset 0 0 0 2px #3a0402; }
+.rbtn::after { content: ""; position: absolute; inset: -1px 0; } /* 24 high to click */
+.rbtn:hover, .rbtn.is-hover { color: #fff; background: linear-gradient(#d23b2d, #9c1c14 45%, #6b0d08); }
+.rbtn:active, .rbtn.is-down { background: linear-gradient(#3c0503, #651009); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #7d5140, inset 0 2px 4px 2px #000; }
+.rbtn.is-open { background: linear-gradient(#3c0503, #651009); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #7d5140, inset 0 2px 4px 2px #000; }
+.rbtn.is-off { color: #808080; filter: grayscale(1); background: linear-gradient(#a3221a, #7a130d 45%, #4e0805); }
+
+/* ---------- both trackers ---------- */
+.tk { width: max-content; min-width: 252px; padding: 28px 14px 14px 18px; }
+.tk::before { left: 4px; }
+.top { position: relative; isolation: isolate; text-align: center; }
+.top::before { content: ""; position: absolute; inset: -3px 0; z-index: -1; background: radial-gradient(50% 60% at 50% 50%, rgba(255,222,160,.42), rgba(214,190,146,.17) 60%, transparent); }
+.is-paused .top::before, .is-none .top::before { display: none; }
+.hero { text-align: center; font-size: calc(24px * var(--t)); padding: 1px 0; height: calc(24px * var(--t) + 2px); }
+.hero .coin { margin-right: .28em; } .hero span span:last-child .coin { margin-right: 0; }
+.clock { height: calc(14px * var(--t) + 2px); padding-top: 1px; }
+.track { height: 29px; margin: 0 -4px; padding: 7px 6px; border-radius: 6px; position: relative; }
+.track::before { content: ""; position: absolute; inset: 5px 2px; border-radius: 5px; background: #060505; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #7b756a, inset 0 0 0 2px #2d2a26; }
+.bar { position: relative; display: flex; height: 15px; border-radius: 3px; overflow: hidden; }
+.bar i { background: linear-gradient(rgba(255,255,255,.18), rgba(0,0,0,.20) 35%, rgba(0,0,0,.52)), var(--q); }
+.word { position: absolute; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(12px * (1 + (var(--t) - 1) / 2)); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
+.note { height: calc(10px * var(--t)); font-size: calc(10px * var(--t)); text-align: center; }
+.rows { margin-top: 4px; }
+.row { position: relative; display: flex; align-items: center; min-height: max(28px, calc(14px * var(--t) + 8px)); }
+.row.plain { min-height: max(24px, calc(14px * var(--t) + 8px)); }
+.row .name { flex: 1; padding: 0 16px 0 8px; color: var(--gold); } .row.edge .name { padding-left: 0; }
+.row .pic { position: relative; width: 24px; height: 24px; flex: none; } .row .pic.on { background: #0c0b0b; box-shadow: 0 0 0 1px #000; }
+.row .pic svg { display: block; width: 100%; height: 100%; } .row .pic.on::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--q, #b3b3b3), inset 0 0 0 3px rgba(0,0,0,.45); }
+.row .m { text-align: right; } .row .m + .m { margin-left: 8px; min-width: calc(32px * var(--t)); }
+.gap { height: 8px; }
+.sub { height: calc(10px * var(--t)); padding-left: 32px; margin-top: calc(-1 * (max(28px, 14px * var(--t) + 8px) - 12px * var(--t)) / 2 + 3px); font-size: calc(10px * var(--t)); }
+.sumline { height: 1px; margin: 6px 0 1px; background: linear-gradient(90deg, transparent, #8b8069 15%, #8b8069 85%, transparent); }
+.foot { display: flex; align-items: center; margin-top: 12px; gap: 8px; }
+.foot .hbtn { margin-left: auto; } .foot .push { width: 0; }
+.stack { display: inline-grid; } .stack > * { grid-area: 1 / 1; font-style: normal; } .stack > i { visibility: hidden; } .rbtn .stack { justify-items: center; } /* as wide as the widest text of its column */
+.widest { display: block; height: 0; overflow: hidden; visibility: hidden; font-style: normal; }
+
+/* the level in the XP tracker: from the back the reach of the rested XP, all XP of the level, what was there before */
+.lvl { --xp: #a23ad6; position: relative; height: 15px; border-radius: 3px; overflow: hidden; } .lvl.rested { --xp: #3f9de6; }
+.lvl b { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0) 38%, rgba(0,0,0,.38)), var(--xp); }
+.lvl .reach { top: auto; height: 5px; } .lvl .old { filter: brightness(.5); border-right: 2px solid #000; } .lvl .zero { border: 0; }
+.lvl .cut { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: rgba(0,0,0,.55); }
+.is-paused .lvl b { filter: brightness(.32); } .is-paused .lvl .old { filter: brightness(.16); }
+
+/* ---------- both histories ---------- */
+.hi { width: max-content; padding: 28px 12px 14px 18px; }
+.hi::before { left: 4px; }
+.hi .headline { position: relative; isolation: isolate; text-align: center; }
+.hi .headline.shine::before { content: ""; position: absolute; inset: -3px 0; z-index: -1; background: radial-gradient(50% 60% at 50% 50%, rgba(255,222,160,.42), rgba(214,190,146,.17) 60%, transparent); }
+.hi .where { height: calc(12px * var(--t) + 4px); padding-top: 2px; }
+.hi .facts { height: calc(10px * var(--t) + 4px); padding-top: 2px; font-size: calc(10px * var(--t)); }
+.hi .title-room { font-size: calc(12px * (1 + (var(--t) - 1) / 2)); padding: 0 12px; } /* the title needs 24 more than the content has */
+.cols { display: inline-flex; gap: calc(8px * var(--t)); font-size: calc(10px * var(--t)); }
+.scrollline { height: 8px; background: radial-gradient(50% 1px at 50% 50%, #b9a77c, rgba(150,132,92,.55) 60%, transparent); }
+.list { position: relative; display: flex; margin-left: -6px; }
+.view { flex: 1; height: calc(5 * (24px * var(--t) + 26px)); overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+.view::-webkit-scrollbar { display: none; }
+.sb { position: relative; width: 8px; margin-left: 4px; flex: none; }
+.sb .groove { position: absolute; left: 0; right: 0; top: 19px; bottom: 19px; border-radius: 4px; background: #1c1b19; box-shadow: inset 0 0 0 1px #4a463f; }
+.sb .thumb { position: absolute; left: 0; width: 8px; border-radius: 4px; background: linear-gradient(90deg, #8f8a80, #cfc9bb 40%, #77726a); box-shadow: 0 0 0 1px #000; }
+.sb .thumb::after { content: ""; position: absolute; inset: -4px; } .sb .thumb:hover { filter: brightness(1.3); }
+.sb .up, .sb .dn { position: absolute; left: -4.5px; width: 17px; height: 11px; } .sb .up { top: 0; } .sb .dn { bottom: 0; }
+.sb .up::before, .sb .dn::before { content: ""; position: absolute; left: 3.5px; border: 5px solid transparent; }
+.sb .up::before { bottom: 2px; border-bottom: 7px solid #c9c3b5; border-top: 0; } .sb .dn::before { top: 2px; border-top: 7px solid #c9c3b5; border-bottom: 0; }
+.sb.at-top .up, .sb.at-end .dn { opacity: .35; } .sb.none > * { display: none; }
+.entry { position: relative; min-width: 268px; height: calc(24px * var(--t) + 26px); padding: 5px 6px; }
+.entry .one { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: calc(14px * var(--t)); }
+.entry .two { margin-top: 2px; height: calc(10px * var(--t)); padding-right: 24px; }
+.entry .meter { margin-top: 6px; height: 8px; background: #050404; box-shadow: 0 0 0 1px #050404, 0 0 0 2px rgba(120,112,98,.35); }
+.entry .meter i { display: block; height: 100%; min-width: 3%; background: linear-gradient(rgba(255,255,255,.25), rgba(0,0,0,.10) 40%, rgba(0,0,0,.45)), var(--q); }
+.entry.bare { padding-top: 12px; } /* new: no bar, so the two lines stand in the middle of the row, 7 lower */
+.entry .flash { position: absolute; inset: 0; opacity: 0; }
+.entry .flash, .live .entry:hover, .entry.is-hover { background: linear-gradient(90deg, transparent, rgba(255,255,255,.20) 6px, rgba(255,255,255,.20) calc(100% - 6px), transparent); }
+.redx { position: relative; display: block; width: 14px; height: 14px; opacity: .5; border: 0; padding: 0; background: none; }
+.redx::before, .redx::after { content: ""; position: absolute; left: 0; top: 5px; width: 14px; height: 4px; border-radius: 1px; background: linear-gradient(#ff5a48, #b01206); box-shadow: 0 0 0 1px #3a0402; transform: rotate(45deg); }
+.redx::after { transform: rotate(-45deg); box-shadow: none; }
+.redx i { position: absolute; inset: -5px; z-index: 2; } /* 24 by 24 to click */
+.redx:hover, .redx.is-hover { opacity: 1; } .redx:active, .redx.is-down { opacity: 1; transform: translate(1px, 1px); filter: brightness(.7); }
+.entry .redx { position: absolute; right: 6px; top: calc(19px * var(--t)); } .entry.bare .redx { top: calc(19px * var(--t) + 7px); }
+.entry:not(:hover):not(.is-hover) .redx { visibility: hidden; }
+.nothing { height: 100%; min-width: 268px; display: flex; align-items: center; justify-content: center; text-align: center; white-space: normal; line-height: 1.35; } .nothing span { width: 200px; }
+.left-out { position: absolute; left: 6px; right: 18px; bottom: 12px; margin: 0 auto; max-width: calc(200px * var(--t)); text-align: center; white-space: normal; line-height: 1.15; }
+
+/* ---------- the game's question and tooltip ---------- */
+.dlg { width: 320px; padding: 16px 15px; text-align: center; } .dlg::before { background: rgba(14,13,12,.97); }
+.dlg p { font: inherit; white-space: normal; line-height: 1.3; margin: 0 0 14px; } .dlg .rbtn { width: 128px; margin: 0 5px; min-height: 21px; }
+.tip { position: absolute; z-index: 6; width: max-content; padding: 10px; border-radius: 5px; background: rgba(9,12,24,.94); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8d8a84, inset 0 0 0 2px #23252c; --t: 1; line-height: 1.2; pointer-events: none; }
+.tip[hidden] { display: none; }
+.tip > * { display: block; max-width: 236px; white-space: normal; } .tip > * + * { margin-top: 3px; } .tip > :first-child { font-size: 14px; }
+.tip .line { display: flex; justify-content: space-between; gap: 28px; white-space: nowrap; } .tip .line > :first-child, .tip .y { color: var(--gold); } .tip .line.w > :first-child { color: #fff; } .tip .gap { height: 6px; }
+.tipped { position: relative; }
+
+/* ---------- a screen of the game, 1365 by 768 units ---------- */
+.screen { position: relative; width: 1365px; height: 768px; zoom: .8; overflow: hidden; border-radius: 4px; background: radial-gradient(60% 45% at 50% 62%, #7d8a5c, transparent), linear-gradient(#7f9db3, #a9b7a2 38%, #5f6f43 40%, #3f4c2e); }
+.screen.half { zoom: .392; }
+.screen > * { position: absolute; }
+.screen .bars { left: 50%; bottom: 8px; transform: translateX(-50%); display: grid; grid-template-columns: repeat(12, 36px); gap: 4px; } .screen .bars i { height: 36px; background: rgba(15,14,13,.8); box-shadow: inset 0 0 0 1px #76705f; }
+.screen .map { right: 22px; top: 18px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(#7f9a66, #4b6040); box-shadow: 0 0 0 5px #4c4740, 0 0 0 7px #000; }
+.screen .you { left: 50%; top: 285px; width: 54px; height: 130px; margin-left: -27px; border-radius: 27px 27px 10px 10px; background: #2c3324; opacity: .75; }
+.screen .empty { display: flex; align-items: center; justify-content: center; color: #a59d90; font-size: 15px; } .screen .empty .titlebar { font-size: 12px; }
+
+/* ---------- the options page, only the two rows whose words change ---------- */
+.opt { position: relative; width: 655px; height: 92px; background: #14110f; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #4c463d; border-radius: 3px; --t: 1; }
+.opt > div { position: absolute; left: 10px; right: 10px; height: 26px; } .opt > div > * { position: absolute; top: 50%; transform: translateY(-50%); }
+.opt .label { left: 37px; color: var(--gold); } .opt .box { left: 237px; width: 26px; height: 25px; border-radius: 4px; background: #0a0908; box-shadow: 0 0 0 1px #000, inset 0 0 0 2px #7d7464; } .opt .box.on::after { content: ""; position: absolute; left: 9px; top: 3px; width: 6px; height: 12px; border: solid var(--gold); border-width: 0 3px 3px 0; transform: rotate(40deg); } .opt .remark { left: 276px; font-size: 10px; }
+
+/* ---------- numbers on the parts, tables ---------- */
+.key { position: absolute; z-index: 5; width: 17px; height: 17px; border-radius: 50%; background: #fff; color: #222; font: 700 11px/17px system-ui, sans-serif; text-align: center; text-shadow: none; box-shadow: 0 0 0 1px #000, 0 1px 3px #000; }
+.parts { background: #fff; border-collapse: collapse; font-size: 12.5px; line-height: 1.35; width: 720px; border-radius: 4px; } .parts.full { width: 1096px; }
+.parts td, .parts th { padding: 5px 9px; text-align: left; vertical-align: top; border-top: 1px solid #ddd6cb; } .parts tr:first-child th { border-top: 0; } .parts td:first-child { font-weight: 700; }
+.own { color: #a04a00; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs>
+  <symbol id="coins" viewBox="0 0 32 32"><rect width="32" height="32" fill="#3a2c18"/><ellipse cx="12" cy="22" rx="8" ry="4" fill="#b9861d"/><ellipse cx="12" cy="19" rx="8" ry="4" fill="#ffd65a"/><ellipse cx="21" cy="17" rx="7" ry="3.6" fill="#a06f14"/><ellipse cx="21" cy="14" rx="7" ry="3.6" fill="#ffdf7c"/><ellipse cx="13" cy="11" rx="6" ry="3" fill="#f0b93a"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="sack" viewBox="0 0 32 32"><rect width="32" height="32" fill="#2c2f26"/><path d="M12 6h8l-2 5c6 3 9 8 8 14-6 4-15 4-20 0-1-6 2-11 8-14z" fill="#a9713f"/><path d="M12 11h8" stroke="#e8c987" stroke-width="2.5"/><path d="M10 18c2-3 4-4 6-4" stroke="#d7a066" stroke-width="2" fill="none"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="skull" viewBox="0 0 32 32"><rect width="32" height="32" fill="#2c2320"/><path d="M16 5c-7 0-11 5-11 10 0 4 2 6 4 8v4h14v-4c2-2 4-4 4-8 0-5-4-10-11-10z" fill="#ddd0b2"/><circle cx="11.5" cy="16" r="3" fill="#2c1a14"/><circle cx="20.5" cy="16" r="3" fill="#2c1a14"/><path d="M16 19l-1.6 3.4h3.2z" fill="#2c1a14"/><path d="M12.5 24v3M16 24v3M19.5 24v3" stroke="#6b5a42" stroke-width="1.2"/><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="quest" viewBox="0 0 32 32"><rect width="32" height="32" fill="#0c0b0b"/><path d="M12.2 5h7.6l-1.6 14h-4.4z" fill="#ffd21f" stroke="#7a4b00" stroke-width="1.3"/><circle cx="16" cy="24.4" r="3.2" fill="#ffd21f" stroke="#7a4b00" stroke-width="1.3"/></symbol>
+  <symbol id="xpicon" viewBox="0 0 32 32"><rect width="32" height="32" fill="#3a1750"/><path d="M16 2l3 9 10-3-6 8 6 8-10-3-3 9-3-9-10 3 6-8-6-8 10 3z" fill="#6d2f94"/><text x="16" y="21.5" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="14" fill="#f6dcff" stroke="#22072f" stroke-width=".6">XP</text><rect width="32" height="32" fill="url(#g1)"/></symbol>
+  <symbol id="arrow" viewBox="0 0 16 16"><path d="M13 3L6 10M4.5 5.5v6h6" fill="none" stroke="#ffd77a" stroke-width="2.6"/></symbol>
+</svg>
+
+<header>
+  <h1>Baggregate: how fast was I at my best, and is what I do now any good?</h1>
+  <p>Change <code>keep-xp-history</code>. The gold history, now for XP: same window, same size, same clicks. New is that Best only counts sessions near your present level, because XP per hour about triples on the way to 60. The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the bag slots are drawn at their real 37.</p>
+  <p class="warn"><b>This is an approximation.</b> The game's frame, buttons, icons and fonts are not copied here. They are redrawn by hand, so shapes and sizes are close and the finish is not. Fonts, art and colors differ in the game. Characters, places and amounts are made up.</p>
+</header>
+<main id="page"></main>
+
+<script>
+const MINUTE = 60, HOUR = 3600, SILVER = 100, GOLD = 10000;
+const COMPARED_FROM = 10 * MINUTE, LEVELS_BELOW = 2, VISIBLE = 5;
+const GOLD_COLOR = "#ffd100", GRAY_COLOR = "#b3b3b3";
+
+// The game's own words. Titles, sentences, "Pause" and "Resume" are ours and stay English.
+const WORDS = {
+  en: { start: "Start", reset: "Reset", history: "History", total: "Total", kills: "Kills", quests: "Quests", other: "Other", next: "To next level", rested: "Rested", paused: "Paused", most: "Max Level", h: "Hr", m: "Min", sep: ",", level: at => `Level ${at}`, levels: (from, to) => `Level ${from}-${to}` },
+  de: { start: "Start", reset: "Zurücksetzen", history: "Geschichte", total: "Gesamt", kills: "Todesstöße", quests: "Quests", other: "Anderes", next: "Bis zur nächsten Stufe", rested: "Erholt", paused: "Pausiert", most: "Maximale Stufe", h: "Std.", m: "Min.", sep: ".", level: at => `Stufe ${at}`, levels: (from, to) => `Stufe ${from}-${to}` },
+  ru: { start: "Начало", reset: "Сброс", history: "История", total: "Всего", kills: "Убийства", quests: "Задания", other: "Другое", next: "Следующий уровень", rested: "Отдохнувший", paused: "Пауза", most: "Максимальный уровень", h: "ч.", m: "мин.", sep: "", level: at => `${at}-й уровень`, levels: (from, to) => `Уровень: ${from}-${to}` },
+};
+const FIRST_MINUTE = "Shown after one minute.";
+const LEFT_OUT = "Not saved: sessions under one minute or with nothing counted.";
+const RESET_TIP = `<span>Ends the session and saves it to the history.</span><span class="y">${LEFT_OUT}</span>`;
+const EMPTY = "No sessions yet. Reset in the XP tracker saves one.";
+const AFTER = { short: "Not saved: under one minute.", nothing: "Not saved: nothing was counted.", tiny: "Not saved: under 1 XP per hour.", saved: "Saved to the history." };
+
+const group = (value, w) => String(Math.floor(value)).replace(/\B(?=(\d{3})+$)/g, w.sep);
+const clock = secs => [secs / HOUR, secs / 60 % 60, secs % 60].map(part => String(Math.floor(part)).padStart(2, "0")).join(":");
+// Three digits that count, the rest zeros, as in the XP tracker: 13,962 shows 13,900.
+const steady = value => { const step = 10 ** Math.max(0, String(Math.floor(value)).length - 3); return Math.floor(value / step) * step; };
+const longest = texts => texts.reduce((most, text) => text.length > most.length ? text : most, "");
+const column = (text, all) => `<span class="stack"><i>${longest(all)}</i><span>${text}</span></span>`;
+
+// ---------- the saved XP sessions, newest first ----------
+// from: the level at Start, null for a session from before the update. to: the level at the end.
+const entry = (date, zone, secs, from, to, who, kills, quests, other) =>
+  ({ date, zone: zone ?? "Unknown", secs, from, to, who, kills, quests, other, total: kills + quests + other, rate: steady((kills + quests + other) * HOUR / secs) });
+const LEVEL = 23; // of the character being played in the pictures, unless one says otherwise
+const SAVED = [
+  entry("12/25/26", "Duskwood", 2900, 22, 23, "Mossbeard", 5980, 2410, 110),
+  entry("12/24/26", "Wetlands", 5530, 22, 22, "Mossbeard", 12480, 10100, 320),
+  entry("12/24/26", "Burning Steppes", 4245, 52, 52, "Thornwick", 21450, 15900, 0),
+  entry("12/23/26", "Westfall", 7110, 21, 22, "Mossbeard", 9200, 8300, 400),
+  entry("12/22/26", "Redridge Mountains", 3312, 21, 21, "Mossbeard", 7310, 3950, 140),
+  entry("12/21/26", "Stranglethorn Vale", 7512, 36, 36, "Grimhollow", 24900, 12700, 600),
+  entry("12/21/26", "Redridge Mountains", 130, 21, 21, "Mossbeard", 0, 1900, 0),
+  entry("12/20/26", "Loch Modan", 3725, 19, 20, "Mossbeard", 6120, 3500, 330),
+  entry("12/19/26", "Felwood", 5405, 51, 52, "Thornwick", 29700, 18600, 600),
+  entry("12/18/26", "Darkshore", 1984, 18, 19, "Mossbeard", 3440, 1250, 180),
+  entry("12/16/26", "Tanaris", 6510, 49, 50, "Thornwick", 33800, 18800, 0),
+  entry("12/14/26", "Ashenvale", 4810, 17, 18, "Mossbeard", 6900, 3150, 370),
+];
+const NEW = entry("12/25/26", "Duskwood", 2537, 23, 23, "Mossbeard", 6480, 3150, 210);
+const SHORT = entry("12/25/26", "Duskwood", 130, 23, 23, "Mossbeard", 0, 1900, 0);
+const OLD = entry("12/25/26", null, 5412, null, 23, "Mossbeard", 8940, 4100, 160);
+const TOP_LEVEL = [
+  entry("12/25/26", "Winterspring", 6120, 59, 60, "Thornwick", 41200, 22300, 700),
+  entry("12/24/26", "Eastern Plaguelands", 7730, 58, 59, "Thornwick", 52900, 24800, 0),
+  entry("12/23/26", "Silithus", 4460, 58, 58, "Thornwick", 30100, 8600, 0),
+  ...SAVED,
+];
+const LONG = [
+  entry("12/25/26", "The Temple of Atal'Hakkar", 360000, 49, 53, "Quillthornes", 6512340, 2268900, 412415),
+  entry("12/24/26", "Hillsbrad Foothills", 5405, 22, 23, "Quillthornes", 9200, 8300, 400),
+  entry("12/23/26", "Swamp of Sorrows", 6510, 38, 39, "Grimhollow", 24900, 12700, 600),
+  ...SAVED.slice(3, 6),
+];
+const inLanguage = (zones, date) => zones.map((zone, index) => ({ ...SAVED[index], zone, date: SAVED[index].date.replace(/(\d+)\/(\d+)\/(\d+)/, date) }));
+const GERMAN = inLanguage(["Dämmerwald", "Sumpfland", "Brennende Steppe", "Westfall", "Rotkammgebirge", "Schlingendorntal"], "$2.$1.$3");
+const RUSSIAN = inLanguage(["Сумеречный лес", "Болотина", "Пылающие степи", "Западный Край", "Красногорье", "Тернистая долина"], "$2/$1/$3");
+
+// ---------- which session is the best, and which ones are measured against it ----------
+const isNear = (item, level) => item.to <= level && item.to >= level - LEVELS_BELOW;
+const isCompared = (item, level) => isNear(item, level) && item.secs >= COMPARED_FROM;
+const bestOf = (list, level) => list.reduce((best, item) => isCompared(item, level) && (!best || item.rate > best.rate) ? item : best, null);
+const rangeOf = level => level === 1 ? "Level 1" : `Levels ${Math.max(1, level - LEVELS_BELOW)}-${level}`;
+const reasonsOf = (item, level) => [
+  !isNear(item, level) && `Not compared: level ${item.to}, you are level ${level}.`,
+  item.secs < COMPARED_FROM && "Not compared: under 10 minutes.",
+].filter(Boolean);
+
+// ---------- the parts that both histories share ----------
+const redX = cls => `<button class="redx ${cls ?? ""}" aria-label="Delete"><i></i></button>`;
+const scrollbar = (count, at) => count <= VISIBLE ? `<div class="sb none"></div>`
+  : `<div class="sb ${at ? "" : "at-top"} ${at >= count - VISIBLE ? "at-end" : ""}" data-count="${count}" data-at="${at}"><span class="up"></span><span class="groove"></span><span class="thumb"></span><span class="dn"></span></div>`;
+const meter = (share, isBest) => `<div class="meter"><i style="--q:${isBest ? GOLD_COLOR : GRAY_COLOR};width:${share * 100}%"></i></div>`;
+const historyWindow = ({ title, t, number, lines, shines, rows, count, at = 0, empty }) => `<div class="ui win hi" style="--t:${t ?? 1}"><div class="titlebar">${title}</div><i class="x"></i>
+  <div class="headline ${shines ? "shine" : ""}"><div class="hero num"><span>${number}</span></div>${lines}</div><i class="widest title-room">${title}</i>
+  <div class="scrollline" style="margin-top:8px"></div>
+  <div class="list"><div class="view" data-at="${at}">${rows || `<div class="nothing"><span>${empty}</span></div>`}</div>${count < VISIBLE ? `<div class="left-out small">${LEFT_OUT}</div>` : ""}${scrollbar(count, at)}</div>
+  <div class="scrollline"></div></div>`;
+
+// ---------- the XP history ----------
+const levelOf = (item, w) => item.from === null || item.from === item.to ? w.level(item.to) : w.levels(item.from, item.to);
+const facts = (item, list, w) => `<span class="cols">${column(item.date, list.map(one => one.date))}${column(clock(item.secs), list.map(one => clock(one.secs)))}${column(levelOf(item, w), list.map(one => levelOf(one, w)))}<span>${item.who}</span></span>`;
+const rowOf = (item, index, list, best, level, w, o) => `<div class="entry ${isCompared(item, level) ? "" : "bare"} ${o.hover === index ? "is-hover" : ""}" data-index="${index}"><i class="flash"></i>
+  <div class="one"><span class="gold">${item.zone}</span><span class="num">${group(item.rate, w)}</span></div><div class="two">${facts(item, list, w)}</div>
+  ${isCompared(item, level) ? meter(item.rate / best.rate, item.rate === best.rate) : ""}${redX(o.hover === index ? o.x : "")}</div>`;
+const xpHistory = (list, o = {}) => {
+  const w = WORDS[o.lang ?? "en"], level = o.level ?? LEVEL, best = bestOf(list, level), range = rangeOf(level);
+  const lines = best ? `<div class="where gold">${best.zone}</div><div class="facts">${facts(best, list, w)}</div>`
+    : list.length ? `<div class="where">No session to compare yet.</div><div class="facts">It needs 10 minutes or more at ${range.toLowerCase()}.</div>` : `<div class="where"></div><div class="facts"></div>`;
+  return historyWindow({ title: `Best XP per Hour, ${range}`, t: o.t, number: best ? group(best.rate, w) : "--", lines, shines: best, count: list.length, at: o.at, empty: EMPTY,
+    rows: list.map((item, index) => rowOf(item, index, list, best, level, w, o)).join("") });
+};
+const tipLines = (item, level, w = WORDS.en) => {
+  const amount = (name, xp, cls = "") => `<span class="line ${cls}"><span>${name}</span><span>${group(xp, w)}</span></span>`, reasons = reasonsOf(item, level);
+  return amount(w.total, item.total, "w") + amount(w.kills, item.kills) + amount(w.quests, item.quests) + amount(w.other, item.other) + (reasons.length ? `<i class="gap"></i>` : "") + reasons.map(text => `<span>${text}</span>`).join("");
+};
+const dialog = item => `<div class="ui win dlg"><p>Delete this session?<br>${item.zone}, ${item.date}, ${group(item.rate, WORDS.en)} XP per hour</p><button class="rbtn yes">Delete</button><button class="rbtn no">Cancel</button></div>`;
+
+// ---------- the XP tracker, as approved in track-xp and minimize-trackers, with its third button ----------
+const MAIN = { state: "run", secs: 2537, kills: 6480, quests: 3150, other: 210, from: 23, level: 23, xp: 14140, max: 29400, inLevel: 9840, rested: 5900 };
+const NONE = { ...MAIN, state: "none", inLevel: 0 };
+const REACHED_TOP = { state: "pause", secs: 6120, kills: 41200, quests: 22300, other: 700, from: 59, level: 60, xp: 0, max: 1, inLevel: 0, rested: 0, top: true };
+const totalOf = s => s.kills + s.quests + s.other;
+const perHour = s => s.state === "none" || s.secs < MINUTE ? null : totalOf(s) * HOUR / s.secs;
+const wait = (s, w) => {
+  const rate = perHour(s); if (s.top || !rate) return "--";
+  const minutes = Math.floor((s.max - s.xp) / rate * 60), hours = Math.floor(minutes / 60);
+  return minutes < 1 ? "< 1 minute" : [hours && `${hours} ${w.h}`, minutes % 60 && `${minutes % 60} ${w.m}`].filter(Boolean).join(" ");
+};
+const levelBar = s => {
+  if (s.top) return `<div class="lvl"></div>`;
+  const part = (cls, share) => `<b class="${cls} ${share > 0 ? "" : "zero"}" style="width:${share * 100}%"></b>`;
+  return `<div class="lvl ${s.rested ? "rested" : ""}">${part("reach", s.rested ? Math.min(1, (s.xp + s.rested) / s.max) : 0)}${part("now", s.xp / s.max)}${part("old", (s.xp - s.inLevel) / s.max)}${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(tenth => `<i class="cut" style="left:${tenth * 10}%"></i>`).join("")}</div>`;
+};
+const picture = (name, color) => `<span class="pic on" style="--q:${color ?? GRAY_COLOR}"><svg><use href="#${name}"/></svg></span>`;
+const buttons = (s, w) => { const none = s.state === "none", word = { none: w.start, run: "Pause", pause: "Resume" }[s.state];
+  return `<div class="foot"><button class="rbtn main-btn ${s.top ? "is-off" : ""}" ${s.top ? "disabled" : ""}>${column(word, [w.start, "Pause", "Resume"])}</button><button class="rbtn reset ${none ? "is-off" : ""} ${s.reset ?? ""}" ${none ? "disabled" : ""}>${w.reset}</button><span class="push"></span><button class="rbtn hbtn ${s.open ? "is-open" : ""}">${w.history}</button></div>`; };
+const frame = (title, s) => `<div class="ui win tk ${s.state === "pause" ? "is-paused" : ""} ${s.state === "none" ? "is-none" : ""}" style="--t:${s.t ?? 1}"><div class="titlebar">${title}</div><i class="mm"><svg><use href="#arrow"/></svg></i><i class="x"></i>`;
+const xpWindow = s => {
+  const w = WORDS[s.lang ?? "en"], none = s.state === "none", rate = perHour(s), value = amount => none ? "--" : group(amount, w);
+  const plain = (name, text) => `<div class="row plain edge"><span class="name">${name}</span><span class="m num"><i class="widest">88 ${w.h} 88 ${w.m}</i>${text}</span></div>`;
+  const source = (name, art, amount) => `<div class="row">${picture(art)}<span class="name">${name}</span><span class="m num">${value(amount)}</span></div>`;
+  const word = s.top ? w.most : s.state === "pause" ? w.paused : "";
+  return `${frame("XP per Hour", s)}
+    <div class="top"><div class="hero num"><span>${rate === null ? "--" : group(steady(rate), w)}</span></div><div class="clock num">${none ? "--" : clock(s.secs)}</div></div>
+    <div class="track">${levelBar(s)}${word ? `<span class="word">${word}</span>` : ""}</div>
+    <div class="note">${none ? AFTER[s.after] ?? "" : s.secs < MINUTE && !s.top ? FIRST_MINUTE : ""}</div>
+    <div class="rows">${plain(w.next, wait(s, w))}${plain(w.rested, s.top ? "--" : group(s.rested, w))}<div class="gap"></div>${source(w.kills, "skull", s.kills)}${source(w.quests, "quest", s.quests)}${source(w.other, "xpicon", s.other)}
+      <div class="sumline"></div><div class="row plain"><span class="pic"></span><span class="name">${w.total}</span><span class="m num">${value(totalOf(s))}</span></div></div>${buttons(s, w)}</div>`;
+};
+
+// ---------- the gold tracker and the gold history, as they are ----------
+const coin = ([unit, value]) => value.toLocaleString("en-US") + `<span class="coin ${unit}"></span>`;
+const coinsOf = copper => [["g", Math.floor(copper / GOLD)], ["s", Math.floor(copper / SILVER) % 100], ["c", copper % 100]];
+const money = copper => coinsOf(copper).filter(part => part[1]).map(part => `<span>${coin(part)}</span>`).join("");
+const goldRate = (copper, secs) => { const raw = Math.floor(copper * HOUR / secs); return raw >= GOLD ? raw - raw % SILVER : raw; };
+const goldTracker = open => {
+  const coins = 12235, items = 21780, cells = copper => coinsOf(copper).map(part => `<span class="m num">${part[1] ? coin(part) : ""}</span>`).join("");
+  const line = (name, art, color, copper) => `<div class="row">${art ? picture(art, color) : `<span class="pic"></span>`}<span class="name">${name}</span>${cells(copper)}</div>`;
+  return `${frame("Gold per Hour", { state: "run" })}<div class="top"><div class="hero num"><span>${money(goldRate(coins + items, 2537))}</span></div><div class="clock num">${clock(2537)}</div></div>
+    <div class="track"><div class="bar"><i style="--q:${GOLD_COLOR};width:36%;border-right:2px solid #000"></i><i style="--q:${GRAY_COLOR};width:64%"></i></div></div><div class="note"></div>
+    <div class="rows">${line("Coins", "coins", GOLD_COLOR, coins)}${line("Items", "sack", GRAY_COLOR, items)}<div class="sub">Sell Price</div><div class="sumline"></div><div>${line("Total", "", "", coins + items)}</div></div>${buttons({ state: "run", open }, WORDS.en)}</div>`;
+};
+const goldEntry = (date, zone, secs, who, copper) => ({ date, zone, secs, who, rate: goldRate(copper, secs) });
+const GOLD_SAVED = [
+  goldEntry("12/23/26", "Felwood", 2900, "Thornwick", 309715), goldEntry("12/22/26", "Eastern Plaguelands", 5530, "Thornwick", 3265840),
+  goldEntry("12/22/26", "Westfall", 2102, "Mossbeard", 3628), goldEntry("12/21/26", "Un'Goro Crater", 4245, "Thornwick", 874910), goldEntry("12/20/26", "Blackrock Depths", 6510, "Grimhollow", 962015),
+];
+const goldHistory = () => {
+  const best = GOLD_SAVED[1], about = item => `<span class="cols">${column(item.date, ["12/22/26"])}${column(clock(item.secs), ["00:00:00"])}<span>${item.who}</span></span>`;
+  return historyWindow({ title: "Best Gold per Hour", number: money(best.rate), shines: true, count: 5, lines: `<div class="where gold">${best.zone}</div><div class="facts">${about(best)}</div>`,
+    rows: GOLD_SAVED.map(item => `<div class="entry"><div class="one"><span class="gold">${item.zone}</span><span class="num">${coinsOf(item.rate).filter(part => part[1]).slice(0, 2).map(coin).join(" ")}</span></div><div class="two">${about(item)}</div>${meter(item.rate / best.rate, item === best)}</div>`).join("") });
+};
+
+// ---------- the page ----------
+const fig = (title, body, text = "", cls = "") => `<figure><figcaption class="${cls}">${title}${text ? `<small>${text}</small>` : ""}</figcaption>${body}</figure>`;
+const section = (id, title, text, body, after = "") => `<section id="${id}"><h2>${title}</h2><p>${text}</p><div class="stage">${body}</div>${after}</section>`;
+const table = (head, rows, cls = "") => `<table class="parts ${cls}"><tr>${head.map(name => `<th>${name}</th>`).join("")}</tr>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join("")}</tr>`).join("")}</table>`;
+// The tooltip begins at the upper right corner of the row and goes up. Rows begin 100 below the top of the window and are 50 high.
+const pointed = (list, hover, room = 250) => `<div class="tipped" style="margin-right:${room}px">${xpHistory(list, { hover })}<span class="ui tip" style="left:280px;bottom:${272 - hover * 50}px">${tipLines(list[hover], LEVEL)}</span></div>`;
+const pointedX = (list, hover) => `<div class="tipped" style="margin-right:60px">${xpHistory(list, { hover, x: "is-hover" })}<span class="ui tip" style="left:274px;bottom:${253 - hover * 50}px"><span class="y">Delete</span></span></div>`;
+const alone = (item, level = LEVEL) => `<div class="ui tile" style="padding:8px 6px">${rowOf(item, 0, [item], bestOf(SAVED, level) ?? item, level, WORDS.en, {})}</div>`;
+const place = (left, top, html) => `<div style="left:${left}px;top:${top}px">${html}</div>`;
+const empty = (title, width, height, text) => `<div class="ui win empty" style="width:${width}px;height:${height}px"><div class="titlebar">${title}</div>${text}</div>`;
+const BAGS = place(885, 416, empty("Sell Price", 281, 267, "bag panel")) + place(1177, 425, empty("Backpack", 178, 258, "bags"));
+const screen = (body, cls = "") => `<div class="screen ${cls}"><i class="map"></i><i class="you"></i><div class="bars">${"<i></i>".repeat(24)}</div>${body}</div>`;
+const look = words => `<div class="ui tile" style="display:grid;grid-template-columns:auto auto;gap:10px 14px">${words.map(([cls, name]) => `<button class="rbtn ${cls}">History</button><span style="font-size:11px;align-self:center">${name}</span>`).join("")}</div>`;
+const option = (top, name, isOn, remark) => `<div style="top:${top}px"><span class="label">${name}</span><i class="box ${isOn ? "on" : ""}"></i><span class="remark">${remark}</span></div>`;
+
+const KEYS = [
+  [-6, 2, "Title", "Says what the number is, and since XP needs it, for which levels. It changes when you level up or play another character."],
+  [40, 32, "Best session", "The money font at 24 with the light behind it, then place, day, length, level and character. As in the gold history."],
+  [296, 87, "Thin lines", "The lines above and below the lists on Forever's Skills page. As in the gold history."],
+  [-6, 101, "Place", "Where Start was pressed. Gold, like every label in the addon."],
+  [-6, 119, "Day, length, level, character", "One column each. <span class=own>New:</span> the level, one number, or two if the session had a level-up. It explains the bars, so it stands in a column of its own."],
+  [296, 112, "XP per hour", "Three digits that count, the rest zeros, as in the XP tracker."],
+  [-6, 137, "Bar", "Only a session that counts for Best has one. Gold and full is the best one, light gray are the others."],
+  [-6, 217, "No bar", "<span class=own>New:</span> this session is not compared: another level, or under 10 minutes. The two lines stand in the middle of the row, so it looks finished and not as if something failed to load."],
+  [234, 219, "Delete", "The red X the game puts on saved equipment sets. Only on the session you point at. As in the gold history."],
+  [296, 160, "Scroll bar", "The game's own. It hides while everything fits."],
+];
+
+document.getElementById("page").innerHTML = [
+  section("window", "The history beside the XP tracker", "What you do now is left, your best at these levels is right, both in the largest letters. The title says which levels count. Below it is every saved session of all your characters, newest first.",
+    fig("XP tracker and history, as they stand on the screen", `<div class="pair">${xpWindow({ ...MAIN, open: true })}${xpHistory(SAVED)}</div>`, "You play Mossbeard, level 23. 13,900 now, 14,900 at best. History is the new third button and stays pressed in while the window is open.", "w560") +
+    fig("Four bag slots for size", `<div class="ruler">${`<span class="slot"></span>`.repeat(4)}</div>`, "37 wide each.")),
+
+  section("bars", "A bar means: this session counts", "One rule for the eye. The full gold bar is your best, a gray one is how close another session came. Without a bar a session is not compared. So a full bar is always the best one, and an empty groove never looks like zero XP.",
+    fig("The best one", alone(SAVED[1]), "Full and gold.") + fig("Compared", alone(SAVED[4]), "83% of the best.") + fig("Another level: no bar", alone(SAVED[2]), "31,600 at level 52 says nothing about level 23.") +
+    fig("Under 10 minutes: no bar", alone(SHORT), "One quest handed in. As a bar it would be three and a half times as long as the best.") + fig("Pointing at it says why", pointed(SAVED, 2), "The XP by source explains an unusual number. The last line only comes without a bar.", "w560") +
+    fig("The same for a short session", pointed([SHORT, ...SAVED], 0), "Its number stays readable, but Best is not 52,600.", "w560")),
+
+  section("states", "Every state", "The height never changes. Only a longer name or a larger text makes the window wider.",
+    fig("Normal", xpHistory(SAVED), "Newest on top. Here the second one is the best.") +
+    fig("Scrolled to the end", xpHistory(SAVED, { at: 7 }), "The best session stays on top. The older ones were below level 21.") +
+    fig("The same list while you play Thornwick, level 52", xpHistory(SAVED, { level: 52 }), "Other levels, another best, and other sessions have bars.") +
+    fig("The same list after a level-up to 24", xpHistory(SAVED, { level: 24 }), "Redridge Mountains was at level 21, so its bar is gone. This also happens while the window is open.") +
+    fig("Nothing to compare", xpHistory([SAVED[2], SAVED[5], SHORT]), "The list still shows every session, and the top says what is missing.") +
+    fig("A new character, level 1", xpHistory(SAVED, { level: 1 }), "The same, with five sessions or more.") +
+    fig("Nothing saved yet", xpHistory([]), "The same after the last one was deleted.") +
+    fig("One session", xpHistory(SAVED.slice(0, 1)), "It is the best one, so its bar is full.") +
+    fig("Four sessions", xpHistory(SAVED.slice(0, 4)), "The small line stands there while there are fewer than five sessions and there is room, as in the gold history.") +
+    fig("A session from before the update", xpHistory([OLD, ...SAVED]), "Day of the Reset, Unknown, and only the last level.") +
+    fig("Level 60", xpHistory(TOP_LEVEL, { level: 60 }), "No new sessions any more, but the list stays and can be opened.") +
+    fig("Without any color", `<div class="gray">${xpHistory(SAVED)}</div>`, "The best one is told by its full bar, the others by none. The game's colorblind mode changes nothing here, because there are no coins.")),
+
+  section("delete", "Pointing and deleting", "As in the gold history: the X is only on the session you point at, and then the game asks. One click never deletes anything.",
+    fig("1. Point at a session", pointed(SAVED, 3), "The strip lights up, the X appears half bright, and the tooltip shows where the XP came from.", "w560") +
+    fig("2. Point at the X", pointedX(SAVED, 3), "Fully bright, with its name.") +
+    `<div>${fig("3. The game asks", dialog(SAVED[3]), "In the upper middle of the screen. Escape means Cancel.")}<div style="height:22px"></div>${fig("The X, twice its size here", `<div class="ui tile" style="zoom:2;gap:20px">${redX()}${redX("is-hover")}${redX("is-down")}</div>`, "Rest, pointed at, pressed. 14 wide, 24 by 24 to click.")}</div>` +
+    fig("Reset while the game asks", `<div class="pair" style="gap:16px">${xpHistory([NEW, ...SAVED])}${dialog(SAVED[3])}</div>`, "The new session comes on top and the others move down. The question still means Westfall.", "w560")),
+
+  section("tracker", "The XP tracker with its History button", "Bottom right, as in the gold tracker. Nothing else moves, and the window keeps its size in every state.",
+    fig("Running, history closed", xpWindow(MAIN), "252 wide, as now.", "w252") + fig("Paused, history open", xpWindow({ ...MAIN, state: "pause", open: true }), "The button stays pressed in.", "w252") +
+    fig("First minute", xpWindow({ ...MAIN, secs: 41, kills: 392, quests: 0, other: 0, xp: 4692, inLevel: 392 }), "", "w252") + fig("No session", xpWindow(NONE), "History works without one.", "w252") +
+    fig("Pointing at Reset", `<div class="tipped" style="margin:0 150px 80px 0">${xpWindow({ ...MAIN, reset: "is-hover" })}<span class="ui tip" style="left:163px;top:319px">${RESET_TIP}</span></div>`, "Word for word as in the gold tracker. It replaces \"XP sessions are not saved yet.\"", "w560") +
+    fig("The button", look([["", "history closed"], ["is-open", "history open"], ["is-hover", "pointed at"], ["is-down", "pressed"]])) +
+    fig("Reset that saved, history open", `<div class="pair">${xpWindow({ ...NONE, after: "saved", open: true })}${xpHistory([NEW, ...SAVED])}</div><div class="helpers" style="margin-top:10px"><button class="replay" data-play>Light up again</button></div>`, "The new session stands on top and lights up for 0.3 seconds. 93% of the best.", "w560") +
+    fig("Reset after 41 seconds", xpWindow({ ...NONE, after: "short" }), "Counted time, so a pause does not help.", "w252") + fig("Reset, nothing counted", xpWindow({ ...NONE, after: "nothing" }), "", "w252") + fig("Reset after 8 hours with 5 XP", xpWindow({ ...NONE, after: "tiny" }), "Rare.", "w252") +
+    fig("Level 60 reached", xpWindow(REACHED_TOP), "The session has stopped by itself. Reset and History work.", "w252") + fig("Level 60 after Reset", xpWindow({ ...REACHED_TOP, state: "none", after: "saved" }), "Start stays gray, History works.", "w252")),
+
+  section("long", "Long names, other languages, large text", "Nothing is cut off. The windows measure their texts and grow to the right.",
+    fig("German, Reset is long", xpWindow({ ...MAIN, lang: "de" }), "The three buttons need more room, so the window is wider in every state. Exactly as wide as the gold tracker.") + fig("Russian", xpWindow({ ...MAIN, lang: "ru" })) +
+    fig("Longest names, very large amount", xpHistory(LONG), "100 hours and 91,900 XP an hour.") +
+    fig("German", xpHistory(GERMAN, { lang: "de" }), "Day, level and place come from the game. Our own sentences stay English.") + fig("Russian", xpHistory(RUSSIAN, { lang: "ru" }), "The longest level column of all ten languages.") +
+    fig("200%, normal", xpHistory(SAVED, { t: 2 }), "Only the text grows. Still five sessions.", "w560") + fig("200%, nothing to compare", xpHistory([SAVED[2], SAVED[5], SHORT], { t: 2 }), "", "w560") + fig("200%, nothing saved yet", xpHistory([], { t: 2 }), "The title decides the width here.", "w560") +
+    fig("200%, longest names", xpHistory(LONG, { t: 2 }), "", "w560") + fig("200%, tracker, not saved", xpWindow({ ...NONE, t: 2, after: "nothing" }), "", "w560") + fig("200%, tracker in German", xpWindow({ ...MAIN, t: 2, lang: "de" }), "", "w560")),
+
+  section("screen", "Together on the screen", "A screen of 1365 by 768 units. The history opens beside the XP tracker with the same upper edge, after the rule that all our windows follow. Once you have dragged it, it opens where you left it.",
+    fig("Both histories side by side", `<div class="pair">${goldHistory()}${xpHistory(SAVED)}</div>`, "The same window twice. The title, the coins and the level tell them apart. Escape closes both.", "w560") +
+    fig("Only the XP tracker is open", screen(BAGS + place(16, 217, xpWindow({ ...MAIN, open: true })) + place(276, 217, xpHistory(SAVED))), "Clear of your character, the bags and the bag panel.", "w560") +
+    fig("All four windows, bags closed", screen(place(16, 257, goldTracker(true)) + place(276, 257, xpWindow({ ...MAIN, open: true })) + place(536, 257, goldHistory()) + place(848, 257, xpHistory(SAVED)), "half"), "Gold tracker, XP tracker, gold history, XP history.", "w560") +
+    fig("All four windows and the bags", screen(BAGS + place(16, 257, goldTracker(true)) + place(276, 257, xpWindow({ ...MAIN, open: true })) + place(536, 257, goldHistory()) + place(573, 257, xpHistory(SAVED)), "half"), "No room left, so the last one lies over the other history and not over the bags. A click on the one behind brings it to the front, and both can be dragged.", "w560")),
+
+  section("options", "The options page", "Switching the XP tracker off closes its history as well, and the page says that it is kept. Only words change here.",
+    fig("XP tracker switched off, with a session", `<div class="ui opt">${option(10, "Gold tracker", true, "")}${option(45, "XP tracker", false, "Your session is paused and kept, and so is the history.")}</div>`, "The same words as beside the gold tracker. Without a session: \"The history is kept.\"", "w560") +
+    table(["Where", "Now", "New"], [
+      ["Gold tracker, tooltip", "... its button, its window, <b>the history</b> and its part of the minimap entry are gone. ...", "... its button, its window, <b>its history</b> and its part of the minimap entry are gone. ..."],
+      ["XP tracker, tooltip", "... its button, <b>its window and its part</b> of the minimap entry are gone. ...", "... its button, <b>its window, its history and its part</b> of the minimap entry are gone. ..."],
+      ["XP tracker off, beside the box", "Your session is paused and kept.", "Your session is paused and kept<b>, and so is the history</b>."],
+      ["XP tracker off, no session", "(nothing)", "<b>The history is kept.</b>"],
+      ["Text Size, tooltip", "For the bag panel, the trackers and <b>the history</b>. ...", "For the bag panel, the trackers and <b>both histories</b>. ..."],
+      ["Window positions, tooltip", "Moves the bag panel and this character's trackers and <b>history</b> back to where they stood at first.", "Moves the bag panel and this character's trackers and <b>histories</b> back to where they stood at first."],
+      ["Reset Position asks", "The places you chose for the bag panel, the trackers and <b>the history</b> are lost.", "The places you chose for the bag panel, the trackers and <b>both histories</b> are lost."],
+      ["Defaults asks", "Filter, window positions, sessions and <b>the history</b> stay.", "Filter, window positions, sessions and <b>both histories</b> stay."],
+    ], "full")),
+
+  `<section id="live"><h2>Try it</h2><p>Kill, hand in quests and press Reset: the session arrives in the list and lights up. Press Start and Reset at once, and the tracker says why nothing was saved. Fill the level: the title and the bars follow. Point at sessions, scroll with the wheel, delete with the X. Escape closes the question first, then the history. The red arrow does nothing here.</p>
+    <div class="helpers"><button class="replay" data-do="kill">Kill 5 monsters</button><button class="replay" data-do="quest">Hand in a quest</button><button class="replay" data-do="wait">Ten minutes later</button><button class="replay" data-do="up">Fill the level</button><button class="replay" data-do="other">Look as Thornwick, level 52, or back</button><button class="replay" data-do="fill">Fill the list again</button></div>
+    <div class="stage" style="position:relative;min-height:470px"><div class="pair live"><div id="live-tracker"></div><div id="live-history"></div></div><div id="live-ask" style="position:absolute;left:640px;top:34px;z-index:9"></div><span id="live-tip" class="ui tip" style="position:fixed;z-index:10" hidden></span></div></section>`,
+
+  `<section id="parts"><h2>What the game shows in each place</h2><p>Everything is the game's own part, taken over from the gold history. What is new is marked.</p><div class="stage">
+    <div style="position:relative;margin-top:8px">${xpHistory(SAVED, { hover: 2 })}${KEYS.map(([x, y], index) => `<span class="key" style="left:${x}px;top:${y}px">${index + 1}</span>`).join("")}</div>
+    ${table(["", "Part", "In the game"], KEYS.map(([, , part, text], index) => [index + 1, `<b>${part}</b>`, text]))}</div></section>`,
+].join("");
+
+// ---------- scroll bars: place the thumb, and scroll a still picture to its entry ----------
+const placeThumb = bar => {
+  const { count, at } = bar.dataset, room = bar.offsetHeight - 38, size = Math.max(23, room * VISIBLE / count), thumb = bar.querySelector(".thumb");
+  thumb.style.height = `${size}px`; thumb.style.top = `${19 + (room - size) * Math.min(1, at / (count - VISIBLE))}px`;
+  bar.classList.toggle("at-top", Number(at) <= 0); bar.classList.toggle("at-end", Number(at) >= count - VISIBLE - .01);
+};
+const settle = root => {
+  for (const view of root.querySelectorAll(".view")) { const row = view.querySelector(".entry"); if (row) view.scrollTop = view.dataset.at * row.offsetHeight; }
+  root.querySelectorAll(".sb:not(.none)").forEach(placeThumb);
+};
+const flash = row => row?.querySelector(".flash").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-out" });
+
+// ---------- the clickable windows ----------
+const live = { ...MAIN, open: true, list: [...SAVED], at: 0, asked: null, seenBy: null };
+const $ = id => document.getElementById(id);
+const levelNow = () => live.seenBy ?? live.level;
+const drawTracker = () => { $("live-tracker").innerHTML = xpWindow(live); };
+const drawHistory = fresh => {
+  live.at = Math.max(0, Math.min(live.at, live.list.length - VISIBLE));
+  $("live-history").innerHTML = live.open ? xpHistory(live.list, { at: live.at, level: levelNow() }) : "";
+  settle($("live-history"));
+  if (fresh !== undefined) flash($("live-history").querySelector(`[data-index="${fresh}"]`));
+};
+const ask = item => { live.asked = item; $("live-ask").innerHTML = item ? dialog(item) : ""; };
+const hideTip = () => { $("live-tip").hidden = true; };
+const toggle = () => { live.open = !live.open; live.at = 0; hideTip(); if (!live.open) ask(null); drawTracker(); drawHistory(); };
+const outcome = s => s.secs < MINUTE ? "short" : !totalOf(s) ? "nothing" : steady(perHour(s)) < 1 ? "tiny" : "saved";
+const gain = (source, xp) => {
+  if (live.state !== "run") return;
+  if (source === "kills") live.rested = Math.max(0, live.rested - xp / 2);
+  live[source] += xp; live.xp += xp; live.inLevel += xp;
+  if (live.xp >= live.max) { live.level += 1; live.xp -= live.max; live.inLevel = live.xp; live.max += 2300; drawHistory(); }
+  drawTracker();
+};
+const save = () => {
+  live.after = outcome(live);
+  if (live.after !== "saved") return;
+  live.list.unshift(entry("12/25/26", "Duskwood", live.secs, live.from, live.level, "Mossbeard", live.kills, live.quests, live.other));
+  live.at = 0; drawHistory(0);
+};
+const ACTS = {
+  kill: () => gain("kills", 5 * (live.rested ? 196 : 98)), quest: () => gain("quests", 1350), up: () => gain("quests", live.max - live.xp),
+  wait: () => { if (live.state === "run") { live.secs += 600; drawTracker(); } },
+  other: () => { live.seenBy = live.seenBy ? null : 52; drawHistory(); },
+  fill: () => { live.list = [...SAVED]; ask(null); drawHistory(); },
+};
+drawTracker(); drawHistory(); settle(document);
+setInterval(() => { if (live.state === "run") { live.secs += 1; drawTracker(); } }, 1000);
+
+$("live").addEventListener("click", event => {
+  const target = event.target, row = target.closest(".entry");
+  ACTS[target.dataset.do]?.();
+  if (target.closest(".main-btn")) {
+    if (live.state === "none") Object.assign(live, { secs: 0, kills: 0, quests: 0, other: 0, inLevel: 0, from: live.level });
+    live.state = live.state === "run" ? "pause" : "run"; drawTracker();
+  } else if (target.closest(".reset")) { save(); live.state = "none"; live.inLevel = 0; hideTip(); drawTracker(); }
+  else if (target.closest(".hbtn") || target.closest("#live-history .x")) toggle();
+  else if (target.closest(".redx")) ask(live.list[row.dataset.index]);
+  else if (target.closest(".no")) ask(null);
+  else if (target.closest(".yes")) { live.list = live.list.filter(item => item !== live.asked); ask(null); drawHistory(); }
+  else if (target.closest(".up, .dn")) { live.at += target.closest(".up") ? -1 : 1; drawHistory(); }
+});
+document.addEventListener("click", event => { if (event.target.dataset.play !== undefined) flash(event.target.closest("figure").querySelector(".entry")); });
+document.addEventListener("keydown", event => { if (event.key === "Escape") live.asked ? ask(null) : live.open && toggle(); });
+// One turn of the wheel moves one session.
+$("live-history").addEventListener("wheel", event => {
+  const view = event.target.closest(".view"); if (!view || live.list.length <= VISIBLE) return;
+  event.preventDefault();
+  view.scrollTop += Math.sign(event.deltaY) * view.querySelector(".entry").offsetHeight;
+  live.at = view.scrollTop / view.querySelector(".entry").offsetHeight;
+  const bar = $("live-history").querySelector(".sb"); bar.dataset.at = live.at; placeThumb(bar);
+}, { passive: false });
+$("live-history").addEventListener("pointerdown", event => {
+  const thumb = event.target.closest(".thumb"); if (!thumb) return;
+  const bar = thumb.closest(".sb"), most = bar.dataset.count - VISIBLE, from = event.clientY, begin = live.at, room = bar.offsetHeight - 38 - thumb.offsetHeight, view = $("live-history").querySelector(".view");
+  const move = next => { live.at = Math.max(0, Math.min(most, begin + (next.clientY - from) / room * most)); bar.dataset.at = live.at; view.scrollTop = live.at * view.querySelector(".entry").offsetHeight; placeThumb(bar); };
+  const stop = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", stop); };
+  addEventListener("pointermove", move); addEventListener("pointerup", stop); event.preventDefault();
+});
+const showTip = (html, left, edge, isBelow) => {
+  const box = $("live-tip"); box.innerHTML = html; box.hidden = false; box.style.left = `${left}px`;
+  box.style.top = isBelow ? `${edge}px` : ""; box.style.bottom = isBelow ? "" : `${innerHeight - edge}px`;
+};
+$("live-history").addEventListener("mousemove", event => {
+  const row = event.target.closest(".entry"), cross = event.target.closest(".redx"); if (!row) return hideTip();
+  const at = (cross ?? row).getBoundingClientRect(); showTip(cross ? "<span class=y>Delete</span>" : tipLines(live.list[row.dataset.index], levelNow()), at.right, at.top);
+});
+$("live-tracker").addEventListener("mousemove", event => {
+  const button = event.target.closest(".reset:not([disabled])"); if (!button) return hideTip();
+  const at = button.getBoundingClientRect(); showTip(RESET_TIP, at.right, at.bottom, true);
+});
+for (const id of ["live-history", "live-tracker"]) $(id).addEventListener("mouseleave", hideTip);
+
+// ---------- the numbers add up ----------
+const is = (name, value, wanted) => console.assert(String(value) === String(wanted), `${name}: ${value}, not ${wanted}`);
+is("rates", SAVED.map(item => item.rate), [10500, 14900, 31600, 9060, 12300, 18300, 52600, 9610, 32500, 8830, 29000, 7790]);
+is("best at 23, 52, 24", [23, 52, 24].map(level => bestOf(SAVED, level).zone), ["Wetlands", "Felwood", "Wetlands"]);
+is("compared at 23, 52, 24", [23, 52, 24].map(level => SAVED.map((item, index) => isCompared(item, level) ? index : "").join(" ").trim().split(/\s+/).join("")), ["0134", "2810", "013"]);
+is("no best", [bestOf(SAVED, 1), bestOf([SAVED[2], SAVED[5], SHORT], 23), bestOf([], 23)], [null, null, null]);
+is("tracker and new session", [steady(perHour(MAIN)), NEW.rate, SHORT.rate, wait(MAIN, WORDS.en)], [13900, 13900, 52600, "1 Hr 5 Min"]);
+is("ranges", [1, 2, 3, 23, 60].map(rangeOf), ["Level 1", "Levels 1-2", "Levels 1-3", "Levels 21-23", "Levels 58-60"]);
+is("rate of the long one", LONG[0].rate, 91900);
+
+// mockup.html?only=window shows one section only.
+const only = new URLSearchParams(location.search).get("only");
+if (only) { document.querySelector("header").hidden = only !== "window"; for (const part of document.querySelectorAll("main > section")) part.hidden = !only.split(",").includes(part.id); settle(document); }
+</script>
+</body>
+</html>
