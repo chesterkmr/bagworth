@@ -148,7 +148,7 @@ local function newGame(case)
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for _, values in ipairs({
-    standIns.newHistoryGlobals(createFrame), standIns.newOptionsGlobals(game, createFrame, uiParent),
+    standIns.newHistoryGlobals(createFrame, game), standIns.newOptionsGlobals(game, createFrame, uiParent),
     standIns.newButtonGlobals(game), standIns.newXPGlobals(), tooltipGlobals, standIns.texts.English,
   }) do
     for name, value in pairs(values) do globals[name] = value end

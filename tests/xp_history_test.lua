@@ -128,6 +128,7 @@ local function newGame(entries, options)
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = function() return now end, GetServerTime = function() return newEntry(25).startedAt end,
     UnitName = function() return "Anna" end, GetRealZoneText = function() return game.zone end,
+    issecretvalue = function() return false end,
     C_Timer = { NewTicker = doNothing, After = doNothing }, -- the clock moves only with game.pass
     ChatFrameUtil = strict("ChatFrameUtil", {
       DisplaySystemMessageInPrimary = function(text) game.lastLine = text end,
@@ -171,7 +172,7 @@ local function newGame(entries, options)
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
-  local historyGlobals, _, boxes = standIns.newHistoryGlobals(createFrame)
+  local historyGlobals, _, boxes = standIns.newHistoryGlobals(createFrame, game)
   local xpGlobals, character = standIns.newXPGlobals()
   character.level, character.xp, character.xpMax = options.level or 23, 500, 1000
   for _, values in ipairs({

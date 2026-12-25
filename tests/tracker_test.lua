@@ -1,8 +1,8 @@
 -- Run from the repo root: luajit tests/tracker_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, plays logging in
--- and out, the clock, the loot, the mouse and the settings, and looks at what the tracker window shows and what Reset
--- saves. What the TOC lets the game save is copied from one login to the next. The stand-ins stop the test at any
--- global name they do not have.
+-- and out, the clock, the loot, the way through several zones, the mouse and the settings, and looks at what the
+-- tracker window shows and what Reset saves. What the TOC lets the game save is copied from one login to the next. The
+-- stand-ins stop the test at any global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -57,7 +57,8 @@ local function savedSession(fields)
   return { character = { session = session } }
 end
 
--- saved: { character, account }, the two saved tables, and scale, the game's Text Size, 1 if left out.
+-- saved: { character, account }, the two saved tables, scale, the game's Text Size, 1 if left out, and zone and
+-- instance, where the character is, Duskwood if left out.
 -- now: what GetTime starts at.
 -- arrival: "login", "reload", or "loading" for a game that is still behind its first loading screen.
 -- texts: texts of the client to use instead of the usual ones.
@@ -65,7 +66,8 @@ end
 local function newGame(saved, now, arrival, texts, prices)
   local game = { sounds = {}, chat = {}, isColorblind = false, prices = prices or {}, asked = 0, texts = 0 }
   game.scale = saved and saved.scale or 1
-  game.player, game.zone, game.serverTime = "Anna", "Duskwood", TUESDAY -- a test can change them at any time
+  game.player, game.serverTime = "Anna", TUESDAY -- a test can change them at any time, and where the character is
+  game.zone, game.instance = saved and saved.zone or "Duskwood", saved and saved.instance
   local tickers, callbacks = {}, {}
   local function getTime() return now end
   local after, callBack = standIns.newAfter(getTime)
@@ -187,7 +189,7 @@ local function newGame(saved, now, arrival, texts, prices)
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
-  for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, value in pairs(standIns.newHistoryGlobals(createFrame, game)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
@@ -228,6 +230,7 @@ local function newGame(saved, now, arrival, texts, prices)
 
   -- Logout or reload. Returns what the game has saved.
   function game.leave()
+    game.fire("PLAYER_LEAVING_WORLD")
     game.fire("PLAYER_LOGOUT")
     return {
       account = toc.account.BaggregateDB and copy(globals.BaggregateDB),
@@ -240,6 +243,8 @@ local function newGame(saved, now, arrival, texts, prices)
 
   function game.savedWindow() return standIns.listFields(globals.BaggregateCharacterDB.trackerWindow) end
 
+  -- The zones of the saved session that was started last
+  function game.savedZones() return standIns.listZones(globals.BaggregateDB.history[1].zones) end
   -- The saved sessions from the first to the last: start, zone, character, seconds, copper
   function game.history()
     local lines = {}
@@ -261,6 +266,7 @@ local function newGame(saved, now, arrival, texts, prices)
       for _, object in ipairs(created) do object.motion = nil end
     end
   end
+  standIns.addTravel(game, created)
   function game.tick()
     for _, callback in pairs(copy(tickers)) do callback() end
   end
@@ -1843,8 +1849,8 @@ for _, isClosed in ipairs({ false, true }) do
     game.switch(false)
     expectOff("switched off" .. at, game)
     expectEqual("the session" .. at, (standIns.listFields(game.session()):gsub("table: [^,]+", "{}")),
-      "activeSeconds 70.5, coins 500, isIncomplete false, items 0, startedAt " .. TUESDAY
-        .. ", waiting {}, zone Duskwood")
+      "activeSeconds 70.5, coins 500, inZone 1, isIncomplete false, items 0, startedAt " .. TUESDAY
+        .. ", waiting {}, zone Duskwood, zonedSeconds 70.5, zones {}")
 
     game.lootCoins(3, 0)
     game.lootItem(CLOTH)
@@ -2267,7 +2273,8 @@ do
   end
   game.press("Resume")
   game.press("Reset")
-  expectEqual("zone and day are those of Start", game.history(), MONDAY .. " Westfall Anna 60 1000")
+  expectEqual("the day of Start, and its zone, which is also the longest one", game.history(),
+    MONDAY .. " Westfall Anna 60 1000")
 end
 
 do
@@ -2279,6 +2286,103 @@ do
   game.pass(60)
   game.press("Reset")
   expectEqual("the game does not know the zone", game.history(), TUESDAY .. " nil Anna 60 1000")
+end
+
+-- Through several zones. Start is on Monday, everything after it on Tuesday.
+for name, journey in pairs(standIns.newJourneys(HIDDEN)) do
+  for _, form in ipairs(journey.needsButtons and { "large" } or { "large", "small", "closed" }) do
+    local at = ("%s, window %s"):format(name, form)
+    local copper = 0
+    local function earn(game)
+      game.lootCoins(50, 0)
+      copper = copper + 5000
+    end
+    local function relog(game, arrival, place, change)
+      local saved = game.leave()
+      saved.zone, saved.instance = place[1], place[2] and { place[2], place[3] }
+      if change then change(saved.character.session) end
+      return newGame(saved, 5, arrival)
+    end
+
+    local zone, instanceName, kind = unpack(journey.start or { "The Barrens" })
+    local game = newGame({ zone = zone, instance = instanceName and { instanceName, kind } }, 1000, "login")
+    game.type("tracker")
+    game.serverTime = MONDAY
+    game.press("Start")
+    game.serverTime = TUESDAY
+    if form == "small" then game.clickArrow("Minimize") end
+    if form == "closed" then game.close() end
+    game = journey.play(game, earn, relog)
+    if form == "small" then game.clickArrow("Maximize") end
+    if form == "closed" then game.type("tracker") end
+    game.press("Reset")
+    expectEqual(at .. ", history", game.history(),
+      ("%d %s Anna %d %d"):format(MONDAY, journey.zone, journey.seconds, copper))
+    expectEqual(at .. ", zones", game.savedZones(), journey.zones)
+  end
+end
+
+-- "Running during the update": v0.0.7-alpha has started the session in The Barrens, and now it is a dungeon. The next
+-- session notes its zones.
+for _, arrival in ipairs({ "login", "reload" }) do
+  local at = ", after a " .. arrival
+  local saved = farmed({ startedAt = MONDAY, zone = "The Barrens", runningSince = arrival == "reload" and 7 or nil })
+  saved.zone, saved.instance = "The Barrens", { "Wailing Caverns", "party" }
+  local game = newGame(saved, 1000, arrival)
+  expectEqual("updated during a session" .. at, game.values(), "4g 82s | 00:42:17 | " .. FARMED)
+  if arrival == "login" then game.press("Resume") end
+  game.pass(1800)
+  game.travel(10, "The Barrens")
+  game.travel(10, "The Barrens", "Wailing Caverns", "party")
+  game.pass(1780)
+  game.press("Reset")
+  local updated = MONDAY .. " The Barrens Anna 6137 34015"
+  expectEqual("updated during a session, history" .. at, game.history(), updated)
+  expectEqual("updated during a session, zones" .. at, game.savedZones(), "none")
+
+  game.press("Start")
+  game.lootCoins(50, 0)
+  game.pass(100)
+  game.press("Reset")
+  expectEqual("the session after the update, history" .. at, game.history(),
+    TUESDAY .. " Wailing Caverns Anna 100 5000, " .. updated)
+  expectEqual("the session after the update, zones" .. at, game.savedZones(), "Wailing Caverns party 100")
+end
+
+do -- when it listens to changes of the zone
+  local BOTH = "PLAYER_LEAVING_WORLD ZONE_CHANGED_NEW_AREA"
+  local game = newGame(nil, 1000, "login")
+  game.type("tracker")
+  expectEqual("zone events without a session", game.zoneEvents(), "")
+  game.press("Start")
+  expectEqual("zone events while running", game.zoneEvents(), BOTH)
+  game.close()
+  expectEqual("zone events while running, window closed", game.zoneEvents(), BOTH)
+  game.type("tracker")
+  game.press("Pause")
+  expectEqual("zone events while paused", game.zoneEvents(), "")
+  game.travel(5, "Orgrimmar")
+  expectEqual("zones after a loading screen while paused", standIns.listZones(game.session().zones), "Duskwood 0")
+  game.press("Resume")
+  expectEqual("zone events after Resume", game.zoneEvents(), BOTH)
+
+  -- They never get to the reader of loot messages. With a text of one, it would count.
+  for _, event in ipairs({ "PLAYER_LEAVING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+    game.fire(event, "You loot 5 Silver")
+    game.fire(event, HIDDEN)
+  end
+  expectEqual("coins after zone events", game.session().coins, 0)
+  expectEqual("incomplete after zone events", game.session().isIncomplete, false)
+
+  local saved = game.leave()
+  expectEqual("zone events after a reload", newGame(saved, 1000, "reload").zoneEvents(), BOTH)
+  expectEqual("zone events after a login", newGame(saved, 1000, "login").zoneEvents(), "")
+  game.switch(false)
+  expectEqual("zone events while switched off", game.zoneEvents(), "")
+  game.switch(true)
+  game.press("Resume")
+  game.press("Reset")
+  expectEqual("zone events after Reset", game.zoneEvents(), "")
 end
 
 -- What v0.0.1-alpha has saved

@@ -187,7 +187,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   }
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end -- only for the tracker window
-  for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, value in pairs(standIns.newHistoryGlobals(createFrame, game)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end

@@ -205,13 +205,15 @@ end
 
 local eventFrame = CreateFrame("Frame")
 
--- Listens to loot only while a session runs, and to item prices only while an item waits for one.
--- Has to follow every change of either.
+-- Listens to loot and to changes of the zone only while a session runs, and to item prices only while an item waits for
+-- one. Has to follow every change of either.
 local function listen()
   local isRunning = session ~= nil and session.runningSince ~= nil
   ns.listen(eventFrame, {
     CHAT_MSG_MONEY = isRunning,
     CHAT_MSG_LOOT = isRunning and not reader.onlyCoins,
+    ZONE_CHANGED_NEW_AREA = isRunning,
+    PLAYER_LEAVING_WORLD = isRunning,
     GET_ITEM_INFO_RECEIVED = session ~= nil and next(session.waiting) ~= nil,
   })
 end
@@ -294,14 +296,14 @@ end
 local function startOrPause()
   local now = GetTime()
   if not session then
-    local zone = GetRealZoneText() -- may be empty
-    session = ns.startSession(now, GetServerTime(), zone ~= "" and zone or nil)
+    session = ns.startSession(now, GetServerTime(), ns.getZone())
     BaggregateCharacterDB.session = session
     afterReset = nil
   elseif session.runningSince then
     ns.pauseSession(session, now)
   else
     ns.resumeSession(session, now)
+    ns.enterZone(session, now, ns.getZone()) -- during a pause nothing was listened to
   end
   PlaySound(session.runningSince and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
     or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
@@ -410,7 +412,8 @@ end
 -- The saved session
 
 -- A damaged session counts as none instead of raising an error. One from v0.0.1-alpha is not damaged: it only has no
--- startedAt and no zone.
+-- startedAt and no zone. One from v0.0.7-alpha or before has no zones, inZone and zonedSeconds: never ask for them
+-- here, or the update would lose the session.
 local function isUsable(saved)
   if type(saved) ~= "table" or type(saved.waiting) ~= "table" then return false end
   for link, count in pairs(saved.waiting) do
@@ -441,6 +444,13 @@ eventFrame:RegisterEvent("PLAYER_LOGOUT") -- also before a reload
 eventFrame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_ENTERING_WORLD" then
     openSaved(...)
+    if session and session.runningSince then -- only now, because openSaved may have paused it
+      ns.enterZone(session, GetTime(), ns.getZone())
+    end
+  elseif event == "ZONE_CHANGED_NEW_AREA" then
+    ns.enterZone(session, GetTime(), ns.getZone())
+  elseif event == "PLAYER_LEAVING_WORLD" then -- the time of a loading screen belongs to no zone
+    ns.enterZone(session, GetTime())
   elseif event == "PLAYER_LOGOUT" then
     if session then
       ns.closeSession(session, GetTime())

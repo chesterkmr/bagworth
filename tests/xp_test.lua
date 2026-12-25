@@ -1,9 +1,10 @@
 -- Run from the repo root: luajit tests/xp_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, gives the character XP,
--- plays logging in and out, the clock, the mouse and the Text Size, and looks at what the XP window shows, what it
--- saves and where it stands. Also at what tells about both trackers: the line in the chat about paused sessions and the
--- entry at the minimap. And at Reset Position, which moves every window. What the TOC lets the game save is copied from
--- one login to the next. The stand-ins stop the test at any global name they do not have.
+-- plays logging in and out, the clock, the way through several zones, the mouse and the Text Size, and looks at what
+-- the XP window shows, what it saves and where it stands. Also at what tells about both trackers: the line in the chat
+-- about paused sessions and the entry at the minimap. And at Reset Position, which moves every window. What the TOC
+-- lets the game save is copied from one login to the next. The stand-ins stop the test at any global name they do not
+-- have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -73,13 +74,14 @@ local wideText
 -- As the client shows it: of the words in a grammar code only one is left.
 local function resolve(text) return (text:gsub("|4(.-):.-;", "%1")) end
 
--- saved: { character, account }, the two saved tables, what game.places returned, if windows were dragged, and scale,
--- the game's Text Size, 1 if left out.
+-- saved: { character, account }, the two saved tables, what game.places returned, if windows were dragged, scale, the
+-- game's Text Size, 1 if left out, and zone and instance, where the character is, Duskwood if left out.
 -- arrival: "login", also if left out, or "reload".
 -- fields: what differs from a character of level 20 with 200 of 1,000 XP. texts: texts of the client that differ.
 local function newGame(saved, arrival, fields, texts)
   local game = { sounds = {}, chat = {}, scale = saved and saved.scale or 1, texts = 0 }
-  game.player, game.zone, game.serverTime = "Anna", "Duskwood", 5000 -- a test can change them at any time
+  game.player, game.serverTime = "Anna", 5000 -- a test can change them at any time, and where the character is
+  game.zone, game.instance = saved and saved.zone or "Duskwood", saved and saved.instance
   local now = 1000
   local function getTime() return now end
   local after, callBack = standIns.newAfter(getTime)
@@ -203,7 +205,7 @@ local function newGame(saved, arrival, fields, texts)
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
-  for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
+  for name, value in pairs(standIns.newHistoryGlobals(createFrame, game)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs(xpGlobals) do globals[name] = value end
@@ -245,6 +247,7 @@ local function newGame(saved, arrival, fields, texts)
   -- Logout or reload. Returns what the game has saved. The client already says 0 XP then.
   function game.leave()
     character.xp = 0
+    game.fire("PLAYER_LEAVING_WORLD")
     game.fire("PLAYER_LOGOUT")
     return {
       account = toc.account.BaggregateDB and copy(globals.BaggregateDB),
@@ -264,6 +267,8 @@ local function newGame(saved, arrival, fields, texts)
   function game.savedWindow(name) return standIns.listFields(globals.BaggregateCharacterDB[name or "xpWindow"]) end
   function game.history() return globals.BaggregateDB.history end
   function game.xpEntries() return globals.BaggregateDB.xpHistory end
+  -- The zones of the saved XP session that was started last
+  function game.savedZones() return standIns.listZones(game.xpEntries()[1].zones) end
   -- The saved XP sessions in words: start, zone, character, seconds, Kills/Quests/Other, first and last level
   function game.xpHistory()
     local entries = {}
@@ -283,6 +288,7 @@ local function newGame(saved, arrival, fields, texts)
     if seconds < 1 then return end -- longer than any motion
     for _, object in ipairs(created) do object.isRunning, object.glidesFrom = false, nil end
   end
+  standIns.addTravel(game, created)
   function game.tick()
     for _, callback in pairs(copy(tickers)) do callback() end
   end
@@ -1733,8 +1739,9 @@ for _, isClosed in ipairs({ false, true }) do
     game.switch(false)
     expectOff("switched off" .. at, game)
     expectEqual("the session" .. at, (standIns.listFields(game.session()):gsub("table: [^,]+", "{}")),
-      "activeSeconds 70.5, inLevel 50, kills 50, level 20, named {}, other 0, quests 0, startLevel 20,"
-        .. " startedAt 5000, unnamed 0, unnamedSince 1000, xp 250, xpMax 1000, zone Duskwood")
+      "activeSeconds 70.5, inLevel 50, inZone 1, kills 50, level 20, named {}, other 0, quests 0, startLevel 20,"
+        .. " startedAt 5000, unnamed 0, unnamedSince 1000, xp 250, xpMax 1000, zone Duskwood, zonedSeconds 70.5,"
+        .. " zones {}")
 
     game.say(KILL)
     game.gain(50)
@@ -2365,7 +2372,8 @@ do
   game.reachLevel(50, 2000)
   game.wait(1)
   game.press("Reset")
-  expectEqual("zone, time and first level are those of Start", game.xpHistory(), "4000 Westfall Anna 61 0/0/850 20-21")
+  expectEqual("time and first level of Start, and its zone, which is also the longest one", game.xpHistory(),
+    "4000 Westfall Anna 61 0/0/850 20-21")
 end
 
 do
@@ -2376,6 +2384,146 @@ do
   game.pass(60)
   game.press("Reset")
   expectEqual("the game does not know the zone", game.xpHistory(), "5000 nil Anna 60 0/0/100 20-20")
+end
+
+-- Through several zones. Start is at 4000, everything after it at 5000.
+for name, journey in pairs(standIns.newJourneys(HIDDEN)) do
+  for _, form in ipairs(journey.needsButtons and { "large" } or { "large", "small", "closed" }) do
+    local at = ("%s, window %s"):format(name, form)
+    local xp = 0
+    local function earn(game)
+      game.gain(100)
+      xp = xp + 100
+    end
+    local function relog(game, arrival, place, change)
+      local fields = { xp = game.session().xp }
+      local saved = game.leave()
+      saved.zone, saved.instance = place[1], place[2] and { place[2], place[3] }
+      if change then change(saved.character.xpSession) end
+      return newGame(saved, arrival, fields)
+    end
+
+    local zone, instanceName, kind = unpack(journey.start or { "The Barrens" })
+    local game = open({ zone = zone, instance = instanceName and { instanceName, kind } })
+    game.serverTime = 4000
+    game.press("Start")
+    game.serverTime = 5000
+    if form == "small" then game.clickArrow("Minimize") end
+    if form == "closed" then game.close() end
+    game = journey.play(game, earn, relog)
+    if form == "small" then game.clickArrow("Maximize") end
+    if form == "closed" then game.type("xp") end
+    game.press("Reset")
+    expectEqual(at .. ", XP history", game.xpHistory(),
+      ("4000 %s Anna %d 0/0/%d 20-20"):format(journey.zone, journey.seconds, xp))
+    expectEqual(at .. ", zones", game.savedZones(), journey.zones)
+  end
+end
+
+do -- "Highest level in a dungeon"
+  local game = start(nil, "login", { level = 59 })
+  game.pass(60)
+  game.travel(15, "The Barrens", "Wailing Caverns", "party")
+  game.pass(300)
+  game.reachLevel(0, 2000)
+  expectEqual("highest level in a dungeon, zone events", game.zoneEvents(), "")
+  game.pass(1200)
+  game.travel(15, "The Barrens")
+  game.pass(1200)
+  game.press("Reset")
+  expectEqual("highest level in a dungeon", game.xpHistory(), "5000 Wailing Caverns Anna 375 0/0/800 59-60")
+  expectEqual("highest level in a dungeon, zones", game.savedZones(), "Wailing Caverns party 300, Duskwood 60")
+end
+
+do -- "Started at different places": each tracker notes the zones of its own session.
+  local game = open()
+  game.zone = "The Barrens"
+  game.type("tracker")
+  game.press("Start", game.tracker)
+  game.fire("CHAT_MSG_MONEY", "You loot 50 Silver")
+  game.pass(480)
+  game.travel(20, "The Barrens", "Wailing Caverns", "party")
+  game.pass(600)
+  game.press("Start")
+  game.gain(100)
+  game.pass(1200)
+  game.press("Reset")
+  game.press("Reset", game.tracker)
+  expectEqual("started at different places, zones of XP", game.savedZones(), "Wailing Caverns party 1200")
+  expectEqual("started at different places, zones of gold", standIns.listZones(game.history()[1].zones),
+    "Wailing Caverns party 1800, The Barrens 480")
+end
+
+-- "Running during the update" in a dungeon, with a session that v0.0.7-alpha has started, which notes no zone, and one
+-- that knows the zone of Start but no others. The next session notes its zones.
+for name, case in pairs({
+  ["v0.0.7-alpha"] = { {}, "5000 nil Anna 7200 4000/1500/600 nil-20" },
+  ["before the zones"] = { { startedAt = 4000, zone = "The Barrens", startLevel = 19 },
+    "4000 The Barrens Anna 7200 4000/1500/600 19-20" },
+}) do
+  for _, arrival in ipairs({ "login", "reload" }) do
+    local at = (", %s, after a %s"):format(name, arrival)
+    local session = newSession(case[1])
+    session.runningSince = arrival == "reload" and 7 or nil
+    local game = newGame({
+      character = { xpSession = session }, zone = "The Barrens", instance = { "Wailing Caverns", "party" },
+    }, arrival, { xp = 500 })
+    expectEqual("updated in a dungeon" .. at, game.values(),
+      "6,000 | 01:00:00 | 5 Min | 0 | 4,000 | 1,500 | 500 | 6,000")
+    if arrival == "login" then game.press("Resume") end
+    game.gain(100)
+    game.pass(1800)
+    game.travel(10, "The Barrens")
+    game.travel(10, "The Barrens", "Wailing Caverns", "party")
+    game.pass(1780)
+    game.press("Reset")
+    expectEqual("updated in a dungeon, XP history" .. at, game.xpHistory(), case[2])
+    expectEqual("updated in a dungeon, zones" .. at, game.savedZones(), "none")
+
+    game.serverTime = 6000
+    game.press("Start")
+    game.gain(50)
+    game.pass(100)
+    game.press("Reset")
+    expectEqual("the session after the update, XP history" .. at, game.xpHistory(),
+      "6000 Wailing Caverns Anna 100 0/0/50 20-20, " .. case[2])
+    expectEqual("the session after the update, zones" .. at, game.savedZones(), "Wailing Caverns party 100")
+  end
+end
+
+do -- when it listens to changes of the zone
+  local BOTH = "PLAYER_LEAVING_WORLD ZONE_CHANGED_NEW_AREA"
+  local game = open()
+  expectEqual("zone events without a session", game.zoneEvents(), "")
+  game.press("Start")
+  expectEqual("zone events while running", game.zoneEvents(), BOTH)
+  game.close()
+  expectEqual("zone events while running, window closed", game.zoneEvents(), BOTH)
+  game.type("xp")
+  game.press("Pause")
+  expectEqual("zone events while paused", game.zoneEvents(), "")
+  game.travel(5, "Orgrimmar")
+  expectEqual("zones after a loading screen while paused", standIns.listZones(game.session().zones), "Duskwood 0")
+  game.press("Resume")
+  expectEqual("zone events after Resume", game.zoneEvents(), BOTH)
+
+  -- They never lead to a reading of the XP bar: it has moved here, and no event about it has come yet.
+  game.change("nothing", { xp = 300 })
+  game.walk("Ashenvale")
+  game.travel(5, "The Barrens")
+  expectEqual("the last reading after zone events", game.session().xp, 200)
+  game.gain(0)
+  expectEqual("the last reading after an event about XP", game.session().xp, 300)
+
+  local saved = game.leave()
+  expectEqual("zone events after a reload", newGame(saved, "reload").zoneEvents(), BOTH)
+  expectEqual("zone events after a login", newGame(saved, "login").zoneEvents(), "")
+  game.switch(false)
+  expectEqual("zone events while switched off", game.zoneEvents(), "")
+  game.switch(true)
+  game.press("Resume")
+  game.press("Reset")
+  expectEqual("zone events after Reset", game.zoneEvents(), "")
 end
 
 -- A session that v0.0.7-alpha has started, and what else it has saved

@@ -316,6 +316,8 @@ local function listen()
     PLAYER_LEVEL_CHANGED = isRunning or isVisible,
     CHAT_MSG_COMBAT_XP_GAIN = isRunning,
     QUEST_TURNED_IN = isRunning,
+    ZONE_CHANGED_NEW_AREA = isRunning,
+    PLAYER_LEAVING_WORLD = isRunning,
     UPDATE_EXHAUSTION = isVisible,
   })
 end
@@ -387,9 +389,8 @@ local function startOrPause()
   if not isRunning and UnitXPMax("player") == 0 then return end
 
   if not session then
-    local zone = GetRealZoneText() -- may be empty
     session = ns.startXPSession(now, UnitLevel("player"), UnitXP("player"), UnitXPMax("player"),
-      GetServerTime(), zone ~= "" and zone or nil)
+      GetServerTime(), ns.getZone())
     BaggregateCharacterDB.xpSession = session
     afterReset = nil
   elseif isRunning then
@@ -398,6 +399,7 @@ local function startOrPause()
     takeReading() -- first, so that XP from the pause does not count
     session.level = UnitLevel("player") -- a paused session does not take it from the reading
     ns.resumeSession(session, now)
+    ns.enterZone(session, now, ns.getZone()) -- during a pause nothing was listened to
   end
   PlaySound(session.runningSince and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
     or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
@@ -501,7 +503,8 @@ end
 -- The saved session
 
 -- A damaged session counts as none instead of raising an error. unnamedSince may be missing, and so may startedAt,
--- zone and startLevel, which v0.0.7-alpha did not know: never ask for them here, or the update would lose the session.
+-- zone, startLevel, zones, inZone and zonedSeconds, which v0.0.7-alpha did not know: never ask for them here, or the
+-- update would lose the session.
 local function isUsable(saved)
   if type(saved) ~= "table" then return false end
   for _, name in ipairs({ "activeSeconds", "kills", "quests", "other", "inLevel", "level", "xp", "xpMax" }) do
@@ -535,6 +538,13 @@ eventFrame:RegisterEvent("PLAYER_LOGOUT") -- also before a reload
 eventFrame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_ENTERING_WORLD" then
     openSaved(...)
+    if session and session.runningSince then -- only now, because openSaved may have paused it
+      ns.enterZone(session, GetTime(), ns.getZone())
+    end
+  elseif event == "ZONE_CHANGED_NEW_AREA" then
+    ns.enterZone(session, GetTime(), ns.getZone())
+  elseif event == "PLAYER_LEAVING_WORLD" then -- the time of a loading screen belongs to no zone
+    ns.enterZone(session, GetTime())
   elseif event == "PLAYER_LOGOUT" then
     if session then
       ns.settleXP(session) -- without a reading: at this moment the client may say 0 XP

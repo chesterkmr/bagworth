@@ -125,6 +125,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = function() return 1000 end, GetServerTime = function() return 0 end,
     UnitName = function() return "Anna" end, GetRealZoneText = function() return "Westfall" end,
+    issecretvalue = function() return false end,
     C_Timer = { NewTicker = doNothing, After = doNothing }, -- no time passes in this test
     ChatFrameUtil = strict("ChatFrameUtil", {
       DisplaySystemMessageInPrimary = function(text) game.lastLine = text end,
@@ -169,7 +170,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end
-  local historyGlobals, box = standIns.newHistoryGlobals(createFrame)
+  local historyGlobals, box = standIns.newHistoryGlobals(createFrame, game)
   for name, value in pairs(historyGlobals) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end

@@ -205,7 +205,7 @@ local function newGame(saved, arrival, fields, texts)
     hooksecurefunc = function(_, func) afterLayout = func end,
   }
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
-  local historyGlobals, _, boxes = standIns.newHistoryGlobals(createFrame)
+  local historyGlobals, _, boxes = standIns.newHistoryGlobals(createFrame, game)
   for _, values in ipairs({
     historyGlobals, xpGlobals, tooltipGlobals, standIns.newOptionsGlobals(game, createFrame, uiParent),
     standIns.newButtonGlobals(game), standIns.texts.English, texts or {},

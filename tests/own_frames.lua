@@ -1,8 +1,8 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
 -- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, its boxes
 -- for questions, the parts of the game that only the button in the title bar of the bags, only the two histories, only
--- the XP window or only the options page needs, the mouse on the rows of a history, and the client's texts about loot
--- and kills.
+-- the XP window or only the options page needs, the mouse on the rows of a history, the way of the character from zone
+-- to zone, and the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -826,12 +826,211 @@ function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
   end
 end
 
+-- Lets a test move the character. game gets walk, travel and zoneEvents. It has fire and pass, and its GetRealZoneText
+-- goes by the field zone. created: from newFrames.
+function standIns.addTravel(game, created)
+  -- Into another open zone, without a loading screen
+  function game.walk(zone)
+    game.zone, game.instance = zone, nil
+    game.fire("ZONE_CHANGED_NEW_AREA")
+  end
+  -- Through a loading screen of so many seconds, with the events in the order of the client. name and kind of a
+  -- dungeon, a raid or a battleground, nothing for an open zone
+  function game.travel(seconds, zone, name, kind)
+    game.fire("PLAYER_LEAVING_WORLD")
+    game.pass(seconds)
+    game.zone, game.instance = zone, name and { name, kind }
+    game.fire("PLAYER_ENTERING_WORLD", false, false)
+    game.fire("ZONE_CHANGED_NEW_AREA")
+  end
+  -- What the addon listens to, of the two events that come only with a change of zone
+  function game.zoneEvents()
+    local events = {}
+    for _, frame in ipairs(created) do
+      for _, event in ipairs({ "PLAYER_LEAVING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+        if frame.events[event] then table.insert(events, event) end
+      end
+    end
+    return table.concat(events, " ")
+  end
+end
+
+-- Sessions that lead through several zones. Both trackers have to note the same, so the tests of both play them.
+-- hidden: a value that the game hides. Returns [name] = {
+--   start: where the player presses Start, as for travel: { text of the zone, name, kind }. The Barrens if left out
+--   play(game, earn, relog): what happens until Reset. Returns the game of the last login.
+--     earn(game) earns something. relog(game, arrival, place, change) returns the game after a "login" or a "reload"
+--     at a place, { text of the zone, name, kind }. change gets the saved session and may be left out.
+--   needsButtons: true if play presses a button of the large window
+--   seconds, zone, zones: what the entry has to say, zones as listZones does
+-- }
+function standIns.newJourneys(hidden)
+  -- Inside, the text of the zone is not the name of the dungeon.
+  local BARRENS, ORGRIMMAR = { "The Barrens" }, { "Orgrimmar" }
+  local CAVERNS = { "The Barrens", "Wailing Caverns", "party" }
+  return {
+    ["on the way to a dungeon"] = {
+      play = function(game, earn)
+        earn(game)
+        game.pass(480)
+        game.travel(15, unpack(CAVERNS))
+        earn(game)
+        game.pass(3120)
+        game.travel(20, unpack(ORGRIMMAR))
+        game.pass(5)
+        return game
+      end,
+      seconds = 3640, zone = "Wailing Caverns", zones = "Wailing Caverns party 3120, The Barrens 480",
+    },
+    ["a loading screen"] = {
+      play = function(game, earn)
+        earn(game)
+        game.pass(100)
+        game.travel(15, "Ashenvale")
+        game.pass(200)
+        return game
+      end,
+      seconds = 315, zone = "Ashenvale", zones = "Ashenvale 200, The Barrens 100",
+    },
+    ["into another zone without a loading screen"] = {
+      play = function(game, earn)
+        earn(game)
+        game.pass(300)
+        game.walk("Ashenvale")
+        game.pass(1500)
+        return game
+      end,
+      seconds = 1800, zone = "Ashenvale", zones = "Ashenvale 1500, The Barrens 300",
+    },
+    ["paused on the way"] = {
+      start = CAVERNS, needsButtons = true,
+      play = function(game, earn)
+        earn(game)
+        game.pass(600)
+        game.press("Pause")
+        game.travel(15, unpack(ORGRIMMAR))
+        game.pass(345)
+        game.press("Resume")
+        game.pass(120)
+        return game
+      end,
+      seconds = 720, zone = "Wailing Caverns", zones = "Wailing Caverns party 600, Orgrimmar 120",
+    },
+    ["reload inside"] = {
+      play = function(game, earn, relog)
+        earn(game)
+        game.pass(60)
+        game.travel(15, unpack(CAVERNS))
+        game.pass(300)
+        game = relog(game, "reload", CAVERNS)
+        game.pass(400)
+        return game
+      end,
+      seconds = 775, zone = "Wailing Caverns", zones = "Wailing Caverns party 700, The Barrens 60",
+    },
+    ["logout inside"] = {
+      start = CAVERNS, needsButtons = true,
+      play = function(game, earn, relog)
+        earn(game)
+        game.pass(600)
+        game = relog(game, "login", ORGRIMMAR)
+        game.pass(50)
+        game.press("Resume")
+        game.pass(900)
+        return game
+      end,
+      seconds = 1500, zone = "Orgrimmar", zones = "Orgrimmar 900, Wailing Caverns party 600",
+    },
+    ["tracker switched off"] = {
+      start = CAVERNS, needsButtons = true,
+      play = function(game, earn)
+        earn(game)
+        game.pass(600)
+        game.switch(false)
+        game.travel(15, unpack(BARRENS))
+        game.pass(300)
+        game.switch(true)
+        game.pass(10)
+        game.press("Resume")
+        game.pass(90)
+        return game
+      end,
+      seconds = 690, zone = "Wailing Caverns", zones = "Wailing Caverns party 600, The Barrens 90",
+    },
+    ["an earlier version has counted"] = {
+      needsButtons = true,
+      play = function(game, earn, relog)
+        earn(game)
+        game.pass(600)
+        game.travel(0, unpack(CAVERNS))
+        game.pass(900)
+        game = relog(game, "login", CAVERNS, function(session)
+          session.activeSeconds = session.activeSeconds + 1200
+        end)
+        game.press("Resume")
+        game.pass(300)
+        return game
+      end,
+      seconds = 3000, zone = "The Barrens", zones = "none",
+    },
+    ["an earlier version without counting"] = {
+      needsButtons = true,
+      play = function(game, earn, relog)
+        earn(game)
+        game.pass(600)
+        game.travel(0, unpack(CAVERNS))
+        game.pass(900)
+        game = relog(game, "login", CAVERNS)
+        game.press("Resume")
+        game.pass(300)
+        return game
+      end,
+      seconds = 1800, zone = "Wailing Caverns", zones = "Wailing Caverns party 1200, The Barrens 600",
+    },
+    ["hidden in a battleground"] = {
+      play = function(game, earn)
+        earn(game)
+        game.pass(60)
+        game.travel(15, "Warsong Gulch", "Warsong Gulch", hidden)
+        earn(game)
+        game.pass(600)
+        return game
+      end,
+      seconds = 675, zone = "Warsong Gulch", zones = "Warsong Gulch 600, The Barrens 60",
+    },
+    ["everything is hidden"] = {
+      start = { hidden, hidden, hidden },
+      play = function(game, earn)
+        earn(game)
+        game.pass(600)
+        game.travel(15, "Ashenvale")
+        game.pass(1800)
+        game.travel(15, hidden, hidden, hidden)
+        earn(game)
+        game.pass(300)
+        return game
+      end,
+      seconds = 2730, zone = "Ashenvale", zones = "Ashenvale 1800",
+    },
+  }
+end
+
 -- The fields of a saved table in words, such as "isOpen true"
 function standIns.listFields(saved)
   local fields = {}
   for name, value in pairs(saved) do table.insert(fields, name .. " " .. tostring(value)) end
   table.sort(fields)
   return table.concat(fields, ", ")
+end
+
+-- The zones of a session or of an entry in words, in their order: name, kind if there is one, seconds. "none" for nil.
+function standIns.listZones(zones)
+  if not zones then return "none" end
+  local lines = {}
+  for index, zone in ipairs(zones) do
+    lines[index] = ("%s%s %.10g"):format(zone.name, zone.kind and " " .. zone.kind or "", zone.seconds)
+  end
+  return table.concat(lines, ", ")
 end
 
 -- C_Timer.After for a test. getTime: what the test has as GetTime.
@@ -898,9 +1097,11 @@ local function newQuestions()
 end
 
 -- Everything of the game that only the two histories need, for the globals of a test, with the boxes for questions.
+-- Also the kind of place that the character is in, which Zones.lua asks for.
 -- Also returns the box that asks before a gold session is deleted, and all of them, as newQuestions does.
--- createFrame: what newFrames returned.
-function standIns.newHistoryGlobals(createFrame)
+-- createFrame: what newFrames returned. game: what the test looks at. In a dungeon, a raid or a battleground its field
+-- instance is { name, kind }, as the client tells them, and outside it is nil.
+function standIns.newHistoryGlobals(createFrame, game)
   local VISIBLE_ROWS = 5
 
   local function newView()
@@ -1023,6 +1224,10 @@ function standIns.newHistoryGlobals(createFrame)
     HISTORY = "History", INCOMPLETE = "Incomplete", UNKNOWN = "Unknown",
     -- English, because German has "%1$d" in the second, which only the format of the client understands.
     UNIT_LEVEL_TEMPLATE = "Level %d", MEETINGSTONE_LEVEL = "Level %d-%d",
+    GetInstanceInfo = function() -- outside it names the continent
+      if game.instance then return unpack(game.instance) end
+      return "Kalimdor", "none"
+    end,
   }
   for name, value in pairs(questionGlobals) do globals[name] = value end
   return globals, boxes.BAGGREGATE_DELETE_SESSION, boxes

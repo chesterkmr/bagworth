@@ -1,6 +1,7 @@
 -- Run from the repo root: luajit tests/earnings_test.lua
 -- Loads Earnings.lua the way the game does and checks the session time, gold per hour, the waiting list, the counting
--- and splitting of XP, what both histories keep and compare, and the reading of loot and kill messages.
+-- and splitting of XP, the time in each zone, what both histories keep and compare, and the reading of loot and kill
+-- messages.
 
 local ns = {}
 assert(loadfile("Earnings.lua"))("Baggregate", ns)
@@ -707,8 +708,10 @@ end
 
 do -- "Saving a running session"
   local entry = toXPEntry(startInDuskwood(22, { 4000, 2000 }), 30 * MINUTE)
-  expectEqual("saving a running XP session", standIns.listFields(entry), "character Anna, kills 4000, level 22,"
-    .. " other 0, quests 2000, seconds 1800, startLevel 22, startedAt 1700000000, zone Duskwood")
+  expectEqual("saving a running XP session", (standIns.listFields(entry):gsub("table: .*", "{}")),
+    "character Anna, kills 4000, level 22, other 0, quests 2000, seconds 1800, startLevel 22, startedAt 1700000000,"
+      .. " zone Duskwood, zones {}")
+  expectEqual("saving a running XP session, zones", standIns.listZones(entry.zones), "Duskwood 1800")
   local _, perHour = ns.getBestXP({ entry }, 22)
   expectEqual("saving a running XP session, XP per hour", perHour, 12000)
   expectEqual("a saved XP session has no reason", select("#", toXPEntry(startInDuskwood(22, { 300 }), 60)), 1)
@@ -742,6 +745,7 @@ end
 do -- as v0.0.7-alpha has saved it
   local session = startInDuskwood(22, { 4000 })
   session.startedAt, session.zone, session.startLevel = nil, nil, nil
+  session.zones, session.inZone, session.zonedSeconds = nil, nil, nil
   expectEqual("an XP session from before the history", standIns.listFields(toXPEntry(session, 30 * MINUTE)),
     "character Anna, kills 4000, level 22, other 0, quests 0, seconds 1800, startedAt 1700090000")
 end
@@ -830,6 +834,277 @@ do
   -- Equal as shown, although the second one made a little more.
   local newer, older = createEntry(23, HOUR, 14010), createEntry(22, HOUR, 14020)
   expectBestXP("equal XP sessions", { slow, newer, older }, 23, newer, 14000)
+end
+
+-- The time in each zone
+
+local CAVERNS, BARRENS = { "Wailing Caverns", "party" }, { "The Barrens" } -- as Zones.lua returns them
+local ORGRIMMAR, NOWHERE = { "Orgrimmar" }, {}
+
+-- Both kinds of sessions. start(zone) presses Start at START, save(session, seconds) presses Reset.
+local KINDS = {
+  gold = {
+    start = function(zone)
+      local session = ns.startSession(START, STARTED_AT, unpack(zone))
+      session.coins = 50 * GOLD
+      return session
+    end,
+    save = toEntry,
+  },
+  XP = {
+    start = function(zone)
+      local session = ns.startXPSession(START, 22, 100, 1000, STARTED_AT, unpack(zone))
+      session.kills = 50000
+      return session
+    end,
+    save = toXPEntry,
+  },
+}
+
+local function enter(session, seconds, zone) ns.enterZone(session, START + seconds, unpack(zone)) end
+
+-- Starts a session and stays in one zone after the other. stays: { zone, seconds } in their order.
+-- Also returns the seconds from Start to the end of the last one.
+local function stay(kind, stays)
+  local session, seconds = nil, 0
+  for _, visit in ipairs(stays) do
+    if session then enter(session, seconds, visit[1]) else session = kind.start(visit[1]) end
+    seconds = seconds + visit[2]
+  end
+  return session, seconds
+end
+
+-- What the game writes to the disk and reads again: another table with the same values, and numbers of 14 digits.
+local function saveAndLoad(value)
+  if type(value) == "number" then return tonumber(("%.14g"):format(value)) end
+  if type(value) ~= "table" then return value end
+  local result = {}
+  for key, member in pairs(value) do result[key] = saveAndLoad(member) end
+  return result
+end
+
+local function expectZones(name, entry, zone, zones)
+  expectEqual(name .. ", name", entry.zone, zone)
+  expectEqual(name .. ", zones", standIns.listZones(entry.zones), zones)
+end
+
+for kindName, kind in pairs(KINDS) do
+  -- Where the time goes, which zone names the session, and which ones are listed: { stays, name, zones }
+  for name, case in pairs({
+    ["on the way to a dungeon"] = { { { BARRENS, 8 * MINUTE }, { CAVERNS, 52 * MINUTE } },
+      "Wailing Caverns", "Wailing Caverns party 3120, The Barrens 480" },
+    ["in and out again"] = { { { CAVERNS, 20 * MINUTE }, { BARRENS, 5 * MINUTE }, { CAVERNS, 25 * MINUTE } },
+      "Wailing Caverns", "Wailing Caverns party 2700, The Barrens 300" },
+    ["death in a dungeon"] = { { { CAVERNS, 10 * MINUTE }, { BARRENS, 3 * MINUTE }, { CAVERNS, MINUTE } },
+      "Wailing Caverns", "Wailing Caverns party 660, The Barrens 180" },
+    ["a zone and a dungeon of the same name"] = {
+      { { { "Blackrock Depths" }, 10 * MINUTE }, { { "Blackrock Depths", "party" }, 40 * MINUTE } },
+      "Blackrock Depths", "Blackrock Depths party 2400, Blackrock Depths 600" },
+    ["the same zone entered again"] = { { { BARRENS, 5 * MINUTE }, { BARRENS, 5 * MINUTE } },
+      "The Barrens", "The Barrens 600" },
+    ["start at the entrance"] = {
+      { { BARRENS, 8 * MINUTE }, { CAVERNS, 52 * MINUTE }, { NOWHERE, 15 }, { ORGRIMMAR, 5 } },
+      "Wailing Caverns", "Wailing Caverns party 3120, The Barrens 480" },
+    ["mostly questing"] = { { { CAVERNS, 30 * MINUTE }, { BARRENS, 40 * MINUTE } },
+      "The Barrens", "The Barrens 2400, Wailing Caverns party 1800" },
+    ["equally long"] = { { { BARRENS, 20 * MINUTE }, { CAVERNS, 20 * MINUTE } },
+      "The Barrens", "The Barrens 1200, Wailing Caverns party 1200" },
+    ["equally long, the dungeon first"] = {
+      { { CAVERNS, 10 * MINUTE }, { BARRENS, 20 * MINUTE }, { CAVERNS, 10 * MINUTE } },
+      "Wailing Caverns", "Wailing Caverns party 1200, The Barrens 1200" },
+    ["many short stops, none for a minute"] = {
+      { { BARRENS, 20 }, { CAVERNS, 28 }, { ORGRIMMAR, 22 } }, "Wailing Caverns", "Wailing Caverns party 28" },
+    ["no name at all"] = { { { NOWHERE, 5 * MINUTE }, { NOWHERE, 5 * MINUTE } }, nil, "none" },
+    ["everything is hidden at first"] = { { { NOWHERE, 10 * MINUTE }, { { "Ashenvale" }, 30 * MINUTE } },
+      "Ashenvale", "Ashenvale 1800" },
+    ["most of the time without a name"] = { { { BARRENS, 2 * MINUTE }, { NOWHERE, HOUR } },
+      "The Barrens", "The Barrens 120" },
+    ["59.9 seconds"] = { { { CAVERNS, 10 * MINUTE }, { BARRENS, 59.9 } },
+      "Wailing Caverns", "Wailing Caverns party 600" },
+    ["60 seconds"] = { { { CAVERNS, 10 * MINUTE }, { BARRENS, 60 } },
+      "Wailing Caverns", "Wailing Caverns party 600, The Barrens 60" },
+    ["four zones above a minute"] = {
+      { { ORGRIMMAR, 2 * MINUTE }, { BARRENS, 9 * MINUTE }, { CAVERNS, 5 * MINUTE }, { { "Ashenvale" }, 7 * MINUTE } },
+      "The Barrens", "The Barrens 540, Ashenvale 420, Wailing Caverns party 300" },
+    ["equal times in second place"] = {
+      { { { "Ashenvale" }, 2 * MINUTE }, { ORGRIMMAR, 2 * MINUTE }, { CAVERNS, 9 * MINUTE }, { BARRENS, 2 * MINUTE } },
+      "Wailing Caverns", "Wailing Caverns party 540, Ashenvale 120, Orgrimmar 120" },
+    ["raid and battleground"] = {
+      { { { "Hyjal Summit", "raid" }, 20 * MINUTE }, { { "Warsong Gulch", "pvp" }, 25 * MINUTE } },
+      "Warsong Gulch", "Warsong Gulch pvp 1500, Hyjal Summit raid 1200" },
+  }) do
+    name = name .. ", " .. kindName
+    local session, seconds = stay(kind, case[1])
+    local entry = kind.save(session, seconds)
+    expectZones(name, entry, case[2], case[3])
+    -- Rounded, because the clock cannot hold 59.9 exactly.
+    expectEqual(name .. ", length", ("%.10g"):format(entry.seconds), ("%.10g"):format(seconds))
+
+    -- The entry stays as it is, whatever becomes of the session.
+    enter(session, seconds + HOUR, CAVERNS)
+    ns.pauseSession(session, START + seconds + 2 * HOUR)
+    expectZones(name .. ", an hour later", entry, case[2], case[3])
+  end
+
+  do -- exactly the fields of today and zones
+    local fields = kindName == "gold" and "character Anna, copper 500000, isIncomplete false, seconds 600,"
+        .. " startedAt 1700000000"
+      or "character Anna, kills 50000, level 22, other 0, quests 0, seconds 600, startLevel 22, startedAt 1700000000"
+    local function listFields(...)
+      return (standIns.listFields(kind.save(stay(kind, ...))):gsub("table: .*", "{}"))
+    end
+    expectEqual("fields of an entry, " .. kindName, listFields({ { BARRENS, 600 } }),
+      fields .. ", zone The Barrens, zones {}")
+    expectEqual("fields of an entry without a name, " .. kindName, listFields({ { NOWHERE, 600 } }), fields)
+
+    local zones = kind.save(stay(kind, { { BARRENS, 90 }, { CAVERNS, 120 } })).zones
+    expectEqual("fields of a dungeon, " .. kindName, standIns.listFields(zones[1]),
+      "kind party, name Wailing Caverns, seconds 120")
+    expectEqual("fields of an open zone, " .. kindName, standIns.listFields(zones[2]), "name The Barrens, seconds 90")
+  end
+
+  do -- "Paused on the way", and the same when the tracker is switched off
+    local session = kind.start(CAVERNS)
+    ns.pauseSession(session, START + 10 * MINUTE)
+    ns.resumeSession(session, START + 16 * MINUTE)
+    enter(session, 16 * MINUTE, ORGRIMMAR)
+    local entry = kind.save(session, 18 * MINUTE)
+    expectZones("paused on the way, " .. kindName, entry, "Wailing Caverns", "Wailing Caverns party 600, Orgrimmar 120")
+    expectEqual("paused on the way, length, " .. kindName, entry.seconds, 12 * MINUTE)
+  end
+
+  do -- "Reload inside", also where the game does not report that the character leaves the world
+    for _, isReported in ipairs({ true, false }) do
+      local name = ("reload inside, %s, %s"):format(isReported and "reported" or "not reported", kindName)
+      local session = kind.start(CAVERNS)
+      if isReported then enter(session, 10 * MINUTE, NOWHERE) end
+      ns.closeSession(session, START + 10 * MINUTE)
+      session = saveAndLoad(session)
+      ns.reopenSession(session, START + 11 * MINUTE, true)
+      enter(session, 11 * MINUTE, CAVERNS)
+      local entry = kind.save(session, 16 * MINUTE)
+      expectZones(name, entry, "Wailing Caverns", "Wailing Caverns party 900")
+      expectEqual(name .. ", length", entry.seconds, 15 * MINUTE)
+    end
+  end
+
+  do -- "Logout inside". The clock of the next login starts at a small number.
+    local session = kind.start(CAVERNS)
+    ns.closeSession(session, START + 10 * MINUTE)
+    session = saveAndLoad(session)
+    ns.reopenSession(session, 5, false)
+    ns.resumeSession(session, 100)
+    ns.enterZone(session, 100, unpack(ORGRIMMAR))
+    ns.pauseSession(session, 100 + 2 * MINUTE)
+    expectZones("logout inside, " .. kindName, kind.save(session, 0), "Wailing Caverns",
+      "Wailing Caverns party 600, Orgrimmar 120")
+  end
+
+  -- When the list goes: { what happened to the saved session, name, zones }. Start was in The Barrens.
+  for name, case in pairs({
+    ["an earlier version without counting"] = { function() end, "Wailing Caverns",
+      "Wailing Caverns party 1200, The Barrens 600" },
+    ["an earlier version has counted"] = { function(saved) saved.activeSeconds = saved.activeSeconds + 1200 end,
+      "The Barrens", "none" },
+    ["an earlier version has counted a moment"] = {
+      function(saved) saved.activeSeconds = saved.activeSeconds + 0.125 end, "The Barrens", "none" },
+    ["started with an earlier version"] = {
+      function(saved) saved.zones, saved.inZone, saved.zonedSeconds = nil, nil, nil end, "The Barrens", "none" },
+    ["without a list"] = { function(saved) saved.zones = nil end, "The Barrens", "none" },
+    ["a damaged list"] = { function(saved) saved.zones = "text" end, "The Barrens", "none" },
+  }) do
+    for _, isReload in ipairs({ false, true }) do
+      local at = ("%s, after a %s, %s"):format(name, isReload and "reload" or "login", kindName)
+      local session = stay(kind, { { BARRENS, 10 * MINUTE }, { CAVERNS, 20 * MINUTE } })
+      ns.closeSession(session, START + 30 * MINUTE)
+      session = saveAndLoad(session)
+      case[1](session)
+      local seconds = session.activeSeconds
+      ns.reopenSession(session, START + HOUR, isReload)
+      expectZones(at, kind.save(saveAndLoad(session), HOUR), case[2], case[3])
+      expectEqual(at .. ", length", ns.getSeconds(session, START + HOUR), seconds)
+
+      -- Without a list it goes on as an old one, and nothing is left that a list could grow from.
+      ns.resumeSession(session, START + HOUR)
+      enter(session, HOUR, CAVERNS)
+      if case[3] == "none" then
+        expectEqual(at .. ", number of the zone", session.inZone, nil)
+        expectEqual(at .. ", time of the zones", session.zonedSeconds, nil)
+      end
+      local entry = kind.save(session, 2 * HOUR)
+      expectZones(at .. ", an hour later", entry, case[2],
+        case[3] == "none" and "none" or "Wailing Caverns party 4800, The Barrens 600")
+      expectEqual(at .. ", length an hour later", entry.seconds, seconds + HOUR)
+    end
+  end
+
+  -- Many pauses, logouts, reloads and changes of zone with fractions. Each zone is counted a second time here.
+  math.randomseed(1)
+  for round = 1, 200 do
+    local name = ("round %d, %s"):format(round, kindName)
+    local places = { BARRENS, CAVERNS, ORGRIMMAR, NOWHERE, { "Wailing Caverns" } }
+    local expected, total, now, present = {}, 0, START + math.random(), BARRENS
+    local session = kind.start(BARRENS)
+    ns.pauseSession(session, START)
+    ns.resumeSession(session, now)
+    for _ = 1, 60 do
+      local passed, act = 1000 * math.random() ^ 4, math.random(5)
+      now = now + passed
+      if session.runningSince then
+        expected[present], total = (expected[present] or 0) + passed, total + passed
+      end
+      if act == 1 then
+        ns.pauseSession(session, now)
+      elseif act == 2 then
+        ns.closeSession(session, now)
+        session, now = saveAndLoad(session), math.random(2) == 1 and now + 5 or math.random()
+        ns.reopenSession(session, now, math.random(2) == 1)
+        assert(session.zones, name .. ": the list is lost")
+      else
+        ns.resumeSession(session, now)
+      end
+      if session.runningSince then
+        present = places[math.random(#places)]
+        ns.enterZone(session, now, unpack(present))
+      end
+    end
+    ns.pauseSession(session, now)
+
+    local function expectClose(what, actual, wanted)
+      assert(math.abs(actual - wanted) < 1e-6, ("%s, %s: expected %.9f, got %.9f"):format(name, what, wanted, actual))
+    end
+    expectClose("length", session.activeSeconds, total)
+    local sum = expected[NOWHERE] or 0
+    for _, zone in ipairs(session.zones) do
+      for _, place in ipairs(places) do
+        if place[1] == zone.name and place[2] == zone.kind then
+          expectClose(zone.name, zone.seconds, expected[place] or 0)
+        end
+      end
+      sum = sum + zone.seconds
+    end
+    expectClose("all zones and the time without one", sum, session.activeSeconds)
+  end
+end
+
+do -- "Started at different places": each session has only what happened after its own Start.
+  local gold = KINDS.gold.start(BARRENS)
+  enter(gold, 8 * MINUTE, CAVERNS)
+  local xp = ns.startXPSession(START + 10 * MINUTE, 22, 100, 1000, STARTED_AT, unpack(CAVERNS))
+  xp.kills = 5000
+  expectZones("started at different places, gold", toEntry(gold, 30 * MINUTE), "Wailing Caverns",
+    "Wailing Caverns party 1320, The Barrens 480")
+  expectZones("started at different places, XP", toXPEntry(xp, 30 * MINUTE), "Wailing Caverns",
+    "Wailing Caverns party 1200")
+end
+
+do -- "Highest level in a dungeon": the reading stops the session, and nothing after it counts.
+  local session = ns.startXPSession(START, 59, 100, 1000, STARTED_AT, unpack(BARRENS))
+  enter(session, 5 * MINUTE, CAVERNS)
+  ns.readXP(session, START + 25 * MINUTE, 60, 0, 0, true)
+  enter(session, 45 * MINUTE, BARRENS)
+  expectZones("highest level in a dungeon", toXPEntry(session, HOUR), "Wailing Caverns",
+    "Wailing Caverns party 1200, The Barrens 300")
 end
 
 -- Loot messages
