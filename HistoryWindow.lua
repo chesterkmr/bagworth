@@ -405,7 +405,10 @@ function ns.createHistory(kind)
     ns.fitTexts(window)
     measure(entries, title, upperText, lowerText)
     layOut()
-    holdCorner()
+    -- What the client does with new anchors while it moves the window is not known. The end of a drag sets them.
+    if not window.isBeingDragged then
+      holdCorner()
+    end
 
     window:SetTitle(title)
     light:SetShown(best ~= nil)

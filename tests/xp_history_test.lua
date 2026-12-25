@@ -299,13 +299,20 @@ local function newGame(entries, options)
 
   -- left, top: from the upper left corner of the screen. When the mouse is released, the game picks the anchor. Here it
   -- is the lower right corner.
-  function game.drag(dragged, left, top)
-    dragged.scripts.OnDragStart(dragged, "LeftButton")
+  function game.carryOn(dragged, left, top)
     dragged.points = { BOTTOMRIGHT = {
       relativeTo = uiParent, relativePoint = "BOTTOMRIGHT", x = left + dragged.width - SCREEN_WIDTH,
       y = SCREEN_HEIGHT - top - dragged.height,
     } }
-    dragged.scripts.OnDragStop(dragged)
+  end
+  function game.startDrag(dragged, left, top)
+    dragged.scripts.OnDragStart(dragged, "LeftButton")
+    game.carryOn(dragged, left, top)
+  end
+  function game.drop(dragged) dragged.scripts.OnDragStop(dragged) end
+  function game.drag(dragged, left, top)
+    game.startDrag(dragged, left, top)
+    game.drop(dragged)
   end
   -- The edges count from the upper left corner of the screen.
   function game.openBag(left, right, top, bottom)
@@ -747,6 +754,8 @@ end
 local FELWOOD = "ANCHOR_RIGHT Total: 31,600\nKills: 20,000 (gold)\nQuests: 11,000 (gold)\nOther: 600 (gold)\n\n"
   .. "Not compared: level 52, you are level 23. (white)"
 local DUSKWOOD = "ANCHOR_RIGHT Total: 14,000\nKills: 10,000 (gold)\nQuests: 3,000 (gold)\nOther: 1,000 (gold)"
+local LOCH_MODAN = "ANCHOR_RIGHT Total: 5,000\nKills: 5,000 (gold)\nQuests: 0 (gold)\nOther: 0 (gold)\n\n"
+  .. "Not compared: level 20, you are level 23. (white)"
 local REDRIDGE = "ANCHOR_RIGHT Total: 1,900\nKills: 1,900 (gold)\nQuests: 0 (gold)\nOther: 0 (gold)\n\n"
   .. "Not compared: under 10 minutes. (white)"
 
@@ -772,7 +781,10 @@ for _, leavesAtOnce in ipairs({ true, false }) do
   expectPointed("both reasons", "Silithus 0.5", "ANCHOR_RIGHT Total: 6,000\nKills: 4,000 (gold)\n"
     .. "Quests: 1,500 (gold)\nOther: 500 (gold)\n\nNot compared: level 52, you are level 23. (white)\n"
     .. "Not compared: under 10 minutes. (white)")
-  game.scroll(1)
+  game.scroll(2)
+  game.point(5)
+  expectPointed("over two levels, the last one counts", "Loch Modan 0.5", LOCH_MODAN)
+  game.scroll(-1)
   game.point(5)
   expectPointed("a short one", "Redridge Mountains 0.5", REDRIDGE)
   game.pointAway()
@@ -1167,6 +1179,46 @@ do -- the highest level, and a level that comes while it is closed
   texts = game.texts
   game.changeColorblindMode()
   expectEqual("texts written for colorblind mode", game.texts, texts)
+end
+
+do -- while the player drags it
+  local game = open(savedEntries())
+  local history = game.BaggregateXPHistory
+  local anchors = 0 -- set by the addon. The client moves the window without them.
+  for _, method in ipairs({ "ClearAllPoints", "SetPoint" }) do
+    local original = history[method]
+    history[method] = function(...)
+      anchors = anchors + 1
+      return original(...)
+    end
+  end
+
+  game.startDrag(history, 500, 60)
+  game.reachLevel(24)
+  expectEqual("a new level during a drag, anchors", anchors, 0)
+  expectEqual("a new level during a drag, title", game.title(), "Best XP per Hour, Levels 22-24")
+  expectEqual("a new level during a drag, rows", game.rows(),
+    (table.concat(LINES, "\n", 1, 5):gsub("gray 50%%", "no bar"))) -- Westfall falls out
+  game.carryOn(history, 700, 100)
+  game.drop(history)
+  assert(anchors > 0, "the end of the drag does not hold the corner")
+  expectEqual("dropped after a new level", game.place(), "700 to 1004, 100 to 472")
+  anchors = 0
+  game.setScale(1)
+  assert(anchors > 0, "nothing holds the corner after the drag")
+  game.close()
+  game.press("History")
+  expectEqual("dropped after a new level and opened again", game.place(), "700 to 1004, 100 to 472")
+
+  anchors = 0
+  game.startDrag(history, 300, 50)
+  game.reachLevel(25)
+  expectEqual("closed in the middle of a drag, anchors before", anchors, 0)
+  game.escape()
+  expectEqual("closed in the middle of a drag, open", game.isOpen(), false)
+  expectEqual("closed in the middle of a drag, moving", history.isMoving, false)
+  game.press("History")
+  expectEqual("closed in the middle of a drag and opened again", game.place(), "300 to 604, 50 to 422")
 end
 
 -- The place on the screen

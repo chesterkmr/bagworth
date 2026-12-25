@@ -227,14 +227,13 @@ end
 local movableWindows = {} -- those that ns.placeWindow keeps apart
 
 -- Lets the player drag the window with the left button. onMoved(window) runs when the drag has ended, also when the
--- window was hidden in the middle of it.
+-- window was hidden in the middle of it. The field isBeingDragged is true until then.
 -- Call this after the window has set its own OnHide, which would otherwise replace the one here.
 function ns.makeMovable(window, onMoved)
-  local isMoving = false
   local function stop()
     -- Only in the middle of a drag: the call alone may already count as "the player has placed this window".
-    if not isMoving then return end
-    isMoving = false
+    if not window.isBeingDragged then return end
+    window.isBeingDragged = false
     window:StopMovingOrSizing()
     onMoved(window)
   end
@@ -243,7 +242,7 @@ function ns.makeMovable(window, onMoved)
   window:SetMovable(true)
   window:RegisterForDrag("LeftButton")
   window:SetScript("OnDragStart", function()
-    isMoving = true
+    window.isBeingDragged = true
     if hinted then -- not the window alone: the mouse may have slipped onto one of its buttons
       ns.hideTooltip(hinted)
     end

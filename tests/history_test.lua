@@ -310,6 +310,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     }, " ")
   end
 
+  function game.title() return window.title.text end
   -- Number, zone, facts, and whether the light is missing
   function game.best()
     local best = { window.number.text, bestZone.text, bestFacts:IsVisible() and factsIn(bestFacts) or "no facts" }
@@ -509,6 +510,7 @@ end
 
 do
   local game = open(savedEntries())
+  expectEqual("title", game.title(), "Best Gold per Hour")
   expectEqual("best session", game.best(), BEST)
   expectRows("rows", game, 1)
   expectEqual("sentence", game.sentence(), "")
@@ -629,6 +631,7 @@ end
 
 do
   local game = open({})
+  expectEqual("nothing saved, title", game.title(), "Best Gold per Hour")
   expectEqual("nothing saved, best session", game.best(), "-- |  | no facts | no light")
   expectEqual("nothing saved, rows", game.rows(), "")
   expectEqual("nothing saved, sentence", game.sentence(), NOTHING_SAVED)
