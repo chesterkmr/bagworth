@@ -1544,18 +1544,18 @@ end
 
 -- Call this at every opening, after the window was measured. Until the player has dragged it, the window goes to the
 -- left edge of the screen or beside what stands there. Other windows never move.
--- tracker: the window to open beside instead, only for the history.
+-- tracker: the window to open beside instead, only for a history.
 function ns.placeWindow(window, tracker)
   if not window:IsUserPlaced() then
     ns.moveTo(window, findPlace(window, tracker)) -- also keeps it from going beyond the left edge
-    if window.state then -- the history has none
+    if window.state then -- a history has none
       window.state.top = nil
     end
   end
   window:Raise()
 end
 
--- Whether the bag panel, a tracker or the history has a place that the player has chosen.
+-- Whether the bag panel, a tracker or a history has a place that the player has chosen.
 function ns.hasMovedWindow()
   for _, window in ipairs(movableWindows) do
     if window:IsUserPlaced() then return true end
@@ -1564,7 +1564,7 @@ function ns.hasMovedWindow()
 end
 
 -- Forgets every place that the player has chosen. What is open goes to its first place at once, as if it was opened in
--- the order bag panel, gold tracker, XP tracker, history. What is closed goes there when it opens.
+-- the order bag panel, gold tracker, XP tracker, gold history, XP history. What is closed goes there when it opens.
 function ns.resetPlaces()
   BaggregateDB.panelSide, BaggregateDB.panelPlace = nil, nil
   for _, window in ipairs(movableWindows) do
@@ -1577,18 +1577,14 @@ function ns.resetPlaces()
     place(true)
   end
 
-  local gold -- the first tracker, because Tracker.lua loads before XP.lua
   for _, window in ipairs(movableWindows) do
-    if window.state then
-      gold = gold or window
-      if window:IsShown() then
-        ns.placeWindow(window)
-      end
+    if window.state and window:IsShown() then
+      ns.placeWindow(window)
     end
   end
   for _, window in ipairs(movableWindows) do
-    if not window.state and window:IsShown() then
-      ns.placeWindow(window, gold:IsShown() and gold or nil)
+    if not window.state and window:IsShown() then -- a history, beside the tracker whose button has opened it
+      ns.placeWindow(window, window.tracker:IsShown() and window.tracker or nil)
     end
   end
 end

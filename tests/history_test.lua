@@ -72,16 +72,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   local edgesOf = standIns.addPlaces(game, Own, uiParent)
 
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
-  -- A text with a width of its own wraps between its words.
-  function Own:GetStringHeight()
-    local letterWidth, lines, right = getLineHeight(self) * LETTER_WIDTH, 1, 0
-    for word in (self.width and self.text or ""):gmatch("%S+") do
-      if right > 0 and right + (1 + #word) * letterWidth > self.width then lines, right = lines + 1, 0 end
-      right = right + (right > 0 and letterWidth or 0) + #word * letterWidth
-    end
-    return lines * getLineHeight(self)
-  end
-  function Own:GetUnboundedStringWidthForText(text) return #text * getLineHeight(self) * LETTER_WIDTH end
+  standIns.addLetters(Own, getLineHeight, LETTER_WIDTH)
 
   function Own:SetAtlas(atlas) self.atlas = atlas end
   function Own:SetValue(value, interpolation)
@@ -94,50 +85,8 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:SetAlpha(alpha) self.alpha = alpha end
 
-  -- The mouse. It rests above the screen until a test moves it.
-
-  local mouse = { x = 0, y = SCREEN_HEIGHT + 1 } -- from the lower left corner of the screen
   local list
-
-  local function isMouseIn(object, left, right, top, bottom) -- numbers: how much the area is smaller than the object
-    local leftEdge, rightEdge, topEdge, bottomEdge = edgesOf(object)
-    return mouse.x >= leftEdge + left and mouse.x <= rightEdge - right
-      and mouse.y <= topEdge - top and mouse.y >= bottomEdge + bottom
-  end
-  function Own:IsMouseOver() return isMouseIn(self, 0, 0, 0, 0) end
-  function Own:SetHitRectInsets(...) self.insets = { ... } end
-  function Own:EnableMouse() self.takesMouse, self.takesClicks = true, true end
-
-  -- A row gets the mouse only within the list, which cuts it off.
-  local function getsMouse(object)
-    if not object.scripts.OnEnter or not object:IsVisible() then return false end
-    local insets = object.insets or { 0, 0, 0, 0 }
-    return list:IsMouseOver() and isMouseIn(object, unpack(insets))
-  end
-  -- Gives the mouse to what lies under it by now, as the game does in the next frame. An X lies above its row.
-  function game.nextFrame()
-    local before, focus = mouse.focus, nil
-    for index = 1, mouse.isCovered and 0 or #created do
-      if getsMouse(created[index]) then focus = created[index] end
-    end
-    if focus == before then return end
-    mouse.focus = focus
-    if before then before.scripts.OnLeave(before) end
-    if focus then
-      focus.scripts.OnEnter(focus)
-      game.nextFrame() -- the X that has just appeared may lie under the mouse
-    end
-  end
-  -- Whether something loses the mouse as soon as it is hidden is not known, so a test can choose with leavesAtOnce.
-  local setShown = Own.SetShown
-  function Own:SetShown(shown)
-    setShown(self, shown)
-    local focus = mouse.focus
-    if focus and not focus:IsVisible() then
-      mouse.focus = nil
-      if game.leavesAtOnce then focus.scripts.OnLeave(focus) end
-    end
-  end
+  standIns.addRowMouse(game, created, Own, edgesOf, uiParent, function(index) return list.getRows()[index] end)
 
   -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
   local function getMoneyString(copper, separatesThousands)
@@ -350,28 +299,6 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   end
   game.scroll = list.scroll
 
-  -- Moves the mouse to the middle of a visible row or of its X.
-  -- index: of the row, from the top. right, down: how far from the middle.
-  local function moveMouse(object, right, down)
-    local leftEdge, rightEdge, topEdge, bottomEdge = edgesOf(object)
-    mouse.x, mouse.y = (leftEdge + rightEdge) / 2 + (right or 0), (topEdge + bottomEdge) / 2 - (down or 0)
-    game.nextFrame()
-  end
-  function game.point(index, right, down) moveMouse(list.getRows()[index], right, down) end
-  function game.pointAtX(index, right, down) moveMouse(list.getRows()[index].delete, right, down) end
-  function game.pointAway()
-    mouse.x, mouse.y = 0, SCREEN_HEIGHT + 1
-    game.nextFrame()
-  end
-  -- Another window appears between the mouse and the history, or goes away.
-  function game.cover(isCovered)
-    mouse.isCovered = isCovered
-    game.nextFrame()
-  end
-  function game.askToDelete(index)
-    game.pointAtX(index)
-    mouse.focus.scripts.OnClick(mouse.focus, "LeftButton", false)
-  end
   game.takeTooltip = tooltip.take
 
   -- What the window shows

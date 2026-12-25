@@ -411,7 +411,7 @@ local function newGame(saved, now, arrival, texts, prices)
     local event = setting == "scale" and "Baggregate.TextSize" or "colorblindMode"
     local count = 0
     for _ in pairs(callbacks[event]) do count = count + 1 end
-    expectEqual("windows that listen to " .. event, count, setting == "scale" and 4 or 3)
+    expectEqual("windows that listen to " .. event, count, setting == "scale" and 5 or 3)
   end
   -- What the options page does with the Text Size of our windows. nil for the game's.
   function game.choose(textSize)
@@ -1380,7 +1380,8 @@ do
   game.type("something else")
   expectEqual("any other word closes the bag panel", game.BaggregatePanel:IsShown(), false)
   expectEqual("any other word closes the tracker", game.isOpen(), true)
-  expectEqual("windows that Escape closes", game.escapeCloses(), "BaggregatePanel BaggregateHistory")
+  expectEqual("windows that Escape closes", game.escapeCloses(),
+    "BaggregatePanel BaggregateHistory BaggregateXPHistory")
 
   game.press("Start")
   game.wait(5)

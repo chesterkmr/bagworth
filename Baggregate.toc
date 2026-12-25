@@ -21,4 +21,5 @@ Tracker.lua
 HistoryWindow.lua
 History.lua
 XP.lua
+XPHistory.lua
 Options.lua

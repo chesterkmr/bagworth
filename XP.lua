@@ -2,7 +2,7 @@
 -- how long the next level will take.
 -- Keeps and draws the XP session of this character, takes the readings of the game's XP bar and listens to the messages
 -- that name the source of XP. Earnings.lua reads them and does the counting, and the parts that look as in the other
--- windows come from UI.lua. Reset saves the session to the XP history.
+-- windows come from UI.lua. Reset saves the session to the XP history, and a button opens it.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -96,6 +96,9 @@ local sources = { kills, quests, other }
 local totalRow = ns.createRow(window, TOTAL, COLUMNS)
 totalRow.border:Hide()
 
+local historyButton = ns.createSwitch(window, HISTORY)
+historyButton:SetPoint("BOTTOMRIGHT", window.content, "BOTTOMRIGHT", 0, 0)
+
 -- What the window says
 
 -- amount: nil or false for "--".
@@ -127,6 +130,7 @@ local function layOut()
   highestWord:SetFontHeight(ns.getTitleHeight())
   ns.fitButton(window.mainButton)
   ns.fitButton(window.resetButton)
+  ns.fitButton(historyButton)
 
   local widths = ns.measureColumns(totalRow)
   widths.name = math.max(
@@ -140,7 +144,8 @@ local function layOut()
   widths.content = math.max(
     widths.content,
     ns.getRowWidth(totalRow, widths),
-    window.mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + window.resetButton:GetWidth(),
+    window.mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + window.resetButton:GetWidth()
+      + sizes.GAP_BEFORE_HISTORY + historyButton:GetWidth(),
     ns.measureWidest(window.note, {
       ns.FIRST_MINUTE, ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing, TOO_LITTLE,
     }),
@@ -370,6 +375,7 @@ local function stop()
     pause(GetTime())
   end
   listen()
+  ns.closeXPHistory() -- from XPHistory.lua. Its only way in is the button in this window.
 end
 
 -- What Start, Pause and Resume do, and the button of the small form
@@ -413,7 +419,18 @@ window.resetButton:SetScript("OnClick", function()
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()
+  if entry then
+    ns.showSavedXP(entry) -- last, so that an error in the history window cannot disturb the tracker
+  end
 end)
+
+historyButton:SetScript("OnClick", function()
+  ns.toggleXPHistory(window) -- from XPHistory.lua, which loads after this file
+end)
+
+function ns.setXPHistoryButton(isOpen)
+  ns.setSwitch(historyButton, isOpen)
+end
 
 -- The tooltip of the small form. The rows are out of sight there, but as up to date as in the large one.
 

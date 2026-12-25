@@ -38,26 +38,26 @@ Nothing changes for the player, and no test changes.
 
 ## 3. The XP history
 
-- [ ] 3.1 Give the tests what the new one needs (`design.md`, "Tests"): in `tests/own_frames.lua` the second question, `UNIT_LEVEL_TEMPLATE` and `MEETINGSTONE_LEVEL`, the mouse on the rows and the breaking of lines from `tests/history_test.lua`. Verify all checks pass with today's Lua files of the addon, and in `git diff tests/history_test.lua` only lines of its stand-ins are gone, no expected value has changed
-- [ ] 3.2 `XPHistory.lua` after `XP.lua` in `Baggregate.toc`, with the window and everything it shows (decisions 1, 7, 8, 12 and 14; sheet, "Parts" to "Tooltip of a row"), and the new `tests/xp_history_test.lua`. Verify all checks pass, and the new test covers:
+- [x] 3.1 Give the tests what the new one needs (`design.md`, "Tests"): in `tests/own_frames.lua` the second question, `UNIT_LEVEL_TEMPLATE` and `MEETINGSTONE_LEVEL`, the mouse on the rows and the breaking of lines from `tests/history_test.lua`. Verify all checks pass with today's Lua files of the addon, and in `git diff tests/history_test.lua` only lines of its stand-ins are gone, no expected value has changed
+- [x] 3.2 `XPHistory.lua` after `XP.lua` in `Baggregate.toc`, with the window and everything it shows (decisions 1, 7, 8, 12 and 14; sheet, "Parts" to "Tooltip of a row"), and the new `tests/xp_history_test.lua`. Verify all checks pass, and the new test covers:
   - the title at levels 1, 2, 23 and 60, and all states of sheet "States", each with number, light, both lines, bars and sentence
   - size 304 by 372 at 100% with a list, and 538 high at 200%. The title fits at 200% with an empty list, and the two lines of "Nothing to compare" fit
   - a compared row and one that is not, at 100%, 110% and 200%: the places of zone, amount, facts and X, 7 lower in the second, and bar with both textures hidden. A row that shows one and then the other after scrolling is right both times
   - every scenario of "Which XP sessions are compared" that is about the list, "The best XP session", "Nothing to compare", "What an XP entry shows" and "Pointing at an XP entry", with the exact lines of the tooltip
   - "Deleting an XP entry", with the text of the question, and "What the XP history leaves out"
   - a long zone, a long character and an amount of 1,234,567 make the window wider and cut nothing off
-- [ ] 3.3 The History button, opening and closing (decision 10; sheet, "The XP tracker" and "Place, motion, sound"). Verify all checks pass, and the tests cover:
+- [x] 3.3 The History button, opening and closing (decision 10; sheet, "The XP tracker" and "Place, motion, sound"). Verify all checks pass, and the tests cover:
   - all scenarios of "XP history window", also at level 60 and without a session, and both sounds
   - the width of the XP tracker with long words on the three buttons, equal in every state and in the small form
   - "The other history" of `options-page` in both directions, "History open" for XP, a login with the XP tracker off, and "History open while the XP tracker gets small"
   - "Both histories ask": Escape closes both questions, the next Escape both histories, and both trackers stay
   - `tests/tracker_test.lua` and `tests/xp_test.lua`: "windows that Escape closes" names one more
-- [ ] 3.4 A new level while it is open (decision 3). Verify all checks pass, and `tests/xp_history_test.lua` covers the three scenarios of "Reaching a level with the XP history open", with the list scrolled to a row and a half: distance and rows stay. While the window is closed the event is not listened to, and colorblind mode draws nothing
-- [ ] 3.5 The place, and Reset Position (decision 11). Verify all checks pass, every place in `tests/history_test.lua` and `tests/xp_test.lua` stays as it is, and new cases cover:
+- [x] 3.4 A new level while it is open (decision 3). Verify all checks pass, and `tests/xp_history_test.lua` covers the three scenarios of "Reaching a level with the XP history open", with the list scrolled to a row and a half: distance and rows stay. While the window is closed the event is not listened to, and colorblind mode draws nothing
+- [x] 3.5 The place, and Reset Position (decision 11). Verify all checks pass, every place in `tests/history_test.lua` and `tests/xp_test.lua` stays as it is, and new cases cover:
   - the places of sheet "Place" at 1365 by 768: the XP tracker alone, all four windows, all four and the bag panel. There the last one opened lies on top
   - all scenarios of "Place of the XP history", and "Beyond the XP history" of `session-history`
   - "Open windows" and "Each history beside its tracker" of `options-page`, with each tracker closed as well, and `ns.hasMovedWindow` for a dragged XP history
-- [ ] 3.6 Verify that gold is as before: `git diff` since the start of group 1 shows no changed expectation in `tests/history_test.lua`, and in `tests/tracker_test.lua` only the two that `design.md` names
+- [x] 3.6 Verify that gold is as before: `git diff` since the start of group 1 shows no changed expectation in `tests/history_test.lua`, and in `tests/tracker_test.lua` only the two that `design.md` names
 
 ## 4. Options page and documentation
 

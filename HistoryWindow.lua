@@ -1,7 +1,7 @@
 -- The window that both histories share: the best session on top, and below it every saved session of all characters,
--- with pointing at a row and deleting. What is different in a history stands in its own file, such as History.lua,
--- which hands it to ns.createHistory. Earnings.lua says what an entry holds and which one is the best, and the parts
--- that look as in the other windows come from UI.lua.
+-- with pointing at a row and deleting. What is different in a history stands in its own file, History.lua or
+-- XPHistory.lua, which hands it to ns.createHistory. Earnings.lua says what an entry holds and which one is the best,
+-- and the parts that look as in the other windows come from UI.lua.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -25,6 +25,7 @@ local LEFT_OUT_WIDTH, GAP_BELOW_LEFT_OUT = 200, 12 -- the width grows with the T
 local GAP_BEFORE_SCROLL_BAR, SCROLL_BAR_WIDTH = 4, 8
 local ROOM_AFTER_ROW = sizes.ROW_OVERHANG + GAP_BEFORE_SCROLL_BAR + SCROLL_BAR_WIDTH
 local INTO_MARGIN = 2 -- how far scroll bar and lines reach beyond the content that ns.fitWindow knows
+local ROOM_BESIDE_TITLE = 6 -- how much less room the frame leaves for the title than for what stands in a row
 
 local OTHER_COLOR = { r = 0.7, g = 0.7, b = 0.7 } -- of the bars that are not the best
 local DELETE_ART = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
@@ -156,8 +157,8 @@ function ns.createHistory(kind)
   end
 
   -- Goes over all entries and not only the visible ones, so that nothing changes its width while the player scrolls.
-  -- upperText, lowerText: of the two notes on top.
-  local function measure(entries, upperText, lowerText)
+  -- title: of the window. upperText, lowerText: of the two notes on top.
+  local function measure(entries, title, upperText, lowerText)
     widths = { gap = ns.scale(GAP_BETWEEN_FACTS) }
     for _, column in ipairs(columns) do
       widths[column.name] = 0
@@ -168,6 +169,7 @@ function ns.createHistory(kind)
 
     widths.row = math.max(
       MIN_ROW_WIDTH,
+      widthOf(window.title, title) + ROOM_BESIDE_TITLE,
       bestRate and widthOf(number, kind.formatRate(bestRate)) or 0,
       widthOf(upperNote, upperText),
       widthOf(lowerNote, lowerText)
@@ -401,7 +403,7 @@ function ns.createHistory(kind)
       upperText, lowerText = kind.sayNothingCompared()
     end
     ns.fitTexts(window)
-    measure(entries, upperText, lowerText)
+    measure(entries, title, upperText, lowerText)
     layOut()
     holdCorner()
 
@@ -472,12 +474,13 @@ function ns.createHistory(kind)
     window:Hide()
   end
 
-  -- tracker: the window to open beside, until the player has dragged this one.
+  -- tracker: the window to open beside, until the player has dragged this one. The field is for ns.resetPlaces.
   local function toggle(tracker)
     if window:IsShown() then
       closeWithSound()
       return
     end
+    window.tracker = tracker
     window:Show()
     ns.placeWindow(window, tracker)
     PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)

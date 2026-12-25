@@ -1,7 +1,8 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
 -- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, its boxes
--- for questions, the parts of the game that only the button in the title bar of the bags, only the history, only the XP
--- window or only the options page needs, and the client's texts about loot and kills.
+-- for questions, the parts of the game that only the button in the title bar of the bags, only the two histories, only
+-- the XP window or only the options page needs, the mouse on the rows of a history, and the client's texts about loot
+-- and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -87,7 +88,7 @@ function standIns.newFrames(named)
   end
 
   for _, name in ipairs({ "CreateTexture", "CreateFontString", "CreateMaskTexture", "CreateAnimationGroup",
-    "CreateAnimation", "GetStatusBarTexture", "GetTitleText" }) do
+    "CreateAnimation", "GetStatusBarTexture" }) do
     Own[name] = newOwn
   end
   for _, name in ipairs({ "GetUnboundedStringWidth", "GetUnboundedStringWidthForText", "GetStringHeight",
@@ -456,6 +457,7 @@ end
 -- height, which every text in it follows. Any font that neither Fonts.xml nor heights has stops the test.
 -- Own: the methods from newFrames. heights: [name] = height of each font of the game at the normal Text Size. A test
 -- may change it before a login. The fonts that only the options page has are known without it.
+-- Also gives the title of a window its font and lets the addon set its text.
 -- Returns GetFontInfo, which knows only the fonts of Fonts.xml, and the function that tells how high a line of a text
 -- is at the moment and how high its font is at the normal Text Size.
 function standIns.addFonts(Own, heights)
@@ -481,6 +483,12 @@ function standIns.addFonts(Own, heights)
     text.font = check(font)
     return text
   end
+  -- DefaultPanelFlatTemplate: Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:549, PortraitFrame.lua:4, 12
+  function Own:GetTitleText()
+    self.titleText = self.titleText or self:CreateFontString(nil, nil, "GameFontNormal")
+    return self.titleText
+  end
+  function Own:SetTitle(title) self:GetTitleText():SetText(title) end
   function Own:SetFontObject(font) self.font = check(font) end
   function Own:SetNormalFontObject(font) self.Text.font = check(font) end
   -- The text of a button has these two while the player points at it and while it is gray.
@@ -497,6 +505,21 @@ function standIns.addFonts(Own, heights)
     return text.fontHeight or font.height, font.normalHeight
   end
   return getFontInfo, getLineHeight
+end
+
+-- Gives every letter the same width, letterWidth of the height of its font. A text with a width of its own wraps
+-- between its words, as in the client.
+-- Own: the methods from newFrames. getLineHeight: from addFonts.
+function standIns.addLetters(Own, getLineHeight, letterWidth)
+  function Own:GetStringHeight()
+    local width, lines, right = getLineHeight(self) * letterWidth, 1, 0
+    for word in (self.width and self.text or ""):gmatch("%S+") do
+      if right > 0 and right + (1 + #word) * width > self.width then lines, right = lines + 1, 0 end
+      right = right + (right > 0 and width or 0) + #word * width
+    end
+    return lines * getLineHeight(self)
+  end
+  function Own:GetUnboundedStringWidthForText(text) return #text * getLineHeight(self) * letterWidth end
 end
 
 -- For EventRegistry.TriggerEvent. callbacks: [event][owner] = function, as the test has kept them.
@@ -617,7 +640,7 @@ end
 function standIns.measureSmall(window, edgesOf)
   local places = {}
   for _, object in ipairs({
-    window.title, window.sizeButton, window.closeButton, window.clockBox, window.pausedWord, window.playButton,
+    window.TitleContainer, window.sizeButton, window.closeButton, window.clockBox, window.pausedWord, window.playButton,
   }) do
     local left, right, top, bottom = edgesOf(object)
     table.insert(places,
@@ -724,6 +747,85 @@ function standIns.newMouse()
   end
 end
 
+-- The mouse of a test on the rows of a history and on their X, by its place on the screen. It rests above the screen
+-- until a test moves it. game gets nextFrame, point, pointAtX, pointAway, cover and askToDelete.
+-- created, Own: from newFrames. edgesOf: from addPlaces, which comes first. uiParent: as for addPlaces.
+-- getRow: returns the row that a test means with the first argument of point, pointAtX and askToDelete.
+function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
+  local function getRestingPlace() return 0, uiParent.height + 1 end -- from the lower left corner of the screen
+  local mouse = {}
+  mouse.x, mouse.y = getRestingPlace()
+
+  local function isMouseIn(object, left, right, top, bottom) -- numbers: how much the area is smaller than the object
+    local leftEdge, rightEdge, topEdge, bottomEdge = edgesOf(object)
+    return mouse.x >= leftEdge + left and mouse.x <= rightEdge - right
+      and mouse.y <= topEdge - top and mouse.y >= bottomEdge + bottom
+  end
+  function Own:IsMouseOver() return isMouseIn(self, 0, 0, 0, 0) end
+  function Own:SetHitRectInsets(...) self.insets = { ... } end
+  function Own:EnableMouse() self.takesMouse, self.takesClicks = true, true end
+
+  -- The list that a row or its X lies in, nil for everything else
+  local function listOf(object)
+    while object and rawget(object, "scripts") do -- not a window of the game
+      if rawget(object, "getRows") then return object end
+      object = object.parent
+    end
+  end
+  -- A row gets the mouse only within its list, which cuts it off.
+  local function getsMouse(object)
+    if not object.scripts.OnEnter or not object:IsVisible() then return false end
+    local list, insets = listOf(object), object.insets or { 0, 0, 0, 0 }
+    return list ~= nil and list:IsMouseOver() and isMouseIn(object, unpack(insets))
+  end
+  -- Gives the mouse to what lies under it by now, as the game does in the next frame. An X lies above its row.
+  function game.nextFrame()
+    local before, focus = mouse.focus, nil
+    for index = 1, mouse.isCovered and 0 or #created do
+      if getsMouse(created[index]) then focus = created[index] end
+    end
+    if focus == before then return end
+    mouse.focus = focus
+    if before then before.scripts.OnLeave(before) end
+    if focus then
+      focus.scripts.OnEnter(focus)
+      game.nextFrame() -- the X that has just appeared may lie under the mouse
+    end
+  end
+  -- Whether something loses the mouse as soon as it is hidden is not known, so a test can choose with leavesAtOnce.
+  local setShown = Own.SetShown
+  function Own:SetShown(shown)
+    setShown(self, shown)
+    local focus = mouse.focus
+    if focus and not focus:IsVisible() then
+      mouse.focus = nil
+      if game.leavesAtOnce then focus.scripts.OnLeave(focus) end
+    end
+  end
+
+  -- Moves the mouse to the middle of a visible row or of its X. right, down: how far from the middle.
+  local function moveMouse(object, right, down)
+    local leftEdge, rightEdge, topEdge, bottomEdge = edgesOf(object)
+    mouse.x, mouse.y = (leftEdge + rightEdge) / 2 + (right or 0), (topEdge + bottomEdge) / 2 - (down or 0)
+    game.nextFrame()
+  end
+  function game.point(row, right, down) moveMouse(getRow(row), right, down) end
+  function game.pointAtX(row, right, down) moveMouse(getRow(row).delete, right, down) end
+  function game.pointAway()
+    mouse.x, mouse.y = getRestingPlace()
+    game.nextFrame()
+  end
+  -- Another window appears between the mouse and the history, or goes away.
+  function game.cover(isCovered)
+    mouse.isCovered = isCovered
+    game.nextFrame()
+  end
+  function game.askToDelete(row)
+    game.pointAtX(row)
+    mouse.focus.scripts.OnClick(mouse.focus, "LeftButton", false)
+  end
+end
+
 -- The fields of a saved table in words, such as "isOpen true"
 function standIns.listFields(saved)
   local fields = {}
@@ -757,7 +859,9 @@ end
 -- Blizzard_StaticPopup/StaticPopup.lua:309, 450, 695, 846
 local function newQuestions()
   local boxes, known = {}, {}
-  for _, name in ipairs({ "BAGGREGATE_DELETE_SESSION", "BAGGREGATE_RESET_POSITION", "BAGGREGATE_DEFAULTS" }) do
+  for _, name in ipairs({
+    "BAGGREGATE_DELETE_SESSION", "BAGGREGATE_DELETE_XP_SESSION", "BAGGREGATE_RESET_POSITION", "BAGGREGATE_DEFAULTS",
+  }) do
     boxes[name], known[name] = { isOpen = false, count = 0 }, true
   end
   local questions = standIns.strict("StaticPopupDialogs", {}, known)
@@ -793,8 +897,8 @@ local function newQuestions()
   return { StaticPopupDialogs = questions, StaticPopup_Show = ask, StaticPopup_Hide = closeBox }, boxes
 end
 
--- Everything of the game that only the history needs, for the globals of a test, with the boxes for questions. Also
--- returns the box that asks before a session is deleted, and all of them, as newQuestions does.
+-- Everything of the game that only the two histories need, for the globals of a test, with the boxes for questions.
+-- Also returns the box that asks before a gold session is deleted, and all of them, as newQuestions does.
 -- createFrame: what newFrames returned.
 function standIns.newHistoryGlobals(createFrame)
   local VISIBLE_ROWS = 5
@@ -917,6 +1021,8 @@ function standIns.newHistoryGlobals(createFrame)
     end,
     FormatShortDate = function(day, month, year) return ("%d/%02d/%02d"):format(month, day, year) end,
     HISTORY = "History", INCOMPLETE = "Incomplete", UNKNOWN = "Unknown",
+    -- English, because German has "%1$d" in the second, which only the format of the client understands.
+    UNIT_LEVEL_TEMPLATE = "Level %d", MEETINGSTONE_LEVEL = "Level %d-%d",
   }
   for name, value in pairs(questionGlobals) do globals[name] = value end
   return globals, boxes.BAGGREGATE_DELETE_SESSION, boxes

@@ -613,6 +613,7 @@ local function newGame(saved, arrival, fields, texts)
   end
 
   game.tracker, game.escapeCloses = tracker, table.concat(specialFrames, " ")
+  game.historyButton = buttonWith(globals.HISTORY, window)
   return game
 end
 
@@ -811,7 +812,8 @@ wideText = nil
 
 -- Each text of the client counts for the width, shown or not. 32: the edges of the window. A text has 100 letters.
 for name, expected in pairs({
-  START = 32 + (600 + 28) + 8 + (30 + 28), RESET = 32 + (36 + 28) + 8 + (600 + 28),
+  START = 32 + (600 + 28) + 8 + (30 + 28) + 16 + (42 + 28), RESET = 32 + (36 + 28) + 8 + (600 + 28) + 16 + (42 + 28),
+  HISTORY = 32 + (36 + 28) + 8 + (30 + 28) + 16 + (600 + 28),
   COVENANT_MISSIONS_XP_TO_LEVEL = 32 + 600 + 16 + 84, TUTORIAL_TITLE26 = 32 + 600 + 16 + 84,
   QUICKBUTTON_NAME_KILLS = 32 + 32 + 600 + 16 + 84, QUESTS_LABEL = 32 + 32 + 600 + 16 + 84,
   OTHER = 32 + 32 + 600 + 16 + 84, TOTAL = 32 + 32 + 600 + 16 + 84,
@@ -832,6 +834,49 @@ do
   game = open(nil, "login", nil, { GUILD_RECRUITMENT_MAXLEVEL = long })
   game.setScale(2)
   expectEqual("the word in the bar grows as the title does", game.BaggregateXP.width, 32 + 900 + 12)
+end
+
+-- The three buttons. With long words they are the widest part: in every state, and in the small form too.
+for words, width in pairs({
+  [{ 5, 5, 7 }] = 252, [{ 20, 25, 30 }] = 32 + (120 + 28) + 8 + (150 + 28) + 16 + (180 + 28), -- letters of each
+}) do
+  local game = open(nil, "login", { level = 59 }, {
+    START = ("s"):rep(words[1]), RESET = ("r"):rep(words[2]), HISTORY = ("h"):rep(words[3]),
+  })
+  local function readPlaces()
+    local places = {}
+    for _, button in ipairs({ game.BaggregateXP.mainButton, game.BaggregateXP.resetButton, game.historyButton }) do
+      table.insert(places, ("%g to %g"):format(button:GetLeft() - 16, button:GetRight() - 16))
+    end
+    return table.concat(places, ", ")
+  end
+  local places = readPlaces()
+  local gap = game.historyButton:GetLeft() - game.BaggregateXP.resetButton:GetRight()
+  expectEqual("between Reset and History", gap, width == 252 and 20 or 16)
+  expectEqual("the right end of History", places:match("%d+$"), tostring(width - 14))
+  local function expectSame(name)
+    expectEqual("width of the window, " .. name, game.BaggregateXP.width, width)
+    expectEqual("places of the buttons, " .. name, readPlaces(), places)
+    game.clickArrow("Minimize")
+    expectEqual("width of the small form, " .. name, game.BaggregateXP.width, width)
+    expectEqual("History in the small form, " .. name, game.historyButton:IsVisible(), false)
+    game.clickArrow("Maximize")
+  end
+  expectSame("no session")
+  for _, name in ipairs({ "start", "pause", "resume", "reset" }) do
+    if name == "reset" then
+      game.BaggregateXP.resetButton.scripts.OnClick()
+    else
+      game.BaggregateXP.mainButton.scripts.OnClick()
+    end
+    expectSame(name)
+  end
+  game.historyButton.scripts.OnClick()
+  expectSame("history open")
+  game.historyButton.scripts.OnClick()
+  expectSame("history closed")
+  game.reachLevel(0, 2000)
+  expectSame("the highest level")
 end
 
 -- The bar
@@ -2475,11 +2520,10 @@ for name, case in pairs({
   end
 end
 
-do -- "Until the next Start"
+do -- "Until the next Start". Deleting the entry is in tests/xp_history_test.lua.
   local game = resume()
   game.press("Reset")
   for _, step in ipairs({
-    { "deleting the entry", function() table.remove(game.xpEntries(), 1) end },
     { "closing and opening", function() game.close() game.type("xp") end },
     { "a new Text Size", function() game.setScale(2) end },
     { "making it small and large", function() game.clickArrow("Minimize") game.clickArrow("Maximize") end },
@@ -3070,7 +3114,8 @@ do
   game.type("")
   game.escape()
   expectEqual("open after the bags and Escape", game.isOpen(), true)
-  expectEqual("windows that Escape closes", game.escapeCloses, "BaggregatePanel BaggregateHistory")
+  expectEqual("windows that Escape closes", game.escapeCloses,
+    "BaggregatePanel BaggregateHistory BaggregateXPHistory")
   game.showInterface(false)
   game.type("xp")
   game.showInterface(true)
@@ -3401,7 +3446,7 @@ do -- both after a login, never dragged, in all four mixes
   end
 end
 
--- Reset Position
+-- Reset Position. With the XP history: tests/xp_history_test.lua
 
 -- Opens these windows one after the other, each in its own way. names: such as "gold history"
 local function openInOrder(game, names)
