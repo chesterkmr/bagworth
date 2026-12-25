@@ -22,14 +22,30 @@ In `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml` unless a path is giv
 | `PanelTabButtonTemplate` | Tab below a window | 932 |
 | `PanelDragBarTemplate` | Drag handle | 1628 |
 | `PanelResizeButtonTemplate` | Resize corner | 1642 |
+| `TooltipBackdropTemplate` | Dark box with the border of a tooltip, as around the previews on the options page | `Blizzard_SharedXML/SharedTooltipTemplates.xml:111` |
+| `SettingsCheckboxTemplate`, `SettingsDropdownWithButtonsTemplate` | Box to tick, and list with an arrow on each side, as on the game's options pages | `Blizzard_Settings_Shared/Blizzard_SettingControls.xml:80, 191` |
 
 `SetTitle()` comes from `TitledPanelMixin` (`Blizzard_SharedXML/PortraitFrame.lua:12`), which both `DefaultPanel` templates include.
 
 ## Fonts
 
-Sizes are for Latin text. Other alphabets can differ by a point or two.
+Sizes are for Latin text at the normal Text Size. Other alphabets can differ by a point or two.
 
-| Scales with Text Size | Fixed twin | Size |
+Our windows use five fonts of our own from `Fonts.xml`. Each inherits a font of the game, and with it its color, its shadow and the letters of every language. `ns.applyTextSize` in `UI.lua` sets their height.
+
+| Ours | Inherits | Size |
+|---|---|---|
+| `BaggregateFontNormal` | `GameFontNormal` | 12 |
+| `BaggregateFontHighlight` | `GameFontHighlight` | 12 |
+| `BaggregateFontHighlightSmall` | `GameFontHighlightSmall` | 10 |
+| `BaggregateFontDisable` | `GameFontDisable` | 12 |
+| `BaggregateFontNumber` | `NumberFontNormalRight` | 14 |
+
+A sixth one also needs its name in the list in `UI.lua`, or it keeps its height. No font there may be marked `canBeUserScaled`: the game would then set its height too.
+
+The game's own. Do not use those in the left column in our windows: they follow the game's Text Scale and not our Text Size.
+
+| Scales with the game's Text Scale | Fixed twin | Size |
 |---|---|---|
 | `UserScaledFontGameNormal`, `UserScaledFontGameHighlight` | `GameFontNormal`, `GameFontHighlight` | 12 |
 | `UserScaledFontGameHighlightRight` | `GameFontHighlightRight` | 12 |
@@ -40,18 +56,18 @@ Sizes are for Latin text. Other alphabets can differ by a point or two.
 
 Source: `Blizzard_Fonts_Shared/Shared/FontStyles.xml:444-457`, sizes in `Fonts.xml` beside it. The scaling is in `Blizzard_AccessibilityTemplates/TextSizeManager.lua`.
 
-## Settings page
+## Options page
 
-In `Blizzard_Settings_Shared/Blizzard_Settings.lua`. Blizzard's own guide with examples is `Blizzard_ImplementationReadme.lua` in the same folder.
+`Options.lua` builds one canvas page: a frame of our own that the game lays into its options. In `Blizzard_Settings_Shared/Blizzard_Settings.lua`:
 
 | Call | Line |
 |---|---|
-| `Settings.RegisterVerticalLayoutCategory(name)` | 154 |
-| `Settings.RegisterAddOnSetting(category, variable, variableKey, variableTbl, variableType, name, defaultValue)` | 174 |
-| `Settings.CreateCheckbox(category, setting, tooltip)` | 388 |
-| `Settings.CreateSlider(category, setting, options, tooltip)` | 404 |
+| `Settings.RegisterCanvasLayoutCategory(frame, name)` | 162 |
 | `Settings.RegisterAddOnCategory(category)` | 134 |
 | `Settings.OpenToCategory(categoryID, scrollToElementName)` | 144 |
 
-- Use the vertical page. Another addon author reports blocked actions with it when the controller UI is on. Not confirmed: test once with the controller UI, and move to a canvas page only if it happens.
-- Do not hide options with a `shown` condition. Another Forever addon notes that it taints the options search.
+- **A new setting is one more row,** drawn by hand with `addSwitch` or `addList`. The build sheet of `add-options-page` has all sizes. The page has no scroll bar, and there is room for one more row of 26. A second one needs a scroll bar.
+- **Not the page with a list** (`Settings.RegisterVerticalLayoutCategory`, line 154), although the game draws its rows by itself. Lists of addons break the search of the options: typing a word there can end in "blocked from an action only available to the Blizzard UI" (`github.com/Stanzilla/WoWUIBugs/issues/873`, reported on Forever too, build 70170). Another Forever addon notes the same for options hidden with a `shown` condition.
+- **The price:** the search of the options does not find our settings.
+- **Not `Settings.RegisterAddOnSetting`** either (line 174). It belongs to the list and writes the default into our saved table, so a later default would never reach anyone.
+- Reported by another addon author: blocked actions with a list page while the controller UI is on. Whether our page is free of it is not confirmed, see check 5.3 of `add-options-page`.

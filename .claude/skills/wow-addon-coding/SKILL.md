@@ -17,13 +17,19 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 ## Globals and files
 
 - Share between files only through the addon table: `local _, ns = ...` at the top of the file. Name the first value `addonName` only where it is used, or `luacheck` complains.
-- Make everything `local`. The only globals we create are the slash command, the frame name of each window, the two SavedVariables tables, and the three functions that the TOC names for the entry at the minimap: `BaggregateMinimapClick`, `BaggregateMinimapEnter` and `BaggregateMinimapLeave`. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
-- Lua allows 200 locals at a time at the top level of a file, and `UI.lua` holds 198. With three more it does not load, and the addon does not work. Give a new part a file of its own or a `do ... end` block, like the entry at the minimap.
+- Make everything `local`. The only globals we create are the slash command, the frame name of each window, the two SavedVariables tables, the five fonts of `Fonts.xml` (`BaggregateFontNormal`, `BaggregateFontHighlight`, `BaggregateFontHighlightSmall`, `BaggregateFontDisable`, `BaggregateFontNumber`), and the three functions that the TOC names for the entry at the minimap: `BaggregateMinimapClick`, `BaggregateMinimapEnter` and `BaggregateMinimapLeave`. All of them start with `Baggregate` or `SLASH_BAGGREGATE`.
+- Lua allows 200 locals at a time at the top level of a file, and `UI.lua` is close to that. With one too many it does not load, and the addon does not work. What counts are the locals above a place that are still alive there, so the room differs from place to place:
+  - **2 more** fit above or in the `do ... end` block of the entry at the minimap, because the four of that block count while it is open.
+  - **4 more** fit below that block. The file holds 196 at its end.
+  - A `do ... end` block counts the same way while it is open, and costs nothing below its `end`. Right above the block of the minimap a new one has room for 6, further up for more.
+
+  Measured on 2026-12-25 by adding locals to a copy, with LuaJIT. Measure again before you add one at file level. Better give a new part a file of its own or a `do ... end` block, as the text size, the highlight and the entry at the minimap have, and make an `ns.` function of what others call. `tests/toc_test.lua` fails if there is one too many.
 - When `luacheck` reports an unknown WoW global, confirm it exists on Forever before adding it to `.luacheckrc`.
 - Keep `Summary.lua` and `Earnings.lua` free of WoW globals, so that they can be tested outside the game. The first takes a list of items and returns totals. The second gets the time, the readings of the XP bar, the client's texts and the price lookup passed in.
 - Only `Bags.lua` reads what is in the bags, asks for item prices and handles bag events. Item events also go to `Tracker.lua`, but only while a looted item waits for its price.
 - Only `XP.lua` reads XP, level and rested XP.
-- Only `UI.lua`, `Tracker.lua`, `History.lua` and `XP.lua` create anything visible. What several windows draw alike comes from `UI.lua`. That file looks at the game's bag windows, but never at what is in the bags.
+- Only `UI.lua`, `Tracker.lua`, `History.lua`, `XP.lua` and `Options.lua` create anything visible. What several windows draw alike comes from `UI.lua`. That file looks at the game's bag windows, but never at what is in the bags.
+- `Options.lua` only shows and writes what is chosen. What a setting does stands in the file of the window it changes.
 
 ## Read the bags
 
@@ -85,7 +91,8 @@ end
 - Do not use `BAG_UPDATE_DELAYED`. It has failed to fire for bags other than the backpack before, and TradeSkillMaster avoids it on Forever.
 - Scan every bag each time. Tracking single slots is not worth the bugs.
 - No `OnUpdate`.
-- `ColorManager.OnColorDataUpdated` and `TextSizeManager.OnTextScaleUpdated` are not game events. Use `EventRegistry:RegisterCallback(name, handler, owner)` with a table of ours as `owner`; the handler receives `owner` first. `EventRegistry:UnregisterCallback(name, owner)` removes it. Each window needs an owner of its own: an owner has one callback per event, and a second one silently ends the first.
+- **Text Size:** listen to our own `Baggregate.TextSize`, never to the game's `TextSizeManager.OnTextScaleUpdated`. Only `UI.lua` hears that one and passes it on. `ns.applyTextSize()` gives our fonts their height and then triggers our event, so call it after every change of `BaggregateDB.textSize`. Never trigger the game's event: other addons listen to it. For sizes use `ns.scale(value, weight)`, never `TextSizeManager`: the size chosen on the options page replaces the game's.
+- `ColorManager.OnColorDataUpdated`, `TextSizeManager.OnTextScaleUpdated` and `Baggregate.TextSize` are not game events. Use `EventRegistry:RegisterCallback(name, handler, owner)` with a table of ours as `owner`; the handler receives `owner` first. `EventRegistry:UnregisterCallback(name, owner)` removes it. Each window needs an owner of its own: an owner has one callback per event, and a second one silently ends the first.
 
 ## Window
 
@@ -93,7 +100,11 @@ end
 - A window that can be dragged also needs a default position. `ns.placeWindow` gives it one: call it at every opening, after the window was measured. The client stores the position after `StartMoving`, but restores it only for named frames created before `PLAYER_LOGIN`. Source is the wiki; not confirmed on Forever.
 - The bag panel has drag code of its own instead of `ns.makeMovable`. That function leaves a window where it is let go, but the panel has to land beside the bags. It would also put the panel among the windows whose upper edges the others line up with. `SetDontSavePosition(true)` is there because `UI.lua` saves the place itself.
 - A tracker is one frame with two forms. What only the large form shows belongs in `window.body`, what only the small one shows in `window.smallBody`, and title, number and time are in both. `ns.createBarBox`, `ns.createRow` and `ns.createButton` choose `window.body` by themselves.
-- Write `isOpen` and `isSmall` of `window.state` at the click, never in `OnShow` or `OnHide`: these also run when the player hides the whole interface. `top` is also written at an opening and at another Text Size, because both can change the height (decisions 3 and 5 of `minimize-trackers`).
+- Write `isOpen`, `isSmall` and `isOff` of `window.state` at the click, never in `OnShow` or `OnHide`: these also run when the player hides the whole interface. `top` is also written at an opening and at another Text Size, because both can change the height (decisions 3 and 5 of `minimize-trackers`).
+- `isOff` is true while the player has switched the tracker off for this character. `isOpen`, `isSmall` and `top` stay as they are then, so that the window comes back as it was. Only `ns.isOff(window)` decides whether a tracker is off, and `ns.getGoldStatus()` and `ns.getXPStatus()` hand its answer on in their field `isOff`. **Every new way to a tracker, and everything that speaks of its session, has to ask one of them first.**
+- Switch a tracker with `ns.switchTracker(isOn)` or `ns.switchXP(isOn)`, which `ns.connectWindow` returns beside the function of the button. Never set `isOff` or hide the window by hand: the switch also pauses the session through the `stop` of that window, takes the button away, and closes the history with gold. It makes no sound.
+- After every change of a session `ns.drawSession` has to run, through the `draw` of its window. It ends with `ns.drawOptions()`, so that an open options page follows. While the window is closed it does not run. That leaves one small gap today, see "Found while building" in `openspec/open-points.md`.
+- Lay frames over bag slots only with `ns.createOverlay(parent)` and `ns.drawOverlay(overlay, quality, isCounted)`. The preview on the options page uses them too, so it always looks like the bags.
 - Never anchor anything of the game to the panel. It hangs on a bag window, never the other way round. If a protected frame hangs on it, the panel counts as protected too, and the game blocks moving it in combat (decision 16 of `move-bag-panel`, from the wiki).
 - Close on Escape by adding the frame's name to `UISpecialFrames`. Not the two trackers: the game also closes that list when the player loses control of the character, in the middle of a fight.
 - Create row frames once and reuse them. Frames are never freed.
@@ -109,7 +120,7 @@ Taint: once addon code changes something Blizzard's secure code uses, the game b
 - Never write to, hook or script a bag window or an item button of the game, not even with `HookScript`: the game could then block using items in combat. Lay own frames over them instead.
 - Our window is a plain frame, so it may show and hide in combat. Keep it plain: no secure templates, not parented to a protected frame.
 - Baggregate does not sell, move or use items. If a task seems to need that, stop and raise it.
-- Check `InCombatLockdown()` before `Settings.OpenToCategory`. The call behind it is restricted.
+- Check `InCombatLockdown()` before `Settings.OpenToCategory`. The call behind it is restricted. `ns.openOptions()` does both and writes the line into the chat, so every way to the page calls that.
 - `pcall` does not make a protected call legal.
 
 ## Secret values
@@ -128,8 +139,8 @@ Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemI
 - Load the file the way the game does: `assert(loadfile("Summary.lua"))("Baggregate", ns)` with an empty table as `ns`.
 - `Bags.lua` gets its own environment with `setfenv`, in which the WoW functions are small stand-ins. They raise an error for any name they do not have.
 - `tests/highlight_test.lua` does the same with `UI.lua` for the highlight, and also stops when `UI.lua` writes to a bag window, an item button or the tooltip of the game.
-- `tests/panel_test.lua`, `tests/tracker_test.lua`, `tests/history_test.lua` and `tests/xp_test.lua` look at what the four windows show. The first loads every file of the TOC, the other three all but `Bags.lua`.
-- `tests/own_frames.lua` is no test. It holds what several tests share: the stand-ins for our own frames, everything of the game that only the history or only the XP window needs, and the client's texts about loot and kills.
+- `tests/panel_test.lua`, `tests/tracker_test.lua`, `tests/history_test.lua` and `tests/xp_test.lua` look at what the four windows show, `tests/options_test.lua` at the options page. The first loads every file of the TOC, the others all but `Bags.lua`.
+- `tests/own_frames.lua` is no test. It holds what several tests share: the stand-ins for our own frames and fonts, everything of the game that only the history, only the XP window or only the options page needs, and the client's texts about loot and kills. The names of our fonts come from `Fonts.xml`, so a misspelled one stops every test.
 - Cover several qualities, stacks, a price of zero, pending items and empty bags, and for `Bags.lua` every order in which prices and events can arrive.
 - Play whole situations, not only single messages, with recorded lines where there are any, such as a group in which another member loots, and give other players other names than the player's.
 - Expect no value on a rounding tie, such as 1/8 with `%.2f`: not every `luajit` rounds it the same way.

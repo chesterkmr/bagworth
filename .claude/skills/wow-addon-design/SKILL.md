@@ -17,14 +17,17 @@ Read [references/ui-templates.md](references/ui-templates.md) when choosing a te
 - **The game's part before our own.** Look for the place where Blizzard shows the same thing on Forever and use its template or atlas. Draw our own shape only where there is none, and say so in the build sheet. Never use templates that belong to bag or panel management.
 - **Frame:** `DefaultPanelFlatTemplate`, the bags' metal frame without a portrait. The title says what the number is. Content keeps 12 from the background: 18 from the frame on the left, 14 on the right and bottom. In a window with a scroll bar, the bar and the lines around its list end 12 from the frame on the right: `ns.createWindow` and `ns.fitWindow` keep 14, so they reach 2 past the content.
 - **Text colors as Blizzard uses them:** gold for titles, labels and buttons, white for values and sentences, gray only for disabled. No tones of our own.
-- **Fonts:** money in the number font of the bags, everything else in `UserScaledFontGame*`. Where the game's font does not follow Text Size, set its height from `TextSizeManager`.
+- **Fonts:** the five of `Fonts.xml`. They look like the game's: money as the numbers in the bags, everything else as in its windows. Where a text has a font of the game, such as the large number, set its height with `ns.scale`.
 - **Quality color** on borders, bars and marks, never on text.
 - **Item pictures:** the real icon with `WhiteIconFrame`. **Bars:** `common-stat-bar-*`. **Row pointed at:** light strip of the game's lists.
-- **Buttons:** `UIPanelButtonTemplate`. Filters: `WowStyle1FilterDropdownTemplate` with its own menu, and our marks for what is switched off. Its red reset button stays hidden.
+- **Items of the row pointed at** (`add-options-page`): the player chooses how they stand out in the bags. Glow is the default and the game's own glow on new items. Strong glow is the same art twice, White frame is `WhiteIconFrame` without a tint, Only darken the rest leaves them as they are. With these four, black at 0.6 lies over every other slot. Off changes nothing in the bags. No look pulses.
+- **Buttons:** `UIPanelButtonTemplate`. Filters: `WowStyle1FilterDropdownTemplate` with its own menu, and our marks for what is switched off. Its red reset button stays hidden. The last entry of the menu, below a divider, opens the options page.
 - **Not final yet:** dim the number, never show a zero.
 - **Windows that stand alone** (`track-earnings`): close button with our own click handler, because the template's is blocked in combat. Notes get a reserved line. After Reset that line says what became of the session, until the next Start. Reset has a tooltip that explains it before the click. A sum stands below `Options_HorizontalDivider`, without an icon. The main button is bottom left, a button that opens another window bottom right.
 - **XP window** (`track-xp`, with a build sheet of its own): built like the gold tracker. Its bar is not what the number is made of but the level, in the blue and purple of the game's own XP bar: dark what was there before the session, bright what the session added, and a low strip for the rested XP. The time to the next level and the rested XP stand above the three parts of Total, in rows without an icon. XP is written with `BreakUpLargeNumbers`, in the fonts of money.
 - **Small form** (`minimize-trackers`, with a build sheet of its own): both trackers have one, the history and the bag panel do not. The game's red arrow beside the X switches. The small form is as wide as the large one and keeps title, number and time in their places. To the left of them is one button to start and pause, to the right "Paused". Nothing in it flashes. Everything else that the large form shows, every note too, stands in a tooltip while the player points at the window. X, arrow and button have a tooltip as well.
+- **Options page** (`add-options-page`, with a build sheet of its own): one page under AddOns in the game's options. It copies the places, fonts and parts of the game's own pages, not those of our windows, and grows with no text size. Two previews show the highlight and the text size with the same code as the bags and the bag panel. A note stands beside a tracker's box only for what the player would not see otherwise. Everything that cannot be taken back asks first, in the game's own box.
+- **Tracker that is switched off:** button, window, chat line and its part of the entry at the minimap are gone. The button that is left stands in the right corner of the bag panel, and Filter stays at the left end.
 - **Spacing:** 4, 8, 12, 16. **Motion:** only after a changed amount, at most 0.3 s. **Sound:** only the game's own.
 
 ## Quality bar
@@ -50,7 +53,7 @@ The window should feel modern and rich, and be easy and pleasant to use. It does
 - **Use the client's own words** where they exist, because they are already translated: `_G["ITEM_QUALITY" .. quality .. "_DESC"]`, `TOTAL`, `SELL_PRICE`.
 - **Money:** `GetMoneyString(copper, true)`. It separates thousands and switches from coin icons to letters in colorblind mode. In a tooltip use `GameTooltip_AddMoneyLine(GameTooltip, copper)`.
 - **Fonts:** font objects only, never `SetFont` with a file path. A font object switches to the right font per alphabet; a path does not.
-- **Body text:** use the `UserScaledFontGame*` fonts, for money `UserScaledFontNumberNormalRight`. They follow the player's Text Size setting; the plain `GameFont*` ones do not. Not confirmed: how they look in an addon window. Check with a screenshot.
+- **Body text:** use the fonts of `Fonts.xml`, for money `BaggregateFontNumber`. They follow our Text Size: the one chosen on the options page, or else the game's. Not the game's `UserScaledFontGame*`: the game sets their height itself, so our setting would not reach them. The plain `GameFont*` follow neither. Only the options page uses them as they are. Not confirmed: how our fonts look in the game. Check with a screenshot.
 - **Only what the client can draw.** Use the means in `visual-means.md`: Blizzard's art or own shapes, whichever the chosen direction asks for. Ship an own image file only when neither can do it.
 - **No symbols such as ✓ or ▾ in text.** Reported to show as empty boxes. Use a texture.
 - **Say "vendor price", meaning the price the game lists.** Do not promise that a vendor pays it. That is not confirmed.
@@ -59,11 +62,11 @@ The window should feel modern and rich, and be easy and pleasant to use. It does
 
 | Need | Default |
 |---|---|
-| The bag panel | Child of `UIParent`, attached to the bags. It opens and closes with them, so it has no close button. It can be dragged, but only to another side of the bags. While no bag window of the game is open, it can be put anywhere |
+| The bag panel | Child of `UIParent`, attached to the bags. It closes with them, so it has no close button. It opens with them too, unless the player has switched that off. It can be dragged, but only to another side of the bags. While no bag window of the game is open, it can be put anywhere |
 | A window that stands on its own | `DefaultPanelFlatTemplate` with `SetTitle()`, movable. It has no close button of its own: add `UIPanelCloseButtonDefaultAnchors` |
 | Detail about one row | `GameTooltip` |
-| Opening it | `/baggregate`. The trackers also have their buttons on the bag panel and one entry in the game's addon list at the minimap: click for gold, right-click for XP. No minimap button of our own and no library for one |
-| Options, once there is a real one | Vertical Settings page |
+| Opening it | `/baggregate`. The trackers also have their buttons on the bag panel, and there is one entry in the game's addon list at the minimap. A click opens the gold tracker, with gold switched off the XP tracker, and with both off the bag panel. A right-click always opens the options page. No minimap button of our own and no library for one |
+| Options | A row on our page in the game's options, a canvas page. See "Options page" in `ui-templates.md` |
 
 Edit Mode: no documented way for addon frames to join it was found. Use a normal movable frame.
 
@@ -74,7 +77,7 @@ Edit Mode: no documented way for addon frames to join it was found. Use a normal
 - Order rows Poor, Common, Uncommon, Rare, Epic, Legendary. Forever does not use Artifact and Heirloom.
 - Rows must add up to the total. If an item of another quality turns up, give it a row instead of hiding it.
 - Measure text to get row height and money column width. Fixed sizes break with larger text and with long German or Russian words. Never cut off money.
-- Measure again when the client reports `TextSizeManager.OnTextScaleUpdated`.
+- Multiply sizes with `ns.scale`, not with the game's `TextSizeManager`, which does not know the size chosen on the options page. Measure again at our own event `Baggregate.TextSize`.
 - Keep every window on screen. Each can be dragged with the left button. One that stands on its own stays where it is let go. The bag panel lands at a side of the bags, and a blue place shows where.
 - Follow the player's UI scale. Never change it.
 - Body text at least 10 at the normal Text Size, click targets at least 24 by 24. These are community guidance; no Blizzard number was found.
@@ -91,7 +94,7 @@ Decide what each one looks like before any code is written:
 5. All six qualities are present.
 6. The total is very large, for example 123,456 gold 78 silver 90 copper.
 
-Add the states the feature brings with it, such as a paused session.
+Add the states the feature brings with it, such as a paused session or a tracker that is switched off.
 
 ## Tooltips
 
@@ -105,7 +108,7 @@ Run for every change to what the player sees:
 
 - [ ] Colorblind mode on: money shows letters and every row is still understandable
 - [ ] One quality color changed in the game options: the row follows without `/reload`
-- [ ] Text Size at maximum, which is 200%: nothing overlaps or is cut off
+- [ ] Text Size at maximum, which is 200% or Gigantic on the options page: nothing overlaps or is cut off
 - [ ] UI scale at minimum and at maximum
 - [ ] Escape closes every window, such as the bag panel and the history, except those that have to stay open in a fight: the gold tracker and the XP tracker
 - [ ] The longest labels fit

@@ -1,3 +1,36 @@
+## v0.0.6-alpha (unreleased)
+
+For WoW Forever. **A right-click at the minimap now opens the options, and no longer the XP tracker.** Open the XP tracker with the XP button on the bag panel or with `/baggregate xp`. A click still opens the gold tracker. The options are new in this version.
+
+### The options page
+
+- **Where it is:** in the game's options, under AddOns, as the page Baggregate. `/baggregate options`, the new last entry in the menu of Filter, and a right-click on the entry at the minimap open it too.
+- **In a fight** these three do not open it. The chat says so, and the page does not open by itself later. Through the game's own menu it should still open.
+- **The search** in the game's options does not find these settings.
+- **Nothing changes until you touch a setting,** apart from the right-click and the new entry in Filter.
+- **Closing the game's options** also closes your bags, the bag panel and the history. If nothing was open, the game's menu appears. The game does this after every page of its options.
+
+### Settings
+
+- **Open with the bags** can be switched off. Then you open the bag panel with `/baggregate`. It still closes with the bags.
+- **Item highlight** is how the items of a row stand out in your bags while you point at it: Glow as before, Strong glow, White frame, Only darken the rest, or Off. With Off, nothing says any more that some of the items are in closed bags.
+- **Text Size** sets the text of the bag panel, the menu of Filter, the trackers and the history. It replaces the game's Text Scale there, unless you leave it at "Same as the game". Tooltips and the boxes that ask keep the game's size, and the page itself does not grow.
+- **Gold tracker** and **XP tracker** can each be switched off.
+- **What counts for whom:** the two tracker switches count for the character you are playing, all other settings for all your characters.
+
+### A tracker that is switched off
+
+- **Its button, its window and its part of the entry at the minimap are gone,** and nothing is counted. What you loot or gain in XP in that time is never added later.
+- **Its session is paused and kept.** Only the options page mentions it, and no line in the chat reminds you of it.
+- **Without the gold tracker** the history cannot be opened. It is kept. A click at the minimap then opens the XP tracker, and with both trackers off the bag panel.
+- **When you switch it on again,** its window opens at once if it was open before. The session stays paused, and nothing is counted until you press Resume. The page says "Your session is paused." beside the switch.
+
+### Reset Position and Defaults
+
+- **Reset Position** moves the bag panel back to where it stood at first for all your characters, and the trackers and the history for the one you are playing. The places you chose are lost. It asks first.
+- **Defaults** sets everything on the page back, the tracker switches only for the character you are playing. Filter, window places, sessions and the history stay. It asks first.
+- **"All Settings"** in the question of the game's own Defaults button resets this page too, without naming Baggregate.
+
 ## v0.0.5-alpha
 
 For WoW Forever. This version lets you make both trackers small, brings them back after login as you left them, adds an entry at the minimap, and lets you drag the bag panel to another side of your bags.

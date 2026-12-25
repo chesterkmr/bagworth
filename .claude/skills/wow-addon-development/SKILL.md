@@ -40,6 +40,7 @@ Rules:
 
 - Keep one `Baggregate.toc` without a suffix. Its name must match the addon folder's name.
 - Files load from top to bottom. List a new file below the files it uses. A file that is not listed never loads, and `tests/toc_test.lua` fails on it.
+- A listed file may be an `.xml` too, such as `Fonts.xml`, which has to load before `UI.lua`. The test only looks whether it is there and listed. Whether it is well-formed tells `xmllint --noout Fonts.xml`. A Mac brings that tool. On Windows, Git Bash has none: say that the check was not run, and leave it for the Mac.
 - Lines are read up to 1,024 characters.
 - Add a field only when something needs it, such as `X-Curse-Project-ID` with the CurseForge project.
 - `AddonCompartmentFunc`, `AddonCompartmentFuncOnEnter` and `AddonCompartmentFuncOnLeave` make the entry in the game's addon list at the minimap. They name three global functions of `UI.lua`, which stand in `.luacheckrc` too. Change a name in all three files.
@@ -47,7 +48,15 @@ Rules:
 
 ## Saved settings
 
+**A setting of the options page is missing until the player chooses something else than its default.** Missing means the default, and so does a value that the addon does not understand, for example from a later version. Nothing of that kind is deleted.
+
 `BaggregateDB` is saved for the whole account. It holds `hiddenQualities`, with `[quality] = true` for each quality that is switched off, and `history`, the list of the saved sessions of all characters. `Earnings.lua` says what an entry holds, `Tracker.lua` adds them, and `History.lua` shows and deletes them.
+
+Three more hold settings of the options page. `Options.lua` writes them, `UI.lua` does what they say:
+
+- `opensWithBags`: `false` if the bag panel should not open with the bags. Anything else means on.
+- `highlight`: `"strong"`, `"frame"`, `"dark"` or `"off"`. Missing means Glow. `ns.getHighlight()` returns it.
+- `textSize`: `"small"`, `"medium"`, `"large"`, `"extraLarge"`, `"huge"` or `"gigantic"`. Missing means the game's. `ns.getTextSize()` returns it. Call `ns.applyTextSize()` after a change.
 
 Two more fields hold where the player has dragged the bag panel. `UI.lua` reads and writes them. Both are missing until then and get no default. A value that `UI.lua` does not understand counts as missing and is not deleted.
 
@@ -56,18 +65,20 @@ Two more fields hold where the player has dragged the bag panel. `UI.lua` reads 
 
 `BaggregateCharacterDB` is saved for each character. It holds `session`, the session of the gold tracker, and `xpSession`, that of the XP tracker. Each is missing without a session. `Earnings.lua` says what they hold. `Tracker.lua` takes over the first after a login or a reload, `XP.lua` the second, and a damaged one counts as none.
 
-Two more fields hold how the player has left the two windows: `trackerWindow` and `xpWindow`, each `{ isOpen = boolean, isSmall = boolean, top = number }`. `UI.lua` reads and writes them.
+Two more fields hold how the player has left the two windows: `trackerWindow` and `xpWindow`, each `{ isOpen = boolean, isSmall = boolean, top = number, isOff = true }`. `UI.lua` reads and writes them.
 
 - `top` is where the upper edge of the window belongs. It is there only while the window had to move up from there, because its large form had no room at the lower edge of the screen.
+- `isOff` is there only while the player has switched this tracker off for the character. Anything else than `true` means on. The other fields stay as they are, so that the window comes back as it was. v0.0.5-alpha does not know it and may leave the session running, so it is paused again at the login.
 - Without a table there, the window is large, and open if there is a session. So it is at the first login of a character, and once after an update from v0.0.4-alpha or older. The table is then saved at once.
 
 For another setting in `BaggregateDB`:
 
 1. Read and write it only after `ADDON_LOADED` with our own addon name. Saved data is not there before that.
-2. Fill the missing default where `UI.lua` creates the table, behind its own `== nil` check. `x = x or true` turns a saved `false` back on.
-3. Add no version field and no migration code until the shape of the table changes for the first time.
+2. Write no default. Ask for the value the way `ns.getHighlight()` does, so that everything unknown counts as the default. `x = x or true` turns a saved `false` back on. Only a table that has to be there, such as `hiddenQualities`, is created in `UI.lua`, behind its own `== nil` check.
+3. Give it a row on the options page, and set it back in `page.OnDefault` in `Options.lua`.
+4. Add no version field and no migration code until the shape of the table changes for the first time.
 
-The bag panel is the only window whose place `UI.lua` saves itself, apart from `top` above. For the others, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them.
+The bag panel is the only window whose place `UI.lua` saves itself, apart from `top` above. For the others, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them. Reset Position on the options page calls `ns.resetPlaces()`, which uses `SetUserPlaced(false)` to let the client forget its places too. That is not confirmed either, see check 5.5 of `add-options-page`.
 
 Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every opening: for both trackers at the left edge of the screen, for the history beside the gold tracker. It goes past our other windows, with the upper edges in line, and past the bag panel and the bags. A small tracker is placed as if it were large, so that it has room to grow. Without a free place it lies over our other windows. An open window never moves because another one opens, except after a login or a reload: when a dragged tracker comes back, the one that was never dragged looks for its place once more. The others make room for a new window only if it calls `ns.makeMovable`.
 
@@ -107,7 +118,10 @@ You cannot see the game. Give the user the steps that match the change, wait for
 - [ ] Only for a window that can be dragged: `/reload`, open, close, drag, `/reload` again: the position is kept
 - [ ] Make one tracker small and close the other. `/reload`: both are as you left them. Drag the small one to the lower edge of the screen, make it large and small again: it is back in its place
 - [ ] Log in with a paused session whose window is closed: one line in the chat after about three seconds, none after `/reload`
-- [ ] In the game's addon list at the minimap, point at Baggregate, click and right-click: a tooltip, the gold tracker, the XP tracker
+- [ ] In the game's addon list at the minimap, point at Baggregate, click and right-click: a tooltip, the gold tracker, the options page. With gold switched off a click opens the XP tracker, with both off the bag panel
+- [ ] Open the options page in all four ways: `/baggregate options`, Filter, the minimap, the game's own menu. Choose another highlight and another text size: previews, bags and windows follow, and `/reload` keeps them. In a fight only a line in the chat comes for the first three
+- [ ] Switch a tracker off with a running session, then loot or gain XP, and log out and in: no window, no button, no line in the chat. Switch it on again: paused, with the old amounts, open if it was open
+- [ ] Drag every window, use Reset Position and type `/reload`: no old place comes back
 - [ ] Drag the bag panel above the bags, and to a corner while the bags are closed. `/reload`: it opens at both places again. A right-click on its title puts it back, on the left and in the middle
 - [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag
 - [ ] Open the window with empty bags, or as close to that as possible

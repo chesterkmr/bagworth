@@ -6,14 +6,14 @@ For WoW Forever. **In development.**
 
 ## What it does
 
-Open your bags, and a panel titled "Sell Price" opens to the left of them, until you drag it to another side. It closes with the last bag.
+Open your bags, and a panel titled "Sell Price" opens to the left of them, until you drag it to another side. It closes with the last bag. In the [settings](#settings) you can switch off that it opens with them.
 
 - **The number at the top** is the vendor price of everything in the rows below it.
 - **The bar** shows how much of that each item quality makes up.
 - **Each row** is one quality, with its sum and the picture of its most valuable stack.
-- **Point at a row** to see which items it counts. In the open bags they glow in the color of their quality, gray and white ones white, and every other slot goes dark, empty ones too. The rest of the bar darkens as well. If some of the items are in closed bags, a tooltip says how many. A stack counts as one item. This works only in the game's own bag windows, and if none of them is open, the tooltip tells you that.
-- **Filter** at the bottom switches qualities on and off. What is switched off is not in the total. While something is switched off, six small marks beside the button show which: a tall mark is on, a flat gray one is off. The choice is saved for all your characters.
-- **To move the panel**, drag it by any spot except its three buttons. A blue place shows where it will land: at the nearest side of your bags where it fits. It opens there from then on, for all your characters. Right-click its title to put it back on the left. The game's own bags leave room only on the left and above. Right and below need an addon that moves the bags.
+- **Point at a row** to see which items it counts. In the open bags they glow in the color of their quality, gray and white ones white, and every other slot goes dark, empty ones too. The rest of the bar darkens as well. If some of the items are in closed bags, a tooltip says how many. A stack counts as one item. This works only in the game's own bag windows, and if none of them is open, the tooltip tells you that. The [settings](#settings) offer other looks than the glow, and Off.
+- **Filter** at the bottom switches qualities on and off. What is switched off is not in the total. While something is switched off, six small marks beside the button show which: a tall mark is on, a flat gray one is off. The choice is saved for all your characters. The last entry of its menu, Options, opens the [settings](#settings).
+- **To move the panel**, drag it by any spot except its buttons. A blue place shows where it will land: at the nearest side of your bags where it fits. It opens there from then on, for all your characters. Right-click its title to put it back on the left. The game's own bags leave room only on the left and above. Right and below need an addon that moves the bags.
 - **When its side has no room**, for example because the bank is open, the panel steps aside to the first side with room: left, above, right or below. It goes back when its own side has room again, and until then only the tooltip of its title says why. If you drop it where it has only stepped aside to, that is not remembered, and nothing tells you. To keep it there, drag it there while its own side has room. If no side has room, the panel is above the bags and covers their top.
 - **`/baggregate`** shows or hides the panel, also while the bags are closed. Use it if another addon replaces the game's bags. While none of the game's bags is open, you can drag the panel anywhere on the screen, and it opens there the next time none is open, for all your characters. Right-click its title to put it back in the middle. This place and the side beside your bags do not affect each other. Escape closes the panel too.
 
@@ -63,7 +63,7 @@ You can drag the window. It closes with its X and with Escape, and stays open wh
 
 ## The XP tracker
 
-The XP tracker measures how fast you level: your XP per hour, where the XP came from, and how long the next level will take. Open and close it with the **XP** button on the panel, with `/baggregate xp`, or [at the minimap](#at-the-minimap).
+The XP tracker measures how fast you level: your XP per hour, where the XP came from, and how long the next level will take. Open and close it with the **XP** button on the panel or with `/baggregate xp`. While the gold tracker is switched off, a click [at the minimap](#at-the-minimap) does it too.
 
 - **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it and, without asking, throws it away: XP sessions are not saved to the history yet. Pointing at Reset tells you that. Only time and XP of a running session count. The gold tracker has a session of its own, and neither changes the other.
 - **The number at the top** is the XP of the session divided by the counted time, as XP per hour. It appears after one minute. From 1,000 up it is rounded down to three digits followed by zeros.
@@ -83,9 +83,48 @@ Dragging, closing, logging out, `/reload` and a crash work as in the gold tracke
 
 ## At the minimap
 
-The game's addon list at the minimap has an entry for Baggregate. Click it to open or close the gold tracker, right-click it for the XP tracker. Point at it to see gold and XP per hour, and whether each session is running or paused, also while both windows are closed.
+The game's addon list at the minimap has an entry for Baggregate.
+
+- **Click it** to open or close the gold tracker. If you have switched that one off in the [settings](#settings), a click does the same with the XP tracker, and if both are off, with the bag panel.
+- **Right-click it** to open the settings, whichever tracker is on.
+- **Point at it** to see gold and XP per hour, and whether each session is running or paused, also while both windows are closed. A tracker that is off is not mentioned.
 
 The list is the small number at the minimap. If you have no other addon in it, that number is new, and Baggregate has no option to hide it. If another addon hides the list, the entry is gone with it. The buttons on the bag panel and the commands still work.
+
+## Settings
+
+Baggregate has a page of its own in the game's options, under AddOns. `/baggregate options`, **Options** at the end of the menu of Filter, and a right-click on the entry at the minimap open it too.
+
+In a fight these three do not open it: the chat says so, and the page does not open by itself later. Through the game's own menu it should still open. The search in the game's options does not find these settings.
+
+Every change counts at once and is kept. Until you change something, everything is as described above. Open with the bags, Item highlight and Text Size count for all your characters, the switches of the two trackers only for the one you are playing.
+
+- **Open with the bags:** when this is off, the bag panel does not open with your bags. Open it with `/baggregate`. It still closes with the last bag.
+- **Item highlight:** how the items of a row stand out in your bags while you point at it: Glow, Strong glow, White frame, Only darken the rest, or Off. With Off nothing changes in the bags, only the row and its part of the bar light up, and nothing says any more that some of the items are in closed bags. Six slots below it show the look.
+- **Text Size:** for the bag panel, the menu of Filter, the trackers and the history. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A row below it shows the size. The page itself, the tooltips and the boxes that ask do not follow this setting.
+- **Gold tracker** and **XP tracker** switch a tracker off and on, see below.
+- **Reset Position** puts all windows back, see below.
+
+### Switching a tracker off
+
+- **A running session is paused and kept.** The window of the tracker closes. Its button on the bag panel and its part of the entry at the minimap are gone, and `/baggregate tracker` or `/baggregate xp` only says in the chat how to switch it on again.
+- **What you loot or gain in XP while a tracker is off is never added later.** On the screen, only the missing button shows that it is off.
+- **Its paused session is mentioned only on the page.** No line in the chat reminds you of it after logging in.
+- **With the gold tracker off, the history closes too.** It is kept, but you cannot open it or delete sessions from it until you switch the tracker on again.
+- **What came before still counts.** An item you looted before is added to the session when its price arrives. XP whose source the game has not named yet counts as Other, as with Pause.
+- **After switching it on again, nothing is counted until you press Resume.** The window opens at once if it was open before. If it was closed, only the page says that the session is paused, and the line in the chat after the next login.
+
+While a tracker is on and its session is paused, "Your session is paused." stands beside its switch. An XP session that has stopped at level 60 is not mentioned there.
+
+### Reset Position and Defaults
+
+Both ask first.
+
+- **Reset Position** forgets the places you chose. The bag panel goes back to the left of the bags, and without bags to the middle of the screen, for all your characters. The trackers and the history go back only for the character you are playing. What is open moves at once, what is closed stays closed. This cannot be undone. The button is gray while you have not moved any window.
+- **Defaults** at the top of the page sets everything on it back: opening with the bags, the highlight and the text size for all your characters, and the tracker switches for this one. A tracker you had switched off while its window was open opens again at once, still paused. Filter, the places of the windows, the sessions and the history stay.
+- **"All Settings"** in the question of the game's own Defaults button, on any other page of the options, resets this page too, without naming Baggregate. The game asks only once, for everything.
+
+When you close the game's options, the game also closes your bags, the bag panel and the history. If nothing was open, the game's menu appears. It does this after every page of its options.
 
 ## Install
 
@@ -95,7 +134,7 @@ The list is the small number at the minimap. If you have no other addon in it, t
 
 If a later version of the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
-To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc` and the seven `.lua` files beside it into that folder.
+To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the eight `.lua` files beside them into that folder.
 
 ## Development
 
@@ -148,7 +187,10 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 13. With the gold tracker open and the history closed, press XP on the panel. If no window was ever dragged, it opens beside the gold tracker with the upper edges in line, and covers neither that nor the bags. Note the XP on the game's own bar, press Start and kill something: Kills grows by the number in the chat. If Other grows with it, note that chat line. Hand in a quest and discover an area: Quests and Other grow. Total is what the game's bar has gained.
 14. Press Pause and kill something: nothing is added. Press Resume and type `/reload`: the window is open again, and the session goes on. Log out and in again: the window is open, and the session is paused, with the same time and amounts. Press Escape: the window stays open. Press Reset: time and amounts are "--" again, and the history has no new entry.
 15. Start a session in both trackers and click the red arrow of each: only the number, the time and a pause button are left, and the arrow stays under the mouse. Point at the small window: a tooltip shows the amounts. Click the pause button: "Paused" appears. Type `/reload`: both windows are small again. Drag one to the lower edge of the screen and click its arrow: the large window is completely on the screen. Click again: the small one is back in its place.
-16. Open the addon list at the minimap and point at Baggregate: a tooltip shows gold and XP per hour, and whether the sessions are running or paused. Click the entry: the gold tracker closes, or opens in the form it had. Right-click it: the XP tracker does the same.
+16. Open the addon list at the minimap and point at Baggregate: a tooltip shows gold and XP per hour, and whether the sessions are running or paused. Click the entry: the gold tracker closes, or opens in the form it had. Right-click it: the game's options open at the page Baggregate.
+17. On that page, choose another Item highlight and another Text Size, once from the list and once with an arrow: the preview below each follows, and open windows of the addon change their text at once. Close the options, open the bags and point at a row: its items stand out in the look you chose. Open the page with `/baggregate options` and switch "Open with the bags" off. Close the bags and open them again: the panel stays closed until you type `/baggregate`. Type `/reload`: every choice is still there. Click Defaults and then Reset: all of them are back to how they were at first. In a fight, `/baggregate options` opens nothing, and the chat says why.
+18. Start a session in the large gold tracker, press History and switch the gold tracker off on the page: both windows close, Gold is gone from the bag panel, and the page says that session and history are kept. Loot something, log out and in: no window opens, and no line comes in the chat. Point at the entry at the minimap: it shows only XP per hour. Switch the tracker on again: it opens, paused, with the time and amounts it had, and the page says "Your session is paused." Press Resume in its window: the note is gone.
+19. Drag the bag panel, both trackers and the history to other places, and click Reset Position on the page. A box asks: with Cancel nothing moves. Click it again and then Reset: every window that is open stands where it opened at first, and the button is gray. Type `/reload`: no window is back at its old place.
 
 ## License
 

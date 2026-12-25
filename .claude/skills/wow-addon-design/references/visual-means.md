@@ -40,15 +40,15 @@ Each is in `Dump/AtlasInfo.lua` and used by a Blizzard window that loads on Fore
 | `coin-gold`, `coin-silver`, `coin-copper` | 20x20 | Coins, `Blizzard_MoneyFrame/Shared/MoneyFrame.lua:350` |
 
 - To find others, search `Dump/AtlasInfo.lua`, then the Blizzard source. The dump also lists art of windows that Forever never loads: check `AllowLoadGameType` in that window's `.toc`.
-- Atlases that come in quality colors, such as `bags-glow-green`, ignore the player's own colors (`Blizzard_Colors/Mainline/ColorManager.lua:154`). Tint white art instead. Exception: the glow on bag items in `UI.lua` uses them on purpose, so that it looks like the game's own glow on new items (decision 2 of `highlight-bag-items`).
+- Atlases that come in quality colors, such as `bags-glow-green`, ignore the player's own colors (`Blizzard_Colors/Mainline/ColorManager.lua:154`). Tint white art instead. Exception: the glow on bag items in `UI.lua` uses them on purpose, so that it looks like the game's own glow on new items (decision 2 of `highlight-bag-items`). The preview on the options page draws the same glow.
 - Before a design depends on an atlas, let the owner look at it. This line shows one on a gray square; `/reload` removes it:
 
   `/run local f=CreateFrame("Frame",nil,UIParent)f:SetSize(300,200)f:SetPoint("CENTER")local b=f:CreateTexture(nil,"BACKGROUND")b:SetAllPoints()b:SetColorTexture(.3,.3,.3)local t=f:CreateTexture()t:SetAllPoints()t:SetAtlas("damagemeters-background")`
 
 ## Text
 
-- Text Size runs from 86% to 200% (`Blizzard_SettingsDefinitions_Shared/Mainline/Text.lua:73`). A 12 point label becomes 24 high and twice as wide. This decides the layout more than anything else.
-- The largest font that follows it is 16. For a bigger amount take `NumberFontNormalLarge` (16) and set `fontString:SetFontHeight(TextSizeManager:GetScaledValue(24))` on every redraw and on `TextSizeManager.OnTextScaleUpdated` (`Docs/SimpleFontStringAPIDocumentation.lua:519`, `Blizzard_AccessibilityTemplates/TextSizeManager.lua:125`).
+- Text Size runs from 86% to 200% (`Blizzard_SettingsDefinitions_Shared/Mainline/Text.lua:73`), the one on our options page too. A 12 point label becomes 24 high and twice as wide. This decides the layout more than anything else.
+- The largest of our own fonts is 14. For a bigger amount take `NumberFontNormalLarge` (16) and set `fontString:SetFontHeight(ns.scale(24))` on every redraw and at our event `Baggregate.TextSize` (`Docs/SimpleFontStringAPIDocumentation.lua:519`). `ns.fitTexts` does it for the number and the title of a window. For what should grow half as fast, as the title does, pass 0.5 as the second value.
 - Emphasis comes from size and color. There are no font weights to choose from, no letter spacing and no colored gradient in text. A text shadow is one hard copy with an offset.
 - A player can pick a dark quality color. On a bar or an edge beside white text that is harmless; text in that color may become unreadable.
 

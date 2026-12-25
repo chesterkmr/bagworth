@@ -49,7 +49,7 @@ Blizzard's [add-on policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-dev
 2. Only for the first release: let "Install" in README.md point to the zip on the Releases page.
 3. Run `luacheck .` and every test in `tests/`.
 4. The user completes the smoke test. List anything untested, and name each open in-game check that concerns the player's amounts or data. Both go to the user only, not into the release text.
-5. When the user asks for the release, push `main`, then start the release job by hand on `main`. Its log must show `Baggregate.toc`, the Lua files, `LICENSE` and `CHANGELOG.md` in the zip, and nothing else.
+5. When the user asks for the release, push `main`, then start the release job by hand on `main`. Its log must show `Baggregate.toc`, the Lua files, `Fonts.xml`, `LICENSE` and `CHANGELOG.md` in the zip, and nothing else.
 6. Create an annotated tag such as `v0.0.1-alpha` on that same commit and push it.
 7. Check that the release on GitHub has the zip and the right kind.
 

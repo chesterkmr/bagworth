@@ -66,25 +66,25 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 README.md: a section "Settings" after "At the minimap", with the ways to the page, what each setting does and for whom, and everything that "What the player loses or is not told" in the proposal says. Correct what is no longer true for everyone: that the panel opens with the bags, what pointing at a row does, "Click it to open or close the gold tracker, right-click it for the XP tracker" under "At the minimap", "no option to hide it" stays. Under "Install", the `.lua` files are eight now, and `Fonts.xml` belongs to them. Under "Testing in the game", correct the step about the minimap and add one about the page, one about a tracker switched off, and one about Reset Position with `/reload`. Verify `grep -n -i "right-click" README.md` finds the XP tracker nowhere, and `grep -n "seven" README.md` nothing
-- [ ] 4.2 CHANGELOG.md, for players: a new section `## v0.0.6-alpha (unreleased)` above the others. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the sections below are unchanged, and the new one says:
+- [x] 4.1 README.md: a section "Settings" after "At the minimap", with the ways to the page, what each setting does and for whom, and everything that "What the player loses or is not told" in the proposal says. Correct what is no longer true for everyone: that the panel opens with the bags, what pointing at a row does, "Click it to open or close the gold tracker, right-click it for the XP tracker" under "At the minimap", "no option to hide it" stays. Under "Install", the `.lua` files are eight now, and `Fonts.xml` belongs to them. Under "Testing in the game", correct the step about the minimap and add one about the page, one about a tracker switched off, and one about Reset Position with `/reload`. Verify `grep -n -i "right-click" README.md` finds the XP tracker nowhere, and `grep -n "seven" README.md` nothing
+- [x] 4.2 CHANGELOG.md, for players: a new section `## v0.0.6-alpha (unreleased)` above the others. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the sections below are unchanged, and the new one says:
   - **first, that a right-click at the minimap now opens the options and no longer the XP tracker,** and how to open that
   - the page, the ways to it, that it cannot be opened in a fight, and that the search of the options does not find it
   - each setting, which ones count for all characters, and that nothing changes until one is touched
   - what a tracker that is off does not do, that its session is kept and paused, that it stays paused after switching on again until Resume, which the page says beside the switch, and that the history cannot be opened without gold
   - that Reset Position and Defaults ask first, and that "All Settings" of the game resets ours too
-- [ ] 4.3 Skills. Verify after it that `grep -rn "Vertical Settings page\|Use the vertical page\|right-click for XP\|UserScaledFontGame" .claude/skills` finds only the table of the game's fonts and the reasons against, and that each new name of the game in the Lua files and `Fonts.xml` is in `forever-api.md`
+- [x] 4.3 Skills. Verify after it that `grep -rn "Vertical Settings page\|Use the vertical page\|right-click for XP\|UserScaledFontGame" .claude/skills` finds only the table of the game's fonts and the reasons against, and that each new name of the game in the Lua files and `Fonts.xml` is in `forever-api.md`
   - `wow-addon-design`: "Pick the surface" (options: our own canvas page; opening: click and right-click), the rules about fonts, `ns.scale` in place of `TextSizeManager`, the looks of the highlight, and the page under "Chosen direction". In `ui-templates.md` the five fonts beside the game's, and the canvas page with the reason against the vertical one (WoWUIBugs issue 873). In `visual-means.md` how the height of a number is set
   - `wow-addon-coding`: our own event for the text size, `isOff` beside `isOpen` and `isSmall`, `ns.switchTracker`, that every new way to a tracker has to ask for `isOff`, and the line about 200 locals, which is not right today: "With three more it does not load" holds only at the end of the file. It says instead what decision 2 says, with the numbers after this change: how many more fit above the end of the block of the minimap and how many below it, and that a `do ... end` block counts while it is open
   - `wow-addon-development`: the new fields under "Saved settings", that a listed file may be an `.xml`, and the smoke test: the entry at the minimap, the page, a tracker off and on
   - `forever-api.md`: functions, templates, textures and strings that are new, with the sources of the sheet and the design
-- [ ] 4.4 The list of files in `CLAUDE.md`. The owner has agreed to exactly these lines on 2026-12-25: "Yes, update the list". Verify these lines are there and nothing else in it has changed:
+- [x] 4.4 The list of files in `CLAUDE.md`. The owner has agreed to exactly these lines on 2026-12-25: "Yes, update the list". Verify these lines are there and nothing else in it has changed:
   - new, after `Earnings.lua`: "`Fonts.xml`: the five fonts of our windows, which take their size from `UI.lua` and not from the game"
   - new, after `XP.lua`: "`Options.lua`: the page in the game's options with the settings and both previews, the questions of Reset Position and Defaults, and the function that opens it"
   - new, after `tests/xp_test.lua`: "`tests/options_test.lua`: checks what the options page shows, saves and asks, and the ways to it, with the stand-ins of `tests/own_frames.lua`"
   - in the line of `UI.lua`: "the saved choice in `BaggregateDB`" becomes "the saved settings in `BaggregateDB` and what they do"
   - in the line of `tests/toc_test.lua`: "checks that the TOC and the Lua files match and compile" becomes "checks that the TOC and the files match, and that the Lua files compile"
-- [ ] 4.5 Verify `openspec validate --all --strict` passes and all checks pass
+- [x] 4.5 Verify `openspec validate --all --strict` passes and all checks pass
 
 ## 5. In-game checks by the owner
 
