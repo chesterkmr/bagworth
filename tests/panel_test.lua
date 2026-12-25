@@ -78,7 +78,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   local edges, isOpen, names = {}, {}, { [uiParent] = "the screen" }
   local function newWindow(name)
     local function get(edge) return function() return edges[name] and edges[name][edge] end end
-    local window = strict(name, {
+    local window = standIns.newBagWindow(name, {
       IsVisible = function() return isOpen[name] and uiParent:IsShown() or false end,
       GetID = function() return name == "keyring" and -1 or 0 end,
       GetLeft = get("left"), GetTop = get("top"), GetRight = get("right"), GetBottom = get("bottom"),
@@ -130,6 +130,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
+      AddOnRestrictionType = { Combat = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
@@ -165,6 +166,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   for name, text in pairs(standIns.texts.English) do globals[name] = text end -- only for the tracker window
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
+  for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(otherTexts or {}) do globals[name] = text end
@@ -175,7 +177,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
 
   local ns = {}
   game.ns = ns
-  for _, file in ipairs(toc.files) do setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
+  standIns.loadFiles(game, toc, environment, ns)
 
   local function nextFrame()
     local dueTimers = timers
@@ -370,7 +372,8 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   function game.marks()
     local heights = {}
     for _, object in ipairs(created) do
-      local isMark = object.parent and object.parent.width == 44 and object.height
+      -- rawget: the parent can be a window of the game, which has no such field
+      local isMark = object.parent and rawget(object.parent, "width") == 44 and object.height
       if isMark and object:IsVisible() then table.insert(heights, object.height) end
     end
     return table.concat(heights, " ")
@@ -1492,7 +1495,7 @@ do
   local handles = {}
   for _, object in ipairs(game.created) do
     local top = object
-    while top.parent and top ~= game.BaggregatePanel do top = top.parent end
+    while rawget(top, "parent") and top ~= game.BaggregatePanel do top = top.parent end -- up to a window of the game
     if object.dragButton and top == game.BaggregatePanel then table.insert(handles, object) end
   end
   expectEqual("number of parts that can be dragged", #handles, 2)

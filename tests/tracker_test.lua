@@ -167,13 +167,15 @@ local function newGame(saved, now, arrival, texts, prices)
     RETRIEVING_ITEM_INFO = LOADING, QUEUED_STATUS_SUSPENDED = "Paused",
 
     -- Only for the bag panel
-    ContainerFrameCombinedBags = strict("bag window", {
+    ContainerFrameCombinedBags = standIns.newBagWindow("bag window", {
       IsVisible = function() return false end, GetLeft = doNothing, GetTop = doNothing,
     }),
+    ContainerFrame1 = standIns.newBagWindow("backpack", { IsVisible = function() return false end }),
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
+      AddOnRestrictionType = { Combat = 0 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
@@ -187,6 +189,7 @@ local function newGame(saved, now, arrival, texts, prices)
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
+  for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(ENGLISH) do globals[name] = text end
@@ -204,9 +207,7 @@ local function newGame(saved, now, arrival, texts, prices)
     if game.onAsk then game.onAsk(link) end
     return price, 0 -- a Poor item
   end
-  for _, file in ipairs(toc.files) do
-    if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
-  end
+  standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
 
   function game.fire(event, ...)
     for index = 1, #created do

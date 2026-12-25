@@ -185,13 +185,15 @@ local function newGame(saved, arrival, fields, texts)
     NORMAL_FONT_COLOR = gold, DISABLED_FONT_COLOR = gold, ColorManager = colorManager,
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", SELL_PRICE = "Sell Price",
     RETRIEVING_ITEM_INFO = "Retrieving item information", QUEUED_STATUS_SUSPENDED = "Paused",
-    ContainerFrameCombinedBags = strict("bag window", bagMembers),
+    ContainerFrameCombinedBags = standIns.newBagWindow("bag window", bagMembers),
+    ContainerFrame1 = standIns.newBagWindow("backpack", { IsVisible = function() return false end }),
     BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
+      AddOnRestrictionType = { Combat = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
@@ -206,7 +208,7 @@ local function newGame(saved, arrival, fields, texts)
   local historyGlobals, _, boxes = standIns.newHistoryGlobals(createFrame)
   for _, values in ipairs({
     historyGlobals, xpGlobals, tooltipGlobals, standIns.newOptionsGlobals(game, createFrame, uiParent),
-    standIns.texts.English, texts or {},
+    standIns.newButtonGlobals(game), standIns.texts.English, texts or {},
   }) do
     for name, value in pairs(values) do globals[name] = value end
   end
@@ -220,9 +222,7 @@ local function newGame(saved, arrival, fields, texts)
     startBagWatch = function(callback) callback(bagItems) end, stopBagWatch = doNothing,
     getVendorPrice = function() return 50 end,
   }
-  for _, file in ipairs(toc.files) do
-    if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
-  end
+  standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
 
   function game.fire(event, ...)
     for index = 1, #created do
@@ -990,7 +990,7 @@ local MOVES = "Moves the bag panel and this character's trackers and history bac
 local NOTHING_MOVED = "You have not moved any window."
 local EXPLANATIONS = {
   ["Open with the bags"] = "The bag panel opens and closes together with your bags. When this is off, open it with "
-    .. "/baggregate.",
+    .. "the coin at the top of your backpack.",
   ["Item highlight"] = "How the items of one quality stand out in your bags while you point at its row on the bag "
     .. "panel.",
   ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its button, its window, the "

@@ -164,6 +164,7 @@ local function newGame(saved, arrival, fields, texts)
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
+      AddOnRestrictionType = { Combat = 0 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     START = "Start", RESET = "Reset", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
@@ -174,9 +175,10 @@ local function newGame(saved, arrival, fields, texts)
     UnitName = function() return "Anna" end,
     GetMoneyString = function(copper) return copper .. "c" end, COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     ITEMS = "Items", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = "Retrieving item information",
-    ContainerFrameCombinedBags = strict("bag window", {
+    ContainerFrameCombinedBags = standIns.newBagWindow("bag window", {
       IsVisible = function() return false end, GetLeft = doNothing, GetTop = doNothing,
     }),
+    ContainerFrame1 = standIns.newBagWindow("backpack", { IsVisible = function() return false end }),
     NUM_CONTAINER_FRAMES = 0,
     NORMAL_FONT_COLOR = gold, ColorManager = {
       GetColorDataForItemQuality = function() return gold end,
@@ -191,6 +193,7 @@ local function newGame(saved, arrival, fields, texts)
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
+  for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs(xpGlobals) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end
@@ -205,9 +208,7 @@ local function newGame(saved, arrival, fields, texts)
     startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing,
     getVendorPrice = function() return game.price end, -- of every item, nil while it is loading
   }
-  for _, file in ipairs(toc.files) do
-    if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
-  end
+  standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
 
   function game.fire(event, ...)
     for index = 1, #created do

@@ -324,7 +324,8 @@ line:SetPoint("TOP", page, "TOP", 0, -LINE_TOP)
 
 addHeading("Bag Panel")
 addSwitch("Open with the bags",
-  "The bag panel opens and closes together with your bags. When this is off, open it with /baggregate.",
+  "The bag panel opens and closes together with your bags. When this is off, open it with the coin at the top of "
+    .. "your backpack.",
   function() return BaggregateDB.opensWithBags ~= false end,
   function(isOn)
     if isOn then

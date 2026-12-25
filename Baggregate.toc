@@ -16,6 +16,7 @@ Bags.lua
 Earnings.lua
 Fonts.xml
 UI.lua
+BagButton.lua
 Tracker.lua
 History.lua
 XP.lua

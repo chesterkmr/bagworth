@@ -1,7 +1,7 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
 -- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, its boxes
--- for questions, the parts of the game that only the history, only the XP window or only the options page needs, and
--- the client's texts about loot and kills.
+-- for questions, the parts of the game that only the button in the title bar of the bags, only the history, only the XP
+-- window or only the options page needs, and the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -52,6 +52,22 @@ function standIns.newWritable(toc)
   local writable = { SLASH_BAGGREGATE1 = true }
   for _, name in pairs(toc.entry) do writable[name] = true end
   return writable
+end
+
+-- Loads the files of the addon in their order, as the game does.
+-- game: what newFrames got. toc: from readToc. leftOut: the file that the test does without, nil for none.
+function standIns.loadFiles(game, toc, environment, ns, leftOut)
+  game.isLoading = true
+  for _, file in ipairs(toc.files) do
+    if file ~= leftOut then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
+  end
+  game.isLoading = false
+end
+
+-- Returns the window of the game that a frame of ours lies in, nil for none.
+local function findGameWindow(frame)
+  while frame and rawget(frame, "scripts") do frame = frame.parent end
+  return frame
 end
 
 -- named: gets every frame that has a name, under that name. named.cursor is the picture of the cursor, nil for the
@@ -134,9 +150,14 @@ function standIns.newFrames(named)
   function Own:Show() self:SetShown(true) end
   function Own:Hide() self:SetShown(false) end
 
-  local function createFrame(_, name, parent, template)
+  local function createFrame(frameType, name, parent, template)
+    -- The game's controller navigation looks for the buttons of an open window anew when a frame is created in it, and
+    -- is refused that in a fight: Blizzard_GamepadSmartNavigation/SmartNavigation.lua:260, 1032, 1799. While the files
+    -- load, no window is open.
+    local window = findGameWindow(parent)
+    assert(not window or named.isLoading and not window:IsVisible(), "a frame is created inside a window of the game")
     local frame = newOwn(parent)
-    frame.template = template
+    frame.frameType, frame.template = frameType, template
     if name then named[name] = frame end
     if template then
       frame.Text, frame.TitleContainer = newOwn(frame), newOwn(frame)
@@ -511,6 +532,36 @@ function standIns.reopenBags(act, closed, opened, isByEvents)
   end
 end
 
+-- A bag window of the game with its X, which is all that the button in its title bar asks for. Nothing can be written
+-- into either. The X is in every window of this kind and has level 510:
+-- Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:134, 670-674
+-- members: what the test needs of the window itself.
+function standIns.newBagWindow(label, members)
+  members.CloseButton = standIns.strict("X of " .. label, { GetFrameLevel = function() return 510 end })
+  return standIns.strict(label, members)
+end
+
+-- What else of the game only the button in the title bar of the bags needs, for the globals of a test. Whether there is
+-- a fight says game.options.isInFight, from newOptionsGlobals.
+function standIns.newButtonGlobals(game)
+  return {
+    -- Blizzard_GamepadSmartNavigation/Utility.lua:46. In a fight the game refuses it and writes that into the chat:
+    -- SecureHelper.lua:26, 47-79 in the same folder.
+    SmartNavigation_MarkFrameIgnored = function(button)
+      assert(not game.options.isInFight, "an action of the addon is blocked in a fight")
+      assert(button.frameType == "Button" and rawget(button, "scripts"), "the mark is only for a button of ours")
+      button.marks = (button.marks or 0) + 1
+    end,
+    -- Blizzard_APIDocumentationGenerated/RestrictedActionsDocumentation.lua:55
+    C_RestrictedActions = standIns.strict("C_RestrictedActions", {
+      IsAddOnRestrictionActive = function(restriction)
+        assert(restriction == 0, "the addon asks for something else than a fight")
+        return game.options.isInFight
+      end,
+    }),
+  }
+end
+
 -- The small form of a tracker
 
 local PLAY, PAUSE = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-", "Interface\\TimeManager\\PauseButton"
@@ -606,7 +657,8 @@ function standIns.newTooltip(gold)
   function methods.IsOwned(_, owner) return tooltip.owner == owner end
   function methods.SetPoint(_, point, relativeTo, relativePoint, x, y)
     assert(tooltip.anchor == "ANCHOR_NONE" and not tooltip.place, "the tooltip already has a place")
-    assert(relativeTo.template == "DefaultPanelFlatTemplate", "the tooltip does not hang on a window")
+    assert(relativeTo.template == "DefaultPanelFlatTemplate"
+      or relativeTo == tooltip.owner and findGameWindow(relativeTo), "the tooltip hangs on something else")
     tooltip.place = ("%s at %s %g %g"):format(point, relativePoint, x, y)
   end
   function methods.Show() tooltip.isShown = true end
@@ -985,7 +1037,10 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
       InitTooltip = initTooltip,
     }),
     SettingsTooltip = game.settingsTooltip,
-    InCombatLockdown = function() return options.isInFight end,
+    InCombatLockdown = function()
+      assert(not game.isLoading, "whether this already tells of a fight while the files load is not known")
+      return options.isInFight
+    end,
     ERR_NOT_IN_COMBAT = "You can't do that while in combat",
     OPTIONS = "Options", PREVIEW = "Preview", OFF = "Off",
     SETTINGS_DEFAULTS = "Defaults", RESET_POSITION = "Reset Position",

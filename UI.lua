@@ -878,6 +878,7 @@ end
 local panel = ns.createWindow("BaggregatePanel", SELL_PRICE)
 local content, light, number = panel.content, panel.light, panel.number
 table.insert(UISpecialFrames, "BaggregatePanel") -- Escape closes it
+ns.panel = panel -- for BagButton.lua
 
 -- A second light on top of the first, seen only while it fades after the total has changed.
 local flare = content:CreateTexture(nil, "BORDER")

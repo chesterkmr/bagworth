@@ -30,8 +30,8 @@
 
 ## 2. The coin
 
-- [ ] 2.1 Give the tests what the button needs, and add `BagButton.lua`, still empty, after `UI.lua` in `Baggregate.toc` (`design.md`, "Tests"): in `tests/own_frames.lua` the two windows with their `CloseButton`, `SmartNavigation_MarkFrameIgnored`, `C_RestrictedActions` and the tooltip at the button, used in all five tests that load the files of the TOC. Two finders in `tests/panel_test.lua` ask the parent of every frame, `game.marks` and the one that collects what can be dragged, and have to stop at a window of the game. Verify all checks pass, and `tests/highlight_test.lua` is unchanged
-- [ ] 2.2 Build both buttons with their states, the click and the mark for the controller (decisions 1 to 5 and 7; sheet, "Parts" and "States"), and `ns.panel` in `UI.lua`. Verify all checks pass, and the new `tests/button_test.lua` covers:
+- [x] 2.1 Give the tests what the button needs, and add `BagButton.lua`, still empty, after `UI.lua` in `Baggregate.toc` (`design.md`, "Tests"): in `tests/own_frames.lua` the two windows with their `CloseButton`, `SmartNavigation_MarkFrameIgnored`, `C_RestrictedActions` and the tooltip at the button, used in all five tests that load the files of the TOC. Two finders in `tests/panel_test.lua` ask the parent of every frame, `game.marks` and the one that collects what can be dragged, and have to stop at a window of the game. Verify all checks pass, and `tests/highlight_test.lua` is unchanged
+- [x] 2.2 Build both buttons with their states, the click and the mark for the controller (decisions 1 to 5 and 7; sheet, "Parts" and "States"), and `ns.panel` in `UI.lua`. Verify all checks pass, and the new `tests/button_test.lua` covers:
   - every size, place, texture coordinate, picture, layer and blend mode of sheet "Parts", equal in both windows, and the level: one above the X. Nothing of ours is written to a window
   - "Combined bags", "Separate bags", "Only the backpack closes" and "No window for it"
   - "Opening it", "Closing it", "The bags are opened anew" with the option on and off, "Right-click", "Let go beside the button", and both sounds, none when bags or command do it
@@ -40,8 +40,8 @@
   - one bag swapped, and combined and separate bags switched, with the panel open and closed: the coin that is in sight shows the panel as it is
   - "In a fight" and "Reload in a fight": the button works, and the mark is not asked for. Outside a fight each button is marked once, while the files load
   - it fails when a button is created after loading, when it is created on `UIParent`, and when it looks at `IsVisible` instead of `IsShown`
-- [ ] 2.3 The tooltip (decision 6; sheet, "Tooltip") and the text of the option in `Options.lua` (sheet, "Texts that change"). Verify all checks pass, `tests/button_test.lua` covers "The panel is closed", "Clicking while pointing", "The bags close under the mouse", the place, and `/baggregate` while pointing; and `tests/options_test.lua` has the new text of the option and no other change
-- [ ] 2.4 Verify that nothing else has changed: `git diff` of the tests shows new expected values only where 1.4 and 2.3 name them, and `grep -n "SetPoint\|HookScript\|SetScript" BagButton.lua` finds no call on a window of the game
+- [x] 2.3 The tooltip (decision 6; sheet, "Tooltip") and the text of the option in `Options.lua` (sheet, "Texts that change"). Verify all checks pass, `tests/button_test.lua` covers "The panel is closed", "Clicking while pointing", "The bags close under the mouse", the place, and `/baggregate` while pointing; and `tests/options_test.lua` has the new text of the option and no other change
+- [x] 2.4 Verify that nothing else has changed: `git diff` of the tests shows new expected values only where 1.4 and 2.3 name them, and `grep -n "SetPoint\|HookScript\|SetScript" BagButton.lua` finds no call on a window of the game
 
 ## 3. Documentation
 

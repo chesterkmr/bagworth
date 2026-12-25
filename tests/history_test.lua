@@ -195,17 +195,19 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     -- Only for the tracker and the bag panel
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", SELL_PRICE = "Sell Price",
     RETRIEVING_ITEM_INFO = "Retrieving item information", QUEUED_STATUS_SUSPENDED = "Paused",
-    ContainerFrameCombinedBags = strict("bag window", {
+    ContainerFrameCombinedBags = standIns.newBagWindow("bag window", {
       IsVisible = function() return bag.isVisible end, GetEffectiveScale = function() return bag.scale end,
       GetLeft = getBagEdge("left"), GetRight = getBagEdge("right"),
       GetTop = getBagEdge("top"), GetBottom = getBagEdge("bottom"),
     }),
     BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
+    ContainerFrame1 = standIns.newBagWindow("backpack", { IsVisible = function() return false end }),
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
+      AddOnRestrictionType = { Combat = 0 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
@@ -221,6 +223,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   local historyGlobals, box = standIns.newHistoryGlobals(createFrame)
   for name, value in pairs(historyGlobals) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
+  for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   game.box = box
@@ -232,9 +235,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   local ns = {
     getVendorPrice = doNothing, startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing,
   }
-  for _, file in ipairs(toc.files) do
-    if file ~= "Bags.lua" then setfenv(assert(loadfile(file)), environment)("Baggregate", ns) end
-  end
+  standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
 
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
   globals.BaggregateDB = { history = entries, textSize = ourSize }
