@@ -79,7 +79,7 @@ Their heights are read once at load, before anything changes them, with `GetFont
 
 **7. One way to draw a slot, for the bags and for the preview.**
 - `ns.createOverlay(parent)` returns a frame with all textures that the looks need. `ns.drawOverlay(overlay, quality, isCounted)` shows those of the present look (sheet, "Highlight looks") and hides the others every time, because overlays are reused. With "off" it hides the overlay.
-- For the bags `highlight` creates them on `UIParent`, sets the layer `MEDIUM` and keeps them in `overlays`, as today. Those of the preview are children of its slots and never come into that list, or `clearHighlight` would hide them.
+- For the bags `highlight` creates them on `UIParent`, makes each one a child of the bag window whose slot it covers, and keeps them in `overlays`. They have no strata of their own. Until commit e811ff3 of 2026-12-25 they stayed children of `UIParent` with the strata `MEDIUM` and lay behind the bags, see decision 1 of `highlight-bag-items`. Those of the preview are children of its slots and never come into that list, or `clearHighlight` would hide them.
 - With "off", `highlight` returns before it looks at the bags. So there is no tooltip either, while `pointAt` has already lit row and bar.
 
 **8. A tracker is switched off by its own window.**

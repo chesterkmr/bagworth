@@ -17,18 +17,21 @@ The bag's item buttons are also what the player clicks to use an item. Code of o
 ## Decisions
 
 **1. Own frames laid over the item buttons.**
-One overlay per slot, taken from a pool that is created on first use and reused. It is a plain frame, a child of `UIParent`, and covers the button with `SetAllPoints(button)`. It takes no mouse, the default for a frame (UI `Blizzard_SharedXML/UI.xsd:558`), so clicks and tooltips reach the item. It shows either the glow or a dark layer.
-It is set to `MEDIUM`, the strata of panel and bags (XML:229, 313), 5 above the button's `GetFrameLevel()`. The level is set every time, because the game raises a bag window when it opens (CF:1305). That is above the button's cooldown and padlock (XML:157, CF:2036) and below the game's menus (`FULLSCREEN_DIALOG`, UI `Blizzard_Menu/Menu.lua:2248`) and tooltip (`TOOLTIP`, UI `Blizzard_SharedXML/SharedTooltipTemplates.xml:95`).
+One overlay per slot, taken from a pool that is created on first use and reused. It is a plain frame, a child of the bag window whose slot it covers, and covers the button with `SetAllPoints(button)`. It takes no mouse, the default for a frame (UI `Blizzard_SharedXML/UI.xsd:558`), so clicks and tooltips reach the item. It shows either the glow or a dark layer.
+Parent, place and level are set every time, in this order: the overlay may have covered a slot of another window before, and a new parent changes the level. It has no strata of its own, so it takes `MEDIUM` from the bags (XML:229, 313), and lies 5 above the button's `GetFrameLevel()`. That is above the button's cooldown and padlock (XML:157, CF:2036) and below the game's menus (`FULLSCREEN_DIALOG`, UI `Blizzard_Menu/Menu.lua:2248`) and tooltip (`TOOLTIP`, UI `Blizzard_SharedXML/SharedTooltipTemplates.xml:95`).
 The addons ForeverLevelingBiS and Pawn also use own frames on this client (seen in their installed files).
+**Changed on 2026-12-25 with commit e811ff3, for v0.0.7-alpha.** Up to v0.0.6-alpha the overlays were children of `UIParent` with the strata `MEDIUM`. The owner reported with a screenshot that the other items do not go dark, whichever look is chosen: the overlays were in the right places, but behind the bag window. The game raises that window with all its children when it opens (CF:1305), very likely by a number that `GetFrameLevel` does not tell, so no level of ours was enough [Inference]. A child of the window is raised with it. The fix has not been seen in the game yet: check 4.4 of `add-bag-button`.
+They are still created on `UIParent` and only then moved with `SetParent`. The controller navigation of the game hooks `CreateFrame` and would look for the buttons of an open bag window anew, which it refuses to an addon in a fight (UI `Blizzard_GamepadSmartNavigation/SmartNavigation.lua:260, 1799`).
 *Rejected:*
 - `SetMatchesSearch` on the buttons, which is how the game dims items itself. It writes to Blizzard's buttons and can taint item use. [Inference]
 - `C_Container.SetItemSearch`. It would overwrite what the player typed in the bag search, and it cannot express "counted in this row". [Inference]
-- Textures created on the buttons. Works in other addons, but leaves our objects on Blizzard's frames.
+- Textures created on the buttons. Works in other addons, but leaves our objects on the buttons that the player clicks.
+- Children of `UIParent`. Built that way at first, see above.
 - Children of our panel. It is toplevel, so a click on a row raises it with all its children, and the dark layer was then drawn over any window that lies on the bags.
 - The strata `HIGH`. The loot window and the split dialog are there (UI `Blizzard_UIPanels_Game/Mainline/LootFrame.xml:116`, `Blizzard_FrameXML/Camelot/StackSplitFrame.xml:3`), and the dark layer could cover them.
 
 **2. The glow is the one the game lays on new items, in the color of the quality.**
-Decided by the owner on 2026-12-23, after the first glow was barely visible in the game. It is the `NewItemTexture` of the item buttons (XML:116): centred, blend mode `ADD`. Ours stays at full strength, where the game lets it pulse between 1 and 0.2 (XML:87-88).
+Decided by the owner on 2026-12-23, after the first glow was barely visible in the game. That may have been the same mistake as in decision 1, a glow behind the bag window, and not a weak picture [guess, not checked]. The stronger glow stays: it is the one of the game. It is the `NewItemTexture` of the item buttons (XML:116): centred, blend mode `ADD`. Ours stays at full strength, where the game lets it pulse between 1 and 0.2 (XML:87-88).
 
 - **Picture:** `ColorManager.GetAtlasDataForNewItemQuality(quality)` returns the name of an atlas, or nil for a quality without one. Then it is `bags-glow-white`, as in the game (CF:1888-1893). Poor and Common are white, Uncommon green, Rare blue, Epic purple, Legendary orange (UI `Blizzard_Colors/Mainline/ColorConstants.lua:52-61`). Nothing in `Camelot/` overrides this.
 - **When it is set:** in `highlight(part)`, for `part.quality`, on every overlay that glows. Overlays are reused, so one would otherwise keep the color of the row before.
