@@ -61,23 +61,23 @@ Nothing changes for the player, and no test changes.
 
 ## 4. Options page and documentation
 
-- [ ] 4.1 The texts in `Options.lua` (sheet, "Options page"). Both trackers now have the same notes, so `getNote` needs only the status. Verify all checks pass, and `tests/options_test.lua` has the seven new texts word for word, "Off without a session" for the XP tracker, and no other changed expectation
-- [ ] 4.2 README.md. Verify `grep -n "nine \`.lua\`\|not saved to the history yet\|throws it away" README.md` finds nothing, that every link inside the file has its heading, and that it says:
+- [x] 4.1 The texts in `Options.lua` (sheet, "Options page"). Both trackers now have the same notes, so `getNote` needs only the status. Verify all checks pass, and `tests/options_test.lua` has the seven new texts word for word, "Off without a session" for the XP tracker, and no other changed expectation
+- [x] 4.2 README.md. Verify `grep -n "nine \`.lua\`\|not saved to the history yet\|throws it away" README.md` finds nothing, that every link inside the file has its heading, and that it says:
   - at the top, that both kinds of sessions have a history
   - "The history" becomes "The gold history", with the links to it. After "The XP tracker" comes "The XP history", which tells how it differs from the gold one: what Best compares and why, that Best can get smaller at a new level, that such a session has no bar and its tooltip says why, what the tooltip shows, that rested XP is not kept although it makes a session faster, and that it opens from the large XP tracker only
   - under "The XP tracker": what Reset saves and what not, the line after it, also at level 60, and that a session started before the update has no place
   - under "Settings", "Switching a tracker off" and "Reset Position and Defaults": both histories, each with its own tracker
   - under "Install" eleven `.lua` files instead of nine
   - under "Testing in the game": steps 14, 18 and 19 with both histories, and a new last step for the XP history: Reset after more than ten minutes, the row, its tooltip, deleting, and a second character far apart in level
-- [ ] 4.3 CHANGELOG.md, a new section `## v0.0.8-alpha (unreleased)` at the top, for players. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the sections below are unchanged, and it says in short sentences:
+- [x] 4.3 CHANGELOG.md, a new section `## v0.0.8-alpha (unreleased)` at the top, for players. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the sections below are unchanged, and it says in short sentences:
   - what the player gets, and assumptions 1 to 7, 9, 11, 13 and 14 of `proposal.md` in player language
   - that the update needs a complete restart, because there are two new files
-- [ ] 4.4 Skills. Verify each new name of the game in the Lua files is in `forever-api.md` with a source, and:
+- [x] 4.4 Skills. Verify each new name of the game in the Lua files is in `forever-api.md` with a source, and:
   - `wow-addon-design`, "Chosen direction": one entry for the XP history with its build sheet: built like the gold history, Best only looks at sessions near the present level and of at least 10 minutes, a row that is not compared has no bar and its lines in the middle, and no word about rested XP. "Small form" and the point about Escape speak of both histories
   - `wow-addon-coding`: both new files in "Globals and files", and that `XPHistory.lua` reads the level too; under "Window" that each history closes with its own tracker, that what both histories share belongs into `HistoryWindow.lua`, and the exception for their rows; under "Tests" the new test
   - `wow-addon-development`: under "Saved settings" `xpHistory`, the three new fields of `xpSession` that older sessions do not have, and that `isUsable` must not ask for them; the paragraph about `ns.placeWindow`; one line for the XP history in the smoke test
   - `forever-api.md`: both texts of the levels, and in the row of `UnitName` what `design.md` says under "Names of characters", with all three sources and that it is not settled
-- [ ] 4.5 The list of files in `CLAUDE.md`. Verify exactly these lines are changed or new and nothing else in it has changed:
+- [x] 4.5 The list of files in `CLAUDE.md`. Verify exactly these lines are changed or new and nothing else in it has changed:
   - changed: "- `Earnings.lua`: time and gold of a farming session, time and XP of an XP session, what both histories keep of them and which session is the best, and the reading of loot and kill messages; no WoW API, so it can be tested"
   - new, before `History.lua`: "- `HistoryWindow.lua`: the window that both histories share: the best session, the list, pointing at a row, and deleting"
   - changed: "- `History.lua`: the gold history: what is its own in that window, and the list of `BaggregateDB.history`"
@@ -85,10 +85,10 @@ Nothing changes for the player, and no test changes.
   - changed: "- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the counting and splitting of XP, what both histories keep and compare, and the reading of loot and kill messages in `Earnings.lua`"
   - changed: "- `tests/history_test.lua`: checks what the gold history shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`"
   - new, after `tests/xp_test.lua`: "- `tests/xp_history_test.lua`: checks what the XP history shows and compares, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`"
-- [ ] 4.6 `openspec/open-points.md`. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`, and that it has:
+- [x] 4.6 `openspec/open-points.md`. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`, and that it has:
   - its own point under "What comes next", which says that it is built, its row in the table of open checks and the new sum, its assumptions under "Defaults the owner has not confirmed", and the order of archiving now in its proposal
   - a new point about the names of characters, from `design.md`, "Names of characters": in both histories two characters with the same first name look alike, realms are not the reason, and assumption 3 of `keep-session-history` names the wrong one. What `UnitName` returns here is open until check 5.3. Nothing is solved yet
-- [ ] 4.7 Verify `openspec validate --all --strict` passes and all checks pass
+- [x] 4.7 Verify `openspec validate --all --strict` passes and all checks pass
 
 ## 5. In-game checks by the owner
 

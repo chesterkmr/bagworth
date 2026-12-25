@@ -1,6 +1,6 @@
 # Baggregate
 
-A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on. A second window tracks how much gold per hour you loot, a third one keeps those sessions and shows the best, and a fourth one tracks how much XP per hour you gain.
+A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on. A second window tracks how much gold per hour you loot, and a third one how much XP per hour you gain. Both have a history, a window that keeps the finished sessions and shows the best one.
 
 For WoW Forever. **In development.**
 
@@ -25,7 +25,7 @@ The prices are the ones the game lists.
 
 The gold tracker measures a farming session: what you loot, and how much gold per hour that makes. Open and close it with the **Gold** button on the panel, with `/baggregate tracker`, or [at the minimap](#at-the-minimap).
 
-- **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [history](#the-history) and clears the tracker. Pointing at Reset tells you so, and that sessions under one minute or with nothing counted are not saved. After the click, the line under the bar says "Saved to the history." or why the session was not saved, until you press Start, type `/reload` or log out. Only time and loot of a running session count.
+- **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [gold history](#the-gold-history) and clears the tracker. Pointing at Reset tells you so, and that sessions under one minute or with nothing counted are not saved. After the click, the line under the bar says "Saved to the history." or why the session was not saved, until you press Start, type `/reload` or log out. Only time and loot of a running session count.
 - **The number at the top** is coins and items divided by the counted time, as gold per hour. It appears after one minute. From 1 gold up it is rounded down to full silver.
 - **Coins** are the coins you loot, in a group only your own share, whoever loots the corpse. From the first share until Reset, the window says "Coins: your share, whoever loots." In the first minute, and when some loot could not be counted, the note about that stands there instead.
 - **Items** is the vendor price of every item you loot, whatever its quality and whatever Filter says. There is no other source of prices. An item counts once, when you loot it. Selling, using or destroying it later changes nothing.
@@ -46,9 +46,9 @@ You can drag the window. Windows that you have never dragged open side by side w
 
 The gold tracker stays open when the bags close and when you press Escape. Each character has its own session. After logging out it is paused until you press Resume, and after `/reload` it goes on by itself. If the game crashes, everything since your last login or `/reload` is lost.
 
-## The history
+## The gold history
 
-The history keeps your finished farming sessions, so that you can compare places and days. Open and close it with the **History** button in the large gold tracker.
+The gold history keeps your finished farming sessions, so that you can compare places and days. Open and close it with the **History** button in the large gold tracker.
 
 - **Reset** in the gold tracker is what saves a session. One that you never reset stays in the tracker, also when you log out, and is not in the list.
 - **Not saved** are sessions with less than one minute of counted time, and those in which nothing was counted, such as one without loot or, where only coins count, one without coins. The same goes for less than 1 copper per hour. Reset clears them too, and the gold tracker says why. While the history holds fewer than five sessions, it names the first two reasons as well, if there is room.
@@ -65,7 +65,7 @@ You can drag the window. It closes with its X and with Escape, and stays open wh
 
 The XP tracker measures how fast you level: your XP per hour, where the XP came from, and how long the next level will take. Open and close it with the **XP** button on the panel or with `/baggregate xp`. While the gold tracker is switched off, a click [at the minimap](#at-the-minimap) does it too.
 
-- **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it and, without asking, throws it away: XP sessions are not saved to the history yet. Pointing at Reset tells you that. Only time and XP of a running session count. The gold tracker has a session of its own, and neither changes the other.
+- **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [XP history](#the-xp-history) and clears the tracker. Not saved are sessions under one minute, those in which nothing was counted, and those with less than 1 XP per hour. Pointing at Reset names the first two. After the click, the line under the bar says "Saved to the history." or why the session was not saved, until you press Start, type `/reload` or log out. Only time and XP of a running session count. The gold tracker has a session of its own, and neither changes the other.
 - **The number at the top** is the XP of the session divided by the counted time, as XP per hour. It appears after one minute. From 1,000 up it is rounded down to three digits followed by zeros.
 - **The bar** is your present level. What the session has added to it is bright, the rest of your XP is dark, and a low strip shows how far your rested XP reaches. The bar is blue while you have rested XP and purple without.
 - **To next level** is how long the missing XP will take at that XP per hour. **Rested** is how much rested XP you have left.
@@ -75,11 +75,24 @@ The XP tracker measures how fast you level: your XP per hour, where the XP came 
 
 XP without a known source can take up to two seconds to appear, because the game may still name it. If the number the game reports for a kill does not include the bonus for rested XP or a group, that bonus is in Other.
 
-At level 60 the window says "Max Level", and no session can be started or resumed. A session that is running when you reach it stops by itself and keeps its numbers until you press Reset. If its window is closed, no line in the chat tells you about it.
+At level 60 the window says "Max Level", and no session can be started or resumed. A session that is running when you reach it stops by itself and keeps its numbers until you press Reset. If its window is closed, no line in the chat tells you about it. Reset saves the session at level 60 too, and the line under the bar says so. As there is no next Start, that line stays until you type `/reload` or log out.
 
-The red arrow makes this window small too. Point at the small window to see the time to the next level, your rested XP, Total, Kills, Quests and Other. It does not light up when XP is counted. If you click its button by accident, the session is paused, and the XP you gain from then on does not count.
+A session that you started with v0.0.7-alpha or older goes on after the update. The addon did not note its start, so after Reset the history shows "Unknown" instead of the place, the day of the Reset, and only the last level.
+
+The red arrow makes this window small too, and here as well Reset and History are in the large window only. Point at the small window to see the time to the next level, your rested XP, Total, Kills, Quests and Other. It does not light up when XP is counted. If you click its button by accident, the session is paused, and the XP you gain from then on does not count.
 
 Dragging, closing, logging out, `/reload` and a crash work as in the gold tracker, with the same line in the chat: a closed window comes back closed, and nothing on the screen then shows that a session is running. Here too each character has its own session.
+
+## The XP history
+
+The XP history keeps your finished XP sessions. Open and close it with the **History** button in the large XP tracker, also at level 60. There is no other way to open it. It works like the [gold history](#the-gold-history): one list for all your characters, the session started last on top, a red X for deleting, and the same ways to drag and close it. It stays open when you close the XP tracker or make it small. This is different:
+
+- **The number at the top** is the best XP per hour among the sessions that are compared. These are the ones of at least 10 minutes whose last level is your present level or up to 2 below it, whichever of your characters they belong to. The title names the levels, for example "Best XP per Hour, Levels 21-23". XP per hour grows with the level, so if all sessions counted, the best one would usually be from your highest character. And in a session of a few minutes, one large quest would be enough to make it the best. In one of just over 10 minutes it still can be.
+- **When you reach a new level**, the best number can get smaller, because the best session is then too far below your level. It stays in the list.
+- **A session that is not compared** has no bar. Point at its row, and a tooltip says why. If none can be compared, the window shows "--" and says what it needs. The tracker does not say at Reset whether a session will be compared.
+- **Each row** also shows the level of the session, or the first and the last one. The last one is where the session last counted, not a level you reached while it was paused.
+- **Point at a row** to see its Total, and how much of that came from Kills, Quests and Other.
+- **Rested XP is not kept**, although it makes a session faster, and nothing in the history says so.
 
 ## At the minimap
 
@@ -101,7 +114,7 @@ Every change counts at once and is kept. Until you change something, everything 
 
 - **Open with the bags:** when this is off, the bag panel does not open with your bags. Open it with the coin at the top of your backpack or with `/baggregate`. It still closes with the last bag.
 - **Item highlight:** how the items of a row stand out in your bags while you point at it: Glow, Strong glow, White frame, Only darken the rest, or Off. With Off nothing changes in the bags, only the row and its part of the bar light up, and nothing says any more that some of the items are in closed bags. Six slots below it show the look.
-- **Text Size:** for the bag panel, the menu of Filter, the trackers and the history. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A row below it shows the size. The page itself, the tooltips and the boxes that ask do not follow this setting.
+- **Text Size:** for the bag panel, the menu of Filter, the trackers and both histories. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A row below it shows the size. The page itself, the tooltips and the boxes that ask do not follow this setting.
 - **Gold tracker** and **XP tracker** switch a tracker off and on, see below.
 - **Reset Position** puts all windows back, see below.
 
@@ -110,7 +123,7 @@ Every change counts at once and is kept. Until you change something, everything 
 - **A running session is paused and kept.** The window of the tracker closes. Its button on the bag panel and its part of the entry at the minimap are gone, and `/baggregate tracker` or `/baggregate xp` only says in the chat how to switch it on again.
 - **What you loot or gain in XP while a tracker is off is never added later.** On the screen, only the missing button shows that it is off.
 - **Its paused session is mentioned only on the page.** No line in the chat reminds you of it after logging in.
-- **With the gold tracker off, the history closes too.** It is kept, but you cannot open it or delete sessions from it until you switch the tracker on again.
+- **The history of the tracker closes too.** It is kept, but you cannot open it or delete sessions from it until you switch the tracker on again. The history of the other tracker stays as it is.
 - **What came before still counts.** An item you looted before is added to the session when its price arrives. XP whose source the game has not named yet counts as Other, as with Pause.
 - **After switching it on again, nothing is counted until you press Resume.** The window opens at once if it was open before. If it was closed, only the page says that the session is paused, and the line in the chat after the next login.
 
@@ -120,11 +133,11 @@ While a tracker is on and its session is paused, "Your session is paused." stand
 
 Both ask first.
 
-- **Reset Position** forgets the places you chose. The bag panel goes back to the left of the bags, and without bags to the middle of the screen, for all your characters. The trackers and the history go back only for the character you are playing. What is open moves at once, what is closed stays closed. This cannot be undone. The button is gray while you have not moved any window.
-- **Defaults** at the top of the page sets everything on it back: opening with the bags, the highlight and the text size for all your characters, and the tracker switches for this one. A tracker you had switched off while its window was open opens again at once, still paused. Filter, the places of the windows, the sessions and the history stay.
+- **Reset Position** forgets the places you chose. The bag panel goes back to the left of the bags, and without bags to the middle of the screen, for all your characters. The trackers and both histories go back only for the character you are playing. What is open moves at once, what is closed stays closed. This cannot be undone. The button is gray while you have not moved any window.
+- **Defaults** at the top of the page sets everything on it back: opening with the bags, the highlight and the text size for all your characters, and the tracker switches for this one. A tracker you had switched off while its window was open opens again at once, still paused. Filter, the places of the windows, the sessions and both histories stay.
 - **"All Settings"** in the question of the game's own Defaults button, on any other page of the options, resets this page too, without naming Baggregate. The game asks only once, for everything.
 
-When you close the game's options, the game also closes your bags, the bag panel and the history. If nothing was open, the game's menu appears. It does this after every page of its options.
+When you close the game's options, the game also closes your bags, the bag panel and both histories. If nothing was open, the game's menu appears. It does this after every page of its options.
 
 ## Install
 
@@ -134,7 +147,7 @@ When you close the game's options, the game also closes your bags, the bag panel
 
 If a later version of the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
-To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the nine `.lua` files beside them into that folder.
+To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the eleven `.lua` files beside them into that folder.
 
 ## Development
 
@@ -184,14 +197,15 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 10. Press Pause and loot something: nothing changes. Press Resume and type `/reload`: the window is open again, and the session goes on. Log out and in again: the window is open, and the session is paused, with the same time and amounts. Close the window, log out and in: it stays closed, and after about three seconds one line in the chat says that the session is paused. Type `/reload`: the window stays closed, and no line comes.
 11. Press Gold on the panel, then Resume. Close the bags and press Escape: the gold tracker stays open. Point at its X: a tooltip says that the session goes on and how to open the window again. Close it with the X, also in a fight: there is no "action blocked" message. Open it again: the time has gone on.
 12. With no session running, press Start and at once Reset. The line under the bar says "Not saved: under one minute." Press Start again: it is gone. Loot for more than a minute and press Reset: it says "Saved to the history." Press History. The session is in the list, with the place and day of its start, its length, your character and its gold per hour. Point at its row and click the X: Cancel keeps it. Click the X again: Delete removes it, and it is still gone after `/reload`.
-13. With the gold tracker open and the history closed, press XP on the panel. If no window was ever dragged, it opens beside the gold tracker with the upper edges in line, and covers neither that nor the bags. Note the XP on the game's own bar, press Start and kill something: Kills grows by the number in the chat. If Other grows with it, note that chat line. Hand in a quest and discover an area: Quests and Other grow. Total is what the game's bar has gained.
-14. Press Pause and kill something: nothing is added. Press Resume and type `/reload`: the window is open again, and the session goes on. Log out and in again: the window is open, and the session is paused, with the same time and amounts. Press Escape: the window stays open. Press Reset: time and amounts are "--" again, and the history has no new entry.
+13. With the gold tracker open and both histories closed, press XP on the panel. If no window was ever dragged, it opens beside the gold tracker with the upper edges in line, and covers neither that nor the bags. Note the XP on the game's own bar, press Start and kill something: Kills grows by the number in the chat. If Other grows with it, note that chat line. Hand in a quest and discover an area: Quests and Other grow. Total is what the game's bar has gained.
+14. Press Pause and kill something: nothing is added. Press Resume and type `/reload`: the window is open again, and the session goes on. Log out and in again: the window is open, and the session is paused, with the same time and amounts. Press Escape: the window stays open. If the time is under one minute, press Resume and wait. Then press Reset: time and amounts are "--" again, and the line under the bar says "Saved to the history." Press History in both trackers: the session is in the XP history, and the gold history has no new entry.
 15. Start a session in both trackers and click the red arrow of each: only the number, the time and a pause button are left, and the arrow stays under the mouse. Point at the small window: a tooltip shows the amounts. Click the pause button: "Paused" appears. Type `/reload`: both windows are small again. Drag one to the lower edge of the screen and click its arrow: the large window is completely on the screen. Click again: the small one is back in its place.
 16. Open the addon list at the minimap and point at Baggregate: a tooltip shows gold and XP per hour, and whether the sessions are running or paused. Click the entry: the gold tracker closes, or opens in the form it had. Right-click it: the game's options open at the page Baggregate.
 17. On that page, choose another Item highlight and another Text Size, once from the list and once with an arrow: the preview below each follows, and open windows of the addon change their text at once. Close the options, open the bags and point at a row: its items stand out in the look you chose. Open the page with `/baggregate options` and switch "Open with the bags" off. Close the bags and open them again: the panel stays closed until you click the coin at the top of the backpack. Type `/reload`: every choice is still there. Click Defaults and then Reset: all of them are back to how they were at first. In a fight, `/baggregate options` opens nothing, and the chat says why.
-18. Start a session in the large gold tracker, press History and switch the gold tracker off on the page: both windows close, Gold is gone from the bag panel, and the page says that session and history are kept. Loot something, log out and in: no window opens, and no line comes in the chat. Point at the entry at the minimap: it shows only XP per hour. Switch the tracker on again: it opens, paused, with the time and amounts it had, and the page says "Your session is paused." Press Resume in its window: the note is gone.
-19. Drag the bag panel, both trackers and the history to other places, and click Reset Position on the page. A box asks: with Cancel nothing moves. Click it again and then Reset: every window that is open stands where it opened at first, and the button is gray. Type `/reload`: no window is back at its old place.
+18. Start a session in the large gold tracker, press History there and in the large XP tracker, and switch the gold tracker off on the page: it closes with its history, the XP history stays open, Gold is gone from the bag panel, and the page says that session and history are kept. Loot something, log out and in: the gold tracker does not open, and no line about it comes in the chat. Point at the entry at the minimap: it shows only XP per hour. Switch the tracker on again: it opens, paused, with the time and amounts it had, and the page says "Your session is paused." Press Resume in its window: the note is gone. Press History in both trackers again and switch the XP tracker off: it closes with its history, and the gold history stays open. Switch it on again.
+19. Drag the bag panel, both trackers and both histories to other places, and click Reset Position on the page. A box asks: with Cancel nothing moves. Click it again and then Reset: every window that is open stands where it opened at first, and the button is gray. Type `/reload`: no window is back at its old place.
 20. Open the bags. With combined and with separate bags there is a button with a gold coin left of the X, with separate ones only on the backpack. Click it: the bag panel closes, and the gold frame around the coin is gone. Click it again: both are back. Point at it: a tooltip says what the next click does. Then swap a bag in the bag bar, and switch between combined and separate bags in the menu of the bag's picture, each once with the panel open and once with it closed: panel and coin stay as they were. Close the bags and open them again: "Open with the bags" decides again.
+21. Run a session in the XP tracker for more than ten minutes, with kills and a quest. Press Pause, and note XP per hour and the four amounts. Press History and then Reset: the line under the bar says "Saved to the history.", and the session lights up in the list, with the place and day of its start, its length, its level, your character and that XP per hour. It has a bar. Point at its row: a tooltip shows Total, Kills, Quests and Other as you noted them. Click the red X: Cancel keeps the session. Click it again: Delete removes it, and it is still gone after `/reload`. Save another session of more than ten minutes and log in with a character whose level is far from it: the title names the levels near this character, the session is in the list without a bar, and its tooltip says why.
 
 ## License
 

@@ -585,8 +585,7 @@ local function openPage(...)
 end
 
 local PAUSED = "Your session is paused."
-local KEPT_WITH_HISTORY = "Your session is paused and kept, and so is the history."
-local HISTORY_KEPT, KEPT = "The history is kept.", "Your session is paused and kept."
+local KEPT, HISTORY_KEPT = "Your session is paused and kept, and so is the history.", "The history is kept."
 local AT_FIRST = "on, Glow >, on, on, Same as the game >, gray" -- as game.read() says it
 local IN_A_FIGHT = "Baggregate: You can't do that while in combat"
 
@@ -661,7 +660,7 @@ do -- a note stands beside its box and ends with the row
     expectEqual("font of the note of " .. label, notes[1].font, "GameFontHighlightSmall")
     expectEqual("note of " .. label, game.measure(notes[1]), ("286 %g 359 10"):format(top + 8))
   end
-  for _, note in ipairs({ PAUSED, KEPT_WITH_HISTORY, HISTORY_KEPT, KEPT }) do
+  for _, note in ipairs({ PAUSED, KEPT, HISTORY_KEPT }) do
     assert(#note * 10 * LETTER_WIDTH <= 359, "this note does not fit: " .. note)
   end
 end
@@ -706,7 +705,7 @@ end
 for _, value in ipairs({ true, false, "true", 1, {} }) do
   local game = openPage({ character = { trackerWindow = { isOpen = false, isOff = value },
     xpWindow = { isOpen = false, isOff = value } } })
-  local shown = value == true and "off (" .. HISTORY_KEPT .. "), off" or "on, on"
+  local shown = value == true and ("off (%s), off (%s)"):format(HISTORY_KEPT, HISTORY_KEPT) or "on, on"
   expectEqual("the page with isOff " .. tostring(value), game.read(),
     "on, Glow >, " .. shown .. ", Same as the game >, gray")
   local saved = game.leave().character
@@ -793,7 +792,7 @@ do -- "Another character"
   other.click("XP tracker")
   local back = openPage({ account = other.leave().account, character = saved.character })
   expectEqual("the first character again", back.read(),
-    "off, < White frame >, off (" .. KEPT_WITH_HISTORY .. "), on, < Large >, gray")
+    "off, < White frame >, off (" .. KEPT .. "), on, < Large >, gray")
 end
 
 -- What each choice does, while the page stays open
@@ -863,14 +862,14 @@ for _, isOpen in ipairs({ true, false }) do
   local game = newPage()
   expectNotes("no session", game, "", "")
   switchBoth(game)
-  expectNotes("no session, off", game, HISTORY_KEPT, "")
+  expectNotes("no session, off", game, HISTORY_KEPT, HISTORY_KEPT)
   switchBoth(game)
   expectNotes("no session, on again", game, "", "")
 
   game = newPage(newGoldSession({ runningSince = 7 }), newXPSession({ runningSince = 7 }), "reload")
   expectNotes("running", game, "", "")
   switchBoth(game)
-  expectNotes("running, switched off", game, KEPT_WITH_HISTORY, KEPT)
+  expectNotes("running, switched off", game, KEPT, KEPT)
   expectEqual("windows, switched off" .. at, game.openWindows(), "")
   switchBoth(game)
   expectNotes("running, switched off and on again", game, PAUSED, PAUSED)
@@ -879,7 +878,7 @@ for _, isOpen in ipairs({ true, false }) do
   game = newPage(newGoldSession(), newXPSession())
   expectNotes("paused", game, PAUSED, PAUSED)
   switchBoth(game)
-  expectNotes("paused, switched off", game, KEPT_WITH_HISTORY, KEPT)
+  expectNotes("paused, switched off", game, KEPT, KEPT)
   switchBoth(game)
   expectNotes("paused, on again", game, PAUSED, PAUSED)
 
@@ -891,7 +890,7 @@ for _, isOpen in ipairs({ true, false }) do
   game = newPage(newGoldSession(), newXPSession({ level = 60 }), "login", { level = 60 })
   expectNotes("at the highest level", game, PAUSED, "")
   switchBoth(game)
-  expectNotes("at the highest level, off", game, KEPT_WITH_HISTORY, KEPT)
+  expectNotes("at the highest level, off", game, KEPT, KEPT)
   switchBoth(game)
   expectNotes("at the highest level, on again", game, PAUSED, "")
   game = newPage(nil, newXPSession({ level = 59, runningSince = 7 }), "reload", { level = 59 })
@@ -985,18 +984,18 @@ end
 
 -- The tooltips and the light strip
 
-local MOVES = "Moves the bag panel and this character's trackers and history back to where they stood at first."
+local MOVES = "Moves the bag panel and this character's trackers and histories back to where they stood at first."
 local NOTHING_MOVED = "You have not moved any window."
 local EXPLANATIONS = {
   ["Open with the bags"] = "The bag panel opens and closes together with your bags. When this is off, open it with "
     .. "the coin at the top of your backpack or with /baggregate.",
   ["Item highlight"] = "How the items of one quality stand out in your bags while you point at its row on the bag "
     .. "panel.",
-  ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its button, its window, the "
+  ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its button, its window, its "
     .. "history and its part of the minimap entry are gone. A running session is paused and kept.",
-  ["XP tracker"] = "Counts the XP you gain. When this is off, nothing is counted, and its button, its window and its "
-    .. "part of the minimap entry are gone. A running session is paused and kept.",
-  ["Text Size"] = "For the bag panel, the trackers and the history. The game's own setting is Text Scale under "
+  ["XP tracker"] = "Counts the XP you gain. When this is off, nothing is counted, and its button, its window, its "
+    .. "history and its part of the minimap entry are gone. A running session is paused and kept.",
+  ["Text Size"] = "For the bag panel, the trackers and both histories. The game's own setting is Text Scale under "
     .. "Accessibility.",
   ["Window positions"] = NOTHING_MOVED,
 }
@@ -1084,7 +1083,7 @@ do -- the words come from the client, ours stay English
     "Same as the game, Klein, Mittel, Gross, Sehr gross, Riesig, Gigantisch")
   game.pointAt(game.half("Schrift"))
   expectEqual("the tooltip in another language", game.options.readTooltip(), "Schrift (white)\n"
-    .. "For the bag panel, the trackers and the history. The game's own setting is Skala under Zugang. (gold)")
+    .. "For the bag panel, the trackers and both histories. The game's own setting is Skala under Zugang. (gold)")
   for _, text in ipairs({ "Standard", "Position", "Vorschau", "Rar" }) do game.textIn(text) end
 end
 
@@ -1217,10 +1216,10 @@ end
 
 -- The questions
 
-local RESET_TEXT = "Reset the window positions?\n\nThe places you chose for the bag panel, the trackers and the "
-  .. "history are lost."
+local RESET_TEXT = "Reset the window positions?\n\nThe places you chose for the bag panel, the trackers and both "
+  .. "histories are lost."
 local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker switches are reset for this character only. "
-  .. "Filter, window positions, sessions and the history stay."
+  .. "Filter, window positions, sessions and both histories stay."
 local QUESTIONS = {
   ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT },
   Defaults = { "BAGGREGATE_DEFAULTS", DEFAULTS_TEXT },
@@ -1236,6 +1235,10 @@ local function openChanged(isGoldOpen)
       history = { {
         startedAt = 1797854400, zone = "Felwood", character = "Anna", seconds = 3600, copper = 500000,
         isIncomplete = false,
+      } },
+      xpHistory = { {
+        startedAt = 1797854400, zone = "Westfall", character = "Berta", seconds = 3600, kills = 5000, quests = 1000,
+        other = 0, startLevel = 14, level = 15,
       } },
     },
     character = {
@@ -1336,10 +1339,12 @@ for name, act in pairs({
     local at = name .. (isGoldOpen and ", gold open before" or ", gold closed before")
     local game = openChanged(isGoldOpen)
     expectEqual("the page before, " .. at, game.read(),
-      ("off, < Off, off (%s), off (%s), < Gigantic, can be reset"):format(KEPT_WITH_HISTORY, KEPT))
+      ("off, < Off, off (%s), off (%s), < Gigantic, can be reset"):format(KEPT, KEPT))
     local account, character = game.account(), game.character()
     local kept, contents = {}, {}
-    for _, field in ipairs({ "hiddenQualities", "panelPlace", "history" }) do kept[field] = account[field] end
+    for _, field in ipairs({ "hiddenQualities", "panelPlace", "history", "xpHistory" }) do
+      kept[field] = account[field]
+    end
     for _, field in ipairs({ "session", "xpSession", "trackerWindow", "xpWindow" }) do
       kept[field] = character[field]
     end
@@ -1459,7 +1464,7 @@ do
   game.click("XP tracker")
   game.list("Text Size").step(1)
   expectEqual("choices in a fight", game.read(),
-    "off, < Off, off (" .. KEPT_WITH_HISTORY .. "), off, < Small >, gray")
+    "off, < Off, off (" .. KEPT .. "), off (" .. HISTORY_KEPT .. "), < Small >, gray")
   game.pressPage("Defaults")
   game.boxes.BAGGREGATE_DEFAULTS.press("Reset")
   expectEqual("Defaults in a fight", game.read(), "on, Glow >, on (" .. PAUSED .. "), on, Same as the game >, gray")

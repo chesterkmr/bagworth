@@ -41,13 +41,15 @@ The loop:
 - `Baggregate.toc`: addon metadata and load order
 - `Summary.lua`: turns a list of items into totals per quality; no WoW API, so it can be tested
 - `Bags.lua`: the only file that reads bags and item data
-- `Earnings.lua`: time and gold of a farming session, what the history keeps of it, time and XP of an XP session, and the reading of loot and kill messages; no WoW API, so it can be tested
+- `Earnings.lua`: time and gold of a farming session, time and XP of an XP session, what both histories keep of them and which session is the best, and the reading of loot and kill messages; no WoW API, so it can be tested
 - `Fonts.xml`: the five fonts of our windows, which take their size from `UI.lua` and not from the game
 - `UI.lua`: the bag panel, its place beside the game's bags, the parts and the places of our other windows, the saved settings in `BaggregateDB` and what they do, the line in the chat after a login, the entry in the game's addon list at the minimap, and the `/baggregate` command
 - `BagButton.lua`: the button with the coin in the title bar of the game's bag windows, which opens and closes the bag panel
 - `Tracker.lua`: the tracker window, the loot events, and the saved session in `BaggregateCharacterDB`
-- `History.lua`: the history window with the best session, the list of `BaggregateDB.history`, and deleting
+- `HistoryWindow.lua`: the window that both histories share: the best session, the list, pointing at a row, and deleting
+- `History.lua`: the gold history: what is its own in that window, and the list of `BaggregateDB.history`
 - `XP.lua`: the XP window, the XP events, and the saved XP session in `BaggregateCharacterDB`
+- `XPHistory.lua`: the XP history: what is its own in that window, which levels it compares, and the list of `BaggregateDB.xpHistory`
 - `Options.lua`: the page in the game's options with the settings and both previews, the questions of Reset Position and Defaults, and the function that opens it
 - `tests/toc_test.lua`: checks that the TOC and the files match, and that the Lua files compile
 - `tests/summary_test.lua`: checks the totals, shares and messages of `Summary.lua`
@@ -55,10 +57,11 @@ The loop:
 - `tests/highlight_test.lua`: checks the highlight in `UI.lua` with stand-ins for the game's frames
 - `tests/panel_test.lua`: checks what the bag panel shows (total, rows, Filter, loading) and where it stands, with every file of the TOC loaded
 - `tests/button_test.lua`: checks the button with the coin: its look, place, clicks and tooltip, also while the game closes and reopens the bags, with the stand-ins of `tests/own_frames.lua`
-- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the counting and splitting of XP, and the reading of loot and kill messages in `Earnings.lua`
+- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the counting and splitting of XP, what both histories keep and compare, and the reading of loot and kill messages in `Earnings.lua`
 - `tests/tracker_test.lua`: checks what the tracker window shows, counts and saves, with stand-ins it shares with other tests in `tests/own_frames.lua`
-- `tests/history_test.lua`: checks what the history window shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
+- `tests/history_test.lua`: checks what the gold history shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
 - `tests/xp_test.lua`: checks what the XP window shows, counts and saves, and where it opens, with the stand-ins of `tests/own_frames.lua`
+- `tests/xp_history_test.lua`: checks what the XP history shows and compares, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
 - `tests/options_test.lua`: checks what the options page shows, saves and asks, and the ways to it, with the stand-ins of `tests/own_frames.lua`
 - `openspec/open-points.md`: what comes next, known small bugs that were accepted, and what is still open with testers and in the game
 

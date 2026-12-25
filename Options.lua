@@ -260,7 +260,7 @@ end
 
 StaticPopupDialogs[RESET_QUESTION] = {
   text = "Reset the window positions?\n\n"
-    .. "The places you chose for the bag panel, the trackers and the history are lost.",
+    .. "The places you chose for the bag panel, the trackers and both histories are lost.",
   button1 = RESET,
   button2 = CANCEL,
   OnAccept = function()
@@ -283,7 +283,7 @@ end
 
 StaticPopupDialogs[DEFAULTS_QUESTION] = {
   text = "Reset the settings on this page?\n\nThe tracker switches are reset for this character only. "
-    .. "Filter, window positions, sessions and the history stay.",
+    .. "Filter, window positions, sessions and both histories stay.",
   button1 = RESET,
   button2 = CANCEL,
   OnAccept = function() page.OnDefault() end,
@@ -340,11 +340,10 @@ addList("Item highlight",
 addSlots(addPreview())
 
 -- Returns what the player would not see otherwise about a tracker, nil for nothing.
--- status: from ns.getGoldStatus or ns.getXPStatus. kept: the note while the tracker is off and has a session.
--- keptWithoutSession: while it is off and has none.
-local function getNote(status, kept, keptWithoutSession)
+-- status: from ns.getGoldStatus or ns.getXPStatus
+local function getNote(status)
   if status.isOff then
-    return status.hasSession and kept or keptWithoutSession
+    return status.hasSession and "Your session is paused and kept, and so is the history." or "The history is kept."
   end
   -- At the highest level an XP session has stopped by itself, and Resume does nothing.
   return status.isPaused and not status.isHighest and "Your session is paused." or nil
@@ -352,26 +351,25 @@ end
 
 addHeading("Trackers of This Character")
 addSwitch("Gold tracker",
-  "Counts the gold you farm. When this is off, nothing is counted, and its button, its window, the history and its "
+  "Counts the gold you farm. When this is off, nothing is counted, and its button, its window, its history and its "
     .. "part of the minimap entry are gone. A running session is paused and kept.",
   function()
     local status = ns.getGoldStatus()
-    return not status.isOff,
-      getNote(status, "Your session is paused and kept, and so is the history.", "The history is kept.")
+    return not status.isOff, getNote(status)
   end,
   ns.switchTracker)
 addSwitch("XP tracker",
-  "Counts the XP you gain. When this is off, nothing is counted, and its button, its window and its part of the "
-    .. "minimap entry are gone. A running session is paused and kept.",
+  "Counts the XP you gain. When this is off, nothing is counted, and its button, its window, its history and its "
+    .. "part of the minimap entry are gone. A running session is paused and kept.",
   function()
     local status = ns.getXPStatus()
-    return not status.isOff, getNote(status, "Your session is paused and kept.")
+    return not status.isOff, getNote(status)
   end,
   ns.switchXP)
 
 addHeading("All Windows")
 addList(HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE,
-  ("For the bag panel, the trackers and the history. The game's own setting is %s under %s."):format(
+  ("For the bag panel, the trackers and both histories. The game's own setting is %s under %s."):format(
     ACCESSIBILITY_FONT_SIZE_LABEL, ACCESSIBILITY_LABEL),
   TEXT_SIZES, ns.getTextSize,
   function(word)
@@ -382,7 +380,7 @@ addSample(addPreview())
 
 local places = addSetting("Window positions", function()
   return ns.hasMovedWindow()
-    and "Moves the bag panel and this character's trackers and history back to where they stood at first."
+    and "Moves the bag panel and this character's trackers and histories back to where they stood at first."
     or "You have not moved any window."
 end)
 local resetButton = CreateFrame("Button", nil, places, "UIPanelButtonTemplate")

@@ -7,7 +7,7 @@ Last brought up to date: 2026-12-26. Whoever settles or finds a point changes it
 1. **The coin at the bags,** change `add-bag-button`, ordered by the owner on 2026-12-25. Its groups 1 to 3 were built on the same day. Also on 2026-12-25 `reviewer` and `bughunter` checked the whole change and found no defects, and their small findings are fixed. It goes out as v0.0.7-alpha on 2026-12-25 together with the fix of the highlight (commit e811ff3), on the owner's order. Still to come after the release: the owner's checks 4.1 to 4.6 in the game and the designer's comparison 4.7.
 2. **The settings page,** change `add-options-page`. Its groups 1 to 4 were built and committed on 2026-12-25. On the same day `reviewer` and `bughunter` checked the whole change and found no defects, and their small findings are fixed. It goes out as v0.0.6-alpha on 2026-12-25, on the owner's order. Still to come after the release: the owner's checks 5.1 to 5.10 in the game, and the run of `xmllint` below.
    - Task 1.1 is open only because `xmllint` is not installed on the Windows PC. `xmllint --noout Fonts.xml` has to run once, for example on the Mac, and say nothing.
-3. **A history for XP sessions,** like the one for gold, change `keep-xp-history`. The owner ordered the plan on 2026-12-25. It is planned, but nothing is built, and the owner has not yet said to build it. The assumptions are in its proposal. Until it is built, Reset throws the XP session away.
+3. **A history for XP sessions,** like the one for gold, change `keep-xp-history`. The owner ordered the plan on 2026-12-25 and said on 2026-12-26 to build it. Its groups 1 to 4 were built on that day. It is not released, and `reviewer` and `bughunter` have not checked it yet. Still to come after the release: the owner's checks 5.1 to 5.7 in the game and the designer's comparison 5.8.
 4. **Signs for dungeons, raids and battlegrounds in both histories,** change `mark-dungeons`. The owner ordered the plan on 2026-12-25. It is planned, but nothing is built, and the owner has not yet said to build it. The assumptions are in its proposal. It builds on `keep-xp-history` and needs its groups 1 to 4 first. The proposal recommends releasing both together.
    - Task 1.1 is one look at the client by the owner. It can be done at any time, and nothing waits for it.
 5. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them after the settings page, because they get a switch there; its build sheet keeps a row for it. Not researched and not planned. Questions so far: Where are the prices shown? Which price counts in the bag panel and in the trackers? Which of TSM's price sources? What happens without a price, or without TSM? What does a history mean that mixes both kinds?
@@ -65,11 +65,12 @@ Two reports of 2026-12-23 are explained but not reproduced: that a session was m
 | `minimize-trackers` | 9 |
 | `add-options-page` | 10 |
 | `add-bag-button` | 7 |
-| **Together** | **89** |
+| `keep-xp-history` | 8 |
+| **Together** | **97** |
 
-`keep-xp-history` and `mark-dungeons` are not in the table, because they are not built yet.
+`mark-dungeons` is not in the table, because it is not built yet.
 
-Counted anew in every `tasks.md` on 2026-12-25. Task 1.1 of `add-options-page` is open too, but it is no check in the game, see "What comes next". No agent can tick these. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
+Counted anew in every `tasks.md` on 2026-12-26. Task 1.1 of `add-options-page` is open too, but it is no check in the game, see "What comes next". No agent can tick these. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
 
 The highlight in the bags very likely lay behind the bag window in every version up to v0.0.6-alpha. The fix goes out with v0.0.7-alpha on 2026-12-25, on the owner's order, and is not yet seen in the game. Check 4.4 of `add-bag-button` looks at it.
 
@@ -86,12 +87,16 @@ The addon is built on them, and each is easy to change. If a later change touche
 - `track-earnings`, "Assumptions to confirm": 2, numbers 14 and 15
 - `add-options-page`, "What the player loses or is not told": 1. "XP that waits for the name of its source when you switch the XP tracker off counts as Other, as it does with Pause. An item looted before you switch the gold tracker off still counts when its price arrives." It was put to the owner on 2026-12-25. No answer is recorded.
 - `add-bag-button`, "Assumptions to confirm": 15, numbers 1 to 15, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, because the owner said on 2026-12-25 "stop asking and just do". Numbers 1 to 9 are what the player loses or is not told. The main ones: everyone has the coin, and no option hides it (1). A click counts only until the last bag closes, and nothing in the game says so (2).
-- `keep-xp-history`, "Assumptions to confirm": 22, not built yet. Settled without asking, for the same reason. Numbers 1 to 17 are what the player loses or is not told.
+- `keep-xp-history`, "Assumptions to confirm": 22, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, for the same reason. Numbers 1 to 17 are what the player loses or is not told. The main ones: rested XP is not kept, although it makes a session faster, and nothing in the history says so (2). The best number only counts sessions of at least 10 minutes near the present level (3), so it can get smaller at a new level (4).
 - `mark-dungeons`, "Assumptions to confirm": 21, not built yet. Settled without asking, for the same reason. Numbers 1 to 17 are what the player loses or is not told. **Number 1 replaces a decision of the owner from 2026-12-23:** a session is named after the place where most of its time was spent, no longer after the place where Start was pressed. That was point 7 under "Confirmed by the owner on 2026-12-23" in the proposal of `keep-session-history`.
 
 ## Archiving
 
 Nothing is archived yet, and `openspec/specs` is empty. It waits for the owner's checks. The order is in the proposal of `mark-dungeons`, under "Order of archiving": the one from the proposal of `keep-xp-history`, with that change as the tenth, and after it `mark-dungeons` as the eleventh and last.
+
+## Names of characters
+
+In both histories two characters with the same first name look alike. Realms are not the reason, so assumption 3 of `keep-session-history` names the wrong one: a character has a main and a secondary name, and only both together are unique. Both trackers save the first value of `UnitName("player")`. Whether that is the main name alone or both names is open until check 5.3 of `keep-xp-history`. The sources are in the `design.md` of that change, under "Names of characters". Nothing is solved yet.
 
 ## Small things in the documents
 

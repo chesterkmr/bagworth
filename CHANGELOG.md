@@ -1,3 +1,33 @@
+## v0.0.8-alpha (unreleased)
+
+For WoW Forever. **Reset in the XP tracker now saves the session** to a history of its own and no longer throws it away.
+
+After the update, restart the game completely: this version has two new files, `HistoryWindow.lua` and `XPHistory.lua`, and `/reload` may not load them.
+
+### The XP history
+
+- **A new History button** in the large XP tracker opens it: your finished XP sessions in one list for all your characters, the one started last on top, each with its length, levels, character and XP per hour. Place and day are those where you pressed Start.
+- **It opens only there.** While the XP tracker is small, closed or switched off, you cannot open it. If it is already open, it stays open when you make the tracker small or close it.
+- **The best XP per hour** stands at the top. It only counts sessions of at least 10 minutes whose last level is your present level or up to 2 below it, from any of your characters, because XP per hour grows with the level. All others stay in the list without a bar, however good they were.
+- **When you reach a new level,** the best number can get smaller, because the best session is then too far below your level. The list keeps it.
+- **The 10 minutes** are only named when you point at a session that is shorter, and in the window while there is nothing to compare. After Reset, the tracker says "Saved to the history." about a short session too, and not that it will never be the best one.
+- **One large quest** can still make a session of just over 10 minutes the best one, and nothing marks that. You can delete such a session.
+- **Point at a session** to see how much of its XP came from kills, quests and other sources, and why it is not compared. The red X deletes it, after a question.
+- **Rested XP is not kept,** and nothing in the history says so, although it makes a session faster. The sessions you save with this version will never show it.
+
+### Reset in the XP tracker
+
+- **The line under the bar** says "Saved to the history." or why the session was not saved: it was under one minute, nothing was counted, or it made less than 1 XP per hour. Pointing at Reset names only the first two reasons beforehand.
+- **XP sessions that you reset before this update are gone.**
+- **An XP session that you started before this update** goes on. After Reset it stands in the history with the day of the Reset, "Unknown" as the place, and only its last level.
+
+### The rest
+
+- **When you switch the XP tracker off,** its history closes too. What is saved is kept, but until you switch the tracker on again, you cannot open the history or delete from it. Switching one tracker off does not touch the history of the other.
+- **Text Size and Reset Position** on the options page count for both histories.
+- **The XP tracker is wider** in some languages, such as German, French and Russian, because of its third button, and so is its small window. In English it is wider only with very large text.
+- **The gold history** has not changed.
+
 ## v0.0.7-alpha
 
 For WoW Forever. When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, neither could be seen.
