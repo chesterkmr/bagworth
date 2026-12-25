@@ -12,6 +12,8 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 `v0.0.6-alpha` goes out on the owner's order of 2026-12-25 with the settings page (checks 5.1 to 5.10 of `add-options-page`), and what is open from the earlier versions, not yet confirmed in the game.
 
+`v0.0.7-alpha` goes out on the owner's order of 2026-12-25 with the coin at the bags and the highlight fix (checks 4.1 to 4.6 of `add-bag-button`), and what is open from the earlier versions, not yet confirmed in the game.
+
 ## Blockers before the first release
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), write it in the section "The XP tracker" of README.md.
@@ -45,15 +47,23 @@ Blizzard's [add-on policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-dev
 - It first runs the checks of `ci.yml`. Change both together.
 - The packager can write to the repo, so it is pinned to a commit. Read what changed before updating it.
 
+Everything else on GitHub is done with `gh`, not by clicking on github.com, as the owner wants. `gh` has to be installed and signed in once with `gh auth login`, on the Mac (`brew install gh`) and on the Windows PC (`winget install --id GitHub.cli`).
+
+- `gh workflow run release.yml --ref main` starts the job by hand.
+- `gh run list --workflow release.yml` shows the `<id>` of each run, also of the one that a pushed tag started.
+- `gh run watch <id>` waits until the run is done.
+- `gh run view <id> --log` shows its log. The files in the zip are the lines with `adding: Baggregate/`.
+- `gh release view <tag>` shows the kind of the release and its files.
+
 ## Each release
 
 1. Write a section for the version at the top of `CHANGELOG.md`, for players, and take "unreleased" out of its heading. Move "Install" and "Problems" from the previous section into the new one and put the new zip name in: the whole file is the release text every time. Sections older than about ten versions can go.
 2. Only for the first release: let "Install" in README.md point to the zip on the Releases page.
 3. Run `luacheck .` and every test in `tests/`.
 4. The user completes the smoke test. List anything untested, and name each open in-game check that concerns the player's amounts or data. Both go to the user only, not into the release text.
-5. When the user asks for the release, push `main`, then start the release job by hand on `main`. Its log must show `Baggregate.toc`, the Lua files, `Fonts.xml`, `LICENSE` and `CHANGELOG.md` in the zip, and nothing else.
+5. When the user asks for the release, push `main`, then start the release job by hand with `gh workflow run release.yml --ref main` and wait with `gh run watch <id>`. Its log, `gh run view <id> --log`, must show `Baggregate.toc`, the Lua files, `Fonts.xml`, `LICENSE` and `CHANGELOG.md` in the zip, and nothing else.
 6. Create an annotated tag such as `v0.0.1-alpha` on that same commit and push it.
-7. Check that the release on GitHub has the zip and the right kind.
+7. When the job of the tag is done, check with `gh release view <tag>` that the release has the zip and the right kind.
 
 The owner's wish of 2026-12-24: release texts and README.md do not say that a part of the addon was not tried in the game or is not confirmed. Do not claim instead that it was tested or works. What a tester has reported stays "reported".
 

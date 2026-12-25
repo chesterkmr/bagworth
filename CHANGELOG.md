@@ -1,4 +1,4 @@
-## v0.0.7-alpha (unreleased)
+## v0.0.7-alpha
 
 For WoW Forever. When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, neither could be seen.
 
@@ -7,14 +7,26 @@ For WoW Forever. When you point at a row of the bag panel, its items now stand o
 - **A small button with a gold coin** is now at the top of your bags, left of the X. One click opens the bag panel, the next one closes it. While the panel is open, the button is pressed in and has a gold frame. After the update everyone has it, also with "Open with the bags" switched on, and there is no option to hide it.
 - **What you click counts until the last bag closes.** The next time you open your bags, "Open with the bags" decides again, and nothing in the game says so. To keep the panel closed for good, switch that option off.
 - **With separate bags** the coin is only on the backpack. If you close only the backpack, the coin is gone and the panel stays. It closes with the last bag, with Escape or with `/baggregate`.
-- **The sticks of a controller** skip the coin. Use the mouse or `/baggregate`. After `/reload` in a fight they can stop at it, until you log in or type `/reload` again.
+- **The sticks of a controller** skip the coin. Use the mouse or `/baggregate`. After `/reload` in a fight their steps to the side do land on the coin, until you log in or type `/reload` again.
 - **With an addon that replaces the game's bags** there is no coin. Another addon with a button of its own in the same place can cover the coin. `/baggregate` works in both cases.
 - **Its tooltip** says "Sell Price", like the title of the panel, and does not name Baggregate.
 
 ### The bag panel
 
 - **When you swap a bag or switch between combined and separate bags,** the panel stays as you left it, open or closed. Before, "Open with the bags" decided then. If you take off the only bag that is open, the panel closes with it.
-- **When no side of the bags has room,** for example with the bank open, the panel still covers the top of your bags, but in line with their left edge and no longer with their right one. So the coin and the X stay free. With combined bags it now covers the menu of the bag's picture and most of the search field. A click on the coin takes the panel away. It now opens in front of the bags, which could cover its lower part before. A very wide panel, very large text, or bags that the game has made smaller can still make it cover the coin. Then close it with `/baggregate` or Escape.
+- **When no side of the bags has room,** for example with the bank open, the panel still covers the top of your bags, but in line with their left edge and no longer with their right one. So the coin and the X stay free. With combined bags it now covers the menu of the bag's picture and most of the search field. A click on the coin takes the panel away. It now opens in front of the bags, which could cover its lower part before. The bags can still lie in front of it if a much larger amount or a larger text takes the last room, or if you open one more separate bag while it lies there: close it with the coin and open it again. A very wide panel, very large text, or bags that the game has made smaller can still make it cover the coin. Then close it with `/baggregate` or Escape.
+
+### Install
+
+1. Download `Baggregate-v0.0.7-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one and restart the game completely: this version has a new file, `BagButton.lua`, and `/reload` may not load it. Your settings, the history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and if you come from v0.0.4-alpha or older, its tracker opens once.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.6-alpha
 
@@ -48,18 +60,6 @@ For WoW Forever. **A right-click at the minimap now opens the options, and no lo
 - **Reset Position** moves the bag panel back to where it stood at first for all your characters, and the trackers and the history for the one you are playing. The places you chose are lost. It asks first.
 - **Defaults** sets everything on the page back, the tracker switches only for the character you are playing. Filter, window places, sessions and the history stay. It asks first.
 - **"All Settings"** in the question of the game's own Defaults button resets this page too, without naming Baggregate.
-
-### Install
-
-1. Download `Baggregate-v0.0.6-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, because `/reload` may not load the new files. Your settings, the history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and if you come from v0.0.4-alpha or older, its tracker opens once.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.5-alpha
 
