@@ -86,7 +86,7 @@ Nothing changes for the player, and no test changes.
   - changed: "- `tests/history_test.lua`: checks what the gold history shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`"
   - new, after `tests/xp_test.lua`: "- `tests/xp_history_test.lua`: checks what the XP history shows and compares, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`"
 - [ ] 4.6 `openspec/open-points.md`. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`, and that it has:
-  - this change under "What comes next" in place of point 4, its row in the table of open checks and the new sum, its assumptions under "Defaults the owner has not confirmed", and the order of archiving now in its proposal
+  - its own point under "What comes next", which says that it is built, its row in the table of open checks and the new sum, its assumptions under "Defaults the owner has not confirmed", and the order of archiving now in its proposal
   - a new point about the names of characters, from `design.md`, "Names of characters": in both histories two characters with the same first name look alike, realms are not the reason, and assumption 3 of `keep-session-history` names the wrong one. What `UnitName` returns here is open until check 5.3. Nothing is solved yet
 - [ ] 4.7 Verify `openspec validate --all --strict` passes and all checks pass
 
