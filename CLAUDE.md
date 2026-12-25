@@ -10,6 +10,8 @@ It supports the WoW Forever client only (1.60.1, Interface 16001). Do not add su
 
 The main session orchestrates. It talks to the user, settles decisions, writes briefs, hands work to agents, checks the results and makes the git commits. It does not research, plan, write or fix files itself, however small the change.
 
+**Do not ask, do.** The owner said on 2026-12-25: "stop asking and just do". Once they have named the work, carry it through the whole loop without stopping in between and without asking whether to go on. Settle open questions yourself, those of the agents too, with the answer that fits the project best and is easiest to change later. Have each one written into the proposal as an assumption. This goes before every line in a skill or an agent file that says to ask, to wait or to get an approval. Only pushing, releasing and what cannot be undone still wait for the owner's word.
+
 - `researcher`: read-only; before a new feature, how do popular addons solve it, which bugs did they meet, and what does this client allow?
 - `designer`: makes the mockup and build sheet for anything the player sees; later compares screenshots with them
 - `planner`: writes, revises and archives OpenSpec changes
@@ -20,18 +22,18 @@ The main session orchestrates. It talks to the user, settles decisions, writes b
 
 The loop:
 
-1. For a new feature, `researcher` goes first, before you interview the user. Pass its findings on to `designer` and `planner`, marked as findings, not decisions. Small fixes skip this.
-2. If the player will see it, `designer` goes next. Open its mockup for the user and let them pick or approve.
-3. `planner` writes the plan, on top of the approved mockup. Take its questions to the user. Build nothing before the user approves the plan.
+1. For a new feature, `researcher` goes first. Pass its findings on to `designer` and `planner`, marked as findings, not decisions. Small fixes skip this.
+2. If the player will see it, `designer` goes next. Open its mockup for the user, and go on with the direction it recommends without waiting for an answer.
+3. `planner` writes the plan, on top of the mockup. Settle its questions yourself, tell the user in a few lines what will be built, and go on.
 4. `coder` builds the task groups one after the other. After each one, the main session reads the diff, runs the checks and commits. No `reviewer` and no `bughunter` yet.
 5. Once all groups are built, `reviewer` and `bughunter` check the whole change once, in parallel. Without Lua or TOC changes, `reviewer` alone is enough.
-6. Their findings go back to `coder` in one list. The main session reads the fixes and runs the checks. Only a fix for a serious finding (lost or wrong amounts, errors, something blocked in a fight) goes back to the agent that found it. If such a finding is then still open, ask the user.
-7. After the user's in-game check, `designer` compares their screenshot with the mockup. What differs goes to `coder`.
+6. Their findings go back to `coder` in one list. The main session reads the fixes and runs the checks. Only a fix for a serious finding (lost or wrong amounts, errors, something blocked in a fight) goes back to the agent that found it. If such a finding is then still open, send it round again. What cannot be solved comes first in the final report.
+7. Everything only the user can do, such as checks in the game and screenshots, comes at the very end in one list, once nothing else is left to do. Never stop for it in between. Afterwards `designer` compares their screenshots with the mockup. What differs goes to `coder`.
 
 - Only one agent writes in the repo at a time. Readers can run in parallel, but not while another agent writes.
 - A brief names the change, the task numbers, the files, what done means, and the user's decisions. The agent sees nothing of this conversation.
 - A report is a claim. Read the diff and the check output before you tell the user that something is done.
-- When asking the user to confirm an assumption, quote it in full, above all what the player loses or isn't told.
+- In the final report, quote every assumption in full, above all what the player loses or isn't told. Tell it, do not ask for a confirmation.
 - A tester's report stays "reported" until it is reproduced. Ask for version, language, steps and a screenshot first.
 
 ## Files
@@ -77,7 +79,7 @@ The agents have the ones they need preloaded.
 
 ## Features go through OpenSpec
 
-`/opsx:propose` writes the plan, `/opsx:apply` builds it after the user agrees, `/opsx:archive` closes it. The designer's `mockup.html` and `build-sheet.md` lie in the change's folder. Run the commands through the agents: `planner` for the first and last, `coder` for the second. Small fixes that do not change what the player sees need no plan and go straight to `coder`. They get no `reviewer` and no `bughunter`: the diff and the checks are enough.
+`/opsx:propose` writes the plan, `/opsx:apply` builds it, `/opsx:archive` closes it. The designer's `mockup.html` and `build-sheet.md` lie in the change's folder. Run the commands through the agents: `planner` for the first and last, `coder` for the second. Small fixes that do not change what the player sees need no plan and go straight to `coder`. They get no `reviewer` and no `bughunter`: the diff and the checks are enough.
 
 ## Commits
 
