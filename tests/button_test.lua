@@ -208,10 +208,8 @@ local function newGame(case)
   end
   local act = {
     hide = function(name) setOpen(name, false) end,
-    show = function(name)
-      setOpen(name, true, name == COMBINED and case.laysOutFirst and afterLayout)
-      raise(windows[name])
-    end,
+    show = function(name) setOpen(name, true, name == COMBINED and case.laysOutFirst and afterLayout) end,
+    raise = function(name) raise(windows[name]) end,
     isCombined = function(name) return name == COMBINED end,
     layOut = function()
       if uiParent:IsShown() then afterLayout() end -- a window out of sight has no OnHide, where the game does this

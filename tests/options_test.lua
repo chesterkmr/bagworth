@@ -990,7 +990,7 @@ local MOVES = "Moves the bag panel and this character's trackers and history bac
 local NOTHING_MOVED = "You have not moved any window."
 local EXPLANATIONS = {
   ["Open with the bags"] = "The bag panel opens and closes together with your bags. When this is off, open it with "
-    .. "the coin at the top of your backpack.",
+    .. "the coin at the top of your backpack or with /baggregate.",
   ["Item highlight"] = "How the items of one quality stand out in your bags while you point at its row on the bag "
     .. "panel.",
   ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its button, its window, the "

@@ -4,7 +4,7 @@ Last brought up to date: 2026-12-25. Whoever settles or finds a point changes it
 
 ## What comes next
 
-1. **The coin at the bags,** change `add-bag-button`, ordered by the owner on 2026-12-25. Its groups 1 to 3 were built on the same day. Still to come: the check of the whole change by `reviewer` and `bughunter`, then the release as v0.0.7-alpha together with the fix of the highlight (commit e811ff3), and after it the owner's checks 4.1 to 4.6 in the game and the designer's comparison 4.7.
+1. **The coin at the bags,** change `add-bag-button`, ordered by the owner on 2026-12-25. Its groups 1 to 3 were built on the same day. Also on 2026-12-25 `reviewer` and `bughunter` checked the whole change and found no defects, and their small findings are fixed. Still to come: the release as v0.0.7-alpha together with the fix of the highlight (commit e811ff3), and after it the owner's checks 4.1 to 4.6 in the game and the designer's comparison 4.7.
 2. **The settings page,** change `add-options-page`. Its groups 1 to 4 were built and committed on 2026-12-25. On the same day `reviewer` and `bughunter` checked the whole change and found no defects, and their small findings are fixed. It goes out as v0.0.6-alpha on 2026-12-25, on the owner's order. Still to come after the release: the owner's checks 5.1 to 5.10 in the game, and the run of `xmllint` below.
    - Task 1.1 is open only because `xmllint` is not installed on the Windows PC. `xmllint --noout Fonts.xml` has to run once, for example on the Mac, and say nothing.
 3. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them after the settings page, because they get a switch there; its build sheet keeps a row for it. Not researched and not planned. Questions so far: Where are the prices shown? Which price counts in the bag panel and in the trackers? Which of TSM's price sources? What happens without a price, or without TSM? What does a history mean that mixes both kinds?
@@ -23,6 +23,10 @@ Read in the code on 2026-12-25, and each is still there. "Noted" marks what was 
 - **At the right edge, after 200% text and back,** a window stays further to the left. Only the upper edge is remembered (decision 5 of `minimize-trackers`). Noted: that the client reports the edge it has pushed the window to. Since v0.0.1-alpha.
 - **Login with the interface hidden:** a window that was never dragged is placed before it is measured, so it can stand at a wrong height or over another one until it is opened again. Since v0.0.3-alpha.
 - **A window that was never dragged can lie over another one although there is a free place,** because the search only goes sideways. Rare. Since v0.0.3-alpha.
+
+**Opening and closing**
+
+- **Some windows of the game close the bag panel but not the bags,** such as the death recap: they close everything that Escape closes, except the bags (`UIParentPanelManager.lua:287-292, 1168`). The coin opens the panel again. Found by reading. Since v0.0.1-alpha.
 
 **The blue place of the bag panel**
 
@@ -63,7 +67,7 @@ Two reports of 2026-12-23 are explained but not reproduced: that a session was m
 
 Counted anew in every `tasks.md` on 2026-12-25. Task 1.1 of `add-options-page` is open too, but it is no check in the game, see "What comes next". No agent can tick these. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
 
-The highlight in the bags lay behind the bag window in every version up to v0.0.6-alpha. The fix is built but not yet seen in the game, and it goes out with v0.0.7-alpha. Check 4.4 of `add-bag-button` looks at it.
+The highlight in the bags very likely lay behind the bag window in every version up to v0.0.6-alpha. The fix is built but not yet seen in the game, and it goes out with v0.0.7-alpha. Check 4.4 of `add-bag-button` looks at it.
 
 No check in the game covers two situations yet: kills with experience messages switched off in the chat settings, and a kill right before a loading screen.
 

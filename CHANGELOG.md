@@ -1,12 +1,12 @@
 ## v0.0.7-alpha (unreleased)
 
-For WoW Forever. When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, the bag window covered this.
+For WoW Forever. When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, neither could be seen.
 
 ### The coin at your bags
 
 - **A small button with a gold coin** is now at the top of your bags, left of the X. One click opens the bag panel, the next one closes it. While the panel is open, the button is pressed in and has a gold frame. After the update everyone has it, also with "Open with the bags" switched on, and there is no option to hide it.
 - **What you click counts until the last bag closes.** The next time you open your bags, "Open with the bags" decides again, and nothing in the game says so. To keep the panel closed for good, switch that option off.
-- **With separate bags** the coin is only on the backpack. If you close only the backpack, the coin is gone and the panel stays. It closes with the last bag, with Escape or with `/baggregate`. The same goes for combined bags when only the reagent bag is still open.
+- **With separate bags** the coin is only on the backpack. If you close only the backpack, the coin is gone and the panel stays. It closes with the last bag, with Escape or with `/baggregate`.
 - **The sticks of a controller** skip the coin. Use the mouse or `/baggregate`. After `/reload` in a fight they can stop at it, until you log in or type `/reload` again.
 - **With an addon that replaces the game's bags** there is no coin. Another addon with a button of its own in the same place can cover the coin. `/baggregate` works in both cases.
 - **Its tooltip** says "Sell Price", like the title of the panel, and does not name Baggregate.
@@ -14,7 +14,7 @@ For WoW Forever. When you point at a row of the bag panel, its items now stand o
 ### The bag panel
 
 - **When you swap a bag or switch between combined and separate bags,** the panel stays as you left it, open or closed. Before, "Open with the bags" decided then. If you take off the only bag that is open, the panel closes with it.
-- **When no side of the bags has room,** for example with the bank open, the panel still covers the top of your bags, but in line with their left edge and no longer with their right one. So the coin and the X stay free. A very wide panel, very large text, or bags that the game has made smaller can still make it cover the coin. Then close it with `/baggregate` or Escape.
+- **When no side of the bags has room,** for example with the bank open, the panel still covers the top of your bags, but in line with their left edge and no longer with their right one. So the coin and the X stay free. With combined bags it now covers the menu of the bag's picture and most of the search field. A click on the coin takes the panel away. It now opens in front of the bags, which could cover its lower part before. A very wide panel, very large text, or bags that the game has made smaller can still make it cover the coin. Then close it with `/baggregate` or Escape.
 
 ## v0.0.6-alpha
 

@@ -44,6 +44,7 @@ end
 local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   local game = { color = { r = 1, g = 1, b = 1 }, textSize = startSize or 1, sounds = {} }
   game.barWidth = 0 -- of the game's action bars at the right edge of the screen
+  game.raises = 0 -- how often the addon itself has raised the panel
   local timers, tickers, callbacks, croppedHeights = {}, {}, {}, {}
   local fillMenu -- what UI.lua fills the menu of Filter with
   local afterLayout -- what UI.lua runs after the game has laid out its bag windows
@@ -72,6 +73,28 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   local uiParent = createFrame()
   uiParent:SetSize(1365, 768)
   game.edgesOf = standIns.addPlaces(game, Own, uiParent)
+
+  -- What lies in front of what. The game raises a toplevel window with everything in it when it is shown or clicked, by
+  -- a number of its own that GetFrameLevel does not tell, so the order of the raises is kept outside of the frames.
+  -- The combined window is toplevel, and the separate ones hang together in a frame that is:
+  -- Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:227, 313.
+  local raisedAs, raiseCount = {}, 0 -- [window] = which raise was its last, counted over all windows
+  local raiseOwn, setShown = Own.Raise, Own.SetShown
+  local function raise(window)
+    raiseCount = raiseCount + 1
+    raisedAs[window] = raiseCount
+  end
+  local function raiseBag(number) raise(number == 0 and "combined bags" or "separate bags") end
+  function Own:SetToplevel(isToplevel) self.isToplevel = isToplevel end
+  function Own:SetShown(shown)
+    if shown and not self.shown and self.isToplevel then raise(self) end
+    setShown(self, shown)
+  end
+  function Own:Raise()
+    raiseOwn(self)
+    raise(self)
+    if self == game.BaggregatePanel then game.raises = game.raises + 1 end
+  end
 
   -- The windows of the game: three bags, the keyring and the bank. edges: [name] = { left, top, right, bottom } since
   -- it was first opened, because a closed window keeps its place.
@@ -238,6 +261,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     standIns.reopenBags({
       hide = function(bag) game.putBag(bag[1], nil) end,
       show = function(bag) game.putBag(unpack(bag)) end,
+      raise = function(bag) raiseBag(bag[1]) end,
       isCombined = function(bag) return bag[1] == 0 end,
       layOut = function() afterLayout() end,
       update = function() tell("BAG_UPDATE", 0) end,
@@ -252,6 +276,33 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   function game.closeBank()
     game.putBank(nil)
     game.layOut()
+  end
+
+  -- number: as for putBag
+  function game.clickBag(number) raiseBag(number) end
+  function game.clickCoin(number)
+    game.clickBag(number) -- the coin is a part of that window
+    local window = globals[number == 0 and "ContainerFrameCombinedBags" or "ContainerFrame1"]
+    for _, object in ipairs(created) do
+      if object.parent == window then object.scripts.OnClick(object, "LeftButton", false) end
+    end
+  end
+  function game.openAnotherWindow() raise("window") end -- over everything that is open
+  -- Panel, bags and that other window, as far as they are open, from the front to the back.
+  function game.stack()
+    local texts = { window = "window", [game.BaggregatePanel] = game.BaggregatePanel:IsVisible() and "panel" or nil }
+    for name, isWindowOpen in pairs(isOpen) do
+      if isWindowOpen and name ~= "bank" then
+        texts[name == "combined bags" and name or "separate bags"] = "bags"
+      end
+    end
+    local windows, stack = {}, {}
+    for window in pairs(raisedAs) do
+      if texts[window] then table.insert(windows, window) end
+    end
+    table.sort(windows, function(front, back) return raisedAs[front] > raisedAs[back] end)
+    for index, window in ipairs(windows) do stack[index] = texts[window] end
+    return table.concat(stack, " ")
   end
 
   function game.typeCommand(word) globals.SlashCmdList.BAGGREGATE(word or "") end
@@ -1909,6 +1960,177 @@ for _, side in ipairs({ "left", "above" }) do
   expectSide(name, game, place, saved)
   expectEqual(name .. ", shown", game.BaggregatePanel:IsVisible(), true)
   expectEqual(name .. ", light", game.lights(), 0)
+end
+
+-- Over the bags, where no side has room: in front of them at first, and then as the player puts the windows
+
+-- atFirst: what lies in front when the bags have opened the panel and the next frame has not begun.
+local CORNERS = {
+  ["combined bags"] = { bags = { { 0, 925, 645, 430, 560 } }, atFirst = "bags panel" },
+  ["two separate bags"] = { bags = { { 1, 1177, 343 }, { 2, 1177, 609 } }, atFirst = "bags panel" },
+  ["one separate bag"] = { bags = { { 1, 1177, 609, 178, 400 } }, atFirst = "panel bags" },
+}
+local NARROW_BANK = { 16, 650, 600, 150 } -- leaves room for the panel on the left, BANK does not
+
+-- raises: how often the addon has raised the panel until now.
+local function expectStack(name, game, stack, raises)
+  expectEqual(name .. ", from front to back", game.stack(), stack)
+  expectEqual(name .. ", raised by the addon", game.raises, raises)
+end
+-- Looks for the place again in every way that opens nothing.
+local function lookAgain(game)
+  game.layOut(3)
+  game.meet()
+  game.change({ { RAG, 6 } })
+  game.layOut()
+end
+-- The panel lies over the bags. Whatever is clicked or opened from now on stays in front of it.
+local function expectInFront(name, game, bags, raises)
+  expectEqual(name .. ", place", game.place():match("^" .. WITHOUT_ROOM), WITHOUT_ROOM)
+  expectStack(name, game, "panel bags", raises)
+  lookAgain(game)
+  expectStack(name .. ", later", game, "panel bags", raises)
+  game.clickBag(bags[1][1])
+  lookAgain(game)
+  expectStack(name .. ", the bags are clicked", game, "bags panel", raises)
+  game.openAnotherWindow()
+  lookAgain(game)
+  expectStack(name .. ", a window lies on the bags", game, "window bags panel", raises)
+end
+
+for kind, corner in pairs(CORNERS) do
+  local bags, number = corner.bags, corner.bags[1][1]
+  local function newCorner(bank, opens)
+    local game = newGame({ { RAG, 5 } }, { opensWithBags = opens }, true)
+    game.putBank(unpack(bank))
+    return game
+  end
+  local function open(game)
+    game.reopen({}, bags)
+    game.nextFrame()
+  end
+
+  local name = kind .. " open the panel"
+  local game = newCorner(BANK)
+  game.reopen({}, bags)
+  expectStack(name .. ", in the same frame", game, corner.atFirst, 0)
+  game.nextFrame()
+  expectInFront(name, game, bags, 1)
+  game.reopen(bags, {})
+  game.nextFrame()
+  open(game)
+  expectStack(name .. " again", game, "panel bags window", 2)
+
+  name = kind .. " open with the bank, which gets its full width after that"
+  game = newCorner(NARROW_BANK)
+  game.reopen({}, bags)
+  game.putBank(unpack(BANK))
+  game.meet()
+  expectInFront(name, game, bags, 1)
+
+  -- Whatever was in front before the swap
+  for after, other in pairs(CORNERS) do
+    for _, opens in ipairs({ true, false }) do
+      for _, isByEvents in ipairs({ true, false }) do
+        name = ("from %s to %s, option %s, by events: %s"):format(kind, after, tostring(opens), tostring(isByEvents))
+        game = newCorner(BANK, opens)
+        open(game)
+        if not opens then game.clickCoin(number) end
+        game.clickBag(number)
+        local raises = opens and 1 or 0
+        game.reopen(bags, other.bags, isByEvents)
+        expectStack(name .. ", in the same frame", game, other.atFirst, raises)
+        game.nextFrame()
+        expectInFront(name, game, other.bags, raises + 1)
+      end
+    end
+  end
+
+  -- The player opens it, and the game raises it by itself.
+  for way, act in pairs({
+    coin = function() game.clickCoin(number) end, command = function() game.typeCommand() end,
+  }) do
+    name = kind .. ", opened by the " .. way
+    game = newCorner(BANK, false)
+    open(game)
+    expectStack(name .. ", before", game, "bags", 0)
+    act()
+    expectInFront(name, game, bags, 0)
+    game = newCorner(BANK)
+    open(game)
+    act()
+    act()
+    expectInFront(name .. " again", game, bags, 1)
+
+    -- Already open when the bags open
+    if way == "command" then
+      for _, opens in ipairs({ true, false }) do
+        game = newCorner(BANK, opens)
+        act()
+        open(game)
+        expectInFront(name .. " before the bags, option " .. tostring(opens), game, bags, 1)
+      end
+    end
+  end
+
+  -- With room, and then the bank takes it. Its own BAG_UPDATE may come first, and the panel is drawn before the look.
+  for _, isDrawnFirst in ipairs({ true, false }) do
+    name = kind .. ", the bank takes the room" .. (isDrawnFirst and " after a new drawing" or "")
+    game = newCorner(NARROW_BANK)
+    open(game)
+    game.reopen(bags, bags, true)
+    game.nextFrame()
+    game.clickCoin(number)
+    game.clickCoin(number)
+    game.clickBag(number)
+    lookAgain(game)
+    expectStack(name .. ", before", game, "bags panel", 0)
+    game.putBank(unpack(BANK))
+    if isDrawnFirst then game.reopen({}, {}, true) end
+    game.meet()
+    expectInFront(name, game, bags, 1)
+    game.closeBank()
+    expectStack(name .. ", closed", game, "window bags panel", 1)
+    game.openBank(unpack(BANK))
+    expectStack(name .. " again", game, "panel window bags", 2)
+  end
+
+  name = kind .. ", the interface comes back"
+  game = newCorner(BANK)
+  open(game)
+  game.clickBag(number)
+  game.showInterface(false)
+  game.showInterface(true)
+  expectEqual(name .. ", raised by the addon", game.raises, 1)
+end
+
+do
+  local game = newGame({ { RAG, 5 } }, nil, true)
+  game.putBank(unpack(BANK))
+  game.reopen({}, { { 1, 1177, 343 } })
+  game.nextFrame()
+  expectEqual("another side has room, place", game.place(), ABOVE .. "bag 1")
+  lookAgain(game)
+  expectStack("another side has room", game, "panel bags", 0)
+
+  game = newGame({ { RAG, 5 } }, nil, true)
+  game.putBank(16, 650, 740, 150)
+  game.reopen({}, { { 1, 1177, 343 } })
+  game.nextFrame()
+  game.reopen({}, { { 2, 988, 609, 178, 524 } })
+  expectStack("another bag takes the room, in the same frame", game, "bags panel", 0)
+  game.nextFrame()
+  expectInFront("another bag takes the room", game, { { 2 } }, 1)
+
+  -- Loot opens nothing, so whatever lies in front stays there.
+  game = newGame({ { RAG, 5 } }, nil, true)
+  game.reopen({}, { { 0, ROOM, 609, 1000, 524 } })
+  game.nextFrame()
+  expectEqual("before a wide amount takes the room", game.place(), LEFT_OF .. "combined bags")
+  game.change({ { GEM, 1 } })
+  expectEqual("a wide amount takes the room", game.place(), WITHOUT_ROOM .. "combined bags")
+  game.layOut()
+  expectStack("a wide amount takes the room", game, "bags panel", 0)
 end
 
 -- The buttons of trackers that are switched off

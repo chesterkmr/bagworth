@@ -1808,6 +1808,7 @@ local function followBags()
   end
   if bagsAreOpen ~= bagsWereOpen then
     bagsWereOpen = bagsAreOpen
+    panel.isBehindBags = bagsAreOpen -- until the next frame, because the game may raise the bags after this
     if not bagsAreOpen then
       leftOpen = panel:IsShown()
       panel:Hide()
@@ -1824,8 +1825,12 @@ local function followBags()
 end
 
 -- Follows the bags once more on the next frame, if the game has laid them out or the bank is open by then.
+-- Where no side has room, panel and bags overlap, and the game raises a bag window only after the panel has opened. So
+-- this look raises the panel, but only when it has just come there: bags that are clicked later, or a window that is
+-- put on them, stay in front.
+-- hadRoom: whether the panel stood at a side with room before.
 local isLookQueued, wereBagsLaidOut = false, false
-local function queueLook()
+local function queueLook(hadRoom)
   if isLookQueued then return end
   isLookQueued = true
   C_Timer.After(0, function()
@@ -1833,6 +1838,10 @@ local function queueLook()
     if wereBagsLaidOut or BankFrame:IsVisible() then
       wereBagsLaidOut = false
       followBags()
+      if (panel.isBehindBags or hadRoom) and panel:IsVisible() and standing.hasRoom == false then
+        panel:Raise()
+      end
+      panel.isBehindBags = false
     end
     leftOpen = nil -- last, because the look itself may find the bags closed
   end)
@@ -1984,9 +1993,10 @@ local function onAddonLoaded(loadedAddonName)
   EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", ns.applyTextSize, ns)
   filter:SetupMenu(fillMenu)
   hooksecurefunc("UpdateContainerFrameAnchors", function()
+    local hadRoom = standing.hasRoom
     followBags()
     wereBagsLaidOut = true
-    queueLook() -- another addon may move the bags after this
+    queueLook(hadRoom) -- another addon may move the bags after this
   end)
   -- The game may close the bags while the interface is hidden, and then lays out nothing when it comes back.
   EventRegistry:RegisterCallback("UI.TopLevelParentShown", function()
@@ -1997,7 +2007,7 @@ local function onAddonLoaded(loadedAddonName)
   -- The bank window opens at this event and has its final width only at the end of it, so look a frame later.
   -- The event also comes at a vendor or a mailbox.
   panel:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
-  panel:SetScript("OnEvent", queueLook)
+  panel:SetScript("OnEvent", function() queueLook(standing.hasRoom) end)
 end
 
 local eventFrame = CreateFrame("Frame")

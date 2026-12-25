@@ -514,11 +514,11 @@ end
 --    opens it again if there is a bag, 2518. BAG_UPDATE comes between them:
 --    github.com/DomenikIrrgang/wowlua, docs/reference/api/notes/BAG_UPDATE.md
 -- The game lays out its bags after each window that closes, 808, or opens, 1314. The combined one also does it in its
--- OnShow, 2860.
+-- OnShow, 2860. A window that opens is raised only after its OnShow, 1305.
 -- closed, opened: lists of windows, as the functions of the test take them. With nothing in opened this is also how the
 -- player closes the bags. isByEvents: true for the third row.
--- act: what the test does for the game: hide(window), show(window), isCombined(window), layOut() and update() for
--- BAG_UPDATE. None of them may call back what waits for the next frame.
+-- act: what the test does for the game: hide(window), show(window), raise(window), isCombined(window), layOut() and
+-- update() for BAG_UPDATE. None of them may call back what waits for the next frame.
 function standIns.reopenBags(act, closed, opened, isByEvents)
   for _, window in ipairs(closed) do
     act.hide(window)
@@ -528,6 +528,7 @@ function standIns.reopenBags(act, closed, opened, isByEvents)
   for _, window in ipairs(opened) do
     act.show(window)
     if act.isCombined(window) then act.layOut() end
+    act.raise(window)
     act.layOut()
   end
 end
