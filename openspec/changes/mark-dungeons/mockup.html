@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: mark-dungeons, mockup in the game's own look</title>
+<style>
+/* One CSS pixel is one UI unit. --t is the player's Text Size: only text grows with it. */
+:root { --t: 1; --gold: #ffd100; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 32px 48px; width: 1200px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 4px; }
+p { margin: 0 0 10px; max-width: 860px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.stage { background: linear-gradient(170deg, #5f7a63, #4a5a48 45%, #6e5e44); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+figure { margin: 0; }
+figcaption { font: 600 12px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-bottom: 10px; min-height: 49px; max-width: 304px; }
+figcaption.w560 { max-width: 540px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; }
+.replay { font: 600 13px system-ui, sans-serif; padding: 6px 12px; margin: 0 6px 10px 0; }
+.ruler { display: flex; gap: 5px; }
+.slot { width: 37px; height: 37px; background: #131211; box-shadow: inset 0 0 0 1px #4b463f; }
+.pair { display: flex; gap: 8px; align-items: flex-start; }
+.gray { filter: grayscale(1); }
+
+/* ---------- drawn after the game's parts, as in the mockups of the gold history and the XP tracker ---------- */
+.ui { font-family: "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif; font-weight: 600; line-height: 1; color: #fff; text-shadow: 1px 1px 0 #000; font-size: calc(12px * var(--t)); white-space: nowrap; user-select: none; font-variant-numeric: lining-nums tabular-nums; }
+.num { font-family: "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", sans-serif; font-weight: 700; font-size: calc(14px * var(--t)); text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000, -1px -1px #000, 1px -1px #000, -1px 1px #000; }
+.small { font-size: calc(10px * var(--t)); }
+.gold { color: var(--gold); }
+.coin { display: inline-block; width: .93em; height: .93em; border-radius: 50%; margin-left: .1em; vertical-align: -.13em; box-shadow: inset 0 0 0 .08em rgba(0,0,0,.35), 0 0 1px #000; }
+.coin.g { background: linear-gradient(150deg, #fff0a0, #f2b81f 45%, #a96a08); }
+.coin.s { background: linear-gradient(150deg, #fff, #b9c0c7 45%, #6d757d); }
+.coin.c { background: linear-gradient(150deg, #ffcf9f, #c9723a 45%, #7a3a14); }
+
+.win { position: relative; isolation: isolate; }
+.win::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 3px;
+  background: linear-gradient(#5a5854, #34322f 12px, #262422 19px, #0b0a0a 19px, #0b0a0a 20px, rgba(15,14,13,.97) 20px);
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #a09a8e, inset 0 0 0 3px #55524d, inset 0 0 0 4px #0b0a0a; }
+.titlebar { position: absolute; top: 0; left: 4px; right: 0; height: 21px; display: flex; align-items: center; justify-content: center; padding: 2px 4px 0 0; color: var(--gold); font-size: calc(12px * (1 + (var(--t) - 1) / 2)); }
+.x { position: absolute; right: 0; top: -3px; width: 28px; height: 28px; border-radius: 5px; background: linear-gradient(#b3271b, #5b0b06); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #d9a26a, inset 0 0 0 3px #3a0402; }
+.x::before, .x::after { content: ""; position: absolute; left: 7px; top: 12.5px; width: 14px; height: 3px; background: #ffd77a; transform: rotate(45deg); }
+.x::after { transform: rotate(-45deg); }
+.x:hover { filter: brightness(1.5); } .x:active { filter: brightness(.6); }
+.tile { display: inline-flex; align-items: center; gap: 8px; padding: 14px; background: #0f0e0d; }
+/* the game's red button */
+.rbtn { position: relative; border: 0; font: inherit; color: var(--gold); text-shadow: inherit; cursor: default; padding: 0 14px; min-height: max(22px, calc(12px * var(--t) + 8px)); border-radius: 3px; background: linear-gradient(#a3221a, #7a130d 45%, #4e0805); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #b9846a, inset 0 0 0 2px #3a0402; }
+.rbtn::after { content: ""; position: absolute; inset: -1px 0; } /* 24 high to click */
+.rbtn:hover, .rbtn.is-hover { color: #fff; background: linear-gradient(#d23b2d, #9c1c14 45%, #6b0d08); }
+.rbtn:active, .rbtn.is-down { background: linear-gradient(#3c0503, #651009); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #7d5140, inset 0 2px 4px 2px #000; }
+.hero { text-align: center; font-size: calc(24px * var(--t)); padding: 1px 0; height: calc(24px * var(--t) + 2px); }
+.hero .coin { margin-right: .28em; } .hero span span:last-child .coin { margin-right: 0; }
+.stack { display: inline-grid; } .stack > * { grid-area: 1 / 1; font-style: normal; } .stack > i { visibility: hidden; } .rbtn .stack { justify-items: center; } /* as wide as the widest text of its column */
+.widest { display: block; height: 0; overflow: hidden; visibility: hidden; font-style: normal; }
+
+/* ---------- both histories ---------- */
+.hi { width: max-content; padding: 28px 12px 14px 18px; }
+.hi::before { left: 4px; }
+.hi .headline { position: relative; isolation: isolate; text-align: center; }
+.hi .headline.shine::before { content: ""; position: absolute; inset: -3px 0; z-index: -1; background: radial-gradient(50% 60% at 50% 50%, rgba(255,222,160,.42), rgba(214,190,146,.17) 60%, transparent); }
+.hi .where { height: calc(12px * var(--t) + 4px); display: flex; align-items: center; justify-content: center; }
+.hi .facts { height: calc(10px * var(--t) + 4px); padding-top: 2px; font-size: calc(10px * var(--t)); }
+.hi .title-room { font-size: calc(12px * (1 + (var(--t) - 1) / 2)); padding: 0 12px; } /* the title needs 24 more than the content has */
+.cols { display: inline-flex; gap: calc(8px * var(--t)); font-size: calc(10px * var(--t)); }
+.scrollline { height: 8px; background: radial-gradient(50% 1px at 50% 50%, #b9a77c, rgba(150,132,92,.55) 60%, transparent); }
+.list { position: relative; display: flex; margin-left: -6px; }
+.view { flex: 1; height: calc(5 * (24px * var(--t) + 26px)); overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+.view::-webkit-scrollbar { display: none; }
+.sb { position: relative; width: 8px; margin-left: 4px; flex: none; }
+.sb .groove { position: absolute; left: 0; right: 0; top: 19px; bottom: 19px; border-radius: 4px; background: #1c1b19; box-shadow: inset 0 0 0 1px #4a463f; }
+.sb .thumb { position: absolute; left: 0; width: 8px; border-radius: 4px; background: linear-gradient(90deg, #8f8a80, #cfc9bb 40%, #77726a); box-shadow: 0 0 0 1px #000; }
+.sb .thumb::after { content: ""; position: absolute; inset: -4px; } .sb .thumb:hover { filter: brightness(1.3); }
+.sb .up, .sb .dn { position: absolute; left: -4.5px; width: 17px; height: 11px; } .sb .up { top: 0; } .sb .dn { bottom: 0; }
+.sb .up::before, .sb .dn::before { content: ""; position: absolute; left: 3.5px; border: 5px solid transparent; }
+.sb .up::before { bottom: 2px; border-bottom: 7px solid #c9c3b5; border-top: 0; } .sb .dn::before { top: 2px; border-top: 7px solid #c9c3b5; border-bottom: 0; }
+.sb.at-top .up, .sb.at-end .dn { opacity: .35; } .sb.none > * { display: none; }
+.entry { position: relative; min-width: 268px; height: calc(24px * var(--t) + 26px); padding: 5px 6px; }
+.entry .one { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: calc(14px * var(--t)); }
+.entry .two { margin-top: 2px; height: calc(10px * var(--t)); padding-right: 24px; }
+.entry .meter { margin-top: 6px; height: 8px; background: #050404; box-shadow: 0 0 0 1px #050404, 0 0 0 2px rgba(120,112,98,.35); }
+.entry .meter i { display: block; height: 100%; min-width: 3%; background: linear-gradient(rgba(255,255,255,.25), rgba(0,0,0,.10) 40%, rgba(0,0,0,.45)), var(--q); }
+.entry.bare { padding-top: 12px; } /* new: no bar, so the two lines stand in the middle of the row, 7 lower */
+.entry .flash { position: absolute; inset: 0; opacity: 0; }
+.entry .flash, .live .entry:hover, .entry.is-hover { background: linear-gradient(90deg, transparent, rgba(255,255,255,.20) 6px, rgba(255,255,255,.20) calc(100% - 6px), transparent); }
+.redx { position: relative; display: block; width: 14px; height: 14px; opacity: .5; border: 0; padding: 0; background: none; }
+.redx::before, .redx::after { content: ""; position: absolute; left: 0; top: 5px; width: 14px; height: 4px; border-radius: 1px; background: linear-gradient(#ff5a48, #b01206); box-shadow: 0 0 0 1px #3a0402; transform: rotate(45deg); }
+.redx::after { transform: rotate(-45deg); box-shadow: none; }
+.redx i { position: absolute; inset: -5px; z-index: 2; } /* 24 by 24 to click */
+.redx:hover, .redx.is-hover { opacity: 1; } .redx:active { opacity: 1; transform: translate(1px, 1px); filter: brightness(.7); }
+.entry .redx { position: absolute; right: 6px; top: calc(19px * var(--t)); } .entry.bare .redx { top: calc(19px * var(--t) + 7px); }
+.entry:not(:hover):not(.is-hover) .redx { visibility: hidden; }
+.nothing { height: 100%; min-width: 268px; display: flex; align-items: center; justify-content: center; text-align: center; white-space: normal; line-height: 1.35; } .nothing span { width: 200px; }
+.left-out { position: absolute; left: 6px; right: 18px; bottom: 12px; margin: 0 auto; max-width: calc(200px * var(--t)); text-align: center; white-space: normal; line-height: 1.15; }
+
+/* ---------- the game's question and tooltip ---------- */
+.dlg { width: 320px; padding: 16px 15px; text-align: center; } .dlg::before { background: rgba(14,13,12,.97); }
+.dlg p { font: inherit; white-space: normal; line-height: 1.3; margin: 0 0 14px; } .dlg .rbtn { width: 128px; margin: 0 5px; min-height: 21px; }
+.tip { position: absolute; z-index: 6; width: max-content; padding: 10px; border-radius: 5px; background: rgba(9,12,24,.94); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8d8a84, inset 0 0 0 2px #23252c; --t: 1; line-height: 1.2; pointer-events: none; }
+.tip[hidden] { display: none; }
+.tip > * { display: block; max-width: 236px; white-space: normal; } .tip > * + * { margin-top: 3px; } .tip > :first-child { font-size: 14px; }
+.tip .line { display: flex; justify-content: space-between; gap: 28px; white-space: nowrap; } .tip .line > :first-child, .tip .y { color: var(--gold); } .tip .line.w > :first-child { color: #fff; } .tip .gap { height: 6px; }
+.tipped { position: relative; }
+
+/* ---------- numbers on the parts, tables ---------- */
+.key { position: absolute; z-index: 5; width: 17px; height: 17px; border-radius: 50%; background: #fff; color: #222; font: 700 11px/17px system-ui, sans-serif; text-align: center; text-shadow: none; box-shadow: 0 0 0 1px #000, 0 1px 3px #000; }
+.parts { background: #fff; border-collapse: collapse; font-size: 12.5px; line-height: 1.35; width: 720px; border-radius: 4px; }
+.parts td, .parts th { padding: 5px 9px; text-align: left; vertical-align: top; border-top: 1px solid #ddd6cb; } .parts tr:first-child th { border-top: 0; } .parts td:first-child { font-weight: 700; }
+.own { color: #a04a00; font-weight: 700; }
+
+/* ---------- new in this change: the sign, and the places in the tooltip ---------- */
+.place { display: inline-flex; align-items: center; }
+.sign { flex: none; width: calc(18px * var(--t)); height: calc(18px * var(--t)); margin-right: calc(3px * var(--t)); }
+.sign.after { margin: 0 0 0 calc(3px * var(--t)); } .tip .sign { width: 16px; height: 16px; }
+.sign.party { color: #5c9fa9; } .sign.raid { color: #41a02c; }
+.tip .line { max-width: none; } .tip .gap { height: 11px; }
+.amount { display: flex; gap: 8px; } .amount > :last-child { min-width: calc(30px * var(--t)); text-align: right; }
+.flag { display: inline-flex; align-items: center; gap: 3px; height: 1em; }
+.warnsign { width: 12px; height: 11px; flex: none; background: #ffd23c; clip-path: polygon(50% 0, 100% 100%, 0 100%); position: relative; text-shadow: none; }
+.warnsign::after { content: "!"; position: absolute; inset: 2px 0 0; color: #000; font: 800 9px/10px system-ui, sans-serif; text-align: center; }
+.said { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; } .said .tip { position: relative; } .said .tile { padding: 8px 6px; } .said .none { font: 13px/1.4 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; width: 270px; padding: 4px 0 0 6px; }
+.signs { display: flex; gap: 18px; }
+#compare figcaption { min-height: 66px; }
+figcaption.w490 { max-width: 480px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="portal" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8.2" fill="#14100b"/><circle cx="9" cy="9" r="4.7" fill="none" stroke="currentColor" stroke-width="4.6"/>
+    <g fill="none" stroke="#0c0b09" stroke-opacity=".55" stroke-width="1.3"><path id="arm" d="M9.6 2C12.2 3.4 12.6 5.8 11 7.7"/><use href="#arm" transform="rotate(72 9 9)"/><use href="#arm" transform="rotate(144 9 9)"/><use href="#arm" transform="rotate(216 9 9)"/><use href="#arm" transform="rotate(288 9 9)"/></g>
+    <circle cx="9" cy="9" r="4.9" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1"/><circle cx="9" cy="9" r="2.3" fill="#0c0b09"/></symbol>
+  <symbol id="swords" viewBox="0 0 18 18"><g stroke="#0c0b09" stroke-width="4.4" stroke-linecap="round"><path d="M3.5 3.5l10 10M14.5 3.5l-10 10"/></g><path d="M3.2 3.2l9 9M14.8 3.2l-9 9" stroke="#d3d6da" stroke-width="2.1" stroke-linecap="round"/><path d="M10.2 14.4l4.2-4.2M12.6 12.6l2.6 2.6M7.8 14.4l-4.2-4.2M5.4 12.6l-2.6 2.6" stroke="#f0b41c" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
+<header>
+  <h1>Baggregate: was that my Wailing Caverns run, or questing in the Barrens?</h1>
+  <p>Change <code>mark-dungeons</code>, for the gold history and the XP history. A sign in front of the name says dungeon, raid or battleground, and no sign says open zone. A row is now named after the place where you spent the most time, not after the place where you pressed Start. The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the bag slots are drawn at their real 37.</p>
+  <p class="warn"><b>This is an approximation.</b> The game's frame, signs and fonts are not copied here. They are redrawn by hand, so shapes and sizes are close and the finish is not. Fonts, art and colors differ in the game. Characters and amounts are made up. The XP history is planned but not built yet, and is drawn after its own mockup.</p>
+</header>
+<main id="page"></main>
+
+<script>
+const MINUTE = 60, HOUR = 3600, SILVER = 100, GOLD = 10000;
+const COMPARED_FROM = 10 * MINUTE, LEVELS_BELOW = 2, VISIBLE = 5, MOST_PLACES = 3;
+const GOLD_COLOR = "#ffd100", GRAY_COLOR = "#b3b3b3";
+const DUNGEON = "party", RAID = "raid", BATTLEGROUND = "pvp"; // the kinds as the client names them
+
+// The game's own words. Titles, sentences and "Other places" are ours and stay English.
+const WORDS = {
+  en: { party: "Dungeon", raid: "Raid", pvp: "Battleground", incomplete: "Incomplete", total: "Total", kills: "Kills", quests: "Quests", other: "Other", h: "Hr", m: "Min", sep: ",", level: at => `Level ${at}`, levels: (from, to) => `Level ${from}-${to}` },
+  de: { party: "Dungeon", raid: "Schlachtzug", pvp: "Schlachtfeld", incomplete: "Unvollständig", total: "Gesamt", kills: "Todesstöße", quests: "Quests", other: "Anderes", h: "Std.", m: "Min.", sep: ".", level: at => `Stufe ${at}`, levels: (from, to) => `Stufe ${from}-${to}` },
+  es: { party: "Calabozo", raid: "Banda", pvp: "Campo de batalla", incomplete: "Incompleto", total: "Total", kills: "Muertes", quests: "Misiones", other: "Otros", h: "h", m: "min", sep: ",", level: at => `Nivel ${at}`, levels: (from, to) => `Nivel ${from}-${to}` },
+  ru: { party: "Подземелье", raid: "Рейд", pvp: "Поле боя", incomplete: "Не завершено", total: "Всего", kills: "Убийства", quests: "Задания", other: "Другое", h: "ч.", m: "мин.", sep: "", level: at => `${at}-й уровень`, levels: (from, to) => `Уровень: ${from}-${to}` },
+};
+const LEFT_OUT = "Not saved: sessions under one minute or with nothing counted.";
+const WHY = "Incomplete: some loot was not counted.";
+
+const sum = numbers => numbers.reduce((all, one) => all + one, 0);
+const group = (value, w) => String(Math.floor(value)).replace(/\B(?=(\d{3})+$)/g, w.sep);
+const clock = secs => [secs / HOUR, secs / 60 % 60, secs % 60].map(part => String(Math.floor(part)).padStart(2, "0")).join(":");
+const minutes = (secs, w) => { const all = Math.floor(secs / 60), hours = Math.floor(all / 60), rest = all % 60; return !all ? "< 1 minute" : [hours && `${hours} ${w.h}`, rest && `${rest} ${w.m}`].filter(Boolean).join(" "); };
+const longest = texts => texts.reduce((most, text) => text.length > most.length ? text : most, "");
+const column = (text, all) => `<span class="stack"><i>${longest(all)}</i><span>${text}</span></span>`;
+
+// ---------- the time in each place, and what the history keeps of it ----------
+// visits: [name, counted seconds, kind]. No kind is an open zone. Several visits to one place are one place.
+const summarize = visits => {
+  const all = [];
+  for (const [name, secs, kind] of visits) { const known = all.find(place => place.name === name && place.kind === kind); known ? known.secs += secs : all.push({ name, secs, kind }); }
+  all.sort((a, b) => b.secs - a.secs);
+  const places = all.filter((place, index) => index === 0 || place.secs >= MINUTE).slice(0, MOST_PLACES);
+  return { zone: places[0].name, places, secs: sum(all.map(place => place.secs)), elsewhere: sum(all.map(place => place.secs)) - sum(places.map(place => place.secs)) };
+};
+// A session from before the update: the zone of Start, and nothing about places.
+const before = (zone, secs) => ({ zone, secs, places: null });
+
+// ---------- the saved sessions, newest first ----------
+const steady = value => { const step = 10 ** Math.max(0, String(Math.floor(value)).length - 3); return Math.floor(value / step) * step; };
+const xp = (date, where, from, to, who, kills, quests, other) => { const about = Array.isArray(where) ? summarize(where) : where, total = kills + quests + other;
+  return { date, ...about, from, to, who, kills, quests, other, total, rate: steady(total * HOUR / about.secs) }; };
+const gold = (date, where, who, copper, incomplete = false) => { const about = Array.isArray(where) ? summarize(where) : where, raw = Math.floor(copper * HOUR / about.secs);
+  return { date, ...about, who, copper, incomplete, rate: raw >= GOLD ? raw - raw % SILVER : raw }; };
+
+const LEVEL = 23; // of the character being played in the pictures
+const RUN = xp("12/25/26", [["The Barrens", 482], ["Wailing Caverns", 3130, DUNGEON]], 22, 23, "Mossbeard", 10240, 4100, 160);
+const MIXED = xp("12/24/26", [["The Barrens", 2420], ["Wailing Caverns", 1815, DUNGEON]], 22, 22, "Mossbeard", 8200, 6900, 240);
+const FAR = xp("12/24/26", [["Swamp of Sorrows", 530], ["Sunken Temple", 4120, DUNGEON]], 52, 52, "Thornwick", 29450, 13300, 0);
+const ZONE = xp("12/23/26", [["Westfall", 7110]], 21, 22, "Mossbeard", 9200, 8300, 400);
+const SHORT_WAY = xp("12/22/26", [["Westfall", 40], ["Deadmines", 3500, DUNGEON]], 21, 21, "Mossbeard", 7310, 4350, 140);
+const FLIGHT = xp("12/21/26", [["Stonetalon Mountains", 1290], ["Durotar", 95], ["The Barrens", 565], ["Thousand Needles", 210], ["Ashenvale", 880], ["Darkshore", 170]], 21, 21, "Mossbeard", 3900, 3700, 350);
+const BATTLES = xp("12/21/26", [["Warsong Gulch", 1020, BATTLEGROUND], ["Ashenvale", 240], ["Warsong Gulch", 2040, BATTLEGROUND]], 21, 21, "Mossbeard", 1200, 0, 4300);
+const XP_RAID = xp("12/20/26", [["Burning Steppes", 300], ["Molten Core", 7200, RAID]], 58, 58, "Grimhollow", 41200, 0, 0);
+const OLD_RUN = xp("12/19/26", before("Wailing Caverns", 5405), 20, 21, "Mossbeard", 9900, 8200, 300);
+const OLD_ZONE = xp("12/18/26", before("Loch Modan", 3725), 19, 20, "Mossbeard", 6120, 3500, 330);
+const XP_SAVED = [RUN, MIXED, FAR, ZONE, SHORT_WAY, FLIGHT, BATTLES, XP_RAID, OLD_RUN, OLD_ZONE];
+
+const DEPTHS = gold("12/25/26", [["Burning Steppes", 545], ["Blackrock Depths", 5720, DUNGEON]], "Thornwick", 962015);
+const CORE = gold("12/24/26", [["Molten Core", 9670, RAID]], "Grimhollow", 1804020);
+const DESERT = gold("12/23/26", [["Tanaris", 2885], ["Zul'Farrak", 2140, DUNGEON]], "Thornwick", 588310);
+const VALLEY = gold("12/22/26", [["Alterac Mountains", 250], ["Alterac Valley", 4320, BATTLEGROUND]], "Grimhollow", 52340);
+const FELWOOD = gold("12/21/26", [["Felwood", 5530]], "Thornwick", 1262400);
+const HALF = gold("12/20/26", [["The Barrens", 260], ["Wailing Caverns", 2900, DUNGEON]], "Mossbeard", 38210, true);
+const OLD_DEPTHS = gold("12/19/26", before("Blackrock Depths", 6510), "Grimhollow", 962015);
+const OLD_COAST = gold("12/18/26", before("Westfall", 2102), "Mossbeard", 3628);
+const GOLD_SAVED = [DEPTHS, CORE, DESERT, VALLEY, FELWOOD, HALF, OLD_DEPTHS, OLD_COAST];
+
+// The longest names of each language, in the lists of that language.
+const NAMES = {
+  de: { "The Barrens": "Gebirgspass der Totenwinde", "Wailing Caverns": "Ausgrabungsstätte: Sumpfland", "Swamp of Sorrows": "Sümpfe des Elends", "Sunken Temple": "Versunkener Tempel", Deadmines: "Todesminen", Westfall: "Westfall" },
+  es: { "Burning Steppes": "Las Estepas Ardientes", "Blackrock Depths": "Sitio de Excavación: Los Humedales", "Molten Core": "Las Cavernas del Túmulo", Tanaris: "Tierras de la Peste del Oeste", "Zul'Farrak": "Profundidades de Roca Negra", "Alterac Mountains": "Montañas de Alterac", "Alterac Valley": "Garganta Grito de Guerra", Felwood: "Frondavil" },
+  ru: { "The Barrens": "Восточные Чумные земли", "Wailing Caverns": "Монастырь Алого ордена", "Swamp of Sorrows": "Болото Печали", "Sunken Temple": "Затонувший храм", Deadmines: "Мертвые копи", Westfall: "Западный Край" },
+  long: { "Burning Steppes": "Wetlands", "Blackrock Depths": "Excavation Site: Wetlands", "Molten Core": "Ruins of Ahn'Qiraj", Tanaris: "Stonetalon Mountains", "Zul'Farrak": "Scarlet Monastery" },
+};
+const inLanguage = (list, lang, date) => list.map(item => ({ ...item, zone: NAMES[lang][item.zone] ?? item.zone, places: item.places?.map(place => ({ ...place, name: NAMES[lang][place.name] ?? place.name })), date: item.date.replace(/(\d+)\/(\d+)\/(\d+)/, date) }));
+const RICH = item => ({ ...item, rate: 12345600 }); // 1,234 gold an hour
+
+// ---------- which session is the best, and which ones are measured against it: as today ----------
+const isNear = (item, level) => item.to <= level && item.to >= level - LEVELS_BELOW;
+const isCompared = (item, level) => item.copper !== undefined || isNear(item, level) && item.secs >= COMPARED_FROM;
+const bestOf = (list, level) => list.reduce((best, item) => isCompared(item, level) && (!best || item.rate > best.rate) ? item : best, null);
+const reasonsOf = (item, level) => [!isNear(item, level) && `Not compared: level ${item.to}, you are level ${level}.`, item.secs < COMPARED_FROM && "Not compared: under 10 minutes."].filter(Boolean);
+
+// ---------- new: the name of a place with its sign, one part for the rows, the top and the tooltip ----------
+const sign = (kind, cls = "") => `<svg class="sign ${kind} ${cls}"><use href="#${kind === BATTLEGROUND ? "swords" : "portal"}"/></svg>`;
+const alsoIn = item => item.places && !item.places[0].kind && item.places.find(place => place.kind);
+const placeOf = item => { const kind = item.places?.[0].kind, also = alsoIn(item);
+  return `<span class="place gold">${kind ? sign(kind) : ""}<span>${item.zone}${also ? " +" : ""}</span>${also ? sign(also.kind, "after") : ""}</span>`; };
+const saysMore = item => item.places && (item.places.length > 1 || item.places[0].kind);
+const placeLines = (item, w) => !saysMore(item) ? "" : item.places.map(place => `<span class="line"><span class="place">${place.kind ? sign(place.kind) : ""}<span>${place.name}${place.kind ? ` (${w[place.kind]})` : ""}</span></span><span>${minutes(place.secs, w)}</span></span>`).join("")
+  + (item.elsewhere >= MINUTE ? `<span class="line"><span>Other places</span><span>${minutes(item.elsewhere, w)}</span></span>` : "");
+
+// ---------- both tooltips ----------
+const GAP = `<i class="gap"></i>`;
+const xpTip = (item, level, w = WORDS.en) => { const amount = (name, value, cls = "") => `<span class="line ${cls}"><span>${name}</span><span>${group(value, w)}</span></span>`;
+  return [placeLines(item, w), amount(w.total, item.total, "w") + amount(w.kills, item.kills) + amount(w.quests, item.quests) + amount(w.other, item.other), reasonsOf(item, level).map(text => `<span>${text}</span>`).join("")].filter(Boolean).join(GAP); };
+const goldTip = (item, w = WORDS.en) => [placeLines(item, w), item.incomplete ? `<span>${WHY}</span>` : ""].filter(Boolean).join(GAP);
+const tipOf = (item, level = LEVEL, w) => item.copper === undefined ? xpTip(item, level, w) : goldTip(item, w);
+
+// ---------- the window that both histories share ----------
+const coin = ([unit, value]) => value.toLocaleString("en-US") + `<span class="coin ${unit}"></span>`;
+const coinsOf = copper => [["g", Math.floor(copper / GOLD)], ["s", Math.floor(copper / SILVER) % 100], ["c", copper % 100]];
+const money = copper => coinsOf(copper).filter(part => part[1]).map(part => `<span>${coin(part)}</span>`).join("");
+const redX = cls => `<button class="redx ${cls ?? ""}" aria-label="Delete"><i></i></button>`;
+const scrollbar = (count, at) => count <= VISIBLE ? `<div class="sb none"></div>`
+  : `<div class="sb ${at ? "" : "at-top"} ${at >= count - VISIBLE ? "at-end" : ""}" data-count="${count}" data-at="${at}"><span class="up"></span><span class="groove"></span><span class="thumb"></span><span class="dn"></span></div>`;
+const levelOf = (item, w) => item.from === item.to ? w.level(item.to) : w.levels(item.from, item.to);
+const facts = (item, list, w) => `<span class="cols">${column(item.date, list.map(one => one.date))}${column(clock(item.secs), list.map(one => clock(one.secs)))}${item.to ? column(levelOf(item, w), list.map(one => levelOf(one, w))) : ""}<span>${item.who}</span>${item.incomplete ? `<span class="flag"><i class="warnsign"></i>${w.incomplete}</span>` : ""}</span>`;
+const amountOf = (item, w) => { if (item.copper === undefined) return `<span class="num">${group(item.rate, w)}</span>`;
+  const parts = coinsOf(item.rate), from = parts[0][1] ? 0 : 1; return `<span class="num amount"><span>${coin(parts[from])}</span><span>${parts[from + 1][1] ? coin(parts[from + 1]) : ""}</span></span>`; };
+const rowOf = (item, index, list, best, o = {}) => { const w = WORDS[o.lang ?? "en"], counts = isCompared(item, o.level ?? LEVEL);
+  return `<div class="entry ${counts ? "" : "bare"} ${o.hover === index ? "is-hover" : ""}" data-index="${index}"><i class="flash"></i>
+  <div class="one">${(o.name ?? placeOf)(item)}${amountOf(item, w)}</div><div class="two">${facts(item, list, w)}</div>
+  ${counts ? `<div class="meter"><i style="--q:${item.rate === best.rate ? GOLD_COLOR : GRAY_COLOR};width:${item.rate / best.rate * 100}%"></i></div>` : ""}${redX(o.hover === index ? o.x : "")}</div>`; };
+const windowOf = (list, o = {}) => {
+  const level = o.level ?? LEVEL, best = bestOf(list, level), w = WORDS[o.lang ?? "en"], isGold = list[0].copper !== undefined, at = o.at ?? 0;
+  const title = isGold ? "Best Gold per Hour" : `Best XP per Hour, Levels ${level - LEVELS_BELOW}-${level}`;
+  return `<div class="ui win hi" style="--t:${o.t ?? 1}"><div class="titlebar">${title}</div><i class="x"></i>
+  <div class="headline shine"><div class="hero num"><span>${isGold ? money(best.rate) : group(best.rate, w)}</span></div><div class="where">${(o.name ?? placeOf)(best)}</div><div class="facts">${facts(best, list, w)}</div></div><i class="widest title-room">${title}</i>
+  <div class="scrollline" style="margin-top:8px"></div>
+  <div class="list"><div class="view" data-at="${at}">${list.map((item, index) => rowOf(item, index, list, best, o)).join("")}</div>${list.length < VISIBLE ? `<div class="left-out small">${LEFT_OUT}</div>` : ""}${scrollbar(list.length, at)}</div>
+  <div class="scrollline"></div></div>`;
+};
+const dialog = item => `<div class="ui win dlg"><p>Delete this session?<br>${item.zone}, ${item.date}, ${item.copper === undefined ? `${group(item.rate, WORDS.en)} XP` : money(item.rate)} per hour</p><button class="rbtn yes">Delete</button><button class="rbtn no">Cancel</button></div>`;
+
+// ---------- the form of the owner's example, only to compare ----------
+const AROUND = { "Wailing Caverns": "The Barrens", "Sunken Temple": "Swamp of Sorrows", Deadmines: "Westfall", "Blackrock Depths": "Burning Steppes" };
+const inBrackets = item => { const inside = item.places.find(place => place.kind); return `<span class="gold">${inside ? `${AROUND[inside.name]} (${inside.name})` : item.zone}</span>`; };
+
+// ---------- the page ----------
+const fig = (title, body, text = "", cls = "") => `<figure><figcaption class="${cls}">${title}${text ? `<small>${text}</small>` : ""}</figcaption>${body}</figure>`;
+const section = (id, title, text, body, after = "") => `<section id="${id}"><h2>${title}</h2><p>${text}</p><div class="stage">${body}</div>${after}</section>`;
+const table = (head, rows, cls = "") => `<table class="parts ${cls}"><tr>${head.map(name => `<th>${name}</th>`).join("")}</tr>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join("")}</tr>`).join("")}</table>`;
+// The tooltip begins at the upper right corner of the row and goes up. Rows begin 100 below the top of the window and are 50 high.
+const pointed = (list, hover, room = 226, above = 0) => `<div class="tipped" style="margin:${above}px ${room}px 0 0">${windowOf(list, { hover })}<span class="ui tip" style="left:280px;bottom:${272 - hover * 50}px">${tipOf(list[hover])}</span></div>`;
+const pointedX = (list, hover) => `<div class="tipped" style="margin-right:60px">${windowOf(list, { hover, x: "is-hover" })}<span class="ui tip" style="left:274px;bottom:${253 - hover * 50}px"><span class="y">Delete</span></span></div>`;
+const tile = (item, o = {}) => `<div class="ui tile" style="padding:8px 6px">${rowOf(item, 0, [item], bestOf(item.copper === undefined ? XP_SAVED : GOLD_SAVED, LEVEL), o)}</div>`;
+const said = (item, none) => `<div class="said">${tile(item, { hover: 0 })}${none ? `<div class="none">${none}</div>` : `<span class="ui tip">${tipOf(item)}</span>`}</div>`;
+
+const KEYS = [
+  [-6, 53, "Place at the top", "<span class=own>New:</span> the same as in the row: name and sign of the best session."],
+  [-6, 103, "Sign", "<span class=own>New:</span> the small sign of the game for a dungeon, a raid or a battleground, 18 by 18, as the game draws it. The world map marks the entrances with the same swirl. It begins where every name begins, so the left edge stays straight."],
+  [134, 153, "Plus and sign", "<span class=own>New:</span> mostly open zone, but a dungeon as well. The tooltip names it."],
+  [-6, 211, "Not compared", "As planned for the XP history: no bar, everything 7 lower. The sign goes with its name."],
+  [-6, 253, "No sign", "Open zone. Looks exactly as today."],
+  [296, 112, "Everything else", "Amount, day, length, level, character, bar and red X stay where they are."],
+];
+
+document.getElementById("page").innerHTML = [
+  section("window", "Both histories", "Run your eye down the left edge: blue swirl is a dungeon, green swirl a raid, crossed swords a battleground, nothing is open zone. The dungeon stands by its own name, because that is what you look for.",
+    fig("Gold history and XP history", `<div class="pair" style="gap:16px">${windowOf(GOLD_SAVED)}${windowOf(XP_SAVED)}</div>`, "Left: dungeon, raid, open zone with a dungeon in it, battleground, open zone. Right: dungeon, open zone with a dungeon in it, dungeon at another level, open zone, dungeon.", "w560") +
+    fig("Four bag slots for size", `<div class="ruler">${`<span class="slot"></span>`.repeat(4)}</div>`, "37 wide each.") +
+    fig("Pointing at a row says it in words", pointed(XP_SAVED, 1, 226), "Both places with their time, so you get the zone and the dungeon.", "w560") +
+    fig("The same in the gold history", pointed(GOLD_SAVED, 2, 226), "", "w560")),
+
+  section("compare", "Your example beside this one", "The same five sessions twice. Both forms name zone and dungeon. The difference is where each one stands.",
+    fig("\"The Barrens (Wailing Caverns)\"", windowOf(XP_SAVED.slice(0, 5), { name: inBrackets }), "The first two read the same, but one was the run and the other mostly questing. The dungeon you look for stands last.") +
+    fig("This design", windowOf(XP_SAVED.slice(0, 5)), "The first is the run, the second questing with a dungeon in it. Pointing at them names both places.") +
+    `<div>${fig("Long names with an amount in gold", `<div style="display:grid;gap:8px;justify-items:start">${tile({ ...DEPTHS, zone: "Sunken Temple", places: [{ name: "Sunken Temple", kind: DUNGEON }] }, { name: inBrackets })}${tile({ ...DEPTHS, zone: "Sunken Temple", places: [{ name: "Sunken Temple", kind: DUNGEON }] })}</div>`, "Brackets make the window wider here, the sign does not. In other languages the brackets do so more often.")}
+      <div style="height:22px"></div>${fig("What the game cannot tell", "", "It does not say which zone a dungeon lies in. For the brackets we would need a list of our own for about 30 dungeons, and Blackrock Mountain lies in two zones.")}</div>`),
+
+  section("sign", "How to read a row", "Three signs and one plus. Every other part of the row stays as it is.",
+    fig("Dungeon", tile(RUN), "Most of the time was spent in it. Start was pressed in the Barrens.") + fig("Raid", tile(CORE), "The same swirl in green, as on the game's map.") + fig("Battleground", tile(VALLEY), "Crossed swords.") +
+    fig("Open zone", tile(ZONE), "No sign.") + fig("Open zone, and a dungeon in it", tile(MIXED), "40 minutes of questing, 30 minutes in a dungeon. Without the plus this row would hide the dungeon.") +
+    fig("The signs, twice their size here", `<div class="ui tile" style="zoom:2"><div class="signs">${[DUNGEON, RAID, BATTLEGROUND].map(kind => `<span class="place">${sign(kind)}${WORDS.en[kind]}</span>`).join("")}</div></div>`, "18 by 18. The words are in the tooltip.", "w560")),
+
+  section("tooltip", "Every tooltip", "First the places, longest first, then what the tooltip said before. The word in brackets explains the sign. At most three places of a minute or more, and the rest in one line. In the game the tooltip begins at the upper right corner of the row.",
+    fig("XP, one open zone", said(ZONE), "As planned: the row says it all, so no places.") + fig("XP, one dungeon", said(SHORT_WAY), "40 seconds at the entrance are left out.") +
+    fig("XP, dungeon run with the way there", said(RUN), "Two places. The two times are the length of the row.") + fig("XP, mostly questing", said(MIXED), "The answer to the plus in the row.") +
+    fig("XP, six zones flown through", said(FLIGHT), "The three longest, the other three in one line.") + fig("XP, a dungeon at another level", said(FAR), "Not compared, so 7 lower and without a bar. The reason stands last.") +
+    fig("Gold, one open zone", said(FELWOOD, "No tooltip, as today: there is nothing to add."), "") + fig("Gold, a raid", said(CORE), "One line. It says what the sign means.") +
+    fig("Gold, a battleground", said(VALLEY), "") + fig("Gold, incomplete, in a dungeon", said(HALF), "Both signs in one row. The sentence is the one of today.") +
+    fig("Gold, from before the update", said(OLD_DEPTHS, "No tooltip and no sign, as today."), "Nobody noted then where the time was spent. The row does not complain about it.") + fig("XP, from before the update", said(OLD_RUN), "No sign, although its name is that of a dungeon.")),
+
+  section("states", "Every state", "The height never changes. The window gets wider only for a long name, as today.",
+    fig("Raid, battleground, old sessions", windowOf(XP_SAVED, { at: 5 }), "Scrolled to the end. Wailing Caverns is from before the update, so it has no sign.") +
+    fig("Gold, incomplete dungeon, old sessions", windowOf(GOLD_SAVED, { at: 3 }), "The two last ones are from before the update.") +
+    fig("Best session was open zone with a dungeon", windowOf(XP_SAVED.slice(1)), "The top shows exactly what the row shows.") +
+    fig("Best session was a dungeon", windowOf([DEPTHS, VALLEY, HALF, OLD_COAST]), "And fewer than five sessions, so the small line stands there as today.") +
+    fig("Only open zones", windowOf([FELWOOD, gold("12/20/26", [["Tanaris", 4870]], "Thornwick", 604310), gold("12/19/26", [["Westfall", 2102]], "Mossbeard", 3628), gold("12/18/26", [["Winterspring", 6120], ["Felwood", 800]], "Thornwick", 1174480), gold("12/17/26", [["Un'Goro Crater", 4245]], "Thornwick", 874910)]), "Exactly the window of today.") +
+    fig("Without any color", `<div class="gray">${windowOf(GOLD_SAVED)}</div>`, "Dungeon and raid look alike then. Name and tooltip tell them apart.")),
+
+  section("delete", "Deleting", "As today. The question names the same place as the row, without the sign.",
+    fig("Pointing at a dungeon", pointed(XP_SAVED, 4, 226), "Strip, X and tooltip.", "w560") + fig("Pointing at the X", pointedX(XP_SAVED, 4)) +
+    `<div>${fig("The game asks", dialog(SHORT_WAY))}<div style="height:18px"></div>${fig("In the gold history", dialog(DEPTHS))}</div>`),
+
+  section("long", "Longest names, other languages, large text", "Nothing is cut off, the window grows to the right. The sign costs 21, the plus with its sign 32, and only when that row is the widest. The sign grows with the text, the padding does not.",
+    fig("English", windowOf([RICH(inLanguage([DEPTHS], "long", "$1/$2/$3")[0]), ...inLanguage(GOLD_SAVED.slice(1), "long", "$1/$2/$3")]), "1,234 gold an hour and the longest dungeon.") +
+    fig("German", windowOf(inLanguage(XP_SAVED.slice(0, 5), "de", "$2.$1.$3"), { lang: "de" }), "Longest dungeon and longest zone.") + fig("Russian", windowOf(inLanguage(XP_SAVED.slice(0, 5), "ru", "$2/$1/$3"), { lang: "ru" })) +
+    fig("Spanish (Mexico), the longest name of all", `<div class="tipped" style="margin-right:330px">${windowOf(inLanguage(GOLD_SAVED.slice(0, 5), "es", "$2/$1/$3"), { lang: "es", hover: 2 })}<span class="ui tip" style="left:calc(100% - 24px);bottom:172px">${tipOf(inLanguage([DESERT], "es", "$2/$1/$3")[0], LEVEL, WORDS.es)}</span></div>`, "21 wider than it would be without the sign. \"Other places\" would stay English, everything else comes from the game.", "w560") +
+    fig("200%, XP", windowOf(XP_SAVED, { t: 2 }), "Only text and signs grow. Still five sessions.", "w490") + fig("200%, gold", windowOf(GOLD_SAVED, { t: 2 }), "", "w490") +
+    fig("200%, Spanish (Mexico)", windowOf(inLanguage(GOLD_SAVED.slice(0, 5), "es", "$2/$1/$3"), { lang: "es", t: 2 }), "", "w560")),
+
+  `<section id="live"><h2>Try it</h2><p>Spend time in places and press Reset: the session arrives in both histories, named after the place with the most time. Point at rows, scroll with the wheel, delete with the X. Escape closes the question.</p>
+    <div class="helpers">${[["The Barrens", ""], ["Durotar", ""], ["Wailing Caverns", DUNGEON], ["Deadmines", DUNGEON], ["Molten Core", RAID], ["Warsong Gulch", BATTLEGROUND]].map(([name, kind]) => `<button class="replay" data-go="${name}" data-kind="${kind}">10 minutes in ${name}</button>`).join("")}<button class="replay" data-do="reset">Reset</button><button class="replay" data-do="fill">Fill the lists again</button></div>
+    <p id="live-now" style="font-weight:600"></p>
+    <div class="stage live" style="position:relative;min-height:420px"><div id="live-gold"></div><div id="live-xp"></div><div id="live-ask" style="position:absolute;left:700px;top:40px;z-index:9"></div><span id="live-tip" class="ui tip" style="position:fixed;z-index:10" hidden></span></div></section>`,
+
+  `<section id="parts"><h2>What the game shows in each place</h2><p>The rest of the window is as built, or as planned for the XP history.</p><div class="stage">
+    <div style="position:relative;margin-top:8px">${windowOf(XP_SAVED)}${KEYS.map(([x, y], index) => `<span class="key" style="left:${x}px;top:${y}px">${index + 1}</span>`).join("")}</div>
+    ${table(["", "Part", "In the game"], KEYS.map(([, , part, text], index) => [index + 1, `<b>${part}</b>`, text]))}</div></section>`,
+].join("");
+
+// ---------- scroll bars: place the thumb, and scroll a still picture to its entry ----------
+const placeThumb = bar => {
+  const { count, at } = bar.dataset, room = bar.offsetHeight - 38, size = Math.max(23, room * VISIBLE / count), thumb = bar.querySelector(".thumb");
+  thumb.style.height = `${size}px`; thumb.style.top = `${19 + (room - size) * Math.min(1, at / (count - VISIBLE))}px`;
+  bar.classList.toggle("at-top", Number(at) <= 0); bar.classList.toggle("at-end", Number(at) >= count - VISIBLE - .01);
+};
+const settle = root => {
+  for (const view of root.querySelectorAll(".view")) { const row = view.querySelector(".entry"); if (row) view.scrollTop = view.dataset.at * row.offsetHeight; }
+  root.querySelectorAll(".sb:not(.none)").forEach(placeThumb);
+};
+
+// ---------- the clickable histories ----------
+const $ = id => document.getElementById(id);
+const live = { visits: [], xp: { list: [...XP_SAVED], at: 0 }, gold: { list: [...GOLD_SAVED], at: 0 }, asked: null };
+const draw = (kind, isNew) => {
+  const side = live[kind], box = $(`live-${kind}`); side.at = Math.max(0, Math.min(side.at, side.list.length - VISIBLE));
+  box.innerHTML = side.list.length ? windowOf(side.list, { at: side.at }) : ""; settle(box);
+  if (isNew) box.querySelector(".flash")?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: "ease-out" });
+};
+const drawNow = () => { $("live-now").textContent = live.visits.length ? `This session so far: ${summarize(live.visits).places.map(place => `${place.name} ${minutes(place.secs, WORDS.en)}`).join(", ")}` : "No session yet: spend some time somewhere."; };
+const ask = (kind, item) => { live.asked = item && { kind, item }; $("live-ask").innerHTML = item ? dialog(item) : ""; };
+const hideTip = () => { $("live-tip").hidden = true; };
+const ACTS = {
+  fill: () => { live.xp.list = [...XP_SAVED]; live.gold.list = [...GOLD_SAVED]; ask(); draw("xp"); draw("gold"); },
+  reset: () => { if (!live.visits.length) return; const share = sum(live.visits.map(visit => visit[1])) / HOUR;
+    live.xp.list.unshift(xp("12/25/26", live.visits, 23, 23, "Mossbeard", Math.floor(8400 * share), Math.floor(4100 * share), 0)); live.gold.list.unshift(gold("12/25/26", live.visits, "Mossbeard", Math.floor(421300 * share)));
+    live.visits = []; live.xp.at = live.gold.at = 0; drawNow(); draw("xp", true); draw("gold", true); },
+};
+draw("xp"); draw("gold"); drawNow(); settle(document);
+
+$("live").addEventListener("click", event => {
+  const target = event.target, { go, kind } = target.dataset; ACTS[target.dataset.do]?.();
+  if (go) { live.visits.push([go, 10 * MINUTE, kind || undefined]); drawNow(); }
+  if (target.closest(".no")) ask();
+  if (target.closest(".yes")) { const { kind: side, item } = live.asked; live[side].list = live[side].list.filter(one => one !== item); ask(); draw(side); }
+});
+document.addEventListener("keydown", event => { if (event.key === "Escape") ask(); });
+for (const kind of ["xp", "gold"]) {
+  const box = $(`live-${kind}`), side = live[kind];
+  box.addEventListener("click", event => { const { target } = event;
+    if (target.closest(".redx")) ask(kind, side.list[target.closest(".entry").dataset.index]);
+    if (target.closest(".up, .dn")) { side.at += target.closest(".up") ? -1 : 1; draw(kind); } });
+  box.addEventListener("wheel", event => { const view = event.target.closest(".view"); if (!view || side.list.length <= VISIBLE) return; // one turn moves one session
+    event.preventDefault(); view.scrollTop += Math.sign(event.deltaY) * view.querySelector(".entry").offsetHeight; side.at = view.scrollTop / view.querySelector(".entry").offsetHeight;
+    const bar = box.querySelector(".sb"); bar.dataset.at = side.at; placeThumb(bar); }, { passive: false });
+  box.addEventListener("mousemove", event => { const row = event.target.closest(".entry"), cross = event.target.closest(".redx"), html = row && (cross ? `<span class="y">Delete</span>` : tipOf(side.list[row.dataset.index])); if (!html) return hideTip();
+    const at = (cross ?? row).getBoundingClientRect(), tip = $("live-tip"); tip.innerHTML = html; tip.hidden = false; tip.style.left = `${at.right}px`; tip.style.bottom = `${innerHeight - at.top}px`; });
+  box.addEventListener("mouseleave", hideTip);
+}
+
+// ---------- the numbers add up ----------
+const is = (name, value, wanted) => console.assert(String(value) === String(wanted), `${name}: ${value}, not ${wanted}`);
+is("xp rates", XP_SAVED.map(item => item.rate), [14400, 13000, 33000, 9060, 12000, 8910, 6000, 19700, 12200, 9610]);
+is("best", [bestOf(XP_SAVED, LEVEL).zone, bestOf(XP_SAVED.slice(1), LEVEL).zone, bestOf(GOLD_SAVED).zone], ["Wailing Caverns", "The Barrens", "Felwood"]);
+is("named after the longest", [RUN, MIXED, FLIGHT, BATTLES, DESERT].map(item => item.zone), ["Wailing Caverns", "The Barrens", "Stonetalon Mountains", "Warsong Gulch", "Tanaris"]);
+is("two visits are one place", [BATTLES.places.length, BATTLES.places[0].secs], [2, 3060]);
+is("six zones", [FLIGHT.places.length, minutes(FLIGHT.elsewhere, WORDS.en)], [3, "7 Min"]);
+is("a plus only behind an open zone", [RUN, MIXED, DESERT, FLIGHT, OLD_RUN].map(item => Boolean(alsoIn(item))), [false, true, true, false, false]);
+
+// mockup.html?only=window shows one section only.
+const only = new URLSearchParams(location.search).get("only");
+if (only) { document.querySelector("header").hidden = only !== "window"; for (const part of document.querySelectorAll("main > section")) part.hidden = !only.split(",").includes(part.id); settle(document); }
+</script>
+</body>
+</html>
