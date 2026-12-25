@@ -1,6 +1,6 @@
--- The bag panel, the parts that the windows of the addon draw alike, their Text Size and the places where they open,
--- the saved tables, the line in the chat after a login, the entry in the game's addon list at the minimap, and the
--- /baggregate command.
+-- The bag panel, the parts that the windows of the addon draw alike, what both trackers say at Reset, the Text Size of
+-- the windows and the places where they open, the saved tables with both histories, the line in the chat after a login,
+-- the entry in the game's addon list at the minimap, and the /baggregate command.
 -- Shows totals from Summary.lua. Does not read bags or decide prices, shares or qualities.
 
 local addonName, ns = ...
@@ -85,12 +85,18 @@ ns.sizes = {
   ICON_SIZE = ICON_SIZE, GAP_BEFORE_NAME = GAP_BEFORE_NAME,
   GAP_BEFORE_GOLD = GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = GAP_BETWEEN_COINS, WIDEST_TWO_DIGITS = WIDEST_TWO_DIGITS,
   GAP_BETWEEN_BUTTONS = GAP_BETWEEN_BUTTONS,
+  GAP_BEFORE_HISTORY = 16, -- only the trackers have that button, so this needs no local
 }
 ns.NO_VALUE = "--" -- what the other windows show for an amount they do not have
 ns.FIRST_MINUTE = "Shown after one minute."
 ns.NO_SESSION = "No session"
 ns.GOLD_PER_HOUR, ns.XP_PER_HOUR = "Gold per Hour", "XP per Hour" -- the titles of the trackers
 ns.LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
+ns.AFTER_RESET = { -- saved, or the reason from ns.toEntry and ns.toXPEntry. Each tracker has its own for tooLittle.
+  saved = "Saved to the history.",
+  tooShort = "Not saved: under one minute.",
+  nothing = "Not saved: nothing was counted.",
+}
 ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing about item quality
 
 local BLACK = { r = 0, g = 0, b = 0 }
@@ -546,8 +552,7 @@ end
 -- Returns a window from ns.createWindow with more parts, in the fields closeButton, sizeButton, clockBox, clock, body,
 -- barBox, note, divider, mainButton, resetButton, smallBody, playButton and pausedWord. The large form shows body, the
 -- small one smallBody. The window sets what mainButton, resetButton and playButton do.
--- whatResetDoes, whatIsNotSaved: the two lines that appear while the player points at Reset.
-function ns.createSessionWindow(name, title, whatResetDoes, whatIsNotSaved)
+function ns.createSessionWindow(name, title)
   local window = ns.createWindow(name, title)
   local content = window.content
   window.closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButtonDefaultAnchors")
@@ -575,8 +580,8 @@ function ns.createSessionWindow(name, title, whatResetDoes, whatIsNotSaved)
   -- Hooked, because the template has handlers of its own. Without a session the button is disabled and gets no OnEnter.
   window.resetButton:HookScript("OnEnter", function(button)
     GameTooltip:SetOwner(button, "ANCHOR_BOTTOMRIGHT") -- below the window, where it covers no amount
-    GameTooltip_SetTitle(GameTooltip, whatResetDoes)
-    GameTooltip_AddNormalLine(GameTooltip, whatIsNotSaved)
+    GameTooltip_SetTitle(GameTooltip, "Ends the session and saves it to the history.")
+    GameTooltip_AddNormalLine(GameTooltip, ns.LEFT_OUT)
     GameTooltip:Show()
   end)
   window.resetButton:HookScript("OnLeave", ns.hideTooltip)
@@ -1987,6 +1992,10 @@ local function onAddonLoaded(loadedAddonName)
   -- The finished sessions of all characters. Earnings.lua says what an entry holds, Tracker.lua adds them.
   if BaggregateDB.history == nil then
     BaggregateDB.history = {}
+  end
+  -- The same for XP. XP.lua adds them.
+  if BaggregateDB.xpHistory == nil then
+    BaggregateDB.xpHistory = {}
   end
   -- Only now, because the game may report its Text Size before the saved choice is there.
   ns.applyTextSize()

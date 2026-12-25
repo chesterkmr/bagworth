@@ -909,7 +909,6 @@ for _, isOpen in ipairs({ true, false }) do
   game.reachLevel(60)
   expectNotes("the highest level is reached, paused", game, "", "")
   expectEqual("sounds of the new levels" .. at, game.takeSounds(), "")
-  if isOpen then before.xpSession.level = 60 end -- the window takes a reading of its own
   expectSameTable("saved at the highest level" .. at, before, game.character())
 end
 
@@ -1534,6 +1533,7 @@ for name, change in pairs({
     local left = game.leave()
     -- What the login itself changes, such as pausing a session, is the same without the page.
     expectSameTable("saved without the page, " .. at, newGame(saved, arrival).leave(), left)
+    account.xpHistory = {} -- all that is new
     expectSameTable("the account, " .. at, account, left.account)
     if name ~= "running" and name ~= "older than v0.0.5-alpha" then
       expectSameTable("the character, " .. at, character, left.character)

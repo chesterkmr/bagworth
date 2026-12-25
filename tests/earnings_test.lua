@@ -1,6 +1,6 @@
 -- Run from the repo root: luajit tests/earnings_test.lua
--- Loads Earnings.lua the way the game does and checks the session time, gold per hour, the waiting list, the history,
--- the counting and splitting of XP, and the reading of loot and kill messages.
+-- Loads Earnings.lua the way the game does and checks the session time, gold per hour, the waiting list, the counting
+-- and splitting of XP, what both histories keep and compare, and the reading of loot and kill messages.
 
 local ns = {}
 assert(loadfile("Earnings.lua"))("Baggregate", ns)
@@ -630,6 +630,7 @@ for _, reading in ipairs({ { 0, 0 }, { 200, 5000 } }) do
   case.read(MINUTE, 60, xp, xpMax, true)
   case.expect("the quest", 0, 300, 0)
   expectEqual("highest level reached, the clock", case.session.runningSince, nil)
+  expectEqual("highest level reached, level", case.session.level, 60)
   case.read(2 * MINUTE, 60, xp, xpMax, true)
   case.expect("read again", 0, 300, 0)
   expectEqual("highest level reached, seconds", ns.getSeconds(case.session, START + 2 * MINUTE), MINUTE)
@@ -653,7 +654,7 @@ do
   case.pause(10)
   case.read(20, 60, 0, 0, true)
   case.expect("counts nothing", 0, 0, 0)
-  expectEqual("highest level reached while paused, level", case.session.level, 60)
+  expectEqual("highest level reached while paused, level", case.session.level, 59)
 end
 
 -- XP per hour and the time to the next level
@@ -689,10 +690,152 @@ expectMinutes("the first minute", 59.9, 100, 4000, nil)
 expectMinutes("no XP yet", HOUR, 0, 4000, nil)
 expectMinutes("XP per hour shown as 0", 2 * HOUR, 1, 4000, nil)
 
+-- The history of XP sessions
+
+local standIns = dofile("tests/own_frames.lua")
+
+-- amounts: Kills, Quests and Other, 0 if left out.
+local function startInDuskwood(level, amounts)
+  local session = ns.startXPSession(START, level, 100, 1000, STARTED_AT, "Duskwood")
+  session.kills, session.quests, session.other = amounts[1] or 0, amounts[2] or 0, amounts[3] or 0
+  return session
+end
+
+local function toXPEntry(session, seconds)
+  return ns.toXPEntry(session, START + seconds, FINISHED_AT, "Anna")
+end
+
+do -- "Saving a running session"
+  local entry = toXPEntry(startInDuskwood(22, { 4000, 2000 }), 30 * MINUTE)
+  expectEqual("saving a running XP session", standIns.listFields(entry), "character Anna, kills 4000, level 22,"
+    .. " other 0, quests 2000, seconds 1800, startLevel 22, startedAt 1700000000, zone Duskwood")
+  local _, perHour = ns.getBestXP({ entry }, 22)
+  expectEqual("saving a running XP session, XP per hour", perHour, 12000)
+  expectEqual("a saved XP session has no reason", select("#", toXPEntry(startInDuskwood(22, { 300 }), 60)), 1)
+end
+
+do -- "Paused time is left out"
+  local session = startInDuskwood(22, { 4000 })
+  ns.pauseSession(session, START + 30 * MINUTE + 0.5)
+  expectEqual("paused time is left out of the XP entry, fractions are kept",
+    toXPEntry(session, 30 * MINUTE + 2 * HOUR).seconds, 30 * MINUTE + 0.5)
+end
+
+do -- "XP without a name yet", with and without other XP
+  for _, kills in ipairs({ 4000, 0 }) do
+    local session = startInDuskwood(22, { kills, 0, 5 })
+    ns.readXP(session, START + 30 * MINUTE, 22, 160, 1000)
+    expectEqual("XP without a name yet waits", session.other, 5)
+    local entry = toXPEntry(session, 30 * MINUTE)
+    expectEqual("XP without a name yet, kills " .. kills, entry.kills .. " " .. entry.other, kills .. " 65")
+    local _, perHour = ns.getBestXP({ entry }, 22)
+    expectEqual("XP without a name yet, XP per hour, kills " .. kills, perHour, kills == 0 and 130 or 8130)
+  end
+end
+
+do -- the only XP of the session
+  local session = startInDuskwood(22, {})
+  ns.readXP(session, START + 20 * MINUTE, 22, 160, 1000)
+  expectEqual("only XP without a name yet", toXPEntry(session, 20 * MINUTE).other, 60)
+end
+
+do -- as v0.0.7-alpha has saved it
+  local session = startInDuskwood(22, { 4000 })
+  session.startedAt, session.zone, session.startLevel = nil, nil, nil
+  expectEqual("an XP session from before the history", standIns.listFields(toXPEntry(session, 30 * MINUTE)),
+    "character Anna, kills 4000, level 22, other 0, quests 0, seconds 1800, startedAt 1700090000")
+end
+
+-- "XP sessions that are not saved"
+for name, case in pairs({
+  ["too short"] = { 59, { 300 }, "tooShort" },
+  ["almost a minute"] = { 59.9, { 300 }, "tooShort" },
+  ["just long enough"] = { 60, { 300 } },
+  ["no XP"] = { 20 * MINUTE, {}, "nothing" },
+  ["less than 1 XP per hour"] = { 2.5 * HOUR, { 0, 2 }, "tooLittle" },
+  ["1 XP per hour"] = { 2 * HOUR, { 0, 0, 2 } },
+  ["too short and nothing counted"] = { 10, {}, "tooShort" },
+}) do
+  local entry, reason = toXPEntry(startInDuskwood(22, case[2]), case[1])
+  expectEqual("XP session, " .. name .. ", saved", entry ~= nil, case[3] == nil)
+  expectEqual("XP session, " .. name .. ", reason", reason, case[3])
+end
+
+-- Which ones are compared
+
+for level, lowest in pairs({ [1] = 1, [2] = 1, [3] = 1, [4] = 2, [23] = 21, [60] = 58 }) do
+  expectEqual("the lowest level compared at " .. level, ns.getLowestNear(level), lowest)
+end
+
+-- { present level, last level, seconds, near, long enough }
+for name, case in pairs({
+  ["near enough, the same level"] = { 23, 23, HOUR, true, true },
+  ["near enough, 2 below"] = { 23, 21, HOUR, true, true },
+  ["3 below"] = { 23, 20, HOUR, false, true },
+  ["above the present level"] = { 23, 25, HOUR, false, true },
+  ["1 above the present level"] = { 23, 24, HOUR, false, true },
+  ["almost ten minutes"] = { 23, 23, 599.9, true, false },
+  ["ten minutes"] = { 23, 23, 600, true, true },
+  ["short and far away"] = { 23, 52, 5 * MINUTE, false, false },
+  ["level 1"] = { 1, 1, HOUR, true, true },
+  ["level 1 at level 3"] = { 3, 1, HOUR, true, true },
+  ["level 1 at level 4"] = { 4, 1, HOUR, false, true },
+}) do
+  local isNear, isLong = ns.compareXP({ level = case[2], seconds = case[3] }, case[1])
+  expectEqual(name .. ", near", isNear, case[4])
+  expectEqual(name .. ", long enough", isLong, case[5])
+end
+
+do -- "Several levels in one session"
+  local session = startInDuskwood(18, {})
+  for level = 19, 22 do
+    ns.readXP(session, START + level * MINUTE, level, 10 * level, 1000 * level)
+  end
+  local entry = toXPEntry(session, HOUR)
+  expectEqual("several levels in one session", entry.startLevel .. " " .. entry.level, "18 22")
+  expectEqual("several levels in one session, best at level 23", ns.getBestXP({ entry }, 23), entry)
+end
+
+do -- "Levels gained in a pause"
+  local session = startInDuskwood(20, { 4000 })
+  ns.pauseSession(session, START + HOUR)
+  ns.readXP(session, START + 2 * HOUR, 21, 300, 2000)
+  ns.readXP(session, START + 3 * HOUR, 23, 400, 4000)
+  expectEqual("levels gained in a pause, the reading", session.xp .. " " .. session.xpMax, "400 4000")
+  local entry = toXPEntry(session, 4 * HOUR)
+  expectEqual("levels gained in a pause", entry.startLevel .. " " .. entry.level, "20 20")
+  expectEqual("levels gained in a pause, best at level 23", ns.getBestXP({ entry }, 23), nil)
+  expectEqual("levels gained in a pause, best at level 22", ns.getBestXP({ entry }, 22), entry)
+end
+
+-- The best one
+
+local function expectBestXP(name, history, level, entry, perHour)
+  local best, bestRate = ns.getBestXP(history, level)
+  expectEqual(name .. ", entry", best, entry)
+  expectEqual(name .. ", XP per hour", bestRate, perHour)
+end
+
+do
+  local function createEntry(level, seconds, kills, quests, other)
+    return { level = level, seconds = seconds, kills = kills, quests = quests or 0, other = other or 0 }
+  end
+  local steady, slow = createEntry(22, HOUR, 9000, 3000, 2000), createEntry(23, HOUR, 7000)
+  local lucky = createEntry(23, 2 * MINUTE + 10, 0, 3900)
+  local high = createEntry(52, HOUR, 33600)
+  expectBestXP("short and lucky", { lucky, slow, high, steady }, 23, steady, 14000)
+  expectBestXP("the same list at level 52", { lucky, slow, high, steady }, 52, high, 33600)
+  expectBestXP("none is compared", { lucky, slow, high, steady }, 40, nil, nil)
+  expectBestXP("the best XP session of an empty list", {}, 23, nil, nil)
+  -- Equal as shown, although the second one made a little more.
+  local newer, older = createEntry(23, HOUR, 14010), createEntry(22, HOUR, 14020)
+  expectBestXP("equal XP sessions", { slow, newer, older }, 23, newer, 14000)
+end
+
 -- Loot messages
 
 -- Of the other languages only what the tests need. A text that one of them does not name here is the English one.
-local client = dofile("tests/own_frames.lua").texts
+local client = standIns.texts
 local ENGLISH, RUSSIAN, KOREAN = client.English, client.Russian, client.Korean
 local FRENCH = { -- "\194\160" is a space that does not break the line
   LOOT_ITEM_SELF = "Vous recevez le butin\194\160: %s",

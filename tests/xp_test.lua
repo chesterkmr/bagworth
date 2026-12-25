@@ -23,6 +23,8 @@ local FONT_HEIGHTS = {
 }
 
 local FIRST_MINUTE = "Shown after one minute."
+local SAVED, TOO_SHORT = "Saved to the history.", "Not saved: under one minute."
+local NOTHING_COUNTED, TOO_LITTLE = "Not saved: nothing was counted.", "Not saved: under 1 XP per hour."
 -- XP per hour, time, time to the next level, rested XP, Kills, Quests, Other, Total
 local NOTHING = "-- | -- | -- | 0 | -- | -- | -- | --"
 local NO_SESSION = " |  | Start | no Reset" -- as game.words() says it
@@ -65,6 +67,9 @@ local function newSession(fields)
   return session
 end
 
+-- One text of ours that counts as 600 wide in every font, nil for none.
+local wideText
+
 -- As the client shows it: of the words in a grammar code only one is left.
 local function resolve(text) return (text:gsub("|4(.-):.-;", "%1")) end
 
@@ -74,6 +79,7 @@ local function resolve(text) return (text:gsub("|4(.-):.-;", "%1")) end
 -- fields: what differs from a character of level 20 with 200 of 1,000 XP. texts: texts of the client that differ.
 local function newGame(saved, arrival, fields, texts)
   local game = { sounds = {}, chat = {}, scale = saved and saved.scale or 1, texts = 0 }
+  game.player, game.zone, game.serverTime = "Anna", "Duskwood", 5000 -- a test can change them at any time
   local now = 1000
   local function getTime() return now end
   local after, callBack = standIns.newAfter(getTime)
@@ -91,7 +97,9 @@ local function newGame(saved, arrival, fields, texts)
 
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
   function Own:GetStringHeight() return (getLineHeight(self)) end
-  function Own:GetUnboundedStringWidthForText(text) return #resolve(text) * self:GetStringHeight() * LETTER_WIDTH end
+  function Own:GetUnboundedStringWidthForText(text)
+    return text == wideText and 600 or #resolve(text) * self:GetStringHeight() * LETTER_WIDTH
+  end
   local setText = Own.SetText
   function Own:SetText(text)
     game.texts = game.texts + 1
@@ -170,9 +178,13 @@ local function newGame(saved, arrival, fields, texts)
     START = "Start", RESET = "Reset", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
 
+    GetServerTime = function() return game.serverTime end, GetRealZoneText = function() return game.zone end,
+    UnitName = function(unit)
+      expectEqual("whose name", unit, "player")
+      return game.player
+    end,
+
     -- Only for the gold tracker and the bag panel
-    GetServerTime = function() return 5000 end, GetRealZoneText = function() return "Duskwood" end,
-    UnitName = function() return "Anna" end,
     GetMoneyString = function(copper) return copper .. "c" end, COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     ITEMS = "Items", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = "Retrieving item information",
     ContainerFrameCombinedBags = standIns.newBagWindow("bag window", {
@@ -251,6 +263,17 @@ local function newGame(saved, arrival, fields, texts)
   -- name: "xpWindow", also if left out, or "trackerWindow"
   function game.savedWindow(name) return standIns.listFields(globals.BaggregateCharacterDB[name or "xpWindow"]) end
   function game.history() return globals.BaggregateDB.history end
+  function game.xpEntries() return globals.BaggregateDB.xpHistory end
+  -- The saved XP sessions in words: start, zone, character, seconds, Kills/Quests/Other, first and last level
+  function game.xpHistory()
+    local entries = {}
+    for _, entry in ipairs(game.xpEntries()) do
+      table.insert(entries, ("%d %s %s %g %d/%d/%d %s-%d"):format(
+        entry.startedAt, tostring(entry.zone), entry.character, entry.seconds, entry.kills, entry.quests, entry.other,
+        tostring(entry.startLevel), entry.level))
+    end
+    return table.concat(entries, ", ")
+  end
 
   -- Time
 
@@ -648,7 +671,7 @@ do
   game.wait(20)
   expect("the minute is full", game, "6,000 | 00:01:00 | 6 Min | 600 | 0 | 0 | 100 | 100", " |  | Pause | light")
   game.press("Reset")
-  expect("reset while running", game, "-- | -- | -- | 600 | -- | -- | -- | --", NO_SESSION,
+  expect("reset while running", game, "-- | -- | -- | 600 | -- | -- | -- | --", SAVED .. NO_SESSION,
     "strip blue to 0.95 at 1, bright blue to 0.35 at 1, dark blue to 0.35 at 0.5, mark")
   expectEqual("sounds", table.concat(game.sounds, " "), "on on off on off")
   expectEqual("nothing is saved after reset", game.leave().character.xpSession, nil)
@@ -660,7 +683,7 @@ do
     "bright purple to 0.50 at 0.32, dark purple to 0.20 at 0.16")
   expectEqual("opening by itself has no sound", #game.sounds, 0)
   game.press("Reset")
-  expect("reset while paused", game, NOTHING, NO_SESSION)
+  expect("reset while paused", game, NOTHING, SAVED .. NO_SESSION)
   game.press("Start")
   expect("a new session starts at zero", game, "-- | 00:00:00 | -- | 0 | 0 | 0 | 0 | 0",
     FIRST_MINUTE .. " |  | Pause | light", "bright purple to 0.50 at 1, dark purple to 0.50 at 0.5")
@@ -774,9 +797,17 @@ do
   game.setScale(2)
   expectEqual("height with a higher small font at 200%", game.BaggregateXP.height, 451 + 10)
   FONT_HEIGHTS.GameFontHighlightSmall = 40
-  expectEqual("width with a wide note", open().BaggregateXP.width, 32 + #FIRST_MINUTE * 20)
+  expectEqual("width with a wide note", open().BaggregateXP.width, 32 + #NOTHING_COUNTED * 20) -- the longest one
   FONT_HEIGHTS.GameFontHighlightSmall = 10
 end
+for _, text in ipairs({ FIRST_MINUTE, SAVED, TOO_SHORT, NOTHING_COUNTED, TOO_LITTLE }) do
+  wideText = text
+  local game = open()
+  expectEqual("width with a wide: " .. text, game.BaggregateXP.width, 32 + 600)
+  game.clickArrow("Minimize")
+  expectEqual("width of the small form with a wide: " .. text, game.BaggregateXP.width, 32 + 600)
+end
+wideText = nil
 
 -- Each text of the client counts for the width, shown or not. 32: the edges of the window. A text has 100 letters.
 for name, expected in pairs({
@@ -1323,7 +1354,8 @@ do
   expectEqual("after the update: XP window open", game.isOpen(), false)
   local new = game.leave()
   expectEqual("after the update: XP session", new.character.xpSession, nil)
-  old.character.trackerWindow, old.character.xpWindow = { isOpen = true }, { isOpen = false } -- all that is new
+  old.character.trackerWindow, old.character.xpWindow = { isOpen = true }, { isOpen = false }
+  old.account.xpHistory = {} -- all that is new
   expectSameTable("after the update", old, new)
 end
 
@@ -1626,7 +1658,7 @@ do
   local game = resume({ runningSince = 7 }, "reload")
   game.wait(10)
   game.press("Reset")
-  expect("reset of an hour", game, NOTHING, NO_SESSION)
+  expect("reset of an hour", game, NOTHING, SAVED .. NO_SESSION)
   expectEqual("the history after Reset", #game.history(), 0)
   expectEqual("saved after Reset", game.leave().character.xpSession, nil)
 end
@@ -1656,8 +1688,8 @@ for _, isClosed in ipairs({ false, true }) do
     game.switch(false)
     expectOff("switched off" .. at, game)
     expectEqual("the session" .. at, (standIns.listFields(game.session()):gsub("table: [^,]+", "{}")),
-      "activeSeconds 70.5, inLevel 50, kills 50, level 20, named {}, other 0, quests 0, unnamed 0,"
-        .. " unnamedSince 1000, xp 250, xpMax 1000")
+      "activeSeconds 70.5, inLevel 50, kills 50, level 20, named {}, other 0, quests 0, startLevel 20,"
+        .. " startedAt 5000, unnamed 0, unnamedSince 1000, xp 250, xpMax 1000, zone Duskwood")
 
     game.say(KILL)
     game.gain(50)
@@ -2237,10 +2269,242 @@ do -- it is drawn once
   expectEqual("the entry two minutes later", game.tooltip(), text)
 end
 
+-- Reset saves the session
+
+for _, isPaused in ipairs({ false, true }) do
+  local at = isPaused and " while paused" or " while running"
+  local game = start()
+  game.say(KILL)
+  game.gain(50)
+  game.turnIn(30)
+  game.gain(30)
+  game.gain(20) -- waits for its name
+  game.pass(0.5)
+  if isPaused then
+    game.pass(89.5)
+    game.press("Pause")
+    game.pass(2 * 3600)
+  else
+    game.wait(89)
+    game.gain(10) -- also waits, and Reset comes first
+    game.pass(0.5)
+  end
+  game.press("Reset")
+  local expected = "5000 Duskwood Anna 90 50/30/" .. (isPaused and 20 or 30) .. " 20-20"
+  expectEqual("XP history after Reset" .. at, game.xpHistory(), expected)
+  expectEqual("gold history after Reset of XP" .. at, #game.history(), 0)
+  expect("XP tracker after Reset" .. at, game, NOTHING, SAVED .. NO_SESSION)
+  local saved = game.leave()
+  expectEqual("saved XP session after Reset" .. at, saved.character.xpSession, nil)
+  for _, arrival in ipairs({ "login", "reload" }) do
+    expectEqual("XP history after Reset" .. at .. " and a " .. arrival, newGame(saved, arrival).xpHistory(), expected)
+  end
+end
+
+-- Started in Westfall at level 20. Everything after that happens in Duskwood.
+do
+  local game = open()
+  game.zone, game.serverTime = "Westfall", 4000
+  game.press("Start")
+  game.gain(100)
+  game.zone, game.serverTime = "Duskwood", 5000
+  game.wait(60)
+  game.press("Pause")
+  game.press("Resume")
+  for _, arrival in ipairs({ "reload", "login" }) do
+    game = newGame(game.leave(), arrival, { xp = 300 })
+    expectEqual("XP history after a " .. arrival .. " without Reset", game.xpHistory(), "")
+    expectEqual("XP tracker after a " .. arrival .. " without Reset", game.amounts(), " 0 | 0 | 100 | 100")
+  end
+  game.press("Resume")
+  game.reachLevel(50, 2000)
+  game.wait(1)
+  game.press("Reset")
+  expectEqual("zone, time and first level are those of Start", game.xpHistory(), "4000 Westfall Anna 61 0/0/850 20-21")
+end
+
+do
+  local game = open()
+  game.zone = ""
+  game.press("Start")
+  game.gain(100)
+  game.pass(60)
+  game.press("Reset")
+  expectEqual("the game does not know the zone", game.xpHistory(), "5000 nil Anna 60 0/0/100 20-20")
+end
+
+-- A session that v0.0.7-alpha has started, and what else it has saved
+for _, arrival in ipairs({ "login", "reload" }) do
+  local at = ", after a " .. arrival
+  local game = newGame({
+    character = { xpSession = newSession({ runningSince = 7 }) }, account = { hiddenQualities = {}, history = {} },
+  }, arrival, { xp = 500 })
+  expect("updated during a session" .. at, game, "6,000 | 01:00:00 | 5 Min | 0 | 4,000 | 1,500 | 500 | 6,000",
+    arrival == "login" and " | Paused | Resume" or " |  | Pause | light")
+  if arrival == "login" then game.press("Resume") end
+  game.gain(60)
+  game.wait(30)
+  game.press("Reset")
+  expect("updated during a session, reset" .. at, game, NOTHING, SAVED .. NO_SESSION)
+  expectEqual("updated during a session, XP history" .. at, game.xpHistory(), "5000 nil Anna 3630 4000/1500/560 nil-20")
+end
+
+-- A pause in which the character gains levels
+for name, case in pairs({
+  ["never resumed"] = { function() end, 60, "20-20" },
+  ["resumed, no XP after it"] = { function(game)
+    game.press("Resume")
+    game.pass(10)
+  end, 70, "20-23" },
+  ["resumed and paused again"] = { function(game)
+    game.press("Resume")
+    game.press("Pause")
+    game.reachLevel(10, 5000)
+  end, 60, "20-23" },
+}) do
+  local game = start()
+  game.gain(100)
+  game.pass(60)
+  game.press("Pause")
+  for level = 1, 3 do game.reachLevel(level, 1000 + level * 1000) end
+  case[1](game)
+  game.press("Reset")
+  expectEqual("levels gained in a pause, " .. name, game.xpHistory(),
+    ("5000 Duskwood Anna %d 0/0/100 %s"):format(case[2], case[3]))
+end
+
+do -- "At the highest level"
+  local game = start(nil, "login", { level = 59 })
+  game.wait(60)
+  game.reachLevel(0, 2000)
+  game.press("Reset")
+  local words = SAVED .. " | Max Level | Start disabled | no Reset"
+  expect("reset at the highest level", game, "-- | -- | -- | -- | -- | -- | -- | --", words, "no lines")
+  expectEqual("reset at the highest level, XP history", game.xpHistory(), "5000 Duskwood Anna 60 0/0/800 59-60")
+  game.close()
+  game.type("xp")
+  expectEqual("reset at the highest level, opened again", game.words(), words)
+  game = newGame(game.leave(), "reload", { level = 60, xp = 0, xpMax = 0 })
+  expectEqual("reset at the highest level, after a reload", game.words(), " | Max Level | Start disabled | no Reset")
+end
+
+do -- "Two characters". The one who started first resets last.
+  local game = open()
+  game.serverTime = 3000
+  game.press("Start")
+  game.gain(100)
+  game.pass(60)
+  local first = game.leave()
+  game = open({ account = first.account }, "login", { level = 52 })
+  game.player = "Berta"
+  game.press("Start")
+  game.gain(200)
+  game.pass(120)
+  game.press("Reset")
+  local second = game.leave()
+  expectEqual("two characters, the second one", game.xpHistory(), "5000 Duskwood Berta 120 0/0/200 52-52")
+  game = newGame({ account = second.account, character = first.character }, "login", { xp = 300 })
+  game.press("Reset")
+  local expected = "5000 Duskwood Berta 120 0/0/200 52-52, 3000 Duskwood Anna 60 0/0/100 20-20"
+  expectEqual("two characters, the first one", game.xpHistory(), expected)
+  expectEqual("two characters, the second one again",
+    newGame({ account = game.leave().account, character = second.character }).xpHistory(), expected)
+end
+
+do -- "Both sessions reset"
+  local game = newGame({ character = { session = GOLD_SESSION, xpSession = newSession() } }, "login", { xp = 500 })
+  game.press("Reset", game.tracker)
+  expectEqual("gold is reset, XP history", game.xpHistory(), "")
+  game.press("Reset")
+  expectEqual("both are reset, XP history", game.xpHistory(), "5000 nil Anna 3600 4000/1500/500 nil-20")
+  expectEqual("both are reset, gold history", #game.history(), 1)
+  expectEqual("both are reset, gold", game.history()[1].copper, 15000)
+end
+
+-- "An earlier version in between": it leaves what it does not know in the file.
+for _, arrival in ipairs({ "login", "reload" }) do
+  local account = {
+    hiddenQualities = {}, history = {}, xpHistory = {
+      { startedAt = 4000, zone = "Westfall", character = "Anna", seconds = 90.5, kills = 5, quests = 6, other = 7,
+        startLevel = 19, level = 20 },
+      { startedAt = 3000, character = "Berta", seconds = 60, kills = 5, quests = 0, other = 0, level = 52 },
+    },
+  }
+  local game = newGame({ account = account }, arrival)
+  expectSameTable("saved XP sessions after a " .. arrival, account, game.leave().account)
+end
+
+-- If saving fails, here because of a file changed by hand, the session is not lost.
+do
+  local game = newGame({
+    character = { xpSession = newSession() }, account = { xpHistory = "text" },
+  }, "login", { xp = 500 })
+  expectEqual("Reset with a damaged history works", pcall(game.press, "Reset"), false)
+  expectEqual("words after a failed Reset", game.words(), " | Paused | Resume")
+  game.close()
+  game.type("xp") -- draws it anew
+  expect("after a failed Reset, drawn anew", game, "6,000 | 01:00:00 | 5 Min | 0 | 4,000 | 1,500 | 500 | 6,000",
+    " | Paused | Resume")
+  expectEqual("saved session after a failed Reset", game.leave().character.xpSession.kills, 4000)
+end
+
+-- What Reset tells: seconds, the note, and the XP of the session. At 100% and 200%.
+
+for name, case in pairs({
+  ["saved"] = { 30 * 60, SAVED, 100 }, ["just long enough"] = { 60, SAVED, 300 },
+  ["too short"] = { 59, TOO_SHORT, 300 }, ["too short and nothing counted"] = { 10, TOO_SHORT, 0 },
+  ["no XP"] = { 20 * 60, NOTHING_COUNTED, 0 }, ["less than 1 XP per hour"] = { 2.5 * 3600, TOO_LITTLE, 2 },
+}) do
+  for scale, size in ipairs({ SIZE, SIZE_AT_200 }) do
+    local at = (": %s, Text Size %d"):format(name, scale)
+    local game = open()
+    game.setScale(scale)
+    local layout = game.layout()
+    game.press("Start")
+    game.gain(case[3])
+    game.pass(case[1])
+    game.press("Reset")
+    expect("Reset tells" .. at, game, NOTHING, case[2] .. NO_SESSION)
+    expectEqual("Reset tells, whether it is in the history" .. at, game.xpHistory() ~= "", case[2] == SAVED)
+    expectEqual("Reset tells, size" .. at, game.size(), size)
+    expectEqual("Reset tells, places" .. at, game.layout(), layout)
+    game.press("Start")
+    expectEqual("Start after Reset" .. at, game.words(), FIRST_MINUTE .. " |  | Pause | light")
+    game.wait(60)
+    expectEqual("a minute after Start" .. at, game.words(), " |  | Pause | light")
+  end
+end
+
+do -- "Until the next Start"
+  local game = resume()
+  game.press("Reset")
+  for _, step in ipairs({
+    { "deleting the entry", function() table.remove(game.xpEntries(), 1) end },
+    { "closing and opening", function() game.close() game.type("xp") end },
+    { "a new Text Size", function() game.setScale(2) end },
+    { "making it small and large", function() game.clickArrow("Minimize") game.clickArrow("Maximize") end },
+    { "XP", function() game.gain(10) end },
+    { "a new level", function() game.reachLevel(10, 2000) end },
+    { "a loading screen", function() game.fire("PLAYER_ENTERING_WORLD", false, false) end },
+    { "switching the tracker off and on", function() game.switch(false) game.switch(true) end },
+  }) do
+    step[2]()
+    expectEqual("what Reset told, after " .. step[1], game.words(), SAVED .. NO_SESSION)
+  end
+
+  local saved = game.leave()
+  for _, arrival in ipairs({ "reload", "login" }) do
+    expect("what Reset told, after a " .. arrival, newGame(saved, arrival), NOTHING, NO_SESSION)
+  end
+  game.press("Start")
+  expectEqual("what Reset told, after Start", game.words(), FIRST_MINUTE .. " |  | Pause | light")
+end
+
 -- Pointing at Reset
 
 do
-  local EXPLANATION = "ANCHOR_BOTTOMRIGHT Ends the session.\nXP sessions are not saved yet. (gold)"
+  local EXPLANATION = "ANCHOR_BOTTOMRIGHT Ends the session and saves it to the history.\n"
+    .. "Not saved: sessions under one minute or with nothing counted. (gold)"
   local game = open()
   game.pointAtReset()
   expectEqual("pointing at Reset without a session", game.tooltip(), "")
@@ -2254,7 +2518,7 @@ do
   expectEqual("pointing at Reset while paused", game.tooltip(), EXPLANATION)
   game.press("Reset")
   expectEqual("the tooltip after the click", game.tooltip(), "")
-  expect("the click under the mouse", game, NOTHING, NO_SESSION)
+  expect("the click under the mouse", game, NOTHING, TOO_SHORT .. NO_SESSION)
 
   game.press("Start")
   game.pointAtReset()
@@ -2276,9 +2540,7 @@ do
   -- Both trackers
   game = newGame({ character = { session = GOLD_SESSION, xpSession = newSession() } }, "login", { xp = 500 })
   game.pointAtReset(game.tracker)
-  expectEqual("Reset of the gold tracker", game.tooltip(),
-    "ANCHOR_BOTTOMRIGHT Ends the session and saves it to the history.\n"
-    .. "Not saved: sessions under one minute or with nothing counted. (gold)")
+  expectEqual("Reset of the gold tracker", game.tooltip(), EXPLANATION)
   game.pointAway(game.tracker)
   game.pointAtReset()
   expectEqual("Reset of the XP tracker", game.tooltip(), EXPLANATION)
@@ -2586,7 +2848,7 @@ for _, isClosed in ipairs({ false, true }) do
   expect("login at level 60" .. at, game, values, words, "no lines")
   game.press("Reset")
   expect("reset at level 60" .. at, game, "-- | -- | -- | -- | -- | -- | -- | --",
-    " | Max Level | Start disabled | no Reset", "no lines")
+    SAVED .. " | Max Level | Start disabled | no Reset", "no lines")
 end
 
 -- Pointing at the X of both trackers, in both forms
@@ -2673,6 +2935,13 @@ do
   expectDetails("rested XP grows without a session", BELOW .. "No session\nRested: 1,500 (gold)")
   game.clickPlay()
   expectDetails("start", detailsOf("--", "1,500", "0", "0", "0", "0", true))
+  game.clickArrow("Maximize")
+  game.press("Reset")
+  game.clickArrow("Minimize")
+  game.pointAt("window")
+  expectDetails("after Reset", BELOW .. "No session\n" .. TOO_SHORT .. " (white)\nRested: 1,500 (gold)")
+  game.clickPlay()
+  expectDetails("Start after Reset", detailsOf("--", "1,500", "0", "0", "0", "0", true))
   game.say(KILL)
   game.gain(50)
   expectDetails("a kill", detailsOf("--", "1,500", "50", "50", "0", "0", true))
@@ -2704,7 +2973,8 @@ do
         game.press("Reset")
         game.clickArrow("Minimize")
         game.pointAt("window")
-        expectDetails("highest level without a session", BELOW .. "Max Level")
+        expectDetails("highest level without a session",
+          BELOW .. "Max Level\n" .. (isFirstMinute and TOO_SHORT or SAVED) .. " (white)")
         game.pointAt("play")
         expectDetails("the disabled play button", "")
         game.pointAt("X")

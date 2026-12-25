@@ -2,7 +2,7 @@
 -- how long the next level will take.
 -- Keeps and draws the XP session of this character, takes the readings of the game's XP bar and listens to the messages
 -- that name the source of XP. Earnings.lua reads them and does the counting, and the parts that look as in the other
--- windows come from UI.lua. Reset throws the session away.
+-- windows come from UI.lua. Reset saves the session to the XP history.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -20,13 +20,14 @@ local DARK = 0.5 -- brightness of the XP from before the session
 local WIDEST_XP = 8888888 -- the widest amount there is room for
 local MIN_HOURS_ALONE, MAX_HOURS = 100, 999 -- from the first on minutes are left out, above the second it says "more"
 
+local TOO_LITTLE = "Not saved: under 1 XP per hour." -- the others are in ns.AFTER_RESET
+
 local COLUMNS = { "value" }
 local FILLING, RESTED_FILLING = "UI-HUD-ExperienceBar-Fill-Experience", "UI-HUD-ExperienceBar-Fill-Rested"
 
 local readKill = ns.createKillReader(_G) -- the client keeps its texts there under their names
 
-local window = ns.createSessionWindow("BaggregateXP", ns.XP_PER_HOUR,
-  "Ends the session.", "XP sessions are not saved yet.")
+local window = ns.createSessionWindow("BaggregateXP", ns.XP_PER_HOUR)
 local barBox = window.barBox
 
 -- The bar shows the level. The parts from back to front: how far the rested XP reaches, all XP, the XP from before the
@@ -140,7 +141,9 @@ local function layOut()
     widths.content,
     ns.getRowWidth(totalRow, widths),
     window.mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + window.resetButton:GetWidth(),
-    ns.measureWidest(window.note, { ns.FIRST_MINUTE }),
+    ns.measureWidest(window.note, {
+      ns.FIRST_MINUTE, ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing, TOO_LITTLE,
+    }),
     ns.measureWidest(word, { QUEUED_STATUS_SUSPENDED, GUILD_RECRUITMENT_MAXLEVEL }) + WORD_PADDING
   )
 
@@ -165,6 +168,10 @@ end
 -- Nil without a session. A saved one is put here only after ns.reopenSession, because until then its time is measured
 -- with the clock of the last login.
 local session
+
+-- The note about what became of the last session, nil once the player presses Start. In no saved table, so it is gone
+-- after a reload.
+local afterReset
 
 -- What the last drawing went by: the tens of the counted seconds, and the maximum of the level. The amount that a row
 -- shows is in the field shown of its source.
@@ -192,7 +199,11 @@ local function drawAmounts(now)
     perHour, exact = ns.getXPPerHour(session, now)
   end
   window.number:SetText(formatXP(perHour))
-  window.note:SetText(session and not perHour and not isHighest() and ns.FIRST_MINUTE or "")
+  local noteText = afterReset
+  if session then
+    noteText = not perHour and not isHighest() and ns.FIRST_MINUTE
+  end
+  window.note:SetText(noteText or "")
   -- At the highest level the session still holds the reading of the level before.
   levelRow.value:SetText(ns.formatMinutes(session and not isHighest() and ns.getMinutesToLevel(session, exact)))
 
@@ -370,12 +381,16 @@ local function startOrPause()
   if not isRunning and UnitXPMax("player") == 0 then return end
 
   if not session then
-    session = ns.startXPSession(now, UnitLevel("player"), UnitXP("player"), UnitXPMax("player"))
+    local zone = GetRealZoneText() -- may be empty
+    session = ns.startXPSession(now, UnitLevel("player"), UnitXP("player"), UnitXPMax("player"),
+      GetServerTime(), zone ~= "" and zone or nil)
     BaggregateCharacterDB.xpSession = session
+    afterReset = nil
   elseif isRunning then
     pause(now)
   else
     takeReading() -- first, so that XP from the pause does not count
+    session.level = UnitLevel("player") -- a paused session does not take it from the reading
     ns.resumeSession(session, now)
   end
   PlaySound(session.runningSince and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
@@ -387,8 +402,14 @@ window.mainButton:SetScript("OnClick", startOrPause)
 window.playButton:SetScript("OnClick", startOrPause)
 
 window.resetButton:SetScript("OnClick", function()
+  local entry, reason = ns.toXPEntry(session, GetTime(), GetServerTime(), UnitName("player"))
+  if entry then
+    ns.addEntry(BaggregateDB.xpHistory, entry)
+  end
+  -- Cleared only now, so that an error above does not lose the session.
   session = nil
   BaggregateCharacterDB.xpSession = nil
+  afterReset = ns.AFTER_RESET[entry and "saved" or reason] or TOO_LITTLE
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()
@@ -404,6 +425,9 @@ local function writeDetails()
   local canLevel = not isHighest()
   if not session then
     GameTooltip_SetTitle(GameTooltip, canLevel and ns.NO_SESSION or GUILD_RECRUITMENT_MAXLEVEL)
+    if afterReset then
+      GameTooltip_AddHighlightLine(GameTooltip, afterReset)
+    end
     if canLevel then
       addRow(restedRow)
     end
@@ -459,7 +483,8 @@ end
 
 -- The saved session
 
--- A damaged session counts as none instead of raising an error. unnamedSince may be missing.
+-- A damaged session counts as none instead of raising an error. unnamedSince may be missing, and so may startedAt,
+-- zone and startLevel, which v0.0.7-alpha did not know: never ask for them here, or the update would lose the session.
 local function isUsable(saved)
   if type(saved) ~= "table" then return false end
   for _, name in ipairs({ "activeSeconds", "kills", "quests", "other", "inLevel", "level", "xp", "xpMax" }) do

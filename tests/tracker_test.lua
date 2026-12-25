@@ -734,7 +734,7 @@ do
   local names = {}
   for name in pairs(saved.account) do table.insert(names, name) end
   table.sort(names)
-  expectEqual("saved for the whole account", table.concat(names, " "), "hiddenQualities history")
+  expectEqual("saved for the whole account", table.concat(names, " "), "hiddenQualities history xpHistory")
   expectEqual("saved for the character", saved.character.session.activeSeconds, 70)
 
   game = newGame({ account = saved.account }, 1000, "login")

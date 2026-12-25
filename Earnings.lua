@@ -1,6 +1,7 @@
 -- Counts what a farming session brought in: its time, its gold per hour and the items waiting for a price.
--- Also decides what the history keeps of it, does the same counting for the XP of an XP session, and reads the
--- messages in which the game reports loot and kills.
+-- Also decides what the history keeps of it, does the same for the XP of an XP session, says which sessions of the XP
+-- history are compared and which session of each history is the best, and reads the messages in which the game reports
+-- loot and kills.
 -- Pure Lua: no WoW globals here. Time, prices and the client's texts are passed in, so all of it can be tested
 -- outside the game.
 --
@@ -16,19 +17,24 @@
 --   startedAt, zone: when and where the player pressed Start, in seconds since 1970 and in the language of the game.
 --     A session from v0.0.1-alpha has neither.
 --
--- The history is a list of { startedAt, zone, character, seconds, copper, isIncomplete }, the last started first.
+-- The gold history is a list of { startedAt, zone, character, seconds, copper, isIncomplete }, the last started first.
 --
 -- An XP session is { activeSeconds, runningSince, kills, quests, other, inLevel, level, xp, xpMax, unnamed,
--- unnamedSince, named }. It has the same clock, so getSeconds, pauseSession, resumeSession, closeSession and
--- reopenSession take both kinds.
+-- unnamedSince, named, startedAt, zone, startLevel }. It has the same clock, so getSeconds, pauseSession,
+-- resumeSession, closeSession and reopenSession take both kinds.
 --   kills, quests, other: the XP of the session by source. Together they are its Total.
 --   inLevel: how much of xp was counted by this session, also what still waits in unnamed
---   level, xp, xpMax: the last reading of the game's XP bar. At the highest level only level is taken over: xp and
---     xpMax stay those of the level before, and inLevel no longer fits them.
+--   level: the one at which the session last counted. It stands still during a pause.
+--   xp, xpMax: the last reading of the game's XP bar, also during a pause. At the highest level they stay those of the
+--     level before, and inLevel no longer fits them.
 --   unnamed: XP that was gained but is in no row yet, because a message may still name its source.
 --     unnamedSince is when the oldest of it came, and means nothing while unnamed is 0.
 --   named: list of { row, amount, since }, the last named last: XP that messages have named and the bar has not
 --     brought yet. row is "kills" or "quests".
+--   startedAt, zone: as above. startLevel: the level at Start. A session from v0.0.7-alpha or before has none of them.
+--
+-- The XP history is a list of { startedAt, zone, character, seconds, kills, quests, other, startLevel, level }, the
+-- last started first. zone and startLevel are missing if they are not known.
 
 local _, ns = ...
 
@@ -37,6 +43,8 @@ local MIN_SECONDS = 60 -- with less, one lucky drop would give an absurd amount 
 local SILVER, GOLD = 100, 10000 -- in copper
 local MAX_UNNAMED_SECONDS = 1 -- how long XP waits for a message that names its source
 local MAX_NAMED_SECONDS = 5 -- how long a message waits for its XP. The longest wait recorded is 0.42 seconds.
+local NEAR_LEVELS = 2 -- how far below the present level XP per hour is still compared, because it grows with the level
+local MIN_COMPARED_SECONDS = 600 -- with less, one large quest would often be the best session
 
 function ns.startSession(now, startedAt, zone)
   return {
@@ -157,22 +165,29 @@ function ns.removeEntry(history, entry)
   end
 end
 
--- Returns the entry with the most copper per hour, among equals the first, and that amount. Nil for an empty list.
-function ns.getBest(history)
+-- Returns the entry with the highest rate, among equals the first, and that rate. Nil without one.
+-- getRate(entry) returns nil for an entry that is left out.
+local function findBest(history, getRate)
   local best, bestRate
   for _, entry in ipairs(history) do
-    local rate = ns.getRate(entry.copper, entry.seconds)
-    if not best or rate > bestRate then
+    local rate = getRate(entry)
+    if rate and (not best or rate > bestRate) then
       best, bestRate = entry, rate
     end
   end
   return best, bestRate
 end
 
-function ns.startXPSession(now, level, xp, xpMax)
+-- Returns the entry with the most copper per hour, among equals the first, and that amount. Nil for an empty list.
+function ns.getBest(history)
+  return findBest(history, function(entry) return ns.getRate(entry.copper, entry.seconds) end)
+end
+
+function ns.startXPSession(now, level, xp, xpMax, startedAt, zone)
   return {
     activeSeconds = 0, runningSince = now, kills = 0, quests = 0, other = 0, inLevel = 0,
     level = level, xp = xp, xpMax = xpMax, unnamed = 0, named = {},
+    startedAt = startedAt, zone = zone, startLevel = level,
   }
 end
 
@@ -220,7 +235,7 @@ end
 -- Takes a new reading of the game's XP bar. A running session counts what it has more than the last one.
 -- The maximum shows a new level, not the number of the level, because the three can arrive one after the other. What
 -- can only be half of a new level counts nothing, and the last reading stays: another maximum with the same XP, or
--- less XP with the same maximum.
+-- less XP with the same maximum. A paused session takes over the XP and the maximum, but not the level.
 -- isHighest: whether the character is at the highest level. xp and xpMax are not looked at then.
 function ns.readXP(session, now, level, xp, xpMax, isHighest)
   ns.settleXP(session, now)
@@ -232,8 +247,8 @@ function ns.readXP(session, now, level, xp, xpMax, isHighest)
       if level > session.level then countXP(session, now, session.xpMax - session.xp) end
       ns.settleXP(session)
       ns.pauseSession(session, now)
+      session.level = level
     end
-    session.level = level
     return
   end
 
@@ -249,16 +264,29 @@ function ns.readXP(session, now, level, xp, xpMax, isHighest)
   elseif isNewLevel then
     session.inLevel = 0
   end
-  session.level, session.xp, session.xpMax = level, xp, xpMax
+  session.xp, session.xpMax = xp, xpMax
+  if isRunning then
+    session.level = level
+  end
 end
 
 -- Returns XP per hour rounded down to three digits followed by zeros, and the exact number. Nil in the first minute.
-function ns.getXPPerHour(session, now)
-  local exact = getExactRate(session.kills + session.quests + session.other, ns.getSeconds(session, now))
+function ns.getXPRate(xp, seconds)
+  local exact = getExactRate(xp, seconds)
   if not exact then return end
   local perHour, unit = math.floor(exact), 1
   while perHour >= 1000 * unit do unit = unit * 10 end
   return perHour - perHour % unit, exact
+end
+
+-- amounts: an XP session, or an entry of the XP history.
+local function getTotalXP(amounts)
+  return amounts.kills + amounts.quests + amounts.other
+end
+
+-- Returns the same two as getXPRate.
+function ns.getXPPerHour(session, now)
+  return ns.getXPRate(getTotalXP(session), ns.getSeconds(session, now))
 end
 
 -- Returns the full minutes to the next level, or nil while XP per hour is unknown or shown as 0.
@@ -266,6 +294,45 @@ end
 function ns.getMinutesToLevel(session, perHour)
   if not perHour or perHour < 1 then return end
   return math.floor((session.xpMax - session.xp) * MINUTES_PER_HOUR / perHour)
+end
+
+-- As toEntry, for the XP history: "nothing" without XP, "tooLittle" with less than 1 XP per hour.
+-- XP that still waits for its name goes to other first, in the session too.
+function ns.toXPEntry(session, now, finishedAt, character)
+  ns.settleXP(session)
+  local perHour = ns.getXPPerHour(session, now)
+  if not perHour then return nil, "tooShort" end
+  if perHour == 0 then return nil, getTotalXP(session) == 0 and "nothing" or "tooLittle" end
+  return {
+    startedAt = session.startedAt or finishedAt,
+    zone = session.zone,
+    character = character,
+    seconds = ns.getSeconds(session, now),
+    kills = session.kills, quests = session.quests, other = session.other,
+    startLevel = session.startLevel, level = session.level,
+  }
+end
+
+-- Returns the lowest level that is compared at this one.
+function ns.getLowestNear(level)
+  return math.max(level - NEAR_LEVELS, 1)
+end
+
+-- Returns whether the last level of an entry of the XP history is near the present one, and whether the entry is long
+-- enough. It is compared if it is both.
+function ns.compareXP(entry, level)
+  return entry.level <= level and entry.level >= ns.getLowestNear(level), entry.seconds >= MIN_COMPARED_SECONDS
+end
+
+-- Returns the compared entry with the most XP per hour, among equals the first, and that number, rounded. Nil if none
+-- is compared. level: the present one
+function ns.getBestXP(history, level)
+  return findBest(history, function(entry)
+    local isNear, isLong = ns.compareXP(entry, level)
+    if isNear and isLong then
+      return ns.getXPRate(getTotalXP(entry), entry.seconds)
+    end
+  end)
 end
 
 -- Grammar codes in the client's texts, by the character after the "|", and how to split what follows it into

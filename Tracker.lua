@@ -8,7 +8,6 @@ local sizes = ns.sizes
 
 -- Sizes in UI units. Only what the other windows do not have; the rest is in UI.lua.
 local GAP_ABOVE_ITEMS_NOTE = 3 -- from the lower edge of the name
-local GAP_BEFORE_HISTORY = 16
 
 local WIDEST_GOLD = 88888 -- the widest amount there is room for
 
@@ -16,17 +15,11 @@ local COINS = "Coins"
 local INCOMPLETE = "Some loot could not be counted."
 local ONLY_COINS = "Not counted in this language"
 local GROUP_SHARE = "Coins: your share, whoever loots."
-local SAVED = "Saved to the history."
-local NOT_SAVED = { -- by the reason from ns.toEntry
-  tooShort = "Not saved: under one minute.",
-  nothing = "Not saved: nothing was counted.",
-  tooLittle = "Not saved: under 1 copper per hour.",
-}
+local TOO_LITTLE = "Not saved: under 1 copper per hour." -- the others are in ns.AFTER_RESET
 
 local reader = ns.createReader(_G) -- the client keeps its texts there under their names
 
-local tracker = ns.createSessionWindow("BaggregateTracker", ns.GOLD_PER_HOUR,
-  "Ends the session and saves it to the history.", ns.LEFT_OUT)
+local tracker = ns.createSessionWindow("BaggregateTracker", ns.GOLD_PER_HOUR)
 local number, barBox, note = tracker.number, tracker.barBox, tracker.note
 local mainButton, resetButton = tracker.mainButton, tracker.resetButton
 
@@ -79,9 +72,10 @@ local function layOut()
     widths.content,
     ns.getRowWidth(coins.row, widths),
     mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + resetButton:GetWidth()
-      + GAP_BEFORE_HISTORY + historyButton:GetWidth(),
+      + sizes.GAP_BEFORE_HISTORY + historyButton:GetWidth(),
     ns.measureWidest(note, {
-      ns.FIRST_MINUTE, INCOMPLETE, GROUP_SHARE, SAVED, NOT_SAVED.tooShort, NOT_SAVED.nothing, NOT_SAVED.tooLittle,
+      ns.FIRST_MINUTE, INCOMPLETE, GROUP_SHARE,
+      ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing, TOO_LITTLE,
     }),
     sizes.ICON_SIZE + sizes.GAP_BEFORE_NAME
       + ns.measureWidest(itemsNote, { SELL_PRICE, RETRIEVING_ITEM_INFO, ONLY_COINS })
@@ -337,7 +331,7 @@ resetButton:SetScript("OnClick", function()
   -- Cleared only now, so that an error above does not lose the session.
   session = nil
   BaggregateCharacterDB.session = nil
-  afterReset = entry and SAVED or NOT_SAVED[reason]
+  afterReset = ns.AFTER_RESET[entry and "saved" or reason] or TOO_LITTLE
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()

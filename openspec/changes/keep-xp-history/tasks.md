@@ -21,14 +21,14 @@ Nothing changes for the player, and no test changes.
 
 ## 2. Reset saves the XP session
 
-- [ ] 2.1 The rules in `Earnings.lua` (decision 9), with the comments at its top. Verify all checks pass, no expected value of `tests/earnings_test.lua` changes, and it covers:
+- [x] 2.1 The rules in `Earnings.lua` (decision 9), with the comments at its top. Verify all checks pass, no expected value of `tests/earnings_test.lua` changes, and it covers:
   - "Saving a running session", "Paused time is left out", "XP without a name yet", and all five scenarios of "XP sessions that are not saved"
   - an entry holds exactly the fields of decision 4. Without `startedAt` it gets the time of the Reset. A missing `zone` or `startLevel` stays missing
   - "Near enough", "Above the present level", "Ten minutes" with 599.9 and 600 seconds, "Several levels in one session"
   - `ns.getLowestNear` at levels 1, 2, 3, 23 and 60
   - the best one: "Short and lucky", "Equal sessions", none compared, an empty list
-- [ ] 2.2 The level stands still during a pause (decision 2). Verify all checks pass, "highest level reached while paused, level" in `tests/earnings_test.lua` expects 59, the line in `tests/options_test.lua` that sets the level to 60 is gone, no other expected value changes, and new cases cover "Levels gained in a pause", Resume at a higher level without any XP after it, and a session that runs into the highest level: its level is 60
-- [ ] 2.3 Reset in the XP tracker saves and says so (decisions 4, 5 and 10; sheet, "The XP tracker", without the History button). `UI.lua` creates `BaggregateDB.xpHistory`, and `ns.createSessionWindow` loses its last two parameters. Correct the comments at the top of `XP.lua` and `UI.lua`. Verify all checks pass, `luajit tests/toc_test.lua` shows that `UI.lua` still loads, only the expectations that `design.md` lists under "Tests" change apart from the note after Reset, and `tests/xp_test.lua` covers:
+- [x] 2.2 The level stands still during a pause (decision 2). Verify all checks pass, "highest level reached while paused, level" in `tests/earnings_test.lua` expects 59, the line in `tests/options_test.lua` that sets the level to 60 is gone, no other expected value changes, and new cases cover "Levels gained in a pause", Resume at a higher level without any XP after it, and a session that runs into the highest level: its level is 60
+- [x] 2.3 Reset in the XP tracker saves and says so (decisions 4, 5 and 10; sheet, "The XP tracker", without the History button). `UI.lua` creates `BaggregateDB.xpHistory`, and `ns.createSessionWindow` loses its last two parameters. Correct the comments at the top of `XP.lua` and `UI.lua`. Verify all checks pass, `luajit tests/toc_test.lua` shows that `UI.lua` still loads, only the expectations that `design.md` lists under "Tests" change apart from the note after Reset, and `tests/xp_test.lua` covers:
   - "Reset while running", "Pointing at Reset", "Both trackers" of `xp-tracker`, and all five scenarios of "What Reset of the XP tracker tells"
   - each of the four notes, that none changes the size of the window at 100% and 200%, and that Start clears it
   - "Updated during a session": a saved session without the three new fields goes on after login and after `/reload`, and can be saved
