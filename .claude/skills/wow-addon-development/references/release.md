@@ -10,6 +10,8 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 `v0.0.4-alpha` goes out on the owner's order of 2026-12-23 with the notes and tooltips of group 8 of `keep-session-history`, and everything named for `v0.0.3-alpha`, not yet confirmed in the game.
 
+`v0.0.6-alpha` goes out on the owner's order of 2026-12-25 with the settings page (checks 5.1 to 5.10 of `add-options-page`), and what is open from the earlier versions, not yet confirmed in the game.
+
 ## Blockers before the first release
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), write it in the section "The XP tracker" of README.md.

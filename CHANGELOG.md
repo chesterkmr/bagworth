@@ -1,4 +1,4 @@
-## v0.0.6-alpha (unreleased)
+## v0.0.6-alpha
 
 For WoW Forever. **A right-click at the minimap now opens the options, and no longer the XP tracker.** Open the XP tracker with the XP button on the bag panel or with `/baggregate xp`. A click still opens the gold tracker. The options are new in this version.
 
@@ -23,13 +23,25 @@ For WoW Forever. **A right-click at the minimap now opens the options, and no lo
 - **Its button, its window and its part of the entry at the minimap are gone,** and nothing is counted. What you loot or gain in XP in that time is never added later.
 - **Its session is paused and kept.** Only the options page mentions it, and no line in the chat reminds you of it.
 - **Without the gold tracker** the history cannot be opened. It is kept. A click at the minimap then opens the XP tracker, and with both trackers off the bag panel.
-- **When you switch it on again,** its window opens at once if it was open before. The session stays paused, and nothing is counted until you press Resume. The page says "Your session is paused." beside the switch.
+- **When you switch it on again,** its window opens at once if it was open before. The session stays paused, and nothing is counted until you press Resume. The page says "Your session is paused." beside the switch, except for an XP session at level 60.
 
 ### Reset Position and Defaults
 
 - **Reset Position** moves the bag panel back to where it stood at first for all your characters, and the trackers and the history for the one you are playing. The places you chose are lost. It asks first.
 - **Defaults** sets everything on the page back, the tracker switches only for the character you are playing. Filter, window places, sessions and the history stay. It asks first.
 - **"All Settings"** in the question of the game's own Defaults button resets this page too, without naming Baggregate.
+
+### Install
+
+1. Download `Baggregate-v0.0.6-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one and restart the game completely, because `/reload` may not load the new files. Your settings, the history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and if you come from v0.0.4-alpha or older, its tracker opens once.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.5-alpha
 
@@ -56,18 +68,6 @@ For WoW Forever. This version lets you make both trackers small, brings them bac
 - **If you never drag the panel**, it opens beside the game's own bags where it did before. If another addon has moved your bags, it may stand somewhere else now: right of them or below them instead of over them, or above them in line with their left edge instead of their right one.
 - **What the panel can cover:** another window of this addon, if the panel lands on it, until you drag one of the two. And above the bags on a low screen, a fifth or sixth item quality can push it over their top edge until you open them again, as before.
 - **The history** may now open to the right of a gold tracker in the right half of the screen, instead of over the bag panel or a bag. If there is no room on either side, it covers the tracker.
-
-### Install
-
-1. Download `Baggregate-v0.0.5-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, because `/reload` may not find the new entry at the minimap. Your settings, the history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and its tracker opens once after the update.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.4-alpha
 

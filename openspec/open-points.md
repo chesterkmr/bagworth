@@ -4,7 +4,7 @@ Last brought up to date: 2026-12-25. Whoever settles or finds a point changes it
 
 ## What comes next
 
-1. **The settings page,** change `add-options-page`. Its groups 1 to 4 were built and committed on 2026-12-25. On the same day `reviewer` and `bughunter` checked the whole change and found no defects, and their small findings are fixed. Still to come: the owner's checks 5.1 to 5.10 in the game, and the run of `xmllint` below. It goes out as v0.0.6-alpha.
+1. **The settings page,** change `add-options-page`. Its groups 1 to 4 were built and committed on 2026-12-25. On the same day `reviewer` and `bughunter` checked the whole change and found no defects, and their small findings are fixed. It goes out as v0.0.6-alpha on 2026-12-25, on the owner's order. Still to come after the release: the owner's checks 5.1 to 5.10 in the game, and the run of `xmllint` below.
    - Task 1.1 is open only because `xmllint` is not installed on the Windows PC. `xmllint --noout Fonts.xml` has to run once, for example on the Mac, and say nothing.
 2. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them after the settings page, because they get a switch there; its build sheet keeps a row for it. Not researched and not planned. Questions so far: Where are the prices shown? Which price counts in the bag panel and in the trackers? Which of TSM's price sources? What happens without a price, or without TSM? What does a history mean that mixes both kinds?
 3. **A history for XP sessions.** Decided on 2026-12-23 as a later change of its own. Until then Reset throws the XP session away. What waits for it is in the proposal of `track-xp`, under "Not part of this change" and "Added on 2026-12-23".
