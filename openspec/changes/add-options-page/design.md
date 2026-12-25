@@ -26,19 +26,19 @@ Sources: UI, Docs, S, SP, SC, GS as in the sheet. TSM = UI `Blizzard_Accessibili
 | `Fonts.xml` | before `UI.lua` | the five fonts of our windows (decision 3) |
 | `Options.lua` | last | the page with both previews, both questions, `ns.openOptions()` and `ns.drawOptions()` |
 
-What `Options.lua` uses from `ns`: `ns.applyTextSize()`, `ns.getTextSize()`, `ns.getHighlight()`, `ns.createOverlay(parent)`, `ns.drawOverlay(overlay, quality, isCounted)`, `ns.createRow`, `ns.switchTracker(isOn)`, `ns.switchXP(isOn)`, `ns.getGoldStatus()`, `ns.getXPStatus()`, `ns.hasMovedWindow()`, `ns.resetPlaces()`. It writes `BaggregateDB` itself, as `Tracker.lua` does with the history. `UI.lua` uses only `ns.openOptions()` and `ns.drawOptions()` from it, when the player clicks and when a session changes, so after all files have loaded.
+What `Options.lua` uses from `ns`: `ns.applyTextSize()`, `ns.getTextSize()`, `ns.getHighlight()`, `ns.createOverlay(parent)`, `ns.drawOverlay(overlay, quality, isCounted)`, `ns.createRow`, `ns.switchTracker(isOn)`, `ns.switchXP(isOn)`, `ns.getGoldStatus()`, `ns.getXPStatus()`, `ns.hasMovedWindow()`, `ns.resetPlaces()`, `ns.sizes`. It writes `BaggregateDB` itself, as `Tracker.lua` does with the history. `UI.lua` uses only `ns.openOptions()` and `ns.drawOptions()` from it, when the player clicks and when a session changes, so after all files have loaded.
 
-**2. How much room `UI.lua` has.** The limit of 200 is not for the file but for each place in it: what counts are the locals above that place which are still alive. There are 198 at the end of the file, but 199 inside the `do ... end` block of the entry at the minimap, because its own three count while it is open. Tried by adding locals at every place between two parts of the file:
+**2. How much room `UI.lua` has.** The limit of 200 is not for the file but for each place in it: what counts are the locals above that place which are still alive. Today there are 198 at the end of the file, but 199 inside the `do ... end` block of the entry at the minimap, because its own three count while it is open. Tried by adding locals at every place between two parts of the file:
 
-| More locals that stay alive | Today | After this change has removed two |
+| More locals that stay alive | Today | After this change, measured on the built file |
 |---|---|---|
-| declared above or in the block of the minimap | 1 | 3 |
+| declared above or in the block of the minimap | 1 | 2 |
 | declared below it | 2 | 4 |
 
-The two are `HALF_SCALED` (task 1.2) and `createOverlay`, which becomes an `ns.` function (task 2.2).
+This change removes two at file level: `HALF_SCALED` (task 1.2) and `createOverlay`, which becomes an `ns.` function (task 2.2). The block of the minimap gets a fourth of its own, `getTarget` (task 3.5). So there are 196 at the end of the file and 198 inside that block.
 - A new `do ... end` block counts the same way while it is open, and costs nothing below its `end`. After the two are gone, one beside `ns.getTitleHeight` or beside the highlight has room for more than 50 locals, one right above the block of the minimap for 6.
-- **This change needs no new local at file level.** What other parts or files call are `ns.` functions. The six sizes and the font heights stand in one block with `ns.scale`, the four words in one with `ns.getHighlight`. The two lines for the command can stand below the minimap, as one table.
-- So every group stays inside: 1 ends with one local less than today, 2 and 3 with two. `tests/toc_test.lua` compiles every file with LuaJIT, which has the same limit, and fails otherwise.
+- **This change needs no new local at file level.** What other parts or files call are `ns.` functions. The six sizes and the font heights stand in one block with `ns.scale`, the four words in one with `ns.getHighlight`. The two lines for the command are one text with a gap for the name, inside the function of the command.
+- So every group stays inside: 1 ends with one local less at file level than today, 2 and 3 with two, and 3 adds the one in the block of the minimap. `tests/toc_test.lua` compiles every file with LuaJIT, which has the same limit, and fails otherwise.
 
 ### Text size
 
@@ -115,7 +115,8 @@ What this leaves for the rest:
 - `/baggregate tracker` and `xp` write the line of the sheet instead of calling `toggle`.
 - The entry at the minimap writes only the parts of the trackers that are on. Left, or any button but the right one: gold, else XP, else what `/baggregate` does, without a sound as there. Right: `ns.openOptions()`. The words of the green lines are in the sheet.
 - The page draws switches and notes from them. Off: the notes of the sheet. On: "Your session is paused." if `isPaused` and not `isHighest`, which is what `tellPaused` asks as well. Gold has no `isHighest`, so one condition serves both. No field remembers why a session is paused.
-- **An open page hears of it from `ns.drawSession`,** which ends with `ns.drawOptions()`. Both trackers call it for every Start, Pause, Resume and Reset and at the highest level, always after the session has changed. Those clicks need a visible window, so nothing is missed while it is closed: what else can pause a session then is the switch, after which the page draws itself, and the highest level, which has no note.
+- **An open page hears of it from `ns.drawSession`,** which ends with `ns.drawOptions()`. Both trackers call it for every Start, Pause, Resume and Reset and at the highest level, always after the session has changed. Those clicks need a visible window. While it is closed, `ns.drawSession` does not run, and two things can still change the note: the switch, after which the page draws itself, and the highest level.
+- **For the highest level the page itself listens to `PLAYER_LEVEL_CHANGED`** while it is shown. If the player has paused the XP session and closed its window, `XP.lua` listens to no level, and "Your session is paused." would stay beside the switch, although Resume does nothing any more. A running session that stops there has no note before and gets none.
 
 *Rejected:* a look every second while the page is open. It would come late and run for nothing nearly always.
 
@@ -134,7 +135,9 @@ Closed windows get their place at the next opening, as every window that was nev
 **11. One frame, built once when the file loads, drawn from the saved tables when it is shown.**
 - Registered at load as in the sheet. The game gives the frame parent and size and shows it (SP.lua:948-968), so it starts hidden, without size.
 - The numbers, parts and texts are those of the sheet. The client's words come from its global strings.
-- One function, `ns.drawOptions()`, sets switches, notes, the button and both previews, and does nothing while the page is not visible. It runs in `OnShow`, after each choice, at `ColorManager.OnColorDataUpdated` and at `colorblindMode`, with the page as owner. The lists follow their own choice. After Defaults and in `OnShow` they get `GenerateMenu()` (UI `Blizzard_Menu/DropdownButton.lua:255`).
+- One function, `ns.drawOptions()`, sets switches, notes, lists, the button and both previews, and does nothing while the page is not visible. It runs in `OnShow`, after each choice, after Reset Position and Defaults, and after every change of a session (decision 9). Only while the page is shown, it also runs at `ColorManager.OnColorDataUpdated` and at `colorblindMode`, with the page as owner, and at `PLAYER_LEVEL_CHANGED`. `OnShow` registers these three and `OnHide` takes them back: a hidden page draws nothing, and `OnShow` sets everything anew.
+- The lists get `SetupMenu` in `OnShow`, not at load and without a `GenerateMenu()`: it generates the menu by itself and asks at once what is chosen (UI `Blizzard_Menu/DropdownButton.lua:237-264`), and while the files load there is no `BaggregateDB` yet.
+- `ns.drawOptions()` calls `SignalUpdate()` on both lists, so after each choice and after Defaults. After a click on an arrow the game's template changes only the text of the list (same file, `:341-350, 381-389`), and the arrows would stay as they were: none would go gray at an end of the list.
 - `SettingsCheckboxTemplate` brings picture and tooltip but no sound: the game plays it one level higher (SC.lua:656-663). So the page plays the same two. The arrows and lists bring theirs.
 - The row of the text preview comes from `ns.createRow({ content = box }, name, { "amount" })`. It has our fonts, so it follows without help.
 - Tooltips with `SettingsTooltip` and `Settings.InitTooltip` (S`Blizzard_Settings.lua:289`), as every page of the game does. `ns.addTooltip` writes into `GameTooltip`, so it is not used here.
@@ -173,16 +176,16 @@ Defaults: the three account fields to nil, `ns.applyTextSize()`, both trackers o
 
 | File | What changes |
 |---|---|
-| `UI.lua` | `ns.scale`, `ns.applyTextSize`, the font names; `ns.createOverlay`, `ns.drawOverlay`, `highlight`; `followBags`; `ns.connectWindow`, `ns.openAsLeft`, buttons of the panel, `measureAnew`; `tellPaused`, the entry at the minimap, the command, the menu; `ns.resetPlaces`, `ns.hasMovedWindow` |
-| `Tracker.lua`, `XP.lua` | `stop`, the status, `openSaved`, the font names |
+| `UI.lua` | `ns.scale`, `ns.applyTextSize`, the font names; `ns.createOverlay`, `ns.drawOverlay`, `highlight`; `followBags`; `ns.connectWindow`, `ns.openAsLeft`, `ns.drawSession`, buttons of the panel, `measureAnew`; `tellPaused`, the entry at the minimap, the command, the menu; `ns.resetPlaces`, `ns.hasMovedWindow` |
+| `Tracker.lua`, `XP.lua` | `stop`, the status, `openSaved`, in `Tracker.lua` also the font name |
 | `History.lua` | `ns.closeHistory`, `ns.scale`, the font names |
 | `Options.lua`, `Fonts.xml`, `Baggregate.toc`, `.luacheckrc` | new, or new names |
 
 ## Tests
 
 - **Nothing changes without a setting:** in group 1 and 2 no expected value of an existing test changes, only names of fonts and what stands in for the game. In group 3 those about the right-click do.
-- `tests/own_frames.lua` gets a stand-in for `GetFontInfo` that reads the names from `Fonts.xml`. So a font that is missing there, or misspelled in a Lua file, stops every test. `EventRegistry` there and in the tests learns `TriggerEvent`. `readToc` gives only the Lua files, and `tests/toc_test.lua` asks of an `.xml` only that it is there.
-- The page is tested in the new `tests/options_test.lua`, which loads every file of the TOC but `Bags.lua`, as `tests/history_test.lua` does. The other tests load `Options.lua` as well. What it needs of the game comes from one function in `own_frames.lua`, like `newXPGlobals` for XP.
+- `tests/own_frames.lua` gets a stand-in for `GetFontInfo` that reads the names from `Fonts.xml`. So a font that is missing there, or misspelled in a Lua file, stops every test. `EventRegistry` there and in the tests learns `TriggerEvent`. `readToc` gives only the Lua files, and `tests/toc_test.lua` asks of a listed `.xml` only that it is there, and of one in the root that it is listed.
+- The page is tested in the new `tests/options_test.lua`, which loads every file of the TOC but `Bags.lua`, as `tests/history_test.lua` does. The other tests that load the files of the TOC load `Options.lua` as well. What it needs of the game comes from one function in `own_frames.lua`, like `newXPGlobals` for XP.
 - The question of the page needs the stand-in for `StaticPopup_Show`, which knows only the question of the history today.
 
 ## Risks / Trade-offs
