@@ -7,9 +7,13 @@
 
 local _, ns = ...
 
--- After a loading screen the game needs a while until it tells the truth about the quest log and about what is in the
--- bank. Nothing says when that is over.
-local SECONDS_TO_SETTLE = 5
+-- After a loading screen the bags are empty for the game until it has loaded them, all in one go. How long that takes
+-- depends on the computer and the server, up to seconds. Then it still needs a while until it tells the truth about the
+-- quest log and about what is in the bank. Nothing says when that is over.
+local SECONDS_TO_SETTLE = 5 -- from when the bags are there
+local SECONDS_AT_MOST = 60 -- if they never are. So long a check may be missing, but not for as long as the game runs
+-- Less than the player needs to destroy an item that has just appeared
+local SECONDS_BETWEEN_LOOKS = 0.5
 
 -- Until an item that a quest hands out is in the bags. One that comes later belongs to no quest for certain.
 local SECONDS_TO_ARRIVE = 1
@@ -27,11 +31,9 @@ local leftovers = {}
 local isNew = {} -- [itemID] = true for what was noted since the last loading screen
 local isTidyQueued = false
 
--- Right after a loading screen the game may count too few, and what it says of the bank is not certain. Until that is
--- over, only what is in the bags is followed: [itemID] = how many were there at the last look, nil until a look has
--- found any.
-local seenInBags = {}
-local changesAtLoading = 0 -- what `changes` was then
+-- What the last look at the bags has found of what was noted before the loading screen: [itemID] = { inBags = how many
+-- were in the bags, all = the same with the bank }. nil until the bags are there, and once the game has settled.
+local lastLook
 
 -- [quest ID] = { title, items = { [itemID] = true }, usable = itemID }: from its window for handing in, what a quest
 -- takes and which quest item it offers for use. Only there does the game name what it takes by the number of the item.
@@ -47,6 +49,7 @@ local SEVERAL = 0
 -- { quest, time, before = { [itemID] = how many there were } }
 local click
 local changes, lastChange = 0, 0 -- how often something has happened that can bring an item, and when for the last time
+local changesAtLoading = 0 -- what `changes` was at the last loading screen
 
 local isSettled = false -- false during a loading screen and for a while after it
 local loadingScreens = 0
@@ -185,17 +188,21 @@ local function listen()
   ns.listen(eventFrame, { BAG_UPDATE = next(leftovers) ~= nil })
 end
 
--- For the time after a loading screen. A number may appear once, because the game loads all bags in one go. What rises
--- after that is new, and so is what appears after something has happened that can bring an item.
+-- For the time until the game settles. What it says of the bank is not certain, so what counts is the bags: if there
+-- are more of an item in there than at the last look, some of it is new.
 local function followInBags(itemID, entry)
-  local number, most = C_Item.GetItemCount(itemID), seenInBags[itemID]
-  if not most then
-    most = changes == changesAtLoading and entry.left or 0
+  local inBags, all, last = C_Item.GetItemCount(itemID), count(itemID), lastLook[itemID]
+  local hasMore
+  if last then
+    hasMore = inBags > last.inBags
+  else
+    -- The first look. If some of it is gone already, the rest may be gone too, and what is there may have just come.
+    hasMore = inBags > entry.left or all < entry.left and changes ~= changesAtLoading
   end
-  if number > most then
+  if hasMore then
     leftovers[itemID] = nil
-  elseif number > 0 or seenInBags[itemID] then
-    seenInBags[itemID] = number
+  else
+    lastLook[itemID] = { inBags = inBags, all = all }
   end
 end
 
@@ -210,7 +217,7 @@ local function tidyUp()
       else
         entry.left = number
       end
-    else
+    elseif lastLook then
       followInBags(itemID, entry)
     end
   end
@@ -408,8 +415,8 @@ local function openSaved()
 end
 
 local function settle()
-  tidyUp() -- the last look at the bags alone
-  isSettled = true
+  tidyUp() -- one more look at the bags alone
+  isSettled, lastLook = true, nil
   for itemID, entry in pairs(leftovers) do
     if not isNew[itemID] and not isDone(entry.quest) then -- the quest was abandoned
       leftovers[itemID] = nil
@@ -421,10 +428,45 @@ local function settle()
     end
   end
   tidyUp()
+  ns.redrawSigns()
+end
+
+-- Calls a function later, unless the game has settled by then or another loading screen has begun.
+local function callUnsettled(seconds, callback)
+  local loadingScreen = loadingScreens
+  C_Timer.After(seconds, function()
+    if not isSettled and loadingScreen == loadingScreens then callback() end
+  end)
+end
+
+-- Whether the game has loaded the bags. It does not matter as long as nothing that was noted is missing.
+local function areBagsThere()
+  for itemID, entry in pairs(leftovers) do
+    if count(itemID) < entry.left then return next((readBags())) ~= nil end
+  end
+  return true
+end
+
+-- Looks at the bags again and again until the game has settled, not only at BAG_UPDATE.
+local function keepLooking()
+  if not lastLook and areBagsThere() then
+    lastLook = {}
+    callUnsettled(SECONDS_TO_SETTLE, settle)
+  end
+  tidyUp()
+  if next(leftovers) then
+    callUnsettled(SECONDS_BETWEEN_LOOKS, keepLooking)
+  end
 end
 
 local function startLoading()
-  isSettled, isNew, seenInBags = false, {}, {}
+  -- The game had not settled since the last one. What was gone by then must not seem to be there again after this one.
+  for itemID, last in pairs(lastLook or {}) do
+    if leftovers[itemID] and last.all < leftovers[itemID].left then
+      leftovers[itemID] = nil
+    end
+  end
+  isSettled, isNew, lastLook = false, {}, nil
   loadingScreens = loadingScreens + 1
   countChange()
   changesAtLoading = changes
@@ -452,15 +494,8 @@ eventFrame:SetScript("OnEvent", function(_, event, questID, success)
   elseif event == "PLAYER_ENTERING_WORLD" then
     startLoading() -- again, because nothing says that the event above always comes before
     openSaved()
-    -- Not only at BAG_UPDATE: the game may know the bags without telling. Half a second is less than the player needs
-    -- to destroy an item that has just appeared.
-    for look = 0, SECONDS_TO_SETTLE * 2 - 1 do C_Timer.After(look / 2, tidyUp) end
-    local loadingScreen = loadingScreens
-    C_Timer.After(SECONDS_TO_SETTLE, function()
-      if loadingScreen ~= loadingScreens then return end -- another one has begun meanwhile
-      settle()
-      ns.redrawSigns()
-    end)
+    callUnsettled(0, keepLooking)
+    callUnsettled(SECONDS_AT_MOST, settle)
   elseif event == "QUEST_ACCEPTED" then
     forgetQuest(questID)
     watchArrivals(questID)
@@ -470,6 +505,9 @@ eventFrame:SetScript("OnEvent", function(_, event, questID, success)
     noteItems(questID, isDone(questID))
     unlinkQuest(questID) -- after it was used
     countChange()
+    -- For the first look after a loading screen it is no change. A quest that teleports the character leaves the log
+    -- only then, and it takes items rather than bringing some.
+    changesAtLoading = changesAtLoading + 1
   elseif event == "QUEST_TURNED_IN" then
     noteItems(questID, true) -- no change to count: QUEST_REMOVED is one, and this event may come a minute later
   end

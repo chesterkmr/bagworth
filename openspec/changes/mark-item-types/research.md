@@ -95,7 +95,15 @@ What the server does: some quests take every copy, others only the required numb
 
 Two more things that Q reports: `HaveQuestData` can be true before a row has its type (`:132`), and some quests have rows with an empty text for good, so waiting for those never ends (`Modules/Libs/QuestieLib.lua:439-444`).
 
-- **After a loading screen the client loads the bags in one go.** Seen: W `hearth.lua:409, 523-1700`, a hearthstone: `PLAYER_ENTERING_WORLD` at 21.527, 79 times `BAG_UPDATE` and one `BAG_UPDATE_DELAYED` at 21.750, all in one frame. The two recordings of a login and a `/reload` in the same repository, `crates/wowlua-engine/data/camelot-login.txt` and `camelot-reload.txt`, build 70425, have `BAG_UPDATE_DELAYED` 2.6 and 0.6 seconds after `PLAYER_ENTERING_WORLD`. So a number that only appears then is no new item. What `GetItemCount` says before that is not recorded.
+- **After a loading screen** the client loads the bags in one go. Seen in three recordings, the login and the `/reload` in `crates/wowlua-engine/data/camelot-login.txt` and `camelot-reload.txt` of the same repository, build 70425, the hearthstone in W `hearth.lua:361-436, 523-1702`. In seconds after `PLAYER_ENTERING_WORLD`:
+
+  | | `LOADING_SCREEN_DISABLED` | The bags, `BAG_UPDATE_DELAYED` | `QUEST_LOG_UPDATE` with them |
+  |---|---|---|---|
+  | Login | 2.62 | 2.62 | 2.62 |
+  | `/reload` | 0 | 0.58 | 0.58 |
+  | Hearthstone | 0 | 0.22 | 0.22 |
+
+  At the hearthstone 79 `BAG_UPDATE` came in that one frame, and already at the first of them every slot could be read. Right before `PLAYER_ENTERING_WORLD` the character wore nothing: `GetInventoryItemDurability` returned nothing for any slot (`:361-381`). So the items are gone at first, and a number that only appears is no new item. What `GetItemCount` says in between is concluded from that, not recorded. No timer runs until `LOADING_SCREEN_DISABLED` (`crates/wowlua-engine-core/src/login.rs`, notes at the top).
 - `HaveQuestData` has no page in Blizzard's docs, but it is in the client (Dump's folder, `GlobalAPI.lua:6025`) and Blizzard's code calls it in 12 places.
 - `C_QuestLog.RequestLoadQuestByID(questID)` asks for the data, `QUEST_DATA_LOAD_RESULT` answers with `questID, success` (Docs`QuestLogDocumentation.lua:1219, 1338`; Blizzard uses the pair in `Blizzard_ObjectAPI/Mainline/AsyncCallbackSystem.lua:17`).
 - Quests below a closed heading of the log are in the list too (W `questlog.lua:31-40`).

@@ -63,9 +63,9 @@ A light sign with a dark check, instead of the usual one, says that a quest you 
 Four cases are known in which a check can be wrong:
 
 - **The game cannot describe a quest in your log.** That quest then counts as one that asks for nothing. An item that only this quest needs can have a check.
-- **Two quests hand out the same item,** the list does not know it, and it was not certain that the second quest handed it out, see below. The check can then come after the first quest although the second one still needs the item.
+- **Two quests hand out the same item,** the list does not know it, and for one of the two it was not certain that it handed the item out, see below. The check can then come after one of them is done although the other one still needs the item, whichever you accepted first.
 - **An item starts a daily or weekly quest,** the game does not say that this quest can be repeated, and the list does not know it. The item then has the check after the first time, although you may need it again the next day.
-- **You get a quest item in the second in which you accept another quest,** for example from somebody you talk to, from a spell or from a roll. The addon then takes it for an item of the quest you accept, and it can have the check after that quest although its own quest still needs it. The same can happen with an item that you get in the first five seconds after a loading screen, if that came in the very moment in which you handed in a quest. What you get in a trade or by mail is not meant.
+- **You get a quest item in the second in which you accept another quest,** for example from somebody you talk to, from a spell or from a roll. The addon then takes it for an item of the quest you accept, and it can have the check after that quest although its own quest still needs it. What you get in a trade or by mail is not meant.
 
 These never get a check, and nothing in the game says why:
 
@@ -80,10 +80,10 @@ These never get a check, and nothing in the game says why:
 
 And a check can come later or go again:
 
-- **For five seconds after logging in, `/reload` or a loading screen,** and until the game has told what the quests in your log ask for, no item has a check. It shows its usual sign until then.
+- **For five seconds after logging in, `/reload` or a loading screen,** and until the game has told what the quests in your log ask for, no item has a check. It shows its usual sign until then. On a slow computer the five seconds begin when the game has loaded your bags.
 - **A failed quest in your log** can lose its goals. As long as such a quest is there, no item has a check at all. The same goes for a quest of which the game says nothing about its goals. Nothing tells you which quest it is.
 - **While a quest in your log asks for an item of that name,** offers it for use or has handed it out, the item has no check.
-- **If you get more of an item than was left over,** the addon forgets that it was left over. The check is gone until another quest leaves some of it. The same goes for an item that goes and comes back in the first five seconds after a loading screen, for example into the bank and out again.
+- **If you get more of an item than was left over,** the addon forgets that it was left over. The check is gone until another quest leaves some of it. The same goes for an item that goes and comes back in the first five seconds after a loading screen, for example into the bank and out again. And if a loading screen begins while a quest is taking its items, what it leaves of them can lose the check.
 
 What is left over is noted for each character.
 

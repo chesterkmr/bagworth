@@ -9,8 +9,9 @@ local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
 
 -- After a login, a reload or a loading screen the game says for a while that the bags are empty and that no quest asks
--- for anything. How long is not known. The addon waits for five seconds.
+-- for anything, and then it knows everything at once. Recorded are 0.2 to 2.6 seconds. The addon waits for five more.
 local SECONDS_OF_NONSENSE = 3
+local SETTLED = SECONDS_OF_NONSENSE + 5
 
 -- Items. What the class and the bind type are if they are left out: a quest item that is bound to a quest.
 local FANG, STONE, TORCH, CLOTH, BADGE, WOLF_MEAT, LETTER, SWORD, SCROLL, PACKAGE = 900001, 900002, 900003, 900004,
@@ -58,10 +59,11 @@ end
 --   log: list of the quests in it, WOLVES if left out. done: list of those that the game counts as done
 --   quests: [quest ID] = fields that differ from the usual ones below
 --   optional: what the client writes around a goal that the player may leave out, English if left out
+--   nonsense: how many seconds the game needs after each loading screen, if not SECONDS_OF_NONSENSE
 local function newWorld(fields)
   local world = {
     bags = fields.bags or {}, bank = fields.bank or {}, log = copy(fields.log or { WOLVES }), done = {},
-    optional = fields.optional,
+    optional = fields.optional, nonsense = fields.nonsense or SECONDS_OF_NONSENSE,
   }
   world.all = {
     [WOLVES] = {
@@ -88,7 +90,7 @@ end
 -- saved: BaggregateCharacterDB as the game has saved it, nil for a character that is new.
 -- arrival: "login", also if left out, or "reload".
 local function newGame(world, saved, arrival)
-  local game = { checks = {} }
+  local game = { checks = {}, timers = 0 }
   local now = 1000
   local after, nextFrame = standIns.newAfter(function() return now end)
   local created, _, createFrame = standIns.newFrames(game)
@@ -153,10 +155,14 @@ local function newGame(world, saved, arrival)
     end
     if event == "BAG_UPDATE" and areBagsOpen then ns.redrawSigns() end
   end
-  -- Two frames, because what happens in the first can ask for a redraw.
+  -- In steps, because the addon looks at the bags again and again. Two frames in each, because what happens in the
+  -- first can ask for a redraw.
   function game.pass(seconds)
-    now = now + seconds
-    for _ = 1, 2 do nextFrame() end
+    local stop = now + seconds
+    repeat
+      now = math.min(now + 0.5, stop)
+      for _ = 1, 2 do nextFrame() end
+    until now == stop
   end
   -- Whether the addon listens to the bags
   function game.isWatching()
@@ -236,8 +242,8 @@ local function newGame(world, saved, arrival)
 
   -- Loading screens. The game tells nonsense from the beginning until a while after the end.
   local function enterWorld(isLogin, isReload)
-    countsFrom, quests.isLoading = now + SECONDS_OF_NONSENSE, true
-    after(SECONDS_OF_NONSENSE, function() quests.isLoading = now < countsFrom end)
+    countsFrom, quests.isLoading = now + world.nonsense, true
+    after(world.nonsense, function() quests.isLoading = now < countsFrom end)
     game.fire("PLAYER_ENTERING_WORLD", isLogin, isReload)
     game.fire("QUEST_LOG_UPDATE")
     game.fire("BAG_UPDATE", 0)
@@ -254,7 +260,10 @@ local function newGame(world, saved, arrival)
 
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, table = table,
-    CreateFrame = createFrame, C_Timer = { After = after }, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5,
+    CreateFrame = createFrame, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5, C_Timer = { After = function(...)
+      game.timers = game.timers + 1
+      after(...)
+    end },
     hooksecurefunc = hook, GetTime = function() return now end,
     C_Container = strict("C_Container", {
       GetContainerNumSlots = function(bag) return bag == 0 and #world.bags or 0 end,
@@ -312,7 +321,7 @@ end
 -- Logs in, or logs in again with what the game has saved, and waits until everything is known.
 local function settle(world, saved, arrival)
   local game = newGame(world, saved, arrival)
-  game.pass(5)
+  game.pass(SETTLED)
   game.checks = {}
   return game
 end
@@ -405,7 +414,7 @@ do
   expectEqual("abandoned, what is saved after a login", other.savedItems(), "")
   game.leaveWorld()
   game.enterWorld()
-  game.pass(5)
+  game.pass(SETTLED)
   expectEqual("abandoned, what is saved after a loading screen", game.savedItems(), "")
   expectEqual("abandoned, nothing is watched", game.isWatching(), false)
 
@@ -527,8 +536,8 @@ do -- the signs are drawn before the addon has looked at the number again
   game.pass(0)
   expectEqual("one more, drawn at once", game.look(), "!")
 end
--- The same in the five seconds after a loading screen. The game tells what is in the bags only after three of them, and
--- then without an event.
+-- The same after a loading screen, until the game has settled. It tells what is in the bags only after a while, and
+-- then without an event. There is always something else in them too, such as the Hearthstone.
 -- noted, there, steps, expected at the end
 --   noted, there: how many the game has saved as left over, and how many there are: fewer if the quest has taken its
 --     items in the moment of the loading screen
@@ -538,23 +547,25 @@ for name, case in pairs({
   ["one of three destroyed"] = { 3, 3, { { 3.5, 2 } }, LEFT }, ["all destroyed"] = { 3, 3, { { 3.5, 0 } }, "-" },
   ["destroyed and handed out anew"] = { 1, 1, { { 3.5, 0 }, { 0.5, 1 } }, "!" },
   ["some destroyed and as many handed out"] = { 3, 3, { { 3.5, 1 }, { 0.5, 3 } }, "!" },
-  ["destroyed at the last moment"] = { 1, 1, { { 4.7, 0 }, { 0.1, 1 } }, "!" },
+  ["destroyed at the last moment"] = { 1, 1, { { 7.7, 0 }, { 0.1, 1 } }, "!" },
   ["one more, and one destroyed"] = { 1, 1, { { 3.5, 2 }, { 0.5, 1 } }, "!" },
+  ["one more at once, and one destroyed"] = { 1, 2, { { 3.5, 1 } }, "!" },
   ["the quest takes the others"] = { 11, 1, {}, LEFT }, ["the quest takes all"] = { 11, 0, {}, "-" },
   ["and more come"] = { 11, 1, { { 3.5, 4 } }, "!" },
   ["and more come with a quest"] = { 11, 1, { { 3.5, "QUEST_ACCEPTED" }, { 0.5, 4 } }, "!" },
+  ["and all, and more come"] = { 11, 0, { { 3.5, 3 } }, "!" },
   ["and all, and more come with a quest"] = { 11, 0, { { 3.5, "QUEST_ACCEPTED" }, { 0.5, 3 } }, "!" },
   ["loot before the game tells anything"] = { 11, 0, { { 1, "LOOT_READY" }, { 0.5, 3 } }, "!" },
 }) do
   for _, arrival in ipairs({ "login", "reload", "loading screen" }) do
     local at = (", %s, %s"):format(name, arrival)
-    local function getBags(number) return { number > 0 and { FANG, number } } end
+    local function getBags(number) return { number > 0 and { FANG, number }, { STONE, 1 } } end
     local world = newWorld({ bags = getBags(case[1]), done = { WOLVES }, log = {} })
     local saved = { leftovers = { [FANG] = { quest = WOLVES, title = "Wolves Across the Border", left = case[1] } } }
     local game
     if arrival == "loading screen" then
       game = settle(world, saved)
-      expectEqual("before" .. at, game.look(), LEFT)
+      expectEqual("before" .. at, game.look(), LEFT .. ", !")
       game.leaveWorld()
       world.bags = getBags(case[2])
       game.enterWorld()
@@ -569,15 +580,162 @@ for name, case in pairs({
       passed = passed + step[1]
       if type(step[2]) == "string" then game.fire(step[2], DELIVERY) else game.setBags(getBags(step[2])) end
     end
-    game.pass(4.9 - passed)
-    expectEqual("a check within the five seconds" .. at, next(game.checks), nil)
+    game.pass(SETTLED - 0.1 - passed)
+    expectEqual("a check before the game has settled" .. at, next(game.checks), nil)
     game.pass(0.1)
-    expectEqual("after the five seconds" .. at, game.look(), case[4])
+    expectEqual("after that" .. at, game.look(), case[4] .. ", !")
     expectEqual("whether it is noted" .. at, game.savedItems() ~= "", case[4] == LEFT)
-    game.setBags({ { FANG, 1 } })
-    expectEqual("one left in the end" .. at, game.look(), case[4] == LEFT and LEFT or "!")
+    game.setBags(getBags(1))
+    expectEqual("one left in the end" .. at, game.look(), (case[4] == LEFT and LEFT or "!") .. ", !")
   end
 end
+-- Another loading screen begins before the game has settled. noted, then how many fangs there are after the first one,
+-- when that second one begins, and after it. A quest of the log has handed out what is new.
+for name, case in pairs({
+  ["destroyed, and a new one"] = { 1, 1, 0, 1, "!" }, ["two of three destroyed, and new ones"] = { 3, 3, 1, 3, "!" },
+  ["the quest takes the others, and new ones"] = { 11, 1, 1, 4, "!" }, ["nothing happens"] = { 3, 3, 3, 3, LEFT },
+}) do
+  for _, arrival in ipairs({ "loading screen", "reload" }) do
+    local at = (", %s, %s"):format(name, arrival)
+    local function getBags(number) return { number > 0 and { FANG, number }, { STONE, 1 } } end
+    local world = newWorld({ bags = getBags(case[1]), done = { WOLVES }, log = {} })
+    local game = settle(world, { leftovers = { [FANG] = { quest = WOLVES, title = "Wolves Across the Border",
+      left = case[1] } } })
+    game.leaveWorld()
+    world.bags = getBags(case[2])
+    game.enterWorld()
+    game.pass(4)
+    game.setBags(getBags(case[3]))
+    game.pass(0.5)
+    if case[5] ~= LEFT then
+      game.quests.clickAccept(MILL)
+      game.quests.accept(MILL)
+    end
+    game.leaveWorld()
+    world.bags = getBags(case[4])
+    if arrival == "reload" then game = newGame(world, game.saved(), "reload") else game.enterWorld() end
+    game.pass(SETTLED)
+    expectEqual("a second loading screen" .. at, game.look(), case[5] .. ", !")
+    expectEqual("noted after a second loading screen" .. at, game.savedItems() ~= "", case[5] == LEFT)
+  end
+end
+
+do -- What does not count as gone when a second one begins: what is in the bank, and what a quest has just taken.
+  local world = newWorld({ bags = { { FANG, 1 } }, bank = { { FANG, 2 } }, done = { WOLVES }, log = {} })
+  local game = settle(world, { leftovers = { [FANG] = { quest = WOLVES, title = "Wolves Across the Border",
+    left = 3 } } })
+  for _ = 1, 2 do
+    game.leaveWorld()
+    game.enterWorld()
+    game.pass(4)
+  end
+  game.pass(4)
+  expectEqual("two of three in the bank, and two loading screens", game.look(), LEFT)
+
+  world = newWorld({ bags = { { FANG, 11 }, { STONE, 1 } }, done = { MILL } })
+  game = settle(world, { leftovers = { [STONE] = { quest = MILL, title = "The Old Mill", left = 1 } } })
+  game.leaveWorld()
+  game.enterWorld()
+  game.pass(3.5)
+  game.handIn(WOLVES)
+  game.leaveWorld()
+  game.enterWorld()
+  game.pass(SETTLED)
+  expectEqual("handed in between two loading screens", game.look(), LEFT .. ", surplus The Old Mill")
+
+  -- What was seen after an earlier one does not count for what is noted later.
+  game = newLeftover({ log = { TROLLS } })
+  game.setBags({ { FANG, 5 } })
+  game.handIn(TROLLS)
+  game.leaveWorld()
+  game.enterWorld()
+  game.pass(SETTLED)
+  expectEqual("noted for a later quest, and a loading screen", game.look(), "surplus Trolls in the Hills")
+end
+
+-- What happens during a loading screen, or right after it and before the game knows the bags, never costs more than the
+-- note of the item that it is about. Three items are left over, one of them partly in the bank, and a quest that is
+-- handed in leaves a fourth one.
+for name, case in pairs({
+  ["nothing"] = { {}, LEFT }, ["the quest leaves the log"] = { { "handed in" }, "surplus Kobold Candles" },
+  ["and the next one comes into the log"] = { { "handed in", "QUEST_ACCEPTED" }, "!" },
+  ["a quest comes into the log"] = { { "QUEST_ACCEPTED" } }, ["loot"] = { { "LOOT_READY" } },
+  ["another quest is abandoned"] = { { "QUEST_REMOVED" } },
+}) do
+  for _, moment in ipairs({ "during it", "in its last frame" }) do
+    for _, arrival in ipairs({ "loading screen", "login" }) do
+      local at = (", %s, %s, %s"):format(name, moment, arrival)
+      local OLDER = { { FANG, 1 }, { STONE, 2 }, { PACKAGE, 3 } }
+      local leftovers = {}
+      for _, slot in ipairs(OLDER) do
+        leftovers[slot[1] ] = { quest = WOLVES, title = "Wolves Across the Border", left = slot[2] }
+      end
+      local world = newWorld({ bags = { OLDER[1], OLDER[2], { PACKAGE, 1 }, { WOLF_MEAT, 6 } },
+        bank = { { PACKAGE, 2 } }, done = { WOLVES }, log = { KOBOLDS },
+        quests = { [KOBOLDS] = { goals = {}, takes = { [WOLF_MEAT] = 5 } } } })
+      local game = settle(world, { leftovers = leftovers })
+      local function act()
+        for _, event in ipairs(case[1]) do
+          if event == "handed in" then
+            world.bags[4][2], world.log[1], world.done[KOBOLDS] = 1, nil, true
+            game.fire("BAG_UPDATE", 0)
+            game.fire("QUEST_REMOVED", KOBOLDS, false)
+          else
+            game.fire(event, DELIVERY)
+          end
+        end
+      end
+      if case[1][1] == "handed in" then
+        game.quests.openWindow(KOBOLDS)
+        game.fire("QUEST_TURNED_IN", KOBOLDS, 170, 0)
+      end
+      game.leaveWorld()
+      if moment == "during it" then act() end
+      if arrival == "login" then game = newGame(world, game.saved()) else game.enterWorld() end
+      if moment ~= "during it" then act() end
+      game.pass(SETTLED)
+      -- The note of the fourth item may be lost if something new has come before the game knew the bags.
+      local fourth = case[1][1] ~= "handed in" and "!" or moment == "during it" and "surplus Kobold Candles" or case[2]
+      expectEqual("what is left" .. at, game.look(), (LEFT .. ", "):rep(3) .. fourth)
+    end
+  end
+end
+
+-- On a slow computer the bags are there late.
+for _, seconds in ipairs({ 0, 0.2, 2.6, 4.9, 5, 7, 20, 50 }) do
+  for _, arrival in ipairs({ "login", "reload" }) do
+    local at = (", the bags after %g seconds, %s"):format(seconds, arrival)
+    local _, world, saved = newLeftover({ bags = { { FANG, 1 }, { STONE, 1 } } })
+    world.nonsense = seconds
+    local game = newGame(world, saved, arrival)
+    game.pass(seconds + 4.9)
+    expectEqual("before the game has settled" .. at, game.look() .. tostring(next(game.checks)), "!, !nil")
+    game.pass(0.6) -- up to half a second until a look finds them
+    expectEqual("the game has settled" .. at, game.look(), LEFT .. ", !")
+  end
+end
+do -- Once the game has settled, nobody looks again and again any more.
+  local game = newLeftover({})
+  local before = game.timers
+  game.pass(120)
+  expectEqual("timers after the game has settled", game.timers - before, 0)
+end
+do -- They stay empty. Nobody waits for them longer than a minute.
+  local _, world, saved = newLeftover({})
+  world.bags = {}
+  local game = newGame(world, saved)
+  game.pass(59.9)
+  expectEqual("empty bags, what is noted", game.savedItems() ~= "", true)
+  game.pass(0.1)
+  expectEqual("empty bags for a minute", game.savedItems() .. tostring(game.isWatching()), "false")
+  game.quests.clickAccept(CELLAR)
+  game.quests.accept(CELLAR)
+  game.give(TORCH)
+  game.pass(2)
+  game.handIn(CELLAR)
+  expectEqual("what comes after that minute", game.look(), BELONGS)
+end
+
 do -- What is in the bank does not hide that something has come and gone.
   local world = newWorld({ bags = { { FANG, 1 } }, bank = { { FANG, 2 } }, done = { WOLVES }, log = {} })
   local saved = { leftovers = { [FANG] = { quest = WOLVES, title = "Wolves Across the Border", left = 3 } } }
@@ -585,7 +743,7 @@ do -- What is in the bank does not hide that something has come and gone.
   game.pass(4)
   game.setBags({ false })
   game.setBags({ { FANG, 1 } })
-  game.pass(1)
+  game.pass(4)
   expectEqual("two of three in the bank, and the third one is new", game.look() .. game.savedItems(), "!")
 
   -- And it is no new item if the game gets to know the bank only after the bags.
@@ -593,13 +751,13 @@ do -- What is in the bank does not hide that something has come and gone.
   game = newGame(world, saved)
   game.pass(4)
   world.isBankUnknown = nil
-  game.pass(1)
+  game.pass(4)
   expectEqual("two of three in the bank, known later", game.look(), LEFT)
 end
 do -- The new one comes in the last frame of the five seconds.
   local game, world = newLeftover({})
   game.enterWorld()
-  game.pass(4.8)
+  game.pass(SETTLED - 0.2)
   game.setBags({ false })
   game.pass(0.1)
   world.bags = { { FANG, 1 } }
@@ -612,7 +770,7 @@ for _, arrival in ipairs({ "login", "reload" }) do
   local game = newGame(world, saved, arrival)
   game.pass(1)
   game.setBags({ { FANG, 2 } })
-  game.pass(4)
+  game.pass(7)
   expectEqual("one more right after a " .. arrival, game.look(), "!")
   game.setBags({ { FANG, 1 } })
   expectEqual("and one destroyed, after a " .. arrival, game.look(), "!")
@@ -679,7 +837,7 @@ for _, arrival in ipairs({ "reload", "login" }) do
       end
       local other = newGame(world, saved, arrival)
       expectEqual(at .. ", at once", other.look(), left > 0 and "!" or last > 1 and "-" or "!")
-      other.pass(5)
+      other.pass(SETTLED)
       if last == 1 then
         expectEqual(at, other.look(), "!")
         other.handIn(WOLVES)
@@ -780,7 +938,7 @@ for _, answer in ipairs({ "later", "inside", "refused", "never", "without a titl
   game.quests.unloaded[CARAVAN] = true
   game.quests.answer = (answer == "inside" or answer == "refused") and answer or nil
   if answer == "without a title" then world.all[CARAVAN].title = nil end
-  game.pass(5)
+  game.pass(SETTLED)
   if answer ~= "inside" then expectEqual("no data, " .. answer, game.look(), "!, !") end
   if answer == "later" or answer == "without a title" then
     game.quests.unloaded[CARAVAN] = nil
@@ -833,7 +991,7 @@ for _, seconds in ipairs({ -0.1, 0, 0.3, 0.9, 1.1, 3 }) do -- more than a second
       if way == "loading screen" then
         game.leaveWorld()
         game.enterWorld()
-        game.pass(5)
+        game.pass(SETTLED)
       elseif way ~= "at once" then
         expectEqual("a check before" .. at, next(game.checks), nil)
         game = settle(world, game.saved(), way)
@@ -905,7 +1063,7 @@ local STEPS = {
   ["loading"] = function(game)
     game.leaveWorld()
     game.enterWorld()
-    game.pass(5)
+    game.pass(SETTLED)
   end,
   ["item"] = function(game) game.give(TORCH) end,
 }
@@ -1175,7 +1333,7 @@ for _, way in ipairs({ "at once", "loading screen", "login", "without the addon"
     if way == "loading screen" then
       game.leaveWorld()
       game.enterWorld()
-      game.pass(5)
+      game.pass(SETTLED)
     elseif way == "login" then
       game = settle(world, game.saved())
     end
@@ -1306,7 +1464,7 @@ do
 
   game, world = newHandedOut()
   game = newGame(world, game.saved())
-  game.pass(4.9)
+  game.pass(SETTLED - 0.1)
   expectEqual("handed out, right after a login", game.look() .. tostring(next(game.checks)), "!nil")
   game.pass(0.1)
   expectEqual("handed out, five seconds after a login", game.look(), BELONGS)
@@ -1477,7 +1635,7 @@ for answer, expected in pairs({ ["success"] = LEFT, ["success inside"] = LEFT, [
   local quests = game.quests
   quests.unloaded[CARAVAN], quests.unloaded[KOBOLDS] = true, true
   quests.answer = answer == "success inside" and "inside" or answer == "no success inside" and "refused" or nil
-  game.pass(5)
+  game.pass(SETTLED)
   if quests.answer then
     game.pass(0)
     expectEqual("without another event, " .. answer, game.look(), expected)
@@ -1519,7 +1677,7 @@ for _, arrival in ipairs({ "login", "reload" }) do
     local expected = log[1] == TROLLS and "!" or LEFT
     local game = newGame(world, saved, arrival)
     expectEqual("right after a " .. arrival, game.look(), "!")
-    game.pass(4.9)
+    game.pass(SETTLED - 0.1)
     game.fire("BAG_UPDATE", 0)
     game.fire("QUEST_LOG_UPDATE")
     game.pass(0)
@@ -1535,10 +1693,10 @@ for _, arrival in ipairs({ "login", "reload" }) do
     game.enterWorld()
     game.pass(4)
     game.leaveWorld()
-    game.pass(3) -- longer than what was left of the five seconds
+    game.pass(5) -- longer than what was left of the five seconds
     expectEqual("during a second loading screen", game.look(), "!")
     game.enterWorld()
-    game.pass(4.9)
+    game.pass(SETTLED - 0.1)
     expectEqual("4.9 seconds after the second one", game.look(), "!")
     expectEqual("a check meanwhile", next(game.checks), nil)
     game.pass(0.1)
@@ -1549,7 +1707,7 @@ end
 do -- without the event before it
   local game = newLeftover({})
   game.enterWorld()
-  game.pass(4.9)
+  game.pass(SETTLED - 0.1)
   expectEqual("entered without having left", game.look(), "!")
   game.pass(0.1)
   expectEqual("5 seconds after that", game.look(), LEFT)
@@ -1623,7 +1781,7 @@ do
   game.enterWorld()
   game.pass(4)
   expectEqual("nothing is asked for until the game knows", game.quests.takeCounts(), "")
-  game.pass(1)
+  game.pass(4)
   expectEqual("after a loading screen", game.quests.takeCounts(), (WITH_LOG:gsub("10$", "20"))) -- and tidied up
   game.look()
 

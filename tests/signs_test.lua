@@ -536,6 +536,7 @@ local function newGame(bags, case)
     for index, id in ipairs(case.log or {}) do quests.log[index] = id end
     for _, id in ipairs(case.done or {}) do quests.done[id] = true end
     fire("PLAYER_ENTERING_WORLD", true, false)
+    game.pass(0) -- the bags are there at once
     game.pass(5)
     quests.takeCounts()
   end
@@ -1204,6 +1205,7 @@ do
   game.fire("PLAYER_LEAVING_WORLD")
   game.pass(10)
   game.fire("PLAYER_ENTERING_WORLD", false, false)
+  game.pass(0)
   game.pass(4.9)
   expectEqual("after a loading screen with open bags", game.look(), "0:QQ")
   expectEqual("the tooltip then", game.explain(0, 1), "")

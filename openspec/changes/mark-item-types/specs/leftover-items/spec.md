@@ -110,7 +110,7 @@ An item SHALL NOT carry the check if the addon knows of two or more quests that 
 - **THEN** the package carries the "!", also after logging in again and after both quests are done
 
 ### Requirement: While the game has not told everything
-While the game has not told yet what a quest in the log asks for, and in the first seconds after a loading screen, nothing SHALL carry the check. A quest that asks for nothing, for example because it only sends the player to somebody, SHALL NOT keep the check away. Nothing that was left over SHALL be forgotten because the game has not told everything yet. But if its number in the bags falls and grows again in these seconds, it SHALL be forgotten.
+While the game has not told yet what a quest in the log asks for, and in the first seconds after a loading screen, nothing SHALL carry the check. A quest that asks for nothing, for example because it only sends the player to somebody, SHALL NOT keep the check away. Nothing that was left over SHALL be forgotten because the game has not told everything yet. But if its number in the bags falls and grows again in these seconds, it SHALL be forgotten, also if another loading screen begins in between. A loading screen SHALL NOT cost the check of more than the items that change during it, however long the game takes to load the bags within the first minute.
 
 #### Scenario: Only a delivery in the log
 - **WHEN** an item is left over, and the only quest in the log sends the player to somebody and asks for nothing else
@@ -119,6 +119,18 @@ While the game has not told yet what a quest in the log asks for, and in the fir
 #### Scenario: Right after logging in
 - **WHEN** the player logs in with a left over item and opens the bags at once
 - **THEN** it carries the "!" at first and, without the player doing anything, the check a few seconds later
+
+#### Scenario: A slow login
+- **WHEN** the game needs ten seconds after the login until it knows what is in the bags
+- **THEN** a left over item carries the "!" at first, and the check a few seconds after that
+
+#### Scenario: A quest that ends in a loading screen
+- **WHEN** items are left over from older quests, and the player hands in another quest that teleports the character away at once
+- **THEN** all of them carry the check again a few seconds after the loading screen, and so does what this quest has left
+
+#### Scenario: Two loading screens in a row
+- **WHEN** the player destroys a left over fang right after a loading screen, accepts a quest that hands out a fang, and goes through another loading screen before it arrives
+- **THEN** the new fang carries the "!"
 
 #### Scenario: A quest without its data
 - **WHEN** the game does not know yet what one of the quests in the log asks for

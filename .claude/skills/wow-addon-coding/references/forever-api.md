@@ -30,7 +30,7 @@ Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 l
 
 Right after a loot, `GetContainerItemInfo` can read a new slot as empty until the client has the item. `BAG_UPDATE` then comes again (`github.com/DomenikIrrgang/wowlua`, `docs/reference/api/notes/BAG_UPDATE.md`).
 
-After a loading screen the client loads all bags in one frame, with one `BAG_UPDATE` after the other. Recorded in the same repository: 0.22 seconds after `PLAYER_ENTERING_WORLD` for a hearthstone (`crates/wowlua-engine/tests/client/scenarios/hearth.lua:409, 523-1700`), 2.6 seconds at a login and 0.6 at a `/reload` (`crates/wowlua-engine/data/camelot-login.txt`, `camelot-reload.txt`, build 70425). What `GetItemCount` says before that is not recorded.
+After a loading screen the client loads all bags in one frame, with one `BAG_UPDATE` after the other, and `QUEST_LOG_UPDATE` comes in the same frame. Before that the character has none of its items, at least nothing worn (`hearth.lua:361-381`), so the bags are very likely empty too. Recorded in the same repository, in seconds after `PLAYER_ENTERING_WORLD`: 2.6 at a login, 0.6 at a `/reload` (`crates/wowlua-engine/data/camelot-login.txt`, `camelot-reload.txt`, build 70425), 0.22 at a hearthstone (`crates/wowlua-engine/tests/client/scenarios/hearth.lua:409, 523-1702`). `LOADING_SCREEN_DISABLED` comes in the same frame as the bags at the login, and right after `PLAYER_ENTERING_WORLD` at the two others. No timer runs before it.
 
 ## Events
 
@@ -136,7 +136,7 @@ Never call `SetAbandonQuest()`: with the game's question open, its Yes could the
 |---|---|
 | The quest has no goals. About every fourth: 1,501 of the 5,811 quests that were counted for the guard list | `HaveQuestData` is true, `GetNumQuestObjectives` is 0, and `IsFailed` is false |
 | Its data is not loaded | `HaveQuestData` is false |
-| A loading screen | **No function tells it.** Q writes that between `PLAYER_LEAVING_WORLD` and `PLAYER_ENTERING_WORLD` the client answers no rows for every quest in the log, and that `HaveQuestData` can be true meanwhile (`Modules/Quest/QuestLogCache.lua`). Only the time tells it, so `Leftovers.lua` waits five seconds |
+| A loading screen | **No function tells it.** Q writes that between `PLAYER_LEAVING_WORLD` and `PLAYER_ENTERING_WORLD` the client answers no rows for every quest in the log, and that `HaveQuestData` can be true meanwhile (`Modules/Quest/QuestLogCache.lua`). Only the time tells it, so `Leftovers.lua` waits until five seconds after the bags are there |
 | The quest has failed and lost its rows | `IsFailed`. Reported by Q in the same file |
 
 - Q also reports that `HaveQuestData` can be true before a row has its type, and that some quests have rows with an empty text for good, so never wait for those.

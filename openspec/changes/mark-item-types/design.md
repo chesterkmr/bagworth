@@ -138,19 +138,27 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 |---|---|
 | `QUEST_PROGRESS` | Keep in memory for `GetQuestID()`: the title (`GetTitleText()`) and the item ID of each required item (`GetQuestItemInfo("required", i)`, return 6, only up to `GetNumQuestItems()`, because the game raises an error beyond). Nothing for a quest that is repeatable, or of which the game does not say that it is not: `HaveQuestData` is false, `C_QuestLog.IsRepeatableQuest`, it is flagged as completed already, or `C_QuestLog.GetInfo` names no `frequency` or another than 0 |
 | `QUEST_TURNED_IN` or `QUEST_REMOVED`, whichever comes first for this quest | Note every kept item that the character has, that has class 12 and bind type 4, no use (`C_Item.GetItemSpell` returns nothing), and is not on the guard list. `left` is the number now. Then forget what was kept, so that the second event finds nothing. At `QUEST_REMOVED` of a quest that is not flagged, an item that is noted already stays as it is: this one may be abandoned |
-| `BAG_UPDATE`, once per frame, only listened to while something is noted | Tidy up: more than `left`, or none: forget the item. Fewer: `left` is that number. Within five seconds after a loading screen only what was noted since then. For the rest see below |
+| `BAG_UPDATE`, once per frame, only listened to while something is noted | Tidy up: more than `left`, or none: forget the item. Fewer: `left` is that number. Until the game has settled after a loading screen, only what was noted since then. For the rest see below |
 | `QUEST_ACCEPTED` | Forget what was noted for this quest. It is not done after all |
-| Within five seconds after `PLAYER_ENTERING_WORLD`, at `BAG_UPDATE` and every half second | Look at the bags alone, without the bank. The number falls: keep that in mind. It rises after a look has found any, or it is more than `left`, or it appears after something has happened that can bring an item (decision 16): forget the item for good |
-| Five seconds after `PLAYER_ENTERING_WORLD` | One last look of that kind, then tidy up, and forget what was noted before the loading screen and belongs to a quest that is not flagged as completed: it was abandoned |
+| `PLAYER_ENTERING_WORLD` | Look every half second, and at `BAG_UPDATE`, until the game has settled. As long as something noted is missing and there is nothing at all in the bags, they are not there yet, and nothing follows from it |
+| The first look that finds the bags there | The five seconds begin. Keep the number of each noted item in the bags. Forget an item that has become more than `left`, or of which some is gone, also with the bank, if a quest has come into the log or something was looted since the loading screen |
+| Each look after that | More of an item in the bags than at the look before: forget it for good |
+| `PLAYER_LEAVING_WORLD` before the game has settled | Forget each item of which some was gone at the last look, also with the bank |
+| Five seconds after the first look that found the bags, or a minute after `PLAYER_ENTERING_WORLD` | The game has settled. One last look of that kind, then tidy up, and forget what was noted before the loading screen and belongs to a quest that is not flagged as completed: it was abandoned |
 
 - **No required item is read at `QUEST_COMPLETE`** (corrected while building). A quest that takes something always shows `QUEST_PROGRESS` first, as in the recording. One that takes nothing comes straight to `QUEST_COMPLETE`, and nobody has recorded what `GetNumQuestItems()` says then. If it still tells the items of the window before, they would be noted for the wrong quest. Rule C reads the title and the usable item there.
 - **Nothing waits for an event after the turn-in.** In the recording `QUEST_TURNED_IN` came while all copies were still there, 0.14 s before they were taken. So `left` is too high at first and falls with the next `BAG_UPDATE`, to nothing if the quest took all. If `QUEST_TURNED_IN` is late or missing, `QUEST_REMOVED` does the same, after the copies are gone.
 - **No wrong check in between:** the flag was still false at `QUEST_TURNED_IN` and is reported to be set by `QUEST_REMOVED`. It is asked at every drawing, `C_QuestLog.IsQuestFlaggedCompleted(quest)`. So a late flag and an abandoned quest need no code of their own, and `/reload` right after the turn-in loses nothing.
 - The number is `C_Item.GetItemCount(itemID, true)`, with the bank, so that putting something there is no change. If the client does not know the bank, the item is forgotten when it goes there, and no wrong check follows.
 - Tidying also runs while the bags are closed. Otherwise one left over piece could be destroyed and a new one handed out, and the number would be the same.
-- **The first five seconds after a loading screen count too** (added after `bughunter`). Until then nothing was followed there, so one left over piece could be destroyed and a new one handed out in that time, and it kept its check. The same went for pieces of a new quest if the old one took its items in the moment of the loading screen: `left` was still the number before that. A number that only appears is no reason to forget the item. The client may say at first that there is none, and it loads the bags in one go, in one frame (R, "What a quest in the log still asks for").
-  - What may be lost: the check of an item that goes into the bank and comes out again within these five seconds, and of one that appears in the bags only after the player has looted something or accepted a quest.
-  - What stays open: the old quest takes all its items in the moment of the loading screen, and within the same five seconds new ones come from talking to somebody, from a spell or from a roll. That has no event, and the number only appears. It is the gap of rule C in number 1 of the assumptions.
+- **The time after a loading screen counts too** (added after `bughunter`, and corrected after its second look). At first nothing was followed there, so one left over piece could be destroyed and a new one handed out in that time, and it kept its check. The same went for pieces of a new quest if the old one took its items in the moment of the loading screen: `left` was still the number before that.
+  - **Why the bags have to be there first:** right after `PLAYER_ENTERING_WORLD` the client has none of the character's items, and then it loads all of them in one frame, 0.2 to 2.6 seconds later in the recordings (R, "After a loading screen"). So what appears in that frame is old, and what rises after it is new. Whether they are there is asked in the bags, because nothing tells it for certain. It only matters while something noted is missing.
+  - **Why the five seconds begin there** and not at `PLAYER_ENTERING_WORLD`: on a slow computer or with a slow server the bags could be there later than that, and every note would be lost for good.
+  - **Why not at `LOADING_SCREEN_DISABLED`:** in all three recordings that event comes with the bags or before them, never after them. So the first look that finds the bags is the later and safer of the two, also when the server is what is slow, and one event less is needed. Before that event no timer runs, so there is no look either.
+  - **Why a quest that leaves the log does not count** among what may have brought an item, unlike in decision 16: a quest that is handed in and teleports the character leaves the log during the loading screen. Every older note was lost by that.
+  - What may be lost, always of single items: an item that goes into the bank and comes out again in this time. One of which the quest has taken some in the moment of the loading screen, if then a quest is accepted or something looted before the bags are there, or if a second loading screen begins before the game has settled. And everything noted that is not there, if the bags stay empty for a minute.
+  - What stays open: the old quest takes its items in the moment of the loading screen, and new ones are there already at the first look, without a quest or loot. That leaves half a second.
+*Rejected:* counting everything as new that appears after an accepted quest or loot. If that happens before the bags are there, all notes are lost.
 - A table that is damaged counts as empty, an entry without number, title or quest is dropped. `v0.0.8-alpha` leaves the field as it is.
 *Rejected:* waiting for `BAG_UPDATE_DELAYED` after the quest is gone, as the first research had it. In the recording it comes before `QUEST_REMOVED`, and a later one came only because of the reward.
 *Rejected:* a list of quests that are waiting for their flag.
@@ -161,7 +169,7 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 
 | What the game says | What it means | Then |
 |---|---|---|
-| A loading screen is on, or ended less than 5 seconds ago | Nothing is certain. The client then has no rows for any quest, and says that it has the data | No check on anything |
+| A loading screen is on, or the game has not settled after it (decision 11) | Nothing is certain. The client then has no rows for any quest, and says that it has the data | No check on anything |
 | `HaveQuestData` is false | **Not loaded yet** | No check on anything. Ask once per login with `C_QuestLog.RequestLoadQuestByID`, and look again at `QUEST_DATA_LOAD_RESULT` and `QUEST_LOG_UPDATE` |
 | It is false, and the answer to our question was "no success" | The game cannot describe this quest | Counts as one that asks for nothing (assumption 7) |
 | `GetQuestObjectives` or `GetInfo` returns nothing at all, fewer rows than `C_QuestLog.GetNumQuestObjectives`, a row without a text, one with a text but without a type, or one of the type `item` that has no name yet: no letter but an `x`, without the words of `OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION`. Or `GetQuestLogSpecialItemInfo` has a picture but no link | Loaded in part | No check on anything |
@@ -175,9 +183,9 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 - The name is looked for as a plain text, in rows of every type. Too much is found that way ("Wolf Meat" in "Tough Wolf Meat"), never too little.
 - **What it costs:** for five seconds after a loading screen a left over item shows the "!", and while a quest is still loading too. If a quest had objectives and the client named none without a reason from this table, an item could have a wrong check until the next `QUEST_LOG_UPDATE`. That is not reported by anyone, and the guard list is asked before.
 - The log is read when an item needs it, and kept until `QUEST_LOG_UPDATE`, `QUEST_ACCEPTED`, `QUEST_REMOVED`, `QUEST_DATA_LOAD_RESULT` or a loading screen says that it is old. Those events also call `ns.redrawSigns()`. `C_QuestLog.GetInfo(i)` for `i` up to `C_QuestLog.GetNumQuestLogEntries()`, without the headings. Quests below a closed heading are in there (recorded).
-- Two loading screens within five seconds: the time counts from the later one.
+- Two loading screens in a row: the time counts from the later one.
 *Rejected:* no check while any quest has no objectives, as the first research had it. With a delivery in the log, which is every fourth quest, there would never be a check.
-*Rejected:* waiting for `QUEST_LOG_UPDATE` after a loading screen. That it always comes is not recorded, and five seconds end by themselves.
+*Rejected:* waiting for `QUEST_LOG_UPDATE` after a loading screen. It came with the bags in all three recordings, but that it always does is not known. Five seconds end by themselves.
 
 **14. `ns.getLeftover(item)`** gives the answer for a slot, nil or `{ kind, title }`, `kind` being `"surplus"`, `"starter"` or `"handedOut"`. In this order:
 
@@ -244,9 +252,11 @@ Two functions of the game are hooked, `UpdateContainerFrameAnchors` as before an
 | Left over, and only a delivery in the log | The check |
 | Left over, and the log is not certain | "!" , nothing is forgotten |
 | The number grows while the bags are closed | Forgotten |
-| The number grows in the five seconds after a login | Forgotten |
-| It falls in these five seconds and grows again, also to the same number | Forgotten |
-| It only appears in these five seconds, because the game has loaded the bags | Noted as before |
+| The number grows within five seconds after a login | Forgotten |
+| It falls in that time and grows again, also to the same number, and also with a second loading screen in between | Forgotten |
+| It only appears in that time, because the game has loaded the bags | Noted as before |
+| The bags are there only ten seconds after the login | Noted as before. The check comes five seconds after that |
+| A quest is handed in and teleports the character | All older notes stay, and what this quest leaves has the check |
 | Handed in while the switch is off | Noted |
 | `/reload` between the turn-in and the flag | Noted already. The check comes when the flag is there |
 | `QUEST_REMOVED` first, `QUEST_TURNED_IN` a minute later | The second one finds nothing kept |
@@ -314,7 +324,7 @@ None of the functions for items and slots returned a hidden value in a fight (R)
 - [A needed item gets the check] → Guard list first, then the log, then softer words for rule C. The rest is assumption 1 and the last sentence of assumption 10. A report about such an item is a serious finding: its number goes onto the list by hand at once.
 - [`isQuestItem` covers less or more than expected, or an item no longer names the quest that it starts once that is done] → Check 8.1. In the second case rule B marks nothing and has to be thought about again. Nothing wrong is shown.
 - [A quest takes every surplus copy on this server] → Then rule A has nothing to do. Check 8.8.
-- [`GetItemCount` with the bank says less than there is right after a login] → Only the bags are followed for five seconds. If that is too short, an item is forgotten, and no wrong check follows.
+- [`GetItemCount` with the bank says less than there is right after a login] → Only the bags are followed until five seconds after they are there. If that is too short, an item is forgotten, and no wrong check follows.
 - [`GetQuestItemInfo` has no item ID in some quest] → That item is passed over.
 - [The frames of the first opening take too long in a fight] → They are 128 plain frames with four pictures. Check 8.6 looks at it.
 - [The vial, the leaf or the backpack look rough] → Sheet, "To look at in the game", names other pictures.
