@@ -73,21 +73,21 @@ Files: `Options.lua`, `PriceRow.lua` (only `ns.resetRowSettings`), `.luacheckrc`
 
 Files: README.md, CHANGELOG.md, CLAUDE.md, `.claude/skills/`, `openspec/open-points.md`. **README and CHANGELOG say nothing about what was or was not tried in the game.**
 
-- [ ] 5.1 README.md. Verify it says, in player language:
+- [x] 5.1 README.md. Verify it says, in player language:
   - in "What it does", a part of its own about the second price: what the two lines are, what TSM counts and what not, "No price", when there is no second line, and every assumption from 2 to 21 of `proposal.md` that a player can notice. Above all that the TSM line can be the lower one, that a market value is what sellers ask, that the cut is not taken off, that the desktop app is needed, and that new prices count after a login or `/reload`
   - TradeSkillMaster in full with a link to its site, at its first mention and as a credit under "License", with the words that task 6.1 brings, if it is done by then
   - in "Where the row stands": the higher row, and that it stands beside the bags more often. In "Settings": the switch, its notes and Defaults
   - "Install": twenty `.lua` files. "Testing in the game": one step with TSM, and one without it
-- [ ] 5.2 CHANGELOG.md: a new section at the top, `## v0.0.13-alpha (unreleased)`, or the next number that is free, for players, in short sentences: the second price, what it needs, what it leaves out, that everyone with TSM has it after the update and where to switch it off, that the row is higher with it, and that the game has to be restarted completely, because there is a new file, `TSM.lua`. Verify the released sections are unchanged
-- [ ] 5.3 CLAUDE.md, "Files": `TSM.lua` and `tests/tsm_test.lua`, and what `Bags.lua`, `Summary.lua`, `PriceRow.lua` and `Options.lua` do now. Verify every `.lua` file of the repo is in the list
-- [ ] 5.4 `wow-addon-design`. Verify "Price row" under "Chosen direction" also says how two prices look: one block, names in one line on the left, sums on the right, the same size, and that the columns never move from sign to sign; that a missing price has a word and never a zero; and that a setting that needs another addon goes gray with the reason beside it, keeps the player's tick and is never changed by us. `ui-templates.md`, "Options page": the page Price Row is full, it ends at 571 of 601, and `addSwitch` can be gray
-- [ ] 5.5 `wow-addon-coding`. Verify:
+- [x] 5.2 CHANGELOG.md: a new section at the top, `## v0.0.13-alpha (unreleased)`, or the next number that is free, for players, in short sentences: the second price, what it needs, what it leaves out, that everyone with TSM has it after the update and where to switch it off, that the row is higher with it, and that the game has to be restarted completely, because there is a new file, `TSM.lua`. Verify the released sections are unchanged
+- [x] 5.3 CLAUDE.md, "Files": `TSM.lua` and `tests/tsm_test.lua`, and what `Bags.lua`, `Summary.lua`, `PriceRow.lua` and `Options.lua` do now. Verify every `.lua` file of the repo is in the list
+- [x] 5.4 `wow-addon-design`. Verify "Price row" under "Chosen direction" also says how two prices look: one block, names in one line on the left, sums on the right, the same size, and that the columns never move from sign to sign; that a missing price has a word and never a zero; and that a setting that needs another addon goes gray with the reason beside it, keeps the player's tick and is never changed by us. `ui-templates.md`, "Options page": the page Price Row is full, it ends at 571 of 601, and `addSwitch` can be gray
+- [x] 5.5 `wow-addon-coding`. Verify:
   - every name from "New names of the game" in `design.md` is in `forever-api.md` with its source, those of TSM under a heading of their own for functions of other addons, with the version. Under "Not confirmed": tasks 1.2 and 6.3
   - `SKILL.md` has a part "Other addons" with the rules that hold for each of them: one file that knows it, its functions looked up at each use, `pcall`, only a yes is remembered, a limit for errors and why, asked in a scan and never at a redraw, and never a change to the player's choice because the addon is missing
   - "Globals and files" names `TSM.lua` as the only one that asks TSM, and says that `Bags.lua` still is the only one that asks the game for prices. "Read the bags" and "Tests" have the new fields, `ns.scanBags` and `tests/tsm_test.lua`
-- [ ] 5.6 `wow-addon-development`. Verify "Saved settings" has `tsmPrices`, that the page Price Row has no room for a next setting, and the smoke test has a line for the second price
-- [ ] 5.7 `openspec/open-points.md`. Verify point 8 says that it is built, the change has its row in the table of open checks and in the sum, counted with `grep -c "^- \[ \]"` in each `tasks.md`, and "Archiving" and "Defaults the owner has not confirmed" still say what is true
-- [ ] 5.8 Verify `openspec validate --all --strict` passes and all checks pass
+- [x] 5.6 `wow-addon-development`. Verify "Saved settings" has `tsmPrices`, that the page Price Row has no room for a next setting, and the smoke test has a line for the second price
+- [x] 5.7 `openspec/open-points.md`. Verify point 8 says that it is built, the change has its row in the table of open checks and in the sum, counted with `grep -c "^- \[ \]"` in each `tasks.md`, and "Archiving" and "Defaults the owner has not confirmed" still say what is true
+- [x] 5.8 Verify `openspec validate --all --strict` passes and all checks pass
 
 ## 6. The terms, and in-game checks by the owner
 

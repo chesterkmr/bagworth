@@ -1,12 +1,12 @@
 # Baggregate
 
-A World of Warcraft addon that shows what your bags are worth to a vendor: everything together, and one kind of item while you point at its sign, such as weapons, reagents or green items. A second window tracks how much gold per hour you loot, and a third one how much XP per hour you gain. Both have a history, a window that keeps the finished sessions and shows the best one. In your bags, a small sign on every item shows what kind of item it is, and a check marks quest items that a finished quest has left.
+A World of Warcraft addon that shows what your bags are worth to a vendor: everything together, and one kind of item while you point at its sign, such as weapons, reagents or green items. A second window tracks how much gold per hour you loot, and a third one how much XP per hour you gain. Both have a history, a window that keeps the finished sessions and shows the best one. In your bags, a small sign on every item shows what kind of item it is, and a check marks quest items that a finished quest has left. If you also have the addon [TradeSkillMaster](https://tradeskillmaster.com), a second price shows the market value of what is in your bags.
 
 For WoW Forever. **In development.**
 
 ## What it does
 
-Open your bags, and the price row opens directly above them. It closes with the last bag. In its middle stand "Sell Price" and what everything in your bags is worth to a vendor. Left of the price are round signs for types of items, right of it a ring for each rarity, and at the right end a gear.
+Open your bags, and the price row opens directly above them. It closes with the last bag. In its middle stand "Sell Price" and what everything in your bags is worth to a vendor. Left of the price are round signs for types of items, right of it a ring for each rarity, and at the right end a gear. With TradeSkillMaster there can be [a second price](#the-second-price) below the first one.
 
 - **Point at a sign** to see its items. In the open bags they glow, each in the color of its own rarity, gray and white ones white, and every other slot goes dark, empty ones too. The middle of the row then shows the name of the sign and what its items are worth. The [settings](#settings) offer other looks than the glow, and Off.
 - **All of it ends when the mouse leaves the sign.** You cannot keep the glow while you go down into the bags to click an item. A click on a sign does nothing.
@@ -17,7 +17,36 @@ Open your bags, and the price row opens directly above them. It closes with the 
 - **The price counts all your bags, but only items in an open bag can light up.** If some of the items are in a bag that is not open, nothing says so. Items light up only in the game's own bag windows, and if none of them is open, a tooltip tells you that.
 - **While the game is still loading prices,** the row says "Loading..." and dims the price. When something in your bags changes, the price follows at once, and nothing flashes.
 
-The prices are the ones the game lists.
+The vendor prices are the ones the game lists.
+
+### The second price
+
+With the addon TradeSkillMaster, TSM for short, two lines stand below "Sell Price" or the name of a sign:
+
+- **"Vendor"** is the price that this page otherwise calls "Sell Price". TSM never changes it.
+- **"TSM"** is the market value of the same items in the auction house. There is no sum of both.
+
+**You need TSM's desktop app too,** because the market values come from there. New ones count after you log in or type `/reload`. If you have both, the second line is there without a click. The switch "TradeSkillMaster (TSM)" on the page Price Row in the [settings](#settings) takes it away.
+
+What you should know about the line "TSM":
+
+- **It can be lower than "Vendor".** It counts only what is not soulbound, not gray and has a price from TSM. The rest adds nothing, not even its vendor price. Only the tooltip of the switch says what is left out.
+- **"No price"** means that none of the items counts for TSM. Poor and Soulbound always say so. Nothing shows which items have no price.
+- **A market value is what sellers ask, not what buyers have paid.** For about 9 of 100 items it was more than three times what TSM's users really paid, measured once in December 2026.
+- **The cut of the auction house is not taken off.** You get less than the line says.
+- **It is the market value of your realm,** and where that is missing the average of your region. You cannot choose another price. Nothing says which of the two it is, or how old it is.
+- **An item "of the ..." counts like the one without that part of its name,** and an item with used charges counts like a full one. Nothing says so.
+- **Both prices are pale while the game is still loading,** also if that of TSM is final. An item whose rarity the game has not told yet is missing in the line "TSM" until then.
+- **If you enchant a "BoE" piece in your bags,** it is bound from then on. The line "TSM" can still count it until something else changes in your bags.
+
+Baggregate uses these market values only in the price row, not in the gold tracker, in the histories or in tooltips.
+
+**Without a second line** the row has one price and no name in front of it, and it is not as high. Nothing in the row says why, or that there could be a second price. Only the page Price Row does. These are the reasons:
+
+- **TSM is not installed, or it is switched off** in the game's addon list, or the game has not loaded it, for example because it is out of date.
+- **TSM has no prices,** for example without its desktop app. Baggregate finds out with four common items: Linen Cloth, Copper Ore, Light Leather and Peacebloom. If TSM has a price for none of them, neither for your realm nor for your region, there is no second line, even if it has one for another item.
+- **Another addon has started TSM after you logged in.** Then TSM has no prices until you log in again or type `/reload`.
+- **TSM has failed five times.** The second line then stays away until you log in again or type `/reload`. The page says "TradeSkillMaster has no prices. They come from its desktop app.", which is not the real reason then. Before the fifth time, an item at which TSM fails counts as one without a price, and nothing says so.
 
 ### The signs of the row
 
@@ -35,13 +64,14 @@ The prices are the ones the game lists.
 - **An item that is left over from a quest** lights up under Quest Items and Left over, and not under its own type. A left over potion does not light up under Consumables.
 - **Left over is no promise** that you can throw the items away, as little as the check in the bags is. The row does not say so.
 - **Left over, BoE and Soulbound** work also while "Item signs" is switched off. Then nothing in the bags shows why an item lights up.
-- **Some words are English in every language of the game:** "Left over", "BoE", "Other gray items", "Everything else", "Bags are empty", "None in your bags", and our own sentences in the settings. Where the game's name for a type is too long for the row, its shorter one stands there, such as "Verbrauchbares" in German.
+- **Some words are English in every language of the game:** "Left over", "BoE", "Other gray items", "Everything else", "Bags are empty", "None in your bags", "TSM", "No price", and our own sentences in the settings. Where the game's name for a type is too long for the row, its shorter one stands there, such as "Verbrauchbares" in German.
 
 ### Where the row stands
 
 - **It is as wide as the bags below it.** With separate bags there is one row above one of them, and it shows the price of all of them. While a bag is open, you cannot move it.
 - **It covers what is above the bags:** a strip of the game world and of the list of quests. With many slots in combined bags, from about 72 on with the game's interface at 100%, it also covers the lower edge of the minimap. What lies under the row cannot be clicked.
-- **It gets higher when the price needs more room,** for example from 1,000 gold on: the signs then stand in two lines. It gets lower again only when it opens anew, when a bag opens or closes, or when you change a setting. While you point at a sign, no sign moves for a new price, and one that is too wide has smaller letters until then.
+- **With a second price it is higher** and covers more of all that. It grows upward, so it covers no bag for it. Above combined bags and at size 100%, the 12 signs that are in the row at first then stand in two lines from the start. Where there is not enough room above the bags, for example with 121 to 130 slots and the game's interface at 100%, it stands left of them, and with a little more room it is only smaller. Nothing says so.
+- **It gets higher when the price needs more room,** for example with one price from 1,000 gold on: the signs then stand in two lines. It gets lower again only when it opens anew, when a bag opens or closes, or when you change a setting. While you point at a sign, no sign moves for a new price, and one that is too wide has smaller letters until then.
 - **Without room above the bags** the row gets smaller by itself, down to 80%. If that is not enough, for example with 128 slots and the game's interface at more than 100%, it stands left of the bags in a narrow form, or else right of them. If there is no room either, for example because the bank is open on a narrow screen, it lies over the upper left corner of the bags. It then covers their title and part of the search field. With combined bags the coin and the X stay free.
 - **The coin** at the top of your backpack, left of the X, closes and opens the row while the bags are open. What you click counts until the bags close. With separate bags the coin is only on the backpack, and the sticks of a controller skip it. In the [settings](#settings) you can switch off that the row opens with the bags.
 - **`/baggregate`** shows or hides the row, also while the bags are closed. Use it if another addon replaces the game's bags: the row then has all prices, but nothing lights up.
@@ -149,7 +179,7 @@ The gold tracker measures a farming session: what you loot, and how much gold pe
 - **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [gold history](#the-gold-history) and clears the tracker. Pointing at Reset tells you so, and that sessions under one minute or with nothing counted are not saved. After the click, the line under the bar says "Saved to the history." or why the session was not saved, until you press Start, type `/reload` or log out. Only time and loot of a running session count.
 - **The number at the top** is coins and items divided by the counted time, as gold per hour. It appears after one minute. From 1 gold up it is rounded down to full silver.
 - **Coins** are the coins you loot, in a group only your own share, whoever loots the corpse. From the first share until Reset, the window says "Coins: your share, whoever loots." In the first minute, and when some loot could not be counted, the note about that stands there instead.
-- **Items** is the vendor price of every item you loot, whatever its quality. There is no other source of prices. An item counts once, when you loot it. Selling, using or destroying it later changes nothing.
+- **Items** is the vendor price of every item you loot, whatever its quality. No other prices count here, also not those of TradeSkillMaster. An item counts once, when you loot it. Selling, using or destroying it later changes nothing.
 - **Total** is both together.
 
 What you buy, craft, get from a quest, the mail, a trade, the bank or an auction, and refunds do not count. What comes out of an opened container or a disenchanted item counts as loot too, even if that item was counted before.
@@ -243,17 +273,18 @@ Every change counts at once and is kept. Until you change something, everything 
 - **Price row** has a button that leads to the page Price Row. "Open with the bags" is there too.
 - **Item signs:** the [signs on your items](#signs-on-your-items) and the marks ["BoE" and lock](#boe-and-soulbound), all of them together. When this is off, no item has a sign, a check or a mark, and no tooltip has a line about left over items. The signs of the price row stay. Finished quests are still noted while it is off, so nothing is missing when you switch it on again. Point at it for a list of what each sign and both marks mean. If you have set the size of the game's interface above 100%, this list can cover the box. A click on the box still works, but you see its tick only when the mouse has left. You cannot switch off the check or the marks alone, or choose another corner or size.
 - **Item highlight:** how items stand out in your bags while you point at a sign of the price row: Glow, Strong glow, White frame, Only darken the rest, or Off. With Off nothing changes in the bags, only the row shows name and price. Six slots below it show the look, and the signs too while they are on.
-- **Text Size:** for the letters in the price row and in the menu of its gear, and for the trackers and both histories. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A line of the gold tracker below it shows the size. The two pages, the tooltips and the boxes that ask do not follow this setting.
+- **Text Size:** for the letters in the price row and in the menu of its gear, and for the trackers and both histories. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A line of the gold tracker below it shows the size. With two prices above a single separate bag, the letters in the row do not get as large as you have chosen: at 200% they reach about 120%. The two pages, the tooltips and the boxes that ask do not follow this setting.
 - **Gold tracker** and **XP tracker** switch a tracker off and on, see below.
 - **Reset Position** puts all windows back, see below.
 
 ### The page Price Row
 
-At the top you see the row with your settings and with the price of what is in your bags now. It is as wide as above combined bags, also if you use separate ones. At large sizes it is smaller there than above the bags, so that it fits into its box.
+At the top you see the row with your settings and with the price of what is in your bags now. It is as wide as above combined bags, also if you use separate ones. At large sizes it is smaller there than above the bags, so that it fits into its box. With two prices, 150% hardly looks larger there than 100%.
 
 - **Open with the bags:** when this is off, the row does not open with your bags. Open it with the coin at the top of your backpack or with `/baggregate`. It still closes with the last bag.
 - **Size** makes the whole row smaller or larger, signs and letters, from 80% to 150%. The row never gets wider than your bags, so its signs may stand in more lines. Above a single separate bag it mainly gets higher. Where there is no room above the bags, it is smaller than you have chosen. For the letters alone, use Text Size.
 - **Signs in the Row** has a box for each of the 19 signs. A click on the sign or on its name does the same as one on the box. A sign that you take out leaves no gap, and "Sell Price" stays the same.
+- **TradeSkillMaster (TSM)** switches [the second price](#the-second-price) off and on. While TSM cannot give prices, the box is gray, a click on it does nothing, and a note beside it says why. The tick still shows your choice. At first the second price is on, so you see a gray tick also if you never had TSM. Your choice is kept until TSM is there.
 
 ### Switching a tracker off
 
@@ -271,7 +302,7 @@ While a tracker is on and its session is paused, "Your session is paused." stand
 Both ask first.
 
 - **Reset Position** forgets the places you chose. The price row goes back to the middle of the screen, for all your characters. That is only the place you chose while no bag was open: above the bags there is none to choose. The trackers and both histories go back only for the character you are playing. What is open moves at once, what is closed stays closed. This cannot be undone. The button is gray while you have not moved any window.
-- **Defaults** at the top of each page sets everything on that page back, and nothing on the other. On the page Baggregate that is the item signs, the highlight and the text size for all your characters, and the tracker switches for this one. A tracker you had switched off while its window was open opens again at once, still paused. On the page Price Row it is the signs in the row, its size and opening with the bags, for all your characters. The places of the windows, the sessions, both histories and what is noted about left over items stay.
+- **Defaults** at the top of each page sets everything on that page back, and nothing on the other. On the page Baggregate that is the item signs, the highlight and the text size for all your characters, and the tracker switches for this one. A tracker you had switched off while its window was open opens again at once, still paused. On the page Price Row it is the second price, the signs in the row, its size and opening with the bags, for all your characters. So Defaults also switches the second price on again if you had switched it off long ago. The places of the windows, the sessions, both histories and what is noted about left over items stay.
 - **"All Settings"** in the question of the game's own Defaults button, on any other page of the options, resets both our pages too, without naming Baggregate. The game asks only once, for everything.
 
 When you close the game's options, the game also closes your bags, the price row and both histories. If nothing was open, the game's menu appears. It does this after every page of its options.
@@ -284,7 +315,7 @@ When you close the game's options, the game also closes your bags, the price row
 
 If a later version of the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
-To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the nineteen `.lua` files beside them into that folder.
+To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the twenty `.lua` files beside them into that folder.
 
 ## Development
 
@@ -320,7 +351,7 @@ luacheck .
 
 ### Testing in the game
 
-Type `/console scriptErrors 1` first, so that Lua errors show on screen.
+Type `/console scriptErrors 1` first, so that Lua errors show on screen. If the row has a second price, the first 24 steps mean the line "Vendor" where they speak of the price in the row.
 
 1. Open the bags. The price row opens directly above them, as wide as they are, and covers none. Close them, and it closes with the last one. With separate bags, open one after the other: the row always stands above one of them.
 2. Open the bank with the bags. As long as there is room, the row covers neither the bank nor a bag. If the game makes the bags smaller, the row gets smaller with them.
@@ -346,9 +377,13 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 22. Outside a dungeon, press Start in both trackers and wait for more than a minute. Then go in and stay longer than you were outside, with some loot and XP. Leave, press Reset in both and open both histories: the session has a blue swirl and the name of the dungeon, not that of the zone where you pressed Start. Point at its row: the dungeon stands first, with "(Dungeon)" behind its name, and below it the zone outside, each with its time. Together the times are not more than the length of the session. Click the red X: the question names the dungeon. Cancel keeps the session.
 23. Open the bags, combined and separate, and the keyring. Every item has a round sign in its upper right corner, and an empty slot has none. A weapon or a piece of armor that binds when equipped has "BoE" in its lower right corner. If you want to keep it, wear it and take it off again: it has a lock there instead. Move an item, split a stack and sort the bags: each item keeps its own sign and mark, and none stays behind. Type something into the search field: the signs of the dark slots are dark too. Right-click a potion exactly on its sign: it is used. Open the page Baggregate beside the bags and point at "Item signs": a tooltip lists eleven signs with a word for each, and ends with two lines about the lock and "BoE". Click the box: all signs and marks are gone at once, in the preview too. Click it again: they are back.
 24. Collect one more than a quest asks for, of an item that only this quest needs, and hand the quest in. If one stays in your bags, it has a light sign with a dark check, and its tooltip ends with "Left over from" and the name of the quest. Type `/reload` and open the bags at once: the item has the "!" first, and the check after about five seconds.
+25. With TradeSkillMaster and its desktop app: log in and open the bags at once. Below "Sell Price" stand "Vendor" and "TSM", each with a price. Move the mouse across the signs: only numbers and words change, and "Vendor" and "TSM" stay where they are. Point at Poor: beside "TSM" stands "No price". Point at a sign of which you have only one kind of item: the price beside "TSM" is what TSM calls "Market Value" in the tooltip of the item, or "Region Market Value Avg" where the first is missing, times the number of items. Open the page Price Row beside the bags and click "TradeSkillMaster (TSM)": the second line is gone at once, in the row and at the top of the page, and the lower edge of the row stays where it is. Click it again: it is back.
+26. Without TradeSkillMaster, or with TradeSkillMaster switched off in the game's addon list and `/reload` afterwards: open the bags. The row has one price and no "Vendor" in front of it. On the page Price Row the box "TradeSkillMaster (TSM)" is gray, and the note beside it says why. A click on it does nothing. Switch TradeSkillMaster on again and type `/reload`: the second price is there again.
 
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+The market values in the line "TSM" come from [TradeSkillMaster](https://tradeskillmaster.com). Baggregate asks that addon for them in the game and brings none of its own.
 
 The item numbers in `GuardList.lua` come from another source: data from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to the numbers of items that several quests name, or that start a daily or weekly quest. Five numbers were added by hand.

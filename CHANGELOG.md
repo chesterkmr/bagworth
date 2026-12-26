@@ -1,3 +1,23 @@
+## v0.0.13-alpha (unreleased)
+
+For WoW Forever. **The price row can show a second price: the market value of your items, from the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short.** It stands below the vendor price, for everything in your bags or for the sign that you point at.
+
+After the update, restart the game completely: this version has a new file, `TSM.lua`, and `/reload` may not load it.
+
+### The second price
+
+- **You need TradeSkillMaster and its desktop app,** because the market values come from there. Without them the row stays as it was.
+- **If you have both, the second price is there after the update,** without a click. To switch it off, open the page "Price Row" in the game's options and click "TradeSkillMaster (TSM)".
+- **Two lines,** "Vendor" and "TSM", each with its price. The vendor price is the same as before. There is no sum of both.
+- **The line "TSM" leaves out** soulbound items, gray items and items without a price from TSM. So it can be lower than the line "Vendor". If nothing counts, it says "No price".
+- **A market value is what sellers ask,** not what buyers have paid. The cut of the auction house is not taken off, so you get less.
+- **It is the market value of your realm,** or the average of your region where that is missing. You cannot choose another price, and nothing says how old it is.
+- **New prices count** after you log in or type `/reload`.
+- **The row is higher with two prices** and covers more of what is above the bags. With many slots it stands left of the bags more often.
+- **Without prices from TSM** the switch is gray, and a note beside it says why. Your choice is kept.
+- **Defaults** on the page "Price Row" also switches the second price on again.
+- **The gold tracker and both histories** go on with vendor prices only.
+
 ## v0.0.12-alpha
 
 For WoW Forever. **The tooltip "1 item is in a closed bag." is gone.** The price of a sign still counts all your bags, but only items in an open bag light up, and nothing says any more that some are in a bag that is not open. If none of the game's own bag windows is open, a tooltip still tells you why nothing lights up.

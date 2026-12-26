@@ -436,5 +436,7 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That a piece that binds when equipped reads `isBound` true after it was worn. The lock on such a piece depends on it. **Before wearing it reads `isBound` false and bind type 2:** seen in the game with v0.0.10-alpha on 2026-12-26, through the mark and not through the line in the chat. A screenshot shows "BoE", which `Signs.lua` writes only for these two values. See check 3.1 of `mark-boe-gear`.
 - That enchanting such a piece in the bag sends `BAG_UPDATE`. If not, it keeps its "BoE" until something else changes in the bags. See check 3.3 of `mark-boe-gear`.
 - That fresh boss loot, which the group can still get for some hours, reads as bound. See check 3.3 of `mark-boe-gear`.
+- That TradeSkillMaster answers on this client. Everything about it was read in its program files, and the tests use a stand-in made from them. The real one has never answered us. See task 1.2 of `add-tsm-prices`, two lines for the chat.
+- That `TSM_API.ToItemString` can read the link of an item with a random suffix, "of the ...". See task 6.3 of `add-tsm-prices`.
 
 The client dump is `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`, folder `Resources/`, build 1.60.1 (71139), slightly older than the source above.

@@ -52,7 +52,7 @@ Rules:
 
 `BaggregateDB` is saved for the whole account. It holds `history`, the list of the saved gold sessions of all characters, and `xpHistory`, the same for XP. `Earnings.lua` says what the entries hold, `Tracker.lua` and `XP.lua` add them, and `HistoryWindow.lua` shows and deletes them. v0.0.7-alpha does not know `xpHistory` and leaves it as it is.
 
-Six more hold settings of the options pages.
+Seven more hold settings of the options pages.
 
 - `opensWithBags`: `false` if the price row should not open with the bags. Anything else means on. `Options.lua` writes it, and `followBags` in `PriceRow.lua` does what it says.
 - `rowSize`: how large the price row is, in percent of the bags: 80, 90, 110, 125 or 150. Missing means 100. `ns.getRowSize()` returns it, `ns.setRowSize(size)` writes it.
@@ -60,8 +60,9 @@ Six more hold settings of the options pages.
 - `highlight`: `"strong"`, `"frame"`, `"dark"` or `"off"`. Missing means Glow. `Options.lua` writes it, and `ns.getHighlight()` in `Highlight.lua` returns it.
 - `textSize`: `"small"`, `"medium"`, `"large"`, `"extraLarge"`, `"huge"` or `"gigantic"`. Missing means the game's. `Options.lua` writes it, and `ns.getTextSize()` in `UI.lua` returns it. Call `ns.applyTextSize()` after a change.
 - `itemSigns`: `false` while the signs on the items are off. Anything else means on. Only `ns.areSignsOn()` reads it, and only `ns.switchSigns(isOn)` writes it, which also draws at once. The box on the page and `page.OnDefault` call that one. v0.0.8-alpha does not know it and leaves it as it is.
+- `tsmPrices`: `false` while the second price from TradeSkillMaster is off. Anything else means on. Only `ns.isTSMOn()` reads it, and only `ns.switchTSM(isOn)` writes it, both in `TSM.lua`. The second one also scans the bags at once, so that row and preview follow. The box on the page and `ns.resetRowSettings()` call it, and nothing else may: the choice stays as it is while TradeSkillMaster is missing. v0.0.12-alpha does not know it and leaves it as it is.
 
-The functions that write `rowSize`, `rowSigns` and all three at once (`ns.resetRowSettings()`) stand in `PriceRow.lua` and bring an open row up to date at once. v0.0.10-alpha does not know the first two and leaves them as they are.
+The functions that write `rowSize`, `rowSigns` and everything on the page Price Row at once (`ns.resetRowSettings()`) stand in `PriceRow.lua` and bring an open row up to date at once. v0.0.10-alpha does not know the first two and leaves them as they are.
 
 One more field holds where the player has put the price row while no bag window of the game was open. `PriceRow.lua` reads and writes it. It is missing until then and gets no default. A value that is not understood counts as missing and is not deleted.
 
@@ -96,7 +97,7 @@ For another setting in `BaggregateDB`:
 
 1. Read and write it only after `ADDON_LOADED` with our own addon name. Saved data is not there before that.
 2. Write no default. Ask for the value the way `ns.getHighlight()` does, so that everything unknown counts as the default. `x = x or true` turns a saved `false` back on. Only a table that has to be there, such as `history`, is created in `UI.lua`, behind its own `== nil` check.
-3. Give it a row on an options page, and set it back in the Defaults of that page: the last value that `createPage` in `Options.lua` gets. The page Baggregate is full. The page Price Row has room for one heading and one row. See "Options page" in `ui-templates.md` of the skill `wow-addon-design`.
+3. Give it a row on an options page, and set it back in the Defaults of that page: the last value that `createPage` in `Options.lua` gets. Both pages are full, the page Price Row since `add-tsm-prices`, so `designer` has to find a place first. See "Options page" in `ui-templates.md` of the skill `wow-addon-design`.
 4. Add no version field and no migration code until the shape of the table changes for the first time.
 
 The price row is the only one of our frames whose place we save ourselves, apart from `top` above. For the windows, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them. Reset Position on the options page calls `ns.resetPlaces()`, which uses `SetUserPlaced(false)` to let the client forget its places too. That is not confirmed either, see check 5.5 of `add-options-page`.
@@ -148,6 +149,7 @@ You cannot see the game. Give the user the steps that match the change, wait for
 - [ ] Close the bags, type `/baggregate` and drag the price row by its middle to a corner. `/reload`: it opens there again. A right-click on its middle puts it back. Open the bags in the middle of a drag: it goes above them, and the cursor is normal
 - [ ] With the price row open: loot, split, move, destroy and sell an item, and swap a bag. Point at a sign meanwhile: price and glow follow
 - [ ] Move the mouse across all signs of the row: the bags go from one group to the next and never blink. A click on a sign does nothing. Click the gear, open both trackers there and close them: one sound each, and the menu stays
+- [ ] With TradeSkillMaster and its desktop app, log in and open the bags at once: "Vendor" and "TSM" below "Sell Price", each with its price. Move the mouse across the signs: only the numbers change. Switch "TradeSkillMaster (TSM)" off and on beside open bags: row and preview follow. Switch TradeSkillMaster off in the game's addon list and type `/reload`: one price, and the switch is gray with a note
 - [ ] Look at the row at every size above combined and above separate bags, with the bank open, and with the largest bags at hand: it covers no bag as long as there is room, and nothing in it overlaps
 - [ ] Click the coin at the top of the bags twice: the price row closes and opens. Swap a bag, and switch between combined and separate bags, each once with the row open and once closed: row and coin stay as they were
 - [ ] Open the bags, combined and separate, and the keyring: every item has its sign in the upper right corner, and an empty slot has none. Move, split, sort, loot and search, also in a fight and by clicking exactly on a sign: each sign stays with its item and gets dark with its slot. A weapon or a piece of armor that binds when equipped has "BoE" in the lower right corner, and after it was worn a lock. Switch "Item signs" off and on beside open bags

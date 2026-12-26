@@ -23,11 +23,13 @@ Last brought up to date: 2026-12-26. Whoever settles or finds a point changes it
    - **The tooltip about items in closed bags is gone again.** The owner saw "1 item is in a closed bag." in the game with v0.0.11-alpha on 2026-12-26, found it confusing, and said: "Remove the note". So nothing tells any more that some items of a sign are in a bag that is not open. Only without a bag window of the game a tooltip still says why nothing lights up. The version without this tooltip goes out as v0.0.12-alpha on the same day, on the owner's order.
    - Still to come after the release: the owner's checks 9.1 to 9.12 in the game, with the designer's comparison in the last one. None of them is confirmed yet.
    - Three checks can change something: 9.2, whether the plate behind the row is dark enough on snow (the build sheet has a fallback), 9.6, whether items can be used in a fight while the row is pointed at, and 9.8, the time it takes. If that is too long, the row and the signs on the items share one reading of the bags (decision 16).
-8. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them, and on 2026-12-26 again: "we may show there another price line with TSM prices afterwards". Change `add-tsm-prices`. On the same day the owner ordered "I want you to design and plan TSM addon integration for items thats are being picked. Which we going to add in to our inventroy panel." and "Reserach, design, plan". Researched, designed and planned on 2026-12-26. **Not ordered to be built:** nothing of it is in the code, and building starts when the owner says so. In short: a second line "TSM" below "Vendor" in the price row, for everything that is not soulbound, not gray and has a TSM price, with a switch on the page "Price Row". The gold tracker, both histories and the tooltips of items stay as they are.
+8. **Prices from the addon TradeSkillMaster (TSM),** change `add-tsm-prices`. The owner wants them, and on 2026-12-26 again: "we may show there another price line with TSM prices afterwards". On the same day the owner ordered "I want you to design and plan TSM addon integration for items thats are being picked. Which we going to add in to our inventroy panel." and "Reserach, design, plan", and then "Build it". Researched, designed and planned on 2026-12-26, and its groups 2 to 5 were built on the same day. **Not released, and no release is ordered.** Its section in `CHANGELOG.md` is there as v0.0.13-alpha, unreleased. Groups 3 to 5 have to go out together. In short: a second line "TSM" below "Vendor" in the price row, for everything that is not soulbound, not gray and has a TSM price, with a switch on the page "Price Row". The gold tracker, both histories and the tooltips of items stay as they are.
+   - **The review of the whole change is still to come.** Result of `reviewer` and `bughunter`: not there yet.
    - **Our reading of the order is an assumption:** "our inventory panel" is the price row. The other possible reading, a TSM price for looted items in the gold tracker, is not in the change (assumption 1 there).
-   - Task 1.1, before anything visible is built: `designer` renders the mockup once the game is closed. It was never looked at as a picture.
-   - Task 1.2, two lines for the chat, shows whether TSM answers on this client. It works with every version, so the owner can do it at once. It does not hold up the building, but the release.
-   - Task 6.1, before the release: the owner reads TSM's terms for its price data. Its site does not allow AI agents. Decision 14 of the change says what changes for each answer.
+   - **Before the release, three things.** Task 1.1: `designer` renders the mockup once the game is closed. The row and the page are built from the numbers of the build sheet, and the mockup was never looked at as a picture. What that look finds goes to `coder` as a list of fixes.
+   - Task 1.2, two lines for the chat, shows whether TSM answers on this client. The real TSM has never answered us: the tests use a stand-in that was made from its program files. The two lines work with every version, so the owner can do it at once. What another answer changes stands in the task.
+   - Task 6.1: **the owner has to read TSM's terms for its price data.** Nobody has read them. Its site does not allow AI agents. Another addon reports that they ask for a credit and a link. README has both, without knowing whether that is enough. Decision 14 of the change says what changes for each answer.
+   - Still to come after the release: the owner's checks 6.2 to 6.9 in the game, with the designer's comparison in the last one. Two can change something: 6.6, whether the second price belongs on another place where the row stands left of full bags, and 6.7, the time it takes.
    - Read in TSM's program files (v4.15.15), not tried: without the desktop app its prices are simply missing, without an error. After about 100 errors in its price functions TSM would stop giving prices to everyone, so Baggregate stops asking after five (decision 6).
 
 Without a place in this order: publishing on CurseForge or Wago. Never decided. What it needs is in `release.md` of the skill `wow-addon-development`.
@@ -52,6 +54,7 @@ Read in the code on 2026-12-25. What concerns the price row was read on 2026-12-
 
 - **In the preview on the page "Price Row" the sign "Left over" follows only at the next drawing of the page.** When a quest is handed in or the game has told enough for a check, the row above the bags follows by itself. The preview waits until something in the bags changes, a setting is clicked, or the page is opened again. Since v0.0.11-alpha.
 - **A click on "Options" in the menu of the gear makes two sounds,** both the game's own: that of the entry and that of the options that open. Since v0.0.11-alpha.
+- **With a controller, the gray switch "TradeSkillMaster (TSM)" can still be reached.** On the game's own pages a gray setting is taken out of the navigation with the controller, on our page it is not. A press on it does nothing. Found by reading. New with `add-tsm-prices`, not released yet.
 
 **Tooltips and the line in the chat**
 
@@ -66,7 +69,7 @@ Read in the code on 2026-12-25. What concerns the price row was read on 2026-12-
 - **XP within half a second of a click:** a kill right before Pause may not count, one right before Start or Resume may count. Since v0.0.3-alpha.
 - **Total would lack a whole level** if a new level brought only the new XP first, and more of it than before (`ns.readXP` in `Earnings.lua`). The next gain would bring it in, but a Pause or Reset in between would lose it, so Reset would save too little. Read in the code on 2026-12-26. In the recordings XP and maximum arrive together, so it was never seen in the game. Since v0.0.3-alpha.
 
-Rarer ones stand under "Risks / Trade-offs" in `design.md` of `track-xp`, `highlight-bag-items`, `add-bag-button` and `add-highlight-row`. What the first three say of the place of the bag panel is void.
+Rarer ones stand under "Risks / Trade-offs" in `design.md` of `track-xp`, `highlight-bag-items`, `add-bag-button`, `add-highlight-row` and `add-tsm-prices`. What the first three say of the place of the bag panel is void.
 
 ## Open with testers
 
@@ -74,7 +77,7 @@ Two reports of 2026-12-23 are explained but not reproduced: that a session was m
 
 ## Open in the game
 
-| Change | Unticked checks |
+| Change | Unticked tasks |
 |---|---|
 | `show-bag-value` | 13 |
 | `highlight-bag-items` | 7 |
@@ -83,16 +86,17 @@ Two reports of 2026-12-23 are explained but not reproduced: that a session was m
 | `track-xp` | 8 |
 | `move-bag-panel` | 10 |
 | `minimize-trackers` | 9 |
-| `add-options-page` | 10 |
+| `add-options-page` | 11 |
 | `add-bag-button` | 7 |
 | `keep-xp-history` | 8 |
 | `mark-dungeons` | 7 |
 | `mark-item-types` | 12 |
 | `mark-boe-gear` | 8 |
 | `add-highlight-row` | 12 |
-| **Together** | **136** |
+| `add-tsm-prices` | 11 |
+| **Together** | **148** |
 
-Counted anew in every `tasks.md` on 2026-12-26. Task 1.1 of `add-options-page` is open too, but it is no check in the game, see "What comes next". No agent can tick these. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
+Counted anew in every `tasks.md` on 2026-12-26, with `grep -c "^- \[ \]"`. **Five of them are no checks in the game:** 1.1 of `add-options-page`, which waits for `xmllint`, 1.1 of `add-tsm-prices`, a look at the mockup by `designer`, 6.1 there, the terms that the owner has to read, 7.2 of `show-bag-value`, which only writes down what 7.1 has shown, and 4.7 of `add-bag-button`, the designer's comparison of the screenshots from 4.1. No agent can tick the others. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
 
 The highlight in the bags very likely lay behind the bag window in every version up to v0.0.6-alpha. The fix goes out with v0.0.7-alpha on 2026-12-25, on the owner's order. **Seen in part:** in a screenshot of the owner from 2026-12-26 with combined bags, glow and darkening lie over the slots. Not seen yet are separate bags, another window that lies on the bags, and the open bank. So check 4.4 of `add-bag-button` stays unticked.
 
@@ -114,11 +118,11 @@ The addon is built on them, and each is easy to change. If a later change touche
 - `mark-item-types`, "Assumptions to confirm": 35, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, for the same reason. Numbers 1 to 21 are what the player loses or is not told. The main ones: the check is no promise, only one of its three texts says so, and the cases in which it can be wrong are known and accepted (1, 7 and 10). The switch takes the row on the options page that was kept for TSM (2). 864 items never get the check, and nothing says why (5). While a failed quest without goals is in the log, no item has one, and nothing says that either (6). All players have the signs after the update (13).
 - `mark-boe-gear`, "Assumptions to confirm": 20, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, for the same reason. Numbers 1 to 13 are what the player loses or is not told. The main ones: a lock does not mean that a vendor refuses the piece, and nothing in the game says so (1). Boss loot that the group can still get very likely has the lock too, and no mark says that it can still be traded (2). Only weapons and armor have marks (4). All players have them after the update and cannot switch them off alone (8). If a "BoE" piece is enchanted in the bags, the word may stay until something else changes there (13).
 - `add-highlight-row`, "Assumptions to confirm": 39, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, for the same reason. The owner has seen the refined mockup and a summary of it and has not objected, which is no yes to each point. Numbers 1 to 27 are what the player loses or is not told. The main ones: Filter is gone, and what was switched off in it counts again, without a word in the game (2). All players get the row, and there is no way back to the panel (3). The highlight ends when the mouse leaves the sign (4). Items without a price light up too, and nothing says which (5). The trackers take two clicks, and nothing on the row says that they are behind the gear (7). The row covers what is above the bags (9). Seven of the 19 signs are not in the row at first, and only the page "Price Row" and README tell of them (15).
-- `add-tsm-prices`, "Assumptions to confirm": 30, and with them the design in `mockup.html` and `build-sheet.md`. Planned, not built. Settled without asking, for the same reason. Number 1 is how we read the order, and numbers 2 to 22 are what the player loses or is not told. The main ones: the TSM line can be lower than the vendor line, because what is soulbound, gray or without a TSM price adds nothing (2). The price is what sellers ask, not what buyers have paid (5), and the cut of the auction house is not taken off (6). Everyone with TSM gets the second line after the update (11). The row is 18 higher and stands left of the bags more often, for example with 121 to 130 slots (13).
+- `add-tsm-prices`, "Assumptions to confirm": 30, and with them the design in `mockup.html` and `build-sheet.md`. Built, not released. Settled without asking, for the same reason. Number 1 is how we read the order, and numbers 2 to 22 are what the player loses or is not told. README tells of numbers 2 to 21. The main ones: the TSM line can be lower than the vendor line, because what is soulbound, gray or without a TSM price adds nothing (2). The price is what sellers ask, not what buyers have paid (5), and the cut of the auction house is not taken off (6). Everyone with TSM gets the second line after the update (11). The row is 18 higher and stands left of the bags more often, for example with 121 to 130 slots (13).
 
 ## Archiving
 
-Nothing is archived yet, and `openspec/specs` is empty. It waits for the owner's checks. The order is in the proposal of `mark-item-types`, under "Order of archiving": the one from the proposal of `mark-dungeons`, with that change as the eleventh, and after it `mark-item-types` as the twelfth. `mark-boe-gear` comes after that, as the thirteenth, `add-highlight-row` as the fourteenth, and `add-tsm-prices`, which is planned and not built, as the fifteenth and last, as their own proposals say. If the owner's checks of the older ones are done first, those can be archived without the later ones.
+Nothing is archived yet, and `openspec/specs` is empty. It waits for the owner's checks. The order is in the proposal of `mark-item-types`, under "Order of archiving": the one from the proposal of `mark-dungeons`, with that change as the eleventh, and after it `mark-item-types` as the twelfth. `mark-boe-gear` comes after that, as the thirteenth, `add-highlight-row` as the fourteenth, and `add-tsm-prices` as the fifteenth and last, as their own proposals say. If the owner's checks of the older ones are done first, those can be archived without the later ones.
 
 Before that, two older checks have to be read with the new rule, if they are done with a version that holds `mark-dungeons`: 7.2 of `keep-session-history` and 5.2 of `keep-xp-history` say that the entry shows the first zone. It shows the place with the most time. The same goes for 5.2 and 5.10 of `add-options-page` with a version that holds `mark-item-types`: the page has one row more, everything below it stands 35 lower, and the first heading is "Bags and Bag Panel". And it goes for three checks of `mark-item-types` with a version that holds `mark-boe-gear`: in 8.2 and 8.12 weapons and armor also have their marks, and in 8.7 the list has two lines more, the helmet in the preview has "BoE", and the last slot shows a sword with a lock instead of the watch with the pouch.
 
@@ -149,3 +153,4 @@ In both histories two characters with the same first name look alike. Realms are
 ## Small things in the documents
 
 - The build sheet of `track-xp` cites line 48 of `StatusTrackingBarTemplate.xml` for the atlas of the divider. It is line 52.
+- Decision 12 and task 4.1 of `add-tsm-prices` speak of three other switches beside the new one. There are four: "Item signs", "Gold tracker", "XP tracker" and "Open with the bags".
