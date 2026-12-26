@@ -14,6 +14,8 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 `v0.0.7-alpha` goes out on the owner's order of 2026-12-25 with the coin at the bags and the highlight fix (checks 4.1 to 4.6 of `add-bag-button`), and what is open from the earlier versions, not yet confirmed in the game.
 
+`v0.0.8-alpha` goes out on the owner's order of 2026-12-26 with the XP history (checks 5.1 to 5.7 of `keep-xp-history`), the dungeon signs (checks 1.1 and 5.1 to 5.5 of `mark-dungeons`), and what is open from the earlier versions, not yet confirmed in the game.
+
 ## Blockers before the first release
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), write it in the section "The XP tracker" of README.md.

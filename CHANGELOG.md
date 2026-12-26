@@ -1,4 +1,4 @@
-## v0.0.8-alpha (unreleased)
+## v0.0.8-alpha
 
 For WoW Forever. **A session is now named after the place where you spent the most time,** in the gold history too, and no longer after the place where you pressed Start. **Reset in the XP tracker now saves the session** to a history of its own and no longer throws it away.
 
@@ -9,7 +9,7 @@ After the update, restart the game completely: this version has three new files,
 - **Only counted time decides the name.** If you wait an hour in a city for a group and are in the dungeon for 40 minutes, the session is named after the city. The day is still the one on which you pressed Start. Where you pressed it is no longer told.
 - **A sign in front of the name** marks a dungeon (a blue swirl), a raid (the same swirl in green) or a battleground (crossed swords). An open zone has none. Dungeon and raid differ only by color. If you cannot tell the two apart, point at the session: the tooltip has the word.
 - **A plus and a sign behind the name,** as in "The Barrens +", mean that a dungeon, a raid or a battleground was part of a session that is named after an open zone. A session named after a dungeon does not say in its row that you were elsewhere too, not even in a second dungeon.
-- **Point at a session** to see its places with their time: the one that names it, and up to two more with at least a minute. If only one open zone would be named, neither history shows any places: an XP session then shows its amounts alone, and a gold session has no tooltip, unless it is incomplete.
+- **Point at a session** to see its places with their time: the one that names it, and up to two more with at least a minute. If only one open zone would be named, neither history shows any places: an XP session then shows its amounts without them, and a gold session has no tooltip, unless it is incomplete.
 - **"Other places"** is the time in all the rest, if it is a minute or more. Which ones they were is not saved. If a dungeon is among them, the row has no plus for it, and nothing names it. If only one open zone would be named, this line is missing too, even if you spent more than a minute elsewhere, in loading screens or where the game told no name.
 - **Loading screens** belong to no place. After many of them, for example in an evening of battlegrounds, "Other places" can appear although you were nowhere else.
 - **Runs are not counted.** Two runs of one dungeon are one place with one time. If you die and walk back, the time outside counts for the zone there.
@@ -23,7 +23,7 @@ After the update, restart the game completely: this version has three new files,
 
 ### The XP history
 
-- **A new History button** in the large XP tracker opens it: your finished XP sessions in one list for all your characters, the one started last on top, each with its length, levels, character and XP per hour. The day is the one on which you pressed Start. Two characters with the same first name look alike.
+- **A new History button** in the large XP tracker opens it: your finished XP sessions in one list for all your characters, the one started last on top, each with its place, day, length, levels, character and XP per hour. Two characters with the same first name look alike.
 - **It opens only there.** While the XP tracker is small, closed or switched off, you cannot open it. If it is already open, it stays open when you make the tracker small or close it.
 - **It closes** with Escape, when you close the game's options, and when you lose control of your character, for example through fear, as the gold history does.
 - **The best XP per hour** stands at the top. It only counts sessions of at least 10 minutes whose last level is your present level or up to 2 below it, from any of your characters, because XP per hour grows with the level. All others stay in the list without a bar, however good they were.
@@ -37,16 +37,28 @@ After the update, restart the game completely: this version has three new files,
 
 - **The line under the bar** says "Saved to the history." or why the session was not saved: it was under one minute, nothing was counted, or it made less than 1 XP per hour. Pointing at Reset names only the first two reasons beforehand.
 - **XP sessions that you reset before this update are gone.**
-- **An XP session that you started before this update** goes on. After Reset it stands in the history with the day of the Reset, "Unknown" as the place, and only its last level.
+- **An XP session that you started before this update** is not lost. After Reset it stands in the history with the day of the Reset, "Unknown" as the place, and only its last level.
 - **If the game crashes,** the sessions saved since your last login, logout or `/reload` are missing from the history, as with gold.
 - **If you go back to v0.0.7-alpha,** it does not show your saved XP sessions, and its Reset throws the session away. After you update again, the saved ones are back.
 
 ### The rest
 
-- **When you switch the XP tracker off,** its history closes too. What is saved is kept, but until you switch the tracker on again, you cannot open the history or delete from it. Switching one tracker off does not touch the history of the other.
+- **When you switch the XP tracker off,** its history closes too. What is saved is kept, but you can delete from it only after you switch the tracker on again. Switching one tracker off does not touch the history of the other.
 - **Text Size and Reset Position** on the options page count for both histories.
 - **On a small screen** there is no room for both trackers, both histories and the bag panel at once. The one you open last then lies over another. A click brings the other to the front, and you can drag them.
 - **The XP tracker is wider** in some languages, such as German, French and Russian, because of its third button, and so is its small window. In English it is wider only with very large text.
+
+### Install
+
+1. Download `Baggregate-v0.0.8-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one and restart the game completely, see the top. Your settings, the gold history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and if you come from v0.0.4-alpha or older, its tracker opens once.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.7-alpha
 
@@ -65,18 +77,6 @@ For WoW Forever. When you point at a row of the bag panel, its items now stand o
 
 - **When you swap a bag or switch between combined and separate bags,** the panel stays as you left it, open or closed. Before, "Open with the bags" decided then. If you take off the only bag that is open, the panel closes with it.
 - **When no side of the bags has room,** for example with the bank open, the panel still covers the top of your bags, but in line with their left edge and no longer with their right one. So the coin and the X stay free. With combined bags it now covers the menu of the bag's picture and most of the search field. A click on the coin takes the panel away. It now opens in front of the bags, which could cover its lower part before. The bags can still lie in front of it if a much larger amount or a larger text takes the last room, or if you open one more separate bag while it lies there: close it with the coin and open it again. A very wide panel, very large text, or bags that the game has made smaller can still make it cover the coin. Then close it with `/baggregate` or Escape.
-
-### Install
-
-1. Download `Baggregate-v0.0.7-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely: this version has a new file, `BagButton.lua`, and `/reload` may not load it. Your settings, the history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and if you come from v0.0.4-alpha or older, its tracker opens once.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.6-alpha
 
