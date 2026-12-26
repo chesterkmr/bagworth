@@ -98,7 +98,8 @@ Two more things that Q reports: `HaveQuestData` can be true before a row has its
 - `HaveQuestData` has no page in Blizzard's docs, but it is in the client (Dump's folder, `GlobalAPI.lua:6025`) and Blizzard's code calls it in 12 places.
 - `C_QuestLog.RequestLoadQuestByID(questID)` asks for the data, `QUEST_DATA_LOAD_RESULT` answers with `questID, success` (Docs`QuestLogDocumentation.lua:1219, 1338`; Blizzard uses the pair in `Blizzard_ObjectAPI/Mainline/AsyncCallbackSystem.lua:17`).
 - Quests below a closed heading of the log are in the list too (W `questlog.lua:31-40`).
-- The text in the ten other languages is "name: 0/8" or "0/8 name" (`QUEST_ITEMS_NEEDED`, `GlobalStrings/` in Dump's folder).
+- The text in the ten other languages is "name: 0/8" or "0/8 name" (`QUEST_ITEMS_NEEDED`, `GlobalStrings/` in Dump's folder). **Corrected:** French has a no-break space before the colon.
+- Q writes that a failed quest loses its rows (`Modules/Quest/QuestLogCache.lua:119`), and that a quest which was done before and is removed again cannot be told from a finished one by the flag (`QuestEventHandler.lua:448`).
 
 ### Which items two quests name
 

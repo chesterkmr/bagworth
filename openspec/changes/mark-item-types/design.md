@@ -136,12 +136,13 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 
 | Moment | What happens |
 |---|---|
-| `QUEST_PROGRESS`, `QUEST_COMPLETE` | Keep in memory for `GetQuestID()`: the title (`GetTitleText()`) and, at the first of the two, the item ID of each required item (`GetQuestItemInfo("required", i)`, return 6, only up to `GetNumQuestItems()`, because the game raises an error beyond). Nothing for a quest that is repeatable: `C_QuestLog.IsRepeatableQuest`, or `C_QuestLog.GetInfo` names another `frequency` than 0 |
-| `QUEST_TURNED_IN` or `QUEST_REMOVED`, whichever comes first for this quest | Note every kept item that the character has, that has class 12 and bind type 4, no use (`C_Item.GetItemSpell` returns nothing), and is not on the guard list. `left` is the number now. Then forget what was kept, so that the second event finds nothing |
-| `BAG_UPDATE`, once per frame, only listened to while something is noted | Tidy up: more than `left`, or none: forget the item. Fewer: `left` is that number |
+| `QUEST_PROGRESS` | Keep in memory for `GetQuestID()`: the title (`GetTitleText()`) and the item ID of each required item (`GetQuestItemInfo("required", i)`, return 6, only up to `GetNumQuestItems()`, because the game raises an error beyond). Nothing for a quest that is repeatable, or of which the game does not say that it is not: `HaveQuestData` is false, `C_QuestLog.IsRepeatableQuest`, it is flagged as completed already, or `C_QuestLog.GetInfo` names no `frequency` or another than 0 |
+| `QUEST_TURNED_IN` or `QUEST_REMOVED`, whichever comes first for this quest | Note every kept item that the character has, that has class 12 and bind type 4, no use (`C_Item.GetItemSpell` returns nothing), and is not on the guard list. `left` is the number now. Then forget what was kept, so that the second event finds nothing. At `QUEST_REMOVED` of a quest that is not flagged, an item that is noted already stays as it is: this one may be abandoned |
+| `BAG_UPDATE`, once per frame, only listened to while something is noted | Tidy up: more than `left`, or none: forget the item. Fewer: `left` is that number. Within five seconds after a loading screen only what was noted since then |
 | `QUEST_ACCEPTED` | Forget what was noted for this quest. It is not done after all |
-| Five seconds after `PLAYER_ENTERING_WORLD` | Tidy up, and forget what belongs to a quest that is not flagged as completed: it was abandoned |
+| Five seconds after `PLAYER_ENTERING_WORLD` | Tidy up, and forget what was noted before the loading screen and belongs to a quest that is not flagged as completed: it was abandoned |
 
+- **Nothing is read at `QUEST_COMPLETE`** (corrected while building). A quest that takes something always shows `QUEST_PROGRESS` first, as in the recording. One that takes nothing comes straight to `QUEST_COMPLETE`, and nobody has recorded what `GetNumQuestItems()` says then. If it still tells the items of the window before, they would be noted for the wrong quest. Rule C needs the title there too, but no item from `GetQuestItemInfo`.
 - **Nothing waits for an event after the turn-in.** In the recording `QUEST_TURNED_IN` came while all copies were still there, 0.14 s before they were taken. So `left` is too high at first and falls with the next `BAG_UPDATE`, to nothing if the quest took all. If `QUEST_TURNED_IN` is late or missing, `QUEST_REMOVED` does the same, after the copies are gone.
 - **No wrong check in between:** the flag was still false at `QUEST_TURNED_IN` and is reported to be set by `QUEST_REMOVED`. It is asked at every drawing, `C_QuestLog.IsQuestFlaggedCompleted(quest)`. So a late flag and an abandoned quest need no code of their own, and `/reload` right after the turn-in loses nothing.
 - The number is `C_Item.GetItemCount(itemID, true)`, with the bank, so that putting something there is no change. If the client does not know the bank, the item is forgotten when it goes there, and no wrong check follows.
@@ -150,19 +151,21 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 *Rejected:* waiting for `BAG_UPDATE_DELAYED` after the quest is gone, as the first research had it. In the recording it comes before `QUEST_REMOVED`, and a later one came only because of the reward.
 *Rejected:* a list of quests that are waiting for their flag.
 
-**12. Rule B needs nothing noted.** `item.startsQuest` is there, the item is bound, the quest is flagged as completed and is not repeatable. The last one and the title are known only if `HaveQuestData(quest)` is true. If not, ask for the data (decision 13) and show nothing until it is there.
+**12. Rule B needs nothing noted.** `item.startsQuest` is there, the item is bound, the quest is flagged as completed, is not in the log again (`C_QuestLog.IsOnQuest`) and is not repeatable. The last one and the title are known only if `HaveQuestData(quest)` is true. If not, ask for the data (decision 13) and show nothing until it is there.
 
-**13. What the quests in the log still ask for, and how the gap is closed.** An empty list of objectives has three reasons (R, "What a quest in the log still asks for"). For each quest in the log, first match wins:
+**13. What the quests in the log still ask for, and how the gap is closed.** An empty list of objectives has three reasons (R, "What a quest in the log still asks for"), and a failed quest is a fourth. For each quest in the log, first match wins:
 
 | What the game says | What it means | Then |
 |---|---|---|
 | A loading screen is on, or ended less than 5 seconds ago | Nothing is certain. The client then has no rows for any quest, and says that it has the data | No check on anything |
 | `HaveQuestData` is false | **Not loaded yet** | No check on anything. Ask once per login with `C_QuestLog.RequestLoadQuestByID`, and look again at `QUEST_DATA_LOAD_RESULT` and `QUEST_LOG_UPDATE` |
 | It is false, and the answer to our question was "no success" | The game cannot describe this quest | Counts as one that asks for nothing (assumption 7) |
-| Fewer rows than `C_QuestLog.GetNumQuestObjectives`, a row with a text but without a type, or a row of the type `item` whose text has nothing but digits, spaces, `/` and `:` | Loaded in part | No check on anything |
+| `GetQuestObjectives` or `GetInfo` returns nothing at all, fewer rows than `C_QuestLog.GetNumQuestObjectives`, a row without a text, one with a text but without a type, or one of the type `item` that has no name yet: nothing but digits, spaces, `/`, `:` and `x`, without the words of `OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION` | Loaded in part | No check on anything |
+| No rows, and `C_QuestLog.IsFailed` | It had some and has lost them (reported) | No check on anything |
 | No rows, and the number is 0 | **Has none,** about every fourth quest | Asks for nothing. The others decide |
 | Rows | Asks for what they say | An item whose name is part of any of these texts has no check |
 
+- French has a no-break space before the colon, the bytes 194 and 160 (`GlobalStrings/frFR.lua`, `QUEST_ITEMS_NEEDED`), and `%s` of Lua does not find it. The `x` is from `QUEST_ITEMS_NEEDED_NOPROGRESS`.
 - A row with an empty text is passed over: some quests have such rows for good (reported), and waiting for them would never end.
 - The name is looked for as a plain text, in rows of every type. Too much is found that way ("Wolf Meat" in "Tough Wolf Meat"), never too little.
 - **What it costs:** for five seconds after a loading screen a left over item shows the "!", and while a quest is still loading too. If a quest had objectives and the client named none without a reason from this table, an item could have a wrong check until the next `QUEST_LOG_UPDATE`. That is not reported by anyone, and the guard list is asked before.
@@ -224,6 +227,7 @@ Two functions of the game are hooked, `UpdateContainerFrameAnchors` as before an
 | Left over, and on the guard list | "!" |
 | Left over, and a quest in the log asks for it | "!" until that quest is gone, then the check |
 | That quest is handed in too, with some left | Noted anew, for the later quest |
+| That quest is abandoned, also after a look at its window for handing in | The check again, for the earlier quest |
 | Left over, and only a delivery in the log | The check |
 | Left over, and the log is not certain | "!" , nothing is forgotten |
 | The number grows while the bags are closed | Forgotten |
@@ -268,7 +272,9 @@ There are 13 tests now. New: `tests/item_types_test.lua` (decision 4), `tests/si
 | `color:WrapTextInColorCode(text)` | `Blizzard_SharedXMLBase/Color.lua:68` |
 | `TooltipDataProcessor.AddTooltipPostCall`, `tooltip:GetProcessingTooltipInfo()` | `Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua:199, 397`; the fields `:499-502`, `"GetBagItem"` `:543` |
 | `HaveQuestData(questID)` | Not in the docs. `GlobalAPI.lua:6025` of the client dump, used in `Blizzard_GameTooltip/Mainline/GameTooltip.lua:643` |
-| `C_QuestLog.GetNumQuestLogEntries`, `GetInfo`, `GetLogIndexForQuestID`, `GetQuestObjectives`, `GetNumQuestObjectives`, `IsQuestFlaggedCompleted`, `IsRepeatableQuest`, `IsOnQuest`, `GetTitleForQuestID`, `RequestLoadQuestByID` | Docs`QuestLogDocumentation.lua:303, 191, 206, 477, 313, 916, 1036, 825, 668, 1219` |
+| `C_QuestLog.GetNumQuestLogEntries`, `GetInfo`, `GetLogIndexForQuestID`, `GetQuestObjectives`, `GetNumQuestObjectives`, `IsQuestFlaggedCompleted`, `IsRepeatableQuest`, `IsOnQuest`, `GetTitleForQuestID`, `RequestLoadQuestByID`, `IsFailed` | Docs`QuestLogDocumentation.lua:303, 191, 206, 477, 313, 916, 1036, 825, 668, 1219, 764` |
+| `Enum.ItemBind`, `Enum.QuestFrequency`, `Enum.TooltipDataType` | `LuaEnum.lua:4641, 6700, 7780` in Dump's folder |
+| `OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION`, "%s (Optional)" | `GlobalStrings/enUS.lua:15198` in Dump's folder |
 | `QUEST_ACCEPTED`, `QUEST_COMPLETE`, `QUEST_DATA_LOAD_RESULT`, `QUEST_LOG_UPDATE`, `QUEST_REMOVED` | same file, from `:1312` on. `QUEST_PROGRESS`: Docs`QuestOfferDocumentation.lua:97` |
 | `GetQuestID()`, `GetNumQuestItems()`, `GetQuestItemInfo("required", i)`, `GetTitleText()` | Not in the docs. Recorded, see R |
 | `GetQuestLogSpecialItemInfo(logIndex)`, `AcceptQuest()` | Not in the docs. `Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerShared.lua:53`, `Blizzard_UIPanels_Game/Mainline/QuestFrame.lua:646` |

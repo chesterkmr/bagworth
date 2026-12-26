@@ -173,7 +173,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
       AddOnRestrictionType = { Combat = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       ItemClass = { Armor = 4 },
-      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     NineSliceUtil = {
       UpdateCornerCropping = function(window, height) croppedHeights[window] = height end,

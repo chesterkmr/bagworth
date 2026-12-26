@@ -2,8 +2,8 @@
 -- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, its boxes
 -- for questions, the functions of the game that the addon hooks, the parts of the game that only the button in the
 -- title bar of the bags, only the signs on the items, only the two histories, only the XP window or only the options
--- page needs, the mouse on the rows of a history, the names in them with their signs, the way of the character from
--- zone to zone, and the client's texts about loot and kills.
+-- page needs, the quests of the character, the mouse on the rows of a history, the names in them with their signs, the
+-- way of the character from zone to zone, and the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -600,10 +600,11 @@ end
 
 -- What else of the game only the signs on the items need, for the globals of a test. The words are those of the English
 -- client. Also returns what the game calls when it darkens or lights up slots for another reason than the search, such
--- as the bank.
+-- as the bank, and the quests of the character, as newQuests does.
 function standIns.newSignGlobals()
   local callbacks = {}
-  return {
+  local questGlobals, quests = standIns.newQuests()
+  local globals = {
     -- Blizzard_FrameXMLUtil/ItemUtil.lua:59-69. A plain function, unlike that of EventRegistry.
     ItemButtonUtil = standIns.strict("ItemButtonUtil", {
       Event = standIns.strict("ItemButtonUtil.Event", { ItemContextChanged = "ItemContextChanged" }),
@@ -631,9 +632,191 @@ function standIns.newSignGlobals()
     AUCTION_CATEGORY_WEAPONS = "Weapons", ARMOR = "Armor", BAG_FILTER_CONSUMABLES = "Consumables",
     BAG_FILTER_REAGENTS = "Reagents", AUCTION_CATEGORY_RECIPES = "Recipes", BAG_FILTER_QUEST_ITEMS = "Quest Items",
     HUD_EDIT_MODE_BAGS_LABEL = "Bags",
-  }, function()
+  }
+  for name, value in pairs(questGlobals) do globals[name] = value end
+  return globals, function()
     for owner, func in pairs(callbacks) do func(owner) end
+  end, quests
+end
+
+-- The quests of the character and all that the game tells of them, for the globals of a test, which are strict: the
+-- addon may not ask for anything else, above all not SetAbandonQuest. Also returns the quests:
+--   all: [ID] = { title, goals = list of { text, type }, count = the number of goals if the list has fewer,
+--     takes = { [item ID] = how many of it the quest takes, or "all" }, isRepeatable, frequency, isFailed }. And, each
+--     true for a game that says nothing where it should: hasNoGoals for the list, hasNoInfo for the quest in the log,
+--     hasNoItemIDs for the numbers of the items
+--   log: list of IDs. As in the client, they stand below a heading, which is closed here.
+--   done: [ID] = true once the game counts the quest as done
+--   unloaded: [ID] = true while the game does not have its data
+--   isLoading: true during a loading screen. The client then says of each quest that it has the data and no goals.
+--   isFlagLate: true if the game does not count a quest as done at once when it leaves the log
+--   answer: what becomes of a question for the data of a quest: "inside" or "refused" for an answer inside the call,
+--     nil for none
+--   requested: list of the IDs whose data the addon has asked for
+--   takeCounts(): returns how often each function was asked since the last time, as "name number, ..."
+--   accept, abandon, openWindow, handIn: what the player does. Before that the test has to set these functions:
+--   fire(event, ...), pass(seconds), and take(quest), which lets a quest take its items out of the bags
+function standIns.newQuests()
+  local quests = { all = {}, log = {}, done = {}, unloaded = {}, requested = {} }
+  local counts = {}
+  local window, required -- the quest in the window, and the one that has shown last what it takes
+
+  local function hasData(id) return quests.isLoading or not quests.unloaded[id] end
+  local function countHasData(id)
+    counts.HaveQuestData = (counts.HaveQuestData or 0) + 1
+    return hasData(id)
   end
+  local function findInLog(id)
+    for index, other in ipairs(quests.log) do
+      if other == id then return index end
+    end
+  end
+
+  local functions = {}
+  function functions.GetNumQuestLogEntries()
+    if #quests.log == 0 then return 0, 0 end
+    return #quests.log + 1, #quests.log
+  end
+  function functions.GetInfo(index)
+    if index == 1 and #quests.log > 0 then
+      return standIns.strict("heading", { isHeader = true, isCollapsed = true, questID = 0, title = "Westfall" })
+    end
+    local id = quests.log[index - 1]
+    if not id then return end
+    local quest = quests.all[id]
+    if quest.hasNoInfo then return end
+    return standIns.strict("QuestInfo", {
+      isHeader = false, isCollapsed = true, questID = id, title = quest.title, frequency = quest.frequency or 0,
+    })
+  end
+  function functions.GetLogIndexForQuestID(id)
+    local index = findInLog(id)
+    return index and index + 1
+  end
+  -- What the client says of a quest that it does not know is not recorded. Here it says nothing, or 0, or false.
+  function functions.GetQuestObjectives(id)
+    if not hasData(id) or quests.all[id].hasNoGoals then return end
+    local rows = {}
+    for index, goal in ipairs(quests.isLoading and {} or quests.all[id].goals or {}) do
+      rows[index] = standIns.strict("QuestObjectiveInfo", {
+        text = goal[1], type = goal[2], finished = false, numFulfilled = 0, numRequired = 1,
+      }, { text = true, type = true })
+    end
+    return rows
+  end
+  function functions.GetNumQuestObjectives(id)
+    if quests.isLoading or not hasData(id) then return 0 end
+    local quest = quests.all[id]
+    return quest.count or #(quest.goals or {})
+  end
+  function functions.IsFailed(id) return quests.all[id].isFailed or false end
+  function functions.IsQuestFlaggedCompleted(id) return quests.done[id] or false end
+  function functions.IsRepeatableQuest(id) return hasData(id) and quests.all[id].isRepeatable or false end
+  function functions.IsOnQuest(id) return findInLog(id) ~= nil end
+  function functions.GetTitleForQuestID(id) return hasData(id) and quests.all[id].title or nil end
+  function functions.RequestLoadQuestByID(id)
+    table.insert(quests.requested, id)
+    if not quests.answer then return end
+    if quests.answer == "inside" then quests.unloaded[id] = nil end
+    quests.fire("QUEST_DATA_LOAD_RESULT", id, quests.answer == "inside")
+  end
+
+  for name, func in pairs(functions) do
+    functions[name] = function(...)
+      counts[name] = (counts[name] or 0) + 1
+      assert(name == "GetNumQuestLogEntries" or type(...) == "number", name .. " needs a number")
+      return func(...)
+    end
+  end
+  function quests.takeCounts()
+    local lines = {}
+    for name, times in pairs(counts) do table.insert(lines, name .. " " .. times) end
+    table.sort(lines)
+    counts = {}
+    return table.concat(lines, ", ")
+  end
+
+  -- What the player does
+
+  local function leaveLog(id)
+    table.remove(quests.log, assert(findInLog(id), "this quest is not in the log"))
+    quests.fire("QUEST_REMOVED", id, false)
+  end
+  function quests.accept(id)
+    assert(not findInLog(id), "this quest is already in the log")
+    table.insert(quests.log, id)
+    quests.fire("QUEST_ACCEPTED", id)
+    quests.fire("QUEST_LOG_UPDATE")
+    quests.pass(0)
+  end
+  function quests.abandon(id)
+    leaveLog(id)
+    quests.fire("QUEST_LOG_UPDATE")
+    quests.pass(0)
+  end
+  -- The window for handing in, first the page that shows what the quest takes. A quest that takes nothing has only the
+  -- second page. What the game then says of required items is not known. Here it still tells those of the last quest.
+  function quests.openWindow(id)
+    window = id
+    if quests.all[id].takes then
+      required = id
+      quests.fire("QUEST_PROGRESS")
+      quests.pass(1)
+    end
+    quests.fire("QUEST_COMPLETE")
+    quests.pass(1)
+  end
+  -- What happens after the last click in that window.
+  -- order: "recorded": github.com/DomenikIrrgang/wowlua, crates/wowlua-engine/tests/client/scenarios/quest.lua:
+  -- 8767-8858. At the first event the quest has not taken anything and is not done yet.
+  -- "removed first": QUEST_TURNED_IN comes a minute later. "never": it does not come. Both are reported.
+  -- "items last": as "never", and the quest takes its items only when it has left the log.
+  function quests.handIn(id, order)
+    window = nil
+    if order == "recorded" then
+      quests.fire("QUEST_TURNED_IN", id, 170, 0)
+      quests.pass(0.136)
+    end
+    if order ~= "items last" then quests.take(quests.all[id]) end
+    quests.fire("BAG_UPDATE_DELAYED")
+    quests.fire("QUEST_LOG_UPDATE")
+    if not quests.isFlagLate then quests.done[id] = true end
+    leaveLog(id)
+    quests.pass(0.008)
+    quests.fire("QUEST_LOG_UPDATE")
+    quests.pass(0.161)
+    if order == "items last" then quests.take(quests.all[id]) end
+    quests.fire("BAG_UPDATE", 0) -- the reward
+    quests.pass(0)
+    if order == "removed first" then
+      quests.pass(60)
+      quests.fire("QUEST_TURNED_IN", id, 170, 0)
+      quests.pass(0)
+    end
+  end
+
+  local function getRequired()
+    local items = {}
+    assert(window, "no window of a quest is open")
+    for itemID in pairs(required and quests.all[required].takes or {}) do
+      table.insert(items, itemID)
+    end
+    table.sort(items)
+    return items
+  end
+  return {
+    C_QuestLog = standIns.strict("C_QuestLog", functions),
+    HaveQuestData = countHasData,
+    GetQuestID = function() return window or 0 end,
+    GetTitleText = function() return quests.all[window].title end,
+    GetNumQuestItems = function() return #getRequired() end,
+    GetQuestItemInfo = function(kind, index)
+      assert(kind == "required", "the addon asks for something else than what the quest takes")
+      local itemID = assert(getRequired()[index], "the game raises an error for an item that is not there")
+      return "name", 133972, 8, 1, true, not quests.all[required].hasNoItemIDs and itemID or nil
+    end,
+    OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION = "%s (Optional)",
+  }, quests
 end
 
 -- The small form of a tracker
@@ -719,8 +902,8 @@ function standIns.openPlain(ns, width, height, tracker)
   return window
 end
 
--- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take, read and update. It
--- stops the test when the addon writes a field of it, or hides it while it belongs to someone else.
+-- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take, read, update and
+-- showItem. It stops the test when the addon writes a field of it, or hides it while it belongs to someone else.
 -- gold: what the test has as NORMAL_FONT_COLOR.
 function standIns.newTooltip(gold)
   -- WrapTextInColorCode: Blizzard_SharedXMLBase/Color.lua:68
@@ -765,8 +948,34 @@ function standIns.newTooltip(gold)
     assert(tooltip.owner ~= "someone else", "a line in the tooltip of someone else")
     tooltip.text = (tooltip.text and tooltip.text .. "\n" or "") .. text .. mark
   end
+
+  -- The tooltip of an item, to which addons may add lines after those of the game, each time that it is built anew:
+  -- Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua:199, 244-303, 397, 499-502. The addon asks for that once.
+  local addToItem, processingInfo
+  function methods.GetProcessingTooltipInfo() return processingInfo end
+  local gameTooltip = standIns.strict("GameTooltip", methods)
+  -- getterName, ...: what the game shows, such as "GetBagItem" with bag and slot. Returns the lines of the addon.
+  function tooltip.showItem(getterName, ...)
+    tooltip.owner, tooltip.text, tooltip.isShown = "a slot of the game", nil, false
+    processingInfo = standIns.strict("tooltip info", {
+      getterName = getterName, getterArgs = { n = select("#", ...), ... },
+    })
+    addToItem(gameTooltip, {})
+    local text = tooltip.text or ""
+    tooltip.owner, tooltip.text, processingInfo = nil, nil, nil
+    return text
+  end
+  -- Another tooltip of the game, such as the one for comparing. Anything that the addon does with it stops the test.
+  function tooltip.showItemElsewhere() addToItem(standIns.strict("another tooltip", {}), {}) end
+
   return {
-    GameTooltip = standIns.strict("GameTooltip", methods),
+    GameTooltip = gameTooltip,
+    TooltipDataProcessor = standIns.strict("TooltipDataProcessor", {
+      AddTooltipPostCall = function(tooltipType, func)
+        assert(tooltipType == 0 and not addToItem, "the addon adds to something else, or twice")
+        addToItem = func
+      end,
+    }),
     GameTooltip_SetTitle = function(_, text, color)
       assert(color == nil or color == gold, "the first line is neither white nor gold")
       tooltip.text = nil
@@ -962,12 +1171,13 @@ function standIns.addTravel(game, created)
     game.fire("PLAYER_ENTERING_WORLD", false, false)
     game.fire("ZONE_CHANGED_NEW_AREA")
   end
-  -- What the addon listens to, of the two events that come only with a change of zone
+  -- What the trackers listen to, of the two events that come only with a change of zone
   function game.zoneEvents()
     local events = {}
     for _, frame in ipairs(created) do
+      local isOfLeftovers = frame.events.QUEST_PROGRESS -- Leftovers.lua hears of loading screens all the time
       for _, event in ipairs({ "PLAYER_LEAVING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
-        if frame.events[event] then table.insert(events, event) end
+        if frame.events[event] and not isOfLeftovers then table.insert(events, event) end
       end
     end
     return table.concat(events, " ")
@@ -1344,7 +1554,9 @@ function standIns.newHistoryGlobals(createFrame, game)
     -- English, because German has "%1$d" in the second, which only the format of the client understands.
     UNIT_LEVEL_TEMPLATE = "Level %d", MEETINGSTONE_LEVEL = "Level %d-%d",
     MAP_LEGEND_DUNGEON = "Dungeon", MAP_LEGEND_RAID = "Raid", BATTLEGROUND = "Battleground", PARENS_TEMPLATE = "(%s)",
-    CreateAtlasMarkup = function(atlas, width, height) return ("<%s %dx%d>"):format(atlas, width, height) end,
+    CreateAtlasMarkup = function(atlas, width, height, x, y)
+      return ("<%s %dx%d%s>"):format(atlas, width, height, x and (" at %d %d"):format(x, y) or "")
+    end,
     GetInstanceInfo = function() -- outside it names the continent
       if game.instance then return unpack(game.instance) end
       return "Kalimdor", "none"

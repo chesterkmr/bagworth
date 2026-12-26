@@ -175,7 +175,7 @@ local function newGame(saved, arrival, fields, texts)
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
-      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     START = "Start", RESET = "Reset", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
@@ -331,7 +331,8 @@ local function newGame(saved, arrival, fields, texts)
   function game.listens()
     local events = {}
     for _, frame in ipairs(created) do
-      for event in pairs(frame.events) do
+      local isOfLeftovers = frame.events.QUEST_PROGRESS -- Leftovers.lua hears of finished quests all the time
+      for event in pairs(isOfLeftovers and {} or frame.events) do
         if (RUNNING_EVENTS .. VISIBLE_EVENTS):find(event, 1, true) then table.insert(events, event) end
       end
     end

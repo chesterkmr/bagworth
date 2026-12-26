@@ -36,7 +36,7 @@ local RARE = Enum.ItemQuality.Rare
 local SLOTS = {
   { icon = "INV_Misc_Bone_Skull_02", quality = Enum.ItemQuality.Poor, isCounted = true, sign = "junk" },
   { icon = "INV_Misc_Note_02", quality = Enum.ItemQuality.Common, isCounted = false, sign = "quest" },
-  { icon = "INV_Scroll_04", quality = Enum.ItemQuality.Common, isCounted = true, sign = "quest" },
+  { icon = "INV_Scroll_04", quality = Enum.ItemQuality.Common, isCounted = true, sign = "leftover" },
   { icon = "INV_Helmet_08", quality = Enum.ItemQuality.Uncommon, isCounted = true, sign = "armor" },
   { icon = "INV_Misc_Coin_02", quality = Enum.ItemQuality.Poor, isCounted = false, sign = "junk" },
   { icon = "INV_Misc_PocketWatch_01", quality = RARE, isCounted = true, sign = "other" },

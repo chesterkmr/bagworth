@@ -128,7 +128,7 @@ local function newGame(case)
       ItemQualityMeta = { NumValues = 9 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       AddOnRestrictionType = { Combat = 0 },
-      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     SELL_PRICE = "Sell Price",
 

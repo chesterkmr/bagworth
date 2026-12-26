@@ -1,8 +1,9 @@
 -- Run from the repo root: luajit tests/signs_test.lua
 -- Loads every file of Baggregate.toc with stand-ins for the game's functions, opens the game's bags, moves, loots and
 -- searches items in them, and looks at the signs over the slots: which item has which, how every part of it looks, and
--- how often the game was asked. The bag windows and item buttons stop the test at a written field and at any call they
--- do not have, such as one that hooks them or gives them a script.
+-- how often the game was asked. Also at the line in the tooltip of what is left over from a quest. When something is
+-- left over is in tests/leftovers_test.lua. The bag windows and item buttons stop the test at a written field and at
+-- any call they do not have, such as one that hooks them or gives them a script.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -26,6 +27,14 @@ local SIGN_RAISE, OVERLAY_RAISE = 4, 5
 local EVENTS = "BAG_UPDATE GET_ITEM_INFO_RECEIVED INVENTORY_SEARCH_UPDATE"
 local FRAMES_TO_PLAY = 10
 
+local WOLVES, CARAVAN, TROLLS, DELIVERY = 33, 1423, 1424, 1425
+local QUESTS = {
+  [WOLVES] = { title = "Wolves Across the Border", goals = { { "0/2 Gray Wolf Fang", "item" } } },
+  [CARAVAN] = { title = "The Lost Caravan" },
+  [TROLLS] = { title = "Trolls", goals = { { "0/2 Gray Wolf Fang", "item" }, { "0/1 Old Letter", "item" } } },
+  [DELIVERY] = { title = "A Letter to Stormwind" },
+}
+
 -- A bag is written as one letter per slot, "-" for an empty one.
 local ITEMS = {
   p = { name = "Healing Potion", quality = 1, class = 0, subclass = 1 },
@@ -42,15 +51,22 @@ local ITEMS = {
   m = { name = "Mana Agate", quality = 1, class = 4, subclass = 0 },
   r = { name = "Green Recipe", quality = 2, class = 9, subclass = 1 },
   n = { name = "Small Bag", quality = 1, class = 1, subclass = 0, equipLoc = "INVTYPE_BAG" },
+  f = { name = "Gray Wolf Fang", quality = 1, class = 12, subclass = 0, isQuestItem = true, bind = 4 },
+  t = { name = "Bound Letter", quality = 1, class = 15, subclass = 0, startsQuest = CARAVAN, isBound = true },
+  y = { name = "Bound Key", quality = 2, class = 13, subclass = 0, startsQuest = CARAVAN, isBound = true },
+  w = { name = "Bound Sword", quality = 3, class = 2, subclass = 7, equipLoc = "INVTYPE_WEAPON",
+    startsQuest = CARAVAN, isBound = true },
 }
-local itemByLink = {}
+QUESTS[WOLVES].takes = {} -- filled below, because the numbers of the items are only known there
+local itemByLink = {} -- also by their number
 do
   local nextID = 100
   for letter, item in pairs(ITEMS) do
     item.id, item.link, item.price, item.letter = nextID, "link of " .. item.name, 10, letter
-    itemByLink[item.link] = item
+    itemByLink[item.link], itemByLink[item.id] = item, item
     nextID = nextID + 1
   end
+  QUESTS[WOLVES].takes[ITEMS.f.id] = 2
 end
 
 -- What the build sheet says of each part, as describe below writes it
@@ -136,17 +152,24 @@ end
 -- isOff: whether the player has switched the signs off before.
 -- isLate: whether the bag windows still count as out of sight when the game says that the interface is back. That is
 -- not known, so both have to be right.
+-- log, done: lists of quests. With one of them the character enters the world, and five seconds have passed since then.
+-- leftovers: [letter] = { quest, how many are left }, what the game has saved
 local function newGame(bags, case)
   case = case or {}
   local game = { bags = bags, unknown = {}, colors = {}, sounds = {}, atlasInfo = nil }
+  local now = 1000
   for quality, color in pairs(COLORS) do
     game.colors[quality] = { r = color[1], g = color[2], b = color[3] }
   end
-  local after, nextFrame = standIns.newAfter(function() return 1000 end)
+  local after, nextFrame = standIns.newAfter(function() return now end)
   local hook, runHooks = standIns.newHooks()
-  local signGlobals, tellContext = standIns.newSignGlobals()
+  local signGlobals, tellContext, quests = standIns.newSignGlobals()
   local callbacks = {}
-  game.nextFrame, game.tellContext = nextFrame, tellContext
+  game.nextFrame, game.tellContext, game.quests = nextFrame, tellContext, quests
+  function game.pass(seconds)
+    now = now + seconds
+    for _ = 1, 2 do nextFrame() end -- what happens in the first frame can ask for a redraw
+  end
 
   -- Our own frames
 
@@ -218,7 +241,8 @@ local function newGame(bags, case)
     local item = getItem(bag, slot)
     if not item then return end
     return strict("slotInfo", {
-      itemID = item.id, hyperlink = item.link, itemName = item.name, isBound = false, stackCount = 1, iconFileID = 1,
+      itemID = item.id, hyperlink = item.link, itemName = item.name, isBound = item.isBound or false, stackCount = 1,
+      iconFileID = 1,
       hasNoValue = false, quality = game.unknown[item.letter] ~= "quality" and item.quality or nil,
     }, { quality = true })
   end
@@ -246,7 +270,17 @@ local function newGame(bags, case)
       end
       return
     end
-    return item.name, link, item.quality, 1, 1, "type", "subtype", 1000, "", 1, item.price
+    return item.name, link, item.quality, 1, 1, "type", "subtype", 1000, "", 1, item.price, item.class, item.subclass,
+      item.bind or 0
+  end
+  local function getItemCount(itemID, isWithBank)
+    count("GetItemCount")
+    assert(isWithBank, "the bank is left out")
+    local number = 0
+    for _, letters in pairs(game.bags) do
+      number = number + select(2, letters:gsub(itemByLink[itemID].letter, ""))
+    end
+    return number
   end
 
   -- The game's bag windows and item buttons. What the test knows about them is kept outside of them.
@@ -388,10 +422,26 @@ local function newGame(bags, case)
     nextFrame()
   end
 
+  -- The quests, and the tooltip of an item
+
+  quests.all, quests.fire, quests.pass = QUESTS, fire, game.pass
+  function quests.take(quest) -- from the backpack
+    for itemID, number in pairs(quest.takes) do
+      game.bags[0] = game.bags[0]:gsub(itemByLink[itemID].letter, "-", number)
+    end
+    fire("BAG_UPDATE", 0)
+    paintAll()
+  end
+  local function writeGold(_, text) return "|cffffcc00" .. text .. "|r" end
+  local gold = { r = 1, g = 0.8, b = 0, WrapTextInColorCode = writeGold }
+  local tooltipGlobals, tooltip = standIns.newTooltip(gold)
+  game.tooltip = tooltip
+  -- What the addon writes into the tooltip while the player points at a slot
+  function game.explain(bag, slot) return tooltip.showItem("GetBagItem", bag, slot) end
+
   -- Loading
 
   local function doNothing() end
-  local gold = { r = 1, g = 0.8, b = 0 }
   local slashCommands = {}
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
@@ -405,7 +455,10 @@ local function newGame(bags, case)
       GetContainerNumSlots = function(bag) return #(game.bags[bag] or "") end,
       GetContainerItemInfo = getContainerItemInfo, GetContainerItemQuestInfo = getQuestInfo,
     }),
-    C_Item = strict("C_Item", { GetItemInfo = getItemInfo, GetItemInfoInstant = getItemInfoInstant }),
+    C_Item = strict("C_Item", {
+      GetItemInfo = getItemInfo, GetItemInfoInstant = getItemInfoInstant, GetItemCount = getItemCount,
+      GetItemSpell = function() end,
+    }),
     hooksecurefunc = hook, C_Timer = { After = after },
     EventRegistry = {
       RegisterCallback = function(_, event, func, owner)
@@ -420,10 +473,11 @@ local function newGame(bags, case)
     }),
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 }, ItemClass = { Armor = 4 },
+      ItemQualityMeta = { NumValues = 9 }, ItemClass = { Armor = 4, Questitem = 12 }, ItemBind = { Quest = 4 },
+      QuestFrequency = { Default = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       AddOnRestrictionType = { Combat = 0 },
-      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
 
     -- Only for our windows
@@ -445,7 +499,7 @@ local function newGame(bags, case)
   for index = BACKPACK, KEYRING do globals["ContainerFrame" .. index] = windows[index].window end
   for _, values in ipairs({
     standIns.newHistoryGlobals(createFrame, game), standIns.newOptionsGlobals(game, createFrame, uiParent),
-    standIns.newButtonGlobals(game), standIns.newXPGlobals(), (standIns.newTooltip(gold)), signGlobals,
+    standIns.newButtonGlobals(game), standIns.newXPGlobals(), tooltipGlobals, signGlobals,
     standIns.texts.English,
   }) do
     for name, value in pairs(values) do globals[name] = value end
@@ -464,7 +518,22 @@ local function newGame(bags, case)
   standIns.loadFiles(game, toc, environment, game.ns)
   globals.BaggregateDB = { opensWithBags = false }
   if case.isOff then globals.BaggregateDB.itemSigns = false end
+  if case.leftovers then
+    globals.BaggregateCharacterDB = { leftovers = {} }
+    for letter, entry in pairs(case.leftovers) do
+      globals.BaggregateCharacterDB.leftovers[ITEMS[letter].id] = {
+        quest = entry[1], title = QUESTS[entry[1]].title, left = entry[2],
+      }
+    end
+  end
   fire("ADDON_LOADED", "Baggregate")
+  if case.log or case.done then
+    for index, id in ipairs(case.log or {}) do quests.log[index] = id end
+    for _, id in ipairs(case.done or {}) do quests.done[id] = true end
+    fire("PLAYER_ENTERING_WORLD", true, false)
+    game.pass(5)
+    quests.takeCounts()
+  end
   for _, object in ipairs(created) do
     assert(not slots[object.parent], "a frame inside a slot")
     for index = COMBINED, KEYRING do
@@ -986,6 +1055,126 @@ do
   expectEqual("bags opened afterwards", game.look(), "1:U")
 end
 
+-- What is left over from a quest
+
+local CHECK = "<checkmark-minimal 15x15 at 0 -2> "
+local LEFT = CHECK .. "Left over from |cffffcc00Wolves Across the Border|r (white)"
+local STARTS = CHECK .. "Starts |cffffcc00The Lost Caravan|r, which you have done. (white)"
+local UNNAMED = CHECK .. "Starts a quest that you have done. (white)"
+
+do
+  local game = newGame({ [0] = "ffqst-", [1] = "wl", [-1] = "yk" }, {
+    done = { WOLVES, CARAVAN }, log = { DELIVERY }, leftovers = { f = { WOLVES, 2 } },
+  })
+  game.open(BACKPACK, BAG_1, KEYRING)
+  expectEqual("the checks", game.look(), "0:LLQWL_ 1:LQ -1:LK") -- a check has the ring of the quality too
+  for slot, expected in ipairs({ LEFT, LEFT, "", "", STARTS, "" }) do
+    expectEqual("tooltip in the backpack, slot " .. slot, game.explain(0, slot), expected)
+    expectEqual("the same once more, slot " .. slot, game.explain(0, slot), expected)
+  end
+  expectEqual("tooltip of a sword that starts a quest", game.explain(1, 1), STARTS)
+  expectEqual("tooltip of a letter that is not bound", game.explain(1, 2), "")
+  expectEqual("tooltip in the keyring", game.explain(-1, 1), STARTS)
+  expectEqual("tooltip of another key", game.explain(-1, 2), "")
+
+  -- The same item elsewhere, or in another tooltip. These bags of the bank do not exist in this test.
+  for _, bag in ipairs({ -3, -2, 6, 15 }) do
+    expectEqual("tooltip in the bank, bag " .. bag, game.explain(bag, 1), "")
+  end
+  expectEqual("tooltip of a link", game.tooltip.showItem("GetHyperlink", ITEMS.f.link), "")
+  expectEqual("tooltip of what the character wears", game.tooltip.showItem("GetInventoryItem", "player", 1), "")
+  game.tooltip.showItemElsewhere()
+
+  -- A sign that gets dark, and the highlight
+  game.search("letter")
+  expectEqual("the checks during a search", game.look(), "0:llqwL_ 1:lQ -1:lk")
+  game.search(nil)
+
+  -- The game counts something else, or tells less
+  game.quests.accept(TROLLS)
+  expectEqual("a quest asks for the fangs", game.look(), "0:QQQWL_ 1:LQ -1:LK")
+  expectEqual("the tooltip then", game.explain(0, 1), "")
+  game.quests.abandon(TROLLS)
+  expectEqual("that quest is abandoned", game.look(), "0:LLQWL_ 1:LQ -1:LK")
+  game.change({ [0] = "ffqstf" })
+  expectEqual("one fang more", game.look(), "0:QQQWLQ 1:LQ -1:LK")
+  expectEqual("the tooltip of it", game.explain(0, 6), "")
+
+  -- What an item with nothing to say costs
+  local created = #game.created
+  for slot = 3, 4 do
+    game.takeQuestions()
+    game.quests.takeCounts()
+    game.explain(0, slot)
+    expectEqual("one read of one slot", game.takeQuestions() .. game.quests.takeCounts(),
+      "GetContainerItemInfo 1, GetContainerItemQuestInfo 1, GetItemInfoInstant 1")
+  end
+  game.explain(0, 5)
+  expectEqual("new frames for the tooltip", #game.created, created)
+
+  -- Off: no sign and no line
+  game.ns.switchSigns(false)
+  game.takeQuestions()
+  expectEqual("tooltip while the signs are off", game.explain(0, 5) .. game.explain(-1, 1), "")
+  expectEqual("questions while the signs are off", game.takeQuestions(), "")
+  game.ns.switchSigns(true)
+  expectEqual("tooltip after they were switched on", game.explain(0, 5), STARTS)
+
+  -- The quality is not known, so there is no sign. Then the tooltip has no line either.
+  game.unknown.t = "quality"
+  game.change({ [0] = "ffqst-" })
+  expectEqual("a check without its quality", game.look(), "0:QQQW__ 1:LQ -1:LK")
+  expectEqual("tooltip without a check", game.explain(0, 5), "")
+end
+
+do
+  local title = QUESTS[CARAVAN].title
+  QUESTS[CARAVAN].title = nil
+  local game = newGame({ [0] = "t" }, { done = { CARAVAN } })
+  game.open(BACKPACK)
+  expectEqual("the check without the name of the quest", game.look(), "0:L")
+  expectEqual("tooltip without the name of the quest", game.explain(0, 1), UNNAMED)
+  QUESTS[CARAVAN].title = "100% %s" -- not a pattern
+  expectEqual("tooltip with an odd name", game.explain(0, 1),
+    CHECK .. "Starts |cffffcc00100% %s|r, which you have done. (white)")
+  QUESTS[CARAVAN].title = title
+end
+
+-- Handed in with open bags, and with the bags closed and the signs off ("Switched off meanwhile")
+for _, isOff in ipairs({ false, true }) do
+  for _, order in ipairs({ "recorded", "removed first", "never" }) do
+    local at = (", %s%s"):format(order, isOff and ", switched off" or "")
+    local game = newGame({ [0] = "fff" }, { log = { WOLVES }, isOff = isOff })
+    if not isOff then
+      game.open(BACKPACK)
+      expectEqual("before handing in" .. at, game.look(), "0:QQQ")
+    end
+    game.quests.openWindow(WOLVES)
+    game.quests.handIn(WOLVES, order)
+    if isOff then
+      expectEqual("no sign" .. at, game.countSigns(), "0 0")
+      game.ns.switchSigns(true)
+      game.open(BACKPACK)
+    end
+    expectEqual("one too many" .. at, game.look(), "0:__L")
+    expectEqual("tooltip of the one too many" .. at, game.explain(0, 3), LEFT)
+  end
+end
+
+-- "Right after logging in": the bags are opened at once.
+do
+  local game = newGame({ [0] = "ft" }, { done = { WOLVES, CARAVAN }, leftovers = { f = { WOLVES, 1 } } })
+  game.open(BACKPACK)
+  game.fire("PLAYER_LEAVING_WORLD")
+  game.pass(10)
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  game.pass(4.9)
+  expectEqual("after a loading screen with open bags", game.look(), "0:QQ")
+  expectEqual("the tooltip then", game.explain(0, 1), "")
+  game.pass(0.1)
+  expectEqual("five seconds after it", game.look(), "0:LL")
+end
+
 -- The bags work as without signs
 
 do
@@ -1025,6 +1214,7 @@ do
   local before = #game.created
   game.open(unpack(ALL))
   expectEqual("six bags opened in one frame", game.takeQuestions(), ONE_REDRAW)
+  expectEqual("nobody asks about quests", game.quests.takeCounts(), "")
   expectEqual("signs of 128 slots", game.countSigns(), "128 128")
   expectEqual("a sign is a frame with four pictures", #game.created - before, 128 * 5)
 
@@ -1049,6 +1239,35 @@ do
     [0] = fillBag(16, "s"), [-1] = fillBag(16, "s") })
   expectEqual("a missing quality is a fourth question", game.takeQuestions(),
     "GetContainerItemInfo 128, GetContainerItemQuestInfo 105, GetItemInfo 1, GetItemInfoInstant 105")
+end
+
+-- The same with ten items that are left over, and with one that starts a finished quest
+do
+  local FILLED = ("psqacgbhr"):rep(3):sub(1, 24)
+  local game = newGame({ [-1] = FILLED:sub(1, 16), [0] = ("f"):rep(10) .. "tpsqac", FILLED, FILLED, FILLED, FILLED }, {
+    done = { WOLVES, CARAVAN }, log = { DELIVERY }, leftovers = { f = { WOLVES, 10 } },
+  })
+  local SLOTS = "GetContainerItemInfo 128, GetContainerItemQuestInfo 128, "
+  local NOTED = "HaveQuestData 1, IsOnQuest 1, IsQuestFlaggedCompleted 11, IsRepeatableQuest 1"
+  game.takeQuestions()
+  game.open(BACKPACK, BAG_1, BAG_2, BAG_3, BAG_4, KEYRING)
+  expectEqual("ten checks and one more", game.look():match("0:%a+"), "0:LLLLLLLLLLLUWQAM")
+  expectEqual("questions with ten items", game.takeQuestions(), SLOTS .. "GetItemCount 10, GetItemInfoInstant 128")
+  expectEqual("the log is read once", game.quests.takeCounts(), "GetInfo 2, GetNumQuestLogEntries 1, "
+    .. "GetNumQuestObjectives 1, GetQuestObjectives 1, GetTitleForQuestID 1, HaveQuestData 2, "
+    .. "IsFailed 1, IsOnQuest 1, IsQuestFlaggedCompleted 11, IsRepeatableQuest 1")
+
+  for _ = 1, 20 do game.fire("QUEST_LOG_UPDATE") end
+  for _ = 1, 20 do game.fire("BAG_UPDATE", 0) end
+  game.pass(0)
+  expectEqual("questions after forty events", game.takeQuestions(),
+    SLOTS .. "GetItemCount 11, GetItemInfoInstant 128") -- one of them to tidy up, all fangs being one item
+  expectEqual("the log is read once after forty events",
+    game.quests.takeCounts():match("GetNumQuestLogEntries %d+"), "GetNumQuestLogEntries 1")
+  game.fire("BAG_UPDATE", 0)
+  game.pass(0)
+  expectEqual("the log is not read for a change in the bags", game.quests.takeCounts(),
+    "GetTitleForQuestID 1, " .. NOTED)
 end
 
 print("signs_test: ok")

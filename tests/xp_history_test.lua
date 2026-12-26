@@ -161,7 +161,7 @@ local function newGame(entries, options)
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
-      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
     NineSliceUtil = {

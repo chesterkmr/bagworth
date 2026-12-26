@@ -25,7 +25,7 @@ local SLOT_SIZE = 37
 -- The signs of the preview, by their picture
 local SIGNS = {
   ["bags-junkcoin"] = "coin", QuestNormal = "!", ["Warfronts-BaseMapIcons-Empty-Armory"] = "shield",
-  Crosshair_buy_32 = "pouch",
+  Crosshair_buy_32 = "pouch", ["checkmark-minimal"] = "check",
 }
 
 local function expectEqual(name, actual, expected)
@@ -211,7 +211,7 @@ local function newGame(saved, arrival, fields, texts)
       AddOnRestrictionType = { Combat = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       ItemClass = { Key = 13 },
-      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     C_Item = strict("C_Item", {
       GetItemClassInfo = function(class) return assert(class == 13 and "Key", "the addon asks for another class") end,
@@ -651,7 +651,7 @@ local IN_A_FIGHT = "Baggregate: You can't do that while in combat"
 -- The first preview at first, as game.slots() and game.signs() say it. The colors are those of this test: 0.66 is the
 -- gray of the bags. The rings of Poor and Common have 0.7 times their color.
 local GLOWING = "no border *, 0.66 ., 0.66 *, 0.2 *, no border ., 0.3 *"
-local SIGNED = "coin 0, ! 0.07 ., ! 0.07, shield 0.2, coin 0 ., pouch 0.3"
+local SIGNED = "coin 0, ! 0.07 ., check 0.07, shield 0.2, coin 0 ., pouch 0.3"
 local UNSIGNED = "none, none, none, none, none, none"
 
 -- The places, all from the build sheet
@@ -1090,6 +1090,7 @@ local EXPLANATIONS = {
     "<Mobile-Herbalism 14x14>" .. white("Reagents"),
     "<Crosshair_WorkOrders_32 14x14>" .. white("Recipes"),
     "<QuestNormal 14x14>" .. white("Quest Items"),
+    "<checkmark-minimal 14x14>" .. white("Quest items left over"),
     "<Interface\\Icons\\INV_Misc_Key_14 14x14, 3 60 3 60 of 64x64>" .. white("Key"),
     "<gamepad-radial-icon-bags 14x14>" .. white("Bags"),
     "<bags-junkcoin 14x14>" .. white("Other gray items"),
@@ -1205,6 +1206,7 @@ do -- the words come from the client, ours stay English
     "<Mobile-Herbalism 14x14>" .. white("Reagenzien"),
     "<Crosshair_WorkOrders_32 14x14>" .. white("Rezepte"),
     "<QuestNormal 14x14>" .. white("Questgegenstände"),
+    "<checkmark-minimal 14x14>" .. white("Quest items left over"),
     "<Interface\\Icons\\INV_Misc_Key_14 14x14, 3 60 3 60 of 64x64>" .. white("Schlüssel"),
     "<gamepad-radial-icon-bags 14x14>" .. white("Taschen"),
     "<bags-junkcoin 14x14>" .. white("Other gray items"),
@@ -1308,7 +1310,7 @@ for _, isOpen in ipairs({ true, false }) do
   expectEqual("the slots with a color for Poor" .. at, game.slots(),
     "0.8 *, 0.66 ., 0.66 *, 0.2 *, 0.8 ., 0.9 *") -- the game gives them a border then too
   expectEqual("the signs with other colors for Poor and Rare" .. at, game.signs(),
-    "coin 0.56, ! 0.07 ., ! 0.07, shield 0.2, coin 0.56 ., pouch 0.9")
+    "coin 0.56, ! 0.07 ., check 0.07, shield 0.2, coin 0.56 ., pouch 0.9")
   change(function() game.setColorblind(true) end)
   expectEqual("the sample in colorblind mode" .. at, game.sample(), "Rare, 4 gold 20 silver, 0.9, 12 14")
   change(function() game.setColorblind(false) end)

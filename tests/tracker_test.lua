@@ -178,7 +178,7 @@ local function newGame(saved, now, arrival, texts, prices)
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
-      StatusBarInterpolation = { ExponentialEaseOut = 1 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
     NineSliceUtil = {
@@ -1695,6 +1695,8 @@ end
 
 local function newWaiting()
   local game = newGame(nil, 1000, "login", nil, { [CLOTH] = 13 })
+  game.pass(5) -- what Leftovers.lua waits for after a login, so that the frames below have only what the tracker does
+  for _ = 1, 2 do game.nextFrame() end
   game.type("tracker")
   game.press("Start")
   game.lootItem(SWORD, 2)

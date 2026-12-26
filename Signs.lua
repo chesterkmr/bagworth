@@ -1,5 +1,6 @@
 -- The round signs on the items in the game's open bags. The picture of a sign says which type the item has, and its
--- ring has the color of the quality. Also the switch for them, and the list that says what each picture means.
+-- ring has the color of the quality. Also the switch for them, the list that says what each picture means, and the line
+-- in the tooltip of an item that is left over from a finished quest.
 -- They lie over the slots of the game. Never write a field of a bag window or of a slot, hook one or give one a script,
 -- and never create a frame inside one: the game could then block using items in combat. A sign gets neither the mouse
 -- nor a script, so that every click goes through to the slot.
@@ -109,6 +110,7 @@ function ns.getSignLegend()
     { kind = "material", word = BAG_FILTER_REAGENTS },
     { kind = "recipe", word = AUCTION_CATEGORY_RECIPES },
     { kind = "quest", word = BAG_FILTER_QUEST_ITEMS },
+    { kind = "leftover", word = "Quest items left over" },
     { kind = "key", word = C_Item.GetItemClassInfo(Enum.ItemClass.Key) },
     { kind = "bag", word = HUD_EDIT_MODE_BAGS_LABEL },
     { kind = "junk", word = "Other gray items" },
@@ -165,6 +167,15 @@ local function followWindows()
   return isNeeded
 end
 
+-- Returns the item in a slot, nil for none, the kind of its sign, nil while the game does not know its type or quality,
+-- and what ns.getLeftover says of it.
+local function readSign(bag, slot)
+  local item = ns.readSlot(bag, slot)
+  local kind = item and ns.getItemType(item)
+  local leftover = kind and ns.getLeftover(item)
+  return item, leftover and "leftover" or kind, leftover
+end
+
 local function redraw()
   isRedrawQueued = false
   if not followWindows() then return end
@@ -176,8 +187,10 @@ local function redraw()
       for _, button in window:EnumerateValidItems() do
         -- The slots of a bag collapsed in the controller interface count as visible but have no place.
         local hasPlace = button:IsVisible() and button:GetLeft()
-        local item = hasPlace and ns.readSlot(button:GetBagID(), button:GetID())
-        local kind = item and ns.getItemType(item)
+        local item, kind
+        if hasPlace then
+          item, kind = readSign(button:GetBagID(), button:GetID())
+        end
         if kind then
           used = used + 1
           -- Never create it inside the bag window, and give it the window as its parent each time, before the level.
@@ -246,3 +259,28 @@ EventRegistry:RegisterCallback("UI.TopLevelParentShown", ns.redrawSigns, eventFr
 EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", ns.redrawSigns, eventFrame)
 -- The bank, enchanting or feeding a pet, for which the game darkens what does not fit
 ItemButtonUtil.RegisterCallback(ItemButtonUtil.Event.ItemContextChanged, ns.redrawSigns, eventFrame)
+
+-- The line in the tooltip
+
+-- By the kind of ns.getLeftover. %s is the name of the quest.
+local REASONS = {
+  surplus = "Left over from %s",
+  starter = "Starts %s, which you have done.",
+}
+local UNNAMED_REASON = "Starts a quest that you have done." -- only a starter can have a quest without a name
+
+-- This is the game's own way for addons to add a line, so nothing is hooked. It runs for every tooltip of an item, and
+-- several times a second while the player points at one.
+TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
+  if tooltip ~= GameTooltip or not ns.areSignsOn() then return end
+  local info = tooltip:GetProcessingTooltipInfo()
+  if info.getterName ~= "GetBagItem" then return end
+  local bag, slot = info.getterArgs[1], info.getterArgs[2]
+  if bag < Enum.BagIndex.Keyring or bag > NUM_TOTAL_EQUIPPED_BAG_SLOTS then return end -- the bank
+
+  local _, _, leftover = readSign(bag, slot)
+  if not leftover then return end
+  local quest = leftover.title and NORMAL_FONT_COLOR:WrapTextInColorCode(leftover.title)
+  local reason = quest and REASONS[leftover.kind]:format(quest) or UNNAMED_REASON
+  GameTooltip_AddHighlightLine(tooltip, CreateAtlasMarkup(PICTURES.leftover.atlas, 15, 15, 0, -2) .. " " .. reason)
+end)

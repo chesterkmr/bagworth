@@ -50,15 +50,15 @@ Groups 2 to 7 belong into one version.
 
 ## 5. Left over: rules A and B
 
-- [ ] 5.1 `GuardList.lua` from [guard-list.md](guard-list.md), with its credit line. Verify the new `tests/leftovers_test.lua` checks the copy with the four numbers under "To check the copy": how many, the first, the last, the sum
-- [ ] 5.2 `Leftovers.lua`: what the quests in the log still ask for (decision 13). Verify all checks pass, and `tests/leftovers_test.lua` covers each row of the table there, and:
+- [x] 5.1 `GuardList.lua` from [guard-list.md](guard-list.md), with its credit line. Verify the new `tests/leftovers_test.lua` checks the copy with the four numbers under "To check the copy": how many, the first, the last, the sum
+- [x] 5.2 `Leftovers.lua`: what the quests in the log still ask for (decision 13). Verify all checks pass, and `tests/leftovers_test.lua` covers each row of the table there, and:
   - "Only a delivery in the log", also together with a quest that asks for something else
   - a quest without its data: asked for once, then answered with success, answered without success, and never answered
   - a loading screen during which every quest has no rows and still says that it has its data; five seconds after it; a second one within the five seconds
   - rows without a type, with an empty text, with a count and no name in the three forms of the languages, and texts with the name before and behind the count
   - a quest below a closed heading
   - the log is read once for many items, and again after each of the events
-- [ ] 5.3 Rule A and the noted items (decision 11). Verify the test covers:
+- [x] 5.3 Rule A and the noted items (decision 11). Verify the test covers:
   - "One too many" in the recorded order of events, with `QUEST_REMOVED` first and `QUEST_TURNED_IN` a minute later, and without `QUEST_TURNED_IN`
   - "The quest takes every copy", "Abandoned", "Repeatable quest" for both ways to know it, "The game is late"
   - "More arrive", also with the bags closed and in the first five seconds after a login, and one used up and a new one handed out
@@ -66,9 +66,9 @@ Groups 2 to 7 belong into one version.
   - an item with a use, one of another class, one with another bind type, a required item without an ID
   - the quest is accepted again
   - "Reload in between" at each step between the window and the flag, "Another character", a damaged table and damaged entries, and a table that v0.0.8-alpha has saved again
-- [ ] 5.4 Rule B, the guard list and the order (decisions 12 and 14). Verify the test covers all scenarios of "What starts a finished quest" and "Never on what another quest needs", a starter that is not bound, one whose quest is repeatable, one whose quest data is missing at first, and from the guard list for rule A 750, 921 and 3901, for rule B 3706, 11463 and 18706, and each of the five numbers added by hand
-- [ ] 5.5 The check on the slots, in the preview and in the list, and the line in the tooltip (decisions 14 and 15; sheet, "The leftover" and "Words"). Verify all checks pass, `tests/options_test.lua` has the check on the third slot and the eleventh line, and `tests/signs_test.lua` covers all scenarios of "The tooltip says why" that need no rule C, the exact text of rules A and B with picture and colors, a tooltip that is not the game's shared one, a slot of the bank, a link, the keyring, the switch off, and that a quest with nothing to say costs one read of one slot
-- [ ] 5.6 Verify the limits again with 128 slots of which ten are noted: the log is read once per redraw (decision 9), and no item outside the noted ones and the starters asks for anything about quests
+- [x] 5.4 Rule B, the guard list and the order (decisions 12 and 14). Verify the test covers all scenarios of "What starts a finished quest" and "Never on what another quest needs", a starter that is not bound, one whose quest is repeatable, one whose quest data is missing at first, and from the guard list for rule A 750, 921 and 3901, for rule B 3706, 11463 and 18706, and each of the five numbers added by hand
+- [x] 5.5 The check on the slots, in the preview and in the list, and the line in the tooltip (decisions 14 and 15; sheet, "The leftover" and "Words"). Verify all checks pass, `tests/options_test.lua` has the check on the third slot and the eleventh line, and `tests/signs_test.lua` covers all scenarios of "The tooltip says why" that need no rule C, the exact text of rules A and B with picture and colors, a tooltip that is not the game's shared one, a slot of the bank, a link, the keyring, the switch off, and that a quest with nothing to say costs one read of one slot
+- [x] 5.6 Verify the limits again with 128 slots of which ten are noted: the log is read once per redraw (decision 9), and no item outside the noted ones and the starters asks for anything about quests
 
 ## 6. Left over: rule C
 

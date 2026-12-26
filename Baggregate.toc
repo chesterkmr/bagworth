@@ -16,9 +16,11 @@ Bags.lua
 Earnings.lua
 Zones.lua
 ItemTypes.lua
+GuardList.lua
 Fonts.xml
 UI.lua
 BagButton.lua
+Leftovers.lua
 Signs.lua
 Tracker.lua
 HistoryWindow.lua
