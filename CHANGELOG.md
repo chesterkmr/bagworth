@@ -8,10 +8,10 @@ If you update from v0.0.9-alpha, `/reload` is enough: this version has no new fi
 
 - **"BoE"** in white, in the lower right corner of the item: the piece binds when you equip it, and it is not bound yet. You can still sell it to other players or give it away.
 - **A small lock** on a black disc, in the same corner: the piece is soulbound. "BoE" becomes the lock once the piece is bound, for example after you have worn it.
-- **No mark:** the piece does not bind when you equip it, or the game has not told yet how it binds. Nothing shows which of the two it is. In the second case "BoE" comes by itself.
+- **No mark:** the piece does not bind when you equip it, or the game has not told yet how it binds. Nothing shows which of the two it is. In the second case "BoE" comes by itself if the piece binds when you equip it.
 - **Only weapons and armor have a mark.** Bags, recipes, mounts, the Hearthstone and everything else have none, also if they are bound. A weapon or a piece of armor has none either if it starts a quest or is left over from one, or if the slot holds more than one.
 - **A lock does not keep a vendor from buying the piece.** It only says that the piece is bound to your character.
-- **Boss loot has the lock too, although your group can still get it** for some hours. Only the tooltip of the piece tells you that.
+- **No mark tells you whether your group can still get a piece.** If loot from a boss can still be traded for a while, only its tooltip says so.
 - **Everyone has the marks after the update.** They come and go with the switch "Item signs" on the page Baggregate in the game's options. You cannot switch them off alone, or choose another corner or size.
 - **What the marks mean** is in the tooltip of that switch, below the signs.
 - **There are no marks** in the bank, in the bag panel and in addons that replace the game's bags.

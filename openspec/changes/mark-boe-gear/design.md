@@ -111,7 +111,7 @@ Sources: size and place of the options `Blizzard_Settings_Shared/Blizzard_Settin
 |---|---|
 | `C_Item.GetItemInfo`, return 14, the bind type. Nothing while the item loads | Docs`ItemDocumentation.lua:626, 651`. Used in `Leftovers.lua` |
 | `Enum.ItemBind`: None 0, OnAcquire 1, OnEquip 2, OnUse 3, Quest 4, two unused, and three for the account that no item has | Dump, `LuaEnum.lua:4641` |
-| `isBound`, `stackCount` of `C_Container.GetContainerItemInfo` | Docs`ContainerDocumentation.lua:780, 771`. True at the first `BAG_UPDATE` after taking off a blue piece: W `equip.lua:117-122` |
+| `isBound`, `stackCount` of `C_Container.GetContainerItemInfo` | Docs`ContainerDocumentation.lua:780, 771`. True at the first `BAG_UPDATE` after taking off a blue piece: W `equip.lua:122-127` |
 | `NumberFontNormal` | `Blizzard_Fonts_Shared/Shared/FontStyles.xml:389`; the number of a stack: IB`Shared/ItemButtonTemplate.xml:23` |
 | Atlas `communities-icon-lock`, 24 by 30 | Dump, `AtlasInfo.lua:12293`. Drawn from the art file, not seen in the game |
 | `ITEM_SOULBOUND`, `ITEM_BIND_ON_EQUIP` | Dump, `GlobalStrings/enUS.lua:13046, 12673` |

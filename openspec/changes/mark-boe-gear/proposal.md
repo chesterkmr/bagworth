@@ -4,7 +4,7 @@ Since v0.0.9-alpha every item in the open bags has a sign for its type, but a sw
 
 ## What Changes
 
-**Planned on 2026-12-26, not built yet.**
+**Planned on 2026-12-26. Groups 1 and 2 were built on the same day.** The checks in the game, group 3, are still open.
 
 - **"BoE" on weapons and armor that are not bound yet** and bind when you equip them: in white, in the lower right corner of the slot, where a stack has its number.
 - **A small lock on a black disc on weapons and armor that are bound to you,** in the same corner.
@@ -53,7 +53,7 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 
 1. **A lock does not mean that a vendor refuses the piece.** It only says that the piece is bound to your character. You can sell it to a vendor as before, and it counts in the bag panel as before. Nothing in the game says so, only README.
 2. **Boss loot that your group can still get has the lock too.** The game very likely counts such a piece as bound from the start and still lets you hand it on for some hours. Only its own tooltip tells you that, not the lock.
-3. **A weapon or a piece of armor without a mark does not bind when you equip it, or the game has not told yet how it binds.** Nothing shows which of the two it is. In the second case "BoE" comes by itself as soon as the game tells it. A handful of pieces that bind when you use them have no mark either.
+3. **A weapon or a piece of armor without a mark does not bind when you equip it, or the game has not told yet how it binds.** Nothing shows which of the two it is. In the second case "BoE" comes by itself if the piece binds when you equip it. A handful of pieces that bind when you use them have no mark either.
 4. **Only weapons and armor have marks.** A bag that binds when you equip it, a recipe, a mount or the Hearthstone has none, also if it is bound. Nothing in the game says so, only README.
 5. A weapon or a piece of armor that starts a quest has the "!" and no mark, and one that a finished quest has left has the check and no mark.
 6. If a slot holds more than one, it shows only their number. So a bound stack, for example of Ice Threaded Arrows, has no lock.

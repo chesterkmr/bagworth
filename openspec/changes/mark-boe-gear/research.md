@@ -79,4 +79,4 @@ Client build 1.60.1 (71619), dump 71139, item table 71619. Nothing was run in th
 
 The class "armor" also holds things that nobody can wear, which have the vial, so these numbers are a little higher than those above. Of the six that bind on use, three are for tests or marked as deprecated.
 
-Taking off gear is recorded with a blue piece: in the frame of its `BAG_UPDATE` the slot already reads `isBound=true` (W `equip.lua:117-122`).
+Taking off gear is recorded with a blue piece: in the frame of its `BAG_UPDATE` the slot already reads `isBound=true` (W `equip.lua:122-127`).

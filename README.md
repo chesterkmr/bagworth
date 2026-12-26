@@ -56,12 +56,12 @@ Weapons and armor can also have a mark in the lower right corner, where a stack 
 
 - **"BoE"** in white means that the piece binds when you equip it, and that it is not bound yet. You can still sell it to other players or give it away.
 - **A small lock** on a black disc means that the piece is soulbound. "BoE" becomes the lock by itself once the piece is bound, for example after you have worn it.
-- **No mark** means that the piece does not bind when you equip it, or that the game has not told yet how it binds. Nothing shows which of the two it is. In the second case "BoE" comes by itself. The few pieces that bind when you use them have no mark either.
+- **No mark** means that the piece does not bind when you equip it, or that the game has not told yet how it binds. Nothing shows which of the two it is. In the second case "BoE" comes by itself if the piece binds when you equip it. The few pieces that bind when you use them have no mark either.
 
 What you should know about them:
 
 - **A lock does not keep a vendor from buying the piece.** It only says that the piece is bound to your character. You can sell it to a vendor as before, and it counts in the bag panel as before.
-- **Boss loot has the lock too, although your group can still get it** for some hours. Only the tooltip of the piece tells you that.
+- **No mark tells you whether your group can still get a piece.** Some loot from a boss can be traded for a while with players who could have looted it too. Only the tooltip of the piece says so.
 - **Only weapons and armor have marks.** Bags, recipes, mounts, the Hearthstone and everything else have none, also if they are bound or will be.
 - **A weapon or a piece of armor that starts a quest** has the "!" and no mark. One that is left over from a quest has the check and no mark.
 - **If a slot holds more than one,** only their number is there. So a bound stack, for example of Ice Threaded Arrows, has no lock.
