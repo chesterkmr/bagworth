@@ -52,11 +52,12 @@ Rules:
 
 `BaggregateDB` is saved for the whole account. It holds `hiddenQualities`, with `[quality] = true` for each quality that is switched off, `history`, the list of the saved gold sessions of all characters, and `xpHistory`, the same for XP. `Earnings.lua` says what the entries hold, `Tracker.lua` and `XP.lua` add them, and `HistoryWindow.lua` shows and deletes them. v0.0.7-alpha does not know `xpHistory` and leaves it as it is.
 
-Three more hold settings of the options page. `Options.lua` writes them, `UI.lua` does what they say:
+Four more hold settings of the options page. `Options.lua` writes the first three itself, and `UI.lua` does what they say. The fourth belongs to `Signs.lua` alone.
 
 - `opensWithBags`: `false` if the bag panel should not open with the bags. Anything else means on.
 - `highlight`: `"strong"`, `"frame"`, `"dark"` or `"off"`. Missing means Glow. `ns.getHighlight()` returns it.
 - `textSize`: `"small"`, `"medium"`, `"large"`, `"extraLarge"`, `"huge"` or `"gigantic"`. Missing means the game's. `ns.getTextSize()` returns it. Call `ns.applyTextSize()` after a change.
+- `itemSigns`: `false` while the signs on the items are off. Anything else means on. Only `ns.areSignsOn()` reads it, and only `ns.switchSigns(isOn)` writes it, which also draws at once. The box on the page and `page.OnDefault` call that one. v0.0.8-alpha does not know it and leaves it as it is.
 
 Two more fields hold where the player has dragged the bag panel. `UI.lua` reads and writes them. Both are missing until then and get no default. A value that `UI.lua` does not understand counts as missing and is not deleted.
 
@@ -81,11 +82,16 @@ Two more fields hold how the player has left the two windows: `trackerWindow` an
 - `isOff` is there only while the player has switched this tracker off for the character. Anything else than `true` means on. The other fields stay as they are, so that the window comes back as it was. v0.0.5-alpha does not know it and may leave the session running, so it is paused again at the login.
 - Without a table there, the window is large, and open if there is a session. So it is at the first login of a character, and once after an update from v0.0.4-alpha or older. The table is then saved at once.
 
+Two more fields hold what quests have left. `Leftovers.lua` reads and writes them, also while the signs are off. Each is missing until there is something to note. A damaged table counts as empty, and a damaged entry is dropped. v0.0.8-alpha knows neither and leaves them as they are.
+
+- `leftovers`: `[itemID] = { quest = number, title = text, left = number, isHandedOut = true }`. `left` is how many there were at the last count, with the bank. More of them, or none, and the entry goes. `isHandedOut` is there only for what came for the quest. The entry is made when a quest leaves the log whose window for handing in was open before, also if it was abandoned: only the game's flag for a finished quest makes a check of it.
+- `handedOut`: `[itemID] = questID`, from one second after a quest was accepted until it leaves the log.
+
 For another setting in `BaggregateDB`:
 
 1. Read and write it only after `ADDON_LOADED` with our own addon name. Saved data is not there before that.
 2. Write no default. Ask for the value the way `ns.getHighlight()` does, so that everything unknown counts as the default. `x = x or true` turns a saved `false` back on. Only a table that has to be there, such as `hiddenQualities`, is created in `UI.lua`, behind its own `== nil` check.
-3. Give it a row on the options page, and set it back in `page.OnDefault` in `Options.lua`.
+3. Give it a row on the options page, and set it back in `page.OnDefault` in `Options.lua`. The page is full, see "Options page" in `ui-templates.md` of the skill `wow-addon-design`.
 4. Add no version field and no migration code until the shape of the table changes for the first time.
 
 The bag panel is the only window whose place `UI.lua` saves itself, apart from `top` above. For the others, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them. Reset Position on the options page calls `ns.resetPlaces()`, which uses `SetUserPlaced(false)` to let the client forget its places too. That is not confirmed either, see check 5.5 of `add-options-page`.
@@ -137,6 +143,8 @@ You cannot see the game. Give the user the steps that match the change, wait for
 - [ ] Drag the bag panel above the bags, and to a corner while the bags are closed. `/reload`: it opens at both places again. A right-click on its title puts it back, on the left and in the middle
 - [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag
 - [ ] Click the coin at the top of the bags twice: the bag panel closes and opens. Swap a bag, and switch between combined and separate bags, each once with the panel open and once closed: panel and coin stay as they were
+- [ ] Open the bags, combined and separate, and the keyring: every item has its sign in the upper right corner, and an empty slot has none. Move, split, sort, loot and search, also in a fight and by clicking exactly on a sign: each sign stays with its item and gets dark with its slot. Switch "Item signs" off and on beside open bags
+- [ ] Hand in a quest with one more of an item than it asks for, of one that no other quest needs: if one stays, it has the check, and its tooltip names the quest. `/reload`: "!" at first, the check after about five seconds.
 - [ ] Open the window with empty bags, or as close to that as possible
 - [ ] Open and close it in combat, and make a tracker small and large there
 - [ ] Compare one row with the tooltip prices of its items, stacks included

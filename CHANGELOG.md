@@ -1,5 +1,35 @@
 ## v0.0.9-alpha (unreleased)
 
+For WoW Forever. **Every item in your open bags now has a small round sign** that shows what kind of item it is. **Quest items that a finished quest has left** in your bags have a sign with a check.
+
+After the update, restart the game completely: this version has four new files, `ItemTypes.lua`, `GuardList.lua`, `Leftovers.lua` and `Signs.lua`, and `/reload` may not load them.
+
+### Signs on your items
+
+- **The sign** is in the upper right corner of each item, in the game's own bags and in the keyring. There are ten: a key, "!" for quests, a sword for weapons, a shield for armor, a vial for potions and food, a leaf for reagents, a scroll for recipes, a backpack for bags, a coin for gray odds and ends, and a pouch for everything else.
+- **The ring around it** has the color of the item's quality.
+- **Everyone has the signs after the update.** To switch them off, use "Item signs" on the page Baggregate in the game's options. It counts for all your characters. It switches off all signs at once, the check too. You cannot choose another corner or size.
+- **What each sign means** is in the tooltip of that switch.
+- **The type is the game's own.** A few things have a sign you may not expect: Juju Power and Darkmoon cards count as quest items, and the Silver Skeleton Key has the vial.
+- **An item that starts a quest** has the "!", also if it is a sword or a recipe.
+- **There are no signs** in the bank, in the bag panel and in addons that replace the game's bags.
+- **If the addon Simple Item Level** writes its number into the same corner, the sign lies over it. That addon can move its number.
+
+### Items left over from a quest
+
+- **A light sign with a dark check** means that a quest you have done has left the item in your bags. Point at the item: the end of its tooltip says which quest it was.
+- **An item gets it** if it stays after you hand in a quest that asked for it, if it starts a quest that you have done, or if it was handed out for a quest or used in it.
+- **The check is no promise.** It only says where the item is from. A later quest can still ask for it, and only one of the three texts in the tooltip warns you of that. Whether you keep the item is your own decision. The addon never sells, deletes or moves anything.
+- **Quests from before the update leave no check,** except through items that start one of them: these have it if you have done that quest.
+- **These never get a check:** 640 items on a list, most of them because two or more quests name them, what is left of a quest that can be repeated, what can be sold or is not bound to a quest, and an item that was handed out for a quest if that is not certain. Nothing in the game says why.
+- **No item has a check** for five seconds after logging in, `/reload` or a loading screen, and while a failed quest without goals is in your log.
+- **While a quest in your log asks for the item,** offers it for use or has handed it out, the item has no check.
+- **If you get more of an item than was left over,** the check is gone until another quest leaves some of it.
+- **What is left over is noted for each character,** also while the signs are switched off.
+- **If you go back to v0.0.8-alpha,** the quests that you hand in there leave no check, except through items that start one of them.
+
+### The highlight in the bags
+
 - **Point at a row** and the other slots go dark up to their edge: the darkening now also covers the gold frame of quest items and the light of new items.
 
 ## v0.0.8-alpha

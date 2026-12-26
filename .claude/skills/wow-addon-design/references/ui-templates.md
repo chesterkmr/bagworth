@@ -66,7 +66,7 @@ Source: `Blizzard_Fonts_Shared/Shared/FontStyles.xml:444-457`, sizes in `Fonts.x
 | `Settings.RegisterAddOnCategory(category)` | 134 |
 | `Settings.OpenToCategory(categoryID, scrollToElementName)` | 144 |
 
-- **A new setting is one more row,** drawn by hand with `addSwitch` or `addList`. The build sheet of `add-options-page` has all sizes. The page has no scroll bar, and there is room for one more row of 26. A second one needs a scroll bar.
+- **A new setting is one more row,** drawn by hand with `addSwitch` or `addList`. The build sheet of `add-options-page` has all sizes. The page has no scroll bar and is full: it ends at 584 of 601, since `mark-item-types` took the last free row. The next setting needs a scroll bar or another page.
 - **Not the page with a list** (`Settings.RegisterVerticalLayoutCategory`, line 154), although the game draws its rows by itself. Lists of addons break the search of the options: typing a word there can end in "blocked from an action only available to the Blizzard UI" (`github.com/Stanzilla/WoWUIBugs/issues/873`, reported on Forever too, build 70170). Another Forever addon notes the same for options hidden with a `shown` condition.
 - **The price:** the search of the options does not find our settings.
 - **Not `Settings.RegisterAddOnSetting`** either (line 174). It belongs to the list and writes the default into our saved table, so a later default would never reach anyone.

@@ -1,6 +1,6 @@
 # WoW API confirmed for Forever
 
-Read in Blizzard's UI source for build 1.60.1 (71542) between 2026-12-22 and 2026-12-26, unless a row says otherwise. Build 71619 differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`. Nothing here was run in game, except the readings under "Where the character is".
+Read in Blizzard's UI source for build 1.60.1 (71542) between 2026-12-22 and 2026-12-26, unless a row says otherwise. Build 71619 differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`. Nothing here was run in game, except the readings under "Where the character is". One thing was seen in a screenshot, see "Not confirmed".
 
 Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/`. `Docs/` stands for `Blizzard_APIDocumentationGenerated/`. Line numbers move with new builds: search for the name.
 
@@ -11,6 +11,14 @@ Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/A
 | `C_Container.GetContainerNumSlots(bag)` | Returns the number of slots | `Docs/ContainerDocumentation.lua:313` |
 | `C_Container.GetContainerItemInfo(bag, slot)` | Returns one table, or nothing for an empty slot | `:192`, fields `:766` |
 | `C_Item.GetItemInfo(itemInfo)` | 18 returns, or nothing while the item loads | `Docs/ItemDocumentation.lua:626` |
+| `C_Item.GetItemInfoInstant(itemInfo)` | Returns 1 item ID, 4 the place where it is worn, 6 class, 7 subclass. May return nothing. The item cannot be worn if return 4 is empty or begins with `INVTYPE_NON_EQUIP`: there are two such texts, `INVTYPE_NON_EQUIP` and `INVTYPE_NON_EQUIP_IGNORE`. Whether a Mana Agate has one of the three is check 8.1 of `mark-item-types` | same file, `:659, 671-677`; client dump, `GlobalStrings/enUS.lua:12626, 12627` |
+| `C_Container.GetContainerItemQuestInfo(bag, slot)` | Returns one table: `isQuestItem`, `questID` of the quest that the item starts, nil for none, and `isActive`. What `isQuestItem` covers, and whether the ID is still there once that quest is done, is not known: check 8.1 of `mark-item-types` | `Docs/ContainerDocumentation.lua:281, 817` |
+| `C_Item.GetItemCount(itemInfo, includeBank)` | How many the character has, with `true` also those in the bank | `Docs/ItemDocumentation.lua:451` |
+| `C_Item.GetItemSpell(itemInfo)` | The spell that using the item casts. Returns nothing if it has no use | same file, `:970` |
+| `C_Item.GetItemClassInfo(classID)` | The name of a class of items, translated by the client. We take "Key" from it | same file, `:404` |
+| `Enum.ItemClass` | Consumable 0, Container 1, Weapon 2, Armor 4, Reagent 5, Projectile 6, Tradegoods 7, Recipe 9, Quiver 11, Questitem 12, Key 13, Miscellaneous 15 | client dump, `LuaEnum.lua:4653` |
+| `Enum.ItemMiscellaneousSubclass` | Of class 15: Junk 0, Reagent 1, CompanionPet 2, Holiday 3, Other 4, Mount 5 | same file, `:5012` |
+| `Enum.ItemBind` | OnAcquire 1, OnEquip 2, OnUse 3, Quest 4. Return 14 of `C_Item.GetItemInfo` | same file, `:4641` |
 | `Enum.BagIndex` | Keyring -1, Backpack 0, Bag_1 to Bag_4, ReagentBag 5, bank from 6 | `Docs/BagIndexConstantsDocumentation.lua` |
 | `NUM_TOTAL_EQUIPPED_BAG_SLOTS` | Bags plus reagent bag: 5 | `Blizzard_FrameXMLBase/Constants.lua:170`; value from the client dump below |
 | `Enum.ItemQuality` | Poor 0, Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Artifact 6, Heirloom 7, WoWToken 8 | client dump, `LuaEnum.lua:5104` |
@@ -18,7 +26,9 @@ Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/A
 
 Fields of the `GetContainerItemInfo` table: `iconFileID`, `stackCount`, `isLocked`, `quality`, `isReadable`, `hasLoot`, `hyperlink`, `isFiltered`, `hasNoValue`, `itemID`, `isBound`, `itemName`. Only `quality` can be nil.
 
-Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 largest stack, 11 sell price in copper.
+Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 largest stack, 11 sell price in copper, 12 class, 14 bind type (`:649, 651`).
+
+Right after a loot, `GetContainerItemInfo` can read a new slot as empty until the client has the item. `BAG_UPDATE` then comes again (`github.com/DomenikIrrgang/wowlua`, `docs/reference/api/notes/BAG_UPDATE.md`).
 
 ## Events
 
@@ -26,6 +36,13 @@ Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 l
 |---|---|---|
 | `BAG_UPDATE` | `bagID` | `Docs/ContainerDocumentation.lua:661` |
 | `GET_ITEM_INFO_RECEIVED` | `itemID, success`. Marked `SynchronousEvent`, which the source does not explain: it might fire inside `C_Item.GetItemInfo` | `Docs/ItemDocumentation.lua:1815-1816` |
+| `INVENTORY_SEARCH_UPDATE` | none. The game has darkened the slots that do not match the search, or lit them up again | `Docs/ContainerDocumentation.lua:715` |
+| `LOOT_READY` | `autoloot`. Recorded: up to twice for one body, and the item was in the bags up to a second later (W `quest.lua:943-993`, see "Loot messages") | `Docs/LootDocumentation.lua:231` |
+| `QUEST_ACCEPTED` | `questId` | `Docs/QuestLogDocumentation.lua:1312` |
+| `QUEST_PROGRESS`, `QUEST_COMPLETE` | none. The two pages of the window for handing in, see "Quests" | `Docs/QuestOfferDocumentation.lua:97`, `Docs/QuestLogDocumentation.lua:1332` |
+| `QUEST_REMOVED` | `questID, wasReplayQuest`. The quest has left the log, handed in or abandoned | same file, `:1385` |
+| `QUEST_LOG_UPDATE` | none. Something in the quest log has changed | same file, `:1373` |
+| `QUEST_DATA_LOAD_RESULT` | `questID, success`. Answers `C_QuestLog.RequestLoadQuestByID` | same file, `:1338` |
 | `ADDON_LOADED` | `addOnName, containsBindings` | `Docs/AddOnsDocumentation.lua:391` |
 | `PLAYER_ENTERING_WORLD` | `isInitialLogin, isReloadingUi`. Inferred: both are false on any other loading screen | `Docs/SystemDocumentation.lua:136` |
 | `PLAYER_LEAVING_WORLD` | none. Inferred: a loading screen begins | same file, `:145` |
@@ -87,6 +104,58 @@ The amount comes only from the XP bar. Messages only say where it came from. The
   - Quest: the line without a name, 0.05 seconds later `QUEST_TURNED_IN`, 0.14 seconds after that the bar (`quest.lua:8754-8786`). Another addon reports that `QUEST_TURNED_IN` can come a minute late or never (`github.com/Bajtlamer/titan-gathered-forever-v3`, `release-notes/ref-unreleased.md`).
 - **Bonus for rested XP or a group:** the number in a kill message most likely includes it, but that is not settled. For it: a rested kill of 252 took 252 from the rested XP, and the number matched the bar in 371 group kills (`github.com/ljukas/forever-addons`, `CLAUDE.md:45, 54-61` and pull request 44, build 70888). Against it: two other addons add the bonus to the number. Decision 4 of `track-xp` names them, and its tasks 7.1 and 7.5 settle it.
 
+## Quests
+
+Only `Leftovers.lua` asks. W is the recording named under "Loot messages". Q is `github.com/Questie/Questie`, branch `master`, read for facts only: its code and data must not be used here.
+
+| Name | Facts | Source |
+|---|---|---|
+| `GetQuestID()` | The quest whose window is open. Recorded at `QUEST_DETAIL`, the window with Accept, and at `QUEST_PROGRESS` and `QUEST_COMPLETE` | Not in the docs. Client dump, `GlobalAPI.lua:5770`; W `quest.lua:103, 8712, 8731`; used in `Blizzard_UIPanels_Game/Mainline/QuestFrame.lua:48` |
+| `GetTitleText()` | The name of that quest | Not in the docs. Client dump, `GlobalAPI.lua:5931`; W `quest.lua:8708`; used in the same file, `:212` |
+| `GetNumQuestItems()`, `GetQuestItemInfo("required", index)` | How many kinds of items the quest takes, and one of them. Recorded at `QUEST_PROGRESS`: "Tough Wolf Meat", 133972, 8, 1, true, 750, the last one being the item ID. Ask only up to that number: decision 11 of `mark-item-types` says that the second raises an error beyond it, but names no source. What both say at `QUEST_COMPLETE` of a quest that takes nothing is not recorded, so we ask only at `QUEST_PROGRESS` | Not in the docs. Client dump, `GlobalAPI.lua:5682, 5771`; W `quest.lua:8714-8715`; used in the same file, `:231, 271` |
+| `GetQuestLogSpecialItemInfo(logIndex)` | The item that a quest in the log offers for use, such as a torch: link, then picture. Returns nothing without one (concluded). Not recorded on this client | Not in the docs. Client dump, `GlobalAPI.lua:5794`; used in `Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerShared.lua:53` |
+| `AcceptQuest()` | The click on Accept. We only hook it. Quests that begin with `AcknowledgeAutoAcceptQuest` or `ConfirmAcceptQuest` do not run it | Not in the docs. `Blizzard_UIPanels_Game/Mainline/QuestFrame.lua:639-649` |
+| `HaveQuestData(questID)` | Whether the client has the data of a quest. Without it Blizzard's own tooltip writes "Retrieving data" | Not in the docs. Client dump, `GlobalAPI.lua:6025`; used in `Blizzard_GameTooltip/Mainline/GameTooltip.lua:643` |
+| `C_QuestLog.RequestLoadQuestByID(questID)` | Asks the server for that data. `QUEST_DATA_LOAD_RESULT` answers | `Docs/QuestLogDocumentation.lua:1219` |
+| `C_QuestLog.GetNumQuestLogEntries()`, `GetInfo(logIndex)`, `GetLogIndexForQuestID(questID)` | The first counts the headings too. The second returns one table or nil, with `questID`, `isHeader` and `frequency`, which can be nil. Quests below a closed heading are in the list too (recorded, W `questlog.lua:31-40`) | same file, `:303, 191, 206`, the fields `:1547` |
+| `Enum.QuestFrequency` | Default 0, Daily 1, Weekly 2, ResetByScheduler 3 | client dump, `LuaEnum.lua:6700`; `Docs/QuestLogDocumentation.lua:1486` |
+| `C_QuestLog.GetQuestObjectives(questID)`, `GetNumQuestObjectives(questID)` | The first returns a list of rows with `text` and `type`, among others, or nothing. The text is like "0/8 Tough Wolf Meat", without an item ID | same file, `:477, 1581, 313` |
+| `C_QuestLog.IsQuestFlaggedCompleted(questID)`, `IsOnQuest(questID)`, `IsRepeatableQuest(questID)`, `IsFailed(questID)` | Whether the quest is done, is in the log, can be repeated, has failed. Whether the third is true for daily quests is not known, check 8.1 of `mark-item-types`, so `frequency` is asked too | same file, `:916, 825, 1036, 764` |
+| `C_QuestLog.GetTitleForQuestID(questID)` | The name of any quest, nil while the client does not know it | same file, `:668` |
+| `OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION` | "%s (Optional)", put around the text of a goal that the player may leave out | client dump, `GlobalStrings/enUS.lua:15198` |
+
+Never call `SetAbandonQuest()`: with the game's question open, its Yes could then drop another quest.
+
+### What a quest in the log asks for
+
+`GetQuestObjectives` gives an empty list in several cases, and only the first means that the quest asks for nothing:
+
+| Case | How to tell |
+|---|---|
+| The quest has no goals. About every fourth: 1,501 of the 5,811 quests that were counted for the guard list | `HaveQuestData` is true, `GetNumQuestObjectives` is 0, and `IsFailed` is false |
+| Its data is not loaded | `HaveQuestData` is false |
+| A loading screen | **No function tells it.** Q writes that between `PLAYER_LEAVING_WORLD` and `PLAYER_ENTERING_WORLD` the client answers no rows for every quest in the log, and that `HaveQuestData` can be true meanwhile (`Modules/Quest/QuestLogCache.lua`). Only the time tells it, so `Leftovers.lua` waits five seconds |
+| The quest has failed and lost its rows | `IsFailed`. Reported by Q in the same file |
+
+- Q also reports that `HaveQuestData` can be true before a row has its type, and that some quests have rows with an empty text for good, so never wait for those.
+- **A row can have its count before it has the name of its item,** such as `0/8 `. The forms, in the eleven files of `GlobalStrings/`: `QUEST_ITEMS_NEEDED`, `QUEST_ITEMS_NEEDED_NOPROGRESS`, `QUEST_INTERMEDIATE_ITEMS_NEEDED` and `ERR_QUEST_ADD_ITEM_SII` (`enUS.lua:17777, 17778, 17776, 8871`). They have the name before or behind the count, with colons, brackets and spaces that differ by language, in Chinese the wide ones. Only the first is recorded, in English. So look for a letter of a name, not for the signs of a count: `isNameless` in `Leftovers.lua`.
+
+### The order of a turn-in
+
+Recorded once, with a quest that takes 8 of an item and gives another (W `quest.lua:8767-8858`), in seconds:
+
+| Time | What comes |
+|---|---|
+| 122.232 | `QUEST_TURNED_IN`. `IsQuestFlaggedCompleted` is still false, and all copies are still in the bags |
+| 122.368 | `BAG_UPDATE`, the copies are gone. Then `BAG_UPDATE_DELAYED`, `QUEST_LOG_UPDATE` and `QUEST_REMOVED`, all in the same frame |
+| 122.376 | `QUEST_LOG_UPDATE`, the quest is gone from the log |
+| 122.537 | `BAG_UPDATE` once more, for the reward |
+
+- `BAG_UPDATE_DELAYED` comes before `QUEST_REMOVED`, and without a reward none may ever come after it.
+- Q writes that `QUEST_TURNED_IN` can come up to a minute after `QUEST_REMOVED` or not at all, and that the flag is set by `QUEST_REMOVED` (`Modules/EventHandler/QuestEventHandler.lua`). So decide by the flag.
+- Whether the quest takes every copy or only the number it asks for depends on the quest. That some stay is reported, not recorded: check 8.8 of `mark-item-types`.
+- In which order `QUEST_ACCEPTED` and the item that the quest hands out come is not recorded: check 8.10.
+
 ## Where the character is
 
 Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`) returns 11 values, and we use the first two: the name of the instance and its kind. The docs mark neither it nor `GetRealZoneText()` as returning hidden values. A is the recording named under "Loot messages".
@@ -122,6 +191,10 @@ Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`
 | `GetMoneyString(money, separateThousands)` | Text with coin icons, or letters in colorblind mode | `Blizzard_SharedXML/FormattingUtil.lua:72` |
 | `COPPER_PER_SILVER`, `COPPER_PER_GOLD` | 100 and 10000 | same file, `:54, 56` |
 | `CreateAtlasMarkup(atlas, width, height, offsetX, offsetY)` | Text that shows an atlas inside a line. The last two shift it and can be left out | `Blizzard_SharedXMLBase/TextureUtil.lua:289`; used like this in `Blizzard_FrameXMLUtil/Mainline/QuestUtils.lua:505` |
+| `CreateTextureMarkup(file, fileWidth, fileHeight, width, height, left, right, top, bottom)` | The same for a file, with the part of it to show. Neither can mirror a picture for certain | same file, `:263` |
+| `color:WrapTextInColorCode(text)` | The text in that color, for a part of a line. Of `NORMAL_FONT_COLOR` and `HIGHLIGHT_FONT_COLOR` | `Blizzard_SharedXMLBase/Color.lua:68` |
+| `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, func)` | The game's way for addons to add lines to a tooltip. Calls `func(tooltip)` for every tooltip of an item, also of a link, and anew several times a second while the player points at one. It keeps the calls of addons apart from its own. `Enum.TooltipDataType.Item` is 0 | `Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua:199, 181-193`; client dump, `LuaEnum.lua:7780` |
+| `tooltip:GetProcessingTooltipInfo()` | Inside such a call: a table with `getterName`, `"GetBagItem"` for a slot of a bag, and `getterArgs`, there bag and slot | same file, `:397, 499-502, 543` |
 | `GameTooltip_AddMoneyLine(tooltip, copper)` | Adds a white money line | `Blizzard_GameTooltip/Mainline/GameTooltip.lua:320` |
 | `GameTooltip:SetOwner(frame, anchor)`, `IsOwned(frame)` | We use the anchors `ANCHOR_LEFT`, `ANCHOR_RIGHT`, `ANCHOR_BOTTOMRIGHT` and `ANCHOR_TOP`, and `ANCHOR_NONE` before a `SetPoint` of our own. `SettingsTooltip` also gets `ANCHOR_BOTTOM`, for Defaults on the options page. After the anchor two more values can shift the tooltip. The whole interface shares this tooltip, so hide it only if `IsOwned` is true for a frame of ours | client dump, `WidgetAPI.lua:1213, 1204`; used in `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:2068`, `Blizzard_UIPanels_Game/Mainline/LootFrame.lua:465`, `Blizzard_UIPanels_Game/Camelot/CharacterFrame.lua:350`, the third anchor in `Blizzard_LFGUtil/Shared/LFGInvitePopup.xml:59`, the fourth in `Blizzard_HelpFrame/HelpFrame.lua:156`, the fifth in `Blizzard_GameTooltip/Mainline/GameTooltip.lua:186`, the last in `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:1267` |
 | `frame.UpdateTooltip` | A field for a frame of ours. While the frame owns the tooltip, the game calls it as `frame:UpdateTooltip()` every 0.2 seconds | `Blizzard_GameTooltip/Mainline/GameTooltip.lua:441-464`, `Blizzard_SharedXML/SharedConstants.lua:145` |
@@ -130,6 +203,7 @@ Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`
 | `NORMAL_FONT_COLOR`, `HIGHLIGHT_FONT_COLOR`, `DISABLED_FONT_COLOR` | Tables with `r`, `g`, `b`: the gold, white and gray of the game's texts. The values come from the client | created by `Blizzard_SharedXMLBase/Color.lua:80`, used in `Blizzard_Menu/MenuTemplates.lua:224, 493` |
 | `ITEM_QUALITY0_DESC` to `ITEM_QUALITY8_DESC`, `TOTAL`, `SELL_PRICE`, `FILTER`, `RETRIEVING_ITEM_INFO` | Translated by the client | client dump, `GlobalStrings/enUS.lua:13002, 23211, 19083, 9517, 18751` |
 | `START`, `RESET`, `ITEMS`, `QUEUED_STATUS_SUSPENDED`, `HOURS_MINUTES_SECONDS` | Translated too. The fourth is "Paused", the last `%.2d:%.2d:%.2d`, to be filled with three numbers | same file, `:22262, 18682, 12661, 17929, 11207` |
+| `AUCTION_CATEGORY_WEAPONS`, `ARMOR`, `BAG_FILTER_CONSUMABLES`, `BAG_FILTER_REAGENTS`, `AUCTION_CATEGORY_RECIPES`, `BAG_FILTER_QUEST_ITEMS`, `HUD_EDIT_MODE_BAGS_LABEL` | "Weapons", "Armor", "Consumables", "Reagents", "Recipes", "Quest Items", "Bags", for the list of the signs | same file, `:1167, 1006, 1482, 1490, 1165, 1489, 11991` |
 | `HISTORY`, `INCOMPLETE`, `UNKNOWN`, `DELETE`, `CANCEL` | Translated too | same file, `:11144, 12454, 24148, 5776, 3388` |
 | `UNIT_LEVEL_TEMPLATE`, `MEETINGSTONE_LEVEL` | "Level %d" and "Level %d-%d", to be filled with one level and with two. The second is "Stufe %1$d-%2$d" in German, which the client's `format` takes and LuaJIT does not. No window of the game uses it, so check 5.3 of `keep-xp-history` looks whether it is there | same file, `:23950, 14261` |
 | `MAP_LEGEND_DUNGEON`, `MAP_LEGEND_RAID`, `BATTLEGROUND`, `PARENS_TEMPLATE` | "Dungeon", "Raid", "Battleground", and "(%s)", to be filled with a text. Read in ten languages, each has all four. In Chinese the brackets are the wide ones | same file, `:14175, 14196, 1570, 16002` |
@@ -185,7 +259,8 @@ Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`
 | `statusBar:SetValue(value, interpolation)`, `SetToTargetValue()`, `GetStatusBarTexture()` | With `Enum.StatusBarInterpolation.ExponentialEaseOut` the bar glides to the value. The second ends a running glide at its target | same file, `:355, 346, 136`; `Docs/SimpleStatusBarConstantsDocumentation.lua:28` |
 | `texture:SetTexture(file)`, `SetAtlas(name, useAtlasSize, filterMode, resetTexCoords, wrapModeHorizontal, wrapModeVertical)`, `SetColorTexture(r, g, b, alpha)`, `SetBlendMode(mode)` | `SetTexture` takes a path or an item's `iconFileID`. The `alpha` of `SetColorTexture` can be left out | `Docs/SimpleTextureBaseAPIDocumentation.lua:604, 368, 403, 383`; `Blizzard_ItemButton/Mainline/ItemButtonTemplate.lua:93` |
 | `texture:AddMaskTexture(mask)` | | `Docs/SimpleTextureAPIDocumentation.lua:10` |
-| `texture:SetTexCoord(left, right, top, bottom)` | `1, 0, 0, 1` mirrors it, also with an atlas, as in `Blizzard_OrderHallUI/Blizzard_OrderHallTalents.lua:936` | `Docs/SimpleTextureBaseAPIDocumentation.lua:580` |
+| `texture:SetTexCoord(left, right, top, bottom)` | `1, 0, 0, 1` mirrors it, also with an atlas, as in `Blizzard_OrderHallUI/Blizzard_OrderHallTalents.lua:936`. `UI.lua` does it for a texture that never changes. For one that is used again, Blizzard first sets the coordinates back with `SetAtlas(name, useAtlasSize, nil, true)` (`:930-936` there). We do not use that way: the vial among the signs is mirrored with the next row | `Docs/SimpleTextureBaseAPIDocumentation.lua:580` |
+| `C_Texture.GetAtlasInfo(atlas)` | Table with `file` or `filename` and the four coordinates `leftTexCoord`, `rightTexCoord`, `topTexCoord`, `bottomTexCoord`, or nil. With `SetTexture` and `SetTexCoord` it shows a part of an atlas, or the picture mirrored, with left and right swapped | `Docs/TextureUtilsDocumentation.lua:75, 207-222`; used so in `Blizzard_SharedXML/NineSlice.lua:237-259` |
 | `region:CreateAnimationGroup()` | | `Docs/SimpleAnimatableObjectAPIDocumentation.lua:10` |
 | `animationGroup:CreateAnimation(type)`, `Restart()`, `Stop()` | | `Docs/SimpleAnimGroupAPIDocumentation.lua:10, 295, 359` |
 | `animation:SetDuration(seconds)`, `SetSmoothing(smoothing)` | | `Docs/SimpleAnimAPIDocumentation.lua:308, 386` |
@@ -215,7 +290,7 @@ Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`
 | `NineSliceUtil.ApplyIdenticalCornersLayout(frame, textureKit)` | Draws a border and a filling on the frame from the atlases of that kit. The filling is then the field `Center` of the frame and begins where the corners end | `Blizzard_SharedXML/NineSlice.lua:156, 114-129`, `Blizzard_SharedXML/Mainline/NineSliceLayouts.lua:386` |
 | `GetLeft()`, `GetRight()`, `GetTop()`, `GetBottom()` | In units of the frame's own scale, so multiply by `GetEffectiveScale()` to compare two frames. Return nothing while the frame has no place | `Docs/SimpleScriptRegionAPIDocumentation.lua:178, 211, 308, 130` |
 | `frame:GetEffectiveScale()`, `GetID()` | A bag window's ID is its `Enum.BagIndex`, an item button's ID is its slot | `Docs/SimpleFrameAPIDocumentation.lua:381, 495`; `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:863, 1861` |
-| `hooksecurefunc(name, func)` | Runs `func` after the global function `name` and leaves that one untouched | client dump, `GlobalAPI.lua:6888` |
+| `hooksecurefunc(name, func)` | Runs `func` after the global function `name` and leaves that one untouched. We hook two: `UpdateContainerFrameAnchors` and `AcceptQuest` | client dump, `GlobalAPI.lua:6888` |
 | `UpdateContainerFrameAnchors()` | The game's layout of its bag windows. Runs after one opens or closes, but not when the bank opens while bags are open. Inferred: also when the interface hides, because the `OnHide` of each open window runs it. See "How the game closes and reopens its bag windows" | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1380, 808, 1314, 2155` |
 | `ContainerFrameCombinedBags`, `ContainerFrame1` to `ContainerFrame7`, `NUM_CONTAINER_FRAMES` | The bag windows, one for combined bags and the others for separate bags, reagent bag and keyring, and how many of the others there are. The game raises each one when it opens, so what should lie over its slots has to be its child, see "Window" in the skill. The one for combined bags is toplevel itself, the others are children of `ContainerFrameContainer`, which is. All of them are there, and closed, before addons load. `ContainerFrame1` is always the backpack | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:298-304, 313, 227-229`; `ContainerFrame.lua:8, 1305, 2796` |
 | `bagWindow.CloseButton` | The X of a bag window, with level 510. Only read it. Hidden in the interface for controllers | `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:670-674, 134`; `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:3083` |
@@ -223,6 +298,8 @@ Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`
 | `SmartNavigation_MarkFrameIgnored(frame)` | The steps of a controller pass over the frame. For a frame of ours in a window of the game. Never set the field behind it by hand, which would taint what the navigation reads. In a fight the game refuses the call and writes "blocked" into the chat, so ask the next row first | `Blizzard_GamepadSmartNavigation/Utility.lua:46`, `SecureHelper.lua:26-28, 47-79, 144-157` in the same folder; used in `Blizzard_Menu/MenuTemplates.lua:299` |
 | `C_RestrictedActions.IsAddOnRestrictionActive(type)`, `Enum.AddOnRestrictionType.Combat` | Whether that restriction is active at the moment. The game asks the same before the row above. Use it while the files load: whether `InCombatLockdown()` already tells of a fight then is not known | `Docs/RestrictedActionsDocumentation.lua:55`, `Docs/RestrictedActionsConstantsDocumentation.lua:26` |
 | `bagWindow:EnumerateValidItems()` | For a `for` loop: index and item button of every slot, empty ones included. Ask only visible windows, because the call writes the size into a window that has none yet. Never store a button: the game hands them out anew each time a bag opens | `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:575, 535-541, 1058-1078` |
+| `itemButton.ItemContextOverlay` | The one dark picture, black at .8, that the game shows on a slot for the search and for the bank, enchanting and feeding a pet. Only read `IsShown()`, on the frame after the event | `Blizzard_ItemButton/Shared/ItemButtonTemplate.xml:40`, `ItemButtonTemplate.lua:96-110` in the same folder |
+| `ItemButtonUtil.RegisterCallback(ItemButtonUtil.Event.ItemContextChanged, func, owner)` | The game darkens slots for another reason than the search, or stops. Made from the same mixin as `EventRegistry` | `Blizzard_FrameXMLUtil/ItemUtil.lua:59-69`; used in `Blizzard_ItemButton/Shared/ItemButtonTemplate.lua:27` |
 | `itemButton:GetBagID()` | The bag its slot belongs to, also in the window for combined bags | same file, `:1845` |
 | `BankFrame` | The bank window. Has its place before it is shown, but its final width only after its `OnShow` has opened the bags | `Blizzard_UIPanels_Game/Camelot/BankFrame.xml:59, 92`, `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:494-498`, `Blizzard_UIPanels_Game/Mainline/BankFrameTemplates.lua:97-102, 1115` |
 | `CreateScrollBoxListLinearView()`, `view:SetElementInitializer("Frame", func)` | The game's list for any number of entries. `func(row, entry)` fills a row. Rows are reused, so it creates the parts once and sets everything every time | `Blizzard_SharedXML/Shared/Scroll/ScrollBoxLinearView.lua:246`, `ScrollBoxListView.lua:496` in the same folder |
@@ -233,6 +310,7 @@ Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`
 | `scrollBox:ScrollToElementData(entry)`, `FindFrame(entry)` | The first brings the entry to the middle, if possible. The second returns its row, or nil while it is out of sight | same folder, `ScrollBox.lua:855, 344`, `ScrollBoxListView.lua:173` |
 | `StaticPopupDialogs[name]` | The game's box for questions. We set `text`, `button1`, `button2`, `OnAccept(dialog, data)`, `timeout`, `whileDead` and `hideOnEscape`. If `OnAccept` returns true, the box stays open. Never set `fullScreenCover`: that cover takes the mouse and the keys of the whole screen, so in a fight the player would stand still (concluded) | `Blizzard_StaticPopup/StaticPopup.lua:21, 731, 613`; used in `Blizzard_MacroUI/Blizzard_MacroUI.lua:4`; the cover in `Blizzard_StaticPopup_Game/GameDialog.xml:163` |
 | `StaticPopup_Show(name, text1, text2, data)`, `StaticPopup_Hide(name)` | The two texts fill the `%s` of `text`, more are not possible. A second question of the same name cancels the first. If all boxes of the game are in use, nothing appears | `Blizzard_StaticPopup/StaticPopup.lua:309, 380-402, 450`; `Blizzard_StaticPopup_Game/GameDialog.lua:124` |
+| `C_AddOnProfiler.GetAddOnMetric(name, metric)` | How long an addon takes, in milliseconds. Metric 3, `LastTime`, is the most recent tick. Not in our code: the owner types it for check 8.6 of `mark-item-types` | `Docs/AddOnProfilerDocumentation.lua:45`, `Docs/AddOnProfilerConstantsDocumentation.lua:29` |
 | `SlashCmdList` | Handlers of the slash commands | `Blizzard_ChatFrameBase/Shared/SlashCommandsRegistry.lua:16` |
 | `## AddonCompartmentFunc`, `## AddonCompartmentFuncOnEnter`, `## AddonCompartmentFuncOnLeave` in the TOC | Each names a global function for the entry in the game's addon list. All get the addon's name first, then the first gets the mouse button and the other two the line of the list. Set no field on that line: the game reuses it for other menus. The list and its number are at the minimap only while an addon is in it | `Blizzard_Minimap/Mainline/AddonCompartment.lua:102-145, 166-172` |
 | `ChatFrameUtil.DisplaySystemMessageInPrimary(text)` | Writes a line into the main chat window, in the color of system messages | `Blizzard_ChatFrameBase/Shared/ChatFrameUtil.lua:297` |
@@ -285,6 +363,10 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | Atlases `ui-hud-experiencebar-divider`, `UI-HUD-ExperienceBar-Frame-Pip` | `Blizzard_StatusTrackingBar/Mainline/StatusTrackingBarTemplate.xml:52`, `ExpBar.xml:34` in the same folder |
 | Atlases `questlog-questtypeicon-dungeon`, `questlog-questtypeicon-raid`, `questlog-questtypeicon-pvp`, 18 by 18, sharp up to 36 | `Blizzard_FrameXMLBase/Constants.lua:525, 531, 528`; size from the client dump, `AtlasInfo.lua:20413, 20424, 20421`, with twice the pixels `:20447, 20460, 20457` |
 | Atlas `QuestNormal` | `Blizzard_SharedMapDataProviders/QuestOfferDataProvider.xml:18` |
+| Atlases of the signs: `Crosshair_Attack_32`, `Warfronts-BaseMapIcons-Empty-Armory`, `Mobile-Alchemy`, `Mobile-Herbalism`, `Crosshair_WorkOrders_32`, `Crosshair_buy_32`. How they look at 16 was drawn from the art files, not seen in the game | client dump, `AtlasInfo.lua:4696, 25795, 10667, 10675, 5059, 4732` |
+| Atlases of the signs too: `checkmark-minimal`, `gamepad-radial-icon-bags`, `bags-junkcoin` | `Blizzard_UIPanels_Game/Camelot/ReputationFrame.xml:315`, `Blizzard_Gamepad/UI/Radials/GamepadRadial.lua:622`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:139` |
+| File `Interface\CharacterFrame\TempPortraitAlphaMask`, the game's round mask. As a plain picture it is a white circle that reaches the edges (measured in the file, not seen in the game) | `Blizzard_ItemButton/Mainline/ItemButtonTemplate.xml:6` |
+| File `Interface\Icons\INV_Misc_Key_14`, file 134248, the picture of item 5396 | Build sheet of `mark-item-types`, "The pictures", from the item table of the client |
 | Atlases of the kit `editmode-actionbar-highlight`: corner, four edges and center, each 16 by 16. Edit Mode draws them around what can be moved | `Blizzard_EditMode/Shared/EditModeSystemTemplates.xml:14`; names and size from the client dump, `AtlasInfo.lua:6592-6611` |
 | Atlas `coin-gold`, the coin in the game's money, 20 by 20 | `Blizzard_MoneyFrame/Mainline/MoneyFrame.lua:277`; size from the client dump, `AtlasInfo.lua:18229` |
 | Files `Interface\Buttons\UI-Panel-Button-Highlight`, the light of `UIPanelButtonTemplate`, and `Interface\Buttons\CheckButtonHilight`, the frame around a chosen picture, both with `ADD` | `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:3`, `Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml:369` |
@@ -310,7 +392,7 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That bag data is never secret in combat. No bag, item or timer function above is documented as returning secret values. `GetStringHeight` and `GetStringWidth` are marked `SecretWhenAnchoringSecret`.
 - Whether players can equip a reagent bag.
 - That the game closes and reopens a replaced bag within one frame. The event that opens it was not recorded for a bag that is put on. Check 4.3 of `add-bag-button` shows it.
-- That an overlay which `SetParent` has moved into a bag window lies over its slots. See check 4.4 of `add-bag-button`.
+- That an overlay which `SetParent` has moved into a bag window lies over its slots. **Seen with combined bags,** in a screenshot of the owner from 2026-12-26: glow and dark layer lie over the slots. Not seen yet: separate bags, another window that lies on the bags, and the open bank. See check 4.4 of `add-bag-button`.
 - That a toplevel window is raised when it is shown or clicked, as the wiki says.
 - That a controller skips a frame marked with `SmartNavigation_MarkFrameIgnored`. Concluded from the source, see check 4.6 of `add-bag-button`.
 - Whether the client restores the window position as the wiki describes, and whether `SetUserPlaced(false)` keeps it from doing so.

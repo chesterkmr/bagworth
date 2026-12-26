@@ -84,22 +84,22 @@ Groups 2 to 7 belong into one version.
 
 ## 7. Documentation
 
-- [ ] 7.1 README.md. Verify `grep -n "twelve \`.lua\`" README.md` finds nothing, and that it says:
+- [x] 7.1 README.md. Verify `grep -n "twelve \`.lua\`" README.md` finds nothing, and that it says:
   - a part of its own, "Signs on your items": what each of the ten signs and the ring mean, what the check means and its three reasons, that the check is no promise, and what never gets one. Every assumption from 1 to 21 of `proposal.md` that a player can notice is in there, in player language. "Stale" and "safe to delete" do not appear
   - under "Settings": the switch, that it counts for all characters, and that finished quests are still noted while it is off. The heading of the page and Defaults
   - that Simple Item Level can write into the same corner and can move its number
   - under "Install" sixteen `.lua` files instead of twelve
   - under "Testing in the game" two new last steps, one for the signs and one for a left over item, and in step 4 that no gold line stays bright
   - under "License" that the numbers in `GuardList.lua` come from Efficient Games under CC BY 4.0, with both links
-- [ ] 7.2 CHANGELOG.md, the unreleased section of 1.2. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the released sections are unchanged, and it says for players, in short sentences: that every item has a sign from now on and where to switch that off; what the check means and that it is no promise; what never gets a check; that quests from before the update leave none, except through items that start one; and that the update needs a complete restart because of four new files
-- [ ] 7.3 Skills. Verify each new name of the game in the Lua files is in `forever-api.md` with a source, and:
+- [x] 7.2 CHANGELOG.md, the unreleased section of 1.2. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the released sections are unchanged, and it says for players, in short sentences: that every item has a sign from now on and where to switch that off; what the check means and that it is no promise; what never gets a check; that quests from before the update leave none, except through items that start one; and that the update needs a complete restart because of four new files
+- [x] 7.3 Skills. Verify each new name of the game in the Lua files is in `forever-api.md` with a source, and:
   - `wow-addon-design`, "Chosen direction": one entry with the build sheet: the sign, its ring, that only the check is light, that a picture is chosen by its shape first, and that no word may sound like "can be thrown away". "Options page": the page is full
   - `wow-addon-coding`: the four files in "Globals and files", and which one asks for what. That `Signs.lua` and `Leftovers.lua` listen to `BAG_UPDATE` too, and that signs take the quality from the slot (`design.md`, "Where this departs"). Under "Window" that signs follow the same rules as overlays, with level plus 4. That a check needs the guard list, and that a number is never taken off by hand. That an empty list of objectives has three meanings. Under "Tests" the three new ones
   - `wow-addon-development`: under "Saved settings" `itemSigns`, `leftovers` and `handedOut`. In the smoke test one line for the signs and one for a left over item
   - `forever-api.md`: the table "Functions of the game that are new here" of `design.md`, the three meanings, the recorded order of a turn-in, and what R says about loading screens. Under "Not confirmed" that an overlay lies over its slots is seen with combined bags
-- [ ] 7.4 The list of files in `CLAUDE.md`: the four new files and the three new tests, each beside its neighbours, and `Bags.lua` and `UI.lua` only if their line is no longer true. Verify nothing else in it has changed
-- [ ] 7.5 `openspec/open-points.md`: the point of this change under "What comes next" says that it is built, and the bright line under "Known small bugs" goes. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`
-- [ ] 7.6 Verify `openspec validate --all --strict` passes and all checks pass
+- [x] 7.4 The list of files in `CLAUDE.md`: the four new files and the three new tests, each beside its neighbours, and `Bags.lua` and `UI.lua` only if their line is no longer true. Verify nothing else in it has changed
+- [x] 7.5 `openspec/open-points.md`: the point of this change under "What comes next" says that it is built, and the bright line under "Known small bugs" goes. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`
+- [x] 7.6 Verify `openspec validate --all --strict` passes and all checks pass
 
 ## 8. In-game checks by the owner
 

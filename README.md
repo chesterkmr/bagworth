@@ -1,6 +1,6 @@
 # Baggregate
 
-A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on. A second window tracks how much gold per hour you loot, and a third one how much XP per hour you gain. Both have a history, a window that keeps the finished sessions and shows the best one.
+A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on. A second window tracks how much gold per hour you loot, and a third one how much XP per hour you gain. Both have a history, a window that keeps the finished sessions and shows the best one. In your bags, a small sign on every item shows what kind of item it is, and a check marks quest items that a finished quest has left.
 
 For WoW Forever. **In development.**
 
@@ -20,6 +20,69 @@ Open your bags, and a panel titled "Sell Price" opens to the left of them, until
 All the bags you carry are counted, open or not. The bank, the keyring and items without a vendor price are not. While the game is still loading prices, the total is dimmed and a note says so.
 
 The prices are the ones the game lists.
+
+## Signs on your items
+
+Every item in your open bags and in the keyring has a small round sign in the upper right corner. The picture says what the item is:
+
+| Sign | What it is on |
+|---|---|
+| Key | What the game counts as a key, also if it belongs to a quest |
+| "!" | Quest items, items that start a quest, and what else the game counts as a quest item, such as Juju Power, Darkmoon cards, class books and Un'Goro Soil |
+| Sword | Weapons, tools that are held like one, such as a Mining Pick, arrows and bullets |
+| Shield | Armor that any character can wear, also if yours cannot |
+| Vial | Potions, food, bandages and other things that are used up, among them a few that you may call armor or a key, such as a Mana Agate and the Silver Skeleton Key |
+| Leaf | Cloth, leather, ore, herbs, meat and other reagents |
+| Scroll | Recipes and books that teach something |
+| Backpack | Bags, quivers and ammo pouches |
+| Coin | Gray odds and ends |
+| Pouch | Everything else, such as mounts, pets, lockboxes and the Hearthstone |
+
+If more than one fits, the one that stands higher in this list counts. So a sword or a recipe that starts a quest has the "!", and nothing on it shows what else it is.
+
+- **The ring around the sign** has the color of the item's quality, also one that you have chosen yourself in the game's options. On gray and white items it is thinner and dimmer. Gray weapons and armor keep their sword or shield, with a gray ring.
+- **No sign** means that the slot is empty, or that the game has not told yet what the item is. Then the sign comes by itself.
+- **Signs get dark with their slot,** for example while you search, while the bank is open, or while you point at a row of the bag panel.
+- **What a sign means** is only told here and in the tooltip of the switch in the [settings](#settings). Pointing at an item does not tell it, unless the item is left over from a quest. In the tooltip of the switch the vial is mirrored.
+- **Only the game's own bags and the keyring have signs.** The bank and the bag panel have none. If another addon replaces the game's bags, there are none either, and nothing in the game says so. Only the line in the tooltip of an item that is left over from a quest can still appear there.
+- **Cosmetic items** have four pale corners in the game. The sign covers most of one of them.
+- **The addon Simple Item Level** can write its number into the same corner. The sign then lies over it. That addon can move its number to another corner.
+
+The signs are on from the start. One switch in the [settings](#settings) is for all of them together.
+
+### Left over from a quest
+
+A light sign with a dark check, instead of the usual one, says that a quest you have done has left this item in your bags. Point at the item, and the end of its tooltip gives the reason:
+
+- **"Left over from ..."** and the name of the quest: you handed in that quest, and some of what it asked for is still there, for example one fang too many.
+- **"Starts ..., which you have done."** The item is bound to you and starts a quest that you have done and that cannot be repeated. This works for any type of item, and also if you did the quest before you installed Baggregate. If the game does not tell the name, it says "Starts a quest that you have done."
+- **"Belongs to ..., which you have done."** The item was handed out for that quest or used in it. A second line says "A later quest may still ask for it."
+
+**The check is no promise that you do not need the item any more.** It only says where the item is from. A later quest can still ask for it. The addon looks at the quests in your log and at a list of 640 items that never get a check, most of them because two or more quests name them. That list can lack a quest, and a quest can need an item without naming it. The first two reasons do not warn you of that in the game. So whether you keep an item is your own decision. Baggregate never sells, deletes or moves anything.
+
+Two cases are known in which a check can be wrong:
+
+- **The game cannot describe a quest in your log.** That quest then counts as one that asks for nothing. An item that only this quest needs can have a check.
+- **Two quests hand out the same item,** the list does not know it, and it was not certain that the second quest handed it out, see below. The check can then come after the first quest although the second one still needs the item.
+
+These never get a check, and nothing in the game says why:
+
+- **The 640 items of the list,** also if you have done all of their quests.
+- **Quest items from before you installed this version,** except those that start a quest which you have done.
+- **What is left of a quest that can be repeated,** daily and weekly ones too, because you may need it the next time.
+- **What can be sold or is not bound to a quest,** letters and keys, unless they start a quest that you have done, and what a finished chain of quests no longer needs.
+- **What is left of a quest that you handed in without its window,** for example with the help of another addon.
+- **An item that was handed out for a quest, if that is not certain.** It is not certain if you had such an item already, if another player shared the quest, if there was no Accept button, or if you accepted the quest before the update. The same goes if, in the five seconds before you accepted the quest, you looted something, saw a loading screen, or accepted, handed in or abandoned another quest. If the game offers the item for use in that quest, it can have a check all the same.
+- **Everything that has nothing to do with a quest,** such as a recipe, a mount or a toy that you know already.
+
+And a check can come later or go again:
+
+- **For five seconds after logging in, `/reload` or a loading screen,** and until the game has told what the quests in your log ask for, no item has a check. It shows its usual sign until then.
+- **A failed quest in your log** can lose its goals. As long as such a quest is there, no item has a check at all. The same goes for a quest of which the game says nothing about its goals. Nothing tells you which quest it is.
+- **While a quest in your log asks for an item of that name,** offers it for use or has handed it out, the item has no check.
+- **If you get more of an item than was left over,** the addon forgets that it was left over. The check is gone until another quest leaves some of it.
+
+What is left over is noted for each character.
 
 ## The gold tracker
 
@@ -115,10 +178,11 @@ Baggregate has a page of its own in the game's options, under AddOns. `/baggrega
 
 In a fight these three do not open it: the chat says so, and the page does not open by itself later. Through the game's own menu it should still open. The search in the game's options does not find these settings.
 
-Every change counts at once and is kept. Until you change something, everything is as described above. Open with the bags, Item highlight and Text Size count for all your characters, the switches of the two trackers only for the one you are playing.
+Every change counts at once and is kept. Until you change something, everything is as described above. Open with the bags, Item signs, Item highlight and Text Size count for all your characters, the switches of the two trackers only for the one you are playing. The first three stand under "Bags and Bag Panel".
 
 - **Open with the bags:** when this is off, the bag panel does not open with your bags. Open it with the coin at the top of your backpack or with `/baggregate`. It still closes with the last bag.
-- **Item highlight:** how the items of a row stand out in your bags while you point at it: Glow, Strong glow, White frame, Only darken the rest, or Off. With Off nothing changes in the bags, only the row and its part of the bar light up, and nothing says any more that some of the items are in closed bags. Six slots below it show the look.
+- **Item signs:** the [signs on your items](#signs-on-your-items), all of them together. When this is off, no item has a sign or a check, and no tooltip has a line about left over items. Finished quests are still noted while it is off, so nothing is missing when you switch it on again. Point at it for a list of what each sign means. You cannot switch off the check alone, or choose another corner or size.
+- **Item highlight:** how the items of a row stand out in your bags while you point at it: Glow, Strong glow, White frame, Only darken the rest, or Off. With Off nothing changes in the bags, only the row and its part of the bar light up, and nothing says any more that some of the items are in closed bags. Six slots below it show the look, and the signs too while they are on.
 - **Text Size:** for the bag panel, the menu of Filter, the trackers and both histories. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A row below it shows the size. The page itself, the tooltips and the boxes that ask do not follow this setting.
 - **Gold tracker** and **XP tracker** switch a tracker off and on, see below.
 - **Reset Position** puts all windows back, see below.
@@ -139,7 +203,7 @@ While a tracker is on and its session is paused, "Your session is paused." stand
 Both ask first.
 
 - **Reset Position** forgets the places you chose. The bag panel goes back to the left of the bags, and without bags to the middle of the screen, for all your characters. The trackers and both histories go back only for the character you are playing. What is open moves at once, what is closed stays closed. This cannot be undone. The button is gray while you have not moved any window.
-- **Defaults** at the top of the page sets everything on it back: opening with the bags, the highlight and the text size for all your characters, and the tracker switches for this one. A tracker you had switched off while its window was open opens again at once, still paused. Filter, the places of the windows, the sessions and both histories stay.
+- **Defaults** at the top of the page sets everything on it back: opening with the bags, the item signs, the highlight and the text size for all your characters, and the tracker switches for this one. A tracker you had switched off while its window was open opens again at once, still paused. Filter, the places of the windows, the sessions, both histories and what is noted about left over items stay.
 - **"All Settings"** in the question of the game's own Defaults button, on any other page of the options, resets this page too, without naming Baggregate. The game asks only once, for everything.
 
 When you close the game's options, the game also closes your bags, the bag panel and both histories. If nothing was open, the game's menu appears. It does this after every page of its options.
@@ -152,7 +216,7 @@ When you close the game's options, the game also closes your bags, the bag panel
 
 If a later version of the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
-To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the twelve `.lua` files beside them into that folder.
+To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the sixteen `.lua` files beside them into that folder.
 
 ## Development
 
@@ -193,7 +257,7 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 1. Open the bags. If you never dragged the panel, it opens to the left of them. It covers none. Close them, and it closes with the last one.
 2. Open the bank with the bags. If the bank leaves no room at the side of the panel, it steps aside, for example from the left to above the bags, and the tooltip of its title says so. If the bags stay open when you close the bank, it goes back.
 3. Compare one row with the prices in the item tooltips, stacks included. Then sell an item: the numbers follow at once.
-4. Point at a row. It lights up, and the other parts of the bar darken. In the open bags the items it counts glow in the color of their quality, gray and white ones white, and every other slot goes dark. The glow and the dark lie over the bags, with combined and with separate bags. A window that lies on the bags, such as the gold tracker after you have dragged it there, stays on top. All of it ends when the mouse leaves. With separate bags, close one that holds some of the items and point at the row again: a tooltip says how many are in closed bags.
+4. Point at a row. It lights up, and the other parts of the bar darken. In the open bags the items it counts glow in the color of their quality, gray and white ones white, and every other slot goes dark up to its edge: no gold line stays bright around a quest item. The glow and the dark lie over the bags, with combined and with separate bags. A window that lies on the bags, such as the gold tracker after you have dragged it there, stays on top. All of it ends when the mouse leaves. With separate bags, close one that holds some of the items and point at the row again: a tooltip says how many are in closed bags.
 5. Click Filter and switch a quality off. Its row disappears, the total drops, the marks appear, and the button stays where it is. Type `/reload`: the quality is still off.
 6. Close the bags and type `/baggregate`. If you never dragged the panel without open bags, it opens centred, a little above the middle of the screen. Drag it to a corner. The command or Escape closes it, and the command opens it in that corner again. Right-click its title: it is back in the middle.
 7. Open the bags and drag the panel by a row to a place above them. A blue place shows where it will land, and it lands there even if you let go far from the bags. Close the bags and open them again: the panel is above them. Point at its title: the cursor changes, and a tooltip offers the right-click. Right-click the title: the panel is on the left again.
@@ -212,7 +276,11 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 20. Open the bags. With combined and with separate bags there is a button with a gold coin left of the X, with separate ones only on the backpack. Click it: the bag panel closes, and the gold frame around the coin is gone. Click it again: both are back. Point at it: a tooltip says what the next click does. Then swap a bag in the bag bar, and switch between combined and separate bags in the menu of the bag's picture, each once with the panel open and once with it closed: panel and coin stay as they were. Close the bags and open them again: "Open with the bags" decides again.
 21. Run a session in the XP tracker for more than ten minutes, with kills and a quest. Press Pause, and note XP per hour and the four amounts. Press History and then Reset: the line under the bar says "Saved to the history.", and the session lights up in the list, with the place where you spent the most time, the day of its start, its length, its level, your character and that XP per hour. It has a bar. Point at its row: a tooltip shows Total, Kills, Quests and Other as you noted them. Click the red X: Cancel keeps the session. Click it again: Delete removes it, and it is still gone after `/reload`. Save another session of more than ten minutes and log in with a character whose level is far from it: the title names the levels near this character, the session is in the list without a bar, and its tooltip says why.
 22. Outside a dungeon, press Start in both trackers and wait for more than a minute. Then go in and stay longer than you were outside, with some loot and XP. Leave, press Reset in both and open both histories: the session has a blue swirl and the name of the dungeon, not that of the zone where you pressed Start. Point at its row: the dungeon stands first, with "(Dungeon)" behind its name, and below it the zone outside, each with its time. Together the times are not more than the length of the session. Click the red X: the question names the dungeon. Cancel keeps the session.
+23. Open the bags, combined and separate, and the keyring. Every item has a round sign in its upper right corner, and an empty slot has none. Move an item, split a stack and sort the bags: each item keeps its own sign, and none stays behind. Type something into the search field: the signs of the dark slots are dark too. Right-click a potion exactly on its sign: it is used. Open the page Baggregate beside the bags and point at "Item signs": a tooltip lists eleven signs with a word for each. Click the box: all signs are gone at once, in the preview too. Click it again: they are back.
+24. Collect one more than a quest asks for, of an item that only this quest needs, and hand the quest in. If one stays in your bags, it has a light sign with a dark check, and its tooltip ends with "Left over from" and the name of the quest. Type `/reload` and open the bags at once: the item has the "!" first, and the check after about five seconds.
 
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+The item numbers in `GuardList.lua` come from another source: data from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to the numbers of items that several quests name. Five numbers were added by hand.

@@ -25,12 +25,14 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 
   Measured on 2026-12-25, with `add-bag-button` built, by adding locals to a copy, with LuaJIT. Measure again before you add one at file level. Better give a new part a file of its own, as the button at the bags has, or a `do ... end` block, as the text size, the highlight and the entry at the minimap have, and make an `ns.` function of what others call. `tests/toc_test.lua` fails if there is one too many.
 - When `luacheck` reports an unknown WoW global, confirm it exists on Forever before adding it to `.luacheckrc`.
-- Keep `Summary.lua` and `Earnings.lua` free of WoW globals, so that they can be tested outside the game. The first takes a list of items and returns totals. The second gets the time, the present zone, the readings of the XP bar, the present level, the client's texts and the price lookup passed in.
-- Only `Bags.lua` reads what is in the bags, asks for item prices and handles bag events. Item events also go to `Tracker.lua`, but only while a looted item waits for its price.
+- Keep `Summary.lua`, `Earnings.lua` and `ItemTypes.lua` free of WoW globals, so that they can be tested outside the game. The first takes a list of items and returns totals. The second gets the time, the present zone, the readings of the XP bar, the present level, the client's texts and the price lookup passed in. The third takes what `ns.readSlot` returns and says which of ten types the item has.
+- Only `Bags.lua` reads what is in a slot, and only it asks for item prices. Whoever else wants to know what a slot holds calls its `ns.readSlot(bag, slot)`, which asks for no price. Two more files listen to `BAG_UPDATE`, each for a question of its own: `Signs.lua` while a bag window is visible and the signs are on, `Leftovers.lua` while something is noted. Item events also go to `Signs.lua`, at the same times as `BAG_UPDATE`, and to `Tracker.lua`, but only while a looted item waits for its price.
+- Only `Leftovers.lua` asks the game about quests and decides what a finished quest has left in the bags. The one exception: `XP.lua` hears of `QUEST_TURNED_IN` for its amounts. `Leftovers.lua` creates nothing visible: `Signs.lua` asks its `ns.getLeftover(item)`. See "Left over items".
+- `GuardList.lua` only holds item numbers. Only `Leftovers.lua` asks it.
 - Only `XP.lua` reads XP, level and rested XP. The one exception: `XPHistory.lua` reads the level too, at every drawing, because the present level decides which sessions are compared.
 - Only `Zones.lua` asks where the player is. Both trackers call its `ns.getZone()` while their own session runs: at Start, at Resume, after a loading screen and when the zone changes.
 - Only `moveClock` in `Earnings.lua` counts time into `activeSeconds`, because it gives the same seconds to the present zone. With a second place that does it, the zones would no longer add up to the length of the session. "Zone" in the code also means a dungeon, a raid or a battleground, because "place" means where a window stands.
-- Only `UI.lua`, `BagButton.lua`, `Tracker.lua`, `HistoryWindow.lua`, `History.lua`, `XP.lua`, `XPHistory.lua` and `Options.lua` create anything visible. What several windows draw alike comes from `UI.lua`, and what only the two histories share from `HistoryWindow.lua`. `UI.lua` looks at the game's bag windows, but never at what is in the bags.
+- Only `UI.lua`, `BagButton.lua`, `Signs.lua`, `Tracker.lua`, `HistoryWindow.lua`, `History.lua`, `XP.lua`, `XPHistory.lua` and `Options.lua` create anything visible. What several windows draw alike comes from `UI.lua`, and what only the two histories share from `HistoryWindow.lua`. `UI.lua` looks at the game's bag windows, but never at what is in the bags. It hands out the list of these windows as `ns.bagWindows`.
 - `BagButton.lua` only creates the two buttons in the title bars of the bag windows. Do not move them into `UI.lua`: `tests/highlight_test.lua` stops at any frame which that file creates inside a bag window.
 - `Options.lua` only shows and writes what is chosen. What a setting does stands in the file of the window it changes.
 
@@ -57,7 +59,7 @@ end
 - The range is the backpack, four bags and the reagent bag. The bank starts after it and the keyring is -1, so neither is read.
 - An empty slot returns nothing.
 - An item with `hasNoValue` is handed over with a price of 0, and its price is not asked for. If it were skipped, bags that hold only such items would count as empty.
-- Take `quality` from `C_Item.GetItemInfo`. The one in `slotInfo` can be nil, so it only serves items with `hasNoValue`.
+- Take `quality` from `C_Item.GetItemInfo`. The one in `slotInfo` can be nil, so it only serves items with `hasNoValue`. For a sign it is the other way round, because a sign needs no price: `ns.readSlot` takes the one of the slot, and asks `GetItemInfo` only if that is nil.
 - Take the count from `slotInfo.stackCount`. Return 8 of `C_Item.GetItemInfo` is the largest possible stack, not the count.
 - Pass the hyperlink, not the item ID. The link describes this exact item, including a random suffix that may change its price (inferred, not confirmed).
 - `sellPrice` is in copper, for one item.
@@ -71,6 +73,20 @@ end
 - The same call starts the load. `GET_ITEM_INFO_RECEIVED` reports the end with `itemID, success`. Do not also call `C_Item.RequestLoadItemDataByID`: it answers with a different event.
 - Never scan in the handler itself: it might be running inside a scan.
 - Do not rescan when `success` is false. The rescan would ask for the same item again and could repeat forever. Leave the item pending.
+- `Signs.lua` keeps two sets of its own in the same way, for items whose type or quality is missing. Their slot has no sign until then, never a guessed one.
+
+## Left over items
+
+An item with the check may be destroyed by the player, and a wrong check can cost them a quest. **So where the game does not say something for certain, there is no check.** What counts as left over is in decisions 11 to 16 of `mark-item-types`.
+
+- **Every check needs the guard list.** `ns.getLeftover` asks it first, and `noteItems` too, because it knows quests that the player has not met yet. Never take a number off by hand. If a player reports a check on an item that a quest still needs, add its number at once, and change the numbers that `tests/leftovers_test.lua` checks the list with. `guard-list.md` of that change says how the list was counted, and how to count anew, for example before a release that comes much later.
+- **An empty list of objectives has three meanings:** the quest has none, its data is not loaded, or a loading screen is on. Only the first one means that the quest asks for nothing. A failed quest may be a fourth. `forever-api.md` tells them apart, under "What a quest in the log asks for".
+- **Whether a goal already has the name of its item is told by its letters** (`isNameless`), not by a list of the signs around a count. Such a list has to know every sign of every language: the wide colon and brackets of the Chinese texts were missing in the first one, so `：0/8` counted as a name, and a check could have come. Now a sign that nobody has thought of leads to no check.
+- **Whether a quest is done says only `C_QuestLog.IsQuestFlaggedCompleted`,** asked at every drawing. Do not wait for an event after a turn-in: `QUEST_TURNED_IN` and `QUEST_REMOVED` come in either order, and the first is reported to be missing at times.
+- **Nothing is certain for five seconds after a loading screen** (`isSettled`). Do not forget anything that is noted in that time either.
+- **An item belongs to a quest that hands it out only if nothing else can have brought it.** A new event that can bring an item has to call `countChange`.
+- Never call `SetAbandonQuest()`. While the game asks whether to abandon a quest, its Yes could then drop another one.
+- After everything that changes what is left over, call `ns.redrawSigns()`.
 
 ## Events
 
@@ -93,6 +109,7 @@ end
   `scan` sets `scanQueued` back to false when it starts, and so does closing the panel, so nothing is scanned once it is closed.
 - Do not use `BAG_UPDATE_DELAYED`. It has failed to fire for bags other than the backpack before, and TradeSkillMaster avoids it on Forever.
 - Scan every bag each time. Tracking single slots is not worth the bugs.
+- `ns.redrawSigns()` joins everything that changes a sign into one redraw on the next frame, and does nothing while no bag window is visible or the signs are off. Only the switch draws at once.
 - No `OnUpdate`.
 - **Text Size:** listen to our own `Baggregate.TextSize`, never to the game's `TextSizeManager.OnTextScaleUpdated`. Only `UI.lua` hears that one and passes it on. `ns.applyTextSize()` gives our fonts their height and then triggers our event, so call it after every change of `BaggregateDB.textSize`. Never trigger the game's event: other addons listen to it. For sizes use `ns.scale(value, weight)`, never `TextSizeManager`: the size chosen on the options page replaces the game's.
 - `ColorManager.OnColorDataUpdated`, `TextSizeManager.OnTextScaleUpdated`, `UI.TopLevelParentShown` and `Baggregate.TextSize` are not game events. Use `EventRegistry:RegisterCallback(name, handler, owner)` with a table of ours as `owner`; the handler receives `owner` first. `EventRegistry:UnregisterCallback(name, owner)` removes it. Each window needs an owner of its own: an owner has one callback per event, and a second one silently ends the first.
@@ -116,12 +133,16 @@ end
 - After every change of a session `ns.drawSession` has to run, through the `draw` of its window. It ends with `ns.drawOptions()`, so that an open options page follows. While the window is closed it does not run. So the page itself listens to `PLAYER_LEVEL_CHANGED` while it is visible: at the highest level its note about a paused XP session has to go.
 - Lay frames over bag slots only with `ns.createOverlay(parent)` and `ns.drawOverlay(overlay, quality, isCounted)`. The preview on the options page uses them too, so it always looks like the bags.
 - An overlay over a bag slot has to be a child of the bag window that holds the slot. Overlays are reused, so call `overlay:SetParent(window)` each time, then set the place, and `SetFrameLevel` last, because a new parent changes strata and level. Give it no strata of its own.
-  - A child of `UIParent` stays below the bags. The game raises a bag window with all its children when it opens, very likely by a number that `GetFrameLevel` does not tell (inferred, not confirmed). The game itself calls `SetParent` to move its search box into a bag window that it has already raised, which speaks for doing the same. That this brings the highlight in front of the bags is not confirmed either, see check 4.4 of `add-bag-button`.
+  - A child of `UIParent` stays below the bags. The game raises a bag window with all its children when it opens, very likely by a number that `GetFrameLevel` does not tell (inferred, not confirmed). The game itself calls `SetParent` to move its search box into a bag window that it has already raised, which speaks for doing the same. With combined bags a screenshot of 2026-12-26 shows the highlight in front of the slots. The rest is not confirmed, see check 4.4 of `add-bag-button`.
   - A child of the bag panel is raised with the panel by a click, over any window that lies on the bags.
   - A child that is shown comes back with its window, so hide every overlay as soon as nothing is pointed at.
   - Never create a frame with an open bag window, or anything in it, as its parent. Create it on `UIParent`, then call `SetParent`. The game's controller navigation hooks `CreateFrame` and looks for the buttons of the window around the new frame anew (`Blizzard_GamepadSmartNavigation/SmartNavigation.lua:260, 1799, 1032`), and what addon code causes there is refused in a fight (`SecureHelper.lua:26` in the same folder). Nothing in Blizzard's Lua hooks `SetParent`. Read in the source of build 71619. That our overlays would run into it is concluded, not tried in the game.
   - The one exception is `BagButton.lua`. It creates its two buttons as children of the combined window and of the backpack while the files load. Both windows are there by then and closed, so the hook finds no open window and does nothing (decision 2 of `add-bag-button`). Never create one of them later.
   - Keep overlays plain: type `Frame`, no mouse, no scripts. The controller navigation also looks at the children of a bag window, but goes only to buttons, edit boxes, frames with `OnMouseUp` or `OnMouseDown`, and those marked for it (`Utility.lua:263-278` in the same folder; concluded, not tried in the game).
+- The signs on the items follow the same rules as overlays: created on `UIParent`, then `SetParent` at every drawing, then the place, then the level, no mouse, no script. Only the level differs: that of the slot **plus 4**, above the cooldown and below the overlay of the highlight, which has plus 5. So the highlight darkens a sign together with its slot.
+  - Make and draw them only with `ns.createSign(parent)`, `ns.placeSign(sign, slot)` and `ns.drawSign(sign, kind, quality, isShaded)`. The preview on the options page uses them too. `ns.drawSign` sets every part each time, because signs are reused.
+  - Hide the signs of a closed window at once: when it opens again, its slots hold other items. Leave those of an open one until the redraw, or they blink.
+  - Read `button.ItemContextOverlay:IsShown()` for whether the game darkens the slot. Reading a field of a slot is allowed, writing is not.
 - Never anchor anything of the game to the panel. It hangs on a bag window, never the other way round. If a protected frame hangs on it, the panel counts as protected too, and the game blocks moving it in combat (decision 16 of `move-bag-panel`, from the wiki).
 - Close on Escape by adding the frame's name to `UISpecialFrames`. Not the two trackers: the game also closes that list when the player loses control of the character, in the middle of a fight.
 - Create row frames once and reuse them. Frames are never freed.
@@ -135,6 +156,7 @@ Taint: once addon code changes something Blizzard's secure code uses, the game b
 - To react to Blizzard code use `hooksecurefunc` or `frame:HookScript`. Never replace a Blizzard function or script.
 - Never write a field on a Blizzard frame or change a Blizzard global. Keep our data in our own table. Adding to `SlashCmdList`, `UISpecialFrames` and `StaticPopupDialogs` is the exception. The last is the client's own way to ask a question.
 - Never write to, hook or script a bag window or an item button of the game, not even with `HookScript`: the game could then block using items in combat. Lay own frames over them instead, see "Window". `SetParent` on a frame of ours writes nothing to the bag window.
+- To add a line to the tooltip of an item, use `TooltipDataProcessor.AddTooltipPostCall`, as `Signs.lua` does. Never hook the tooltip. The game builds it anew several times a second, so create nothing there and leave early.
 - Our window is a plain frame, so it may show and hide in combat. Keep it plain: no secure templates, not parented to a protected frame.
 - Baggregate does not sell, move or use items. If a task seems to need that, stop and raise it.
 - Check `InCombatLockdown()` before `Settings.OpenToCategory`. The call behind it is restricted. `ns.openOptions()` does both and writes the line into the chat, so every way to the page calls that.
@@ -142,7 +164,7 @@ Taint: once addon code changes something Blizzard's secure code uses, the game b
 
 ## Secret values
 
-Forever hides some combat data from addons as "secret" values. Blizzard's docs do not mark any bag, item, XP or timer function used here as returning them, so add no guards. If one ever turns out to be secret, keep it out of comparisons, sums and table keys, and tell the user.
+Forever hides some combat data from addons as "secret" values. Blizzard's docs do not mark any bag, item, quest, XP or timer function used here as returning them, so add no guards. If one ever turns out to be secret, keep it out of comparisons, sums and table keys, and tell the user.
 
 There are two exceptions. For chat text the docs promise nothing: `Tracker.lua` and `XP.lua` ask `issecretvalue(text)` before anything else touches a message about loot or XP. And `Zones.lua` asks the same about the name, the kind and the text of the zone, because nobody has recorded what the game tells in a battleground, or whether the readings from a dungeon also hold in a fight.
 
@@ -152,16 +174,18 @@ Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemI
 
 ## Tests
 
-- Test `Summary.lua` in `tests/summary_test.lua`, `Bags.lua` in `tests/bags_test.lua` and `Earnings.lua` in `tests/earnings_test.lua` with plain `assert`. No framework.
+- Test `Summary.lua` in `tests/summary_test.lua`, `Bags.lua` in `tests/bags_test.lua`, `Earnings.lua` in `tests/earnings_test.lua` and `ItemTypes.lua` in `tests/item_types_test.lua` with plain `assert`. No framework.
 - Load the file the way the game does: `assert(loadfile("Summary.lua"))("Baggregate", ns)` with an empty table as `ns`.
 - `Bags.lua` gets its own environment with `setfenv`, in which the WoW functions are small stand-ins. They raise an error for any name they do not have. `tests/zones_test.lua` does the same with `Zones.lua`, and its hidden values raise an error as soon as anything but `issecretvalue` touches them.
+- `tests/leftovers_test.lua` loads `Leftovers.lua` with `Bags.lua` and `GuardList.lua` and plays whole quests: what is left over and, in most of its cases, what must not be.
 - `tests/highlight_test.lua` does the same with `UI.lua` for the highlight, and also stops when `UI.lua` writes to a bag window, an item button or the tooltip of the game.
-- `tests/panel_test.lua`, `tests/tracker_test.lua`, `tests/history_test.lua`, `tests/xp_test.lua` and `tests/xp_history_test.lua` look at what the five windows show, `tests/options_test.lua` at the options page, and `tests/button_test.lua` at the button in the title bar of the bags. The first loads every file of the TOC, the others all but `Bags.lua`. What both histories do alike is tested in `tests/history_test.lua`, with only one case of each in `tests/xp_history_test.lua`.
+- `tests/panel_test.lua`, `tests/tracker_test.lua`, `tests/history_test.lua`, `tests/xp_test.lua` and `tests/xp_history_test.lua` look at what the five windows show, `tests/options_test.lua` at the options page, `tests/button_test.lua` at the button in the title bar of the bags, and `tests/signs_test.lua` at the signs on the items and the line in the tooltip. The first and the last load every file of the TOC, the others all but `Bags.lua`. `tests/signs_test.lua` also stops when the addon writes to, hooks or scripts a bag window or a slot, and it counts how often a redraw asks the game. What both histories do alike is tested in `tests/history_test.lua`, with only one case of each in `tests/xp_history_test.lua`.
 - Where a test closes and reopens the game's bags, play it with `reopenBags` of `tests/own_frames.lua`. It keeps the client's order, all in one frame, so nothing that waits for the next frame may run in between.
-- `tests/own_frames.lua` is no test. It holds what several tests share: the stand-ins for our own frames and fonts, everything of the game that only the button at the bags, only the two histories, only the XP window or only the options page needs, and the client's texts about loot and kills. The names of our fonts come from `Fonts.xml`, so a misspelled one stops every test.
+- `tests/own_frames.lua` is no test. It holds what several tests share: the stand-ins for our own frames and fonts, everything of the game that only the button at the bags, only the signs, only the two histories, only the XP window or only the options page needs, the quests of the character, and the client's texts about loot and kills. The names of our fonts come from `Fonts.xml`, so a misspelled one stops every test.
 - Cover several qualities, stacks, a price of zero, pending items and empty bags, and for `Bags.lua` every order in which prices and events can arrive.
 - A stand-in must not be kinder than the client. What the client does but no function tells, the stand-in keeps apart too, as `tests/highlight_test.lua` does with the raise of a window. Where the size of such a thing is not known, try a small and a large one. And check what the player sees, such as what lies over what, not only the values that our code sets.
 - Play whole situations, not only single messages, with recorded lines where there are any, such as a group in which another member loots, and give other players other names than the player's.
+- Play a turn-in in every order that is recorded or reported: `newQuests` of `tests/own_frames.lua` keeps them. Its quest log also has no goals during a loading screen and says that it has the data, as the client does.
 - Expect no value on a rounding tie, such as 1/8 with `%.2f`: not every `luajit` rounds it the same way.
 - Name a new test file `tests/<name>_test.lua`. The test line under "Checks" in CLAUDE.md runs every such file and stops at the first that fails, so adding one needs no edit in README.md, CLAUDE.md or CI.
 

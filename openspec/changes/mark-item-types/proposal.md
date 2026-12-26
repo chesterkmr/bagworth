@@ -4,12 +4,12 @@ Forty pictures in a bag do not say which of them is a reagent, a quest item or s
 
 ## What Changes
 
-**Planned on 2026-12-26, not built.**
+**Planned and built on 2026-12-26, not checked in the game.**
 
 - **A small round sign in the upper right corner of every item** in the game's open bags and the keyring. The picture says what it is: quest item, key, weapon, armor, consumable, reagent, recipe, bag, other gray items, everything else. The ring around it has the color of its quality.
 - **A quest item left over from a finished quest** has a light sign with a check instead, and its tooltip says which quest it was for: "Left over from Wolves Across the Border".
 - **One switch,** "Item signs", on the options page. It is on from the start. Pointing at it lists what each sign means, and the preview shows six of them.
-- **The darkening of the highlight** covers the whole slot. Today a thin gold line stays bright under darkened quest items.
+- **The darkening of the highlight** covers the whole slot. Before, a thin gold line stayed bright under darkened quest items.
 
 Not part of this change:
 - Signs in the bank, in our own panel, in the bags of other addons.
@@ -50,15 +50,15 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 
 **What the player loses or is not told**
 
-1. **The check is not a promise, and only one of its three texts says so.** An item can have it although a later quest asks for it, if nobody's game has told the source of our list about that quest, or if the quest needs the item without naming it. "Left over from ..." and "Starts ..., which you have done." do not warn of that. Only an item that was handed out for a quest or used in it has the line "A later quest may still ask for it." If you destroy an item because of the check, that is your risk.
+1. **The check is not a promise, and only one of its three texts says so.** An item can have it although a later quest asks for it, if nobody's game has told the source of our list about that quest, or if the quest needs the item without naming it. "Left over from ..." and "Starts ..., which you have done." do not warn of that. Only an item that was handed out for a quest or used in it has the line "A later quest may still ask for it." If you destroy an item because of the check, that is your risk. **One gap is known and accepted:** if two quests hand out the same item, our list does not know it, and you accepted the second quest without a link that is certain (number 8), the item can have the check after the first quest although the second one still needs it.
 2. **The switch takes the place on the options page that was kept for the TradeSkillMaster prices.** The page is full then. Those prices will need a scroll bar or another page. You lose nothing now.
 3. You never read "stale", "junk", "safe to delete" or "no longer needed", and see no trash can and no red X. The words are "Left over from" and the name of the quest. "Stale" reads as "safe to destroy", and a wrong mark can cost you a quest.
 4. Quest items from before the install get no check, except those that start a quest which you have done. Nothing says that they were not looked at.
 5. **640 items never get the check, because a second quest names them,** also if you have done both quests. Of the 619 kinds of quest items of which a quest asks for more than one, that is 46. They keep the "!", and nothing says why.
-6. For five seconds after logging in, `/reload` or a loading screen, and until the game has told what the quests in your log ask for, no item has a check. It shows "!" as before, and then changes.
+6. For five seconds after logging in, `/reload` or a loading screen, and until the game has told what the quests in your log ask for, no item has a check. It shows "!" as before, and then changes. **While a quest that has failed and shows no goals is in your log, no item has a check at all.** The same goes for a quest of which the game says nothing at all about its goals. Nothing tells you that, or which quest it is.
 7. If the game answers that it cannot describe a quest in your log at all, that quest counts as one that asks for nothing. Otherwise one such quest would switch off every check for as long as you have it. The price: an item that only this quest needs can have a check.
-8. An item that was handed out for a quest or used in it gets a check only if its link to the quest is certain. It is missing for quests that another player shares, for those that begin without the Accept button, for items that you had already, for quests that you accept less than five seconds after you looted something or accepted or handed in another one, and for quests that you accepted before the update, unless the game shows the item as the usable one of the quest. Then there is no check, and nothing says so.
-9. Other left over items without a check: those that can be sold or are not bound to quests, letters and keys, what a finished chain of quests no longer needs, and what is left after a quest that was handed in without the window for it, for example by another addon.
+8. An item that was handed out for a quest or used in it gets a check only if its link to the quest is certain. It is missing for quests that another player shares, for those that begin without the Accept button, for items that you had already, for quests that you accept less than five seconds after a loading screen, after you looted something, or after you accepted, handed in or abandoned another one, and for quests that you accepted before the update, unless the game shows the item as the usable one of the quest. Then there is no check, and nothing says so.
+9. Other left over items without a check: those that can be sold or are not bound to quests, letters and keys, what a finished chain of quests no longer needs, and what is left after a quest that was handed in without the window for it, for example by another addon. **And what a quest in your log offers for use or has handed out,** also if another quest has left it: it has no check for as long as that quest is in your log.
 10. A quest that can be repeated never leaves a check, because you may need the rest for the next time. Daily and weekly quests count as repeatable. For an item that starts a quest, only the game's own word on "repeatable" is asked.
 11. If you get more of an item than was left over, the addon forgets that it was left over: something hands it out again. The check is gone until another quest leaves some of it.
 12. An item that starts a quest does not show what else it is. A sword or a recipe that starts one has the "!", and the check once you have done that quest.
