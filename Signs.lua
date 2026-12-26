@@ -1,5 +1,5 @@
 -- The round signs on the items in the game's open bags. The picture of a sign says which type the item has, and its
--- ring has the color of the quality.
+-- ring has the color of the quality. Also the switch for them, and the list that says what each picture means.
 -- They lie over the slots of the game. Never write a field of a bag window or of a slot, hook one or give one a script,
 -- and never create a frame inside one: the game could then block using items in combat. A sign gets neither the mouse
 -- nor a script, so that every click goes through to the slot.
@@ -35,6 +35,8 @@ local PICTURES = {
   key = { file = "Interface\\Icons\\INV_Misc_Key_14", width = 9, height = 9 },
 }
 local ICON_START, ICON_END = 0.06, 0.94 -- of a file, which has a border around the picture
+local ICON_FILE_SIZE = 64 -- in pixels, which a picture inside a text needs to know
+local LEGEND_SIZE = 14
 
 local function createCircle(sign, layer, size)
   local circle = sign:CreateTexture(nil, layer)
@@ -97,6 +99,34 @@ function ns.drawSign(sign, kind, quality, isShaded)
   sign:Show()
 end
 
+-- Returns the list for the options page: one line per sign, with its picture and a word for it.
+function ns.getSignLegend()
+  local lines = {}
+  for index, sign in ipairs({
+    { kind = "weapon", word = AUCTION_CATEGORY_WEAPONS },
+    { kind = "armor", word = ARMOR },
+    { kind = "usable", word = BAG_FILTER_CONSUMABLES },
+    { kind = "material", word = BAG_FILTER_REAGENTS },
+    { kind = "recipe", word = AUCTION_CATEGORY_RECIPES },
+    { kind = "quest", word = BAG_FILTER_QUEST_ITEMS },
+    { kind = "key", word = C_Item.GetItemClassInfo(Enum.ItemClass.Key) },
+    { kind = "bag", word = HUD_EDIT_MODE_BAGS_LABEL },
+    { kind = "junk", word = "Other gray items" },
+    { kind = "other", word = "Everything else" },
+  }) do
+    local art = PICTURES[sign.kind]
+    local picture
+    if art.file then
+      picture = CreateTextureMarkup(art.file, ICON_FILE_SIZE, ICON_FILE_SIZE, LEGEND_SIZE, LEGEND_SIZE, ICON_START,
+        ICON_END, ICON_START, ICON_END)
+    else
+      picture = CreateAtlasMarkup(art.atlas, LEGEND_SIZE, LEGEND_SIZE)
+    end
+    lines[index] = picture .. " " .. HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(sign.word)
+  end
+  return table.concat(lines, "\n")
+end
+
 -- The signs in the bags
 
 local eventFrame = CreateFrame("Frame")
@@ -107,8 +137,13 @@ local isRedrawQueued = false
 -- since it began.
 local missing, arrived = {}, {}
 
--- Hides the signs of closed windows, whose slots may hold other items when they open again, and listens to the bags
--- only while one is open. Returns whether one is.
+-- BaggregateDB.itemSigns: false while the player has switched the signs off. Anything else counts as on.
+function ns.areSignsOn()
+  return BaggregateDB.itemSigns ~= false
+end
+
+-- Hides the signs of closed windows, whose slots may hold other items when they open again, and all of them while they
+-- are switched off. Listens to the bags only while there are signs to draw. Returns whether there are.
 local function followWindows()
   local isAnyOpen = false
   for _, window in ipairs(ns.bagWindows) do
@@ -116,17 +151,18 @@ local function followWindows()
       isAnyOpen = true
     end
   end
+  local isNeeded = isAnyOpen and ns.areSignsOn()
   for _, sign in ipairs(signs) do
-    if not sign:IsVisible() then
+    if not isNeeded or not sign:IsVisible() then
       sign:Hide()
     end
   end
   ns.listen(eventFrame, {
-    BAG_UPDATE = isAnyOpen,
-    INVENTORY_SEARCH_UPDATE = isAnyOpen,
-    GET_ITEM_INFO_RECEIVED = isAnyOpen,
+    BAG_UPDATE = isNeeded,
+    INVENTORY_SEARCH_UPDATE = isNeeded,
+    GET_ITEM_INFO_RECEIVED = isNeeded,
   })
-  return isAnyOpen
+  return isNeeded
 end
 
 local function redraw()
@@ -175,6 +211,16 @@ function ns.redrawSigns()
   if isRedrawQueued then return end
   isRedrawQueued = true
   C_Timer.After(0, redraw)
+end
+
+-- Changes the open bags at once and not on the next frame.
+function ns.switchSigns(isOn)
+  if isOn then
+    BaggregateDB.itemSigns = nil
+  else
+    BaggregateDB.itemSigns = false
+  end
+  redraw()
 end
 
 eventFrame:SetScript("OnEvent", function(_, event, itemID, success)

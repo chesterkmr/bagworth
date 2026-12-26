@@ -118,9 +118,9 @@ Buttons are asked for at every redraw and never stored. A slot counts only if it
 
 ### The switch
 
-**10. `BaggregateDB.itemSigns` is `false` while signs are off. Missing, and anything else, means on.** `ns.areSignsOn()` in `Signs.lua` is the only place that reads it. On the page it is an `addSwitch` between "Open with the bags" and "Item highlight" (sheet, "The switch"). `page.OnDefault` sets it back to nil and calls `ns.redrawSigns()`.
+**10. `BaggregateDB.itemSigns` is `false` while signs are off. Missing, and anything else, means on.** `ns.areSignsOn()` in `Signs.lua` is the only place that reads it. On the page it is an `addSwitch` between "Open with the bags" and "Item highlight" (sheet, "The switch"). `ns.switchSigns(isOn)` in the same file writes it, nil for on, and draws at once. The box and `page.OnDefault` call it.
 - Its place moves every row below by 35 without a number to change: `takeRoom` hands the places out.
-- **The list in the tooltip** is a text from `ns.getSignLegend()`, given as a function, so that it is made when it is shown. Pictures with `CreateAtlasMarkup`, the key with `CreateTextureMarkup` (`Blizzard_SharedXMLBase/TextureUtil.lua:289, 263`), 14 high. The words are in the sheet. A picture in a text cannot be mirrored for certain, so the vial there stands the other way round (assumption 20).
+- **The list in the tooltip** is a text from `ns.getSignLegend()`, given as a function, so that it is made when it is shown. Pictures with `CreateAtlasMarkup`, the key with `CreateTextureMarkup` (`Blizzard_SharedXMLBase/TextureUtil.lua:289, 263`), 14 by 14. The words are in the sheet, white as in the mockup (`color:WrapTextInColorCode`). A picture in a text cannot be mirrored for certain, so the vial there stands the other way round (assumption 20).
 - **The preview:** each of the six slots gets a sign with `ns.createSign` and `ns.placeSign`, and its overlay the level of the slot plus 5, as in the bags. Today the overlay has no level of its own. Which sign: a new field in `SLOTS`.
 - Until group 5 the list has ten lines and the third slot of the preview has the "!", because no item has a check before that.
 
@@ -265,6 +265,7 @@ There are 13 tests now. New: `tests/item_types_test.lua` (decision 4), `tests/si
 | `ItemButtonUtil.RegisterCallback(event, func, owner)`, `ItemButtonUtil.Event.ItemContextChanged` | `Blizzard_FrameXMLUtil/ItemUtil.lua:59-69`, made from the same mixin as `EventRegistry`, used in IB`Shared/ItemButtonTemplate.lua:27` |
 | `C_Texture.GetAtlasInfo` | Docs`TextureUtilsDocumentation.lua:75, 207-222` |
 | `CreateTextureMarkup` | `Blizzard_SharedXMLBase/TextureUtil.lua:263` |
+| `color:WrapTextInColorCode(text)` | `Blizzard_SharedXMLBase/Color.lua:68` |
 | `TooltipDataProcessor.AddTooltipPostCall`, `tooltip:GetProcessingTooltipInfo()` | `Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua:199, 397`; the fields `:499-502`, `"GetBagItem"` `:543` |
 | `HaveQuestData(questID)` | Not in the docs. `GlobalAPI.lua:6025` of the client dump, used in `Blizzard_GameTooltip/Mainline/GameTooltip.lua:643` |
 | `C_QuestLog.GetNumQuestLogEntries`, `GetInfo`, `GetLogIndexForQuestID`, `GetQuestObjectives`, `GetNumQuestObjectives`, `IsQuestFlaggedCompleted`, `IsRepeatableQuest`, `IsOnQuest`, `GetTitleForQuestID`, `RequestLoadQuestByID` | Docs`QuestLogDocumentation.lua:303, 191, 206, 477, 313, 916, 1036, 825, 668, 1219` |

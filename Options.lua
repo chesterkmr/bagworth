@@ -24,6 +24,7 @@ local TOOLTIP_X = -10 -- from the right end of the half with the label
 
 local PREVIEW_LEFT, PREVIEW_WIDTH, PREVIEW_HEIGHT = 240, 281, 53
 local SLOT_SIZE, GAP_BETWEEN_SLOTS = 37, 5
+local OVERLAY_RAISE = 5 -- above the slot, as in the bags, so that the dark layer covers the sign too
 local SAMPLE_PADDING = 14
 local SAMPLE_AMOUNT = 42000
 
@@ -31,13 +32,14 @@ local ICONS = "Interface\\Icons\\"
 local RARE = Enum.ItemQuality.Rare
 
 -- The slots of the first preview, from the left. isCounted: whether the item belongs to the row pointed at.
+-- sign: the kind for ns.drawSign.
 local SLOTS = {
-  { icon = "INV_Misc_Bone_Skull_02", quality = Enum.ItemQuality.Poor, isCounted = true },
-  { icon = "INV_Misc_Note_02", quality = Enum.ItemQuality.Common, isCounted = false },
-  { icon = "INV_Scroll_04", quality = Enum.ItemQuality.Common, isCounted = true },
-  { icon = "INV_Helmet_08", quality = Enum.ItemQuality.Uncommon, isCounted = true },
-  { icon = "INV_Misc_Coin_02", quality = Enum.ItemQuality.Poor, isCounted = false },
-  { icon = "INV_Misc_PocketWatch_01", quality = RARE, isCounted = true },
+  { icon = "INV_Misc_Bone_Skull_02", quality = Enum.ItemQuality.Poor, isCounted = true, sign = "junk" },
+  { icon = "INV_Misc_Note_02", quality = Enum.ItemQuality.Common, isCounted = false, sign = "quest" },
+  { icon = "INV_Scroll_04", quality = Enum.ItemQuality.Common, isCounted = true, sign = "quest" },
+  { icon = "INV_Helmet_08", quality = Enum.ItemQuality.Uncommon, isCounted = true, sign = "armor" },
+  { icon = "INV_Misc_Coin_02", quality = Enum.ItemQuality.Poor, isCounted = false, sign = "junk" },
+  { icon = "INV_Misc_PocketWatch_01", quality = RARE, isCounted = true, sign = "other" },
 }
 
 -- What the two lists offer. word: what is saved, nil for the default, which saves nothing.
@@ -227,6 +229,7 @@ local function addSlots(box)
     border:SetAllPoints(slot)
     local overlay = ns.createOverlay(slot)
     overlay:SetAllPoints(slot)
+    local sign = ns.createSign(slot)
 
     table.insert(drawers, function()
       -- As the game colors its bags: gray for Common, and none for Poor.
@@ -236,6 +239,11 @@ local function addSlots(box)
         border:SetVertexColor(color.r, color.g, color.b)
       end
       ns.drawOverlay(overlay, sample.quality, sample.isCounted)
+      -- The levels each time, because the game gives the page a new parent whenever it shows it.
+      ns.placeSign(sign, slot)
+      overlay:SetFrameLevel(slot:GetFrameLevel() + OVERLAY_RAISE)
+      ns.drawSign(sign, sample.sign, sample.quality, false)
+      sign:SetShown(ns.areSignsOn()) -- ns.drawSign shows it in any case
     end)
   end
 end
@@ -276,6 +284,7 @@ StaticPopupDialogs[RESET_QUESTION] = {
 function page.OnDefault()
   BaggregateDB.opensWithBags, BaggregateDB.highlight, BaggregateDB.textSize = nil, nil, nil
   ns.applyTextSize()
+  ns.switchSigns(true)
   ns.switchTracker(true)
   ns.switchXP(true)
   ns.drawOptions()
@@ -322,7 +331,7 @@ line:SetAtlas("Options_HorizontalDivider")
 line:SetSize(LINE_WIDTH, LINE_HEIGHT)
 line:SetPoint("TOP", page, "TOP", 0, -LINE_TOP)
 
-addHeading("Bag Panel")
+addHeading("Bags and Bag Panel")
 addSwitch("Open with the bags",
   "The bag panel opens and closes together with your bags. When this is off, open it with the coin at the top of "
     .. "your backpack or with /baggregate.",
@@ -334,6 +343,11 @@ addSwitch("Open with the bags",
       BaggregateDB.opensWithBags = false
     end
   end)
+addSwitch("Item signs",
+  function()
+    return "Shows in your bags what each item is. The ring has the color of its quality.\n" .. ns.getSignLegend()
+  end,
+  ns.areSignsOn, ns.switchSigns)
 addList("Item highlight",
   "How the items of one quality stand out in your bags while you point at its row on the bag panel.",
   LOOKS, ns.getHighlight, function(word) BaggregateDB.highlight = word end)

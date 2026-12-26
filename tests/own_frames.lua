@@ -598,8 +598,9 @@ function standIns.newButtonGlobals(game)
   }
 end
 
--- What else of the game only the signs on the items need, for the globals of a test. Also returns what the game calls
--- when it darkens or lights up slots for another reason than the search, such as the bank.
+-- What else of the game only the signs on the items need, for the globals of a test. The words are those of the English
+-- client. Also returns what the game calls when it darkens or lights up slots for another reason than the search, such
+-- as the bank.
 function standIns.newSignGlobals()
   local callbacks = {}
   return {
@@ -622,6 +623,14 @@ function standIns.newSignGlobals()
         }
       end,
     }),
+    -- Blizzard_SharedXMLBase/TextureUtil.lua:263-277. The game gets parts of the file and writes pixels.
+    CreateTextureMarkup = function(file, fileWidth, fileHeight, width, height, left, right, top, bottom)
+      return ("<%s %dx%d, %d %d %d %d of %dx%d>"):format(file, width, height, left * fileWidth, right * fileWidth,
+        top * fileHeight, bottom * fileHeight, fileWidth, fileHeight)
+    end,
+    AUCTION_CATEGORY_WEAPONS = "Weapons", ARMOR = "Armor", BAG_FILTER_CONSUMABLES = "Consumables",
+    BAG_FILTER_REAGENTS = "Reagents", AUCTION_CATEGORY_RECIPES = "Recipes", BAG_FILTER_QUEST_ITEMS = "Quest Items",
+    HUD_EDIT_MODE_BAGS_LABEL = "Bags",
   }, function()
     for owner, func in pairs(callbacks) do func(owner) end
   end
@@ -714,7 +723,10 @@ end
 -- stops the test when the addon writes a field of it, or hides it while it belongs to someone else.
 -- gold: what the test has as NORMAL_FONT_COLOR.
 function standIns.newTooltip(gold)
-  local tooltip, white = {}, { r = 1, g = 1, b = 1 }
+  -- WrapTextInColorCode: Blizzard_SharedXMLBase/Color.lua:68
+  local tooltip, white = {}, {
+    r = 1, g = 1, b = 1, WrapTextInColorCode = function(_, text) return "|cffffffff" .. text .. "|r" end,
+  }
   local methods = {}
   function methods.SetOwner(_, owner, anchor)
     tooltip.owner, tooltip.anchor, tooltip.place, tooltip.text, tooltip.isShown = owner, anchor, nil, nil, false

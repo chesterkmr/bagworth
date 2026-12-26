@@ -133,6 +133,7 @@ end
 -- bags: [bag] = its letters. case, each left out for the usual:
 -- answers: when the game tells of an item that it did not know: "inside" the call that asks for it, or "later". If left
 -- out, never. hasBagAddon: whether another addon keeps the game's bag windows below a hidden frame.
+-- isOff: whether the player has switched the signs off before.
 -- isLate: whether the bag windows still count as out of sight when the game says that the interface is back. That is
 -- not known, so both have to be right.
 local function newGame(bags, case)
@@ -462,6 +463,7 @@ local function newGame(bags, case)
   game.ns = {}
   standIns.loadFiles(game, toc, environment, game.ns)
   globals.BaggregateDB = { opensWithBags = false }
+  if case.isOff then globals.BaggregateDB.itemSigns = false end
   fire("ADDON_LOADED", "Baggregate")
   for _, object in ipairs(created) do
     assert(not slots[object.parent], "a frame inside a slot")
@@ -904,6 +906,84 @@ do
   expectEqual("the highlight is gone", game.readHighlight(), "")
   expectEqual("the signs are still there", game.look(), "0:wwU_w")
   assert(SIGN_RAISE > 1 and SIGN_RAISE < OVERLAY_RAISE, "the sign lies above the cooldown and below the highlight")
+end
+
+-- The switch. It counts at once, so nothing waits for the next frame.
+
+do
+  local game = newGame({ [0] = "sgp-g" })
+  game.open(BACKPACK)
+  game.typeCommand()
+  game.pointAt(2)
+  game.ns.switchSigns(false)
+  expectEqual("switched off with open bags", game.countSigns(), "4 0")
+  expectEqual("the highlight stays", game.readHighlight(), ".*..*")
+  game.pointAt(nil)
+  game.pointAt(1)
+  expectEqual("the highlight without signs", game.readHighlight(), "*.*..")
+  game.nextFrame()
+  expectEqual("the frame after it was switched off", game.countSigns(), "4 0")
+  game.ns.switchSigns(true)
+  expectEqual("switched on again", game.look(), "0:WWU_W")
+  expectEqual("the highlight with signs again", game.readHighlight(), "*.*..")
+end
+
+for _, isOff in ipairs({ true, false }) do
+  local at = isOff and ", off since the login" or ", switched off"
+  local game = newGame({ [0] = "sgp-", [1] = "k" }, { isOff = isOff })
+  if not isOff then
+    game.open(BACKPACK)
+    game.beginChange({ [0] = "sgpq" }) -- asks for a redraw that comes too late
+    game.ns.switchSigns(false)
+    game.takeQuestions()
+    expectEqual("events" .. at, game.heard(), "")
+    game.nextFrame()
+    game.close(BACKPACK)
+  end
+  local created = #game.created
+  for index, act in ipairs({
+    function() game.open(BACKPACK) end,
+    function() game.open(BAG_1) end,
+    function() game.change({ [0] = "-gsp" }) end,
+    function() game.search("potion") end,
+    function() game.openBank(true) end,
+    function() game.changeColor(1, 0.2, 0.3, 0.4) end,
+    function() game.answer("g", true) end,
+    function() game.showInterface(false) end,
+    function() game.showInterface(true) end,
+    function() game.reopen({ BACKPACK, BAG_1 }, { COMBINED }) end,
+  }) do
+    act()
+    game.nextFrame()
+    expectEqual(("signs, events and questions, step %d%s"):format(index, at),
+      game.countSigns():match("%d+$") .. game.heard() .. game.takeQuestions(), "0")
+  end
+  expectEqual("new frames" .. at, #game.created, created)
+end
+
+do
+  local game = newGame({ [0] = "sg", [1] = "p" }, { isOff = true })
+  game.unknown.g = "quality"
+  game.options.isInFight = true
+  game.open(BACKPACK)
+  game.ns.switchSigns(true)
+  expectEqual("switched on for the first time", game.look(), "0:W_")
+  expectEqual("events, switched on", game.heard(), EVENTS)
+  game.ns.switchSigns(false)
+  game.answer("g", true)
+  game.ns.switchSigns(true)
+  expectEqual("an item that got known meanwhile", game.look(), "0:WW")
+  game.change({ [0] = "pg" })
+  expectEqual("a change after it was switched on", game.look(), "0:UW")
+
+  game.close(BACKPACK)
+  game.ns.switchSigns(false)
+  game.takeQuestions()
+  game.ns.switchSigns(true)
+  game.nextFrame()
+  expectEqual("switched on with the bags closed", game.heard() .. game.takeQuestions(), "")
+  game.open(BAG_1)
+  expectEqual("bags opened afterwards", game.look(), "1:U")
 end
 
 -- The bags work as without signs

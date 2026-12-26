@@ -22,6 +22,11 @@ local WINDOWS = { "BaggregatePanel", "BaggregateTracker", "BaggregateXP", "Baggr
 -- The glows of new items: Blizzard_Colors/Mainline/ColorConstants.lua:52-61
 local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "bags-glow-blue" }
 local SLOT_SIZE = 37
+-- The signs of the preview, by their picture
+local SIGNS = {
+  ["bags-junkcoin"] = "coin", QuestNormal = "!", ["Warfronts-BaseMapIcons-Empty-Armory"] = "shield",
+  Crosshair_buy_32 = "pouch",
+}
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
@@ -97,6 +102,14 @@ local function newGame(saved, arrival, fields, texts)
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:SetValue(value) self.value = value end
   function Own:SetWordWrap(wraps) self.wraps = wraps end
+  -- A new parent changes the level of a frame, and maybe of all in it: Blizzard_SharedXMLBase/FrameUtil.lua:591-600
+  function Own:SetParent(parent)
+    self.parent = parent
+    local function isInside(object) return object ~= nil and (object == self or isInside(rawget(object, "parent"))) end
+    for _, object in ipairs(created) do
+      if object.level and isInside(object) then object.level = nil end
+    end
+  end
   function Own.SetupMenu(_, fill) fillMenu = fill end -- of Filter. The lists of the page have their own.
 
   local function registerCallback(_, event, func, owner)
@@ -197,7 +210,11 @@ local function newGame(saved, arrival, fields, texts)
       ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
+      ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
+    }),
+    C_Item = strict("C_Item", {
+      GetItemClassInfo = function(class) return assert(class == 13 and "Key", "the addon asks for another class") end,
     }),
     NineSliceUtil = {
       UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
@@ -472,8 +489,8 @@ local function newGame(saved, arrival, fields, texts)
       return (game.box(label).isChecked and "on" or "off") .. (note ~= "" and " (" .. note .. ")" or "")
     end
     return table.concat({
-      readBox("Open with the bags"), game.list("Item highlight").read(), readBox("Gold tracker"),
-      readBox("XP tracker"), game.list("Text Size").read(),
+      readBox("Open with the bags"), readBox("Item signs"), game.list("Item highlight").read(),
+      readBox("Gold tracker"), readBox("XP tracker"), game.list("Text Size").read(),
       game.button("Reset Position").isDisabled and "gray" or "can be reset",
     }, ", ")
   end
@@ -550,6 +567,30 @@ local function newGame(saved, arrival, fields, texts)
     end
     return table.concat(looks, ", ")
   end
+  -- The signs in the preview from the left, each with the red part of the color of its ring, and "." for one that lies
+  -- under the dark layer. "none" for a slot without a sign.
+  function game.signs()
+    local signs = {}
+    for index, slot in ipairs(game.childrenOf("Preview Item highlight", function(object)
+      return object.width == SLOT_SIZE
+    end)) do
+      local overlay = find("overlay", function(object) return object.parent == slot and object.glow end)
+      local sign = find("sign", function(object) return object.parent == slot and object.ring end)
+      signs[index] = "none"
+      if sign:IsVisible() then
+        local left, _, top = edgesOf(slot)
+        local signLeft, signRight, signTop, signBottom = edgesOf(sign)
+        expectEqual("place of a sign in its slot", ("%g %g %g %g"):format(signLeft - left, top - signTop,
+          signRight - signLeft, signTop - signBottom), "21 0 16 16")
+        expectEqual("levels of a sign and of what lies over it", sign.level .. " " .. overlay.level,
+          slot:GetFrameLevel() + 4 .. " " .. slot:GetFrameLevel() + 5)
+        expectEqual("a sign that is dark by itself", sign.shade:IsVisible(), false)
+        signs[index] = ("%s %s%s"):format(assert(SIGNS[sign.picture.atlas], "another picture"),
+          sign.ring.tint:match("^%S+"), overlay.dark:IsVisible() and " ." or "")
+      end
+    end
+    return table.concat(signs, ", ")
+  end
   -- The name of the sample, its amount, the red part of the color of its border, and how high both texts are
   function game.sample()
     local row = game.childrenOf("Preview Text Size", function(object) return object.amount end)[1]
@@ -566,6 +607,15 @@ local function newGame(saved, arrival, fields, texts)
       end
     end
     return table.concat(looks, " ")
+  end
+  -- How many signs lie over the two slots of the bag
+  function game.countBagSigns()
+    local count = 0
+    for _, object in ipairs(created) do
+      local place = object.ring and object:IsVisible() and object.points.TOPRIGHT.relativeTo
+      if place and (place == itemButtons[1] or place == itemButtons[2]) then count = count + 1 end
+    end
+    return count
   end
   -- The row Uncommon of the bag panel
   function game.panelRow()
@@ -595,8 +645,14 @@ end
 
 local PAUSED = "Your session is paused."
 local KEPT, HISTORY_KEPT = "Your session is paused and kept, and so is the history.", "The history is kept."
-local AT_FIRST = "on, Glow >, on, on, Same as the game >, gray" -- as game.read() says it
+local AT_FIRST = "on, on, Glow >, on, on, Same as the game >, gray" -- as game.read() says it
 local IN_A_FIGHT = "Baggregate: You can't do that while in combat"
+
+-- The first preview at first, as game.slots() and game.signs() say it. The colors are those of this test: 0.66 is the
+-- gray of the bags. The rings of Poor and Common have 0.7 times their color.
+local GLOWING = "no border *, 0.66 ., 0.66 *, 0.2 *, no border ., 0.3 *"
+local SIGNED = "coin 0, ! 0.07 ., ! 0.07, shield 0.2, coin 0 ., pouch 0.3"
+local UNSIGNED = "none, none, none, none, none, none"
 
 -- The places, all from the build sheet
 
@@ -619,13 +675,13 @@ do
       if object.atlas == "Options_HorizontalDivider" and object.parent == page then return object end
     end
   end)()), "17.5 50 630 1")
-  expectText("Bag Panel", "GameFontHighlightLarge", "17 78 72 16")
-  expectText("Trackers of This Character", "GameFontHighlightLarge", "17 264 208 16")
-  expectText("All Windows", "GameFontHighlightLarge", "17 388 88 16")
+  expectText("Bags and Bag Panel", "GameFontHighlightLarge", "17 78 144 16")
+  expectText("Trackers of This Character", "GameFontHighlightLarge", "17 299 208 16")
+  expectText("All Windows", "GameFontHighlightLarge", "17 423 88 16")
 
   for label, top in pairs({
-    ["Open with the bags"] = 116, ["Item highlight"] = 151, ["Gold tracker"] = 302, ["XP tracker"] = 337,
-    ["Text Size"] = 426, ["Window positions"] = 523,
+    ["Open with the bags"] = 116, ["Item signs"] = 151, ["Item highlight"] = 186, ["Gold tracker"] = 337,
+    ["XP tracker"] = 372, ["Text Size"] = 461, ["Window positions"] = 558,
   }) do
     expectText(label, "GameFontNormal", ("47 %g 195.5 12"):format(top + 7))
     expectEqual(label .. " wraps", game.textIn(label).wraps, false)
@@ -635,21 +691,23 @@ do
     expectEqual("strip of " .. label, game.measure(half.parent.strip), ("0 %g 640 26"):format(top))
     expectEqual("color of the strip of " .. label, half.parent.strip.color, "1 1 1 0.1")
   end
-  for label, top in pairs({ ["Open with the bags"] = 116, ["Gold tracker"] = 302, ["XP tracker"] = 337 }) do
+  for label, top in pairs({
+    ["Open with the bags"] = 116, ["Item signs"] = 151, ["Gold tracker"] = 337, ["XP tracker"] = 372,
+  }) do
     expectEqual("box of " .. label, game.measure(game.box(label)), ("247.5 %g 30 29"):format(top - 1.5))
     expectEqual("strip of the box of " .. label, game.measure(game.box(label).HoverBackground),
       ("0 %g 640 26"):format(top))
   end
-  for label, top in pairs({ ["Item highlight"] = 151, ["Text Size"] = 426 }) do
+  for label, top in pairs({ ["Item highlight"] = 186, ["Text Size"] = 461 }) do
     local list = game.list(label)
     -- 3 above the middle of the row, as on the pages of the game: Blizzard_SettingControls.lua:826
     expectEqual("list of " .. label, game.measure(list.Dropdown), ("281 %g 220 25"):format(top - 2.5))
     expectEqual("arrow back of " .. label, game.measure(list.DecrementButton), ("250 %g 26 25"):format(top - 2.5))
     expectEqual("arrow forward of " .. label, game.measure(list.IncrementButton), ("505 %g 26 25"):format(top - 2.5))
   end
-  expectEqual("Reset Position", game.measure(game.button("Reset Position")), "287.5 525 200 22")
+  expectEqual("Reset Position", game.measure(game.button("Reset Position")), "287.5 560 200 22")
 
-  for label, top in pairs({ ["Preview Item highlight"] = 186, ["Preview Text Size"] = 461 }) do
+  for label, top in pairs({ ["Preview Item highlight"] = 221, ["Preview Text Size"] = 496 }) do
     local texts = game.childrenOf(label, function(object) return object.text == "Preview" end)
     expectEqual("font of " .. label, texts[1].font, "GameFontNormalSmall")
     expectEqual("label of " .. label, game.measure(texts[1]), ("62 %g 180.5 10"):format(top + 21.5))
@@ -659,12 +717,12 @@ do
   end
 
   local _, lowest = game.measureAll()
-  expectEqual("the lowest edge", lowest, 549)
+  expectEqual("the lowest edge", lowest, 584)
 end
 
 do -- a note stands beside its box and ends with the row
   local game = openPage({ character = { session = newGoldSession(), xpSession = newXPSession() } })
-  for label, top in pairs({ ["Gold tracker"] = 302, ["XP tracker"] = 337 }) do
+  for label, top in pairs({ ["Gold tracker"] = 337, ["XP tracker"] = 372 }) do
     local notes = game.childrenOf(label, function(object) return object.text == PAUSED end)
     expectEqual("font of the note of " .. label, notes[1].font, "GameFontHighlightSmall")
     expectEqual("note of " .. label, game.measure(notes[1]), ("286 %g 359 10"):format(top + 8))
@@ -694,6 +752,7 @@ local function newCases(texts, words)
 end
 for field, cases in pairs({
   opensWithBags = { { nil, "on" }, { false, "off" }, { true, "on" }, { 0, "on" }, { "no", "on" }, { {}, "on" } },
+  itemSigns = { { nil, "on" }, { false, "off" }, { true, "on" }, { 0, "on" }, { "no", "on" }, { {}, "on" } },
   highlight = newCases(LOOKS, LOOK_WORDS), textSize = newCases(SIZES, SIZE_WORDS),
 }) do
   for _, case in ipairs(cases) do
@@ -702,11 +761,15 @@ for field, cases in pairs({
     local game = openPage({ account = { [field] = value } })
     local expected = {
       opensWithBags = field == "opensWithBags" and shown or "on",
+      itemSigns = field == "itemSigns" and shown or "on",
       highlight = field == "highlight" and shown or "Glow >",
       textSize = field == "textSize" and shown or "Same as the game >",
     }
-    expectEqual("the page with " .. name, game.read(), ("%s, %s, on, on, %s, gray"):format(
-      expected.opensWithBags, expected.highlight, expected.textSize))
+    expectEqual("the page with " .. name, game.read(), ("%s, %s, %s, on, on, %s, gray"):format(
+      expected.opensWithBags, expected.itemSigns, expected.highlight, expected.textSize))
+    if field == "itemSigns" then
+      expectEqual("the signs with " .. name, game.signs(), shown == "on" and SIGNED or UNSIGNED)
+    end
     game.options.close()
     expectSameTable("saved after looking at " .. name, value, game.leave().account[field])
   end
@@ -716,7 +779,7 @@ for _, value in ipairs({ true, false, "true", 1, {} }) do
     xpWindow = { isOpen = false, isOff = value } } })
   local shown = value == true and ("off (%s), off (%s)"):format(HISTORY_KEPT, HISTORY_KEPT) or "on, on"
   expectEqual("the page with isOff " .. tostring(value), game.read(),
-    "on, Glow >, " .. shown .. ", Same as the game >, gray")
+    "on, on, Glow >, " .. shown .. ", Same as the game >, gray")
   local saved = game.leave().character
   expectSameTable("isOff of gold after looking", value, saved.trackerWindow.isOff)
   expectSameTable("isOff of XP after looking", value, saved.xpWindow.isOff)
@@ -766,13 +829,14 @@ for _, act in ipairs({ "click", "clickLabel" }) do
   game.takeSounds()
   for label, readSaved in pairs({
     ["Open with the bags"] = function() return game.account().opensWithBags end,
+    ["Item signs"] = function() return game.account().itemSigns end,
     ["Gold tracker"] = function() return game.character().trackerWindow.isOff end,
     ["XP tracker"] = function() return game.character().xpWindow.isOff end,
   }) do
     local name = act .. " on " .. label
     game[act](label)
     expectEqual(name .. ", box", game.box(label).isChecked, false)
-    expectEqual(name .. ", saved", readSaved(), label ~= "Open with the bags")
+    expectEqual(name .. ", saved", readSaved(), label == "Gold tracker" or label == "XP tracker")
     expectEqual(name .. ", sound", game.takeSounds(), "off")
     game[act](label)
     expectEqual(name .. " again, box", game.box(label).isChecked, true)
@@ -794,14 +858,17 @@ do -- "Another character"
   game.list("Item highlight").choose("White frame")
   game.list("Text Size").choose("Large")
   game.click("Open with the bags")
+  game.click("Item signs")
   game.click("Gold tracker")
   local saved = game.leave()
   local other = openPage({ account = saved.account })
-  expectEqual("the page of another character", other.read(), "off, < White frame >, on, on, < Large >, gray")
+  expectEqual("the page of another character", other.read(), "off, off, < White frame >, on, on, < Large >, gray")
+  other.openBag(true)
+  expectEqual("the signs of another character", other.countBagSigns() .. " " .. other.signs(), "0 " .. UNSIGNED)
   other.click("XP tracker")
   local back = openPage({ account = other.leave().account, character = saved.character })
   expectEqual("the first character again", back.read(),
-    "off, < White frame >, off (" .. KEPT .. "), on, < Large >, gray")
+    "off, off, < White frame >, off (" .. KEPT .. "), on, < Large >, gray")
 end
 
 -- What each choice does, while the page stays open
@@ -847,6 +914,21 @@ do
   game.click("XP tracker")
   expectEqual("buttons with both again", game.panelButtons(), "Gold XP")
   expectEqual("windows with both again", game.openWindows(), "Panel Tracker XP")
+end
+
+-- "Switching beside open bags": at once, so nothing waits for the next frame.
+for _, act in ipairs({ "click", "clickLabel" }) do
+  local game = openPage()
+  game.openBag(true)
+  local slots = game.slots()
+  for _ = 1, 2 do
+    expectEqual("signs that are on, after " .. act, game.countBagSigns() .. " " .. game.signs(), "1 " .. SIGNED)
+    game[act]("Item signs")
+    expectEqual("signs that are off, after " .. act, game.countBagSigns() .. " " .. game.signs(), "0 " .. UNSIGNED)
+    expectEqual("the slots without signs, after " .. act, game.slots(), slots)
+    game[act]("Item signs")
+    expectEqual("the slots with signs, after " .. act, game.slots(), slots)
+  end
 end
 
 -- The notes beside the trackers
@@ -995,9 +1077,24 @@ end
 
 local MOVES = "Moves the bag panel and this character's trackers and histories back to where they stood at first."
 local NOTHING_MOVED = "You have not moved any window."
+local SIGNS_EXPLAINED = "Shows in your bags what each item is. The ring has the color of its quality."
+local function white(text) return " |cffffffff" .. text .. "|r" end
 local EXPLANATIONS = {
   ["Open with the bags"] = "The bag panel opens and closes together with your bags. When this is off, open it with "
     .. "the coin at the top of your backpack or with /baggregate.",
+  ["Item signs"] = table.concat({
+    SIGNS_EXPLAINED,
+    "<Crosshair_Attack_32 14x14>" .. white("Weapons"),
+    "<Warfronts-BaseMapIcons-Empty-Armory 14x14>" .. white("Armor"),
+    "<Mobile-Alchemy 14x14>" .. white("Consumables"),
+    "<Mobile-Herbalism 14x14>" .. white("Reagents"),
+    "<Crosshair_WorkOrders_32 14x14>" .. white("Recipes"),
+    "<QuestNormal 14x14>" .. white("Quest Items"),
+    "<Interface\\Icons\\INV_Misc_Key_14 14x14, 3 60 3 60 of 64x64>" .. white("Key"),
+    "<gamepad-radial-icon-bags 14x14>" .. white("Bags"),
+    "<bags-junkcoin 14x14>" .. white("Other gray items"),
+    "<Crosshair_buy_32 14x14>" .. white("Everything else"),
+  }, "\n"),
   ["Item highlight"] = "How the items of one quality stand out in your bags while you point at its row on the bag "
     .. "panel.",
   ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its button, its window, its "
@@ -1085,6 +1182,10 @@ do -- the words come from the client, ours stay English
     ACCESSIBILITY_FONT_SIZE_MEDIUM_LABEL = "Mittel", ACCESSIBILITY_FONT_SIZE_LARGE_LABEL = "Gross",
     ACCESSIBILITY_FONT_SIZE_EXTRA_LARGE_LABEL = "Sehr gross", ACCESSIBILITY_FONT_SIZE_HUGE_LABEL = "Riesig",
     ACCESSIBILITY_FONT_SIZE_GIGANTIC_LABEL = "Gigantisch", ITEM_QUALITY3_DESC = "Rar",
+    AUCTION_CATEGORY_WEAPONS = "Waffen", ARMOR = "Rüstung", BAG_FILTER_CONSUMABLES = "Verbrauchbare Gegenstände",
+    BAG_FILTER_REAGENTS = "Reagenzien", AUCTION_CATEGORY_RECIPES = "Rezepte",
+    BAG_FILTER_QUEST_ITEMS = "Questgegenstände", HUD_EDIT_MODE_BAGS_LABEL = "Taschen",
+    C_Item = { GetItemClassInfo = function() return "Schlüssel" end },
   })
   expectEqual("looks in another language", game.list("Item highlight").readEntries(),
     "Glow, Strong glow, White frame, Only darken the rest, Aus")
@@ -1094,16 +1195,29 @@ do -- the words come from the client, ours stay English
   expectEqual("the tooltip in another language", game.options.readTooltip(), "Schrift (white)\n"
     .. "For the bag panel, the trackers and both histories. The game's own setting is Skala under Zugang. (gold)")
   for _, text in ipairs({ "Standard", "Position", "Vorschau", "Rar" }) do game.textIn(text) end
+  game.pointAt(game.half("Item signs"))
+  expectEqual("the list of signs in another language", game.options.readTooltip(), table.concat({
+    "Item signs (white)",
+    SIGNS_EXPLAINED,
+    "<Crosshair_Attack_32 14x14>" .. white("Waffen"),
+    "<Warfronts-BaseMapIcons-Empty-Armory 14x14>" .. white("Rüstung"),
+    "<Mobile-Alchemy 14x14>" .. white("Verbrauchbare Gegenstände"),
+    "<Mobile-Herbalism 14x14>" .. white("Reagenzien"),
+    "<Crosshair_WorkOrders_32 14x14>" .. white("Rezepte"),
+    "<QuestNormal 14x14>" .. white("Questgegenstände"),
+    "<Interface\\Icons\\INV_Misc_Key_14 14x14, 3 60 3 60 of 64x64>" .. white("Schlüssel"),
+    "<gamepad-radial-icon-bags 14x14>" .. white("Taschen"),
+    "<bags-junkcoin 14x14>" .. white("Other gray items"),
+    "<Crosshair_buy_32 14x14>" .. white("Everything else") .. " (gold)",
+  }, "\n"))
 end
 
 -- The previews
 
--- As game.slots() says it. The colors are those of this test: 0.66 is the gray of the bags.
-local GLOWING = "no border *, 0.66 ., 0.66 *, 0.2 *, no border ., 0.3 *"
-
 do
   local game = openPage()
   expectEqual("the slots at first", game.slots(), GLOWING)
+  expectEqual("the signs at first", game.signs(), SIGNED)
   local icons, lefts = {}, {}
   for _, slot in ipairs(game.childrenOf("Preview Item highlight", function(object)
     return object.width == SLOT_SIZE
@@ -1121,8 +1235,8 @@ do
   end
   expectEqual("the icons", table.concat(icons, " "), "INV_Misc_Bone_Skull_02 INV_Misc_Note_02 INV_Scroll_04 "
     .. "INV_Helmet_08 INV_Misc_Coin_02 INV_Misc_PocketWatch_01")
-  expectEqual("the places of the slots", table.concat(lefts, ", "), "267 194 37 37, 309 194 37 37, 351 194 37 37, "
-    .. "393 194 37 37, 435 194 37 37, 477 194 37 37")
+  expectEqual("the places of the slots", table.concat(lefts, ", "), "267 229 37 37, 309 229 37 37, 351 229 37 37, "
+    .. "393 229 37 37, 435 229 37 37, 477 229 37 37")
 
   -- "Another look", from each to each
   local looks = {
@@ -1133,7 +1247,10 @@ do
     for to in ipairs(LOOKS) do
       game.list("Item highlight").choose(LOOKS[from])
       game.list("Item highlight").choose(LOOKS[to])
-      expectEqual(("the slots, from %s to %s"):format(LOOKS[from], LOOKS[to]), game.slots(), looks[to])
+      local at = ("from %s to %s"):format(LOOKS[from], LOOKS[to])
+      expectEqual("the slots, " .. at, game.slots(), looks[to])
+      -- With Off nothing in the preview is dark.
+      expectEqual("the signs, " .. at, game.signs(), LOOKS[to] == "Off" and SIGNED:gsub(" %.", "") or SIGNED)
     end
   end
   game.list("Item highlight").choose("Glow")
@@ -1142,7 +1259,7 @@ do
   local places = game.measureAll()
   local row = game.childrenOf("Preview Text Size", function(object) return object.amount end)[1]
   expectEqual("icon of the sample", row.icon.file, "Interface\\Icons\\INV_Misc_PocketWatch_01")
-  expectEqual("place of the icon", game.measure(row.icon), "264 475.5 24 24")
+  expectEqual("place of the icon", game.measure(row.icon), "264 510.5 24 24")
   expectEqual("fonts of the sample", row.name.font .. " " .. row.amount.font,
     "BaggregateFontNormal BaggregateFontNumber")
   for index, size in ipairs({ 1, 0.8571, 1, 1.1429, 1.4286, 1.7143, 2 }) do
@@ -1190,6 +1307,8 @@ for _, isOpen in ipairs({ true, false }) do
   change(function() game.changeColor(0, { r = 0.8, g = 0, b = 0 }) end)
   expectEqual("the slots with a color for Poor" .. at, game.slots(),
     "0.8 *, 0.66 ., 0.66 *, 0.2 *, 0.8 ., 0.9 *") -- the game gives them a border then too
+  expectEqual("the signs with other colors for Poor and Rare" .. at, game.signs(),
+    "coin 0.56, ! 0.07 ., ! 0.07, shield 0.2, coin 0.56 ., pouch 0.9")
   change(function() game.setColorblind(true) end)
   expectEqual("the sample in colorblind mode" .. at, game.sample(), "Rare, 4 gold 20 silver, 0.9, 12 14")
   change(function() game.setColorblind(false) end)
@@ -1253,7 +1372,7 @@ local QUESTIONS = {
 local function openChanged(isGoldOpen)
   local game = openPage({
     account = {
-      opensWithBags = false, highlight = "off", textSize = "gigantic", panelSide = "above",
+      opensWithBags = false, itemSigns = false, highlight = "off", textSize = "gigantic", panelSide = "above",
       panelPlace = { left = 5, bottom = 6 }, hiddenQualities = { [0] = true },
       history = { {
         startedAt = 1797854400, zone = "Felwood", character = "Anna", seconds = 3600, copper = 500000,
@@ -1362,7 +1481,8 @@ for name, act in pairs({
     local at = name .. (isGoldOpen and ", gold open before" or ", gold closed before")
     local game = openChanged(isGoldOpen)
     expectEqual("the page before, " .. at, game.read(),
-      ("off, < Off, off (%s), off (%s), < Gigantic, can be reset"):format(KEPT, KEPT))
+      ("off, off, < Off, off (%s), off (%s), < Gigantic, can be reset"):format(KEPT, KEPT))
+    expectEqual("the signs before, " .. at, game.signs(), UNSIGNED)
     local account, character = game.account(), game.character()
     local kept, contents = {}, {}
     for _, field in ipairs({ "hiddenQualities", "panelPlace", "history", "xpHistory" }) do
@@ -1378,7 +1498,7 @@ for name, act in pairs({
     local wasAsked = name == "Confirmed" and 1 or 0
     expectEqual("questions, " .. at, game.boxes.BAGGREGATE_DEFAULTS.count, wasAsked)
     expectEqual("sounds, " .. at, game.takeSounds(), "")
-    for _, field in ipairs({ "opensWithBags", "highlight", "textSize" }) do
+    for _, field in ipairs({ "opensWithBags", "itemSigns", "highlight", "textSize" }) do
       expectEqual(field .. " after " .. at, account[field], nil)
     end
     expectEqual("panelSide after " .. at, account.panelSide, "above")
@@ -1391,12 +1511,24 @@ for name, act in pairs({
     expectEqual("windows after " .. at, game.openWindows(), isGoldOpen and "Tracker" or "")
     game.options.show()
     expectEqual("the page after " .. at, game.read(),
-      ("on, Glow >, on (%s), on (%s), Same as the game >, can be reset"):format(PAUSED, PAUSED))
+      ("on, on, Glow >, on (%s), on (%s), Same as the game >, can be reset"):format(PAUSED, PAUSED))
+    expectEqual("the preview after " .. at, game.slots() .. " " .. game.signs(), GLOWING .. " " .. SIGNED)
     game.openBag(true)
+    expectEqual("the signs in the bags after " .. at, game.countBagSigns(), 1)
     expectEqual("the bags after " .. at, game.openWindows(), isGoldOpen and "Panel Tracker" or "Panel")
     expectEqual("buttons after " .. at, game.panelButtons(), "Gold XP")
     expectEqual("the texts after " .. at, game.textHeights(), "12 12")
   end
+end
+
+-- Defaults beside open bags: the signs are there at once.
+for _, isShown in ipairs({ true, false }) do
+  local game = newGame({ account = { itemSigns = false } })
+  if isShown then game.options.show() end
+  game.openBag(true)
+  expectEqual("signs in the bags before Defaults", game.countBagSigns(), 0)
+  game.options.page:OnDefault()
+  expectEqual("signs in the bags after Defaults", game.countBagSigns(), 1)
 end
 
 do -- "All Settings" when nothing was ever chosen, and the page was never shown
@@ -1425,7 +1557,7 @@ do -- Reset Position, confirmed, with all windows dragged and open
   expectEqual("the places after the reset", game.places(), first)
   expectEqual("the chosen place after the reset", game.account().panelPlace, nil)
   expectEqual("the page after the reset", game.read(),
-    ("off, Glow >, on (%s), on (%s), Same as the game >, gray"):format(PAUSED, PAUSED))
+    ("off, on, Glow >, on (%s), on (%s), Same as the game >, gray"):format(PAUSED, PAUSED))
 end
 
 -- The ways to the page
@@ -1482,15 +1614,17 @@ do
   game.pass(1)
   expectEqual("the page in a fight", game.options.page:IsVisible(), true)
   game.click("Open with the bags")
+  game.click("Item signs")
   game.list("Item highlight").choose("Off")
   game.click("Gold tracker")
   game.click("XP tracker")
   game.list("Text Size").step(1)
   expectEqual("choices in a fight", game.read(),
-    "off, < Off, off (" .. KEPT .. "), off (" .. HISTORY_KEPT .. "), < Small >, gray")
+    "off, off, < Off, off (" .. KEPT .. "), off (" .. HISTORY_KEPT .. "), < Small >, gray")
   game.pressPage("Defaults")
   game.boxes.BAGGREGATE_DEFAULTS.press("Reset")
-  expectEqual("Defaults in a fight", game.read(), "on, Glow >, on (" .. PAUSED .. "), on, Same as the game >, gray")
+  expectEqual("Defaults in a fight", game.read(),
+    "on, on, Glow >, on (" .. PAUSED .. "), on, Same as the game >, gray")
   game.drag(game.BaggregateTracker, 700, 600)
   game.pointAt(game.half("Window positions"))
   game.pressPage("Reset Position")
@@ -1547,8 +1681,13 @@ for name, change in pairs({
     local at = ("%s, %s"):format(name, arrival)
 
     local game = newGame(saved, arrival)
+    game.openBag(true)
+    expectEqual("signs in the bags after the update, " .. at, game.countBagSigns(), 1)
+    game.openBag(false)
     game.options.show()
-    for _, label in ipairs({ "Open with the bags", "Item highlight", "XP tracker", "Window positions" }) do
+    for _, label in ipairs({
+      "Open with the bags", "Item signs", "Item highlight", "XP tracker", "Window positions",
+    }) do
       game.pointAt(game.half(label))
     end
     game.pointAt(nil)
