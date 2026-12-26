@@ -148,7 +148,7 @@ Beside open bags the row SHALL stand 8 above them, with the left edges in line. 
 - **THEN** the row lies in front of its lower edge
 
 ### Requirement: No room above the bags
-When the row has no room above any bag, not even at 80%, it SHALL stand left of the bags in the narrow form that it has above one separate bag, 11 beside them, with the upper edges in line. If there is no room left of them, it SHALL stand right of them in the same way. If there is none either, it SHALL stand in the narrow form at the top of the screen, with its left edge in line with the leftmost bag, and MAY cover the top of the bags. It SHALL then come to the front once. Bags that the player clicks and windows that lie on them SHALL stay in front of it.
+When the row has no room above any bag, not even at 80%, it SHALL stand left of the bags in the narrow form that it has above one separate bag, 11 beside them, with the upper edges in line, but not above the upper edge of the screen. If there is no room left of them, it SHALL stand right of them in the same way. If there is none either, it SHALL stand in the narrow form at the top of the screen, with its left edge in line with the leftmost bag, and MAY cover the top of the bags. It SHALL then come to the front once. Bags that the player clicks and windows that lie on them SHALL stay in front of it.
 
 #### Scenario: Very large bags
 - **WHEN** the player opens combined bags with 128 slots at an interface scale of 115%

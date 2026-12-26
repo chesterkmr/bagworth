@@ -93,8 +93,12 @@ function standIns.newFrames(named)
     Own[name] = newOwn
   end
   for _, name in ipairs({ "GetUnboundedStringWidth", "GetUnboundedStringWidthForText", "GetStringHeight",
-    "GetFrameLevel", "GetEffectiveScale" }) do
+    "GetFrameLevel" }) do
     Own[name] = function() return 1 end
+  end
+  function Own:SetScale(scale) self.scale = scale end
+  function Own:GetEffectiveScale()
+    return (self.scale or 1) * (self.parent and self.parent:GetEffectiveScale() or 1)
   end
   function Own:SetSize(width, height) self.width, self.height = width, height end
   function Own:SetScript(script, handler) self.scripts[script] = handler end
@@ -375,7 +379,7 @@ local POINTS = {
 -- Gives our own frames anchors and edges, and lets the player drag them. game.raised is the last one that was raised.
 -- Without an anchor a frame has no edges to tell.
 -- Own: the methods from newFrames. uiParent: its size is that of the screen, and a test may change it.
--- Returns the function that all edges come from.
+-- Returns the function that all edges come from: left, right, top and bottom on the screen.
 function standIns.addPlaces(game, Own, uiParent)
   function Own:SetWidth(width) self.width = width end
   function Own:SetHeight(height) self.height = height end
@@ -398,12 +402,15 @@ function standIns.addPlaces(game, Own, uiParent)
     end
     if object.covers then return edgesOf(object.covers) end
     if not object.points then return end
+    -- Size and offsets count in units of the frame's own scale, as the game itself reckons with them:
+    -- Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:1384-1393
+    local scale = object:GetEffectiveScale()
     local x, y = {}, {} -- [part of the width or height] = where it lies
     for point, anchor in pairs(object.points) do
       local left, right, top, bottom = edgesOf(anchor.relativeTo)
       local own, other = POINTS[point], POINTS[anchor.relativePoint]
-      x[own[1]] = left + other[1] * (right - left) + anchor.x
-      y[own[2]] = bottom + other[2] * (top - bottom) + anchor.y
+      x[own[1]] = left + other[1] * (right - left) + anchor.x * scale
+      y[own[2]] = bottom + other[2] * (top - bottom) + anchor.y * scale
     end
     local function resolve(places, size)
       if places[0] and places[1] then return places[0], places[1] end
@@ -411,22 +418,27 @@ function standIns.addPlaces(game, Own, uiParent)
       return start, start + size
     end
     local isText = object.font ~= nil
-    local left, right = resolve(x, object.width or isText and object:GetUnboundedStringWidthForText(object.text) or 0)
-    local bottom, top = resolve(y, object.height or isText and object:GetStringHeight() or 0)
+    local width = object.width or isText and object:GetUnboundedStringWidthForText(object.text) or 0
+    local height = object.height or isText and object:GetStringHeight() or 0
+    local left, right = resolve(x, width * scale)
+    local bottom, top = resolve(y, height * scale)
     -- The client holds our windows on the screen. Whether they then tell the edges that the player sees or those where
     -- they were put is not known, so a test can choose with game.tellsHeldEdges.
     if game.tellsHeldEdges and object.isClamped then
-      local width, height = right - left, top - bottom
+      width, height = right - left, top - bottom
       left = math.max(0, math.min(left, uiParent.width - width))
       top = math.max(height, math.min(top, uiParent.height))
       return left, left + width, top, top - height
     end
     return left, right, top, bottom
   end
-  function Own:GetLeft() return (edgesOf(self)) end
-  function Own:GetRight() return select(2, edgesOf(self)) end
-  function Own:GetTop() return select(3, edgesOf(self)) end
-  function Own:GetBottom() return select(4, edgesOf(self)) end
+  -- Like every frame, ours answer in units of their own scale.
+  for number, name in ipairs({ "GetLeft", "GetRight", "GetTop", "GetBottom" }) do
+    Own[name] = function(self)
+      local edge = select(number, edgesOf(self))
+      return edge and edge / self:GetEffectiveScale()
+    end
+  end
   -- A frame has a size also while it has no anchor.
   function Own:GetWidth()
     return self.width or (self.points or self.covers) and self:GetRight() - self:GetLeft() or 0

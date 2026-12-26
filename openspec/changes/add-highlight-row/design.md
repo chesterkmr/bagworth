@@ -78,7 +78,7 @@ The bag panel lives in `UI.lua`, together with the parts that all our windows sh
 
 **8. The signs** are one list in `PriceRow.lua`, in the order of the sheet: key, side, whether it is in at first, and the class of items whose name replaces a long one. The keys are those of decision 3.
 - `ns.getSignName(key)` returns the name, measured in the font of the name in the real row. Wider than 102 at a height of 10, it takes `C_Item.GetItemClassInfo` of its class, if it has one and that is shorter. Classes: Weapon, Armor, Consumable, Tradegoods for Reagents, Recipe, Questitem, Key, Container.
-- Alpha: sheet, "States". A faint sign while another one is pointed at has .16, from the mockup (`.hit.is-dim.faint`).
+- **Brightness, not alpha:** the numbers of the sheet, "States", multiply every color of the sign, and `ns.drawRowSign` and `ns.drawPicture` take them as their last value. Black stays black, and a sign always has alpha 1. The client blends each picture of a frame on its own, so with alpha the ring would shine through its black hole, and all faint rarities would look like filled circles. A faint sign while another one is pointed at has .16, from the mockup (`.hit.is-dim.faint`).
 
 **9. The rule of the layout: `ns.layOutPriceRow(input)`** with `width` (W), `left`, `right` (numbers of signs), `widest` (decision 7), `textSize` (t), `size` (scale of the row by that of the bags) and `prices` (n). It returns the height, the letters, the middle, a place for each sign, those on the left first, and the place of the gear. Everything is measured from the upper left corner, in units of the row. Sheet, "The rule", with these points made exact:
 - Need = `widest` + 4. The first of 1, 2, 3 lines whose middle is at least the need counts.
@@ -251,6 +251,7 @@ Only the differences are saved, so a sign that a later version brings, or puts i
 | "Else above, held on the screen" | in the narrow form, at 80% | decision 14 |
 | Left or right of the bags "upper edges in line" | Not above the upper edge of the screen | decision 14: a column of bags can be higher than the screen |
 | First page: everything from "Item signs" on moves up by 35 | Nothing moves, a row "Price row" with a button stands in the free place | decision 23 |
+| "States": signs at .38, .28 and .6 of their alpha | At this brightness, with alpha 1 | decision 8: the hole in a ring has to stay black |
 | Pointing while something loads: the sum at .65 | A sum of 0 is "Loading..." | decision 11: a zero would look final |
 
 ## Risks / Trade-offs

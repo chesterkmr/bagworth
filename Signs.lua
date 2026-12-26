@@ -107,7 +107,8 @@ end
 -- Lets the texture show the picture of that kind on the middle of a part. Sets everything each time, because the
 -- texture may have shown another one before.
 -- kind: one of PICTURES. factor: how much larger than on a slot, 1 for as large.
-function ns.drawPicture(texture, kind, middle, factor)
+-- brightness: what its colors are multiplied by, 1 if left out. Black stays black.
+function ns.drawPicture(texture, kind, middle, factor, brightness)
   local art = PICTURES[kind]
   local atlasInfo = art.isMirrored and C_Texture.GetAtlasInfo(art.atlas)
   local mirroredFile = atlasInfo and (atlasInfo.file or atlasInfo.filename)
@@ -121,7 +122,7 @@ function ns.drawPicture(texture, kind, middle, factor)
   else
     texture:SetAtlas(art.atlas, false, nil, true) -- true: without the coordinates of the picture before
   end
-  local tint = kind == "leftover" and 0 or 1
+  local tint = kind == "leftover" and 0 or brightness or 1
   texture:SetVertexColor(tint, tint, tint)
   texture:SetSize(art.width * factor, art.height * factor)
   texture:SetPoint("CENTER", middle, "CENTER", (art.x or 0) * factor, (art.y or 0) * factor)
@@ -252,7 +253,7 @@ local function redraw()
         if kind then
           used = used + 1
           -- Never create it inside the bag window, and give it the window as its parent each time, before the level.
-          -- "highlight" in UI.lua says why.
+          -- ns.highlight in Highlight.lua says why.
           signs[used] = signs[used] or ns.createSign(UIParent)
           local sign = signs[used]
           sign:SetParent(window)

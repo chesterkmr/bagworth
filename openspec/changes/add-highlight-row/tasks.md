@@ -34,10 +34,10 @@ Files: `Highlight.lua` (new), `UI.lua`, `Baggregate.toc`, `tests/highlight_test.
 
 Files: `PriceRow.lua` (new), `Baggregate.toc`, `.luacheckrc`, `tests/row_test.lua` (new, made from the stand-ins of `tests/panel_test.lua`), `tests/own_frames.lua`.
 
-- [ ] 3.1 Teach the stand-ins `SetScale`: a frame of ours answers its edges in units of its own scale, and offsets count in them. Verify all checks pass, and a small case in `tests/row_test.lua` shows a frame at scale .8 at the right edges
-- [ ] 3.2 The list of signs, `ns.getSignName`, and the two settings with their functions (decisions 8 and 22). Verify the test covers: order and first choice of the sheet, a long name with and without a shorter one, every size, a size and a choice that the addon does not know, a broken table, that nothing is saved for a default, and "A later version"
-- [ ] 3.3 `ns.createRowSign` and `ns.drawRowSign` (sheet, "Parts"). Verify the test has every number of the sheet for a type, for left over, BoE and Soulbound, and for all six rarities with their holes, and one sign drawn as each other one with nothing left over
-- [ ] 3.4 `ns.createPriceRow`, `ns.measurePriceRow`, `ns.arrangePriceRow`, `ns.fillPriceRow` (decisions 7, 10 and 11). Verify the test covers:
+- [x] 3.1 Teach the stand-ins `SetScale`: a frame of ours answers its edges in units of its own scale, and offsets count in them. Verify all checks pass, and a small case in `tests/row_test.lua` shows a frame at scale .8 at the right edges
+- [x] 3.2 The list of signs, `ns.getSignName`, and the two settings with their functions (decisions 8 and 22). Verify the test covers: order and first choice of the sheet, a long name with and without a shorter one, every size, a size and a choice that the addon does not know, a broken table, that nothing is saved for a default, and "A later version"
+- [x] 3.3 `ns.createRowSign` and `ns.drawRowSign` (sheet, "Parts"). Verify the test has every number of the sheet for a type, for left over, BoE and Soulbound, and for all six rarities with their holes, and one sign drawn as each other one with nothing left over
+- [x] 3.4 `ns.createPriceRow`, `ns.measurePriceRow`, `ns.arrangePriceRow`, `ns.fillPriceRow` (decisions 7, 10 and 11). Verify the test covers:
   - every row of the table in decision 11, and each alpha of a sign (decision 8)
   - fonts and heights at 100%, at Text Size Small and at 200%, and the same with letters in place of coins
   - "Very large sum" above combined bags and above one separate bag, and a sum that is too wide while a sign is pointed at

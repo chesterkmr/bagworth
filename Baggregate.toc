@@ -24,6 +24,7 @@ Highlight.lua
 BagButton.lua
 Leftovers.lua
 Signs.lua
+PriceRow.lua
 Tracker.lua
 HistoryWindow.lua
 History.lua
