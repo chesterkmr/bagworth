@@ -18,13 +18,17 @@ Last brought up to date: 2026-12-26. Whoever settles or finds a point changes it
    - **A second version** could also mark recipes, mounts and toys that are bound and that the character knows already (assumption 21 there). It first needs one look at the game, at the line "Already known" in their tooltips. `research.md` of the change has the sources, under "Other kinds of items that nobody needs any more". Not ordered and not planned: the owner has only asked to be told about such other kinds.
 6. **"BoE" and a lock on weapons and armor in the bags,** change `mark-boe-gear`. The owner asked for it on 2026-12-26, after seeing the signs in the game. Researched, designed and planned on that day, and its groups 1 and 2 were built on the same day. It builds on `mark-item-types` and comes and goes with the switch "Item signs". Also on that day `reviewer` and `bughunter` checked the whole change and found no defects in the code, and the corrections to the texts are done. It goes out as v0.0.10-alpha on 2026-12-26, on the owner's order. Still to come after the release: the owner's checks 3.1 to 3.8 in the game, with the designer's comparison in the last one. **Seen in part on 2026-12-26:** in a screenshot of v0.0.10-alpha with combined bags "BoE" and the lock look as planned, and the owner said "looks good". Separate bags and a piece after it was worn are not seen yet (checks 3.1 to 3.3).
    - Check 3.1, one line for the chat with a piece that binds when equipped, before and after wearing it, works with every version, so the owner can do it at once. The answer before wearing follows from the screenshot. The one after wearing is open, and the lock on such a piece depends on it.
-7. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them after the settings page, because they get a switch there. **The row that the build sheet of `add-options-page` kept for it went to `mark-item-types`** (assumption 2 there), and the page is full. So these prices need a scroll bar or another page. Not researched and not planned. Questions so far: Where are the prices shown? Which price counts in the bag panel and in the trackers? Which of TSM's price sources? What happens without a price, or without TSM? What does a history mean that mixes both kinds?
+7. **The price row above the bags, in place of the bag panel,** change `add-highlight-row`. The owner ordered it on 2026-12-26. Researched and designed on that day. The owner picked design B, "Price in the middle", from three, and asked for a middle that can take a second price, for a size and for a choice of signs. Refined, planned and built on the same day by the owner's order: its groups 1 to 8 are built. **Not released.** Its section in `CHANGELOG.md` is there as v0.0.11-alpha, unreleased. Groups 6 to 8 have to go out together.
+   - **The review of the whole change is still to come.** Result of `reviewer` and `bughunter`: not there yet.
+   - Still to come after the release: the owner's checks 9.1 to 9.12 in the game, with the designer's comparison in the last one. Nothing of the row was seen in the game yet.
+   - Three checks can change something: 9.2, whether the plate behind the row is dark enough on snow (the build sheet has a fallback), 9.6, whether items can be used in a fight while the row is pointed at, and 9.8, the time it takes. If that is too long, the row and the signs on the items share one reading of the bags (decision 16).
+8. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them, and on 2026-12-26 again: "we may show there another price line with TSM prices afterwards". `add-highlight-row` has left room for them. The page "Price Row" has a free place for one heading and one setting, which is where their switch goes. The middle of the row can take a second price: `PriceRow.lua` holds a list of prices with one entry, `RowLayout.lua` counts them, and the build sheet of that change has the look, under "Later, a second price". Not researched and not planned. Questions so far: Which of TSM's price sources? Which price counts in the trackers? What does a history mean that mixes both kinds?
 
 Without a place in this order: publishing on CurseForge or Wago. Never decided. What it needs is in `release.md` of the skill `wow-addon-development`.
 
 ## Known small bugs, accepted
 
-Read in the code on 2026-12-25, and each is still there. "Noted" marks what was not checked again. "Since" is the first version with it.
+Read in the code on 2026-12-25. What concerns the price row was read on 2026-12-26. "Noted" marks what was not checked again. "Since" is the first version with it.
 
 **Places of the windows**
 
@@ -36,18 +40,19 @@ Read in the code on 2026-12-25, and each is still there. "Noted" marks what was 
 
 **Opening and closing**
 
-- **Some windows of the game close the bag panel but not the bags,** such as the death recap: they close everything that Escape closes, except the bags (`UIParentPanelManager.lua:287-292, 1168`). The coin opens the panel again. Found by reading. Since v0.0.1-alpha.
+- **Some windows of the game close the price row but not the bags,** such as the death recap: they close everything that Escape closes, except the bags (`UIParentPanelManager.lua:287-292, 1168`). The coin opens the row again. Found by reading. Since v0.0.1-alpha, until v0.0.10-alpha with the bag panel.
 
-**The blue place of the bag panel**
+**The price row**
 
-- **Another open window may cover it** while the panel is dragged. It is a child of `UIParent` and not toplevel, so the game may not raise it. The panel still lands there. Only inferred. Since v0.0.5-alpha.
+- **In the preview on the page "Price Row" the sign "Left over" follows only at the next drawing of the page.** When a quest is handed in or the game has told enough for a check, the row above the bags follows by itself. The preview waits until something in the bags changes, a setting is clicked, or the page is opened again. New with this change, not released yet.
+- **A click on "Options" in the menu of the gear makes two sounds,** both the game's own: that of the entry and that of the options that open. New with this change, not released yet.
 
 **Tooltips and the line in the chat**
 
 - **`/reload` within three seconds after login** drops the line about a paused session. The next one comes at the next login. Since v0.0.5-alpha.
 - **In the upper right corner of the screen** the hint of the X covers a small tracker while the mouse is on the X. Noted. Since v0.0.5-alpha.
 - **The hint of Reset can stay during a drag,** if the mouse slips from the window onto the button before the drag begins. A drag hides only the hints made with `ns.addTooltip`. Since v0.0.4-alpha.
-- **The row note about closed bags can replace the tooltip of another addon,** if the panel redraws while the mouse is on that row. Since v0.0.1-alpha.
+- **The tooltip about closed bags can replace the tooltip of another addon,** if the price row redraws while the mouse is on one of its signs. Since v0.0.1-alpha, until v0.0.10-alpha with the bag panel.
 
 **Numbers**
 
@@ -55,7 +60,7 @@ Read in the code on 2026-12-25, and each is still there. "Noted" marks what was 
 - **XP within half a second of a click:** a kill right before Pause may not count, one right before Start or Resume may count. Since v0.0.3-alpha.
 - **Total would lack a whole level** if a new level brought only the new XP first, and more of it than before (`ns.readXP` in `Earnings.lua`). The next gain would bring it in, but a Pause or Reset in between would lose it, so Reset would save too little. Read in the code on 2026-12-26. In the recordings XP and maximum arrive together, so it was never seen in the game. Since v0.0.3-alpha.
 
-Rarer ones stand under "Risks / Trade-offs" in `design.md` of `track-xp`, `move-bag-panel`, `highlight-bag-items` and `add-bag-button`.
+Rarer ones stand under "Risks / Trade-offs" in `design.md` of `track-xp`, `highlight-bag-items`, `add-bag-button` and `add-highlight-row`. What the first three say of the place of the bag panel is void.
 
 ## Open with testers
 
@@ -78,7 +83,8 @@ Two reports of 2026-12-23 are explained but not reproduced: that a session was m
 | `mark-dungeons` | 7 |
 | `mark-item-types` | 12 |
 | `mark-boe-gear` | 8 |
-| **Together** | **124** |
+| `add-highlight-row` | 12 |
+| **Together** | **136** |
 
 Counted anew in every `tasks.md` on 2026-12-26. Task 1.1 of `add-options-page` is open too, but it is no check in the game, see "What comes next". No agent can tick these. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
 
@@ -91,7 +97,7 @@ No check in the game covers two situations yet: kills with experience messages s
 The addon is built on them, and each is easy to change. If a later change touches one, ask then. They stand in the proposals:
 
 - `minimize-trackers`, "Not asked yet": 9. The main ones (1, 2, 4, 6, 7 and 8) were told to the owner after the release of v0.0.5-alpha, with the offer to change them. No answer is recorded.
-- `move-bag-panel`, "Assumptions to confirm": 7
+- `move-bag-panel`, "Assumptions to confirm": 7. With `add-highlight-row` all but number 3 are void, because the bag panel is gone. Number 3 holds for the price row: closed in the middle of a drag, it keeps the place that it has reached.
 - `track-xp`, "Assumptions to confirm": 5
 - `keep-session-history`, "Assumptions to confirm": 7
 - `track-earnings`, "Assumptions to confirm": 2, numbers 14 and 15
@@ -101,12 +107,31 @@ The addon is built on them, and each is easy to change. If a later change touche
 - `mark-dungeons`, "Assumptions to confirm": 21. Settled without asking, for the same reason. Numbers 1 to 17 are what the player loses or is not told. **Number 1 replaces a decision of the owner from 2026-12-23:** a session is named after the place where most of its time was spent, no longer after the place where Start was pressed. That was point 7 under "Confirmed by the owner on 2026-12-23" in the proposal of `keep-session-history`. It also replaces the zone in number 8 of `keep-xp-history`, and the day in there stays.
 - `mark-item-types`, "Assumptions to confirm": 35, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, for the same reason. Numbers 1 to 21 are what the player loses or is not told. The main ones: the check is no promise, only one of its three texts says so, and the cases in which it can be wrong are known and accepted (1, 7 and 10). The switch takes the row on the options page that was kept for TSM (2). 864 items never get the check, and nothing says why (5). While a failed quest without goals is in the log, no item has one, and nothing says that either (6). All players have the signs after the update (13).
 - `mark-boe-gear`, "Assumptions to confirm": 20, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, for the same reason. Numbers 1 to 13 are what the player loses or is not told. The main ones: a lock does not mean that a vendor refuses the piece, and nothing in the game says so (1). Boss loot that the group can still get very likely has the lock too, and no mark says that it can still be traded (2). Only weapons and armor have marks (4). All players have them after the update and cannot switch them off alone (8). If a "BoE" piece is enchanted in the bags, the word may stay until something else changes there (13).
+- `add-highlight-row`, "Assumptions to confirm": 39, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, for the same reason. The owner has seen the refined mockup and a summary of it and has not objected, which is no yes to each point. Numbers 1 to 27 are what the player loses or is not told. The main ones: Filter is gone, and what was switched off in it counts again, without a word in the game (2). All players get the row, and there is no way back to the panel (3). The highlight ends when the mouse leaves the sign (4). Items without a price light up too, and nothing says which (5). The trackers take two clicks, and nothing on the row says that they are behind the gear (7). The row covers what is above the bags (9). Seven of the 19 signs are not in the row at first, and only the page "Price Row" and README tell of them (15).
 
 ## Archiving
 
-Nothing is archived yet, and `openspec/specs` is empty. It waits for the owner's checks. The order is in the proposal of `mark-item-types`, under "Order of archiving": the one from the proposal of `mark-dungeons`, with that change as the eleventh, and after it `mark-item-types` as the twelfth. `mark-boe-gear` comes after that, as the thirteenth and last, as its own proposal says. If the owner's checks of the older ones are done first, those can be archived without the later ones.
+Nothing is archived yet, and `openspec/specs` is empty. It waits for the owner's checks. The order is in the proposal of `mark-item-types`, under "Order of archiving": the one from the proposal of `mark-dungeons`, with that change as the eleventh, and after it `mark-item-types` as the twelfth. `mark-boe-gear` comes after that, as the thirteenth, and `add-highlight-row` as the fourteenth and last, as their own proposals say. If the owner's checks of the older ones are done first, those can be archived without the later ones.
 
 Before that, two older checks have to be read with the new rule, if they are done with a version that holds `mark-dungeons`: 7.2 of `keep-session-history` and 5.2 of `keep-xp-history` say that the entry shows the first zone. It shows the place with the most time. The same goes for 5.2 and 5.10 of `add-options-page` with a version that holds `mark-item-types`: the page has one row more, everything below it stands 35 lower, and the first heading is "Bags and Bag Panel". And it goes for three checks of `mark-item-types` with a version that holds `mark-boe-gear`: in 8.2 and 8.12 weapons and armor also have their marks, and in 8.7 the list has two lines more, the helmet in the preview has "BoE", and the last slot shows a sword with a lock instead of the watch with the pouch.
+
+**With a version that holds `add-highlight-row`** more of the older checks change, because the bag panel is gone. The list is from its proposal. "Void" ones are ticked off as void when their change is archived. With v0.0.10-alpha each of them can still be done as it is written.
+
+| Change | Void, because the thing is gone | Read with the new rule |
+|---|---|---|
+| `show-bag-value` | 7.4, 7.5 (look of the panel), 7.8 (Filter) | 7.3, 7.9 to 7.12: the row. 7.6: point at Poor and at Common. 7.7: the row says "Loading..." |
+| `highlight-bag-items` | in 4.3 the row that takes the place of another one, in 4.5 the comparison with the mockup of `show-bag-value` | 4.1 to 4.6, 6.1: point at the signs. What lights up also has items without a price, so it need not add up to the sum |
+| `move-bag-panel` | 5.1 to 5.6, 5.9, 5.10 | 5.7: the middle of the row instead of the title. 5.8: past the row |
+| `add-bag-button` | in 4.4 "with Gold and XP" | 4.1 to 4.5, 4.7: the row above the bags instead of the panel beside them |
+| `track-earnings` | in 9.1 the comparison of the bag panel, in 9.8 the Tracker button that stays pressed in | 9.2, 9.11: the gear and the row |
+| `track-xp` | | 7.1, 7.2, 7.6, 7.7: Gold and XP are in the menu of the gear, and the row stands in the screenshots |
+| `minimize-trackers` | | 7.1: the line in the chat names the gear. 7.5: the X does too |
+| `keep-session-history` | in 7.8 the panel that must not shine through | 7.9: the row is in the screenshot |
+| `add-options-page` | in 5.6 and 5.9 the bag panel | 5.2, 5.10: the first heading is "Bags", the first row is "Price row" with a button, and there is a second page. 5.4: the gear instead of Filter, and it opens the second page. 5.5: the row only without open bags. 5.8: "All Settings" resets both pages |
+| `mark-item-types` | | 8.4, 8.12: point at the signs of the row. 8.6: "Open with the bags" is on the second page. 8.7: nothing changes, the row "Item signs" stays where it is |
+| `mark-boe-gear` | | 3.4, 3.8: point at the signs of the row. 3.6: nothing changes. 3.7: as 8.6 above |
+
+**By hand after archiving:** the purpose at the top of four specs still describes the bag panel, and a change cannot alter it: `bag-value`, `bag-highlight`, `bag-button`, and `options-page`, which speaks of one page.
 
 ## Names of characters
 
@@ -115,4 +140,3 @@ In both histories two characters with the same first name look alike. Realms are
 ## Small things in the documents
 
 - The build sheet of `track-xp` cites line 48 of `StatusTrackingBarTemplate.xml` for the atlas of the divider. It is line 52.
-- Decision 14 of `move-bag-panel` does not say what happens when the keyring closes during a drag.

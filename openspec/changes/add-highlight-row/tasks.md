@@ -83,29 +83,29 @@ Files: `Options.lua`, `PriceRow.lua` (the gear opens the second page), `.luachec
 
 Files: README.md, CHANGELOG.md, CLAUDE.md, `.claude/skills/`, `openspec/open-points.md`. **Nowhere a word about TradeSkillMaster except in `openspec/open-points.md`, and none about what was or was not tried in the game in README and CHANGELOG.**
 
-- [ ] 8.1 README.md. Verify it says, in player language:
+- [x] 8.1 README.md. Verify it says, in player language:
   - "What it does": the row, its signs in a table, pointing, the sums, the gear, `/baggregate` and the coin, and every assumption from 1 to 27 of `proposal.md` that a player can notice. Above all that nothing can be left out of the sum, that items without a price light up, and that the trackers are behind the gear
   - "Settings": the second page, the button that leads there, and what moved there. Reset Position and both Defaults
   - everywhere else "price row" for "bag panel": signs, BoE, both trackers, minimap, switching a tracker off
   - "Install": the number of `.lua` files. "Testing in the game": steps 1 to 8, 11, 13 and 16 to 20 with the row
-- [ ] 8.2 CHANGELOG.md: a new section at the top, `## v0.0.11-alpha (unreleased)`, for players, in short sentences: the row in place of the panel, how to use it, what is gone and what counts again after the update (assumptions 1 to 8), size and signs, where "Open with the bags" is, and that the game has to be restarted completely, because there are three new files. Verify the released sections are unchanged
-- [ ] 8.3 CLAUDE.md, "Files": the three new files, `tests/row_test.lua` and `tests/row_layout_test.lua`, no `tests/panel_test.lua`, and what `Summary.lua`, `Bags.lua`, `UI.lua`, `Signs.lua`, `BagButton.lua`, `Options.lua` and their tests do now. Verify every `.lua` file of the repo is in the list, and none that is gone
-- [ ] 8.4 `wow-addon-design`. Verify:
+- [x] 8.2 CHANGELOG.md: a new section at the top, `## v0.0.11-alpha (unreleased)`, for players, in short sentences: the row in place of the panel, how to use it, what is gone and what counts again after the update (assumptions 1 to 8), size and signs, where "Open with the bags" is, and that the game has to be restarted completely, because there are three new files. Verify the released sections are unchanged
+- [x] 8.3 CLAUDE.md, "Files": the three new files, `tests/row_test.lua` and `tests/row_layout_test.lua`, no `tests/panel_test.lua`, and what `Summary.lua`, `Bags.lua`, `UI.lua`, `Signs.lua`, `BagButton.lua`, `Options.lua` and their tests do now. Verify every `.lua` file of the repo is in the list, and none that is gone
+- [x] 8.4 `wow-addon-design`. Verify:
   - "Chosen direction" has this entry: "**Price row** (`add-highlight-row`, with a build sheet of its own): one slim row above the bags, types left, price in the middle, rarities right, gear at the end. Round means point, square means click. The signs fold into more lines when the middle needs room, never while the player points. It hides nothing and keeps nothing switched on. The better the rarity, the smaller the hole in its ring. Size changes the whole row, Text Size only letters."
   - what is no longer true there is gone or changed: Filter and its marks under "Buttons", Filter and the corner button under "Tracker that is switched off", "Items of the row pointed at", "one page" and "The page is full" under "Options page", the panel in line with the left edge under "Button at the bags", and "one number first" under "Order", which now holds only for windows
   - "Pick the surface", "Layout", "Never color alone" and the check for Escape speak of the row: only above the bags and not dragged to another side, and "In the price row the hole of the ring and the name in the middle do this."
   - `ui-templates.md`, "Options page": two pages, `Settings.RegisterCanvasLayoutSubcategory`, and room for one heading and one row on the second, from 491 to 571
-- [ ] 8.5 `wow-addon-coding`. Verify:
+- [x] 8.5 `wow-addon-coding`. Verify:
   - every name from "New names of the game" in `design.md` is in `forever-api.md`, with its source, and those of the panel that nothing uses any more are gone. Under "Not confirmed" the two points of R
   - `SKILL.md`: the names of our frames, who reads and who creates what, the rules of `Highlight.lua`, the place and scale of the row, `ns.redrawPriceRow`, more than one watcher of the bags, that offsets count in the scale of the frame, how many locals `UI.lua` has now, and the tests. Nothing about the drag to a side is left
-- [ ] 8.6 `wow-addon-development`: the saved fields (decision 22), which of the old ones are only left alone, where a next setting goes, and the smoke test with the row. Verify `grep -rn -i "bag panel\|Filter\b" .claude CLAUDE.md README.md` finds only released history and the reports in `lessons.md`
-- [ ] 8.7 `openspec/open-points.md`. Verify:
+- [x] 8.6 `wow-addon-development`: the saved fields (decision 22), which of the old ones are only left alone, where a next setting goes, and the smoke test with the row. Verify `grep -rn -i "bag panel\|Filter\b" .claude CLAUDE.md README.md` finds only released history and the reports in `lessons.md`
+- [x] 8.7 `openspec/open-points.md`. Verify:
   - "What comes next": this change, built, with its checks. The point about TradeSkillMaster: the second page has a free place for its switch, and the middle of the row can take a second price
   - its row in the table of open checks and the new sum, counted with `grep -c "^- \[ \]"` in each `tasks.md`
   - its 39 assumptions under "Defaults the owner has not confirmed", of which 1 to 27 are what the player loses or is not told
   - "Archiving": this change is the fourteenth and last, the table of void and changed checks from `proposal.md`, and the four purposes that have to be changed by hand
   - the accepted small bugs that go with the panel are gone: "The blue place of the bag panel". Changed to the row: "Some windows of the game close the bag panel but not the bags" and "The row note about closed bags can replace the tooltip of another addon", if they still hold in the new code. The list of the rarer ones no longer names what only concerned the drag
-- [ ] 8.8 Verify `openspec validate --all --strict` passes and all checks pass
+- [x] 8.8 Verify `openspec validate --all --strict` passes and all checks pass
 
 ## 9. In-game checks by the owner
 

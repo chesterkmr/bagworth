@@ -18,8 +18,9 @@ Drawing, atlases, text, motion, sound, own files, what the client cannot do, not
 | Rounded corners | A sliced texture, or a mask: `CreateMaskTexture`, `AddMaskTexture` | `Docs/SimpleFrameAPIDocumentation.lua:113`, `Docs/SimpleTextureAPIDocumentation.lua:10` | A mask cuts textures, not text or child frames |
 | Shadow, glow | A soft texture, for a glow with `SetBlendMode("ADD")` | `Docs/SimpleTextureBaseAPIDocumentation.lua:383` | There is no blur. `ADD` disappears on a bright background |
 | Bar | `StatusBar`; it glides by itself with `SetValue(value, Enum.StatusBarInterpolation.ExponentialEaseOut)` | `Docs/SimpleStatusBarAPIDocumentation.lua:355`, `Docs/SimpleStatusBarConstantsDocumentation.lua:27` | The speed cannot be set, so judge it in the game. Not `SmoothStatusBarMixin`: it keeps all bars in one Blizzard table |
-| Item icon | `iconFileID` from the bag scan, or `C_Item.GetItemIconByID`; round the corners with `Interface\Common\common-iconmask` | `Docs/ItemDocumentation.lua:611`, `Blizzard_ItemButton/Shared/ItemButtonTemplate.xml:19` | Items in the bags are 37 wide. Below about 16 icons turn to mush (a guess) |
+| Item icon | `iconFileID` from `C_Container.GetContainerItemInfo`, or `C_Item.GetItemIconByID`; round the corners with `Interface\Common\common-iconmask` | `Docs/ItemDocumentation.lua:611`, `Blizzard_ItemButton/Shared/ItemButtonTemplate.xml:19` | Items in the bags are 37 wide. Below about 16 icons turn to mush (a guess) |
 | Tint | `SetVertexColor` on white or gray art | `Docs/SimpleRegionAPIDocumentation.lua:191` | The way to follow a player's own quality colors |
+| Dim something made of several textures | `SetVertexColor` with darker colors for each of them, `SetTextColor` for a text | as above | Never `SetAlpha` on their frame: the client blends each texture on its own, so what lies below shines through. The rings of the price row would lose their black holes |
 | Button states | `SetNormalAtlas`, `SetHighlightAtlas`, `SetPushedAtlas`, `SetDisabledAtlas`, `SetPushedTextOffset` | `Docs/SimpleButtonAPIDocumentation.lua:305-454` | |
 
 All of this is safe in combat as long as it sits on our own plain frames.
@@ -40,7 +41,7 @@ Each is in `Dump/AtlasInfo.lua` and used by a Blizzard window that loads on Fore
 | `coin-gold`, `coin-silver`, `coin-copper` | 20x20 | Coins, `Blizzard_MoneyFrame/Shared/MoneyFrame.lua:350` |
 
 - To find others, search `Dump/AtlasInfo.lua`, then the Blizzard source. The dump also lists art of windows that Forever never loads: check `AllowLoadGameType` in that window's `.toc`.
-- Atlases that come in quality colors, such as `bags-glow-green`, ignore the player's own colors (`Blizzard_Colors/Mainline/ColorManager.lua:154`). Tint white art instead. Exception: the glow on bag items in `UI.lua` uses them on purpose, so that it looks like the game's own glow on new items (decision 2 of `highlight-bag-items`). The preview on the options page draws the same glow.
+- Atlases that come in quality colors, such as `bags-glow-green`, ignore the player's own colors (`Blizzard_Colors/Mainline/ColorManager.lua:154`). Tint white art instead. Exception: the glow on bag items in `Highlight.lua` uses them on purpose, so that it looks like the game's own glow on new items (decision 2 of `highlight-bag-items`). The preview on the options page draws the same glow.
 - Before a design depends on an atlas, let the owner look at it. This line shows one on a gray square; `/reload` removes it:
 
   `/run local f=CreateFrame("Frame",nil,UIParent)f:SetSize(300,200)f:SetPoint("CENTER")local b=f:CreateTexture(nil,"BACKGROUND")b:SetAllPoints()b:SetColorTexture(.3,.3,.3)local t=f:CreateTexture()t:SetAllPoints()t:SetAtlas("damagemeters-background")`

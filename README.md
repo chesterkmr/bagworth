@@ -1,25 +1,59 @@
 # Baggregate
 
-A World of Warcraft addon that shows what your bags are worth to a vendor: the total, and how much of it is gray, white, green and so on. A second window tracks how much gold per hour you loot, and a third one how much XP per hour you gain. Both have a history, a window that keeps the finished sessions and shows the best one. In your bags, a small sign on every item shows what kind of item it is, and a check marks quest items that a finished quest has left.
+A World of Warcraft addon that shows what your bags are worth to a vendor: everything together, and one kind of item while you point at its sign, such as weapons, reagents or green items. A second window tracks how much gold per hour you loot, and a third one how much XP per hour you gain. Both have a history, a window that keeps the finished sessions and shows the best one. In your bags, a small sign on every item shows what kind of item it is, and a check marks quest items that a finished quest has left.
 
 For WoW Forever. **In development.**
 
 ## What it does
 
-Open your bags, and a panel titled "Sell Price" opens to the left of them, until you drag it to another side. It closes with the last bag. The coin at the top of your backpack, left of the X, closes and opens it while the bags are open. What you click counts until the bags close. With separate bags the coin is only on the backpack, and the sticks of a controller skip it. In the [settings](#settings) you can switch off that it opens with them.
+Open your bags, and the price row opens directly above them. It closes with the last bag. In its middle stand "Sell Price" and what everything in your bags is worth to a vendor. Left of the price are round signs for types of items, right of it a ring for each rarity, and at the right end a gear.
 
-- **The number at the top** is the vendor price of everything in the rows below it.
-- **The bar** shows how much of that each item quality makes up.
-- **Each row** is one quality, with its sum and the picture of its most valuable stack.
-- **Point at a row** to see which items it counts. In the open bags they glow in the color of their quality, gray and white ones white, and every other slot goes dark, empty ones too. The rest of the bar darkens as well. If some of the items are in closed bags, a tooltip says how many. A stack counts as one item. This works only in the game's own bag windows, and if none of them is open, the tooltip tells you that. The [settings](#settings) offer other looks than the glow, and Off.
-- **Filter** at the bottom switches qualities on and off. What is switched off is not in the total. While something is switched off, six small marks beside the button show which: a tall mark is on, a flat gray one is off. The choice is saved for all your characters. The last entry of its menu, Options, opens the [settings](#settings).
-- **To move the panel**, drag it by any spot except its buttons. A blue place shows where it will land: at the nearest side of your bags where it fits. It opens there from then on, for all your characters. Right-click its title to put it back on the left. The game's own bags leave room only on the left and above. Right and below need an addon that moves the bags.
-- **When its side has no room**, for example because the bank is open, the panel steps aside to the first side with room: left, above, right or below. It goes back when its own side has room again, and until then only the tooltip of its title says why. If you drop it where it has only stepped aside to, that is not remembered, and nothing tells you. To keep it there, drag it there while its own side has room. If no side has room, the panel lies over the top of the bags, in line with their left edge, so that the coin and the X stay free. With combined bags it covers the menu of the bag's picture and most of the search field.
-- **`/baggregate`** shows or hides the panel, also while the bags are closed. Use it if another addon replaces the game's bags. While none of the game's bags is open, you can drag the panel anywhere on the screen, and it opens there the next time none is open, for all your characters. Right-click its title to put it back in the middle. This place and the side beside your bags do not affect each other. Escape closes the panel too.
-
-All the bags you carry are counted, open or not. The bank, the keyring and items without a vendor price are not. While the game is still loading prices, the total is dimmed and a note says so.
+- **Point at a sign** to see its items. In the open bags they glow, each in the color of its own rarity, gray and white ones white, and every other slot goes dark, empty ones too. The middle of the row then shows the name of the sign and what its items are worth. The [settings](#settings) offer other looks than the glow, and Off.
+- **All of it ends when the mouse leaves the sign.** You cannot keep the glow while you go down into the bags to click an item. A click on a sign does nothing.
+- **Items without a vendor price light up too.** So you may see ten items light up of which only seven are in the price, and nothing says which. If none of them has a price, the row says "No sell price".
+- **Every item belongs to more than one sign,** at least to its type and its rarity. So the prices of all signs together are more than "Sell Price", and nothing in the game says so.
+- **Nothing can be left out of "Sell Price".** It counts all the bags you carry, open or not, and also what belongs to no sign in the row. It does not count the bank and the keyring.
+- **A sign is faint** while your bags hold nothing for it. Point at it, and the row says "None in your bags". So it is with the sign for keys if all of them are in the keyring.
+- **If some of the items are in closed bags,** a tooltip says how many. A stack counts as one item. Items light up only in the game's own bag windows, and if none of them is open, the tooltip tells you that.
+- **While the game is still loading prices,** the row says "Loading..." and dims the price. When something in your bags changes, the price follows at once, and nothing flashes.
 
 The prices are the ones the game lists.
+
+### The signs of the row
+
+| Sign | What lights up | In the row at first |
+|---|---|---|
+| Weapons, Armor, Consumables, Reagents, Recipes | Items whose [sign in your bags](#signs-on-your-items) has the same picture | Yes |
+| Quest Items | Items with the "!", and those that a finished quest has left | Yes |
+| Left over | Items with the check, see [Left over from a quest](#left-over-from-a-quest) | No |
+| Key, Bags, Other gray items, Everything else | Items whose sign in your bags has the same picture | No |
+| BoE, Soulbound | Weapons and armor with this mark, see [BoE and soulbound](#boe-and-soulbound) | No |
+| Six rings, from Poor to Legendary | All items of this rarity | Yes |
+
+- **At first the row has 12 of the 19 signs.** You can put in the others, and take any of them out, on the page Price Row in the [settings](#settings). Until then, a key or a mount belongs only to the sign of its rarity. You cannot change their order.
+- **The rings** have the colors of the rarities, also those that you have chosen yourself in the game's options. The better the rarity, the smaller the black hole in its ring: Poor is a thin ring, and Legendary has no hole at all. The name of a rarity stands in the row only while you point at its ring.
+- **An item that is left over from a quest** lights up under Quest Items and Left over, and not under its own type. A left over potion does not light up under Consumables.
+- **Left over is no promise** that you can throw the items away, as little as the check in the bags is. The row does not say so.
+- **Left over, BoE and Soulbound** work also while "Item signs" is switched off. Then nothing in the bags shows why an item lights up.
+- **Some words are English in every language of the game:** "Left over", "BoE", "Other gray items", "Everything else", "Bags are empty", "None in your bags", and our own sentences in the settings. Where the game's name for a type is too long for the row, its shorter one stands there, such as "Verbrauchbares" in German.
+
+### Where the row stands
+
+- **It is as wide as the bags below it.** With separate bags there is one row above one of them, and it shows the price of all of them. While a bag is open, you cannot move it.
+- **It covers what is above the bags:** a strip of the game world and of the list of quests. With many slots in combined bags, from about 72 on with the game's interface at 100%, it also covers the lower edge of the minimap. What lies under the row cannot be clicked.
+- **It gets higher when the price needs more room,** for example from 1,000 gold on: the signs then stand in two lines. It gets lower again only when it opens anew, when a bag opens or closes, or when you change a setting. While you point at a sign, no sign moves for a new price, and one that is too wide has smaller letters until then.
+- **Without room above the bags** the row gets smaller by itself, down to 80%. If that is not enough, for example with 128 slots and the game's interface at more than 100%, it stands left of the bags in a narrow form, or else right of them. If there is no room either, for example because the bank is open on a narrow screen, it lies over the upper left corner of the bags. It then covers their title and part of the search field. With combined bags the coin and the X stay free.
+- **The coin** at the top of your backpack, left of the X, closes and opens the row while the bags are open. What you click counts until the bags close. With separate bags the coin is only on the backpack, and the sticks of a controller skip it. In the [settings](#settings) you can switch off that the row opens with the bags.
+- **`/baggregate`** shows or hides the row, also while the bags are closed. Use it if another addon replaces the game's bags: the row then has all prices, but nothing lights up.
+- **While none of the game's bags is open,** the row is as wide as above combined bags and stands a little below the middle of the screen. Drag it by its middle to any place. It opens there the next time none is open, for all your characters. Right-click its middle to put it back. Escape closes the row too.
+
+### The gear
+
+The trackers are behind the gear at the right end of the row, and so are the settings of the row. Nothing on the row says so, and the gear has no tooltip.
+
+- **Gold tracker** and **XP tracker** open and close a tracker. The check beside them shows whether it is open, and nothing else on the row does. The menu stays open until you click somewhere else.
+- **Options** opens the page Price Row in the [settings](#settings). In a fight it only writes a line into the chat.
+- **A tracker that you have switched off** is not in the menu. If both are off, a click on the gear opens the page Price Row at once.
 
 ## Signs on your items
 
@@ -42,9 +76,9 @@ If more than one fits, the one that stands higher in this list counts. So a swor
 
 - **The ring around the sign** has the color of the item's quality, also one that you have chosen yourself in the game's options. On gray and white items it is thinner and dimmer. Gray weapons and armor keep their sword or shield, with a gray ring.
 - **No sign** means that the slot is empty, or that the game has not told yet what the item is. Then the sign comes by itself.
-- **Signs get dark with their slot,** for example while you search, while the bank is open, or while you point at a row of the bag panel.
+- **Signs get dark with their slot,** for example while you search, while the bank is open, or while you point at a sign of the price row.
 - **What a sign means** is only told here and in the tooltip of the switch in the [settings](#settings). Pointing at an item does not tell it, unless the item is left over from a quest. In the tooltip of the switch the vial is mirrored.
-- **Only the game's own bags and the keyring have signs.** The bank and the bag panel have none. If another addon replaces the game's bags, there are none either, and nothing in the game says so. Only the line in the tooltip of an item that is left over from a quest can still appear there.
+- **Only the game's own bags and the keyring have signs.** The bank has none. If another addon replaces the game's bags, there are none either, and nothing in the game says so. Only the line in the tooltip of an item that is left over from a quest can still appear there.
 - **Cosmetic items** have four pale corners in the game. The sign covers most of one of them, and on weapons and armor "BoE" or the lock covers a second one.
 - **The addon Simple Item Level** can write its number into the same corner. The sign then lies over it. That addon can move its number to another corner. It also marks what is bound, with a blue diamond in the lower left corner. A soulbound weapon or piece of armor then has two marks, the diamond and our lock.
 
@@ -60,7 +94,7 @@ Weapons and armor can also have a mark in the lower right corner, where a stack 
 
 What you should know about them:
 
-- **A lock does not keep a vendor from buying the piece.** It only says that the piece is bound to your character. You can sell it to a vendor as before, and it counts in the bag panel as before.
+- **A lock does not keep a vendor from buying the piece.** It only says that the piece is bound to your character. You can sell it to a vendor as before, and it counts in the price row as before.
 - **No mark tells you whether your group can still get a piece.** Some loot from a boss can be traded for a while with players who could have looted it too. Only the tooltip of the piece says so.
 - **Only weapons and armor have marks.** Bags, recipes, mounts, the Hearthstone and everything else have none, also if they are bound or will be.
 - **A weapon or a piece of armor that starts a quest** has the "!" and no mark. One that is left over from a quest has the check and no mark.
@@ -110,12 +144,12 @@ What is left over is noted for each character.
 
 ## The gold tracker
 
-The gold tracker measures a farming session: what you loot, and how much gold per hour that makes. Open and close it with the **Gold** button on the panel, with `/baggregate tracker`, or [at the minimap](#at-the-minimap).
+The gold tracker measures a farming session: what you loot, and how much gold per hour that makes. Open and close it with the [gear](#the-gear) on the price row, with `/baggregate tracker`, or [at the minimap](#at-the-minimap).
 
 - **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [gold history](#the-gold-history) and clears the tracker. Pointing at Reset tells you so, and that sessions under one minute or with nothing counted are not saved. After the click, the line under the bar says "Saved to the history." or why the session was not saved, until you press Start, type `/reload` or log out. Only time and loot of a running session count.
 - **The number at the top** is coins and items divided by the counted time, as gold per hour. It appears after one minute. From 1 gold up it is rounded down to full silver.
 - **Coins** are the coins you loot, in a group only your own share, whoever loots the corpse. From the first share until Reset, the window says "Coins: your share, whoever loots." In the first minute, and when some loot could not be counted, the note about that stands there instead.
-- **Items** is the vendor price of every item you loot, whatever its quality and whatever Filter says. There is no other source of prices. An item counts once, when you loot it. Selling, using or destroying it later changes nothing.
+- **Items** is the vendor price of every item you loot, whatever its quality. There is no other source of prices. An item counts once, when you loot it. Selling, using or destroying it later changes nothing.
 - **Total** is both together.
 
 What you buy, craft, get from a quest, the mail, a trade, the bank or an auction, and refunds do not count. What comes out of an opened container or a disenchanted item counts as loot too, even if that item was counted before.
@@ -155,7 +189,7 @@ You can drag the window. It closes with its X, with Escape and when you lose con
 
 ## The XP tracker
 
-The XP tracker measures how fast you level: your XP per hour, where the XP came from, and how long the next level will take. Open and close it with the **XP** button on the panel or with `/baggregate xp`. While the gold tracker is switched off, a click [at the minimap](#at-the-minimap) does it too.
+The XP tracker measures how fast you level: your XP per hour, where the XP came from, and how long the next level will take. Open and close it with the [gear](#the-gear) on the price row or with `/baggregate xp`. While the gold tracker is switched off, a click [at the minimap](#at-the-minimap) does it too.
 
 - **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [XP history](#the-xp-history) and clears the tracker. Not saved are sessions under one minute, those in which nothing was counted, and those with less than 1 XP per hour. Pointing at Reset names the first two. After the click, the line under the bar says "Saved to the history." or why the session was not saved, until you press Start, type `/reload` or log out. Only time and XP of a running session count. The gold tracker has a session of its own, and neither changes the other.
 - **The number at the top** is the XP of the session divided by the counted time, as XP per hour. It appears after one minute. From 1,000 up it is rounded down to three digits followed by zeros.
@@ -190,31 +224,41 @@ The XP history keeps your finished XP sessions. Open and close it with the **His
 
 The game's addon list at the minimap has an entry for Baggregate.
 
-- **Click it** to open or close the gold tracker. If you have switched that one off in the [settings](#settings), a click does the same with the XP tracker, and if both are off, with the bag panel.
+- **Click it** to open or close the gold tracker. If you have switched that one off in the [settings](#settings), a click does the same with the XP tracker, and if both are off, with the price row.
 - **Right-click it** to open the settings, whichever tracker is on.
 - **Point at it** to see gold and XP per hour, and whether each session is running or paused, also while both windows are closed. A tracker that is off is not mentioned.
 
-The list is the small number at the minimap. If you have no other addon in it, that number is new, and Baggregate has no option to hide it. If another addon hides the list, the entry is gone with it. The buttons on the bag panel and the commands still work.
+The list is the small number at the minimap. If you have no other addon in it, that number is new, and Baggregate has no option to hide it. If another addon hides the list, the entry is gone with it. The gear on the price row and the commands still work.
 
 ## Settings
 
-Baggregate has a page of its own in the game's options, under AddOns. `/baggregate options`, **Options** at the end of the menu of Filter, and a right-click on the entry at the minimap open it too.
+Baggregate has two pages in the game's options, under AddOns: Baggregate, and below it Price Row. `/baggregate options` and a right-click on the entry at the minimap open the first one. **Options** in the menu of the gear opens the second, and so does the button beside "Price row" on the first one.
 
-In a fight these three do not open it: the chat says so, and the page does not open by itself later. Through the game's own menu it should still open. The search in the game's options does not find these settings.
+In a fight none of these opens a page: the chat says so, and the page does not open by itself later. Through the game's own menu it should still open. The search in the game's options does not find these settings.
 
-Every change counts at once and is kept. Until you change something, everything is as described above. Open with the bags, Item signs, Item highlight and Text Size count for all your characters, the switches of the two trackers only for the one you are playing. The first three stand under "Bags and Bag Panel".
+Every change counts at once and is kept. Until you change something, everything is as described above. All settings count for all your characters, except the switches of the two trackers: these count only for the one you are playing.
 
-- **Open with the bags:** when this is off, the bag panel does not open with your bags. Open it with the coin at the top of your backpack or with `/baggregate`. It still closes with the last bag.
-- **Item signs:** the [signs on your items](#signs-on-your-items) and the marks ["BoE" and lock](#boe-and-soulbound), all of them together. When this is off, no item has a sign, a check or a mark, and no tooltip has a line about left over items. Finished quests are still noted while it is off, so nothing is missing when you switch it on again. Point at it for a list of what each sign and both marks mean. If you have set the size of the game's interface above 100%, this list can cover the box. A click on the box still works, but you see its tick only when the mouse has left. You cannot switch off the check or the marks alone, or choose another corner or size.
-- **Item highlight:** how the items of a row stand out in your bags while you point at it: Glow, Strong glow, White frame, Only darken the rest, or Off. With Off nothing changes in the bags, only the row and its part of the bar light up, and nothing says any more that some of the items are in closed bags. Six slots below it show the look, and the signs too while they are on.
-- **Text Size:** for the bag panel, the menu of Filter, the trackers and both histories. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A row below it shows the size. The page itself, the tooltips and the boxes that ask do not follow this setting.
+### The page Baggregate
+
+- **Price row** has a button that leads to the page Price Row. "Open with the bags" is there too.
+- **Item signs:** the [signs on your items](#signs-on-your-items) and the marks ["BoE" and lock](#boe-and-soulbound), all of them together. When this is off, no item has a sign, a check or a mark, and no tooltip has a line about left over items. The signs of the price row stay. Finished quests are still noted while it is off, so nothing is missing when you switch it on again. Point at it for a list of what each sign and both marks mean. If you have set the size of the game's interface above 100%, this list can cover the box. A click on the box still works, but you see its tick only when the mouse has left. You cannot switch off the check or the marks alone, or choose another corner or size.
+- **Item highlight:** how items stand out in your bags while you point at a sign of the price row: Glow, Strong glow, White frame, Only darken the rest, or Off. With Off nothing changes in the bags, only the row shows name and price, and nothing says any more that some of the items are in closed bags. Six slots below it show the look, and the signs too while they are on.
+- **Text Size:** for the letters in the price row and in the menu of its gear, and for the trackers and both histories. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A line of the gold tracker below it shows the size. The two pages, the tooltips and the boxes that ask do not follow this setting.
 - **Gold tracker** and **XP tracker** switch a tracker off and on, see below.
 - **Reset Position** puts all windows back, see below.
 
+### The page Price Row
+
+At the top you see the row with your settings and with the price of what is in your bags now. It is as wide as above combined bags, also if you use separate ones. At large sizes it is smaller there than above the bags, so that it fits into its box.
+
+- **Open with the bags:** when this is off, the row does not open with your bags. Open it with the coin at the top of your backpack or with `/baggregate`. It still closes with the last bag.
+- **Size** makes the whole row smaller or larger, signs and letters, from 80% to 150%. The row never gets wider than your bags, so its signs may stand in more lines. Above a single separate bag it mainly gets higher. Where there is no room above the bags, it is smaller than you have chosen. For the letters alone, use Text Size.
+- **Signs in the Row** has a box for each of the 19 signs. A click on the sign or on its name does the same as one on the box. A sign that you take out leaves no gap, and "Sell Price" stays the same.
+
 ### Switching a tracker off
 
-- **A running session is paused and kept.** The window of the tracker closes. Its button on the bag panel and its part of the entry at the minimap are gone, and `/baggregate tracker` or `/baggregate xp` only says in the chat how to switch it on again.
-- **What you loot or gain in XP while a tracker is off is never added later.** On the screen, only the missing button shows that it is off.
+- **A running session is paused and kept.** The window of the tracker closes. Its entry in the menu of the gear and its part of the entry at the minimap are gone, and `/baggregate tracker` or `/baggregate xp` only says in the chat how to switch it on again.
+- **What you loot or gain in XP while a tracker is off is never added later.** Outside of the settings, only the missing entry in the menu of the gear and at the minimap shows that it is off.
 - **Its paused session is mentioned only on the page.** No line in the chat reminds you of it after logging in.
 - **The history of the tracker closes too.** It is kept, but you cannot open it or delete sessions from it until you switch the tracker on again. The history of the other tracker stays as it is.
 - **What came before still counts.** An item you looted before is added to the session when its price arrives. XP whose source the game has not named yet counts as Other, as with Pause.
@@ -226,11 +270,11 @@ While a tracker is on and its session is paused, "Your session is paused." stand
 
 Both ask first.
 
-- **Reset Position** forgets the places you chose. The bag panel goes back to the left of the bags, and without bags to the middle of the screen, for all your characters. The trackers and both histories go back only for the character you are playing. What is open moves at once, what is closed stays closed. This cannot be undone. The button is gray while you have not moved any window.
-- **Defaults** at the top of the page sets everything on it back: opening with the bags, the item signs, the highlight and the text size for all your characters, and the tracker switches for this one. A tracker you had switched off while its window was open opens again at once, still paused. Filter, the places of the windows, the sessions, both histories and what is noted about left over items stay.
-- **"All Settings"** in the question of the game's own Defaults button, on any other page of the options, resets this page too, without naming Baggregate. The game asks only once, for everything.
+- **Reset Position** forgets the places you chose. The price row goes back to the middle of the screen, for all your characters. That is only the place you chose while no bag was open: above the bags there is none to choose. The trackers and both histories go back only for the character you are playing. What is open moves at once, what is closed stays closed. This cannot be undone. The button is gray while you have not moved any window.
+- **Defaults** at the top of each page sets everything on that page back, and nothing on the other. On the page Baggregate that is the item signs, the highlight and the text size for all your characters, and the tracker switches for this one. A tracker you had switched off while its window was open opens again at once, still paused. On the page Price Row it is the signs in the row, its size and opening with the bags, for all your characters. The places of the windows, the sessions, both histories and what is noted about left over items stay.
+- **"All Settings"** in the question of the game's own Defaults button, on any other page of the options, resets both our pages too, without naming Baggregate. The game asks only once, for everything.
 
-When you close the game's options, the game also closes your bags, the bag panel and both histories. If nothing was open, the game's menu appears. It does this after every page of its options.
+When you close the game's options, the game also closes your bags, the price row and both histories. If nothing was open, the game's menu appears. It does this after every page of its options.
 
 ## Install
 
@@ -240,7 +284,7 @@ When you close the game's options, the game also closes your bags, the bag panel
 
 If a later version of the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
-To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the sixteen `.lua` files beside them into that folder.
+To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the nineteen `.lua` files beside them into that folder.
 
 ## Development
 
@@ -278,26 +322,26 @@ luacheck .
 
 Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 
-1. Open the bags. If you never dragged the panel, it opens to the left of them. It covers none. Close them, and it closes with the last one.
-2. Open the bank with the bags. If the bank leaves no room at the side of the panel, it steps aside, for example from the left to above the bags, and the tooltip of its title says so. If the bags stay open when you close the bank, it goes back.
-3. Compare one row with the prices in the item tooltips, stacks included. Then sell an item: the numbers follow at once.
-4. Point at a row. It lights up, and the other parts of the bar darken. In the open bags the items it counts glow in the color of their quality, gray and white ones white, and every other slot goes dark up to its edge: no gold line stays bright around a quest item. The glow and the dark lie over the bags, with combined and with separate bags. A window that lies on the bags, such as the gold tracker after you have dragged it there, stays on top. All of it ends when the mouse leaves. With separate bags, close one that holds some of the items and point at the row again: a tooltip says how many are in closed bags.
-5. Click Filter and switch a quality off. Its row disappears, the total drops, the marks appear, and the button stays where it is. Type `/reload`: the quality is still off.
-6. Close the bags and type `/baggregate`. If you never dragged the panel without open bags, it opens centred, a little above the middle of the screen. Drag it to a corner. The command or Escape closes it, and the command opens it in that corner again. Right-click its title: it is back in the middle.
-7. Open the bags and drag the panel by a row to a place above them. A blue place shows where it will land, and it lands there even if you let go far from the bags. Close the bags and open them again: the panel is above them. Point at its title: the cursor changes, and a tooltip offers the right-click. Right-click the title: the panel is on the left again.
-8. Press Gold on the panel, then Start. Loot coins and an item: Coins and Items grow by the amounts in the chat and in the item's tooltip, and Total is their sum. In a group, only your share of the coins counts, also when someone else loots, and after the first minute the window says "Coins: your share, whoever loots."
+1. Open the bags. The price row opens directly above them, as wide as they are, and covers none. Close them, and it closes with the last one. With separate bags, open one after the other: the row always stands above one of them.
+2. Open the bank with the bags. As long as there is room, the row covers neither the bank nor a bag. If the game makes the bags smaller, the row gets smaller with them.
+3. Point at a ring and compare the price in the row with those in the item tooltips, stacks included. Then sell an item: the price follows at once.
+4. Point at a sign. It gets a light ring, all others step back, and the middle of the row shows its name and a price. In the open bags its items glow in the color of their own rarity, gray and white ones white, and every other slot goes dark up to its edge: no gold line stays bright around a quest item. The glow and the dark lie over the bags, with combined and with separate bags. A window that lies on the bags, such as the gold tracker after you have dragged it there, stays on top. Move the mouse from sign to sign: the bags never look normal in between. All of it ends when the mouse leaves the signs. With separate bags, close one that holds some of the items and point at the sign again: a tooltip says how many are in closed bags.
+5. Point at a faint sign: the row says "None in your bags", and nothing in the bags changes. Point at Quest Items while you have only quest items without a price: they light up, and the row says "No sell price".
+6. Close the bags and type `/baggregate`. If you never dragged the row, it opens centred, a little below the middle of the screen. Point at its middle: the cursor changes, and a tooltip says "Drag to move". Drag it to a corner. The command or Escape closes it, and the command opens it in that corner again. Right-click its middle: it is back in the middle of the screen.
+7. Drag the row again, and open the bags with their key while you drag: the row goes above the bags, and the cursor is normal. Point at its middle: there is no tooltip, and you cannot drag it. Close the bags and type `/baggregate`: the row is where the drag had ended.
+8. Click the gear and then Gold tracker: it opens, its entry gets a check, and the menu stays open. Press Start in the tracker. Loot coins and an item: Coins and Items grow by the amounts in the chat and in the item's tooltip, and Total is their sum. In a group, only your share of the coins counts, also when someone else loots, and after the first minute the window says "Coins: your share, whoever loots."
 9. With the session running, buy something, craft, hand in a quest, take gold and an item from the mail, and sell the loot. Coins, Items and Total stay as they are.
 10. Press Pause and loot something: nothing changes. Press Resume and type `/reload`: the window is open again, and the session goes on. Log out and in again: the window is open, and the session is paused, with the same time and amounts. Close the window, log out and in: it stays closed, and after about three seconds one line in the chat says that the session is paused. Type `/reload`: the window stays closed, and no line comes.
-11. Press Gold on the panel, then Resume. Close the bags and press Escape: the gold tracker stays open. Point at its X: a tooltip says that the session goes on and how to open the window again. Close it with the X, also in a fight: there is no "action blocked" message. Open it again: the time has gone on.
+11. Click the gear and then Gold tracker, and press Resume. Close the bags and press Escape: the gold tracker stays open. Point at its X: a tooltip says that the session goes on and how to open the window again. Close it with the X, also in a fight: there is no "action blocked" message. Open it again: the time has gone on.
 12. With no session running, press Start and at once Reset. The line under the bar says "Not saved: under one minute." Press Start again: it is gone. Loot for more than a minute and press Reset: it says "Saved to the history." Press History. The session is in the list, with the place where you spent the most time, the day of its start, its length, your character and its gold per hour. Point at its row and click the X: Cancel keeps it. Click the X again: Delete removes it, and it is still gone after `/reload`.
-13. With the gold tracker open and both histories closed, press XP on the panel. If no window was ever dragged, it opens beside the gold tracker with the upper edges in line, and covers neither that nor the bags. Note the XP on the game's own bar, press Start and kill something: Kills grows by the number in the chat. If Other grows with it, note that chat line. Hand in a quest and discover an area: Quests and Other grow. Total is what the game's bar has gained.
+13. With the gold tracker open and both histories closed, click the gear and then XP tracker. If no window was ever dragged, it opens beside the gold tracker with the upper edges in line, and covers neither that nor the bags. Note the XP on the game's own bar, press Start and kill something: Kills grows by the number in the chat. If Other grows with it, note that chat line. Hand in a quest and discover an area: Quests and Other grow. Total is what the game's bar has gained.
 14. Press Pause and kill something: nothing is added. Press Resume and type `/reload`: the window is open again, and the session goes on. Log out and in again: the window is open, and the session is paused, with the same time and amounts. Press Escape: the window stays open. If the time is under one minute, press Resume and wait. Then press Reset: time and amounts are "--" again, and the line under the bar says "Saved to the history." Press History in both trackers: the session is in the XP history, and the gold history has no new entry.
 15. Start a session in both trackers and click the red arrow of each: only the number, the time and a pause button are left, and the arrow stays under the mouse. Point at the small window: a tooltip shows the amounts. Click the pause button: "Paused" appears. Type `/reload`: both windows are small again. Drag one to the lower edge of the screen and click its arrow: the large window is completely on the screen. Click again: the small one is back in its place.
-16. Open the addon list at the minimap and point at Baggregate: a tooltip shows gold and XP per hour, and whether the sessions are running or paused. Click the entry: the gold tracker closes, or opens in the form it had. Right-click it: the game's options open at the page Baggregate.
-17. On that page, choose another Item highlight and another Text Size, once from the list and once with an arrow: the preview below each follows, and open windows of the addon change their text at once. Close the options, open the bags and point at a row: its items stand out in the look you chose. Open the page with `/baggregate options` and switch "Open with the bags" off. Close the bags and open them again: the panel stays closed until you click the coin at the top of the backpack. Type `/reload`: every choice is still there. Click Defaults and then Reset: all of them are back to how they were at first. In a fight, `/baggregate options` opens nothing, and the chat says why.
-18. Start a session in the large gold tracker, press History there and in the large XP tracker, and switch the gold tracker off on the page: it closes with its history, the XP history stays open, Gold is gone from the bag panel, and the page says that session and history are kept. Loot something, log out and in: the gold tracker does not open, and no line about it comes in the chat. Point at the entry at the minimap: it shows only XP per hour. Switch the tracker on again: it opens, paused, with the time and amounts it had, and the page says "Your session is paused." Press Resume in its window: the note is gone. Press History in both trackers again and switch the XP tracker off: it closes with its history, and the gold history stays open. Switch it on again.
-19. Drag the bag panel, both trackers and both histories to other places, and click Reset Position on the page. A box asks: with Cancel nothing moves. Click it again and then Reset: every window that is open stands where it opened at first, and the button is gray. Type `/reload`: no window is back at its old place.
-20. Open the bags. With combined and with separate bags there is a button with a gold coin left of the X, with separate ones only on the backpack. Click it: the bag panel closes, and the gold frame around the coin is gone. Click it again: both are back. Point at it: a tooltip says what the next click does. Then swap a bag in the bag bar, and switch between combined and separate bags in the menu of the bag's picture, each once with the panel open and once with it closed: panel and coin stay as they were. Close the bags and open them again: "Open with the bags" decides again.
+16. Open the addon list at the minimap and point at Baggregate: a tooltip shows gold and XP per hour, and whether the sessions are running or paused. Click the entry: the gold tracker closes, or opens in the form it had. Right-click it: the game's options open at the page Baggregate. Switch both trackers off there: a click on the entry now opens and closes the price row, and a click on the gear opens the page Price Row at once. Switch both on again.
+17. On the page Baggregate, choose another Item highlight and another Text Size, once from the list and once with an arrow: the preview below each follows, and open windows of the addon change their text at once. Close the options, open the bags and point at a sign: its items stand out in the look you chose. Click the gear and then Options: the page Price Row opens. Choose another Size, take one sign out and put another one in: the row at the top of the page and the one above the bags follow at once. Switch "Open with the bags" off. Close the bags and open them again: the row stays closed until you click the coin at the top of the backpack. Type `/reload`: every choice is still there. Click Defaults and then Reset on one page: its choices are back to how they were at first, and those of the other page stay. Do the same there. In a fight, `/baggregate options` opens nothing, and the chat says why.
+18. Start a session in the large gold tracker, press History there and in the large XP tracker, and switch the gold tracker off on the page: it closes with its history, the XP history stays open, the menu of the gear has no Gold tracker any more, and the page says that session and history are kept. Loot something, log out and in: the gold tracker does not open, and no line about it comes in the chat. Point at the entry at the minimap: it shows only XP per hour. Switch the tracker on again: it opens, paused, with the time and amounts it had, and the page says "Your session is paused." Press Resume in its window: the note is gone. Press History in both trackers again and switch the XP tracker off: it closes with its history, and the gold history stays open. Switch it on again.
+19. Close the bags and type `/baggregate`. Drag the price row, both trackers and both histories to other places, and click Reset Position on the page Baggregate. A box asks: with Cancel nothing moves. Click it again and then Reset: every window that is open stands where it opened at first, and the button is gray. Type `/reload`: no window is back at its old place.
+20. Open the bags. With combined and with separate bags there is a button with a gold coin left of the X, with separate ones only on the backpack. Click it: the price row closes, and the gold frame around the coin is gone. Click it again: both are back. Point at it: a tooltip says what the next click does. Then swap a bag in the bag bar, and switch between combined and separate bags in the menu of the bag's picture, each once with the row open and once with it closed: row and coin stay as they were. Close the bags and open them again: "Open with the bags" decides again.
 21. Run a session in the XP tracker for more than ten minutes, with kills and a quest. Press Pause, and note XP per hour and the four amounts. Press History and then Reset: the line under the bar says "Saved to the history.", and the session lights up in the list, with the place where you spent the most time, the day of its start, its length, its level, your character and that XP per hour. It has a bar. Point at its row: a tooltip shows Total, Kills, Quests and Other as you noted them. Click the red X: Cancel keeps the session. Click it again: Delete removes it, and it is still gone after `/reload`. Save another session of more than ten minutes and log in with a character whose level is far from it: the title names the levels near this character, the session is in the list without a bar, and its tooltip says why.
 22. Outside a dungeon, press Start in both trackers and wait for more than a minute. Then go in and stay longer than you were outside, with some loot and XP. Leave, press Reset in both and open both histories: the session has a blue swirl and the name of the dungeon, not that of the zone where you pressed Start. Point at its row: the dungeon stands first, with "(Dungeon)" behind its name, and below it the zone outside, each with its time. Together the times are not more than the length of the session. Click the red X: the question names the dungeon. Cancel keeps the session.
 23. Open the bags, combined and separate, and the keyring. Every item has a round sign in its upper right corner, and an empty slot has none. A weapon or a piece of armor that binds when equipped has "BoE" in its lower right corner. If you want to keep it, wear it and take it off again: it has a lock there instead. Move an item, split a stack and sort the bags: each item keeps its own sign and mark, and none stays behind. Type something into the search field: the signs of the dark slots are dark too. Right-click a potion exactly on its sign: it is used. Open the page Baggregate beside the bags and point at "Item signs": a tooltip lists eleven signs with a word for each, and ends with two lines about the lock and "BoE". Click the box: all signs and marks are gone at once, in the preview too. Click it again: they are back.

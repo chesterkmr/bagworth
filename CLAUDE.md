@@ -39,28 +39,32 @@ The loop:
 ## Files
 
 - `Baggregate.toc`: addon metadata and load order
-- `Summary.lua`: turns a list of items into totals per quality; no WoW API, so it can be tested
-- `Bags.lua`: the only file that reads what is in the slots of the bags, and that asks for prices
+- `Summary.lua`: adds up what a list of items is worth, all together and for each sign of the price row, and shares out the bar of the gold tracker; no WoW API, so it can be tested
+- `Bags.lua`: the only file that reads what is in the slots of the bags, and that asks for prices; hands each scan to everyone who watches the bags
 - `Earnings.lua`: time and gold of a farming session, time and XP of an XP session, how much of that time was spent in which zone or dungeon, what both histories keep of them and which session is the best, and the reading of loot and kill messages; no WoW API, so it can be tested
 - `Zones.lua`: the only file that asks the game where the player is: the name, and whether it is an open zone, a dungeon, a raid or a battleground
 - `ItemTypes.lua`: which of ten types an item has; no WoW API, so it can be tested
 - `GuardList.lua`: the numbers of the items that never count as left over from a quest, and where they come from
+- `RowLayout.lua`: the two rules of the price row, where everything in it stands and where it stands beside the bags; no WoW API, so it can be tested
 - `Fonts.xml`: the five fonts of our windows, which take their size from `UI.lua` and not from the game
-- `UI.lua`: the bag panel, its place beside the game's bags, the parts and the places of our other windows, the saved settings in `BaggregateDB` and what they do (the switch for the signs is in `Signs.lua`), the line in the chat after a login, the entry in the game's addon list at the minimap, and the `/baggregate` command
-- `BagButton.lua`: the button with the coin in the title bar of the game's bag windows, which opens and closes the bag panel
+- `UI.lua`: what our windows share: their parts, the Text Size, and the places of the trackers and histories; also the list of the game's bag windows, the saved tables, the line in the chat after a login, the entry in the game's addon list at the minimap, and the `/baggregate` command
+- `Highlight.lua`: what lies over the slots of the open bags while the player points at a sign of the price row, and the look of it that the player has chosen
 - `Leftovers.lua`: finds quest items that a finished quest has left in the bags; the only file that asks the game about quests, apart from the XP of a finished one in `XP.lua`, and what it notes in `BaggregateCharacterDB`
-- `Signs.lua`: the round signs on the items in the game's open bags, the switch for them, the list of what they mean, and the reason in the tooltip of an item that is left over
+- `Signs.lua`: the round signs on the items in the game's open bags, the switch for them, the list of what they mean, and the reason in the tooltip of an item that is left over; also says which sign and which mark an item has, for the price row too
+- `PriceRow.lua`: the price row above the bags: its signs and their names, the price, pointing at a sign, the gear with its menu, its place, when it opens and closes, and its settings in `BaggregateDB`
+- `BagButton.lua`: the button with the coin in the title bar of the game's bag windows, which opens and closes the price row
 - `Tracker.lua`: the tracker window, the loot events, and the saved session in `BaggregateCharacterDB`
 - `HistoryWindow.lua`: the window that both histories share: the best session, the list, pointing at a row, and deleting
 - `History.lua`: the gold history: what is its own in that window, and the list of `BaggregateDB.history`
 - `XP.lua`: the XP window, the XP events, and the saved XP session in `BaggregateCharacterDB`
 - `XPHistory.lua`: the XP history: what is its own in that window, which levels it compares, and the list of `BaggregateDB.xpHistory`
-- `Options.lua`: the page in the game's options with the settings and both previews, the questions of Reset Position and Defaults, and the function that opens it
+- `Options.lua`: our two pages in the game's options, Baggregate and Price Row, with the settings and their previews, the questions of Reset Position and of both Defaults, and the functions that open the pages
 - `tests/toc_test.lua`: checks that the TOC and the files match, and that the Lua files compile
-- `tests/summary_test.lua`: checks the totals, shares and messages of `Summary.lua`
-- `tests/bags_test.lua`: checks `Bags.lua` with stand-ins for the game's functions
-- `tests/highlight_test.lua`: checks the highlight in `UI.lua` with stand-ins for the game's frames
-- `tests/panel_test.lua`: checks what the bag panel shows (total, rows, Filter, loading) and where it stands, with every file of the TOC loaded
+- `tests/summary_test.lua`: checks the sums and the shares of `Summary.lua`
+- `tests/bags_test.lua`: checks `Bags.lua` with stand-ins for the game's functions, also with more than one watcher
+- `tests/row_layout_test.lua`: checks both rules of `RowLayout.lua`
+- `tests/highlight_test.lua`: checks `Highlight.lua` with stand-ins for the game's frames: what lies over the slots while the player points at a sign
+- `tests/row_test.lua`: checks the price row: its signs and texts, its settings, pointing, where it stands, when it opens and closes, dragging it, and the menu of the gear, with every file of the TOC loaded
 - `tests/button_test.lua`: checks the button with the coin: its look, place, clicks and tooltip, also while the game closes and reopens the bags, with the stand-ins of `tests/own_frames.lua`
 - `tests/leftovers_test.lua`: checks what `Leftovers.lua` counts as left over from a quest, above all what must not count, and the numbers of `GuardList.lua`, with the stand-ins of `tests/own_frames.lua`
 - `tests/signs_test.lua`: checks the signs on the items: their look, place and work, and the line in the tooltip, with every file of the TOC loaded
@@ -71,7 +75,8 @@ The loop:
 - `tests/history_test.lua`: checks what the gold history shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
 - `tests/xp_test.lua`: checks what the XP window shows, counts and saves, and where it opens, with the stand-ins of `tests/own_frames.lua`
 - `tests/xp_history_test.lua`: checks what the XP history shows and compares, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
-- `tests/options_test.lua`: checks what the options page shows, saves and asks, and the ways to it, with the stand-ins of `tests/own_frames.lua`
+- `tests/options_test.lua`: checks what our two pages in the options show, save and ask, and the ways to them, with the stand-ins of `tests/own_frames.lua`
+- `tests/own_frames.lua`: the stand-ins that several tests share; no test of its own
 - `openspec/open-points.md`: what comes next, known small bugs that were accepted, and what is still open with testers and in the game
 
 ## Checks

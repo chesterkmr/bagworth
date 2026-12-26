@@ -1,3 +1,42 @@
+## v0.0.11-alpha (unreleased)
+
+For WoW Forever. **A slim price row above your bags takes the place of the bag panel "Sell Price".** Point at one of its signs, and the items of that type or rarity light up in your bags, with what they are worth.
+
+After the update, restart the game completely: this version has three new files, `RowLayout.lua`, `Highlight.lua` and `PriceRow.lua`, and `/reload` may not load them.
+
+### The price row
+
+- **It opens and closes with your bags,** directly above them. In the middle is what everything in your bags is worth to a vendor, on the left are signs for six types of items, on the right a ring for each rarity, and at the end a gear.
+- **Point at a sign:** its items glow in the open bags, the other slots go dark, and the row shows the name of the sign and what its items are worth.
+- **It ends when the mouse leaves the sign.** You cannot keep the glow while you go down into the bags. A click on a sign does nothing.
+- **Items without a price light up too,** and nothing says which ones they are. If none of them has a price, the row says "No sell price".
+- **Every item belongs to more than one sign,** at least to its type and its rarity. So the prices of all signs together are more than "Sell Price".
+- **The better the rarity, the smaller the hole in its ring.** The name of a rarity is there only while you point at its ring.
+- **With separate bags** there is one row above one of them. It shows the price of all of them.
+- **The row covers what is above the bags,** such as a part of the list of quests, and with many slots the lower edge of the minimap. What lies under it cannot be clicked. The coin at the top of the bags takes the row away.
+- **When the price needs more room,** for example from 1,000 gold on, the row gets higher. It gets lower again when it opens anew, when a bag opens or closes, or when you change a setting.
+- **Without room above the bags** it gets smaller by itself, down to 80%. If that is not enough, it stands left or right of them, and in rare cases over their upper left corner.
+
+### What is gone, and what counts again
+
+- **The bag panel is gone for everyone,** and there is no way back to it. You no longer see all rarities at once, and the bar and the pictures of the most valuable stacks are gone.
+- **Filter is gone, and what you had switched off counts again.** If you had switched gray items off, "Sell Price" is higher after the update. Nothing in the game tells you why. Nothing can be left out of the price any more.
+- **The trackers are behind the gear** at the right end of the row: click it, and then the tracker. That is one click more than before, and nothing on the row says so. Whether a tracker is open shows only in that menu.
+- **You cannot choose a side of the bags any more.** If you had dragged the panel to another side, that does not count any more. Without an open bag you can still put the row anywhere: drag it by its middle. The place that you had chosen for that stays. The row is wider than the panel was, so near the right edge of the screen it stands further to the left.
+- **Nothing flashes or glides any more** when the price changes.
+- **If you go back to v0.0.10-alpha,** your old choices in Filter and the side of the panel are still there.
+
+### Size and signs
+
+- **A second page in the game's options, "Price Row",** is below the page Baggregate. "Options" in the menu of the gear opens it, or the button beside "Price row" on the page Baggregate.
+- **Size:** 80% to 150%, for signs and letters together. The row never gets wider than your bags, so a larger one can have more lines. Text Size changes only its letters.
+- **Seven more signs** are not in the row at first: Left over, Key, Bags, Other gray items, Everything else, BoE and Soulbound. On this page you choose which of the 19 signs are in the row. You cannot change their order.
+- **Left over** lights up what has the check in your bags. It is no promise that you can throw these items away, and the row does not say so. Such an item is under Quest Items and Left over, not under its own type.
+- **"Open with the bags"** has moved to this page. If you had switched it off, it is still off.
+- **Defaults** on each page sets back only what is on that page. Reset Position puts the row back only if you have moved it without an open bag.
+- **Text Size** on the page Baggregate now shows a line of the gold tracker as its example.
+- **All of it counts for all your characters.**
+
 ## v0.0.10-alpha
 
 For WoW Forever. **Weapons and armor in your open bags now show whether they are bound to you:** "BoE" if they bind when you equip them and are not bound yet, a small lock if they are soulbound.

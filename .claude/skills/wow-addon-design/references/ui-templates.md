@@ -58,15 +58,17 @@ Source: `Blizzard_Fonts_Shared/Shared/FontStyles.xml:444-457`, sizes in `Fonts.x
 
 ## Options page
 
-`Options.lua` builds one canvas page: a frame of our own that the game lays into its options. In `Blizzard_Settings_Shared/Blizzard_Settings.lua`:
+`Options.lua` builds two canvas pages, Baggregate and below it Price Row: frames of our own that the game lays into its options. In `Blizzard_Settings_Shared/Blizzard_Settings.lua`:
 
 | Call | Line |
 |---|---|
 | `Settings.RegisterCanvasLayoutCategory(frame, name)` | 162 |
+| `Settings.RegisterCanvasLayoutSubcategory(category, frame, name)`, for the second page. It needs no `RegisterAddOnCategory` | 166 |
 | `Settings.RegisterAddOnCategory(category)` | 134 |
 | `Settings.OpenToCategory(categoryID, scrollToElementName)` | 144 |
 
-- **A new setting is one more row,** drawn by hand with `addSwitch` or `addList`. The build sheet of `add-options-page` has all sizes. The page has no scroll bar and is full: it ends at 584 of 601, since `mark-item-types` took the last free row. The next setting needs a scroll bar or another page.
+- **A new setting is one more row,** drawn by hand with `addSwitch`, `addList` or `addButton`, which get the page they work on. The build sheet of `add-options-page` has all sizes, that of `add-highlight-row` those of the second page. Neither page has a scroll bar. The first is full: it ends at 584 of 601. The second has room for one heading and one row, from 491 to 571.
+- **Each page has its own Defaults and its own `OnDefault`,** which puts back what stands on that page and nothing else. "All Settings" of the game calls both, also that of the page that is not visible. So `OnDefault` must not need a visible page.
 - **The tooltip of "Item signs" is full too.** Its lower edge stands on the upper edge of its row, and the client pushes a tooltip that is too high down over the box. At an interface scale of 100% there is room for 249, and its list with the two marks takes up to 246 (worked out in decision 6 of `mark-boe-gear`, see check 3.6 there). So it has no room for another line: a new sign or mark needs another place for its explanation.
 - **Not the page with a list** (`Settings.RegisterVerticalLayoutCategory`, line 154), although the game draws its rows by itself. Lists of addons break the search of the options: typing a word there can end in "blocked from an action only available to the Blizzard UI" (`github.com/Stanzilla/WoWUIBugs/issues/873`, reported on Forever too, build 70170). Another Forever addon notes the same for options hidden with a `shown` condition.
 - **The price:** the search of the options does not find our settings.

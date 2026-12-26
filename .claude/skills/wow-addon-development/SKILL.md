@@ -48,21 +48,26 @@ Rules:
 
 ## Saved settings
 
-**A setting of the options page is missing until the player chooses something else than its default.** Missing means the default, and so does a value that the addon does not understand, for example from a later version. Nothing of that kind is deleted.
+**A setting of the options pages is missing until the player chooses something else than its default.** Missing means the default, and so does a value that the addon does not understand, for example from a later version. Nothing of that kind is deleted.
 
-`BaggregateDB` is saved for the whole account. It holds `hiddenQualities`, with `[quality] = true` for each quality that is switched off, `history`, the list of the saved gold sessions of all characters, and `xpHistory`, the same for XP. `Earnings.lua` says what the entries hold, `Tracker.lua` and `XP.lua` add them, and `HistoryWindow.lua` shows and deletes them. v0.0.7-alpha does not know `xpHistory` and leaves it as it is.
+`BaggregateDB` is saved for the whole account. It holds `history`, the list of the saved gold sessions of all characters, and `xpHistory`, the same for XP. `Earnings.lua` says what the entries hold, `Tracker.lua` and `XP.lua` add them, and `HistoryWindow.lua` shows and deletes them. v0.0.7-alpha does not know `xpHistory` and leaves it as it is.
 
-Four more hold settings of the options page. `Options.lua` writes the first three itself, and `UI.lua` does what they say. The fourth belongs to `Signs.lua` alone.
+Six more hold settings of the options pages.
 
-- `opensWithBags`: `false` if the bag panel should not open with the bags. Anything else means on.
-- `highlight`: `"strong"`, `"frame"`, `"dark"` or `"off"`. Missing means Glow. `ns.getHighlight()` returns it.
-- `textSize`: `"small"`, `"medium"`, `"large"`, `"extraLarge"`, `"huge"` or `"gigantic"`. Missing means the game's. `ns.getTextSize()` returns it. Call `ns.applyTextSize()` after a change.
+- `opensWithBags`: `false` if the price row should not open with the bags. Anything else means on. `Options.lua` writes it, and `followBags` in `PriceRow.lua` does what it says.
+- `rowSize`: how large the price row is, in percent of the bags: 80, 90, 110, 125 or 150. Missing means 100. `ns.getRowSize()` returns it, `ns.setRowSize(size)` writes it.
+- `rowSigns`: `[key] = true or false`, only for the signs that differ from how they are at first. So a sign that a later version brings, or puts in at first, reaches everybody. Missing means that none differs, and the table goes when it is empty. Anything but true and false counts as missing. `ns.isInRow(key)` returns whether a sign is in, `ns.putInRow(key, isIn)` writes it. The keys are those of `SIGNS` in `PriceRow.lua`.
+- `highlight`: `"strong"`, `"frame"`, `"dark"` or `"off"`. Missing means Glow. `Options.lua` writes it, and `ns.getHighlight()` in `Highlight.lua` returns it.
+- `textSize`: `"small"`, `"medium"`, `"large"`, `"extraLarge"`, `"huge"` or `"gigantic"`. Missing means the game's. `Options.lua` writes it, and `ns.getTextSize()` in `UI.lua` returns it. Call `ns.applyTextSize()` after a change.
 - `itemSigns`: `false` while the signs on the items are off. Anything else means on. Only `ns.areSignsOn()` reads it, and only `ns.switchSigns(isOn)` writes it, which also draws at once. The box on the page and `page.OnDefault` call that one. v0.0.8-alpha does not know it and leaves it as it is.
 
-Two more fields hold where the player has dragged the bag panel. `UI.lua` reads and writes them. Both are missing until then and get no default. A value that `UI.lua` does not understand counts as missing and is not deleted.
+The functions that write `rowSize`, `rowSigns` and all three at once (`ns.resetRowSettings()`) stand in `PriceRow.lua` and bring an open row up to date at once. v0.0.10-alpha does not know the first two and leaves them as they are.
 
-- `panelSide`: `"above"`, `"right"` or `"below"` the bags. Missing means left.
-- `panelPlace`: `{ left = number, bottom = number }`, the lower left corner in units of `UIParent`, for the panel without a bag window of the game. Missing means the middle.
+One more field holds where the player has put the price row while no bag window of the game was open. `PriceRow.lua` reads and writes it. It is missing until then and gets no default. A value that is not understood counts as missing and is not deleted.
+
+- `panelPlace`: `{ left = number, bottom = number }`, the lower left corner in units of `UIParent`. Missing means the middle. The name is older than the row and stays, so that nobody loses the place.
+
+**Two fields of v0.0.10-alpha and older are only left alone:** `hiddenQualities` and `panelSide`. Nothing reads, writes or deletes them, so that an older version finds them again. Never use these two names for something else.
 
 `BaggregateCharacterDB` is saved for each character. It holds `session`, the session of the gold tracker, and `xpSession`, that of the XP tracker. Each is missing without a session. `Earnings.lua` says what they hold. `Tracker.lua` takes over the first after a login or a reload, `XP.lua` the second, and a damaged one counts as none.
 
@@ -90,13 +95,13 @@ Two more fields hold what quests have left. `Leftovers.lua` reads and writes the
 For another setting in `BaggregateDB`:
 
 1. Read and write it only after `ADDON_LOADED` with our own addon name. Saved data is not there before that.
-2. Write no default. Ask for the value the way `ns.getHighlight()` does, so that everything unknown counts as the default. `x = x or true` turns a saved `false` back on. Only a table that has to be there, such as `hiddenQualities`, is created in `UI.lua`, behind its own `== nil` check.
-3. Give it a row on the options page, and set it back in `page.OnDefault` in `Options.lua`. The page is full, see "Options page" in `ui-templates.md` of the skill `wow-addon-design`.
+2. Write no default. Ask for the value the way `ns.getHighlight()` does, so that everything unknown counts as the default. `x = x or true` turns a saved `false` back on. Only a table that has to be there, such as `history`, is created in `UI.lua`, behind its own `== nil` check.
+3. Give it a row on an options page, and set it back in the Defaults of that page: the last value that `createPage` in `Options.lua` gets. The page Baggregate is full. The page Price Row has room for one heading and one row. See "Options page" in `ui-templates.md` of the skill `wow-addon-design`.
 4. Add no version field and no migration code until the shape of the table changes for the first time.
 
-The bag panel is the only window whose place `UI.lua` saves itself, apart from `top` above. For the others, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them. Reset Position on the options page calls `ns.resetPlaces()`, which uses `SetUserPlaced(false)` to let the client forget its places too. That is not confirmed either, see check 5.5 of `add-options-page`.
+The price row is the only one of our frames whose place we save ourselves, apart from `top` above. For the windows, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them. Reset Position on the options page calls `ns.resetPlaces()`, which uses `SetUserPlaced(false)` to let the client forget its places too. That is not confirmed either, see check 5.5 of `add-options-page`.
 
-Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every opening: for both trackers at the left edge of the screen, for each history beside its own tracker, which `ns.resetPlaces` knows from the field `tracker` of its window. It goes past our other windows, with the upper edges in line, and past the bag panel and the bags. A small tracker is placed as if it were large, so that it has room to grow. Without a free place it lies over our other windows. An open window never moves because another one opens, except after a login or a reload: when a dragged tracker comes back, the one that was never dragged looks for its place once more. The others make room for a new window only if it calls `ns.makeMovable`.
+Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every opening: for both trackers at the left edge of the screen, for each history beside its own tracker, which `ns.resetPlaces` knows from the field `tracker` of its window. It goes past our other windows, with the upper edges in line, and past the price row and the bags. A small tracker is placed as if it were large, so that it has room to grow. Without a free place it lies over our other windows. An open window never moves because another one opens, except after a login or a reload: when a dragged tracker comes back, the one that was never dragged looks for its place once more. The others make room for a new window only if it calls `ns.makeMovable`.
 
 ## Work loop
 
@@ -130,24 +135,26 @@ Fix the first error first. Later ones are often caused by it.
 
 You cannot see the game. Give the user the steps that match the change, wait for the results, and list what was not tested as untested.
 
-- [ ] Log in, open the window straight away: loading items are marked and then resolve
+- [ ] Log in and open the bags straight away: the price row says "Loading...", and then the price is there by itself
 - [ ] Only for a window that can be dragged: `/reload`, open, close, drag, `/reload` again: the position is kept
 - [ ] Make one tracker small and close the other. `/reload`: both are as you left them. Drag the small one to the lower edge of the screen, make it large and small again: it is back in its place
 - [ ] Log in with a paused session whose window is closed: one line in the chat after about three seconds, none after `/reload`
-- [ ] In the game's addon list at the minimap, point at Baggregate, click and right-click: a tooltip, the gold tracker, the options page. With gold switched off a click opens the XP tracker, with both off the bag panel
-- [ ] Open the options page in all four ways: `/baggregate options`, Filter, the minimap, the game's own menu. Choose another highlight and another text size: previews, bags and windows follow, and `/reload` keeps them. In a fight only a line in the chat comes for the first three
-- [ ] Switch a tracker off with a running session, then loot or gain XP, and log out and in: no window, no button, no line in the chat. Switch it on again: paused, with the old amounts, open if it was open
+- [ ] In the game's addon list at the minimap, point at Baggregate, click and right-click: a tooltip, the gold tracker, the page Baggregate. With gold switched off a click opens the XP tracker, with both off the price row
+- [ ] Open the page Baggregate with `/baggregate options`, at the minimap and in the game's own menu, and the page Price Row with the gear and with the button on the first page. Choose another highlight, text size and size of the row, and take a sign out: previews, bags, row and windows follow, and `/reload` keeps them. In a fight only a line in the chat comes for all but the game's own menu
+- [ ] Switch a tracker off with a running session, then loot or gain XP, and log out and in: no window, no entry in the menu of the gear, no line in the chat. Switch it on again: paused, with the old amounts, open if it was open
 - [ ] Reset an XP session of more than ten minutes with the XP history open: its row lights up and shows the numbers of the tracker, and its tooltip the four amounts. Log in with a character far apart in level: the row has no bar, and its tooltip says why. Delete it: only this one is gone
 - [ ] Start both trackers outside a dungeon and stay there for more than a minute. Go in and stay longer, with loot and XP, and type `/reload` in there. Leave and press Reset in both: both rows have the sign and the name of the dungeon, and their tooltips the time in both places. With more time outside, a row has the name of the zone, a plus and the sign
 - [ ] Drag every window, use Reset Position and type `/reload`: no old place comes back
-- [ ] Drag the bag panel above the bags, and to a corner while the bags are closed. `/reload`: it opens at both places again. A right-click on its title puts it back, on the left and in the middle
-- [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag
-- [ ] Click the coin at the top of the bags twice: the bag panel closes and opens. Swap a bag, and switch between combined and separate bags, each once with the panel open and once closed: panel and coin stay as they were
+- [ ] Close the bags, type `/baggregate` and drag the price row by its middle to a corner. `/reload`: it opens there again. A right-click on its middle puts it back. Open the bags in the middle of a drag: it goes above them, and the cursor is normal
+- [ ] With the price row open: loot, split, move, destroy and sell an item, and swap a bag. Point at a sign meanwhile: price and glow follow
+- [ ] Move the mouse across all signs of the row: the bags go from one group to the next and never blink. A click on a sign does nothing. Click the gear, open both trackers there and close them: one sound each, and the menu stays
+- [ ] Look at the row at every size above combined and above separate bags, with the bank open, and with the largest bags at hand: it covers no bag as long as there is room, and nothing in it overlaps
+- [ ] Click the coin at the top of the bags twice: the price row closes and opens. Swap a bag, and switch between combined and separate bags, each once with the row open and once closed: row and coin stay as they were
 - [ ] Open the bags, combined and separate, and the keyring: every item has its sign in the upper right corner, and an empty slot has none. Move, split, sort, loot and search, also in a fight and by clicking exactly on a sign: each sign stays with its item and gets dark with its slot. A weapon or a piece of armor that binds when equipped has "BoE" in the lower right corner, and after it was worn a lock. Switch "Item signs" off and on beside open bags
 - [ ] Hand in a quest with one more of an item than it asks for, of one that no other quest needs: if one stays, it has the check, and its tooltip names the quest. `/reload`: "!" at first, the check after about five seconds.
-- [ ] Open the window with empty bags, or as close to that as possible
-- [ ] Open and close it in combat, and make a tracker small and large there
-- [ ] Compare one row with the tooltip prices of its items, stacks included
+- [ ] Open empty bags, or as close to that as possible: the price row says "Bags are empty"
+- [ ] In combat, open and close the bags, point at signs, use an item from the bags right afterwards, and make a tracker small and large
+- [ ] Point at one sign and compare its price with the tooltip prices of its items, stacks included
 - [ ] For a visible change, the accessibility check in `wow-addon-design`
 
 Open questions to settle once in game, then record in `wow-addon-coding`:
