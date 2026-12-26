@@ -27,12 +27,13 @@ local SIGN_RAISE, OVERLAY_RAISE = 4, 5
 local EVENTS = "BAG_UPDATE GET_ITEM_INFO_RECEIVED INVENTORY_SEARCH_UPDATE"
 local FRAMES_TO_PLAY = 10
 
-local WOLVES, CARAVAN, TROLLS, DELIVERY = 33, 1423, 1424, 1425
+local WOLVES, CARAVAN, TROLLS, DELIVERY, CELLAR = 33, 1423, 1424, 1425, 1426
 local QUESTS = {
   [WOLVES] = { title = "Wolves Across the Border", goals = { { "0/2 Gray Wolf Fang", "item" } } },
   [CARAVAN] = { title = "The Lost Caravan" },
   [TROLLS] = { title = "Trolls", goals = { { "0/2 Gray Wolf Fang", "item" }, { "0/1 Old Letter", "item" } } },
   [DELIVERY] = { title = "A Letter to Stormwind" },
+  [CELLAR] = { title = "The Burning Cellar" },
 }
 
 -- A bag is written as one letter per slot, "-" for an empty one.
@@ -52,6 +53,9 @@ local ITEMS = {
   r = { name = "Green Recipe", quality = 2, class = 9, subclass = 1 },
   n = { name = "Small Bag", quality = 1, class = 1, subclass = 0, equipLoc = "INVTYPE_BAG" },
   f = { name = "Gray Wolf Fang", quality = 1, class = 12, subclass = 0, isQuestItem = true, bind = 4 },
+  o = { name = "Old Torch", quality = 1, class = 12, subclass = 0, isQuestItem = true, bind = 4 },
+  e = { name = "Quest Letter", quality = 1, class = 12, subclass = 0, isQuestItem = true, startsQuest = CARAVAN,
+    isBound = true },
   t = { name = "Bound Letter", quality = 1, class = 15, subclass = 0, startsQuest = CARAVAN, isBound = true },
   y = { name = "Bound Key", quality = 2, class = 13, subclass = 0, startsQuest = CARAVAN, isBound = true },
   w = { name = "Bound Sword", quality = 3, class = 2, subclass = 7, equipLoc = "INVTYPE_WEAPON",
@@ -273,9 +277,8 @@ local function newGame(bags, case)
     return item.name, link, item.quality, 1, 1, "type", "subtype", 1000, "", 1, item.price, item.class, item.subclass,
       item.bind or 0
   end
-  local function getItemCount(itemID, isWithBank)
+  local function getItemCount(itemID) -- the bank is empty here
     count("GetItemCount")
-    assert(isWithBank, "the bank is left out")
     local number = 0
     for _, letters in pairs(game.bags) do
       number = number + select(2, letters:gsub(itemByLink[itemID].letter, ""))
@@ -424,9 +427,10 @@ local function newGame(bags, case)
 
   -- The quests, and the tooltip of an item
 
-  quests.all, quests.fire, quests.pass = QUESTS, fire, game.pass
+  quests.all, quests.fire, quests.pass, quests.runHooks = QUESTS, fire, game.pass, runHooks
+  function quests.getLink(itemID) return itemByLink[itemID].link end
   function quests.take(quest) -- from the backpack
-    for itemID, number in pairs(quest.takes) do
+    for itemID, number in pairs(quest.takes or {}) do
       game.bags[0] = game.bags[0]:gsub(itemByLink[itemID].letter, "-", number)
     end
     fire("BAG_UPDATE", 0)
@@ -459,7 +463,7 @@ local function newGame(bags, case)
       GetItemInfo = getItemInfo, GetItemInfoInstant = getItemInfoInstant, GetItemCount = getItemCount,
       GetItemSpell = function() end,
     }),
-    hooksecurefunc = hook, C_Timer = { After = after },
+    hooksecurefunc = hook, C_Timer = { After = after }, GetTime = function() return now end,
     EventRegistry = {
       RegisterCallback = function(_, event, func, owner)
         callbacks[event] = callbacks[event] or {}
@@ -1061,6 +1065,8 @@ local CHECK = "<checkmark-minimal 15x15 at 0 -2> "
 local LEFT = CHECK .. "Left over from |cffffcc00Wolves Across the Border|r (white)"
 local STARTS = CHECK .. "Starts |cffffcc00The Lost Caravan|r, which you have done. (white)"
 local UNNAMED = CHECK .. "Starts a quest that you have done. (white)"
+local BELONGS = CHECK .. "Belongs to |cffffcc00The Burning Cellar|r, which you have done. (white)\n"
+  .. "A later quest may still ask for it. (white)"
 
 do
   local game = newGame({ [0] = "ffqst-", [1] = "wl", [-1] = "yk" }, {
@@ -1138,6 +1144,25 @@ do
   expectEqual("tooltip with an odd name", game.explain(0, 1),
     CHECK .. "Starts |cffffcc00100% %s|r, which you have done. (white)")
   QUESTS[CARAVAN].title = title
+end
+
+-- What was handed out for a quest has two lines, and only the first one has the check. If it also starts a finished
+-- quest, it has only the line about that one ("Handed out and starts a finished quest").
+for letter, case in pairs({ o = { "L", BELONGS }, e = { "L", STARTS } }) do
+  local game = newGame({ [0] = "-p" }, { done = { CARAVAN }, log = { DELIVERY } })
+  game.open(BACKPACK)
+  game.quests.clickAccept(CELLAR)
+  game.pass(0.2)
+  game.quests.accept(CELLAR)
+  game.change({ [0] = letter .. "p" })
+  game.pass(1)
+  expectEqual("handed out by a quest in the log", game.look(), "0:QU")
+  expectEqual("the tooltip then", game.explain(0, 1), "")
+  game.quests.openWindow(CELLAR)
+  game.quests.handIn(CELLAR, "recorded")
+  expectEqual("handed out for a finished quest", game.look(), "0:" .. case[1] .. "U")
+  expectEqual("tooltip of what was handed out", game.explain(0, 1), case[2])
+  expectEqual("tooltip of the potion beside it", game.explain(0, 2), "")
 end
 
 -- Handed in with open bags, and with the bags closed and the signs off ("Switched off meanwhile")
@@ -1254,8 +1279,8 @@ do
   expectEqual("ten checks and one more", game.look():match("0:%a+"), "0:LLLLLLLLLLLUWQAM")
   expectEqual("questions with ten items", game.takeQuestions(), SLOTS .. "GetItemCount 10, GetItemInfoInstant 128")
   expectEqual("the log is read once", game.quests.takeCounts(), "GetInfo 2, GetNumQuestLogEntries 1, "
-    .. "GetNumQuestObjectives 1, GetQuestObjectives 1, GetTitleForQuestID 1, HaveQuestData 2, "
-    .. "IsFailed 1, IsOnQuest 1, IsQuestFlaggedCompleted 11, IsRepeatableQuest 1")
+    .. "GetNumQuestObjectives 1, GetQuestLogSpecialItemInfo 1, GetQuestObjectives 1, GetTitleForQuestID 1, "
+    .. "HaveQuestData 2, IsFailed 1, IsOnQuest 1, IsQuestFlaggedCompleted 11, IsRepeatableQuest 1")
 
   for _ = 1, 20 do game.fire("QUEST_LOG_UPDATE") end
   for _ = 1, 20 do game.fire("BAG_UPDATE", 0) end

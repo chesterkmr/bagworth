@@ -72,7 +72,7 @@ Groups 2 to 7 belong into one version.
 
 ## 6. Left over: rule C
 
-- [ ] 6.1 Both links (decision 16). Verify `tests/leftovers_test.lua` covers all scenarios of "What came for a quest", and:
+- [x] 6.1 Both links (decision 16). Verify `tests/leftovers_test.lua` covers all scenarios of "What came for a quest", and:
   - the item arrives before and after `QUEST_ACCEPTED`, and later than a second after it
   - the usable item of the quest, an index that is nil, a usable item of another class
   - a quest accepted without the click on Accept, two quests accepted at once, an item that the bank has already
@@ -80,7 +80,7 @@ Groups 2 to 7 belong into one version.
   - `/reload` and a login between accepting and handing in
   - a linked item on the guard list, one that a quest in the log asks for, and one that rule A has noted too
   - a quest that is handed in without its window: nothing
-- [ ] 6.2 The two lines of the tooltip for rule C (sheet, "Words"). Verify `tests/signs_test.lua` has the exact text, only the first line with the check, and "Handed out and starts a finished quest"
+- [x] 6.2 The two lines of the tooltip for rule C (sheet, "Words"). Verify `tests/signs_test.lua` has the exact text, only the first line with the check, and "Handed out and starts a finished quest"
 
 ## 7. Documentation
 

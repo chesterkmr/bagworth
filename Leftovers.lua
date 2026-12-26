@@ -11,26 +11,42 @@ local _, ns = ...
 -- bank. Nothing says when that is over.
 local SECONDS_TO_SETTLE = 5
 
+-- Until an item that a quest hands out is in the bags. One that comes later belongs to no quest for certain.
+local SECONDS_TO_ARRIVE = 1
+-- How long before the click on Accept nothing else may have happened that brings an item, such as loot or another
+-- quest. Otherwise the new item could be from there, and only be late.
+local SECONDS_OF_QUIET = 5
+
 local eventFrame = CreateFrame("Frame")
 
 -- What finished quests have left, and what may turn out to be left over once the game counts the quest as done.
--- [itemID] = { quest = the ID of the quest, title = its name, left = how many there were at the last count }
+-- [itemID] = { quest = the ID of the quest, title = its name, left = how many there were at the last count,
+--   isHandedOut = true for what came for the quest, nil for what the quest asked for }
 -- BaggregateCharacterDB.leftovers is the same table as soon as something was noted.
 local leftovers = {}
 local isNew = {} -- [itemID] = true for what was noted since the last loading screen
 local isTidyQueued = false
 
--- [quest ID] = { title, items = { [itemID] = true } }: what a quest takes, from its window for handing in. Only there
--- does the game name the items of a quest by their number.
+-- [quest ID] = { title, items = { [itemID] = true }, usable = itemID }: from its window for handing in, what a quest
+-- takes and which quest item it offers for use. Only there does the game name what it takes by the number of the item.
 local kept = {}
+
+-- [itemID] = the ID of the quest in the log that has handed it out
+-- BaggregateCharacterDB.handedOut is the same table as soon as there was one.
+local handedOut = {}
+-- The last click on Accept, while its quest is not in the log yet and nothing speaks against it:
+-- { quest, time, before = { [itemID] = how many there were } }
+local click
+local changes, lastChange = 0, 0 -- how often something has happened that can bring an item, and when for the last time
 
 local isSettled = false -- false during a loading screen and for a while after it
 local loadingScreens = 0
 
 -- The quest log
-local isLogOld = true -- whether the two below have to be read anew
+local isLogOld = true -- whether the three below have to be read anew
 local isLogCertain = false -- whether the game has told everything that the quests in the log ask for
 local goals = {} -- the texts of what they ask for, such as "0/8 Tough Wolf Meat"
+local offered = {} -- [itemID] = true for what they offer for use, such as a torch
 local asked, refused = {}, {} -- [quest ID] = true: the game was asked for its data, and could not find any
 
 local function count(itemID)
@@ -53,13 +69,16 @@ end
 -- The words around a goal that the player may leave out, "%s (Optional)" in English
 local OPTIONAL_WORDS = OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION:gsub("%%s", "")
 
--- Whether a goal has no name of an item yet, only its count, such as "0/8 " in English, " : 0/8" in French and "8 x ".
+-- Whether a goal has no name of an item yet, only its count, such as "0/8 ", ": 0/8", "8 x ", or "：（3）" in Chinese.
+-- A name has a letter: a Latin one but the x, or one of U+0400 to U+1FFF or U+4000 to U+DFFF, which begin with these
+-- bytes and hold the Russian, Chinese and Korean ones. The signs and spaces around a count begin with others. So a sign
+-- that nobody has thought of never counts as a name.
 local function isNameless(text)
   local first, last = text:find(OPTIONAL_WORDS, 1, true)
   if first then
     text = text:sub(1, first - 1) .. text:sub(last + 1)
   end
-  return not text:find("[^%d%s/:x\194\160]") -- \194\160: the space that French has before the colon
+  return not text:find("[A-WYZa-wyz\208-\225\228-\237]")
 end
 
 -- Adds what a quest asks for to goals. Returns whether the game has told all of it.
@@ -85,33 +104,45 @@ local function readQuest(questID)
   return true
 end
 
+-- Adds what a quest offers for use to offered. Returns whether the game has told which item that is, if there is one.
+local function readUsable(logIndex)
+  local link, icon = GetQuestLogSpecialItemInfo(logIndex)
+  if not link then return not icon end
+  local itemID = C_Item.GetItemInfoInstant(link)
+  if not itemID then return false end
+  offered[itemID] = true
+  return true
+end
+
 local function readLog()
   isLogOld = false -- first, because an event inside may make it old again
-  isLogCertain, goals = true, {}
+  isLogCertain, goals, offered = true, {}, {}
   for index = 1, C_QuestLog.GetNumQuestLogEntries() do -- with those below a closed heading
     local info = C_QuestLog.GetInfo(index)
-    if not info or not info.isHeader and not readQuest(info.questID) then
+    if not info or not info.isHeader and not (readQuest(info.questID) and readUsable(index)) then
       isLogCertain = false -- goes on, so that the game is asked for all that is missing
     end
   end
 end
 
--- Whether a quest in the log asks for an item of this name, or might do so.
-local function mayBeWanted(name)
+-- Whether a quest in the log needs an item, or might do so: it asks for one of this name, offers it for use, or has
+-- handed it out.
+local function mayBeWanted(item)
   if isLogOld then
     readLog()
   end
-  if not isLogCertain then return true end
+  if not isLogCertain or offered[item.itemID] or handedOut[item.itemID] then return true end
   for _, text in ipairs(goals) do
     -- Finds too much rather than too little: "Wolf Meat" is in "Tough Wolf Meat" too.
-    if text:find(name, 1, true) then return true end
+    if text:find(item.name, 1, true) then return true end
   end
   return false
 end
 
 -- item: what ns.readSlot returns.
 -- Returns nil if the item is not left over, or if that is not certain, otherwise {
---   kind: "surplus" for what stayed after handing in, "starter" for what starts a finished quest
+--   kind: "surplus" for what stayed after handing in, "starter" for what starts a finished quest, "handedOut" for what
+--     was handed out for a quest or used in it
 --   title: the name of the quest, nil if the game does not tell it
 -- }
 function ns.getLeftover(item)
@@ -130,10 +161,10 @@ function ns.getLeftover(item)
   else
     local entry = leftovers[item.itemID]
     if not entry or not isDone(entry.quest) or count(item.itemID) > entry.left then return end
-    kind, title = "surplus", entry.title
+    kind, title = entry.isHandedOut and "handedOut" or "surplus", entry.title
   end
 
-  if mayBeWanted(item.name) then return end -- last, so that the log is read only for the few items that get here
+  if mayBeWanted(item) then return end -- last, so that the log is read only for the few items that get here
   return { kind = kind, title = title }
 end
 
@@ -179,26 +210,41 @@ end
 
 -- Whether the player can do the quest once more and may then need what is left. Also true if the game does not know,
 -- and if it counts the quest as done although it is being handed in only now.
-local function mayBeRepeated(questID)
+-- logIndex: its place in the quest log
+local function mayBeRepeated(questID, logIndex)
   if not HaveQuestData(questID) or C_QuestLog.IsRepeatableQuest(questID) or isDone(questID) then return true end
-  local index = C_QuestLog.GetLogIndexForQuestID(questID)
-  local info = index and C_QuestLog.GetInfo(index)
+  local info = C_QuestLog.GetInfo(logIndex)
   return not info or info.frequency ~= Enum.QuestFrequency.Default -- daily and weekly quests
 end
 
--- When the window for handing in shows what the quest takes. On its next page, QUEST_COMPLETE, nothing is read: a quest
--- that takes nothing has only that one, and the game might still tell the items of another quest there.
-local function keepItems()
+-- When the window for handing in opens or turns its page.
+-- isFirstPage: whether it shows what the quest takes, QUEST_PROGRESS. A quest that takes nothing only has the second
+-- page, QUEST_COMPLETE. No required item is read there: the game might still tell those of another quest.
+local function keepQuest(isFirstPage)
   local questID = GetQuestID()
-  if mayBeRepeated(questID) then return end
-  local items = {}
-  for index = 1, GetNumQuestItems() do -- beyond that number the game raises an error
-    local _, _, _, _, _, itemID = GetQuestItemInfo("required", index)
-    if itemID then
-      items[itemID] = true
+  local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
+  if not logIndex or mayBeRepeated(questID, logIndex) then return end
+
+  if isFirstPage or not kept[questID] then
+    kept[questID] = { title = GetTitleText(), items = {} }
+  end
+  local quest = kept[questID]
+  if isFirstPage then
+    for index = 1, GetNumQuestItems() do -- beyond that number the game raises an error
+      local _, _, _, _, _, itemID = GetQuestItemInfo("required", index)
+      if itemID then
+        quest.items[itemID] = true
+      end
     end
   end
-  kept[questID] = { title = GetTitleText(), items = items }
+
+  local link = GetQuestLogSpecialItemInfo(logIndex)
+  if link then
+    local itemID, _, _, _, _, classID = C_Item.GetItemInfoInstant(link)
+    if classID == Enum.ItemClass.Questitem then
+      quest.usable = itemID
+    end
+  end
 end
 
 -- Whether an item is good for nothing but quests: bound to one, and without a use of its own.
@@ -218,31 +264,123 @@ local function noteItems(questID, isHandedIn)
   kept[questID] = nil
   if not quest then return end
 
+  local function note(itemID, isHandedOut)
+    local number, entry = count(itemID), leftovers[itemID]
+    if number == 0 or ns.guardList[itemID] then return end
+    -- "Left over from" is the more exact word, so what came for a quest does not take its place.
+    if entry and (not isHandedIn or isHandedOut and not entry.isHandedOut) then return end
+    leftovers[itemID] = { quest = questID, title = quest.title, left = number, isHandedOut = isHandedOut }
+    isNew[itemID] = true
+    BaggregateCharacterDB.leftovers = leftovers
+  end
   for itemID in pairs(quest.items) do
-    local number = count(itemID)
-    if number > 0 and not ns.guardList[itemID] and isPlainQuestItem(itemID)
-      and (isHandedIn or not leftovers[itemID]) then
-      leftovers[itemID] = { quest = questID, title = quest.title, left = number }
-      isNew[itemID] = true
-      BaggregateCharacterDB.leftovers = leftovers
+    if isPlainQuestItem(itemID) then
+      note(itemID)
     end
+  end
+  for itemID, giver in pairs(handedOut) do
+    if giver == questID then
+      note(itemID, true)
+    end
+  end
+  if quest.usable then
+    note(quest.usable, true)
   end
   listen()
 end
 
--- The saved table and the loading screens
+-- What a quest hands out when the player accepts it
+-- The game never says for which quest an item has come. So one belongs to a quest only if it was not there when the
+-- player clicked on Accept, and if nothing else could have brought it, neither since then nor right before.
+
+-- Returns how many the character has of each item in the bags, by its ID, and which of them are quest items.
+local function readBags()
+  local numbers, questItems = {}, {}
+  for bag = Enum.BagIndex.Backpack, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
+    for slot = 1, C_Container.GetContainerNumSlots(bag) do
+      local item = ns.readSlot(bag, slot)
+      if item then
+        numbers[item.itemID] = count(item.itemID)
+        questItems[item.itemID] = item.classID == Enum.ItemClass.Questitem or nil
+      end
+    end
+  end
+  return numbers, questItems
+end
+
+-- For everything that can bring an item: quests that come into the log or leave it, loot, and loading screens. Returns
+-- the last click on Accept if there was nothing of that kind since then.
+local function countChange()
+  local lastClick = click
+  click, changes, lastChange = nil, changes + 1, GetTime()
+  return lastClick
+end
+
+hooksecurefunc("AcceptQuest", function()
+  click, changes = nil, changes + 1 -- what comes from now on may belong to this quest and not to the one before
+  if not isSettled or GetTime() - lastChange < SECONDS_OF_QUIET then return end
+  click = { quest = GetQuestID(), time = GetTime(), before = readBags() }
+end)
+
+local function linkItems(questID, before)
+  local numbers, questItems = readBags()
+  for itemID in pairs(questItems) do
+    if numbers[itemID] > (before[itemID] or 0) then
+      if before[itemID] or handedOut[itemID] or numbers[itemID] > C_Item.GetItemCount(itemID) then
+        handedOut[itemID] = nil -- was there already, also in the bank, or is from two quests, so neither is certain
+      else
+        handedOut[itemID] = questID
+        BaggregateCharacterDB.handedOut = handedOut
+      end
+    end
+  end
+end
+
+local function watchArrivals(questID)
+  local lastClick = countChange()
+  -- The game may have refused the click, and the quest comes much later in another way.
+  if not lastClick or lastClick.quest ~= questID or GetTime() - lastClick.time > SECONDS_OF_QUIET then return end
+  local changesThen = changes
+  C_Timer.After(SECONDS_TO_ARRIVE, function()
+    if changes == changesThen then
+      linkItems(questID, lastClick.before)
+      ns.redrawSigns() -- what a quest in the log has handed out has no check
+    end
+  end)
+end
+
+local function unlinkQuest(questID)
+  for itemID, giver in pairs(handedOut) do
+    if giver == questID then
+      handedOut[itemID] = nil
+    end
+  end
+end
+
+-- The saved tables and the loading screens
 
 -- A damaged table counts as empty, and a damaged entry is dropped.
 local function openSaved()
   local saved = BaggregateCharacterDB.leftovers
-  if type(saved) ~= "table" then return end
-  for itemID, entry in pairs(saved) do
-    if type(itemID) ~= "number" or type(entry) ~= "table" or type(entry.quest) ~= "number"
-      or type(entry.title) ~= "string" or type(entry.left) ~= "number" then
-      saved[itemID] = nil
+  if type(saved) == "table" then
+    for itemID, entry in pairs(saved) do
+      if type(itemID) ~= "number" or type(entry) ~= "table" or type(entry.quest) ~= "number"
+        or type(entry.title) ~= "string" or type(entry.left) ~= "number" then
+        saved[itemID] = nil
+      end
     end
+    leftovers = saved
   end
-  leftovers = saved
+
+  saved = BaggregateCharacterDB.handedOut
+  if type(saved) == "table" then
+    for itemID, questID in pairs(saved) do
+      if type(itemID) ~= "number" or type(questID) ~= "number" then
+        saved[itemID] = nil
+      end
+    end
+    handedOut = saved
+  end
 end
 
 local function settle()
@@ -252,18 +390,24 @@ local function settle()
       leftovers[itemID] = nil
     end
   end
+  for itemID, questID in pairs(handedOut) do
+    if not C_QuestLog.IsOnQuest(questID) then -- it has left the log while the addon was off
+      handedOut[itemID] = nil
+    end
+  end
   tidyUp()
 end
 
 local function startLoading()
   isSettled, isNew = false, {}
   loadingScreens = loadingScreens + 1
+  countChange()
 end
 
 -- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so UI.lua has seen to the saved table by then.
 for _, event in ipairs({
-  "PLAYER_LEAVING_WORLD", "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE",
-  "QUEST_PROGRESS", "QUEST_REMOVED", "QUEST_TURNED_IN",
+  "LOOT_READY", "PLAYER_LEAVING_WORLD", "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED", "QUEST_COMPLETE",
+  "QUEST_DATA_LOAD_RESULT", "QUEST_LOG_UPDATE", "QUEST_PROGRESS", "QUEST_REMOVED", "QUEST_TURNED_IN",
 }) do
   eventFrame:RegisterEvent(event)
 end
@@ -271,8 +415,11 @@ eventFrame:SetScript("OnEvent", function(_, event, questID, success)
   if event == "BAG_UPDATE" then
     queueTidy() -- Signs.lua listens to this event itself
     return
-  elseif event == "QUEST_PROGRESS" then
-    keepItems()
+  elseif event == "QUEST_PROGRESS" or event == "QUEST_COMPLETE" then
+    keepQuest(event == "QUEST_PROGRESS")
+    return
+  elseif event == "LOOT_READY" then
+    countChange()
     return
   elseif event == "PLAYER_LEAVING_WORLD" then
     startLoading()
@@ -287,12 +434,15 @@ eventFrame:SetScript("OnEvent", function(_, event, questID, success)
     end)
   elseif event == "QUEST_ACCEPTED" then
     forgetQuest(questID)
+    watchArrivals(questID)
   elseif event == "QUEST_DATA_LOAD_RESULT" then
     refused[questID] = asked[questID] and not success
   elseif event == "QUEST_REMOVED" then
     noteItems(questID, isDone(questID))
+    unlinkQuest(questID) -- after it was used
+    countChange()
   elseif event == "QUEST_TURNED_IN" then
-    noteItems(questID, true)
+    noteItems(questID, true) -- no change to count: QUEST_REMOVED is one, and this event may come a minute later
   end
   isLogOld = true
   ns.redrawSigns()

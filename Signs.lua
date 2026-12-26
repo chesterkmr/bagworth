@@ -1,6 +1,6 @@
 -- The round signs on the items in the game's open bags. The picture of a sign says which type the item has, and its
--- ring has the color of the quality. Also the switch for them, the list that says what each picture means, and the line
--- in the tooltip of an item that is left over from a finished quest.
+-- ring has the color of the quality. Also the switch for them, the list that says what each picture means, and the
+-- reason in the tooltip of an item that is left over from a finished quest.
 -- They lie over the slots of the game. Never write a field of a bag window or of a slot, hook one or give one a script,
 -- and never create a frame inside one: the game could then block using items in combat. A sign gets neither the mouse
 -- nor a script, so that every click goes through to the slot.
@@ -260,16 +260,17 @@ EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", ns.redrawSigns
 -- The bank, enchanting or feeding a pet, for which the game darkens what does not fit
 ItemButtonUtil.RegisterCallback(ItemButtonUtil.Event.ItemContextChanged, ns.redrawSigns, eventFrame)
 
--- The line in the tooltip
+-- The reason in the tooltip
 
 -- By the kind of ns.getLeftover. %s is the name of the quest.
 local REASONS = {
   surplus = "Left over from %s",
   starter = "Starts %s, which you have done.",
+  handedOut = "Belongs to %s, which you have done.",
 }
 local UNNAMED_REASON = "Starts a quest that you have done." -- only a starter can have a quest without a name
 
--- This is the game's own way for addons to add a line, so nothing is hooked. It runs for every tooltip of an item, and
+-- This is the game's own way for addons to add lines, so nothing is hooked. It runs for every tooltip of an item, and
 -- several times a second while the player points at one.
 TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
   if tooltip ~= GameTooltip or not ns.areSignsOn() then return end
@@ -283,4 +284,7 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tool
   local quest = leftover.title and NORMAL_FONT_COLOR:WrapTextInColorCode(leftover.title)
   local reason = quest and REASONS[leftover.kind]:format(quest) or UNNAMED_REASON
   GameTooltip_AddHighlightLine(tooltip, CreateAtlasMarkup(PICTURES.leftover.atlas, 15, 15, 0, -2) .. " " .. reason)
+  if leftover.kind == "handedOut" then -- the least certain of the three
+    GameTooltip_AddHighlightLine(tooltip, "A later quest may still ask for it.")
+  end
 end)

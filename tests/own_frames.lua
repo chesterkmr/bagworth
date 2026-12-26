@@ -533,7 +533,7 @@ end
 -- For hooksecurefunc. Only the functions named here may be hooked, and no method of a frame of the game.
 -- Also returns what runs everything that was hooked on one of them, in the order in which it was hooked.
 function standIns.newHooks()
-  local hooked = { UpdateContainerFrameAnchors = {} }
+  local hooked = { UpdateContainerFrameAnchors = {}, AcceptQuest = {} }
   return function(name, func)
     table.insert(assert(hooked[name], "the addon hooks something else: " .. tostring(name)), func)
   end, function(name)
@@ -642,9 +642,10 @@ end
 -- The quests of the character and all that the game tells of them, for the globals of a test, which are strict: the
 -- addon may not ask for anything else, above all not SetAbandonQuest. Also returns the quests:
 --   all: [ID] = { title, goals = list of { text, type }, count = the number of goals if the list has fewer,
---     takes = { [item ID] = how many of it the quest takes, or "all" }, isRepeatable, frequency, isFailed }. And, each
---     true for a game that says nothing where it should: hasNoGoals for the list, hasNoInfo for the quest in the log,
---     hasNoItemIDs for the numbers of the items
+--     takes = { [item ID] = how many of it the quest takes, or "all" }, usable = ID of the item that it offers for use,
+--     isRepeatable, frequency, isFailed }. And, each true for a game that says nothing where it should: hasNoGoals for
+--     the list, hasNoInfo for the quest in the log, hasNoItemIDs for the numbers of the items, hasNoLink for the usable
+--     item, of which the game then only has the picture
 --   log: list of IDs. As in the client, they stand below a heading, which is closed here.
 --   done: [ID] = true once the game counts the quest as done
 --   unloaded: [ID] = true while the game does not have its data
@@ -654,8 +655,10 @@ end
 --     nil for none
 --   requested: list of the IDs whose data the addon has asked for
 --   takeCounts(): returns how often each function was asked since the last time, as "name number, ..."
---   accept, abandon, openWindow, handIn: what the player does. Before that the test has to set these functions:
---   fire(event, ...), pass(seconds), and take(quest), which lets a quest take its items out of the bags
+--   clickAccept, accept, abandon, openWindow, handIn: what the player does. accept without clickAccept is a quest that
+--   comes into the log in another way. Before that the test has to set these functions:
+--   fire(event, ...), pass(seconds), take(quest), which lets a quest take its items out of the bags, runHooks from
+--   newHooks, and getLink(itemID)
 function standIns.newQuests()
   local quests = { all = {}, log = {}, done = {}, unloaded = {}, requested = {} }
   local counts = {}
@@ -665,6 +668,15 @@ function standIns.newQuests()
   local function countHasData(id)
     counts.HaveQuestData = (counts.HaveQuestData or 0) + 1
     return hasData(id)
+  end
+  -- Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerShared.lua:53. Link, picture, charges, and whether the game
+  -- shows the item also when the goals are reached. What it says of a heading is not known.
+  local function getUsableItem(index)
+    counts.GetQuestLogSpecialItemInfo = (counts.GetQuestLogSpecialItemInfo or 0) + 1
+    local quest = quests.all[assert(quests.log[index - 1], "there is no quest at this place in the log")]
+    if quest.usable and not quests.isLoading then
+      return not quest.hasNoLink and quests.getLink(quest.usable) or nil, 135432, 0, false
+    end
   end
   local function findInLog(id)
     for index, other in ipairs(quests.log) do
@@ -742,6 +754,13 @@ function standIns.newQuests()
     table.remove(quests.log, assert(findInLog(id), "this quest is not in the log"))
     quests.fire("QUEST_REMOVED", id, false)
   end
+  -- As recorded, GetQuestID knows the quest while its window is open: quest.lua:99-103 of the file named below. The
+  -- game takes its time to answer, and may refuse.
+  function quests.clickAccept(id)
+    window = id
+    quests.runHooks("AcceptQuest")
+    window = nil
+  end
   function quests.accept(id)
     assert(not findInLog(id), "this quest is already in the log")
     table.insert(quests.log, id)
@@ -807,6 +826,7 @@ function standIns.newQuests()
   return {
     C_QuestLog = standIns.strict("C_QuestLog", functions),
     HaveQuestData = countHasData,
+    GetQuestLogSpecialItemInfo = getUsableItem,
     GetQuestID = function() return window or 0 end,
     GetTitleText = function() return quests.all[window].title end,
     GetNumQuestItems = function() return #getRequired() end,

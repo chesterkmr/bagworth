@@ -76,6 +76,7 @@ read_globals = {
   "GetNumQuestItems",
   "GetQuestID",
   "GetQuestItemInfo",
+  "GetQuestLogSpecialItemInfo",
   "GetRealZoneText",
   "GetServerTime",
   "GetTime",

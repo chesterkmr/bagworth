@@ -110,7 +110,7 @@ local function newGame(case)
     NUM_CONTAINER_FRAMES = 4,
     BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
-    hooksecurefunc = hook,
+    hooksecurefunc = hook, GetTime = function() return 1000 end,
     C_Timer = { After = after },
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {

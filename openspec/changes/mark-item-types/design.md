@@ -142,7 +142,7 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 | `QUEST_ACCEPTED` | Forget what was noted for this quest. It is not done after all |
 | Five seconds after `PLAYER_ENTERING_WORLD` | Tidy up, and forget what was noted before the loading screen and belongs to a quest that is not flagged as completed: it was abandoned |
 
-- **Nothing is read at `QUEST_COMPLETE`** (corrected while building). A quest that takes something always shows `QUEST_PROGRESS` first, as in the recording. One that takes nothing comes straight to `QUEST_COMPLETE`, and nobody has recorded what `GetNumQuestItems()` says then. If it still tells the items of the window before, they would be noted for the wrong quest. Rule C needs the title there too, but no item from `GetQuestItemInfo`.
+- **No required item is read at `QUEST_COMPLETE`** (corrected while building). A quest that takes something always shows `QUEST_PROGRESS` first, as in the recording. One that takes nothing comes straight to `QUEST_COMPLETE`, and nobody has recorded what `GetNumQuestItems()` says then. If it still tells the items of the window before, they would be noted for the wrong quest. Rule C reads the title and the usable item there.
 - **Nothing waits for an event after the turn-in.** In the recording `QUEST_TURNED_IN` came while all copies were still there, 0.14 s before they were taken. So `left` is too high at first and falls with the next `BAG_UPDATE`, to nothing if the quest took all. If `QUEST_TURNED_IN` is late or missing, `QUEST_REMOVED` does the same, after the copies are gone.
 - **No wrong check in between:** the flag was still false at `QUEST_TURNED_IN` and is reported to be set by `QUEST_REMOVED`. It is asked at every drawing, `C_QuestLog.IsQuestFlaggedCompleted(quest)`. So a late flag and an abandoned quest need no code of their own, and `/reload` right after the turn-in loses nothing.
 - The number is `C_Item.GetItemCount(itemID, true)`, with the bank, so that putting something there is no change. If the client does not know the bank, the item is forgotten when it goes there, and no wrong check follows.
@@ -160,12 +160,13 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 | A loading screen is on, or ended less than 5 seconds ago | Nothing is certain. The client then has no rows for any quest, and says that it has the data | No check on anything |
 | `HaveQuestData` is false | **Not loaded yet** | No check on anything. Ask once per login with `C_QuestLog.RequestLoadQuestByID`, and look again at `QUEST_DATA_LOAD_RESULT` and `QUEST_LOG_UPDATE` |
 | It is false, and the answer to our question was "no success" | The game cannot describe this quest | Counts as one that asks for nothing (assumption 7) |
-| `GetQuestObjectives` or `GetInfo` returns nothing at all, fewer rows than `C_QuestLog.GetNumQuestObjectives`, a row without a text, one with a text but without a type, or one of the type `item` that has no name yet: nothing but digits, spaces, `/`, `:` and `x`, without the words of `OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION` | Loaded in part | No check on anything |
+| `GetQuestObjectives` or `GetInfo` returns nothing at all, fewer rows than `C_QuestLog.GetNumQuestObjectives`, a row without a text, one with a text but without a type, or one of the type `item` that has no name yet: no letter but an `x`, without the words of `OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION`. Or `GetQuestLogSpecialItemInfo` has a picture but no link | Loaded in part | No check on anything |
 | No rows, and `C_QuestLog.IsFailed` | It had some and has lost them (reported) | No check on anything |
 | No rows, and the number is 0 | **Has none,** about every fourth quest | Asks for nothing. The others decide |
 | Rows | Asks for what they say | An item whose name is part of any of these texts has no check |
 
-- French has a no-break space before the colon, the bytes 194 and 160 (`GlobalStrings/frFR.lua`, `QUEST_ITEMS_NEEDED`), and `%s` of Lua does not find it. The `x` is from `QUEST_ITEMS_NEEDED_NOPROGRESS`.
+- **An item that a quest in the log offers for use never has a check,** under any rule, also if no goal names it: `GetQuestLogSpecialItemInfo` of its place in the log, compared by item ID. The same holds for one that a quest in the log has handed out (decision 16).
+- **A goal has a name if it has a letter** (corrected while building): a Latin one but the `x`, or a character that begins with one of the bytes 208 to 225 or 228 to 237, which are Cyrillic, Chinese, Korean and others. First it was the other way round, a list of the signs that can stand around a count, and `: (3)` in every language and `：0/8`, `：(3)` and `：（3）` in both Chinese ones counted as names. Now a sign that nobody has thought of leads to no check instead of a wrong one. The forms are from `QUEST_ITEMS_NEEDED`, `QUEST_ITEMS_NEEDED_NOPROGRESS`, `QUEST_INTERMEDIATE_ITEMS_NEEDED` and `ERR_QUEST_ADD_ITEM_SII` in all eleven files of `GlobalStrings/`. Which of them the client uses for a goal is recorded only for the first, in English.
 - A row with an empty text is passed over: some quests have such rows for good (reported), and waiting for them would never end.
 - The name is looked for as a plain text, in rows of every type. Too much is found that way ("Wolf Meat" in "Tough Wolf Meat"), never too little.
 - **What it costs:** for five seconds after a loading screen a left over item shows the "!", and while a quest is still loading too. If a quest had objectives and the client named none without a reason from this table, an item could have a wrong check until the next `QUEST_LOG_UPDATE`. That is not reported by anyone, and the guard list is asked before.
@@ -179,7 +180,7 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 1. On the guard list: nil.
 2. It starts a quest: rule B decides alone. If that quest is not done, nil, whatever is noted (assumption 33).
 3. Not noted, or the noted quest is not flagged as completed, or more of it there than `left`: nil.
-4. The table of decision 13, with the name of the item: nil if it is wanted or not certain. This is last, so that the log is read only for the few items that get here. Rule B asks it too.
+4. The table of decision 13, with the name and the ID of the item: nil if it is wanted, offered for use, handed out by a quest in the log, or not certain. This is last, so that the log is read only for the few items that get here. Rule B asks it too.
 
 **The guard list comes first because it knows about quests that the player has not met.** The log only knows those that are accepted. The list, how it was counted and why it has 640 numbers: [guard-list.md](guard-list.md). One list for all three rules: an item that two quests name is not safe under any of them.
 *Rejected:* a list for each rule. Three questions and the same answer, and an item can fall under two rules.
@@ -196,10 +197,14 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 | Link | How | Certain because |
 |---|---|---|
 | The usable item of the quest | At `QUEST_PROGRESS` and `QUEST_COMPLETE`, while the quest is in the log: `GetQuestLogSpecialItemInfo(C_QuestLog.GetLogIndexForQuestID(quest))`, the first return is a link. Kept in memory with the rest. Ask only if the index is not nil | The game says so |
-| Handed out at Accept | A hook on the global function `AcceptQuest` notes which class 12 items are in the bags. One second after `QUEST_ACCEPTED`: each class 12 item in the bags that was not there belongs to this quest | Only if exactly one quest was accepted since the click, and the bank has none of the item (`GetItemCount` with and without it). Otherwise nothing is linked |
+| Handed out at Accept | A hook on the global function `AcceptQuest` notes `GetQuestID()` and what is in the bags. One second after `QUEST_ACCEPTED` of this quest: each class 12 item in the bags that was not there belongs to it | Only if nothing else has happened that can bring an item, from five seconds before the click until then, and the bank has none of the item (`GetItemCount` with and without it). Otherwise nothing is linked |
 
 The second link has to last until the turn-in, which can be days later: `BaggregateCharacterDB.handedOut = { [itemID] = questID }`. It goes at `QUEST_REMOVED` of that quest, after it was used, and, five seconds after a login, if the quest is not in the log.
 At the turn-in every linked item that the character has and that is not on the guard list is noted as in decision 11, with `isHandedOut`. If rule A has noted the same item, rule A stays: "Left over from" is the more exact word. Everything from there on is decisions 11, 13 and 14.
+- **What can bring an item** (added while building): another quest that comes into the log or leaves it, another click on Accept, loot (`LOOT_READY`; in the recordings an item is there up to a second later) and a loading screen. "Exactly one quest since the click" was not enough: the item of a quest that was accepted right before could be late and would then belong to the wrong one. Five seconds is a guess on the safe side. The price: whoever accepts quests one after the other, or a new one right after handing in, gets this link only for a quest with five quiet seconds before it. The first link does not depend on that.
+- `GetQuestID()` knows the quest at `QUEST_DETAIL` (recorded, W `quest.lua:99-103`, and `Blizzard_UIPanels_Game/Mainline/QuestFrame.lua:48`). A click that the game refuses, for example with full bags, counts for five seconds.
+- **While the quest is in the log, the link also keeps the check away** (added while building), because the quest still needs the item, whatever another one has left.
+- If a second quest hands out the same item, the link goes and none takes its place: the addon knows of two quests then.
 - The comparison works whether the item arrives before or after `QUEST_ACCEPTED`. Nobody has recorded that order.
 - Class 12 only: the bind type of some items is not in the client's table, so an item of another class could be needed by a second quest without being on the list for a reason that we see.
 - `hooksecurefunc` leaves `AcceptQuest` as it is. Quests that begin with `AcknowledgeAutoAcceptQuest` or `ConfirmAcceptQuest` have no link (assumption 8).
@@ -225,7 +230,8 @@ Two functions of the game are hooked, `UpdateContainerFrameAnchors` as before an
 | Noted for a quest, and starts a finished one | The check, and only the line about the quest that it starts |
 | Asked for by the quest and handed out by it | Rule A: "Left over from". With a use, rule C |
 | Left over, and on the guard list | "!" |
-| Left over, and a quest in the log asks for it | "!" until that quest is gone, then the check |
+| Left over, and a quest in the log asks for it, offers it for use or has handed it out | "!" until that quest is gone, then the check |
+| Handed out by one quest, and then by a second one | "!", also after both are done |
 | That quest is handed in too, with some left | Noted anew, for the later quest |
 | That quest is abandoned, also after a look at its window for handing in | The check again, for the earlier quest |
 | Left over, and only a delivery in the log | The check |
@@ -277,7 +283,8 @@ There are 13 tests now. New: `tests/item_types_test.lua` (decision 4), `tests/si
 | `OPTIONAL_QUEST_OBJECTIVE_DESCRIPTION`, "%s (Optional)" | `GlobalStrings/enUS.lua:15198` in Dump's folder |
 | `QUEST_ACCEPTED`, `QUEST_COMPLETE`, `QUEST_DATA_LOAD_RESULT`, `QUEST_LOG_UPDATE`, `QUEST_REMOVED` | same file, from `:1312` on. `QUEST_PROGRESS`: Docs`QuestOfferDocumentation.lua:97` |
 | `GetQuestID()`, `GetNumQuestItems()`, `GetQuestItemInfo("required", i)`, `GetTitleText()` | Not in the docs. Recorded, see R |
-| `GetQuestLogSpecialItemInfo(logIndex)`, `AcceptQuest()` | Not in the docs. `Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerShared.lua:53`, `Blizzard_UIPanels_Game/Mainline/QuestFrame.lua:646` |
+| `GetQuestLogSpecialItemInfo(logIndex)`, `AcceptQuest()` | Not in the docs. `Blizzard_ObjectiveTracker/Blizzard_ObjectiveTrackerShared.lua:53`, `Blizzard_UIPanels_Game/Mainline/QuestFrame.lua:646`. The first returns link and picture first |
+| `LOOT_READY` | Docs`LootDocumentation.lua:231`. Recorded, W `quest.lua:943-993` |
 | `C_AddOnProfiler.GetAddOnMetric` | Docs`AddOnProfilerDocumentation.lua:45`. Only typed by the owner, not in the code |
 | Pictures and words | Sheet |
 

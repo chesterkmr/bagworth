@@ -65,12 +65,16 @@ An item that was handed out when the player accepted a quest, or that the game o
 - **WHEN** two quests are accepted at almost the same moment and a new quest item appears
 - **THEN** it carries the "!" also after both are done, unless the game offers it for use in one of them
 
+#### Scenario: Something else right before
+- **WHEN** the player loots, hands in a quest or accepts one, accepts another quest less than five seconds later, and a new quest item appears
+- **THEN** the item does not count as handed out for that quest
+
 #### Scenario: Had it already
 - **WHEN** the player had the item before accepting the quest
 - **THEN** the quest does not count as the one that handed it out
 
 ### Requirement: Never on what another quest needs
-An item SHALL NOT carry the check if the addon knows of two or more quests that ask for it, hand it out or let it drop, and not while a quest in the log asks for an item of that name.
+An item SHALL NOT carry the check if the addon knows of two or more quests that ask for it, hand it out or let it drop, and not while a quest in the log asks for an item of that name, offers the item for use, or has handed it out. This SHALL hold whatever the reason for the check is.
 
 #### Scenario: Two quests ask for it
 - **WHEN** Tough Wolf Meat is left after a quest, and another quest that the player has not met yet asks for it too
@@ -80,6 +84,10 @@ An item SHALL NOT carry the check if the addon knows of two or more quests that 
 - **WHEN** an item is left over, and the player accepts another quest that asks for an item of the same name
 - **THEN** it carries the "!" as long as that quest is in the log
 - **AND** when that quest is abandoned, it carries the check again if its number has not grown
+
+#### Scenario: A quest in the log offers it for use
+- **WHEN** an item is left over from one quest, and the game offers it for use in another quest in the log that does not name it
+- **THEN** it carries the "!" as long as that quest is in the log
 
 ### Requirement: While the game has not told everything
 While the game has not told yet what a quest in the log asks for, and in the first seconds after a loading screen, nothing SHALL carry the check. A quest that asks for nothing, for example because it only sends the player to somebody, SHALL NOT keep the check away. Nothing that was left over SHALL be forgotten because the game has not told everything yet.
