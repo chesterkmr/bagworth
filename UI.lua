@@ -33,9 +33,6 @@ local BAR_OPEN_END = 26 -- stays empty while something is loading
 local BAR_EDGE_WIDTH = 2
 local BAR_DARKENED = 0.32 -- of its color, while another row is pointed at
 
-local GLOW_SIZE = 39 / 37 -- of the slot, as in the game's own bags
-local DARK_ALPHA = 0.6
-
 local ROW_OVERHANG = 6
 local ICON_SIZE, GAP_BEFORE_NAME, GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = 24, 8, 16, 8
 local WIDEST_TWO_DIGITS = 88
@@ -97,7 +94,6 @@ ns.AFTER_RESET = { -- saved, or the reason from ns.toEntry and ns.toXPEntry. Eac
   nothing = "Not saved: nothing was counted.",
 }
 ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing about item quality
-ns.OVERLAY_RAISE = 5 -- of an overlay above its slot, so that cooldown, padlock and sign are covered too
 
 local BLACK = { r = 0, g = 0, b = 0 }
 local WHITE = { r = 1, g = 1, b = 1 }
@@ -995,76 +991,7 @@ local bagWindows = { ContainerFrameCombinedBags }
 for index = 1, NUM_CONTAINER_FRAMES do
   table.insert(bagWindows, _G["ContainerFrame" .. index])
 end
-ns.bagWindows = bagWindows -- for Signs.lua
-
--- How the slots of the bags look while the player points at a row.
-do -- because Lua allows a file 200 locals at a time, and this one is close to that
-  -- The looks in BaggregateDB.highlight: a strong glow, a white frame, only the others darkened, and none at all
-  local LOOKS = { strong = true, frame = true, dark = true, off = true }
-
-  -- Returns the saved word, nil for the glow. An unknown one, for example from a later version, counts as the glow.
-  function ns.getHighlight()
-    local word = BaggregateDB.highlight
-    if LOOKS[word] then return word end
-  end
-
-  local function createGlow(overlay)
-    local glow = overlay:CreateTexture(nil, "ARTWORK")
-    glow:SetBlendMode("ADD")
-    glow:SetPoint("CENTER", overlay, "CENTER", 0, 0)
-    return glow
-  end
-
-  -- Returns a frame that can lie over a slot, with the parts of every look. Whoever creates it gives it its place.
-  function ns.createOverlay(parent)
-    local overlay = CreateFrame("Frame", nil, parent)
-    overlay.glow, overlay.secondGlow = createGlow(overlay), createGlow(overlay)
-    overlay.frame = overlay:CreateTexture(nil, "ARTWORK")
-    overlay.frame:SetTexture("Interface\\Common\\WhiteIconFrame")
-    overlay.frame:SetAllPoints(overlay)
-    overlay.dark = overlay:CreateTexture(nil, "ARTWORK")
-    overlay.dark:SetColorTexture(BLACK.r, BLACK.g, BLACK.b, DARK_ALPHA)
-    overlay.dark:SetPoint("CENTER", overlay, "CENTER", 0, 0)
-    return overlay
-  end
-
-  -- Gives the overlay the look that counts. Sets every part each time, because the overlay may have had another look,
-  -- quality or size before. Call this when it has its place, because the glow and the dark layer go by its size.
-  -- isCounted: whether the slot belongs to the row. quality: of the item in it, only needed then.
-  function ns.drawOverlay(overlay, quality, isCounted)
-    local look = ns.getHighlight()
-    if isCounted then
-      -- The game's glow on new items. Where it names none, the game takes the white one too.
-      local atlas = ColorManager.GetAtlasDataForNewItemQuality(quality) or "bags-glow-white"
-      overlay.glow:SetAtlas(atlas)
-      overlay.secondGlow:SetAtlas(atlas)
-    end
-    -- The dark layer is as large as the glow, because the game's gold frame of a quest item and its light of a new item
-    -- reach past the slot.
-    local size = overlay:GetWidth() * GLOW_SIZE
-    for _, texture in ipairs({ overlay.glow, overlay.secondGlow, overlay.dark }) do
-      texture:SetSize(size, size)
-    end
-    overlay.glow:SetShown(isCounted and (look == nil or look == "strong"))
-    overlay.secondGlow:SetShown(isCounted and look == "strong")
-    overlay.frame:SetShown(isCounted and look == "frame")
-    overlay.dark:SetShown(not isCounted)
-    overlay:SetShown(look ~= "off")
-  end
-end
-
--- What lies over the slots of the open bags: one frame per slot, created on first use, then reused.
-local overlays = {}
-
-local function clearHighlight()
-  for _, overlay in ipairs(overlays) do
-    overlay:Hide()
-  end
-  -- The tooltip is shared: while the player points at a bag item, it belongs to that item.
-  for _, part in ipairs(parts) do
-    ns.hideTooltip(part.row)
-  end
-end
+ns.bagWindows = bagWindows -- for Highlight.lua and Signs.lua
 
 local function explainMissing(part, count, isAnyWindowOpen)
   local text = count .. " items are in closed bags."
@@ -1079,56 +1006,14 @@ local function explainMissing(part, count, isAnyWindowOpen)
   GameTooltip:Show()
 end
 
--- Lets the items counted in the row stand out and darkens every other slot. Never write to a bag window or an item
--- button, and never hook one: the game could then block using items in combat. Never store a button either,
--- because the game hands them out anew each time a bag opens.
-local function highlight(part)
-  if ns.getHighlight() == "off" then return end
-
-  local isCounted = {}
-  for _, item in ipairs(part.items) do
-    isCounted[item.bag .. ":" .. item.slot] = true
-  end
-
-  local used, missing, isAnyWindowOpen = 0, #part.items, false
-  for _, window in ipairs(bagWindows) do
-    if window:IsVisible() then
-      isAnyWindowOpen = true
-      for _, button in window:EnumerateValidItems() do
-        -- The slots of a bag collapsed in the controller interface count as visible but have no place.
-        if button:IsVisible() and button:GetLeft() then
-          used = used + 1
-          -- Never create it inside the bag window: the game's controller navigation hooks CreateFrame and would look
-          -- for the buttons of an open window anew, which it refuses to an addon in a fight.
-          overlays[used] = overlays[used] or ns.createOverlay(UIParent)
-          local overlay = overlays[used]
-          local standsOut = isCounted[button:GetBagID() .. ":" .. button:GetID()] or false
-          if standsOut then
-            missing = missing - 1
-          end
-          -- A child of the bag window: the game raises that window with all its children when it opens, very likely
-          -- without telling it in GetFrameLevel, so a child of UIParent stays below the bags. Not a child of the
-          -- panel: a click raises the panel with all its children, over any window that lies on the bags.
-          -- Set each time, because the overlay may have covered a slot of another window, and before the level,
-          -- because a new parent changes it.
-          overlay:SetParent(window)
-          overlay:SetAllPoints(button)
-          overlay:SetFrameLevel(button:GetFrameLevel() + ns.OVERLAY_RAISE)
-          ns.drawOverlay(overlay, part.quality, standsOut)
-        end
-      end
-    end
-  end
-
-  if missing > 0 then
-    explainMissing(part, missing, isAnyWindowOpen)
-  end
-end
-
 -- The only place that sets how the row pointed at, all others and the bag items look.
 -- pointed: the part of the row, or nil for none.
 local function pointAt(pointed)
-  clearHighlight() -- first, so that no error below can leave the bags dark
+  ns.clearHighlight() -- first, so that no error below can leave the bags dark
+  -- The tooltip is shared: while the player points at a bag item, it belongs to that item.
+  for _, part in ipairs(parts) do
+    ns.hideTooltip(part.row)
+  end
   if carryTicker then
     pointed = nil
   end
@@ -1145,7 +1030,10 @@ local function pointAt(pointed)
   end
   -- A hidden panel does not hide the overlays, so none may appear while it is hidden.
   if pointed and pointed.items and panel:IsVisible() then
-    highlight(pointed)
+    local missing, isAnyWindowOpen = ns.highlight(pointed.items)
+    if missing and missing > 0 then
+      explainMissing(pointed, missing, isAnyWindowOpen)
+    end
   end
 end
 

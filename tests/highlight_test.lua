@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit tests/highlight_test.lua
--- Loads Summary.lua and UI.lua with stand-ins for the game's frames, points at rows, drags the panel, and looks at
--- what lies over the bag slots. Our own frames, from own_frames.lua, accept every call. The game's bag windows, item
--- buttons and tooltip stop the test at a written field and at any call they do not have.
+-- Loads Summary.lua, UI.lua and Highlight.lua with stand-ins for the game's frames, points at rows, drags the panel,
+-- and looks at what lies over the bag slots. Also hands items to ns.highlight itself. Our own frames, from
+-- own_frames.lua, accept every call. The game's bag windows, item buttons and tooltip stop the test at a written field
+-- and at any call they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -14,14 +15,14 @@ local SLOT_LEVEL = 10 -- Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:77
 -- be right with a small and with a large gap. Inside a window the highest level that counts here is that of its title:
 -- Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:600.
 local GAPS, TITLE_LEVEL = { 1, 100000 }, 510
-local GLOW_SIZE = SLOT_SIZE * (39 / 37) -- in this order, or it differs from UI.lua by a rounding error
+local GLOW_SIZE = SLOT_SIZE * (39 / 37) -- in this order, or it differs from Highlight.lua by a rounding error
 local WHITE_GLOW, DARK_COLOR = "bags-glow-white", "0 0 0 0.6"
 local WHITE_FRAME = "Interface\\Common\\WhiteIconFrame"
 local ONLY_GAME_WINDOWS = "Highlighting works only in the game's own bag windows."
 
 local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", [8] = "WoW Token" }
 -- What the game names for the qualities used here: Blizzard_Colors/Mainline/ColorConstants.lua:52-61. None for 8.
-local GLOWS = { [0] = WHITE_GLOW, WHITE_GLOW, "bags-glow-green" }
+local GLOWS = { [0] = WHITE_GLOW, WHITE_GLOW, "bags-glow-green", "bags-glow-blue" }
 
 -- A bag is written as one letter per slot. Any other letter is an empty slot.
 local ITEMS = {
@@ -29,6 +30,7 @@ local ITEMS = {
   c = { quality = 1, count = 20, price = 13 },
   h = { quality = 1, count = 1, price = 0 }, -- a hearthstone: Common, but without a vendor price
   u = { quality = 2, count = 1, price = 200 },
+  r = { quality = 3, count = 1, price = 900 },
   t = { quality = 8, count = 1, price = 50 },
 }
 
@@ -474,6 +476,7 @@ local function newGame(bags, look)
   game.ns = ns
   assert(loadfile("Summary.lua"))("Baggregate", ns)
   setfenv(assert(loadfile("UI.lua")), environment)("Baggregate", ns)
+  setfenv(assert(loadfile("Highlight.lua")), environment)("Baggregate", ns)
   for index = 1, #created do
     local frame = created[index]
     if frame.events.ADDON_LOADED then frame.scripts.OnEvent(frame, "ADDON_LOADED", "Baggregate") end
@@ -610,6 +613,53 @@ do -- Off, with nothing in sight
   game.choose(nil)
   game.change({})
   expect("the glow again without a bag window", game, "", "Common: " .. ONLY_GAME_WINDOWS)
+end
+
+-- Items of several qualities at once, handed to ns.highlight itself. What each slot shows is checked in lookOf: the
+-- glow has to be the one of the item below it.
+
+-- Returns the items of the bags that have one of these letters.
+local function pick(game, letters)
+  local items = {}
+  for _, item in ipairs(game.list()) do
+    if letters:find(game.bags[item.bag]:sub(item.slot, item.slot), 1, true) then table.insert(items, item) end
+  end
+  return items
+end
+
+-- Returns what ns.highlight returns, as one text.
+local function highlight(game, letters)
+  game.ns.clearHighlight()
+  local missing, isAnyWindowOpen = game.ns.highlight(pick(game, letters))
+  return tostring(missing) .. " " .. tostring(isAnyWindowOpen)
+end
+
+do
+  local game = newGame({ [0] = "cu-rhp", [1] = "ur", [2] = "c" })
+  game.open(1, { 0 })
+  game.open(2, { 1 })
+  expectEqual("white, green and blue at once, returned", highlight(game, "cur"), "1 true")
+  expect("white, green and blue at once", game, "0:**.*.. 1:**") -- and no tooltip, that is up to the caller
+  expectEqual("all of them in open bags, returned", highlight(game, "urh"), "0 true")
+  expect("without a vendor price, and another item in each slot before", game, "0:.*.**. 1:**")
+  game.change({ [0] = "rcuu-c" })
+  expectEqual("other items in the same slots, returned", highlight(game, "cur"), "1 true")
+  expect("other items in the same slots", game, "0:****.* 1:**")
+  game.choose("strong")
+  highlight(game, "cur")
+  expect("two glows of the same color", game, "0:++++.+ 1:++")
+  game.close(2)
+  expectEqual("a bag closed, returned", highlight(game, "cur"), "3 true")
+  expect("a bag closed", game, "0:++++.+")
+  game.ns.clearHighlight()
+  expect("cleared", game, "0:______")
+  expectEqual("cleared, overlays in sight", game.countOverlays(), "8 0")
+  game.choose("off")
+  expectEqual("Off, returned", highlight(game, "cur"), "nil nil")
+  expect("Off", game, "0:______")
+  game.choose(nil)
+  game.close(1)
+  expectEqual("without a bag window, returned", highlight(game, "cur"), "8 false")
 end
 
 do -- an overlay that lies elsewhere, as those of the preview will

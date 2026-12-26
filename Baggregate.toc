@@ -20,6 +20,7 @@ GuardList.lua
 RowLayout.lua
 Fonts.xml
 UI.lua
+Highlight.lua
 BagButton.lua
 Leftovers.lua
 Signs.lua

@@ -28,7 +28,7 @@ Files: `RowLayout.lua` (new), `Summary.lua`, `Bags.lua`, `Signs.lua`, `UI.lua` (
 
 Files: `Highlight.lua` (new), `UI.lua`, `Baggregate.toc`, `tests/highlight_test.lua`, `tests/own_frames.lua`.
 
-- [ ] 2.1 Move the looks and the overlays from `UI.lua` to `Highlight.lua`, add `ns.highlight` and `ns.clearHighlight`, and let the panel use them (decision 6). The tooltip about closed bags stays with the panel. Verify `tests/highlight_test.lua` passes with unchanged values for the panel, calls `ns.highlight` with items of three rarities at once ("Different rarities in one type"), and still stops when the addon writes to, hooks or creates anything in a bag window. `grep -n "createOverlay\|drawOverlay" UI.lua` finds nothing
+- [x] 2.1 Move the looks and the overlays from `UI.lua` to `Highlight.lua`, add `ns.highlight` and `ns.clearHighlight`, and let the panel use them (decision 6). The tooltip about closed bags stays with the panel. Verify `tests/highlight_test.lua` passes with unchanged values for the panel, calls `ns.highlight` with items of three rarities at once ("Different rarities in one type"), and still stops when the addon writes to, hooks or creates anything in a bag window. `grep -n "createOverlay\|drawOverlay" UI.lua` finds nothing
 
 ## 3. How the row looks
 
