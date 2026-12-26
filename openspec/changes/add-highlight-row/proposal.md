@@ -4,7 +4,7 @@ The bag panel "Sell Price" is a window beside the bags, although the signs, the 
 
 ## What Changes
 
-**Planned and built on 2026-12-26.** Groups 1 to 8 of [tasks.md](tasks.md) are built and checked. Nothing is released, and the owner's checks in the game are still to come.
+**Planned and built on 2026-12-26.** Groups 1 to 8 of [tasks.md](tasks.md) are built and checked. It is out as v0.0.11-alpha since that day, and goes out without the tooltip about closed bags as v0.0.12-alpha, also on that day. The owner's checks in the game are still to come.
 
 - **The price row takes the place of the bag panel:** one slim row directly above the open bags. Round signs for six item types on the left, the price in the middle, the six rarities on the right, a gear at the end.
 - **Pointing at a sign lights up its items in the bags,** with the highlight that exists already, and the middle shows its name and what these items are worth to a vendor. Nothing is hidden, and nothing stays switched on.

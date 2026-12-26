@@ -1,6 +1,20 @@
-## v0.0.12-alpha (unreleased)
+## v0.0.12-alpha
 
 For WoW Forever. **The tooltip "1 item is in a closed bag." is gone.** The price of a sign still counts all your bags, but only items in an open bag light up, and nothing says any more that some are in a bag that is not open. If none of the game's own bag windows is open, a tooltip still tells you why nothing lights up.
+
+If you update from v0.0.11-alpha, `/reload` is enough: this version has no new files. If you update from an older version, restart the game completely, because `/reload` may not load the files that have come since then.
+
+### Install
+
+1. Download `Baggregate-v0.0.12-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one. If you come from v0.0.11-alpha, type `/reload`. If you come from an older version, restart the game completely, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept. Only if you come from v0.0.10-alpha or older, what you chose in Filter and the side of the bag panel no longer count. After `/reload` a running session goes on, after a restart it is paused until you press Resume. If you come from v0.0.4-alpha or older, the tracker of a session opens once.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says.
 
 ## v0.0.11-alpha
 
@@ -40,18 +54,6 @@ After the update, restart the game completely: this version has three new files,
 - **Defaults** on each page sets back only what is on that page. Reset Position puts the row back only if you have moved it without an open bag.
 - **Text Size** on the page Baggregate now shows a line of the gold tracker as its example.
 - **All of it counts for all your characters.**
-
-### Install
-
-1. Download `Baggregate-v0.0.11-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept, but not what you chose in Filter and the side of the bag panel. A session is paused until you press Resume, and if you come from v0.0.4-alpha or older, its tracker opens once.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says.
 
 ## v0.0.10-alpha
 
