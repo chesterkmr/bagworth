@@ -1,7 +1,7 @@
 -- The price row: round signs for the types of items on the left, the price in the middle, the rarities on the right,
 -- and a gear at the end. Its signs and their names, its two settings, how it looks, where it stands at the bags and
 -- where without them, what happens while the player points at a sign or drags it, the menu of the gear, and when the
--- row opens and closes.
+-- row opens and closes. With the addon TradeSkillMaster, TSM for short, a second price stands below the vendor's.
 -- Shows what ns.sumUp in Summary.lua returns, with every part where ns.layOutPriceRow in RowLayout.lua says, at the
 -- place that ns.findPriceRowSpot there finds. Does not read bags or add up prices.
 
@@ -12,8 +12,9 @@ local PLATE_OVERHANG_X, PLATE_OVERHANG_Y = 10, 3 -- as in the game's menus
 ns.ROW_PLATE_OVERHANG = PLATE_OVERHANG_Y -- above and below the row, for its preview, which has to fit into a box
 local NAME_TEXT, WORD_TEXT, PRICE_TEXT = 10, 12, 15
 local NAME_HEIGHT, PRICE_HEIGHT = 12, 18 -- of the lines they stand in, as RowLayout.lua counts them
-local TEXT_PADDING = 3 -- left and right of a text that had to get smaller
-local TOLERANCE = 0.01 -- a text may be wider than the middle by a rounding error
+local TEXT_PADDING = 3 -- left and right of a text that had to get smaller to fit into the middle
+local COLUMN_GAP = 6 -- with two prices, between their names and their sums
+local TOLERANCE = 0.01 -- a text may be wider than its room by a rounding error
 
 local SIGN_SIZE = 24
 local LIGHT_SIZE, LIGHT_HOLE_SIZE = 23.6, 20.8 -- the ring around the sign that is pointed at
@@ -35,6 +36,10 @@ local BRIGHTNESS = { rest = 1, pointed = 1, other = 0.38 } -- other: while anoth
 local FAINT_BRIGHTNESS = { rest = 0.28, pointed = 0.6, other = 0.16 }
 
 local BAGS_ARE_EMPTY, NONE_IN_BAGS = "Bags are empty", "None in your bags"
+local NO_TSM_PRICE = "No price" -- ours, because ITEM_UNSELLABLE means "not for sale" in some languages
+-- No larger sum is written. Beyond it a number has no exact copper left, and the game's text could raise an error for
+-- the rest. Only a wrong price from TSM gets there.
+local MAX_SUM = 2 ^ 53
 local GEAR_ART = "common-dropdown-a-button-settings-%sshadowless" -- %s: how it is used at the moment, "" at rest
 
 -- The signs, in the order in which they stand in the row.
@@ -214,16 +219,17 @@ end
 
 -- The row
 
--- One price in the middle: a sum, or a word in its place.
+-- One price in the middle: its name, which is shown only with two prices, and a sum or a word in its place.
 local function createPrice(middle)
   return {
+    name = middle:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal"),
     sum = middle:CreateFontString(nil, "ARTWORK", "NumberFontNormalLarge"),
     word = middle:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight"),
   }
 end
 
--- Returns a row in which nothing has a place yet, with its parts in the fields middle, name, prices, signs, by their
--- keys, and gear.
+-- Returns a row in which nothing has a place yet, with its parts in the fields middle, name, prices, sentence, gear and
+-- signs, by their keys.
 -- name: that of the frame, for the real row: the player can point at its signs and click its gear. Without one it is a
 -- preview, in which nothing takes the mouse. The functions below draw both and do not ask which it is.
 function ns.createPriceRow(parent, name)
@@ -239,7 +245,8 @@ function ns.createPriceRow(parent, name)
   light:SetAtlas("UI-Character-Info-ItemLevel-Bounce")
   light:SetAllPoints(row.middle)
   row.name = row.middle:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
-  row.prices = { createPrice(row.middle) } -- from the top down
+  row.prices = { createPrice(row.middle), createPrice(row.middle) } -- the vendor's, and below it that of TSM
+  row.sentence = row.middle:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight") -- in place of all prices
 
   row.signs = {}
   for _, sign in ipairs(SIGNS) do
@@ -261,53 +268,87 @@ function ns.createPriceRow(parent, name)
   return row
 end
 
--- Returns the width of the widest text that can stand in the middle at this moment, for "widest" of
--- ns.layOutPriceRow: the sum of everything, "Sell Price", the names of the signs that are in the row, and all words.
+-- What stands in front of two prices, in the order of row.prices
+local function getPriceNames()
+  return { BATTLE_PET_SOURCE_3, "TSM" }
+end
+
+local function getMoneyText(amount)
+  return GetMoneyString(math.min(amount, MAX_SUM), true)
+end
+
+-- Returns the room that the middle needs at this moment. All widths are those at the present Text Size.
+--   prices: how many prices there are, 1 or 2
+--   widest: the width of the widest text that can stand in the middle, for ns.layOutPriceRow. Two prices with their
+--     names count as one text.
+--   nameWidth, sumWidth: how wide the column of the names and that of the sums have to be for everything that can stand
+--     in them, so that they stay as they are from sign to sign. Both 0 with one price.
 -- Changes the letters of the row, which ns.fillPriceRow sets right again.
 -- summary: what ns.sumUp returns
 function ns.measurePriceRow(row, summary)
-  -- The words count at their smallest, which is the size of a name.
-  local texts = { SELL_PRICE, SEARCH_LOADING_TEXT, ITEM_UNSELLABLE, BAGS_ARE_EMPTY, NONE_IN_BAGS }
+  local hasTSM = summary.hasTSM
+  local texts = { SELL_PRICE, BAGS_ARE_EMPTY, NONE_IN_BAGS }
+  local words, sums = { SEARCH_LOADING_TEXT, ITEM_UNSELLABLE }, { getMoneyText(summary.total) }
+  if hasTSM then
+    table.insert(words, NO_TSM_PRICE)
+    table.insert(sums, getMoneyText(summary.tsmTotal))
+  end
   for _, sign in ipairs(SIGNS) do
     if ns.isInRow(sign.key) then
       table.insert(texts, ns.getSignName(sign.key))
+      local group = summary.groups[sign.key]
+      if hasTSM and group then
+        table.insert(sums, getMoneyText(group.value))
+        table.insert(sums, getMoneyText(group.tsmValue))
+      end
     end
   end
-  row.name:SetFontHeight(ns.scale(NAME_TEXT))
+
+  local sum = row.prices[1].sum
+  row.name:SetFontHeight(ns.scale(NAME_TEXT)) -- also for the words, which count at their smallest
+  sum:SetFontHeight(ns.scale(PRICE_TEXT))
   local widest = ns.measureWidest(row.name, texts)
-  for _, price in ipairs(row.prices) do
-    price.sum:SetFontHeight(ns.scale(PRICE_TEXT))
-    widest = math.max(widest, ns.measureWidest(price.sum, { GetMoneyString(summary.total, true) }))
+  local sumWidth = math.max(ns.measureWidest(row.name, words), ns.measureWidest(sum, sums))
+  if not hasTSM then
+    return { prices = 1, widest = math.max(widest, sumWidth), nameWidth = 0, sumWidth = 0 }
   end
-  return widest
+  local nameWidth = ns.measureWidest(row.name, getPriceNames())
+  return {
+    prices = 2, widest = math.max(widest, nameWidth + COLUMN_GAP + sumWidth), nameWidth = nameWidth,
+    sumWidth = sumWidth,
+  }
 end
 
--- Returns what ns.layOutPriceRow does for the signs that are in the row now.
--- widest: what ns.measurePriceRow has returned. width, size: as for ns.layOutPriceRow
-local function layOut(row, widest, width, size)
+-- Returns what ns.layOutPriceRow does for the signs that are in the row now, and with it the fields prices, nameWidth
+-- and sumWidth of need.
+-- need: what ns.measurePriceRow has returned. width, size: as for ns.layOutPriceRow
+local function layOut(need, width, size)
   local counts = { left = 0, right = 0 }
   for _, sign in ipairs(SIGNS) do
     if ns.isInRow(sign.key) then
       counts[sign.side] = counts[sign.side] + 1
     end
   end
-  return ns.layOutPriceRow({
-    width = width, left = counts.left, right = counts.right, widest = widest, textSize = ns.scale(1), size = size,
-    prices = #row.prices,
+  local plan = ns.layOutPriceRow({
+    width = width, left = counts.left, right = counts.right, widest = need.widest, textSize = ns.scale(1), size = size,
+    prices = need.prices,
   })
+  plan.prices, plan.nameWidth, plan.sumWidth = need.prices, need.nameWidth, need.sumWidth
+  return plan
 end
 
 local FULL_WIDTH = 430 -- of combined bags, in units of the screen
 
 -- For a row that stands at no bag: as wide as above combined bags, in the size that the player has chosen.
+-- need: what ns.measurePriceRow has returned for the row. It says everything, so the row itself is not used.
 -- Returns the plan for ns.arrangePriceRow and the scale that belongs to it.
-function ns.planFreeRow(row, widest)
+function ns.planFreeRow(_, need)
   local scale = ns.getRowSize() / 100
-  return layOut(row, widest, FULL_WIDTH / scale, scale), scale
+  return layOut(need, FULL_WIDTH / scale, scale), scale
 end
 
 -- Gives the row its size and every part its place.
--- plan: what ns.layOutPriceRow returns for the signs that are in the row now
+-- plan: what layOut returns for the signs that are in the row now
 function ns.arrangePriceRow(row, plan)
   local function put(part, place)
     part:SetSize(place.width, place.height)
@@ -328,42 +369,56 @@ function ns.arrangePriceRow(row, plan)
     end
   end
 
-  -- Name and prices are one block in the middle of the middle. line: counted from the upper edge of the block
-  local blockHeight = NAME_HEIGHT + PRICE_HEIGHT * #row.prices
-  local function putText(text, line)
-    text:SetPoint("CENTER", row.middle, "CENTER", 0, (blockHeight / 2 - line) * plan.letters)
+  -- For ns.fillPriceRow: how large the letters of the prices are, and how wide a sum or a word may be
+  row.priceLetters, row.sumRoom = plan.letters, plan.middle.width
+  local edge, right = "CENTER", 0 -- by which a sum hangs, and how far that is from the middle
+  if plan.prices == 2 then
+    -- Two columns, the names on the left and the sums on the right, together in the middle of the middle. If they are
+    -- wider than that, both get smaller. The lines keep their height, so that the name above does not move.
+    local width, textSize = plan.nameWidth + COLUMN_GAP + plan.sumWidth, ns.scale(1)
+    row.priceLetters = math.min(plan.letters, textSize * plan.middle.width / width)
+    local factor = row.priceLetters / textSize
+    row.sumRoom = plan.sumWidth * factor
+    edge, right = "RIGHT", width * factor / 2
+    for index, name in ipairs(getPriceNames()) do
+      row.prices[index].name:SetText(name)
+      row.prices[index].name:SetFontHeight(NAME_TEXT * row.priceLetters)
+    end
   end
-  putText(row.name, NAME_HEIGHT / 2)
+
+  -- All texts together are in the middle of the middle too. line: counted from the upper edge of the first one
+  local textHeight = NAME_HEIGHT + PRICE_HEIGHT * plan.prices
+  local function putText(text, line, point, x)
+    text:ClearAllPoints() -- it may have hung by another point
+    text:SetPoint(point, row.middle, "CENTER", x, (textHeight / 2 - line) * plan.letters)
+  end
+  putText(row.name, NAME_HEIGHT / 2, "CENTER", 0)
+  putText(row.sentence, NAME_HEIGHT + PRICE_HEIGHT * plan.prices / 2, "CENTER", 0)
   for index, price in ipairs(row.prices) do
     local line = NAME_HEIGHT + PRICE_HEIGHT * (index - 0.5)
-    putText(price.sum, line)
-    putText(price.word, line)
+    putText(price.name, line, "LEFT", -right)
+    putText(price.sum, line, edge, right)
+    putText(price.word, line, edge, right)
   end
 end
 
--- Writes a text of the middle. If it is wider than the middle, its letters get smaller until it fits.
--- height: of the letters at the normal Text Size. minHeight: the least that they shrink to, 0 if left out
-local function write(row, text, content, height, minHeight)
-  local letters, room = row.plan.letters, row.plan.middle.width
-  text:SetText(content)
-  text:SetFontHeight(height * letters)
-  local width = text:GetUnboundedStringWidth()
+-- Gives all these texts letters of one height. If one of them is wider than the room, all get smaller until it fits.
+-- minHeight: the least that they shrink to. padding: how much of the room stays free then
+local function fitLetters(texts, height, minHeight, room, padding)
+  local width = 0
+  for _, text in ipairs(texts) do
+    text:SetFontHeight(height)
+    width = math.max(width, text:GetUnboundedStringWidth())
+  end
   if width > room + TOLERANCE then
-    text:SetFontHeight(math.max(height * (room - 2 * TEXT_PADDING) / width, minHeight or 0) * letters)
+    for _, text in ipairs(texts) do
+      text:SetFontHeight(math.max(height * (room - padding) / width, minHeight))
+    end
   end
-end
-
--- Returns the word that stands in place of a sum, nil if the sum does.
--- group: that of the sign pointed at, nil without items. amount: the sum in copper
-local function findWord(summary, isPointing, group, amount)
-  if isPointing and not group then return NONE_IN_BAGS end
-  if summary.count == 0 then return BAGS_ARE_EMPTY end
-  if amount > 0 then return end
-  return summary.loading > 0 and SEARCH_LOADING_TEXT or ITEM_UNSELLABLE -- a zero would look final
 end
 
 -- Writes the texts and sets the look of every sign. Sets everything each time. Call ns.arrangePriceRow before the first
--- time and whenever a sign was put in or taken out.
+-- time, whenever a sign was put in or taken out, and when the number of prices changes.
 -- summary: what ns.sumUp returns. pointed: the key of the sign that is pointed at, nil for none
 function ns.fillPriceRow(row, summary, pointed)
   local group = pointed and summary.groups[pointed]
@@ -377,22 +432,43 @@ function ns.fillPriceRow(row, summary, pointed)
   elseif isLoading and not isAllLoading then
     name = SEARCH_LOADING_TEXT
   end
-  write(row, row.name, name, NAME_TEXT)
+  local count, letters, room = row.plan.prices, row.plan.letters, row.plan.middle.width
+  row.name:SetText(name)
+  fitLetters({ row.name }, NAME_TEXT * letters, 0, room, 2 * TEXT_PADDING)
 
-  local amounts = { group and group.value or summary.total } -- one for each of row.prices
-  for index, price in ipairs(row.prices) do
-    local word = findWord(summary, pointed ~= nil, group, amounts[index])
-    if word then
-      write(row, price.word, word, WORD_TEXT, NAME_TEXT)
-    else
-      write(row, price.sum, GetMoneyString(amounts[index], true), PRICE_TEXT)
-    end
-    local alpha = isLoading and word ~= NONE_IN_BAGS and ns.sizes.LOADING_ALPHA or 1
-    price.word:SetAlpha(alpha)
-    price.word:SetShown(word ~= nil)
-    price.sum:SetAlpha(alpha)
-    price.sum:SetShown(word == nil)
+  local sentence -- in place of all prices
+  if pointed and not group then
+    sentence = NONE_IN_BAGS
+  elseif summary.count == 0 then
+    sentence = BAGS_ARE_EMPTY
   end
+  row.sentence:SetShown(sentence ~= nil)
+  if sentence then
+    row.sentence:SetText(sentence)
+    fitLetters({ row.sentence }, WORD_TEXT * letters, NAME_TEXT * letters, room, 2 * TEXT_PADDING)
+  end
+
+  local amounts = group and { group.value, group.tsmValue } or { summary.total, summary.tsmTotal }
+  local sums = {} -- the texts of those that are shown
+  local padding = count == 1 and 2 * TEXT_PADDING or 0 -- a column has room enough around it
+  letters, room = row.priceLetters, row.sumRoom -- from here on those of the prices
+  for index, price in ipairs(row.prices) do
+    local isShown = index <= count and not sentence
+    local isSum = amounts[index] > 0
+    price.name:SetShown(isShown and count > 1)
+    price.sum:SetShown(isShown and isSum)
+    price.word:SetShown(isShown and not isSum) -- a zero would look final
+    price.sum:SetAlpha(isLoading and ns.sizes.LOADING_ALPHA or 1)
+    price.word:SetAlpha(isLoading and ns.sizes.LOADING_ALPHA or 1)
+    if isShown and isSum then
+      price.sum:SetText(getMoneyText(amounts[index]))
+      table.insert(sums, price.sum)
+    elseif isShown then
+      price.word:SetText(isLoading and SEARCH_LOADING_TEXT or index == 1 and ITEM_UNSELLABLE or NO_TSM_PRICE)
+      fitLetters({ price.word }, WORD_TEXT * letters, NAME_TEXT * letters, room, padding)
+    end
+  end
+  fitLetters(sums, PRICE_TEXT * letters, 0, room, padding) -- together, so that both keep the same size
 
   for key, sign in pairs(row.signs) do
     local isPointed = key == pointed
@@ -447,8 +523,8 @@ grip.showCursorOnHover = true
 local items -- the last list from the bags, for redraws without a scan
 local summary -- what they add up to, nil until the first drawing
 local pointed -- the key of the sign that is pointed at, nil for none
-local need -- the width of the widest text when the row last made room for it, nil to let it do so anew
-local isRoomMissing = false -- whether there is a wider one by now, which waits until no sign is pointed at
+local need -- what ns.measurePriceRow returned when the row last made room for it, nil to let it do so anew
+local isRoomMissing = false -- whether more is needed by now, which waits until no sign is pointed at
 local side -- of the bags: that of ns.findPriceRowSpot, nil without a bag window
 local isDragged = false -- whether the player drags the row
 local isRedrawQueued = false
@@ -585,7 +661,7 @@ local function arrange()
   local spot
   if bags then
     stopDragging() -- before the row gets another scale, in which its place would count
-    spot = ns.findPriceRowSpot(bags, function(width, size) return layOut(priceRow, need, width, size) end)
+    spot = ns.findPriceRowSpot(bags, function(width, size) return layOut(need, width, size) end)
   else
     local plan, scale = ns.planFreeRow(priceRow, need)
     spot = { scale = scale, plan = plan }
@@ -614,13 +690,18 @@ local function arrange()
 end
 
 -- Shows what is in the bags now. Nothing moves, unless a text got too wide. And not even then while the player points
--- at a sign: that waits until pointAt asks for another redraw.
+-- at a sign: that waits until pointAt asks for another redraw. Only when the second price comes or goes does the row
+-- change at once, as after a click on a setting.
 local function draw()
   ns.clearHighlight() -- first, as in pointAt, which follows
   summary = ns.sumUpBags(items)
-  isRoomMissing = need ~= nil and ns.measurePriceRow(priceRow, summary) > need
-  if isRoomMissing and not findSignUnderMouse() then
-    need = nil
+  if need then
+    local now = ns.measurePriceRow(priceRow, summary)
+    -- Asked for both, because a long name can hide that only the column of the sums got too narrow.
+    isRoomMissing = now.widest > need.widest or now.sumWidth > need.sumWidth
+    if now.prices ~= need.prices or isRoomMissing and not findSignUnderMouse() then
+      need = nil
+    end
   end
   if not need then
     arrange()

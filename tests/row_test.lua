@@ -5,8 +5,10 @@
 -- a change in the bags, and when the row opens, closes and comes to the front. It also drags the row while no bag is
 -- open, and clicks the gear and what is in its menu. At the end it opens the page of the row in the game's options
 -- beside it. All expected numbers are those of build-sheet.md, research.md and design.md of the change
--- add-highlight-row, or worked out from them by hand. The stand-ins stop the test at any global name they do not have,
--- and when the addon writes to a window or a slot of the game, hooks one or creates something in it.
+-- add-highlight-row, or worked out from them by hand. After that everything about two prices, with the addon
+-- TradeSkillMaster, by the same files of the change add-tsm-prices. Up to there it is not installed. The stand-ins stop
+-- the test at any global name they do not have, and when the addon writes to a window or a slot of the game, hooks one
+-- or creates something in it.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -44,6 +46,7 @@ local ITEM_BY_LETTER = {
   c = { name = "Light Leather", quality = 1, class = 7, count = 20, price = 300 },
   d = { name = "Light Leather", quality = 1, class = 7, count = 7, price = 300 },
   l = { name = "Coarse Thread", quality = 1, class = 7, price = 5 },
+  o = { name = "Odd Stone", quality = 1, class = 7, price = 76544 }, -- with a Silver Idol 20 gold
   r = { name = "Green Recipe", quality = 2, class = 9, price = 5000 },
   q = { name = "Bear Claw", quality = 1, class = 12, isQuestItem = true, price = 0 },
   f = { name = "Old Draught", quality = 1, class = 0, price = 100 }, -- a quest can have left it, see case.leftover
@@ -156,6 +159,8 @@ local function newGame(case)
   local after, callBack = standIns.newAfter(function() return now end)
   local hook, runHooks = standIns.newHooks()
   local signGlobals, _, quests = standIns.newSignGlobals()
+  local tsmGlobals, tsm = standIns.newTSMGlobals()
+  game.tsm = tsm
   for index, height in pairs(HEIGHTS) do game.windowHeights[index] = height end
   for quality, color in pairs(COLORS) do
     game.colors[quality] = { r = color[1], g = color[2], b = color[3] }
@@ -364,6 +369,8 @@ local function newGame(case)
   local function getMoneyString(copper, separatesThousands)
     assert(not game.hasError, "an error of the game")
     assert(separatesThousands or copper < 10000000, "a sum without its commas") -- the trackers measure small ones
+    -- The game writes silver and copper with %d, and what is left of a larger number may be too large for that.
+    assert(copper >= 0 and copper <= 2 ^ 53 and copper % 1 == 0, "a sum at which the game may raise an error")
     local parts = {}
     for index, coin in ipairs({ { 10000, "g", "()" }, { 100, "s", "[]" }, { 1, "c", "<>" } }) do
       local count = math.floor(copper / coin[1])
@@ -425,7 +432,7 @@ local function newGame(case)
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return game.barWidth end }),
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      AddOnRestrictionType = { Combat = 0 },
+      AddOnRestrictionType = { Combat = 0 }, AddOnEnableState = { None = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       -- The client dump, LuaEnum.lua:4653
       ItemClass = strict("Enum.ItemClass", {
@@ -475,7 +482,7 @@ local function newGame(case)
   for name, value in pairs(signGlobals) do globals[name] = value end
   for index = 1, KEYRING do globals["ContainerFrame" .. index] = windows[index].window end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
-  for name, value in pairs(standIns.newTSMGlobals()) do globals[name] = value end
+  for name, value in pairs(tsmGlobals) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(case.texts or {}) do globals[name] = text end
   local writable = standIns.newWritable(toc)
@@ -509,11 +516,14 @@ local function newGame(case)
     row:SetScale(size)
     row:SetPoint("TOPLEFT", uiParent, "TOPLEFT", 100, -100)
     game.row, game.summary = row, ns.sumUp(items)
-    game.widest = ns.measurePriceRow(row, game.summary)
-    ns.arrangePriceRow(row, ns.layOutPriceRow({
+    local need = ns.measurePriceRow(row, game.summary)
+    game.widest = need.widest
+    local plan = ns.layOutPriceRow({
       width = (options.width or COMBINED) / size, left = options.left or 6, right = options.right or 6,
-      widest = game.widest, textSize = ns.scale(1), size = size, prices = #row.prices,
-    }))
+      widest = need.widest, textSize = ns.scale(1), size = size, prices = need.prices,
+    })
+    plan.prices, plan.nameWidth, plan.sumWidth = need.prices, need.nameWidth, need.sumWidth
+    ns.arrangePriceRow(row, plan)
     ns.fillPriceRow(row, game.summary)
     return row
   end
@@ -572,6 +582,53 @@ local function newGame(case)
       end
     end
     return table.concat(texts, ", ")
+  end
+  -- Each text in the middle: what it says, how high its letters are, its left and right edge, the middle of its line,
+  -- and its alpha if it has one. From the upper left corner of the row and in its units. Stops if a text has a color
+  -- other than that of its font, hangs by more than one point or reaches beyond the middle, or if two of them overlap.
+  function game.texts()
+    local row, texts, places = game.row, {}, {}
+    local rowLeft, _, rowTop = game.edgesOf(row)
+    local left, right, top, bottom = game.edgesOf(row.middle)
+    local size = row:GetEffectiveScale()
+    for _, part in ipairs(getParts(row.middle)) do
+      if part.text then
+        local place = { game.edgesOf(part) }
+        assert(not part.tint, "a text has a color of its own: " .. part.text)
+        assert(not next(part.points, (next(part.points))), "a text hangs by two points: " .. part.text)
+        assert(place[1] > left - 0.01 and place[2] < right + 0.01 and place[3] < top + 0.01
+          and place[4] > bottom - 0.01, "a text reaches beyond the middle: " .. part.text)
+        for _, other in ipairs(places) do
+          assert(place[1] >= other[2] or place[2] <= other[1] or place[3] <= other[4] or place[4] >= other[3],
+            "two texts overlap: " .. part.text)
+        end
+        table.insert(places, place)
+        table.insert(texts, ("%s %s, %s to %s, line %s%s"):format(part.text, join((getLineHeight(part))),
+          join((place[1] - rowLeft) / size), join((place[2] - rowLeft) / size),
+          join((rowTop - (place[3] + place[4]) / 2) / size),
+          part.alpha and part.alpha ~= 1 and ", at " .. part.alpha or ""))
+      end
+    end
+    return table.concat(texts, " | ")
+  end
+  -- Of two prices: first the left edge of their names and the right edge of what stands behind them, from the left edge
+  -- of the row and in its units. Then how high the letters of the names and of both sums are, "-" for a word. Nothing
+  -- without names. Stops if the two lines are not in line.
+  function game.columns()
+    local row, columns, letters = game.row, nil, {}
+    local rowLeft, size = game.edgesOf(row), row:GetEffectiveScale()
+    for index, price in ipairs(row.prices) do
+      if not price.name:IsVisible() then return end
+      local text = price.sum:IsVisible() and price.sum or price.word
+      local left, _, right = game.edgesOf(price.name), game.edgesOf(text)
+      local line = join((left - rowLeft) / size, (right - rowLeft) / size)
+      expectEqual("the edges of the second line", line, columns or line)
+      expectEqual("the letters of the second name", join((getLineHeight(price.name))),
+        letters[1] or join((getLineHeight(price.name))))
+      columns, letters[1] = line, join((getLineHeight(price.name)))
+      letters[index + 1] = text == price.sum and join((getLineHeight(text))) or "-"
+    end
+    return columns, table.concat(letters, " ")
   end
   -- How much of the middle is free on each side of the price
   function game.free()
@@ -4045,6 +4102,569 @@ do -- a new player: nothing of the panel is written
   local game = newRow({ bags = { [0] = "s" } })
   game.openBags(1)
   expectSame("account of a new player", { history = {}, xpHistory = {} }, game.db)
+end
+
+-- Two prices, with the addon TradeSkillMaster. A name of 10 is 30 wide for "Vendor" and 15 for "TSM", with 6 behind the
+-- wider one. The widest word at 10 is "No sell price", 65. So the block of names and sums is at least 101 wide, and one
+-- line of 12 signs has room for 102.
+
+do
+  local MARKET = { l = 12345678, c = 350, u = 250, s = 55000 } -- by letter, copper for one
+  local ALL_KEYS = { "weapon", "armor", "usable", "material", "recipe", "quest", 0, 1, 2, 3, 4, 5 } -- those at first
+
+  -- What TradeSkillMaster says for these items from now on. It is asked only once for each.
+  local function setMarket(game, market)
+    for letter, price in pairs(market) do game.tsm.prices["i:link of " .. ITEM_BY_LETTER[letter].name] = price end
+  end
+  -- The real row, with TradeSkillMaster running, and the bags closed
+  local function marketGame(fields, market)
+    local game = newRow(fields)
+    game.tsm.run()
+    setMarket(game, market or MARKET)
+    return game
+  end
+  local function newItems(...)
+    local items = { ... }
+    items.hasTSM = true
+    return items
+  end
+  -- Everything that can be seen in the row
+  local function describe(game)
+    return table.concat({ game.texts(), game.places(), game.brightness(), game.place(game.row.middle),
+      game.place(game.row.gear) }, "\n")
+  end
+  -- What the row says of the first price alone, with its name above it
+  local function readVendor(game)
+    return (game.read():gsub(" | Vendor | ", " | "):gsub(" | TSM | .*", ""))
+  end
+
+  local CLOTH = { quality = 1, kind = "material", count = 20, price = 13, tsmPrice = 22 }
+  local TRASH = { quality = 0, kind = "junk", count = 3, price = 412 } -- "12[] 36<>", 67.5 wide
+  local DUST = { quality = 1, kind = "material", count = 1, price = 0, tsmPrice = 3000 }
+  local GREEN = { quality = 2, kind = "weapon", count = 1, price = 40000, tsmPrice = 55000 }
+  local LOADING_CLOTH = { quality = 1, kind = "material", count = 20, tsmPrice = 22 }
+
+  -- "At rest", and every number of the sheet: fonts, letters, and both edges of the block. The 106 of the middle begin
+  -- at 148, so its middle is 201. In 54 the 48 of the texts begin at 3, and the lines are 12, 18 and 18 high.
+  local game = newGame()
+  local row = game.open(newItems(CLOTH))
+  expectEqual("two prices, the row", game.place(row), "0 0 430 54")
+  expectEqual("two prices, the middle", game.place(row.middle), "148 0 106 54")
+  expectEqual("two prices, widest text", game.widest, 101)
+  expectEqual("two prices, texts", game.texts(), "Sell Price 10, 176 to 226, line 9 | "
+    .. "Vendor 10, 150.5 to 180.5, line 24 | 2[] 60<> 15, 191.5 to 251.5, line 24 | "
+    .. "TSM 10, 150.5 to 165.5, line 42 | 4[] 40<> 15, 191.5 to 251.5, line 42")
+  expectEqual("two prices, fonts", game.read(true), "Sell Price in BaggregateFontNormal | "
+    .. "Vendor in BaggregateFontNormal | 2[] 60<> in NumberFontNormalLarge | "
+    .. "TSM in BaggregateFontNormal | 4[] 40<> in NumberFontNormalLarge")
+  game.point("recipe") -- 102 at 12. The middle of both lines is 3 + 12 + 18
+  expectEqual("two prices, one sentence", game.texts(),
+    "Recipes 10, 183.5 to 218.5, line 9 | None in your bags 12, 150 to 252, line 33")
+  expectEqual("two prices, font of the sentence", game.read(true),
+    "Recipes in BaggregateFontNormal | None in your bags in BaggregateFontHighlight")
+
+  -- Words. The sums need 68 now, so the block is 104 wide and the signs stand in two lines.
+  row = game.open(newItems(CLOTH, TRASH, CLAW))
+  expectEqual("words, the middle", game.place(row.middle), "76 0 250 54")
+  game.point(0) -- "Pointing at Poor". 48 at 12
+  expectEqual("a word for one line", game.texts(), "Poor 10, 191 to 211, line 9 | "
+    .. "Vendor 10, 149 to 179, line 24 | 12[] 36<> 15, 185.5 to 253, line 24 | "
+    .. "TSM 10, 149 to 164, line 42 | No price 12, 205 to 253, line 42")
+  expectEqual("a word for one line, fonts", game.read(true):match("TSM.*"),
+    "TSM in BaggregateFontNormal | No price in BaggregateFontHighlight")
+  game.point("quest") -- "Neither price". 78 at 12, so 12 x 68 / 78
+  expectEqual("a word that is too wide", game.texts(), "Quest Items 10, 173.5 to 228.5, line 9 | "
+    .. "Vendor 10, 149 to 179, line 24 | No sell price 10.46, 185 to 253, line 24 | "
+    .. "TSM 10, 149 to 164, line 42 | No price 12, 205 to 253, line 42")
+
+  -- Letters and places. Each: width, size, Text Size, copper for the vendor and for TSM, the widest text, the height of
+  -- the row, the texts, then what is different in the game. The one item is a weapon.
+  local HUGE = 1234567890 -- 142.5 at 15, so the block is 30 + 6 + 143 = 179 wide
+  for index, case in ipairs({
+    { COMBINED, 1, 1, HUGE, HUGE, 179, 54, "Sell Price 10, 176 to 226, line 9 | " -- 201 - 89.5
+      .. "Vendor 10, 111.5 to 141.5, line 24 | 123,456() 78[] 90<> 15, 148 to 290.5, line 24 | "
+      .. "TSM 10, 111.5 to 126.5, line 42 | 123,456() 78[] 90<> 15, 148 to 290.5, line 42" },
+    { COMBINED, 1, 1, HUGE, 250, 156, 54, "Sell Price 10, 176 to 226, line 9 | " -- 16 letters are 120
+      .. "Vendor 10, 123 to 153, line 24 | 123,456g 78s 90c 15, 159 to 279, line 24 | "
+      .. "TSM 10, 123 to 138, line 42 | 2s 50c 15, 234 to 279, line 42", { isColorblind = true } },
+    { COMBINED, 1, 1, 260, 440, 111, 54, "Sell Price 10, 176 to 226, line 9 | " -- 40 + 6 + 65
+      .. "Marchand 10, 145.5 to 185.5, line 24 | 2[] 60<> 15, 196.5 to 256.5, line 24 | "
+      .. "TSM 10, 145.5 to 160.5, line 42 | 4[] 40<> 15, 196.5 to 256.5, line 42",
+      { texts = { BATTLE_PET_SOURCE_3 = "Marchand" } } },
+    -- Small: 26 + 6 + 56, rounded up. 48 x .8571 + 6 = 47.14, rounded up. The middle of the row is 24.
+    { COMBINED, 1, 0.8571, 260, 440, 88, 48, "Sell Price 8.571, 179.6 to 222.4, line 8.572 | "
+      .. "Vendor 8.571, 157 to 182.7, line 21.43 | 2[] 60<> 12.86, 193.6 to 245, line 21.43 | "
+      .. "TSM 8.571, 157 to 169.9, line 36.86 | 4[] 40<> 12.86, 193.6 to 245, line 36.86" },
+    -- 200%: 60 + 6 + 130. 96 + 6 for the row
+    { COMBINED, 1, 2, 260, 440, 196, 102, "Sell Price 20, 151 to 251, line 15 | "
+      .. "Vendor 20, 103 to 163, line 45 | 2[] 60<> 30, 179 to 299, line 45 | "
+      .. "TSM 20, 103 to 133, line 81 | 4[] 40<> 30, 179 to 299, line 81" },
+    -- Above one bag at 200%: letters of 2 x 170 / 196 = 1.735, so the block fills the 170 from 4 on. The row is
+    -- 2 + 84 + 4 + 48 + 4 high.
+    { SEPARATE, 1, 2, 260, 440, 196, 142, "Sell Price 17.35, 45.63 to 132.4, line 14.78 | "
+      .. "Vendor 17.35, 4 to 56.04, line 40.8 | 2[] 60<> 26.02, 69.92 to 174, line 40.8 | "
+      .. "TSM 17.35, 4 to 30.02, line 72.02 | 4[] 40<> 26.02, 69.92 to 174, line 72.02" },
+    -- "One separate bag and very large sums": 179 have to fit into 170, so names and sums are smaller by 170 / 179. The
+    -- lines and the name above keep their height: 2 + 52 + 48 + 4 for the row.
+    { SEPARATE, 1, 1, HUGE, HUGE, 179, 106, "Sell Price 10, 64 to 114, line 10 | "
+      .. "Vendor 9.497, 4 to 32.49, line 25 | 123,456() 78[] 90<> 14.25, 38.66 to 174, line 25 | "
+      .. "TSM 9.497, 4 to 18.25, line 43 | 123,456() 78[] 90<> 14.25, 38.66 to 174, line 43" },
+    -- At 150% the row has 110.67 for them. Its letters are two thirds, those of the block 110.67 / 179 = .6182.
+    { SEPARATE, 1.5, 1, HUGE, HUGE, 179, 138, "Sell Price 6.667, 42.67 to 76, line 8 | "
+      .. "Vendor 6.182, 4 to 22.55, line 18 | 123,456() 78[] 90<> 9.274, 26.57 to 114.7, line 18 | "
+      .. "TSM 6.182, 4 to 13.27, line 30 | 123,456() 78[] 90<> 9.274, 26.57 to 114.7, line 30" },
+  }) do
+    local width, size, textSize, vendor, market, widest, height, texts, fields = unpack(case)
+    local name = "two prices, letters, row " .. index
+    fields = fields or {}
+    fields.textSize = textSize
+    game = newGame(fields)
+    row = game.open(newItems({ quality = 2, kind = "weapon", count = 1, price = vendor, tsmPrice = market }),
+      { width = width, size = size })
+    expectEqual(name .. ", widest text", game.widest, widest)
+    expectEqual(name .. ", height", row:GetHeight(), height)
+    expectEqual(name, game.texts(), texts)
+    local columns, letters = game.columns()
+    for _, key in ipairs(ALL_KEYS) do
+      game.point(key)
+      game.texts() -- stops if one does not fit
+      if key == "weapon" or key == 2 then
+        local columnsNow, lettersNow = game.columns()
+        expectEqual(("%s, columns at %s"):format(name, key), columnsNow, columns)
+        expectEqual(("%s, letters at %s"):format(name, key), lettersNow, letters)
+      end
+    end
+  end
+
+  -- The table of decision 9, at rest and while pointing, with the alpha of each part. The names are never pale. How
+  -- bright the signs are depends on the first price alone.
+  game = newGame()
+  local function listSigns()
+    local looks = {}
+    for index, key in ipairs(ALL_KEYS) do looks[index] = game.describe(game.row.signs[key]) end
+    return table.concat(looks, "\n")
+  end
+  for index, case in ipairs({
+    { {}, nil, "Sell Price | Bags are empty" },
+    { {}, 5, "Legendary | None in your bags" },
+    { { GREEN }, "recipe", "Recipes | None in your bags" },
+    { { GREEN, LOADING_CLOTH }, "recipe", "Recipes | None in your bags" },
+    { { GREEN, CLOTH }, nil, "Sell Price | Vendor | 4() 2[] 60<> | TSM | 5() 54[] 40<>" },
+    { { GREEN, CLOTH }, "material", "Reagents | Vendor | 2[] 60<> | TSM | 4[] 40<>" },
+    { { PLATE }, nil, "Sell Price | Vendor | 12() | TSM | No price" }, -- "Soulbound"
+    { { GREEN, PLATE }, "armor", "Armor | Vendor | 12() | TSM | No price" },
+    { { DUST }, nil, "Sell Price | Vendor | No sell price | TSM | 30[]" }, -- "No vendor price, but a TSM price"
+    { { GREEN, DUST }, "material", "Reagents | Vendor | No sell price | TSM | 30[]" },
+    { { CLAW }, nil, "Sell Price | Vendor | No sell price | TSM | No price" }, -- "Neither price"
+    { { GREEN, CLAW }, "quest", "Quest Items | Vendor | No sell price | TSM | No price" },
+    { { LOADING_THING }, nil, "Sell Price | Vendor | Loading... at 0.65 | TSM | Loading... at 0.65" },
+    { { LOADING_CLOTH }, nil, "Sell Price | Vendor | Loading... at 0.65 | TSM | 4[] 40<> at 0.65" },
+    { { LOADING_CLOTH }, "material", "Reagents | Vendor | Loading... at 0.65 | TSM | 4[] 40<> at 0.65" },
+    { { GREEN, LOADING_THING }, nil, "Loading... | Vendor | 4() at 0.65 | TSM | 5() 50[] at 0.65" },
+    { { GREEN, LOADING_THING }, "weapon", "Weapons | Vendor | 4() at 0.65 | TSM | 5() 50[] at 0.65" },
+    { { PLATE, LOADING_THING }, nil, "Loading... | Vendor | 12() at 0.65 | TSM | Loading... at 0.65" },
+    { { PLATE, LOADING_THING }, "armor", "Armor | Vendor | 12() at 0.65 | TSM | Loading... at 0.65" },
+    { { GREEN, LOADING_SWORD }, 4, "Epic | Vendor | Loading... at 0.65 | TSM | Loading... at 0.65" },
+  }) do
+    local items, pointed, middle = unpack(case, 1, 3)
+    local name = "what stands where, row " .. index
+    game.open(newItems(unpack(items)))
+    game.point(pointed)
+    expectEqual(name, game.read(), middle)
+    game.texts()
+    local vendor, signs = readVendor(game), listSigns()
+    -- The same without hasTSM, although some items have a second price. So it can be after five errors.
+    game.open(items)
+    game.point(pointed)
+    expectEqual(name .. ", one price", game.read(), vendor)
+    expectEqual(name .. ", signs", listSigns(), signs)
+  end
+
+  -- "Without a TSM price" and "The second price while the game loads" beside open bags
+
+  game = marketGame({ bags = { [0] = "pq", [1] = "u" } }, { p = 13, u = 250 }) -- 50, and 1000 in five potions
+  game.openBags(ALL_BAGS)
+  expectWhere("two prices above the bags", game, 925.33, 443, 430, 54)
+  expectEqual("two prices above the bags", game.read(), "Sell Price | Vendor | 10[] 50<> | TSM | 12[] 50<>")
+  local nameLine = game.texts():match("^[^|]+ (line %S+)")
+  for key, case in pairs({
+    [0] = { "Poor | Vendor | 50<> | TSM | No price", "0:p. 1:." },
+    quest = { "Quest Items | Vendor | No sell price | TSM | No price", "0:.q 1:." },
+    recipe = { "Recipes | None in your bags", "0:__ 1:_" },
+    usable = { "Consumables | Vendor | 10[] | TSM | 12[] 50<>", "0:.. 1:u" },
+  }) do
+    game.pointAt(key)
+    expectPointed("two prices, sign of " .. key, game, key, case[1], case[2])
+    expectEqual("the line of the name at " .. key, game.texts():match("^[^|]+ (line %S+)"), nameLine)
+  end
+
+  game = marketGame({ bags = { [0] = "--" } })
+  game.openBags(ALL_BAGS)
+  expectEqual("two prices, empty bags", game.read(), "Sell Price | Bags are empty")
+  expectWhere("two prices, empty bags", game, 925.33, 443, 430, 54)
+
+  -- "Just picked up", and what a vendor does not buy
+  game = marketGame({ bags = { [0] = "u--" } }, { u = 250, n = 7000, f = 500 })
+  game.openBags(ALL_BAGS)
+  game.setBags({ [0] = "uf-" })
+  expectEqual("just picked up", game.read(), "Sell Price | Vendor | 11[] | TSM | 17[] 50<>")
+  game.setBags({ [0] = "ufn" })
+  expectEqual("just picked up again", game.read(), "Sell Price | Vendor | 36[] | TSM | 87[] 50<>")
+
+  -- "TSM knows more than the game", "Nothing known yet", "Pointing while loading" and "All there"
+  game = marketGame({ bags = { [0] = "cwu" } }, { c = 350, u = 250 })
+  game.forget("cwu")
+  game.openBags(ALL_BAGS)
+  expectEqual("TSM knows more than the game", game.read(),
+    "Sell Price | Vendor | Loading... at 0.65 | TSM | 82[] 50<> at 0.65")
+  game.pointAt("weapon")
+  expectEqual("nothing known yet for a sign", game.read(),
+    "Weapons | Vendor | Loading... at 0.65 | TSM | Loading... at 0.65")
+  game.load("c", true)
+  game.load("u", true)
+  game.pointAt("material")
+  expectEqual("pointing while loading", game.read(), "Reagents | Vendor | 60[] at 0.65 | TSM | 70[] at 0.65")
+  game.pointAway()
+  expectEqual("one price is missing", game.read(), "Loading... | Vendor | 70[] at 0.65 | TSM | 82[] 50<> at 0.65")
+  game.load("w", true)
+  expectEqual("all there", game.read(), "Sell Price | Vendor | 1() 70[] | TSM | 82[] 50<>")
+
+  -- "Switched on beside open bags" and back, at rest and while pointing, above the bags, left of them and without them.
+  -- Nothing is left over: the row looks each time like one that has never been different. The bags are worth 16 gold 10
+  -- silver, and 5 gold 62 silver 50 copper by TSM: 98 for the sums, so two lines of signs.
+  for name, case in pairs({
+    ["above combined bags"] = { windows = { ALL_BAGS }, where = { 925.33, 443, 430 }, heights = { 36, 54 } },
+    ["above a separate bag"] = { windows = { 1 }, where = { 1177.33, 356, 178 }, heights = { 88, 106 } },
+    ["without a bag window"] = { windows = {}, where = { 467.67, 328, 430 }, heights = { 36, 54 } },
+  }) do
+    local left, bottom, width = unpack(case.where)
+    local function open(saved, runs)
+      local opened = newRow({ bags = { [0] = "sa-u" }, saved = saved })
+      if runs then
+        opened.tsm.run()
+        setMarket(opened, MARKET)
+      end
+      if #case.windows == 0 then opened.typeCommand() else opened.openBags(unpack(case.windows)) end
+      return opened
+    end
+    local without, with = describe(open({}, false)), describe(open({}, true))
+    game = open({ tsmPrices = false }, true)
+    expectEqual("switched off " .. name, describe(game), without)
+    for time = 1, 2 do
+      game.ns.switchTSM(true)
+      local at = ("%s, time %d"):format(name, time)
+      expectEqual("switched on " .. at, describe(game), with)
+      expectWhere("switched on " .. at, game, left, bottom, width, case.heights[2])
+      expectEqual("switched on, middle " .. at, game.read(), "Sell Price | Vendor | 16() 10[] | TSM | 5() 62[] 50<>")
+      expectEqual("switched on, form " .. at, game.form(), name == "above a separate bag" and "2 below" or TWO_LINES)
+      game.ns.switchTSM(false)
+      expectEqual("switched off again " .. at, describe(game), without)
+      expectWhere("switched off again " .. at, game, left, bottom, width, case.heights[1])
+    end
+
+    game.pointAt("weapon")
+    game.ns.switchTSM(true)
+    local pointed = game.pointed()
+    assert(pointed and game.row.signs[pointed]:IsMouseOver(), "a sign is pointed at that is not under the mouse")
+    game.pointAway()
+    game.nextFrame()
+    expectEqual("switched on while pointing " .. name, describe(game), with)
+  end
+
+  -- When the row moves
+
+  -- "Across all signs". The bags are worth 20 gold to a vendor, but the idol alone 12 gold 34 silver 56 copper, which
+  -- is 105 wide. By TSM it is 100 gold, and 65 gold 43 silver 21 copper. The mouse goes to each sign and back.
+  for _, size in ipairs({ 80, 100, 150 }) do
+    for _, index in ipairs({ ALL_BAGS, 1 }) do
+      local name = ("two prices across all signs, size %d, window %d"):format(size, index)
+      game = marketGame({ bags = { [0] = "iohq" }, saved = { rowSize = size } }, { i = 654321, o = 345679 })
+      game.openBags(index)
+      expectEqual(name, game.read(), "Sell Price | Vendor | 20() | TSM | 100()")
+      local places, nameAt = game.places(), game.texts():match("^[^|]+ (line %S+)")
+      local columns, letters = game.columns()
+      expectEqual(name .. ", letters of both sums", letters:match("%S+ (%S+)$"), letters:match("%S+$"))
+      for _, key in ipairs(ALL_KEYS) do
+        for _, isBack in ipairs({ false, true }) do
+          if isBack then game.pointAway() else game.pointAt(key) end
+          local columnsNow, lettersNow = game.columns()
+          if not isBack and (key == "material" or key == 2) then
+            expectEqual(("%s, letters at %s"):format(name, key), lettersNow, letters)
+          end
+          if isBack or game.row.sentence.shown == false then
+            expectEqual(("%s, columns at %s"):format(name, key), columnsNow, columns)
+          end
+          expectEqual(("%s, name at %s"):format(name, key), game.texts():match("^[^|]+ (line %S+)"), nameAt)
+          expectEqual(("%s, signs at %s"):format(name, key), game.places(), places)
+          game.nextFrame()
+          expectEqual(("%s, signs a frame after %s"):format(name, key), game.places(), places)
+        end
+      end
+      game.pointAt(2)
+      expectEqual(name .. ", the richest sign", game.read(),
+        "Uncommon | Vendor | 12() 34[] 56<> | TSM | 65() 43[] 21<>")
+    end
+  end
+
+  -- "Richer while pointing", for a sum of the second line. The leather is 60 silver to a vendor, and the thread 1,234
+  -- gold by TSM, which is 127.5 wide. The column has 65 until then, so both sums are 15 x 65 / 127.5 = 7.647 high.
+  for _, order in ipairs(ORDERS) do
+    game = marketGame(withOrder(order, { bags = { [0] = "c-" } }))
+    game.openBags(ALL_BAGS)
+    expectEqual("richer by TSM, form at first", game.form(), ONE_LINE)
+    game.pointAt("material")
+    local places, columns = game.places(), "150.5 251.5"
+    expectEqual("richer by TSM, columns at first", table.concat({ game.columns() }, ", "), columns .. ", 10 15 15")
+    game.setBags({ [0] = "cl" })
+    for _ = 1, 3 do
+      expectPointed("richer by TSM while pointing", game, "material",
+        "Reagents | Vendor | 60[] 5<> | TSM | 1,235() 26[] 78<>", "0:cl")
+      expectEqual("richer by TSM, columns", table.concat({ game.columns() }, ", "), columns .. ", 10 7.647 7.647")
+      expectEqual("richer by TSM, places", game.places(), places)
+      game.nextFrame()
+    end
+    game.pointAt(3)
+    expectEqual("richer by TSM, places on another sign", game.places(), places)
+    game.moveTo(game.row.middle)
+    expectEqual("richer by TSM, places in the same frame", game.places(), places)
+    expectEqual("richer by TSM, columns in the same frame", table.concat({ game.columns() }, ", "),
+      columns .. ", 10 7.647 7.647")
+    game.nextFrame()
+    expectEqual("richer by TSM, form afterwards", game.form(), TWO_LINES)
+    expectWhere("richer by TSM afterwards", game, 925.33, 443, 430, 54)
+    -- 30 + 6 + 128 around 201
+    expectEqual("richer by TSM, columns afterwards", table.concat({ game.columns() }, ", "), "119 283, 10 15 15")
+
+    -- "They only get wider while the row is open"
+    game.setBags({ [0] = "c-" })
+    expectEqual("poorer by TSM, columns", table.concat({ game.columns() }, ", "), "119 283, 10 15 15")
+    game.closeBags(ALL_BAGS)
+    game.openBags(ALL_BAGS)
+    expectEqual("poorer by TSM, opened anew", table.concat({ game.columns() }, ", "), columns .. ", 10 15 15")
+  end
+
+  -- A name of 160 hides that only the column of the sums gets too narrow: 30 + 6 + 105 = 141.
+  for _, order in ipairs(ORDERS) do
+    for _, isPointing in ipairs({ true, false }) do
+      local name = "a long name, " .. (isPointing and "while pointing" or "at rest")
+      game = marketGame(withOrder(order, {
+        bags = { [0] = "c-" }, texts = { ITEM_QUALITY5_DESC = ("x"):rep(32) },
+      }))
+      game.openBags(ALL_BAGS)
+      expectEqual(name .. ", columns at first", table.concat({ game.columns() }, ", "), "150.5 251.5, 10 15 15")
+      if isPointing then game.pointAt("material") end
+      local places = game.places()
+      game.setBags({ [0] = "ci" })
+      if isPointing then
+        expectEqual(name .. ", the columns wait", (game.columns()), "150.5 251.5")
+        game.pointAway()
+        game.nextFrame()
+      end
+      expectEqual(name .. ", sums", game.read(), "Sell Price | Vendor | 12() 94[] 56<> | TSM | 70[]")
+      expectEqual(name .. ", columns", table.concat({ game.columns() }, ", "), "130.5 271.5, 10 15 15")
+      expectEqual(name .. ", the signs stay", game.places(), places)
+    end
+  end
+
+  -- "Two prices", with the largest sums
+  game = marketGame({ bags = { [0] = "g" } }, { g = HUGE })
+  game.openBags(ALL_BAGS)
+  expectWhere("the largest sums", game, 925.33, 443, 430, 54)
+  expectEqual("the largest sums, form", game.form(), TWO_LINES)
+  expectEqual("the largest sums, middle", game.read(),
+    "Sell Price | Vendor | 1,234() 56[] 78<> | TSM | 123,456() 78[] 90<>")
+  expectEqual("the largest sums, letters", select(2, game.columns()), "10 15 15")
+
+  -- "128 slots": 768 - 729 = 39 are free above them. 54 x .8 + 8 are too many, 36 x .8 + 8 are not.
+  game = marketGame({ bags = { [0] = "s" } })
+  game.windowHeights[ALL_BAGS] = HEIGHT_128
+  game.openBags(ALL_BAGS)
+  for time = 1, 2 do
+    local name = "128 slots, time " .. time
+    expectWhere(name .. ", two prices", game, 736.33, 623, 178, 106)
+    expectEqual(name .. ", two prices, what it hangs on", game.anchor(), "TOPRIGHT of 0 at TOPLEFT -11 0")
+    game.ns.switchTSM(false)
+    expectWhere(name .. ", one price", game, 925.33, 737, 430, 28.8)
+    game.ns.switchTSM(true)
+  end
+
+  -- "Few signs": two on the left and one on the right leave 430 - 4 - 48 - 24 - 32 = 322 from 52 on. The middle is 213.
+  local few = {}
+  for _, key in ipairs(ALL_KEYS) do few[key] = false end
+  few.weapon, few.armor, few[4] = nil, nil, nil
+  game = marketGame({ bags = { [0] = "c" }, saved = { rowSigns = few } })
+  game.openBags(ALL_BAGS)
+  expectWhere("few signs", game, 925.33, 443, 430, 54)
+  expectEqual("few signs, form", game.form(), ONE_LINE)
+  expectEqual("few signs, the middle", game.place(game.row.middle), "52 0 322 54")
+  expectEqual("few signs, columns", (game.columns()), "162.5 263.5")
+
+  -- The fifth error while the player points: one price at once, although some items have got a second one in the same
+  -- scan. The row then looks as if TradeSkillMaster had never been there, which is not asked again. What is under the
+  -- mouse then counts. With 10 silver for the potions the signs stand in one line, so the mouse is 27 above the lower
+  -- edge of the row and still on the sign. With 12 silver 50 copper they stand in two, the mouse is 40.5 above it,
+  -- and the row gets 36 high.
+  local function fail() error("a price that cannot be worked out") end
+  for _, order in ipairs(ORDERS) do
+    for price, case in pairs({
+      [200] = { "10[]", ONE_LINE, "usable", "Consumables | 10[]" },
+      [250] = { "12[] 50<>", TWO_LINES, nil, "Sell Price | 5() 85[] 5<>" },
+    }) do
+      local name = "the fifth error, potions at " .. price
+      game = marketGame(withOrder(order, { bags = { [0] = "u-----" } }), { u = price })
+      game.openBags(ALL_BAGS)
+      game.pointAt("usable")
+      expectEqual(name .. ", before", game.read(), "Consumables | Vendor | 10[] | TSM | " .. case[1])
+      expectEqual(name .. ", form before", game.form(), case[2])
+      setMarket(game, { s = fail, w = fail, r = fail, n = fail, l = fail })
+      game.setBags({ [0] = "uswrnl" })
+      expectEqual(name .. ", errors", game.tsm.errors, 5)
+      expectWhere(name, game, 925.33, 443, 430, 36)
+      expectPointed(name, game, case[3], case[4], case[3] and "0:u....." or "0:______")
+      game.pointAway()
+      local other = newRow({ bags = { [0] = "uswrnl" } })
+      other.openBags(ALL_BAGS)
+      expectEqual(name .. ", then", describe(game), describe(other))
+      game.tsm.takeCounts()
+      game.setBags({ [0] = "uswrnc" })
+      expectEqual(name .. ", questions later", game.tsm.takeCounts(), "")
+    end
+  end
+
+  -- "Bags opened right after login": the row is open before TradeSkillMaster has loaded, or before it has its prices.
+  for _, hasLoaded in ipairs({ false, true }) do
+    local name = "bags opened before TSM has " .. (hasLoaded and "prices" or "loaded")
+    game = newRow({ bags = { [0] = "sa-u" } })
+    game.tsm.isInstalled, game.tsm.isSwitchedOn, game.tsm.isLoading = true, true, true
+    game.tsm.isLoaded = hasLoaded
+    game.openBags(ALL_BAGS)
+    expectWhere(name, game, 925.33, 443, 430, 36)
+    expectEqual(name, game.read(), "Sell Price | 16() 10[]")
+    game.tsm.run()
+    setMarket(game, MARKET)
+    game.fire("BAG_UPDATE", 0)
+    game.nextFrame()
+    expectWhere(name .. ", then it has", game, 925.33, 443, 430, 54)
+    expectEqual(name .. ", then it has", game.read(), "Sell Price | Vendor | 16() 10[] | TSM | 5() 62[] 50<>")
+  end
+
+  -- "Without prices from TSM": the row is as without it, also at every sign, and says no word about it. "TSM is gone
+  -- and comes back": the choice of the player stays as it is.
+  local function listRow(opened) -- the row at rest and at each sign, line by line
+    local lines = { describe(opened) }
+    for _, key in ipairs(ALL_KEYS) do
+      opened.pointAt(key)
+      table.insert(lines, describe(opened))
+    end
+    opened.pointAway()
+    return table.concat(lines, "\n")
+  end
+  local BAGS = { [0] = "sawucph", [1] = "rq" }
+  local plain = newRow({ bags = BAGS })
+  plain.openBags(ALL_BAGS)
+  plain = listRow(plain)
+  for name, state in pairs({
+    ["not installed"] = {}, ["switched off in the list"] = { isInstalled = true },
+    ["not loaded"] = { isInstalled = true, isSwitchedOn = true },
+    ["without its desktop app"] = { isInstalled = true, isSwitchedOn = true, isLoaded = true },
+  }) do
+    for _, choice in ipairs({ "on", "off" }) do
+      local saved = choice == "off" and { tsmPrices = false } or {}
+      game = newRow({ bags = BAGS, saved = saved })
+      for field, value in pairs(state) do game.tsm[field] = value end
+      game.openBags(ALL_BAGS)
+      expectEqual(("%s, switch %s"):format(name, choice), listRow(game), plain)
+
+      game = marketGame({ bags = BAGS, saved = game.db })
+      game.openBags(ALL_BAGS)
+      expectEqual(("%s, switch %s, then it is back"):format(name, choice), game.row.plan.prices,
+        choice == "on" and 2 or 1)
+      expectEqual(("%s, the switch stays %s"):format(name, choice), game.db.tsmPrices, saved.tsmPrices)
+    end
+  end
+
+  -- The first price does not depend on TSM. The same bags with everything that it can answer, at rest and at every
+  -- sign, while two items are loading and afterwards
+
+  local function listVendor(opened, forgotten)
+    if forgotten then opened.forget(forgotten) end
+    opened.openBags(ALL_BAGS)
+    local lines = {}
+    for round = 1, 2 do
+      table.insert(lines, readVendor(opened))
+      for _, key in ipairs(ALL_KEYS) do
+        opened.pointAt(key)
+        opened.texts() -- stops if a text does not fit
+        table.insert(lines, readVendor(opened))
+      end
+      opened.pointAway()
+      if round == 1 then
+        for letter in (forgotten or ""):gmatch("%a") do opened.load(letter, true) end
+      end
+    end
+    return table.concat(lines, "\n")
+  end
+  local LETTERS = { "s", "w", "u", "c", "r", "q", "h", "p" }
+  local function answerAll(answer)
+    local market = {}
+    for _, letter in ipairs(LETTERS) do market[letter] = answer end
+    return function(opened) setMarket(opened, market) end
+  end
+  local kinds = {
+    ["prices for all"] = answerAll(700), ["prices for none"] = function() end,
+    ["errors from the start"] = function(opened) opened.tsm.isBroken = true end,
+    ["errors for every item"] = answerAll(fail),
+    ["one error"] = function(opened)
+      answerAll(700)(opened)
+      setMarket(opened, { c = fail })
+    end,
+    ["no table"] = answerAll({}), ["no names"] = function(opened)
+      for _, letter in ipairs(LETTERS) do opened.tsm.names["link of " .. ITEM_BY_LETTER[letter].name] = 5 end
+    end,
+  }
+  for _, answer in ipairs({ 0, -700, 0.5, 700.25, "700", true, 1 / 0, -1 / 0, 0 / 0, 2 ^ 53, 1e15, 1e300, 1.7e308 }) do
+    kinds["the answer " .. tostring(answer)] = answerAll(answer)
+  end
+  for _, forgotten in ipairs({ "", "wc", "sawucphrq" }) do
+    local expected = listVendor(newRow({ bags = BAGS }), forgotten)
+    assert(expected:find("Sell Price | 18() 20[] 50<>", 1, true), "the bags have another vendor price")
+    for name, prepare in pairs(kinds) do
+      game = newRow({ bags = BAGS })
+      game.tsm.run()
+      prepare(game)
+      expectEqual(("vendor texts with %s, loading: %s"):format(name, forgotten), listVendor(game, forgotten), expected)
+    end
+  end
+
+  -- An answer that is too large for the game. Both lines can still be read above one bag at 150%: 30 + 6 + 195 have to
+  -- fit into 110.67, so names are 10 x 110.67 / 231 = 4.791 high in the row, and 7.2 on the screen.
+  for _, answer in ipairs({ 1e300, 1.7e308 }) do -- times 20 the second one is infinite
+    game = marketGame({ bags = { [0] = "c" }, saved = { rowSize = 150 } }, { c = answer })
+    game.openBags(1)
+    expectEqual("a price that is too large", game.read(),
+      "Sell Price | Vendor | 60[] | TSM | 900,719,925,474() 9[] 92<>")
+    expectEqual("a price that is too large, letters", select(2, game.columns()), "4.791 7.186 7.186")
+  end
+
+  -- TSM is asked in a scan only, and then once for each link. Not while the mouse goes across all signs, not at a
+  -- redraw, and not when Leftovers.lua finds five seconds after the login that the draught is left over.
+  game = marketGame({ bags = { [0] = "fuc" }, leftover = true }, { f = 500, u = 250, c = 350 })
+  game.ns.putInRow("leftover", true)
+  game.tsm.takeCounts()
+  game.openBags(ALL_BAGS)
+  expectEqual("questions of the first scan", game.tsm.takeCounts(),
+    "GetCustomPriceValue 4, IsAddOnLoaded 1, ToItemString 3") -- one for the first of the four test items
+  game.pointAt("leftover")
+  expectEqual("before the draught is left over", game.read(), "Left over | None in your bags")
+  game.pass(6)
+  expectEqual("the draught is left over", game.read(), "Left over | Vendor | 1[] | TSM | 5[]")
+  listRow(game)
+  game.ns.redrawPriceRow()
+  game.nextFrame()
+  game.setTextSize(2)
+  game.changeColor(2, 0.2, 0.4, 0.6)
+  game.openBags(REAGENT_BAG)
+  expectEqual("questions without a scan", game.tsm.takeCounts(), "")
 end
 
 print("row_test: ok")

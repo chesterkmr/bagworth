@@ -1,21 +1,21 @@
 "Decision" is a decision in `design.md`, "sheet" is [build-sheet.md](build-sheet.md), "R" is [research.md](research.md). Names in quotes are scenarios of the specs, unless "sheet" stands before them. "All checks" are `luacheck .` and every test in `tests/`. New names of the game go into `.luacheckrc` and `forever-api.md` in the task that first uses them.
 
-**Building starts when the owner says so.** Groups 2 to 5 are one coder run each. Each ends with an addon that works and with all checks passing. None waits for a check in the game. Groups 3 to 5 belong into one version: after 3 the second price is there, but no switch for it.
+**Building starts when the owner says so.** Groups 2 to 5 are one coder run each. Each ends with an addon that works and with all checks passing. None waits for group 1 or for a check in the game. Groups 3 to 5 belong into one version: after 3 the second price is there, but no switch for it.
 
 | Group | Needs | What the player has after it |
 |---|---|---|
-| 1 Two looks before the building | nothing | nothing new |
+| 1 Two looks before the release | a closed game for 1.1, nothing for 1.2 | nothing new |
 | 2 Prices from TSM, not shown yet | nothing | nothing new |
-| 3 Two prices in the row | 1.1, 2 | the second price, if TSM has prices |
-| 4 The switch on the page | 1.1, 3 | the switch and its notes |
+| 3 Two prices in the row | 2 | the second price, if TSM has prices |
+| 4 The switch on the page | 3 | the switch and its notes |
 | 5 Documentation | 4 | README and CHANGELOG |
 | 6 The terms, and checks in the game | 5. 6.1 before the release, the others after it | |
 
-## 1. Two looks before the building
+## 1. Two looks before the release
 
-Not for `coder`. Only groups 3 and 4 wait for 1.1. Nothing waits for 1.2.
+Not for `coder`, and no group waits for them. Groups 3 and 4 are built from the numbers of the sheet, which win anyway where the mockup differs.
 
-- [ ] 1.1 **`designer`, while the game is closed:** the mockup was never looked at as a picture, because the game was running. Render `mockup.html` in a hidden browser, look at every section, and correct it, and the sheet where a number is wrong. Verify: pictures of both prices at rest and while pointing, of every state, of 80% and 150%, of Text Size 200%, of one separate bag with the largest sums, and of the page in all six states show nothing that overlaps, is cut off or cannot be read. The heights are those of the table in decision 8, and `design.md`, "Where this makes the sheet exact", still holds. If a place, a size or a text changes, `planner` brings design and tasks up to date before group 3
+- [ ] 1.1 **`designer`, once the game is closed, before the release:** the mockup was never looked at as a picture, because the game was running. Render `mockup.html` in a hidden browser, look at every section, and correct it, and the sheet where a number is wrong. Verify: pictures of both prices at rest and while pointing, of every state, of 80% and 150%, of Text Size 200%, of one separate bag with the largest sums, and of the page in all six states show nothing that overlaps, is cut off or cannot be read. The heights are those of the table in decision 8, and `design.md`, "Where this makes the sheet exact", still holds. If a place, a size or a text changes, `planner` or `designer` corrects the documents first, and then `coder` gets what was found as a list of fixes
 - [ ] 1.2 **Owner, whenever it suits, with any version of Baggregate:** log in with TSM and its desktop app in use, and paste these two lines into the chat, one after the other. Send what they write. They hold no names
 
   `/dump TSM_API.GetCustomPriceValue("DBMarket","i:2589")`
@@ -49,16 +49,16 @@ Files: `TSM.lua` (new), `Bags.lua`, `Summary.lua`, `Baggregate.toc`, `.luacheckr
 
 Files: `PriceRow.lua`, `.luacheckrc`, `tests/row_test.lua`, `tests/row_layout_test.lua`, `tests/own_frames.lua`, `forever-api.md`. `RowLayout.lua` and `Options.lua` do not change.
 
-- [ ] 3.1 The rule with two prices. Verify `tests/row_layout_test.lua` has every row of the table in decision 8, and its run over all widths, sizes and signs also with `prices` = 2 and the same range of `widest`, without a change in `RowLayout.lua`. What is wider than that is a matter of 3.2, where the block shrinks
-- [ ] 3.2 `ns.measurePriceRow` returns the table of decision 8, and the plan carries it. Two entries in `row.prices`, their places and letters, and what stands in them (decision 9; sheet, "The middle with two prices"). Verify `tests/row_test.lua` covers:
+- [x] 3.1 The rule with two prices. Verify `tests/row_layout_test.lua` has every row of the table in decision 8, and its run over all widths, sizes and signs also with `prices` = 2 and the same range of `widest`, without a change in `RowLayout.lua`. What is wider than that is a matter of 3.2, where the block shrinks
+- [x] 3.2 `ns.measurePriceRow` returns the table of decision 8, and the plan carries it. Two entries in `row.prices`, their places and letters, and what stands in them (decision 9; sheet, "The middle with two prices"). Verify `tests/row_test.lua` covers:
   - the whole test as it is today without TSM, with unchanged numbers
   - every number of the sheet for names, sums and words: font, height, color, and both edges of the block
   - every row of the table in decision 9 at rest and while pointing, with the alpha of each part, and all scenarios of "Without a TSM price" and "The second price while the game loads"
   - the block with f below 1: one separate bag at 100% and at 150%, both sums 123,456 gold 78 silver 90 copper ("One separate bag and very large sums")
   - Text Size Small and 200%, letters in place of coins, and a longer word than "Vendor"
   - a row that changes from one price to two and back: nothing is left over from the other one, and the first price looks as before
-- [ ] 3.3 When the row moves (decision 10). Verify the test covers "Across all signs" with one group whose sum is written longer than that of everything, "Richer while pointing" for a sum of the second line, a column that gets too narrow while a long name hides it, "Two prices", "128 slots" with the switch on and off, "Few signs", "Switched on beside open bags" by `ns.switchTSM`, with the lower edge at the same place, the fifth error while the player points, and "Bags opened right after login"
-- [ ] 3.4 The first price is safe. Verify the test plays the same bags without TSM, with TSM, with a TSM that raises an error at every question, and with one that gives odd answers, at rest and at every sign: the vendor texts are the same each time. And while the mouse goes across all signs and while `Leftovers.lua` asks for a redraw, TSM is asked nothing
+- [x] 3.3 When the row moves (decision 10). Verify the test covers "Across all signs" with one group whose sum is written longer than that of everything, "Richer while pointing" for a sum of the second line, a column that gets too narrow while a long name hides it, "Two prices", "128 slots" with the switch on and off, "Few signs", "Switched on beside open bags" by `ns.switchTSM`, with the lower edge at the same place, the fifth error while the player points, and "Bags opened right after login"
+- [x] 3.4 The first price is safe. Verify the test plays the same bags without TSM, with TSM, with a TSM that raises an error at every question, and with one that gives odd answers, at rest and at every sign: the vendor texts are the same each time. And while the mouse goes across all signs and while `Leftovers.lua` asks for a redraw, TSM is asked nothing
 
 ## 4. The switch on the page
 

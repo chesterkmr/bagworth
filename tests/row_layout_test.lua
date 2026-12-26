@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit tests/row_layout_test.lua
 -- Loads RowLayout.lua the way the game does and checks both rules of the price row: where its parts stand, and where it
 -- stands beside the bags. All expected numbers were worked out by hand: those of the parts from build-sheet.md and
--- decision 9 of the change add-highlight-row, those of the bags from the client's own code, as noted below.
+-- decision 9 of the change add-highlight-row, with two prices from decision 8 of add-tsm-prices, those of the bags from
+-- the client's own code, as noted below.
 
 local ns = {}
 assert(loadfile("RowLayout.lua"))("Baggregate", ns)
@@ -37,9 +38,23 @@ local function describe(plan)
   return ("%s, %d of %d"):format(plan.middle.y == 0 and "beside" or "above", lines, most)
 end
 
--- The table of decision 9, and below it what it leaves out. The most signs in one line are those of both sides.
--- Each: width, left, right, widest, Text Size, size, then form, height, width of the middle, letters
-for index, case in ipairs({
+-- Each case: width, left, right, widest, Text Size, size, then form, height, width of the middle, letters. The most
+-- signs in one line are those of both sides.
+local function expectTable(title, prices, cases)
+  for index, case in ipairs(cases) do
+    local width, left, right, widest, textSize, size = unpack(case)
+    local plan = layOut(width, left, right, widest, textSize, size, prices)
+    local name = ("%s, row %d of the table, "):format(title, index)
+    expectEqual(name .. "form", describe(plan), case[7])
+    expectEqual(name .. "width", plan.width, width)
+    expectEqual(name .. "height", plan.height, case[8])
+    expectNear(name .. "middle", plan.middle.width, case[9])
+    expectNear(name .. "letters", plan.letters, case[10])
+  end
+end
+
+-- The table of decision 9, and below it what it leaves out
+expectTable("one price", 1, {
   { 430, 6, 6, 102, 1, 1, "beside, 1 of 12", 36, 106, 1 },
   { 430, 6, 6, 103, 1, 1, "beside, 2 of 6", 52, 250, 1 },
   { 430, 7, 6, 80, 1, 1, "beside, 2 of 7", 52, 226, 1 },
@@ -63,15 +78,24 @@ for index, case in ipairs({
   -- 178, as a bag has it that the game has shrunk: the client is off by a little
   { 177.995, 6, 6, 102, 1, 1, "above, 2 of 6", 88, 170, 1 },
   { 429.995, 6, 6, 102, 1, 1, "beside, 1 of 12", 36, 106, 1 },
-}) do
-  local plan = layOut(unpack(case, 1, 6))
-  local name = "row " .. index .. " of the table, "
-  expectEqual(name .. "form", describe(plan), case[7])
-  expectEqual(name .. "width", plan.width, case[1])
-  expectEqual(name .. "height", plan.height, case[8])
-  expectNear(name .. "middle", plan.middle.width, case[9])
-  expectNear(name .. "letters", plan.letters, case[10])
-end
+})
+
+-- The table of decision 8. 142 is a block of two prices with sums of 100, 188 one with the largest sums.
+expectTable("two prices", 2, {
+  { 430, 6, 6, 142, 1, 1, "beside, 2 of 6", 54, 250, 1 },
+  { 430, 6, 6, 246, 1, 1, "beside, 2 of 6", 54, 250, 1 }, -- the widest that fits there
+  { 430, 6, 6, 247, 1, 1, "beside, 3 of 4", 76, 298, 1 },
+  { 430, 3, 3, 142, 1, 1, "beside, 1 of 6", 54, 250, 1 },
+  { 430, 0, 0, 142, 1, 1, "beside, 0 of 0", 54, 394, 1 },
+  { 430 / 0.8, 6, 6, 188, 1, 0.8, "beside, 1 of 12", 54, 213.5, 1 },
+  { 430 / 1.5, 6, 6, 142, 1, 1.5, "beside, 3 of 4", 76, 154.67, 1 },
+  { 430 / 1.5, 6, 6, 188, 1, 1.5, "above, 2 of 6", 106, 278.67, 1 },
+  { 430, 6, 6, 284, 2, 1, "beside, 3 of 4", 102, 298, 2 },
+  { 430, 6, 6, 376, 2, 1, "above, 1 of 12", 130, 422, 2 },
+  { 178, 6, 6, 142, 1, 1, "above, 2 of 6", 106, 170, 1 },
+  { 178 / 1.5, 6, 6, 142, 1, 1.5, "above, 4 of 3", 144, 110.67, 0.779 },
+  { 178, 6, 6, 284, 2, 1, "above, 2 of 6", 116, 170, 1.197 },
+})
 
 -- A second price: (12 + 36) + 6 beside the signs, 48 + 10 + 48 above them
 expectEqual("two prices beside the signs", layOut(430, 6, 6, 102, 1, 1, 2).height, 54)

@@ -29,6 +29,7 @@ read_globals = {
   "BAG_FILTER_QUEST_ITEMS",
   "BAG_FILTER_REAGENTS",
   "BankFrame",
+  "BATTLE_PET_SOURCE_3",
   "BATTLEGROUND",
   "BreakUpLargeNumbers",
   "C_AddOns",

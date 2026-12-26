@@ -1891,6 +1891,8 @@ function standIns.newTSMGlobals()
       count("UnitGUID")
       return tsm.guid
     end,
+    issecretvalue = function() return false end, -- a test that hides the character has its own
+    BATTLE_PET_SOURCE_3 = "Vendor", -- in front of the first of two prices
     -- Before it has loaded, there is no such table, or its functions raise errors. The addon has to know that.
     TSM_API = setmetatable({}, {
       __index = function(_, name)

@@ -594,7 +594,7 @@ local function newGame(saved, arrival, fields, texts)
   -- Its place on the page, what its middle says, and the names of its signs, by the order of their boxes
   function game.readPreview()
     local row, words, names = game.previewRow(), {}, {}
-    for _, text in ipairs({ row.name, row.prices[1].sum, row.prices[1].word }) do
+    for _, text in ipairs({ row.name, row.prices[1].sum, row.prices[1].word, row.sentence }) do
       if text:IsVisible() then table.insert(words, text.text) end
     end
     for _, sign in ipairs(ns.rowSigns) do
