@@ -81,6 +81,7 @@ read_globals = {
   "GetTime",
   "GetTitleText",
   "GetXPExhaustion",
+  "GRAY_FONT_COLOR",
   "GUILD_RECRUITMENT_MAXLEVEL",
   "HaveQuestData",
   "HERO_TALENTS_COLLAPSE",

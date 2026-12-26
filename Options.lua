@@ -184,7 +184,7 @@ local function addHeading(page, text)
   heading:SetText(text)
 end
 
--- Returns a row that has only its label.
+-- Returns a row that has only its label, in the field label.
 local function addRow(page, name, height, font, labelLeft)
   local row = CreateFrame("Frame", nil, page)
   row:SetSize(ROW_WIDTH, height)
@@ -195,6 +195,7 @@ local function addRow(page, name, height, font, labelLeft)
   label:SetJustifyH("LEFT")
   label:SetWordWrap(false)
   label:SetText(name)
+  row.label = label
   return row
 end
 
@@ -250,16 +251,21 @@ local function createBox(parent, write)
 end
 
 -- A setting with a box.
--- read: returns whether it is on, and the note beside the box, nil for none. write: as for createBox.
+-- read: returns whether it is on, the note beside the box, nil for none, and true if the player cannot switch it now.
+-- Then the row is gray, but the tick still shows whether it is on. write: as for createBox.
 local function addSwitch(page, name, explanation, read, write)
   local row = addSetting(page, name, explanation)
   local box = createBox(row, write)
   box:SetPoint("LEFT", row, "CENTER", BOX_LEFT, 0)
-  -- The template lights the row up and shows the tooltip by itself.
+  -- The template lights the row up and shows the tooltip by itself, also while the box is disabled.
   box:SetCustomTooltipAnchoring(row.half, "ANCHOR_RIGHT", TOOLTIP_X, 0)
   box:SetTooltipFunc(row.explain)
   box:HookScript("OnHide", box.OnLeave)
-  row.half:SetScript("OnMouseUp", function() box:Click() end)
+  row.half:SetScript("OnMouseUp", function()
+    if box:IsEnabled() then
+      box:Click()
+    end
+  end)
 
   local note = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   note:SetPoint("LEFT", row, "LEFT", NOTE_LEFT, 0)
@@ -267,7 +273,11 @@ local function addSwitch(page, name, explanation, read, write)
   note:SetJustifyH("LEFT")
 
   table.insert(page.drawers, function()
-    local isOn, text = read()
+    local isOn, text, isBlocked = read()
+    local color = isBlocked and GRAY_FONT_COLOR or NORMAL_FONT_COLOR
+    row.label:SetTextColor(color.r, color.g, color.b)
+    box:SetEnabled(not isBlocked)
+    box:DesaturateHierarchy(isBlocked and 1 or 0) -- the template brings a gray tick, but no gray box
     box:SetChecked(isOn)
     note:SetText(text or "")
   end)
@@ -389,7 +399,7 @@ local mainPage = createPage(addonName, "BAGGREGATE_DEFAULTS",
 
 addHeading(mainPage, "Bags")
 addButton(mainPage, "Price row",
-  "Its signs, its size and whether it opens with the bags are on a page of their own.",
+  "Its signs, its prices, its size and whether it opens with the bags are on a page of their own.",
   OPTIONS, function() ns.openRowOptions() end)
 addSwitch(mainPage, "Item signs",
   function()
@@ -475,7 +485,7 @@ mainPage:HookScript("OnHide", function() mainPage:UnregisterEvent("PLAYER_LEVEL_
 
 local ROW_PAGE = "Price Row"
 local rowPage = createPage(ROW_PAGE, "BAGGREGATE_ROW_DEFAULTS",
-  "Signs, size and opening with the bags go back to how they were at first.", ns.resetRowSettings)
+  "Prices, signs, size and opening with the bags go back to how they were at first.", ns.resetRowSettings)
 
 local bagItems = {} -- the last list from the bags, for the preview
 
@@ -549,6 +559,26 @@ addList(rowPage, HUD_EDIT_MODE_SETTING_MINIMAP_SIZE,
   ROW_SIZES, ns.getRowSize, ns.setRowSize)
 addHeading(rowPage, "Signs in the Row")
 addSignBoxes()
+
+-- Why there can be no second price now, by what ns.getTSMState returns
+local TSM_NOTES = {
+  notInstalled = "TradeSkillMaster is not installed.",
+  switchedOff = "TradeSkillMaster is switched off in the game's addon list.",
+  notLoaded = "The game has not loaded TradeSkillMaster. Its addon list says why.",
+  noPrices = "TradeSkillMaster has no prices. They come from its desktop app.",
+}
+
+addHeading(rowPage, "Prices in the Row")
+addSwitch(rowPage, "TradeSkillMaster (TSM)",
+  "Adds a second line to the price row: the market value of your items, from the addon TradeSkillMaster.\n\n"
+    .. "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken "
+    .. "off.\n\n"
+    .. "The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload.",
+  function()
+    local note = TSM_NOTES[ns.getTSMState()] -- nil while it has prices
+    return ns.isTSMOn(), note, note ~= nil
+  end,
+  ns.switchTSM)
 
 rowPage:HookScript("OnShow", function()
   EventRegistry:RegisterCallback("Baggregate.TextSize", ns.drawOptions, rowPage)

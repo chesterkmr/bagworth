@@ -1089,6 +1089,14 @@ local function newGame(case)
     end
     error("there is no box for " .. name)
   end
+  -- Clicks the box in the row of the page with this label.
+  function game.clickSwitch(label)
+    for _, box in ipairs(created) do
+      local text = box.template == "SettingsCheckboxTemplate" and box.parent.label
+      if text and text.text == label then return box:Click() end
+    end
+    error("there is no switch " .. label)
+  end
   function game.chooseSize(text)
     for _, list in ipairs(created) do
       if list.template == "SettingsDropdownWithButtonsTemplate" and list.parent.parent == game.options.rowPage then
@@ -1308,9 +1316,10 @@ end
 do
   local game = newGame({ saved = {
     rowSize = 150, rowSigns = { recipe = false }, opensWithBags = false, highlight = "dark", textSize = "small",
+    tsmPrices = false,
   } })
   game.ns.resetRowSettings()
-  for _, name in ipairs({ "rowSize", "rowSigns", "opensWithBags" }) do
+  for _, name in ipairs({ "rowSize", "rowSigns", "opensWithBags", "tsmPrices" }) do
     expectEqual(name .. " after Defaults", game.db[name], nil)
   end
   expectEqual("a setting of the other page", game.db.highlight .. " " .. game.db.textSize, "dark small")
@@ -4644,6 +4653,98 @@ do
     expectEqual("a price that is too large", game.read(),
       "Sell Price | Vendor | 60[] | TSM | 900,719,925,474() 9[] 92<>")
     expectEqual("a price that is too large, letters", select(2, game.columns()), "4.791 7.186 7.186")
+  end
+
+  -- The page "Price Row" beside the open row
+
+  -- Opens bags, row and page. scans: how many there were since then
+  local function openBoth(fields, market)
+    local opened = marketGame(fields, market)
+    opened.openBags(ALL_BAGS)
+    if not opened.row:IsVisible() then opened.typeCommand() end
+    opened.options.show(opened.options.rowPage)
+    local addTSMPrices = opened.ns.addTSMPrices
+    opened.scans = 0
+    function opened.ns.addTSMPrices(items)
+      opened.scans = opened.scans + 1
+      addTSMPrices(items)
+    end
+    return opened
+  end
+  -- Row and preview say the same. Stops if in one of them a text overlaps another one or reaches beyond the middle.
+  local function expectBoth(name, opened, middle)
+    expectEqual(name .. ", row", opened.read(), middle)
+    expectEqual(name .. ", preview", opened.inPreview(opened.read), middle)
+    opened.texts()
+    opened.inPreview(opened.texts)
+  end
+  local function expectHeight(name, opened, height) -- of both at 100%
+    expectWhere(name .. ", row", opened, 925.33, 443, 430, height)
+    local preview = opened.inPreview(opened.where)
+    expectEqual(name .. ", size of the preview", join(preview[3], preview[4]), join(430, height))
+  end
+  local ONE_SUM = "Sell Price | 16() 10[]"
+  local TWO_SUMS = "Sell Price | Vendor | 16() 10[] | TSM | 5() 62[] 50<>"
+
+  -- "Switching it off" and on again: both follow at once, with one scan.
+  game = openBoth({ bags = { [0] = "sa-u" } })
+  for time = 1, 2 do
+    local at = ", time " .. time
+    expectBoth("the page with two prices" .. at, game, TWO_SUMS)
+    expectHeight("the page with two prices" .. at, game, 54)
+    game.clickSwitch("TradeSkillMaster (TSM)")
+    expectBoth("switched off on the page" .. at, game, ONE_SUM)
+    expectHeight("switched off on the page" .. at, game, 36)
+    game.clickSwitch("TradeSkillMaster (TSM)")
+    expectEqual("scans for two clicks" .. at, game.scans, 2 * time)
+  end
+  game.pointAt("usable")
+  expectEqual("the row while pointing beside the page", game.read(), "Consumables | Vendor | 10[] | TSM | 12[] 50<>")
+  expectEqual("the preview while pointing at the row", game.inPreview(game.read), TWO_SUMS)
+  game.pointAway()
+  game.setBags({ [0] = "sau-" })
+  expectEqual("scans after a change in the bags", game.scans, 5)
+
+  -- "Two prices in the preview": the same two sums in both at every size and Text Size, and the preview with its
+  -- background always in its box
+  for letters, case in pairs({
+    ["sa-u"] = { MARKET, TWO_SUMS },
+    g = { { g = 1234567890 }, "Sell Price | Vendor | 1,234() 56[] 78<> | TSM | 123,456() 78[] 90<>" },
+  }) do
+    game = openBoth({ bags = { [0] = letters } }, case[1])
+    for _, textSize in ipairs({ "the game's", "small", "medium", "large", "extraLarge", "huge", "gigantic" }) do
+      game.choose(textSize ~= "the game's" and textSize or nil)
+      for _, size in ipairs({ 80, 90, 100, 110, 125, 150 }) do
+        game.chooseSize(size .. "%")
+        local name = ("row and preview, bags %s, text %s, size %d"):format(letters, textSize, size)
+        expectBoth(name, game, case[2])
+        game.inPreview(function()
+          local overhang = game.ns.ROW_PLATE_OVERHANG * game.row:GetEffectiveScale()
+          local left, right, top, bottom = game.edgesOf(game.row)
+          local boxLeft, boxRight, boxTop, boxBottom = game.edgesOf(game.row.parent)
+          assert(left >= boxLeft and right <= boxRight and top + overhang <= boxTop and bottom - overhang >= boxBottom,
+            "the preview reaches beyond its box: " .. name)
+        end)
+      end
+    end
+  end
+
+  -- "Defaults of the price row" beside the open row, with the page open and closed: one scan, and all is there at once
+  for _, isPageOpen in ipairs({ true, false }) do
+    local name = "Defaults with the page " .. (isPageOpen and "open" or "closed")
+    game = openBoth({ bags = { [0] = "sa-u" }, saved = {
+      rowSize = 80, rowSigns = { key = true }, opensWithBags = false, tsmPrices = false,
+    } })
+    expectBoth(name .. ", before", game, ONE_SUM)
+    if not isPageOpen then game.options.close() end
+    game.options.resetAll()
+    expectEqual(name .. ", scans", game.scans, 1)
+    if not isPageOpen then game.options.show(game.options.rowPage) end
+    expectBoth(name, game, TWO_SUMS)
+    expectHeight(name, game, 54)
+    expectEqual(name .. ", signs", game.names(), "Weapons, Armor, Consumables, Poor, Common, Uncommon, "
+      .. "Reagents, Recipes, Quest Items, Rare, Epic, Legendary")
+    expectEqual(name .. ", saved", game.db.tsmPrices, nil)
   end
 
   -- TSM is asked in a scan only, and then once for each link. Not while the mouse goes across all signs, not at a

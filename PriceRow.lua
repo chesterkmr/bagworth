@@ -143,9 +143,11 @@ function ns.putInRow(key, isIn)
   drawAnew()
 end
 
--- Puts everything on the page of the row back to how it was at first, also whether it opens with the bags.
+-- Puts everything on the page of the row back to how it was at first, also whether it opens with the bags and has a
+-- second price.
 function ns.resetRowSettings()
   BaggregateDB.rowSize, BaggregateDB.rowSigns, BaggregateDB.opensWithBags = nil, nil, nil
+  ns.switchTSM(true) -- scans, so that the prices are there when the row is drawn anew
   drawAnew()
 end
 

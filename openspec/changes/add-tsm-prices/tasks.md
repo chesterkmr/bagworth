@@ -64,10 +64,10 @@ Files: `PriceRow.lua`, `.luacheckrc`, `tests/row_test.lua`, `tests/row_layout_te
 
 Files: `Options.lua`, `PriceRow.lua` (only `ns.resetRowSettings`), `.luacheckrc`, `tests/options_test.lua`, `tests/row_test.lua`, `tests/own_frames.lua`, `forever-api.md`.
 
-- [ ] 4.1 `addSwitch` with a switch that cannot be used (decision 12). Verify all checks pass, and `tests/options_test.lua` covers the gray box with and without its tick, the color of label and box art in both directions, a click on box and label without a sound and without a write, the tooltip and the light strip on a gray row, and that the three other switches are as before
-- [ ] 4.2 Heading "Prices in the Row", the switch, its tooltip and the four notes, and the new tooltip of "Price row" on the first page (sheet, "Page 'Price Row'" and "Texts"). Verify the test covers every place of the sheet, with the end of the page at 571, the exact texts, all scenarios of "The switch for TradeSkillMaster", "TSM is gone and comes back", and the switch in a fight
-- [ ] 4.3 The preview with two prices. Verify the test covers "Two prices in the preview" at every size and Text Size, always inside its box with its plate, and row and preview open at the same time with the same two sums
-- [ ] 4.4 Defaults (decision 11; the question from the sheet). Verify the test covers all scenarios of "Defaults of the price row", also beside an open row, and "All Settings" with the page closed
+- [x] 4.1 `addSwitch` with a switch that cannot be used (decision 12). Verify all checks pass, and `tests/options_test.lua` covers the gray box with and without its tick, the color of label and box art in both directions, a click on box and label without a sound and without a write, the tooltip and the light strip on a gray row, and that the three other switches are as before
+- [x] 4.2 Heading "Prices in the Row", the switch, its tooltip and the four notes, and the new tooltip of "Price row" on the first page (sheet, "Page 'Price Row'" and "Texts"). Verify the test covers every place of the sheet, with the end of the page at 571, the exact texts, all scenarios of "The switch for TradeSkillMaster", "TSM is gone and comes back", and the switch in a fight
+- [x] 4.3 The preview with two prices. Verify the test covers "Two prices in the preview" at every size and Text Size, always inside its box with its plate, and row and preview open at the same time with the same two sums
+- [x] 4.4 Defaults (decision 11; the question from the sheet). Verify the test covers all scenarios of "Defaults of the price row", also beside an open row, and "All Settings" with the page closed
 
 ## 5. Documentation
 

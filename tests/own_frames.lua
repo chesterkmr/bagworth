@@ -117,7 +117,13 @@ function standIns.newFrames(named)
   function Own:EnableMouseMotion() self.takesMouse = true end
   function Own:SetText(text) self.text = text end
   function Own:GetText() return self.text end
+  function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:IsEnabled() return not self.isDisabled end
+  -- Takes the color off the art of the frame and of all in it, from 0 for none of it to 1 for all
+  function Own:DesaturateHierarchy(desaturation)
+    assert(type(desaturation) == "number", "DesaturateHierarchy needs a number")
+    self.desaturation = desaturation
+  end
   function Own:SetMotionScriptsWhileDisabled(hears) self.hearsWhileDisabled = hears end
   function Own:GetFontString() return self.Text end
   function Own:SetTexture(file) self.file = file end
@@ -247,9 +253,11 @@ function standIns.newFrames(named)
       end
     end
     -- The box of the game's options pages: Blizzard_Settings_Shared/Blizzard_SettingControls.xml:4-10, 80-97 and
-    -- .lua:28-68, 573-606. It lights up its row and shows its tooltip by itself, but it makes no sound.
+    -- .lua:28-68, 573-606. It lights up its row and shows its tooltip by itself, also while it is disabled, but it
+    -- makes no sound. What Click does to a disabled one in the client is not known, so the addon has to ask before it.
     if template == "SettingsCheckboxTemplate" then
       frame:SetSize(30, 29)
+      frame.hearsWhileDisabled = true
       frame.HoverBackground = newOwn(frame)
       frame.HoverBackground.shown = false
       frame.HoverBackground:SetPoint("TOPLEFT", parent, "TOPLEFT", -10, 0)
@@ -274,6 +282,7 @@ function standIns.newFrames(named)
       end
       function frame:GetChecked() return self.isChecked end
       function frame:Click()
+        assert(not self.isDisabled, "a click on a box that is disabled")
         self.isChecked = not self.isChecked
         self.scripts.OnClick(self, "LeftButton", false)
       end
@@ -2013,6 +2022,8 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
       return options.isInFight
     end,
     ERR_NOT_IN_COMBAT = "You can't do that while in combat",
+    GRAY_FONT_COLOR = { r = 0.5, g = 0.5, b = 0.5 },
+    C_AddOns = standIns.newTSMGlobals().C_AddOns, -- without TradeSkillMaster. A test with it has all of newTSMGlobals
     OPTIONS = "Options", PREVIEW = "Preview", OFF = "Off",
     SETTINGS_DEFAULTS = "Defaults", RESET_POSITION = "Reset Position",
     HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE = "Text Size", HUD_EDIT_MODE_SETTING_MINIMAP_SIZE = "Size",

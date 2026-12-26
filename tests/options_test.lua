@@ -22,6 +22,7 @@ local WINDOWS = { "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "Ba
 -- The glows of new items: Blizzard_Colors/Mainline/ColorConstants.lua:52-61
 local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "bags-glow-blue" }
 local SLOT_SIZE = 37
+local TSM = "TradeSkillMaster (TSM)" -- the label of its switch
 -- The signs of the first preview, by their picture
 local SIGNS = {
   ["bags-junkcoin"] = "coin", QuestNormal = "!", ["Warfronts-BaseMapIcons-Empty-Armory"] = "shield",
@@ -69,6 +70,7 @@ end
 -- saved: { account, character }, the two saved tables. arrival: "login", also if left out, or "reload".
 -- fields: what differs from a character of level 20 with 500 of 1,000 XP. texts: texts of the client that differ.
 -- The bags hold one Uncommon item with a vendor price, in the first of two slots, until a test calls game.changeBags.
+-- TradeSkillMaster is not installed until a test changes game.tsm, which newTSMGlobals describes.
 local function newGame(saved, arrival, fields, texts)
   local game = { sounds = {}, chat = {}, scale = 1, isColorblind = false, isBagOpen = false }
   local now = 1000
@@ -76,6 +78,8 @@ local function newGame(saved, arrival, fields, texts)
   local after, callBack = standIns.newAfter(getTime)
   local tickers, callbacks = {}, {}
   local hook, runHooks = standIns.newHooks()
+  local tsmGlobals, tsm = standIns.newTSMGlobals()
+  game.tsm = tsm
   local function afterLayout() runHooks("UpdateContainerFrameAnchors") end
 
   local xpGlobals, character = standIns.newXPGlobals()
@@ -99,7 +103,6 @@ local function newGame(saved, arrival, fields, texts)
   function Own:SetBlendMode(mode) self.blendMode = mode end
   function Own:SetAlpha(alpha) self.alpha = alpha end
   function Own:SetTextColor(...) self.textColor = table.concat({ ... }, " ") end
-  function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:SetValue(value) self.value = value end
   function Own:SetWordWrap(wraps) self.wraps = wraps end
   function Own:SetHitRectInsets(left, right, top, bottom) self.insets = { left, right, top, bottom } end
@@ -209,7 +212,7 @@ local function newGame(saved, arrival, fields, texts)
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      AddOnRestrictionType = { Combat = 0 },
+      AddOnRestrictionType = { Combat = 0 }, AddOnEnableState = { None = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
@@ -224,7 +227,7 @@ local function newGame(saved, arrival, fields, texts)
   for _, values in ipairs({
     historyGlobals, xpGlobals, tooltipGlobals, standIns.newOptionsGlobals(game, createFrame, uiParent),
     standIns.newButtonGlobals(game), (standIns.newSignGlobals()), standIns.texts.English, texts or {},
-    rowGlobals,
+    rowGlobals, tsmGlobals,
   }) do
     for name, value in pairs(values) do globals[name] = value end
   end
@@ -235,12 +238,21 @@ local function newGame(saved, arrival, fields, texts)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local watchers = {} -- of the bags
-  local ns = {
+  local ns
+  -- As in Bags.lua: a new list each time, which goes to everyone who watches.
+  local function scan()
+    if not next(watchers) then return end
+    local items = copy(bagItems)
+    ns.addTSMPrices(items)
+    for _, callback in pairs(copy(watchers)) do callback(items) end
+  end
+  ns = {
     startBagWatch = function(owner, callback)
       watchers[owner] = callback
-      callback(bagItems)
+      scan()
     end,
     stopBagWatch = function(owner) watchers[owner] = nil end,
+    scanBags = scan,
     getVendorPrice = function() return 50 end,
     readSlot = function(_, slot)
       return slot == 1 and { itemID = 1, quality = 2, count = 1, isBound = true, classID = 2 } or nil
@@ -314,7 +326,7 @@ local function newGame(saved, arrival, fields, texts)
   -- Gives the bags other items, as startBagWatch in Bags.lua describes them.
   function game.changeBags(items)
     bagItems = items
-    for _, callback in pairs(copy(watchers)) do callback(items) end
+    scan()
   end
   -- Whether any frame of the addon listens to this event
   function game.isHeard(event)
@@ -482,7 +494,7 @@ local function newGame(saved, arrival, fields, texts)
   function game.click(label)
     local box = game.box(label)
     assert(box:IsVisible(), "there is no box in sight")
-    box:Click()
+    if box:IsEnabled() then box:Click() end -- a disabled one hears nothing of a click
   end
   function game.clickLabel(label)
     local half = game.half(label)
@@ -496,6 +508,15 @@ local function newGame(saved, arrival, fields, texts)
   local function readBox(label) -- a note stands in brackets
     local note = game.note(label)
     return (game.box(label).isChecked and "on" or "off") .. (note ~= "" and " (" .. note .. ")" or "")
+  end
+  -- The same for the switch of the second price, with "gray" before it while the player cannot use it. Stops if only a
+  -- part of it is gray.
+  function game.readTSM()
+    local box = game.box(TSM)
+    local isGray = box.isDisabled
+    expectEqual("color of the label", game.textIn(TSM, rowPage).textColor, isGray and "0.5 0.5 0.5" or "1 0.8 0")
+    expectEqual("how much color the box has lost", box.desaturation, isGray and 1 or 0)
+    return (isGray and "gray, " or "") .. readBox(TSM)
   end
   function game.read()
     return table.concat({
@@ -591,16 +612,26 @@ local function newGame(saved, arrival, fields, texts)
       return object.atlas == "common-dropdown-bg" and object.parent == game.previewRow()
     end)
   end
-  -- Its place on the page, what its middle says, and the names of its signs, by the order of their boxes
-  function game.readPreview()
-    local row, words, names = game.previewRow(), {}, {}
-    for _, text in ipairs({ row.name, row.prices[1].sum, row.prices[1].word, row.sentence }) do
+  -- What the middle of a price row says
+  local function readMiddle(row)
+    local parts, words = { row.name }, {}
+    for _, price in ipairs(row.prices) do
+      for _, field in ipairs({ "name", "sum", "word" }) do table.insert(parts, price[field]) end
+    end
+    table.insert(parts, row.sentence)
+    for _, text in ipairs(parts) do
       if text:IsVisible() then table.insert(words, text.text) end
     end
+    return table.concat(words, " ")
+  end
+  function game.readRealRow() return readMiddle(ns.priceRow) end -- the one above the bags
+  -- Its place on the page, what its middle says, and the names of its signs, by the order of their boxes
+  function game.readPreview()
+    local row, names = game.previewRow(), {}
     for _, sign in ipairs(ns.rowSigns) do
       if row.signs[sign.key]:IsVisible() then table.insert(names, ns.getSignName(sign.key)) end
     end
-    return ("%s: %s: %s"):format(game.measure(row), table.concat(words, " "), table.concat(names, "/"))
+    return ("%s: %s: %s"):format(game.measure(row), readMiddle(row), table.concat(names, "/"))
   end
   function game.childrenOf(label, accepts)
     local children, row = {}, rowOf(label)
@@ -851,8 +882,9 @@ do
   expectEqual("the page of the row at first", game.readRow(), ROW_AT_FIRST)
   expectHead(game, page, "Price Row")
   expectHeading(game, page, "Signs in the Row", 241)
-  expectRows(game, page, { ["Open with the bags"] = 155, Size = 190 }, { ["Open with the bags"] = 155 },
-    { Size = 190 })
+  expectHeading(game, page, "Prices in the Row", 507) -- 16 below 491, where its part of the page begins
+  expectRows(game, page, { ["Open with the bags"] = 155, Size = 190, [TSM] = 545 },
+    { ["Open with the bags"] = 155, [TSM] = 545 }, { Size = 190 })
 
   local box = game.previewRow().parent
   expectEqual("frame of the preview", box.template, "TooltipBackdropTemplate")
@@ -872,9 +904,10 @@ do
     end
   end
   expectEqual("boxes for signs", #game.signBoxes(), count)
-  -- 491 to 571 is free. The last line of the first column ends at 279 + 7 x 29.
+  -- The last line of the first column ends at 279 + 7 x 29 = 482, and the row of the switch below it at 545 + 26 = 571.
+  -- Its box is 29 high, so like every box in a row it reaches 1.5 further. The page is 601 high: no scroll bar.
   local _, lowest = game.measureAll(page)
-  expectEqual("the lowest edge of the page of the row", lowest, 482)
+  expectEqual("the lowest edge of the page of the row", lowest, 572.5)
 end
 
 do -- a note stands beside its box and ends with the row
@@ -1283,7 +1316,10 @@ local EXPLANATIONS = {
   Size = "Makes the whole price row larger or smaller, signs and letters. It never gets wider than your bags, so the "
     .. "signs may stand in more lines. Where there is no room above the bags, it is smaller than this. For the letters "
     .. "alone, use Text Size.",
-  ["Price row"] = "Its signs, its size and whether it opens with the bags are on a page of their own.",
+  [TSM] = "Adds a second line to the price row: the market value of your items, from the addon TradeSkillMaster.\n\n"
+    .. "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken "
+    .. "off.\n\nThe prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload.",
+  ["Price row"] = "Its signs, its prices, its size and whether it opens with the bags are on a page of their own.",
   ["Item signs"] = table.concat({
     SIGNS_EXPLAINED,
     "<Crosshair_Attack_32 14x14>" .. white("Weapons"),
@@ -1315,7 +1351,7 @@ for label, explanation in pairs(EXPLANATIONS) do
   for _, way in ipairs({ "leaving", "closing the options", "choosing another page" }) do
     local game = openPage()
     local half = game.half(label)
-    local isOnRowPage = label == "Open with the bags" or label == "Size"
+    local isOnRowPage = label == "Open with the bags" or label == "Size" or label == TSM
     local control = label == "Window positions" and game.button("Reset Position")
       or label == "Price row" and game.button("Options")
       or (label == "Item highlight" or label == "Text Size" or label == "Size") and game.list(label).Dropdown
@@ -1609,7 +1645,7 @@ do
       expectEqual("a click beside " .. name, game.readRow() .. game.takeSounds(), ROW_AT_FIRST)
     end
   end
-  game.clickRowPage(150, 531) -- the free place
+  game.clickRowPage(150, 531) -- between the heading below them and its row
   expectEqual("a click below the boxes", game.readRow() .. game.takeSounds(), ROW_AT_FIRST)
   expectEqual("the places after all clicks", game.measureAll(game.options.rowPage), places)
 end
@@ -1725,6 +1761,14 @@ end
 
 -- The row is always in its box with its plate, in the middle, and never wider than 430: every size and text size, signs
 -- and sums. The box is 84 high, and 2 of it stay free above and below.
+local function expectInBox(game, at)
+  local left, top, width, height = game.measure(game.previewRow()):match("(%S+) (%S+) (%S+) (%S+)")
+  assert(tonumber(width) <= 430.001, "too wide for its box: " .. at)
+  local plateHeight = game.measure(game.previewPlate()):match("(%S+)$")
+  assert(tonumber(plateHeight) <= 80.001, "too high for its box: " .. at)
+  assert(math.abs(left + width / 2 - 332) < 0.01 and math.abs(top + height / 2 - 104) < 0.01,
+    "not in the middle of its box: " .. at)
+end
 for _, signs in ipairs({ false, ALL_SIGNS, NO_SIGNS }) do
   for _, textSize in ipairs({ "small", "medium", "gigantic" }) do
     for _, price in ipairs({ 0, 4200, 1234567890 }) do
@@ -1735,13 +1779,7 @@ for _, signs in ipairs({ false, ALL_SIGNS, NO_SIGNS }) do
       game.options.show(game.options.rowPage)
       for _, size in ipairs(ROW_SIZES) do
         game.list("Size").choose(size .. "%")
-        local left, top, width, height = game.measure(game.previewRow()):match("(%S+) (%S+) (%S+) (%S+)")
-        local at = ("%s, %s, %d, %d%%"):format(tostring(signs), textSize, price, size)
-        assert(tonumber(width) <= 430.001, "too wide for its box: " .. at)
-        local plateHeight = game.measure(game.previewPlate()):match("(%S+)$")
-        assert(tonumber(plateHeight) <= 80.001, "too high for its box: " .. at)
-        assert(math.abs(left + width / 2 - 332) < 0.01 and math.abs(top + height / 2 - 104) < 0.01,
-          "not in the middle of its box: " .. at)
+        expectInBox(game, ("%s, %s, %d, %d%%"):format(tostring(signs), textSize, price, size))
       end
     end
   end
@@ -1764,14 +1802,262 @@ do -- it does not take the mouse, and its gear is a picture
   assert(count > 100, "the preview of the price row is empty")
 end
 
+-- The switch for TradeSkillMaster, "TSM" in the row and in here. The bags hold the sword, which is bound, and 20 cloth.
+-- To a vendor they are worth 42 silver and 2 silver 60 copper, and TSM has 22 copper for one cloth.
+
+local SWORD_AND_CLOTH = {
+  { bag = 0, slot = 1, itemID = 1, link = "sword", quality = 2, count = 1, isBound = true, classID = 2, price = 4200 },
+  {
+    bag = 0, slot = 2, itemID = 2, link = "cloth", quality = 1, count = 20, isBound = false, classID = 7, price = 13,
+  },
+}
+local ONE_PRICE, TWO_PRICES = "Sell Price 44s 60c", "Sell Price Vendor 44s 60c TSM 4s 40c"
+-- How the game has TSM while it cannot give prices, and the note for it
+local TSM_GONE = {
+  ["not installed"] = { {}, "TradeSkillMaster is not installed." },
+  ["switched off"] = { { isInstalled = true }, "TradeSkillMaster is switched off in the game's addon list." },
+  ["not loaded"] = {
+    { isInstalled = true, isSwitchedOn = true },
+    "The game has not loaded TradeSkillMaster. Its addon list says why.",
+  },
+  ["without prices"] = {
+    { isInstalled = true, isSwitchedOn = true, isLoaded = true },
+    "TradeSkillMaster has no prices. They come from its desktop app.",
+  },
+}
+-- Logs in and opens the page of the price row. state: a name from TSM_GONE, or "works"
+local function openTSMPage(state, saved, arrival)
+  local game = newGame(saved, arrival)
+  if state == "works" then
+    game.tsm.run()
+    game.tsm.prices["i:cloth"] = 22
+  else
+    for field, value in pairs(TSM_GONE[state][1]) do game.tsm[field] = value end
+  end
+  game.changeBags(SWORD_AND_CLOTH)
+  game.options.show(game.options.rowPage)
+  return game
+end
+local function grayWith(choice, state) return ("gray, %s (%s)"):format(choice, TSM_GONE[state][2]) end
+local function readPrices(game) return game.readPreview():match(": (.-): ") end -- of the preview
+-- choice: "on" or "off"
+local function choose(choice) return choice == "off" and { tsmPrices = false } or {} end
+
+-- "Not installed", "Switched off in the addon list", "Out of date" and "No prices", with the tick and without it
+for state, case in pairs(TSM_GONE) do
+  assert(#case[2] * 10 * LETTER_WIDTH <= 359, "this note does not fit: " .. case[2])
+  for _, choice in ipairs({ "on", "off" }) do
+    local name = ("%s, switch %s"):format(state, choice)
+    local game = openTSMPage(state, { account = choose(choice) })
+    expectEqual(name, game.readTSM(), grayWith(choice, state))
+    expectEqual(name .. ", preview", readPrices(game), ONE_PRICE)
+    local notes = game.childrenOf(TSM, function(object) return object.text == case[2] end)
+    expectEqual("font of the note, " .. name, notes[1].font, "GameFontHighlightSmall")
+    expectEqual("place of the note, " .. name, game.measure(notes[1]), ("286 553 359 10"))
+
+    local before = copy(game.account())
+    game.takeSounds()
+    for _, act in ipairs({ "click", "clickLabel", "click", "clickLabel" }) do
+      game[act](TSM)
+      expectEqual(("%s after %s"):format(name, act), game.readTSM(), grayWith(choice, state))
+    end
+    expectEqual(name .. ", sounds of the clicks", game.takeSounds(), "")
+    expectSameTable(name .. ", the account after the clicks", before, game.account())
+
+    for part, frame in pairs({ box = game.box(TSM), label = game.half(TSM) }) do
+      local strip = rawget(frame, "HoverBackground") or frame.parent.strip
+      game.pointAt(frame)
+      expectEqual(("%s, tooltip at the %s"):format(name, part), game.options.readTooltip(),
+        TSM .. " (white)\n" .. EXPLANATIONS[TSM] .. " (gold)")
+      expectEqual(("%s, strip at the %s"):format(name, part), strip:IsVisible(), true)
+      game.pointAt(nil)
+      expectEqual(("%s, tooltip after the %s"):format(name, part), game.options.readTooltip(), "")
+      expectEqual(("%s, strip after the %s"):format(name, part), strip:IsVisible(), false)
+    end
+
+    -- "Usable again", and "TSM is gone and comes back"
+    local back = openTSMPage("works", game.leave())
+    expectEqual(name .. ", then it is back", back.readTSM(), choice)
+    expectEqual(name .. ", then it is back, preview", readPrices(back), choice == "on" and TWO_PRICES or ONE_PRICE)
+    expectSameTable(name .. ", the account with TSM back", before, back.account())
+  end
+end
+
+-- The other switches never turn gray.
+for _, state in ipairs({ "works", "not installed" }) do
+  local game = openTSMPage(state)
+  for _, label in ipairs({ "Open with the bags", "Item signs", "Gold tracker", "XP tracker" }) do
+    local page = label == "Open with the bags" and game.options.rowPage or game.options.page
+    game.options.show(page)
+    local box = game.box(label)
+    expectEqual(("%s with TSM that %s, disabled"):format(label, state), box.isDisabled, false)
+    expectEqual(("%s with TSM that %s, color"):format(label, state), game.textIn(label, page).textColor, "1 0.8 0")
+    expectEqual(("%s with TSM that %s, art"):format(label, state), box.desaturation, 0)
+  end
+end
+
+-- From gray to usable and back while the page is open, and under the mouse: at first TSM has no prices, then it has,
+-- and then it fails five times. "TSM fails for everything"
+do
+  local game = openTSMPage("without prices")
+  game.pointAt(game.box(TSM))
+  expectEqual("without prices", game.readTSM(), grayWith("on", "without prices"))
+  game.tsm.run()
+  game.tsm.prices["i:cloth"] = 22
+  game.changeBags(SWORD_AND_CLOTH)
+  expectEqual("prices that came late", game.readTSM() .. ", " .. readPrices(game), "on, " .. TWO_PRICES)
+
+  local broken = {}
+  for index = 1, 5 do
+    broken[index] = {
+      bag = 0, slot = index, itemID = 2 + index, link = "broken " .. index, quality = 1, count = 1, isBound = false,
+      classID = 7, price = 100,
+    }
+    game.tsm.prices["i:broken " .. index] = function() error("a price that cannot be worked out") end
+  end
+  game.changeBags(broken)
+  expectEqual("errors of TSM", game.tsm.errors, 5)
+  expectEqual("after five errors", game.readTSM() .. ", " .. readPrices(game),
+    grayWith("on", "without prices") .. ", Sell Price 5s")
+  expectEqual("the tooltip after five errors", game.options.readTooltip(),
+    TSM .. " (white)\n" .. EXPLANATIONS[TSM] .. " (gold)")
+  expectEqual("the choice after five errors", game.account().tsmPrices, nil)
+  game.pointAt(nil)
+  expectEqual("the tooltip afterwards", game.options.readTooltip(), "")
+end
+
+-- "Switching it off" and on again, beside the open row, each time at once
+for _, act in ipairs({ "click", "clickLabel" }) do
+  local game = openTSMPage("works")
+  game.openBag(true)
+  local before = copy(game.account())
+  local function expectChoice(name, choice, prices)
+    expectEqual(name .. " by " .. act, game.readTSM(), choice)
+    expectEqual(name .. " by " .. act .. ", preview", readPrices(game), prices)
+    expectEqual(name .. " by " .. act .. ", row", game.readRealRow(), prices)
+  end
+  expectChoice("at first", "on", TWO_PRICES)
+  game.takeSounds()
+  game[act](TSM)
+  expectChoice("switched off", "off", ONE_PRICE)
+  expectEqual("sound of switching off by " .. act, game.takeSounds(), "off")
+  expectEqual("saved after switching off by " .. act, game.account().tsmPrices, false)
+
+  local saved = game.leave()
+  for _, arrival in ipairs({ "login", "reload" }) do
+    for _, character in ipairs({ "the same", "another" }) do
+      local other = openTSMPage("works",
+        { account = saved.account, character = character == "the same" and saved.character or nil }, arrival)
+      expectEqual(("still off after a %s, %s character"):format(arrival, character),
+        other.readTSM() .. ", " .. readPrices(other), "off, " .. ONE_PRICE)
+    end
+  end
+
+  game[act](TSM)
+  expectChoice("switched on again", "on", TWO_PRICES)
+  expectEqual("sound of switching on by " .. act, game.takeSounds(), "on")
+  expectSameTable("the account after switching on by " .. act, before, game.account())
+end
+
+-- What is saved. Anything but false counts as on, and looking changes nothing.
+for _, value in ipairs({ true, 0, "no", {}, false }) do
+  local game = openTSMPage("works", { account = { tsmPrices = value } })
+  expectEqual("the switch with " .. tostring(value), game.readTSM(), value == false and "off" or "on")
+  game.options.close()
+  expectSameTable("saved after looking at " .. tostring(value), value, game.leave().account.tsmPrices)
+end
+
+-- How often TSM is asked. While it has no prices, each drawing of the page asks for the four test items, also with the
+-- switch off, and so does each scan with the switch on. After a yes nobody asks again.
+for state, counts in pairs({
+  ["without prices"] = {
+    on = "GetCustomPriceValue 8, IsAddOnLoaded 2", off = "GetCustomPriceValue 4, IsAddOnLoaded 1",
+  },
+  ["not installed"] = { on = "DoesAddOnExist 2, IsAddOnLoaded 2", off = "DoesAddOnExist 1, IsAddOnLoaded 1" },
+  works = { on = "", off = "" },
+}) do
+  for _, choice in ipairs({ "on", "off" }) do
+    local name = ("TSM %s, switch %s"):format(state, choice)
+    local game = openTSMPage(state, { account = choose(choice) })
+    game.tsm.takeCounts()
+    game.changeBags(SWORD_AND_CLOTH)
+    expectEqual(name .. ", questions after a change in the bags", game.tsm.takeCounts(), counts[choice])
+    game.options.close()
+    game.changeBags(SWORD_AND_CLOTH)
+    game.setColorblind(true)
+    expectEqual(name .. ", questions without the page", game.tsm.takeCounts(), "")
+  end
+end
+
+do -- in a fight, beside open bags
+  local game = openTSMPage("works")
+  game.openBag(true)
+  game.options.isInFight = true
+  game.fire("PLAYER_REGEN_DISABLED")
+  game.pass(1)
+  for index, act in ipairs({ "click", "clickLabel", "clickLabel", "click" }) do
+    game[act](TSM)
+    local isOn = index % 2 == 0
+    expectEqual("the switch in a fight, click " .. index, game.readTSM(), isOn and "on" or "off")
+    expectEqual("the preview in a fight, click " .. index, readPrices(game), isOn and TWO_PRICES or ONE_PRICE)
+    expectEqual("the row in a fight, click " .. index, game.readRealRow(), isOn and TWO_PRICES or ONE_PRICE)
+  end
+  expectEqual("the chat after the fight", #game.chat, 0)
+end
+
+-- "Two prices in the preview". The widest word is 65 wide, so names and sums need 30 + 6 + 65, and with 4 more 105. One
+-- line of 12 signs leaves 106 at 100%, and from 110% on it takes two lines. Both prices make the row 54 high, and its
+-- plate is 6 higher. At 150% that is 90, so it gets 80 / 60, and is 54 x 1.3333 = 72 high.
+do
+  local game = openTSMPage("works")
+  for size, place in pairs({
+    [80] = "117 82.4 430 43.2", [90] = "117 79.7 430 48.6", [100] = "117 77 430 54", [110] = "117 74.3 430 59.4",
+    [125] = "117 70.25 430 67.5", [150] = "140.889 68 382.222 72",
+  }) do
+    game.list("Size").choose(size .. "%")
+    expectEqual(("two prices in the preview at %d%%"):format(size), game.readPreview(),
+      ("%s: %s: %s"):format(place, TWO_PRICES, SIGNS_AT_FIRST))
+  end
+  -- With letters twice as high 102, and 108 with the plate. So it gets 80 / 108: 75.56 high and 318.52 wide.
+  game.list("Size").choose("100%")
+  game.options.show()
+  game.list("Text Size").choose("Gigantic")
+  game.options.show(game.options.rowPage)
+  expectEqual("two prices in the preview at Gigantic", game.readPreview(),
+    ("172.741 66.2222 318.519 75.5556: %s: %s"):format(TWO_PRICES, SIGNS_AT_FIRST))
+  expectEqual("the plate at Gigantic", game.measure(game.previewPlate()):match("%S+ (%S+ %S+ %S+)$"), "64 333.333 80")
+end
+-- Always in its box, also with two prices: each size and text size, all signs, those at first and none, and no sums,
+-- small ones and very large ones. tests/row_test.lua looks at the texts in it.
+for _, signs in ipairs({ false, ALL_SIGNS, NO_SIGNS }) do
+  for _, price in ipairs({ 0, 4200, 1234567890 }) do
+    local game = openTSMPage("works", { account = { rowSigns = signs and copy(signs) or nil } })
+    game.tsm.prices["i:gem"] = price > 0 and price or nil
+    game.changeBags({ {
+      bag = 0, slot = 1, itemID = 3, link = "gem", quality = 2, count = 1, isBound = false, classID = 7, price = price,
+    } })
+    for _, textSize in ipairs(SIZES) do
+      game.options.show()
+      game.list("Text Size").choose(textSize)
+      game.options.show(game.options.rowPage)
+      for _, size in ipairs(ROW_SIZES) do
+        game.list("Size").choose(size .. "%")
+        local at = ("two prices, %s, %s, %d, %d%%"):format(tostring(signs), textSize, price, size)
+        expectEqual("the number of prices, " .. at, game.previewRow().plan.prices, 2)
+        expectInBox(game, at)
+      end
+    end
+  end
+end
+
 -- The questions
 
 local RESET_TEXT = "Reset the window positions?\n\nThe places you chose for the price row, the trackers and both "
   .. "histories are lost."
 local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker switches are reset for this character only. "
   .. "Window positions, sessions and both histories stay."
-local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\nSigns, size and opening with the bags go back to how "
-  .. "they were at first."
+local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\nPrices, signs, size and opening with the bags go back "
+  .. "to how they were at first."
 -- word: of the button that asks. page: the field of game.options with the page it is on
 local QUESTIONS = {
   ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT, word = "Reset Position", page = "page" },
@@ -1792,7 +2078,7 @@ local function openChanged(isGoldOpen)
   local game = openPage({
     account = {
       opensWithBags = false, itemSigns = false, highlight = "off", textSize = "gigantic", panelSide = "above",
-      rowSize = 80, rowSigns = { key = true, weapon = false },
+      rowSize = 80, rowSigns = { key = true, weapon = false }, tsmPrices = false,
       panelPlace = { left = 5, bottom = 6 }, hiddenQualities = { [0] = true },
       history = { {
         startedAt = 1797854400, zone = "Felwood", character = "Anna", seconds = 3600, copper = 500000,
@@ -1940,6 +2226,7 @@ for name, act in pairs({
     local opensWithBags = nil
     if not isBoth then opensWithBags = false end
     expectEqual("opensWithBags after " .. at, account.opensWithBags, opensWithBags)
+    expectEqual("tsmPrices after " .. at, account.tsmPrices, opensWithBags) -- goes back together with it
     expectEqual("panelSide after " .. at, account.panelSide, "above")
     for field, value in pairs(kept) do
       local now = account[field]
@@ -1979,7 +2266,7 @@ for _, isGoldOpen in ipairs({ true, false }) do
   expectEqual("the page of the row after its Defaults", game.readRow(), ROW_AT_FIRST)
   expectEqual("the scale of the row after its Defaults", game.BaggregatePriceRow:GetScale(), 1)
   expectEqual("the sounds of the Defaults of the row", game.takeSounds(), "")
-  account.opensWithBags, account.rowSize, account.rowSigns = nil, nil, nil
+  account.opensWithBags, account.rowSize, account.rowSigns, account.tsmPrices = nil, nil, nil, nil
   expectSameTable("the account after the Defaults of the row", account, game.account())
   expectSameTable("the character after the Defaults of the row", character, game.character())
   expectEqual("windows after the Defaults of the row", game.openWindows(), windows)
@@ -1987,6 +2274,45 @@ for _, isGoldOpen in ipairs({ true, false }) do
   game.type("")
   game.openBag(true)
   expectEqual("the bags after the Defaults of the row", game.BaggregatePriceRow:IsVisible(), true)
+end
+
+-- "Confirmed" with a second price, beside a row that is open without bags, and "Without TSM"
+for _, state in ipairs({ "works", "not installed", "switched off", "not loaded", "without prices" }) do
+  local game = openTSMPage(state, { account = {
+    rowSize = 80, rowSigns = { key = true }, opensWithBags = false, tsmPrices = false, highlight = "frame",
+  } })
+  game.type("")
+  local shown = state == "works" and "on" or grayWith("on", state)
+  local prices = state == "works" and TWO_PRICES or ONE_PRICE
+  expectEqual("the switch before Defaults, TSM " .. state, game.readTSM(), (shown:gsub("on", "off", 1)))
+  expectEqual("the row before Defaults, TSM " .. state, game.readRealRow(), ONE_PRICE)
+  askFor(game, "Defaults of the row")
+  expectEqual("the row while Defaults asks, TSM " .. state, game.readRealRow(), ONE_PRICE)
+  game.boxes.BAGGREGATE_ROW_DEFAULTS.press("Reset")
+  expectEqual("the page after Defaults, TSM " .. state, game.readRow(), ROW_AT_FIRST)
+  expectEqual("the switch after Defaults, TSM " .. state, game.readTSM(), shown)
+  expectEqual("the preview after Defaults, TSM " .. state, readPrices(game), prices)
+  expectEqual("the row after Defaults, TSM " .. state, game.readRealRow(), prices)
+  expectEqual("the scale of the row after Defaults, TSM " .. state, game.BaggregatePriceRow:GetScale(), 1)
+  local saved = game.leave()
+  expectSameTable("the account after Defaults, TSM " .. state, { highlight = "frame", history = {}, xpHistory = {} },
+    saved.account)
+  local back = openTSMPage("works", saved)
+  expectEqual("the switch once TSM is back, before " .. state, back.readTSM() .. ", " .. readPrices(back),
+    "on, " .. TWO_PRICES)
+end
+
+-- "All Settings" with the page closed, beside an open row
+do
+  local game = openTSMPage("works", { account = { tsmPrices = false } })
+  game.options.close()
+  game.type("")
+  expectEqual("the row before All Settings", game.readRealRow(), ONE_PRICE)
+  game.options.resetAll()
+  expectEqual("the row after All Settings", game.readRealRow(), TWO_PRICES)
+  expectEqual("saved after All Settings", game.account().tsmPrices, nil)
+  game.options.show(game.options.rowPage)
+  expectEqual("the page after All Settings", game.readTSM() .. ", " .. readPrices(game), "on, " .. TWO_PRICES)
 end
 
 -- Defaults beside open bags: the signs are there at once.
@@ -2246,7 +2572,7 @@ for name, change in pairs({
     end
     game.pointAt(nil)
     game.pressPage("Options")
-    for _, label in ipairs({ "Open with the bags", "Size" }) do game.pointAt(game.half(label)) end
+    for _, label in ipairs({ "Open with the bags", "Size", TSM }) do game.pointAt(game.half(label)) end
     game.pointAt(nil)
     askFor(game, "Defaults of the row")
     game.boxes.BAGGREGATE_ROW_DEFAULTS.press("Cancel")
