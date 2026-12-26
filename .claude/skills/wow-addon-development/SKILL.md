@@ -67,6 +67,14 @@ Two more fields hold where the player has dragged the bag panel. `UI.lua` reads 
 
 `startedAt`, `zone` and `startLevel` of `xpSession` are missing in a session that was started with v0.0.7-alpha or older, and `zone` also where the game named none. `isUsable` in `XP.lua` must not ask for them: the session would count as damaged, and the update would throw it away.
 
+Three more fields of both sessions hold where the time was spent. All three are missing in a session that was started with v0.0.7-alpha or older, so `isUsable` in `Tracker.lua` and in `XP.lua` must not ask for them either.
+
+- `zones`: list of `{ name, kind, seconds }`, the one entered first comes first. `kind` is missing for an open zone.
+- `inZone`: the number of the present one, missing for none.
+- `zonedSeconds`: `activeSeconds` at the last time that `zones` was brought up to date. It is there because an older version saves a new `activeSeconds` and leaves this one as it is. If the two differ after a login or a reload, such a version has counted in between, and the list would name the wrong zone. So `ns.reopenSession` drops all three, and the session counts as an old one.
+
+An entry of `history` and `xpHistory` also has `zones`, one to three of them, the longest first. Without it the history shows no sign and no places: the entry is from an older version, from a session without the three fields, or the game never told a name. `zone` holds the name of the first, so that v0.0.7-alpha shows the right one in the gold history.
+
 Two more fields hold how the player has left the two windows: `trackerWindow` and `xpWindow`, each `{ isOpen = boolean, isSmall = boolean, top = number, isOff = true }`. `UI.lua` reads and writes them.
 
 - `top` is where the upper edge of the window belongs. It is there only while the window had to move up from there, because its large form had no room at the lower edge of the screen.
@@ -124,6 +132,7 @@ You cannot see the game. Give the user the steps that match the change, wait for
 - [ ] Open the options page in all four ways: `/baggregate options`, Filter, the minimap, the game's own menu. Choose another highlight and another text size: previews, bags and windows follow, and `/reload` keeps them. In a fight only a line in the chat comes for the first three
 - [ ] Switch a tracker off with a running session, then loot or gain XP, and log out and in: no window, no button, no line in the chat. Switch it on again: paused, with the old amounts, open if it was open
 - [ ] Reset an XP session of more than ten minutes with the XP history open: its row lights up and shows the numbers of the tracker, and its tooltip the four amounts. Log in with a character far apart in level: the row has no bar, and its tooltip says why. Delete it: only this one is gone
+- [ ] Start both trackers outside a dungeon and stay there for more than a minute. Go in and stay longer, with loot and XP, and type `/reload` in there. Leave and press Reset in both: both rows have the sign and the name of the dungeon, and their tooltips the time in both places. With more time outside, a row has the name of the zone, a plus and the sign
 - [ ] Drag every window, use Reset Position and type `/reload`: no old place comes back
 - [ ] Drag the bag panel above the bags, and to a corner while the bags are closed. `/reload`: it opens at both places again. A right-click on its title puts it back, on the left and in the middle
 - [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag

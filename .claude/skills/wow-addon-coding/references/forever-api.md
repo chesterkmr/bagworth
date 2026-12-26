@@ -1,6 +1,6 @@
 # WoW API confirmed for Forever
 
-Read in Blizzard's UI source for build 1.60.1 (71542) between 2026-12-22 and 2026-12-25, unless a row says otherwise. Build 71619 differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`. Nothing here was run in game.
+Read in Blizzard's UI source for build 1.60.1 (71542) between 2026-12-22 and 2026-12-26, unless a row says otherwise. Build 71619 differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`. Nothing here was run in game, except the readings under "Where the character is".
 
 Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/`. `Docs/` stands for `Blizzard_APIDocumentationGenerated/`. Line numbers move with new builds: search for the name.
 
@@ -28,7 +28,9 @@ Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 l
 | `GET_ITEM_INFO_RECEIVED` | `itemID, success`. Marked `SynchronousEvent`, which the source does not explain: it might fire inside `C_Item.GetItemInfo` | `Docs/ItemDocumentation.lua:1815-1816` |
 | `ADDON_LOADED` | `addOnName, containsBindings` | `Docs/AddOnsDocumentation.lua:391` |
 | `PLAYER_ENTERING_WORLD` | `isInitialLogin, isReloadingUi`. Inferred: both are false on any other loading screen | `Docs/SystemDocumentation.lua:136` |
-| `PLAYER_LOGOUT` | none. Also before a reload, just before the saved tables are written, according to the wiki | same file, `:159` |
+| `PLAYER_LEAVING_WORLD` | none. Inferred: a loading screen begins | same file, `:145` |
+| `ZONE_CHANGED_NEW_AREA` | none. Inferred: comes also without a loading screen, on the way from one open zone to the next | `Docs/MapDocumentation.lua:663` |
+| `PLAYER_LOGOUT` | none. Also before a reload, just before the saved tables are written, according to the wiki | `Docs/SystemDocumentation.lua:159` |
 | `CHAT_MSG_LOOT`, `CHAT_MSG_MONEY` | `text` comes first. Items in the first, coins in the second, see "Loot messages" | `Docs/ChatInfoDocumentation.lua:1816, 1843` |
 | `CHAT_MSG_COMBAT_XP_GAIN` | `text` comes first. For kills, but also for quests, see "XP" | `Docs/ChatInfoDocumentation.lua:1458` |
 | `QUEST_TURNED_IN` | `questID, xpReward, moneyReward`. Reported to come a minute late at times, or never, see "XP" | `Docs/QuestLogDocumentation.lua:1396` |
@@ -61,7 +63,7 @@ The text alone says whose loot it is and how it came. `Earnings.lua` makes its p
 - In Korean the first two rows have the same text, so loot cannot be told from a purchase. In Russian and Korean looted items and looted coins have the same text, so only the event tells them apart.
 - Some texts hold grammar codes, `|4one:few:many;` or `|1a;b;`. Whether they are still in the message is not known, so both forms are read.
 - Selling, buying back, gold from mail and the bank print no such message (W `vendor.lua`, `mail2.lua`, `bank.lua`).
-- `issecretvalue(value)` tells whether the game hides a value (`Docs/FrameScriptDocumentation.lua:287`). It is marked `AllowedWhenUntainted`, and no one here has tried it with a text that is really hidden. One addon counted 2,746 loot and 745 coin messages, 994 of them in combat, and none was hidden (`github.com/zmarotrix/ForeverAPI`, `docs/systems/ChatInfo.md:829, 836`). That does not hold everywhere: a hidden chat message was reported from a battleground (`github.com/will0w7/MoneyLooter/issues/43`, 2026-12-02). By the lines in the error it was a `CHAT_MSG_SYSTEM` (`core/Core.lua:414, 459, 490` of its version 2.1.1). Whether loot messages are hidden there too is not known, so `Tracker.lua` and `XP.lua` ask for every message.
+- `issecretvalue(value)` tells whether the game hides a value (`Docs/FrameScriptDocumentation.lua:287`). It is marked `AllowedWhenUntainted`, and no one here has tried it with a text that is really hidden. One addon counted 2,746 loot and 745 coin messages, 994 of them in combat, and none was hidden (`github.com/zmarotrix/ForeverAPI`, `docs/systems/ChatInfo.md:829, 836`). That does not hold everywhere: a hidden chat message was reported from a battleground (`github.com/will0w7/MoneyLooter/issues/43`, 2026-12-02). By the lines in the error it was a `CHAT_MSG_SYSTEM` (`core/Core.lua:414, 459, 490` of its version 2.1.1). Whether loot messages are hidden there too is not known, so `Tracker.lua` and `XP.lua` ask for every message. `Zones.lua` asks too, see "Where the character is".
 
 ## XP
 
@@ -85,6 +87,23 @@ The amount comes only from the XP bar. Messages only say where it came from. The
   - Quest: the line without a name, 0.05 seconds later `QUEST_TURNED_IN`, 0.14 seconds after that the bar (`quest.lua:8754-8786`). Another addon reports that `QUEST_TURNED_IN` can come a minute late or never (`github.com/Bajtlamer/titan-gathered-forever-v3`, `release-notes/ref-unreleased.md`).
 - **Bonus for rested XP or a group:** the number in a kill message most likely includes it, but that is not settled. For it: a rested kill of 252 took 252 from the rested XP, and the number matched the bar in 371 group kills (`github.com/ljukas/forever-addons`, `CLAUDE.md:45, 54-61` and pull request 44, build 70888). Against it: two other addons add the bonus to the number. Decision 4 of `track-xp` names them, and its tasks 7.1 and 7.5 settle it.
 
+## Where the character is
+
+Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`) returns 11 values, and we use the first two: the name of the instance and its kind. The docs mark neither it nor `GetRealZoneText()` as returning hidden values. A is the recording named under "Loot messages".
+
+| `GetInstanceInfo()` | Known from |
+|---|---|
+| Inside Dire Maul: "Dire Maul", "party", 1, "Normal", 5, 0, false, 429, and `GetRealZoneText()` also gives "Dire Maul". The same again after `/reload` inside | Read in the game by the owner on 2026-12-26 |
+| Inside Dire Maul `issecretvalue` says false for the name. This was asked for as a reading in a fight, but whether the owner was in one is not known. The kind was not asked about, but was printed as "party" | The same |
+| Inside: "Stormwind Stockade", "party". Outside the kind is "none" | Reported: A, lines 505-510 and 597-604 |
+| **Outside again after leaving, as a ghost, in a battleground, for certain in a fight** | Nobody has recorded it. Checks 1.1 and 5.4 of `mark-dungeons` |
+
+- **Kinds** in the client's table [Map](https://wago.tools/db2/Map?build=1.60.1.71619): `party` are the dungeons, `raid` the raids, The Barrow Deeps and Hyjal Summit too, `pvp` Alterac Valley, Warsong Gulch, Arathi Basin and others. Deeprun Tram and Zephras Isle count as open world. There are no arenas, scenarios or delves. Never go by the size of the group: Krol'dok Stronghold is a "party" dungeon for 10 players (reported, `github.com/Omnyseus/OmnyForever`).
+- **Two names:** the client has two for some dungeons, one in Map and one in [AreaTable](https://wago.tools/db2/AreaTable?build=1.60.1.71619): "Deadmines" and "The Deadmines", "Stormwind Stockade" and "The Stockade". In German 8 of 36 differ. So the text of `GetRealZoneText()` can differ from the name of the dungeon, and inside the Deadmines it could even say "Westfall" (concluded). That is why the instance is asked first.
+- **Wings:** the Scarlet Monastery is one map with one area, so no name tells the wing. The same holds for Dire Maul, which has one name and the map number 429 (concluded).
+- **An open zone with the name of a dungeon:** Blackrock Depths, Blackrock Spire and The Temple of Atal'Hakkar are also areas outside. So name and kind together tell two zones apart.
+- **Which zone lies around a dungeon** the client does not say: no map of a dungeon in UiMap, no encounter journal, no parent of its area.
+
 ## Color, text and money
 
 | Name | Facts | Source |
@@ -102,6 +121,7 @@ The amount comes only from the XP bar. Messages only say where it came from. The
 | `<Font name inherits virtual>` in an `.xml` file | A font of our own that takes letters, color and shadow from one of the game. Without `canBeUserScaled` the game leaves its height alone | `Blizzard_Fonts_Shared/Shared/FontStyles.xml:444-461` |
 | `GetMoneyString(money, separateThousands)` | Text with coin icons, or letters in colorblind mode | `Blizzard_SharedXML/FormattingUtil.lua:72` |
 | `COPPER_PER_SILVER`, `COPPER_PER_GOLD` | 100 and 10000 | same file, `:54, 56` |
+| `CreateAtlasMarkup(atlas, width, height, offsetX, offsetY)` | Text that shows an atlas inside a line. The last two shift it and can be left out | `Blizzard_SharedXMLBase/TextureUtil.lua:289`; used like this in `Blizzard_FrameXMLUtil/Mainline/QuestUtils.lua:505` |
 | `GameTooltip_AddMoneyLine(tooltip, copper)` | Adds a white money line | `Blizzard_GameTooltip/Mainline/GameTooltip.lua:320` |
 | `GameTooltip:SetOwner(frame, anchor)`, `IsOwned(frame)` | We use the anchors `ANCHOR_LEFT`, `ANCHOR_RIGHT`, `ANCHOR_BOTTOMRIGHT` and `ANCHOR_TOP`, and `ANCHOR_NONE` before a `SetPoint` of our own. `SettingsTooltip` also gets `ANCHOR_BOTTOM`, for Defaults on the options page. After the anchor two more values can shift the tooltip. The whole interface shares this tooltip, so hide it only if `IsOwned` is true for a frame of ours | client dump, `WidgetAPI.lua:1213, 1204`; used in `Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua:2068`, `Blizzard_UIPanels_Game/Mainline/LootFrame.lua:465`, `Blizzard_UIPanels_Game/Camelot/CharacterFrame.lua:350`, the third anchor in `Blizzard_LFGUtil/Shared/LFGInvitePopup.xml:59`, the fourth in `Blizzard_HelpFrame/HelpFrame.lua:156`, the fifth in `Blizzard_GameTooltip/Mainline/GameTooltip.lua:186`, the last in `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:1267` |
 | `frame.UpdateTooltip` | A field for a frame of ours. While the frame owns the tooltip, the game calls it as `frame:UpdateTooltip()` every 0.2 seconds | `Blizzard_GameTooltip/Mainline/GameTooltip.lua:441-464`, `Blizzard_SharedXML/SharedConstants.lua:145` |
@@ -112,6 +132,7 @@ The amount comes only from the XP bar. Messages only say where it came from. The
 | `START`, `RESET`, `ITEMS`, `QUEUED_STATUS_SUSPENDED`, `HOURS_MINUTES_SECONDS` | Translated too. The fourth is "Paused", the last `%.2d:%.2d:%.2d`, to be filled with three numbers | same file, `:22262, 18682, 12661, 17929, 11207` |
 | `HISTORY`, `INCOMPLETE`, `UNKNOWN`, `DELETE`, `CANCEL` | Translated too | same file, `:11144, 12454, 24148, 5776, 3388` |
 | `UNIT_LEVEL_TEMPLATE`, `MEETINGSTONE_LEVEL` | "Level %d" and "Level %d-%d", to be filled with one level and with two. The second is "Stufe %1$d-%2$d" in German, which the client's `format` takes and LuaJIT does not. No window of the game uses it, so check 5.3 of `keep-xp-history` looks whether it is there | same file, `:23950, 14261` |
+| `MAP_LEGEND_DUNGEON`, `MAP_LEGEND_RAID`, `BATTLEGROUND`, `PARENS_TEMPLATE` | "Dungeon", "Raid", "Battleground", and "(%s)", to be filled with a text. Read in ten languages, each has all four. In Chinese the brackets are the wide ones | same file, `:14175, 14196, 1570, 16002` |
 | `BONUS_ROLL_REWARD_MONEY`, `XP`, `COVENANT_MISSIONS_XP_TO_LEVEL`, `TUTORIAL_TITLE26`, `QUICKBUTTON_NAME_KILLS`, `QUESTS_LABEL`, `OTHER`, `GUILD_RECRUITMENT_MAXLEVEL` | "Gold", "XP", "To next level", "Rested", "Kills", "Quests", "Other", "Max Level". Not `KILLS`, which means victories in German | same file, `:2663, 25903, 5344, 23769, 17942, 17740, 15911, 10775` |
 | `HERO_TALENTS_COLLAPSE`, `HERO_TALENTS_EXPAND` | "Minimize" and "Maximize". German says "Ausblenden" and "Einblenden", which means hide and show | same file, `:11121, 11122`; used in `Blizzard_PlayerSpells/ClassTalents/Blizzard_HeroTalentsContainer.lua:723` |
 | `ACCESSIBILITY_FONT_SIZE_SMALL_LABEL`, `ACCESSIBILITY_FONT_SIZE_MEDIUM_LABEL`, `ACCESSIBILITY_FONT_SIZE_LARGE_LABEL`, `ACCESSIBILITY_FONT_SIZE_EXTRA_LARGE_LABEL`, `ACCESSIBILITY_FONT_SIZE_HUGE_LABEL`, `ACCESSIBILITY_FONT_SIZE_GIGANTIC_LABEL` | The game's words for its six text sizes, "Small" to "Gigantic" | same file, `:103, 102, 101, 97, 99, 98`; the sizes in `Blizzard_SettingsDefinitions_Shared/Mainline/Text.lua:74-79` |
@@ -134,7 +155,8 @@ The amount comes only from the XP bar. Messages only say where it came from. The
 | `C_Timer.NewTicker(seconds, callback)` | Runs until `Cancel()` is called on the ticker it returns | same file, `:22`; `Blizzard_Menu/Compositor.lua:350` |
 | `GetTime()` | Seconds with fractions, for measuring how long something took. May start anew between two logins. Not `GetServerTime()`: that one is reported to go back when the computer's clock is set back, and a counted time would shrink (`github.com/Stanzilla/WoWUIBugs/issues/533`, not tried on this client) | `Docs/SystemTimeDocumentation.lua:57`; used for a clock in `Blizzard_TimeManager/Mainline/Blizzard_TimeManager.lua:354-360` |
 | `GetServerTime()`, `date("*t", seconds)` | The first says when something happened, the second turns it into a table with `day`, `month` and `year`. Inferred: seconds since 1970 and the player's local day, as in plain Lua | `Docs/SystemTimeDocumentation.lua:30`; client dump, `GlobalAPI.lua:6944`; both used on the same times in `Blizzard_EncounterJournal/Mainline/Blizzard_MonthlyActivities.lua:50-51, 180` |
-| `GetRealZoneText()` | The zone in the language of the game. May be empty, which Blizzard's own code expects too | `Docs/ZoneScriptDocumentation.lua:28`; `Blizzard_PVPMatch/Camelot/PVPMatchScoreboard.lua:54-57` |
+| `GetInstanceInfo()` | Name and kind of the dungeon, raid or battleground the character is in, see "Where the character is" | `Docs/InstanceDocumentation.lua:103` |
+| `GetRealZoneText()` | The zone in the language of the game. May be empty, which Blizzard's own code expects too. Only for open zones, see "Where the character is" | `Docs/ZoneScriptDocumentation.lua:28`; `Blizzard_PVPMatch/Camelot/PVPMatchScoreboard.lua:54-57` |
 | `UnitName("player")` | We save the first value. What the two values hold is not settled, see check 5.3 of `keep-xp-history`: a character has a main and a secondary name, and only both together are unique. The docs call the second value the server. One function of the game takes it for the secondary name, another one expects both names in the first value, with a space between them. By the docs the game hides only names of units that are neither player-controlled nor in the group | `Docs/UnitDocumentation.lua:2489, 2502`; client dump, `GlobalStrings/enUS.lua:3701`; `Blizzard_FrameXMLUtil/NameUtil.lua:5, 44-54`; `Docs/SecretPredicatesDocumentation.lua:130-137` |
 | `PlaySound(sound)`, `SOUNDKIT` | We use `IG_MAINMENU_OPTION_CHECKBOX_ON`, `IG_MAINMENU_OPTION_CHECKBOX_OFF` and `IG_MAINMENU_QUIT` | `Docs/SoundDocumentation.lua:52`; `Blizzard_SharedXML/Mainline/SoundKitConstants.lua:48, 49, 46` |
 | `UISpecialFrames` | List of global frame names that Escape hides | `Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:21` |
@@ -261,6 +283,7 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | Atlases `UI-HUD-CoolDownManager-Bar`, `ui-damagemeters-bar-shadowbg`, `ui-damagemeters-bar-shadowedge` | `Blizzard_DamageMeter/DamageMeterEntry.xml:21, 24, 29` |
 | Atlases `UI-HUD-ExperienceBar-Fill-Experience`, `UI-HUD-ExperienceBar-Fill-Rested` | `Blizzard_StatusTrackingBar/Mainline/ExpBarOverrides.lua:2, 6` |
 | Atlases `ui-hud-experiencebar-divider`, `UI-HUD-ExperienceBar-Frame-Pip` | `Blizzard_StatusTrackingBar/Mainline/StatusTrackingBarTemplate.xml:52`, `ExpBar.xml:34` in the same folder |
+| Atlases `questlog-questtypeicon-dungeon`, `questlog-questtypeicon-raid`, `questlog-questtypeicon-pvp`, 18 by 18, sharp up to 36 | `Blizzard_FrameXMLBase/Constants.lua:525, 531, 528`; size from the client dump, `AtlasInfo.lua:20413, 20424, 20421`, with twice the pixels `:20447, 20460, 20457` |
 | Atlas `QuestNormal` | `Blizzard_SharedMapDataProviders/QuestOfferDataProvider.xml:18` |
 | Atlases of the kit `editmode-actionbar-highlight`: corner, four edges and center, each 16 by 16. Edit Mode draws them around what can be moved | `Blizzard_EditMode/Shared/EditModeSystemTemplates.xml:14`; names and size from the client dump, `AtlasInfo.lua:6592-6611` |
 | Atlas `coin-gold`, the coin in the game's money, 20 by 20 | `Blizzard_MoneyFrame/Mainline/MoneyFrame.lua:277`; size from the client dump, `AtlasInfo.lua:18229` |

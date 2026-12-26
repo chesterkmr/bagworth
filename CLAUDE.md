@@ -41,7 +41,8 @@ The loop:
 - `Baggregate.toc`: addon metadata and load order
 - `Summary.lua`: turns a list of items into totals per quality; no WoW API, so it can be tested
 - `Bags.lua`: the only file that reads bags and item data
-- `Earnings.lua`: time and gold of a farming session, time and XP of an XP session, what both histories keep of them and which session is the best, and the reading of loot and kill messages; no WoW API, so it can be tested
+- `Earnings.lua`: time and gold of a farming session, time and XP of an XP session, how much of that time was spent in which zone or dungeon, what both histories keep of them and which session is the best, and the reading of loot and kill messages; no WoW API, so it can be tested
+- `Zones.lua`: the only file that asks the game where the player is: the name, and whether it is an open zone, a dungeon, a raid or a battleground
 - `Fonts.xml`: the five fonts of our windows, which take their size from `UI.lua` and not from the game
 - `UI.lua`: the bag panel, its place beside the game's bags, the parts and the places of our other windows, the saved settings in `BaggregateDB` and what they do, the line in the chat after a login, the entry in the game's addon list at the minimap, and the `/baggregate` command
 - `BagButton.lua`: the button with the coin in the title bar of the game's bag windows, which opens and closes the bag panel
@@ -57,7 +58,8 @@ The loop:
 - `tests/highlight_test.lua`: checks the highlight in `UI.lua` with stand-ins for the game's frames
 - `tests/panel_test.lua`: checks what the bag panel shows (total, rows, Filter, loading) and where it stands, with every file of the TOC loaded
 - `tests/button_test.lua`: checks the button with the coin: its look, place, clicks and tooltip, also while the game closes and reopens the bags, with the stand-ins of `tests/own_frames.lua`
-- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the counting and splitting of XP, what both histories keep and compare, and the reading of loot and kill messages in `Earnings.lua`
+- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the counting and splitting of XP, the time in each zone, what both histories keep and compare, and the reading of loot and kill messages in `Earnings.lua`
+- `tests/zones_test.lua`: checks `Zones.lua` with stand-ins for the game's functions
 - `tests/tracker_test.lua`: checks what the tracker window shows, counts and saves, with stand-ins it shares with other tests in `tests/own_frames.lua`
 - `tests/history_test.lua`: checks what the gold history shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
 - `tests/xp_test.lua`: checks what the XP window shows, counts and saves, and where it opens, with the stand-ins of `tests/own_frames.lua`

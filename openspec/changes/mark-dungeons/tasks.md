@@ -56,31 +56,31 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 README.md. Verify `grep -n "eleven \`.lua\`\|where and on which day you pressed Start\|with the place and day of its start" README.md` finds nothing, and that it says:
+- [x] 4.1 README.md. Verify `grep -n "eleven \`.lua\`\|where and on which day you pressed Start\|with the place and day of its start" README.md` finds nothing, and that it says:
   - under "The gold history" and "The XP history": what names a session, the three signs, the plus, and what pointing at a row shows. The full text once, for the gold history, and the other one refers to it. "Each row" of the gold history no longer says where you pressed Start, only on which day
   - that the place of Start is not told, that a loading screen counts under "Other places", that runs are not counted, that the zone around a dungeon is not told, and that sessions from before the update have no sign
   - under "Install" twelve `.lua` files instead of eleven
   - under "Testing in the game": step 12 and step 21, the last one today, which is about the XP history, name the place with the most time and the day of Start, and a new last step 22: Start outside, a longer time in a dungeon, Reset, the sign, the tooltip
-- [ ] 4.2 CHANGELOG.md. While the section of KX, `## v0.0.8-alpha (unreleased)`, is unreleased, it goes in there. Then "Place and day are those where you pressed Start." under "The XP history" keeps only the day, "**The gold history** has not changed." under "The rest" goes, and the two new files at the top become three. Otherwise a new section at the top. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the released sections are unchanged, and it says for players, in short sentences:
+- [x] 4.2 CHANGELOG.md. While the section of KX, `## v0.0.8-alpha (unreleased)`, is unreleased, it goes in there. Then "Place and day are those where you pressed Start." under "The XP history" keeps only the day, "**The gold history** has not changed." under "The rest" goes, and the two new files at the top become three. Otherwise a new section at the top. **No version number of the game and no remark that something has or has not been tried in the game.** Verify the released sections are unchanged, and it says for players, in short sentences:
   - first, that a session now has the name of the place with the most time, also in the gold history
   - signs, plus and tooltip, and assumptions 2 to 17 of `proposal.md` in player language
   - that the update needs a complete restart
-- [ ] 4.3 Skills. Verify each new name of the game in the Lua files is in `forever-api.md` with a source, and:
+- [x] 4.3 Skills. Verify each new name of the game in the Lua files is in `forever-api.md` with a source, and:
   - `wow-addon-design`, "Chosen direction": one entry with the build sheet: the game's small signs in front of a name, none for an open zone, a plus for an open zone with a dungeon, the word only in the tooltip, and that dungeon and raid differ only by color
   - `wow-addon-coding`: `Zones.lua` in "Globals and files" as the only file that asks where the player is. Under "Secret values" that it asks `issecretvalue` as well. One point that only one function in `Earnings.lua` moves the clock, because the zones hang on it, and that "zone" in the code also means a dungeon, because "place" means that of a window. Under "Tests" the new test
   - `wow-addon-development`: under "Saved settings" the three new fields of both sessions and `zones` of an entry, that `isUsable` must not ask for them, and why `zonedSeconds` is there. One line in the smoke test
   - `forever-api.md`: the table "Functions of the game that are new here" of `design.md`, and with `GetInstanceInfo` what `design.md` says under "What is known" about kinds, the two names and what nobody has recorded
-- [ ] 4.4 The list of files in `CLAUDE.md`, on top of what KX has changed there. Verify exactly these lines are changed or new and nothing else in it has changed:
+- [x] 4.4 The list of files in `CLAUDE.md`, on top of what KX has changed there. Verify exactly these lines are changed or new and nothing else in it has changed:
   - changed: "- `Earnings.lua`: time and gold of a farming session, time and XP of an XP session, how much of that time was spent in which zone or dungeon, what both histories keep of them and which session is the best, and the reading of loot and kill messages; no WoW API, so it can be tested"
   - new, after it: "- `Zones.lua`: the only file that asks the game where the player is: the name, and whether it is an open zone, a dungeon, a raid or a battleground"
   - changed: "- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the counting and splitting of XP, the time in each zone, what both histories keep and compare, and the reading of loot and kill messages in `Earnings.lua`"
   - new, after it: "- `tests/zones_test.lua`: checks `Zones.lua` with stand-ins for the game's functions"
-- [ ] 4.5 `openspec/open-points.md`. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`, and that it has:
+- [x] 4.5 `openspec/open-points.md`. Verify the numbers with `grep -c "^- \[ \]"` on each `tasks.md`, and that it has:
   - the point of this change under "What comes next": it is built, no longer only planned
   - its row in the table of open checks and the new sum. The sentence that it is not in the table goes
   - its assumptions under "Defaults the owner has not confirmed" without "not built yet". That number 1 replaces a decision of the owner from 2026-12-23 stands there already and stays
   - under "Archiving", where the order already names its proposal, the two older checks that have to be read with the new rule
-- [ ] 4.6 Verify `openspec validate --all --strict` passes and all checks pass
+- [x] 4.6 Verify `openspec validate --all --strict` passes and all checks pass
 
 ## 5. In-game checks by the owner
 

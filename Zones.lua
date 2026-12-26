@@ -8,7 +8,8 @@ local _, ns = ...
 local KINDS = { party = true, raid = true, pvp = true }
 
 -- Returns the text, or nil if it is empty or hidden.
--- Nobody has recorded yet what the game tells in a fight inside or in a battleground, so a text may be hidden there.
+-- Inside a dungeon the game told name and kind, and did not hide the name (read on 2026-12-26). Whether that was in a
+-- fight is not known, and nobody has recorded a battleground, so a text may still be hidden there.
 -- Then nothing else may touch it, not even a comparison, or an error would stop the counting.
 local function read(text)
   if issecretvalue(text) or text == "" then return end

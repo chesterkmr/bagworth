@@ -25,9 +25,11 @@ Read [references/forever-api.md](references/forever-api.md) before calling a WoW
 
   Measured on 2026-12-25, with `add-bag-button` built, by adding locals to a copy, with LuaJIT. Measure again before you add one at file level. Better give a new part a file of its own, as the button at the bags has, or a `do ... end` block, as the text size, the highlight and the entry at the minimap have, and make an `ns.` function of what others call. `tests/toc_test.lua` fails if there is one too many.
 - When `luacheck` reports an unknown WoW global, confirm it exists on Forever before adding it to `.luacheckrc`.
-- Keep `Summary.lua` and `Earnings.lua` free of WoW globals, so that they can be tested outside the game. The first takes a list of items and returns totals. The second gets the time, the readings of the XP bar, the present level, the client's texts and the price lookup passed in.
+- Keep `Summary.lua` and `Earnings.lua` free of WoW globals, so that they can be tested outside the game. The first takes a list of items and returns totals. The second gets the time, the present zone, the readings of the XP bar, the present level, the client's texts and the price lookup passed in.
 - Only `Bags.lua` reads what is in the bags, asks for item prices and handles bag events. Item events also go to `Tracker.lua`, but only while a looted item waits for its price.
 - Only `XP.lua` reads XP, level and rested XP. The one exception: `XPHistory.lua` reads the level too, at every drawing, because the present level decides which sessions are compared.
+- Only `Zones.lua` asks where the player is. Both trackers call its `ns.getZone()` while their own session runs: at Start, at Resume, after a loading screen and when the zone changes.
+- Only `moveClock` in `Earnings.lua` counts time into `activeSeconds`, because it gives the same seconds to the present zone. With a second place that does it, the zones would no longer add up to the length of the session. "Zone" in the code also means a dungeon, a raid or a battleground, because "place" means where a window stands.
 - Only `UI.lua`, `BagButton.lua`, `Tracker.lua`, `HistoryWindow.lua`, `History.lua`, `XP.lua`, `XPHistory.lua` and `Options.lua` create anything visible. What several windows draw alike comes from `UI.lua`, and what only the two histories share from `HistoryWindow.lua`. `UI.lua` looks at the game's bag windows, but never at what is in the bags.
 - `BagButton.lua` only creates the two buttons in the title bars of the bag windows. Do not move them into `UI.lua`: `tests/highlight_test.lua` stops at any frame which that file creates inside a bag window.
 - `Options.lua` only shows and writes what is chosen. What a setting does stands in the file of the window it changes.
@@ -73,7 +75,7 @@ end
 ## Events
 
 - Use one event frame per file. A frame of ours may also handle an event of its own. For the bag panel, register `BAG_UPDATE` and `GET_ITEM_INFO_RECEIVED` when it shows, unregister them when it hides, and scan once on show. The hidden panel then costs nothing. Do not scan at login.
-- Both trackers switch their events on and off with `ns.listen`, by what is needed now. Kill and quest messages are needed while an XP session runs, changes of the XP bar also while the window is visible, and changes of the rested XP only while it is visible. Call it again after everything that changes what is needed.
+- Both trackers switch their events on and off with `ns.listen`, by what is needed now. Changes of the zone are needed while a session runs, kill and quest messages while an XP session runs, changes of the XP bar also while the window is visible, and changes of the rested XP only while it is visible. Call it again after everything that changes what is needed.
 - One action can fire `BAG_UPDATE` several times. Join them into one scan on the next frame:
 
   ```lua
@@ -142,7 +144,7 @@ Taint: once addon code changes something Blizzard's secure code uses, the game b
 
 Forever hides some combat data from addons as "secret" values. Blizzard's docs do not mark any bag, item, XP or timer function used here as returning them, so add no guards. If one ever turns out to be secret, keep it out of comparisons, sums and table keys, and tell the user.
 
-The exception is chat text, for which the docs promise nothing. `Tracker.lua` and `XP.lua` ask `issecretvalue(text)` before anything else touches a message about loot or XP.
+There are two exceptions. For chat text the docs promise nothing: `Tracker.lua` and `XP.lua` ask `issecretvalue(text)` before anything else touches a message about loot or XP. And `Zones.lua` asks the same about the name, the kind and the text of the zone, because nobody has recorded what the game tells in a battleground, or whether the readings from a dungeon also hold in a fight.
 
 ## No compatibility code
 
@@ -152,7 +154,7 @@ Do not branch on client version. Do not write fallbacks such as `C_Item.GetItemI
 
 - Test `Summary.lua` in `tests/summary_test.lua`, `Bags.lua` in `tests/bags_test.lua` and `Earnings.lua` in `tests/earnings_test.lua` with plain `assert`. No framework.
 - Load the file the way the game does: `assert(loadfile("Summary.lua"))("Baggregate", ns)` with an empty table as `ns`.
-- `Bags.lua` gets its own environment with `setfenv`, in which the WoW functions are small stand-ins. They raise an error for any name they do not have.
+- `Bags.lua` gets its own environment with `setfenv`, in which the WoW functions are small stand-ins. They raise an error for any name they do not have. `tests/zones_test.lua` does the same with `Zones.lua`, and its hidden values raise an error as soon as anything but `issecretvalue` touches them.
 - `tests/highlight_test.lua` does the same with `UI.lua` for the highlight, and also stops when `UI.lua` writes to a bag window, an item button or the tooltip of the game.
 - `tests/panel_test.lua`, `tests/tracker_test.lua`, `tests/history_test.lua`, `tests/xp_test.lua` and `tests/xp_history_test.lua` look at what the five windows show, `tests/options_test.lua` at the options page, and `tests/button_test.lua` at the button in the title bar of the bags. The first loads every file of the TOC, the others all but `Bags.lua`. What both histories do alike is tested in `tests/history_test.lua`, with only one case of each in `tests/xp_history_test.lua`.
 - Where a test closes and reopens the game's bags, play it with `reopenBags` of `tests/own_frames.lua`. It keeps the client's order, all in one frame, so nothing that waits for the next frame may run in between.
