@@ -4,6 +4,8 @@ A history is there to compare sessions, but its rows do not say whether a sessio
 
 ## What Changes
 
+**Built on 2026-12-26, not released.** Groups 2 to 4 of `tasks.md` are the commits 162857a to 28d79f8. On the same day `reviewer` and `bughunter` checked the whole change and found no defects. Still open are the owner's looks at the client and in the game, tasks 1.1 and 5.1 to 5.6.
+
 - **A sign in front of the name** says dungeon, raid or battleground, in every row and at the top of both histories. The dungeon stands there by its own name. An open zone has no sign, or "The Barrens +" and the sign when a dungeon was part of the session.
 - **A session is named after the place where most of its time was spent,** no longer after the place where Start was pressed.
 - **Pointing at a session names the places with their time,** up to three, and says in words what the sign means: "Wailing Caverns (Dungeon)".
@@ -16,7 +18,7 @@ Not part of this change:
 - Correcting a session by hand, and marking sessions that were saved before.
 - Saying which zone a dungeon lies in, and a table of our own for that.
 
-**Builds on `keep-xp-history`,** which was built on 2026-12-26 and is not released. This plan is written against its code: the window that both histories share, the XP entries, and the new fields of the XP session.
+**Builds on `keep-xp-history`,** which was built on 2026-12-26 and is not released. This change was planned and built on its code: the window that both histories share, the XP entries, and the new fields of the XP session.
 
 ## Capabilities
 
@@ -33,6 +35,8 @@ Not part of this change:
 |---|---|
 | **Both in one version** (recommended) | No player ever sees an XP history without signs. Only sessions that were running or paused at the update have none. The changelog has one section. Its sentences that place and day are those of Start and that the gold history has not changed are replaced before anyone reads them |
 | **`keep-xp-history` first, this one later** | Everything works, in this order only. XP sessions saved in between keep the zone of Start and get no sign, and the XP session of the moment counts as an old one a second time. The changelog needs a section of its own, which has to say that the rule has changed |
+
+Both changes are on main and share the unreleased section of the changelog, so a release from main is the first row.
 
 Either way the game has to be restarted completely, because there is a new file.
 
@@ -67,8 +71,8 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 8. Runs are not counted. Two runs of one dungeon in a session are one place. If you die and walk back outside, that time counts for the zone outside.
 9. There is one Best for everything. Dungeon and open zone are not compared apart, although their rates can differ.
 10. The signs of a dungeon and a raid differ only by color, as in the game. If you cannot tell blue from green, the name and the word in the tooltip tell them apart.
-11. The wing of the Scarlet Monastery is not named, because the game has one name for all of them.
-12. In the gold history a row gets a tooltip only where it adds something: with two or more places, with a sign, or if the session is incomplete. A row that was one open zone has none, as today.
+11. The wing of the Scarlet Monastery or of Dire Maul is not named, because in both the game has one name for all of them.
+12. In the gold history a row gets a tooltip only where it adds something: with two or more places, with a sign, or if the session is incomplete. A row that was one open zone has none, as today. In both histories: if only one open zone would be named, nothing says that a minute or more of the session belonged to no place or to places that are not named, for example loading screens, a place the game did not name, or many places that you only passed through.
 13. A row named after a dungeon does not say that you were elsewhere too, and a second dungeon does not show in it either. Only the tooltip names them. The plus stands only behind an open zone.
 14. Time is time, whatever you do in it. If you wait an hour in a city for a group and are in the dungeon for 40 minutes, the session is named after the city, with a plus and the sign.
 15. Time in a loading screen belongs to no place. After many of them, for example in an evening of battlegrounds, "Other places" can stand in the tooltip although you were nowhere else.

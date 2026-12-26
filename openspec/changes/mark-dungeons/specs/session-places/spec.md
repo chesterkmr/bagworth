@@ -122,7 +122,7 @@ In both histories a sign SHALL stand in front of the name of a session that is n
 - **THEN** names, signs and amounts are there in full, nothing overlaps, and all rows have the same width
 
 ### Requirement: Naming the places
-Pointing at a session SHALL name its places with their time, longest first: the one that names the session, and the next longest with at least a minute, three in all. A dungeon, a raid or a battleground SHALL have its sign in front and behind it the game's word for it in brackets. The time of all other places, and time for which the game told no name, SHALL stand below as "Other places", if it is a minute or more. If the only named place is an open zone, nothing of this SHALL appear. Times SHALL be full minutes, rounded down, so that together they are never more than the length of the session. What the history told about a session before SHALL stand below the places.
+Pointing at a session SHALL name its places with their time, longest first: the one that names the session, and the next longest with at least a minute, three in all. A dungeon, a raid or a battleground SHALL have its sign in front and behind it the game's word for it in brackets. The time of all other places, and time for which the game told no name, SHALL stand below as "Other places", if it is a minute or more. If the only named place is an open zone, nothing of this SHALL appear, not even "Other places". Times SHALL be full minutes, rounded down, so that together they are never more than the length of the session. What the history told about a session before SHALL stand below the places.
 
 #### Scenario: Dungeon run
 - **WHEN** the player points at a session with 52 minutes in Wailing Caverns and 8 in The Barrens
@@ -135,6 +135,10 @@ Pointing at a session SHALL name its places with their time, longest first: the 
 #### Scenario: One open zone
 - **WHEN** a complete gold session was spent in one open zone, and the player points at its row
 - **THEN** no tooltip appears
+
+#### Scenario: One open zone and time elsewhere
+- **WHEN** the player points at a complete session of 60 minutes with 50 in Westfall, and the other 10 belong to no place or to places with less than a minute each
+- **THEN** neither history names a place or says "Other places": the gold history shows no tooltip, and the XP history only what it shows for a session without places
 
 #### Scenario: One dungeon
 - **WHEN** a gold session was started in a dungeon and reset there, and the player points at its row
