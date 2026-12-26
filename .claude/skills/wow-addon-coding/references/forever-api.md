@@ -1,6 +1,6 @@
 # WoW API confirmed for Forever
 
-Read in Blizzard's UI source for build 1.60.1 (71542) between 2026-12-22 and 2026-12-26, unless a row says otherwise. Build 71619 differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`. Nothing here was run in game, except the readings under "Where the character is". One thing was seen in a screenshot, see "Not confirmed".
+Read in Blizzard's UI source for build 1.60.1 (71542) between 2026-12-22 and 2026-12-26, unless a row says otherwise. Build 71619 differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`. Nothing here was run in game, except the readings under "Where the character is". What was seen in a screenshot says so in its own entry.
 
 Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/`. `Docs/` stands for `Blizzard_APIDocumentationGenerated/`. Line numbers move with new builds: search for the name.
 
@@ -371,7 +371,7 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | Atlas `QuestNormal` | `Blizzard_SharedMapDataProviders/QuestOfferDataProvider.xml:18` |
 | Atlases of the signs: `Crosshair_Attack_32`, `Warfronts-BaseMapIcons-Empty-Armory`, `Mobile-Alchemy`, `Mobile-Herbalism`, `Crosshair_WorkOrders_32`, `Crosshair_buy_32`. How they look at 16 was drawn from the art files, not seen in the game | client dump, `AtlasInfo.lua:4696, 25795, 10667, 10675, 5059, 4732` |
 | Atlases of the signs too: `checkmark-minimal`, `gamepad-radial-icon-bags`, `bags-junkcoin` | `Blizzard_UIPanels_Game/Camelot/ReputationFrame.xml:315`, `Blizzard_Gamepad/UI/Radials/GamepadRadial.lua:622`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:139` |
-| Atlas `communities-icon-lock`, 24 by 30, the lock on soulbound weapons and armor. How it looks at 9 by 11.25 was drawn from the art file, not seen in the game | client dump, `AtlasInfo.lua:12293` |
+| Atlas `communities-icon-lock`, 24 by 30, the lock on soulbound weapons and armor. Seen in the game at 9 by 11.25, in a screenshot of v0.0.10-alpha from 2026-12-26: it is clear | client dump, `AtlasInfo.lua:12293` |
 | File `Interface\CharacterFrame\TempPortraitAlphaMask`, the game's round mask. As a plain picture it is a white circle that reaches the edges (measured in the file, not seen in the game) | `Blizzard_ItemButton/Mainline/ItemButtonTemplate.xml:6` |
 | File `Interface\Icons\INV_Misc_Key_14`, file 134248, the picture of item 5396 | Build sheet of `mark-item-types`, "The pictures", from the item table of the client |
 | File `Interface\Icons\INV_Sword_27`, file 135328, the picture of item 864, for the preview | Build sheet of `mark-boe-gear`, "Options page", from the item table of the client |
@@ -405,7 +405,7 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That a controller skips a frame marked with `SmartNavigation_MarkFrameIgnored`. Concluded from the source, see check 4.6 of `add-bag-button`.
 - Whether the client restores the window position as the wiki describes, and whether `SetUserPlaced(false)` keeps it from doing so.
 - That the client takes the fonts of `Fonts.xml` as the game's own are taken, in every language.
-- That a piece that binds when equipped reads `isBound` false and bind type 2, and `isBound` true after it was worn. Nobody has recorded one, and both marks on weapons and armor depend on it. See check 3.1 of `mark-boe-gear`.
+- That a piece that binds when equipped reads `isBound` true after it was worn. The lock on such a piece depends on it. **Before wearing it reads `isBound` false and bind type 2:** seen in the game with v0.0.10-alpha on 2026-12-26, through the mark and not through the line in the chat. A screenshot shows "BoE", which `Signs.lua` writes only for these two values. See check 3.1 of `mark-boe-gear`.
 - That enchanting such a piece in the bag sends `BAG_UPDATE`. If not, it keeps its "BoE" until something else changes in the bags. See check 3.3 of `mark-boe-gear`.
 - That fresh boss loot, which the group can still get for some hours, reads as bound. See check 3.3 of `mark-boe-gear`.
 
