@@ -240,7 +240,9 @@ local function newGame(saved, arrival, fields, texts)
   local ns = {
     startBagWatch = function(callback) callback(bagItems) end, stopBagWatch = doNothing,
     getVendorPrice = function() return 50 end,
-    readSlot = function(_, slot) return slot == 1 and { itemID = 1, quality = 2, classID = 2 } or nil end,
+    readSlot = function(_, slot)
+      return slot == 1 and { itemID = 1, quality = 2, count = 1, isBound = true, classID = 2 } or nil
+    end,
   }
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
 
@@ -567,8 +569,8 @@ local function newGame(saved, arrival, fields, texts)
     end
     return table.concat(looks, ", ")
   end
-  -- The signs in the preview from the left, each with the red part of the color of its ring, and "." for one that lies
-  -- under the dark layer. "none" for a slot without a sign.
+  -- The signs in the preview from the left, each with the red part of the color of its ring, its mark if it has one,
+  -- "BoE" or "lock", and "." for one that lies under the dark layer. "none" for a slot without a sign.
   function game.signs()
     local signs = {}
     for index, slot in ipairs(game.childrenOf("Preview Item highlight", function(object)
@@ -585,8 +587,9 @@ local function newGame(saved, arrival, fields, texts)
         expectEqual("levels of a sign and of what lies over it", sign.level .. " " .. overlay.level,
           slot:GetFrameLevel() + 4 .. " " .. slot:GetFrameLevel() + 5)
         expectEqual("a sign that is dark by itself", sign.shade:IsVisible(), false)
-        signs[index] = ("%s %s%s"):format(assert(SIGNS[sign.picture.atlas], "another picture"),
-          sign.ring.tint:match("^%S+"), overlay.dark:IsVisible() and " ." or "")
+        local mark = sign.word:IsVisible() and " BoE" or sign.lock:IsVisible() and " lock" or ""
+        signs[index] = ("%s %s%s%s"):format(assert(SIGNS[sign.picture.atlas], "another picture"),
+          sign.ring.tint:match("^%S+"), mark, overlay.dark:IsVisible() and " ." or "")
       end
     end
     return table.concat(signs, ", ")

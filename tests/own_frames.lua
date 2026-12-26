@@ -457,13 +457,15 @@ end
 -- Gives texts a font. A font of Fonts.xml is as high as the game's font that it inherits, until the addon sets another
 -- height, which every text in it follows. Any font that neither Fonts.xml nor heights has stops the test.
 -- Own: the methods from newFrames. heights: [name] = height of each font of the game at the normal Text Size. A test
--- may change it before a login. The fonts that only the options page has are known without it.
+-- may change it before a login. The fonts that only the options page or the signs on the items have are known without
+-- it.
 -- Also gives the title of a window its font and lets the addon set its text.
 -- Returns GetFontInfo, which knows only the fonts of Fonts.xml, and the function that tells how high a line of a text
 -- is at the moment and how high its font is at the normal Text Size.
 function standIns.addFonts(Own, heights)
   local fonts = {}
   heights.GameFontHighlightHuge, heights.GameFontHighlightLarge, heights.GameFontNormalSmall = 20, 16, 10
+  heights.NumberFontNormal = 14
   for line in io.lines("Fonts.xml") do
     local name, inherited = line:match('<Font name="(.-)" inherits="(.-)"')
     if name then

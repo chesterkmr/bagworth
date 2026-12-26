@@ -12,20 +12,20 @@
 
 Files: `Bags.lua`, `Signs.lua`, `tests/own_frames.lua`, `tests/bags_test.lua`, `tests/signs_test.lua`, `tests/options_test.lua`.
 
-- [ ] 1.1 `count` in what `ns.readSlot` returns (decision 1), with its comment. Verify all checks pass, and `tests/bags_test.lua` expects it in every slot, once above 1, and the questions to the game are the same as before
-- [ ] 1.2 The parts of a mark in `ns.createSign`, `ns.placeSign` and `ns.drawSign`, which gets the mark as its last value (decisions 4 and 5). `NumberFontNormal` in `standIns.addFonts`. Verify all checks pass, the preview on the options page has no mark yet, and `tests/signs_test.lua` covers:
+- [x] 1.1 `count` in what `ns.readSlot` returns (decision 1), with its comment. Verify all checks pass, and `tests/bags_test.lua` expects it in every slot, once above 1, and the questions to the game are the same as before
+- [x] 1.2 The parts of a mark in `ns.createSign`, `ns.placeSign` and `ns.drawSign`, which gets the mark as its last value (decisions 4 and 5). `NumberFontNormal` in `standIns.addFonts`. Verify all checks pass, the preview on the options page has no mark yet, and `tests/signs_test.lua` covers:
   - every number of sheet "The two marks": size, place on the slot, layer, art, font, color, and that the word has no size of its own
   - both marks bright and dark (sheet, "Every state"), and no mark if the last value is missing
   - each of the three, none, `"boe"` and `"bound"`, after each other one, bright after dark and dark after bright, with nothing left over from the one before
   - that the four pictures of the sign and its 16 by 16 are as before
-- [ ] 1.3 Which piece gets which mark (decisions 2 and 3), only in the redraw. Verify all checks pass, and `tests/signs_test.lua` covers:
+- [x] 1.3 Which piece gets which mark (decisions 2 and 3), only in the redraw. Verify all checks pass, and `tests/signs_test.lua` covers:
   - all scenarios of "Bound or not, on weapons and armor", with every row of the table in decision 3, and an unbound piece with each of the bind types 0, 1, 3 and 4
   - "Worn once", "Two swords change places", "A potion takes the place"
   - "Not told yet", with the event inside the call and later, and "Bound, and not told yet". An answer without success, and none at all: the sign stays without a mark. In each case no redraw follows without end
   - "Search", "Pointing at a row" and "Switched off", the last one also with a piece whose bind type gets known while the signs are off
   - "Click on the mark" as far as a test can: nothing of a mark takes the mouse or has a script, and the test still stops at a written field, a hook, a script or a new frame on or in a window or slot of the game
   - the bags closed, reopened, and switched between combined and separate: no mark stays where no piece is
-- [ ] 1.4 The work of a redraw (decision 9). Verify `tests/signs_test.lua` counts with 128 filled slots: one question more for each unbound single piece of gear, none more for bound gear and for a stack, no new frame or picture at the second redraw, and still three questions for the tooltip of an unbound sword. And `grep -n "HookScript\|SetScript\|EnableMouse" Signs.lua` finds only the event frame
+- [x] 1.4 The work of a redraw (decision 9). Verify `tests/signs_test.lua` counts with 128 filled slots: one question more for each unbound single piece of gear, none more for bound gear and for a stack, no new frame or picture at the second redraw, and still three questions for the tooltip of an unbound sword. And `grep -n "HookScript\|SetScript\|EnableMouse" Signs.lua` finds only the event frame
 
 ## 2. Options page and documentation
 

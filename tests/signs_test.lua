@@ -1,9 +1,10 @@
 -- Run from the repo root: luajit tests/signs_test.lua
 -- Loads every file of Baggregate.toc with stand-ins for the game's functions, opens the game's bags, moves, loots and
--- searches items in them, and looks at the signs over the slots: which item has which, how every part of it looks, and
--- how often the game was asked. Also at the line in the tooltip of what is left over from a quest. When something is
--- left over is in tests/leftovers_test.lua. The bag windows and item buttons stop the test at a written field and at
--- any call they do not have, such as one that hooks them or gives them a script.
+-- searches items in them, and looks at the signs over the slots: which item has which, whether it is marked as "BoE" or
+-- as bound, how every part of it looks, and how often the game was asked. Also at the line in the tooltip of what is
+-- left over from a quest. When something is left over is in tests/leftovers_test.lua. The bag windows and item buttons
+-- stop the test at a written field and at any call they do not have, such as one that hooks them or gives them a
+-- script.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -37,7 +38,8 @@ local QUESTS = {
   [CLOTHES] = { title = "New Clothes", goals = { { "2/2 Wool Cloth", "item" } } },
 }
 
--- A bag is written as one letter per slot, "-" for an empty one.
+-- A bag is written as one letter per slot, "-" for an empty one. A large letter is a piece of the same item that is
+-- bound to the character. bind: how the item binds, 0 if left out. count: how many lie in a slot, 1 if left out.
 local ITEMS = {
   p = { name = "Healing Potion", quality = 1, class = 0, subclass = 1 },
   c = { name = "Wool Cloth", quality = 1, class = 7, subclass = 5 },
@@ -52,7 +54,7 @@ local ITEMS = {
   a = { name = "Blue Plate", quality = 3, class = 4, subclass = 4, equipLoc = "INVTYPE_CHEST" },
   m = { name = "Mana Agate", quality = 1, class = 4, subclass = 0 },
   r = { name = "Green Recipe", quality = 2, class = 9, subclass = 1 },
-  n = { name = "Small Bag", quality = 1, class = 1, subclass = 0, equipLoc = "INVTYPE_BAG" },
+  n = { name = "Small Bag", quality = 1, class = 1, subclass = 0, equipLoc = "INVTYPE_BAG", bind = 2 },
   f = { name = "Gray Wolf Fang", quality = 1, class = 12, subclass = 0, isQuestItem = true, bind = 4 },
   o = { name = "Old Torch", quality = 1, class = 12, subclass = 0, isQuestItem = true, bind = 4 },
   e = { name = "Quest Letter", quality = 1, class = 12, subclass = 0, isQuestItem = true, startsQuest = CARAVAN,
@@ -61,6 +63,15 @@ local ITEMS = {
   y = { name = "Bound Key", quality = 2, class = 13, subclass = 0, startsQuest = CARAVAN, isBound = true },
   w = { name = "Bound Sword", quality = 3, class = 2, subclass = 7, equipLoc = "INVTYPE_WEAPON",
     startsQuest = CARAVAN, isBound = true },
+  u = { name = "Fine Sword", quality = 2, class = 2, subclass = 7, equipLoc = "INVTYPE_WEAPON", bind = 2 },
+  v = { name = "Fine Plate", quality = 4, class = 4, subclass = 4, equipLoc = "INVTYPE_CHEST", bind = 2 },
+  j = { name = "Gray Vest", quality = 0, class = 4, subclass = 1, equipLoc = "INVTYPE_CHEST" },
+  z = { name = "Blue Sword", quality = 3, class = 2, subclass = 7, equipLoc = "INVTYPE_WEAPON", bind = 1,
+    isBound = true },
+  i = { name = "Ice Threaded Arrow", quality = 2, class = 6, subclass = 2, equipLoc = "INVTYPE_AMMO", bind = 1,
+    count = 200 },
+  x = { name = "Throwing Knife", quality = 1, class = 2, subclass = 16, equipLoc = "INVTYPE_THROWN", bind = 2,
+    count = 2 },
 }
 QUESTS[WOLVES].takes, QUESTS[CLOTHES].takes = {}, {} -- filled below: the numbers of the items are only known there
 local itemByLink = {} -- also by their number
@@ -97,6 +108,7 @@ local LETTERS = {
   weapon = "W", armor = "A", usable = "U", material = "M", recipe = "R", quest = "Q", leftover = "L", bag = "B",
   junk = "J", other = "O", key = "K",
 }
+local MARKS = { none = "", boe = "+", bound = "#" } -- behind the letter of its sign, and dark if that is a small one
 
 -- The colors that the player has chosen for the qualities, and what the ring makes of them. 8 is a quality without one.
 local COLORS = {
@@ -127,27 +139,70 @@ local function expectedLook(kind, quality, isShaded, ring, picture)
   }, "\n")
 end
 
--- Every part of a sign, from the lowest layer up. Also returns what it says of the picture alone.
+-- mark: "none", "boe" or "bound". Only the parts in sight.
+local function expectedMark(mark, isShaded)
+  if mark == "boe" then
+    return "ARTWORK BoE in NumberFontNormal at -5 2, " .. (isShaded and "0.2 0.2 0.2" or "1 1 1")
+  elseif mark == "bound" then
+    return table.concat({
+      "BORDER " .. CIRCLE .. " 14 x 14 at -8 8, 0 0 0, whole",
+      "ARTWORK communities-icon-lock 9 x 11.25 at 0 0, 1 1 1, whole",
+      isShaded and "OVERLAY " .. CIRCLE .. " 14 x 14 at 0 0, 0 0 0 0.8, whole" or nil,
+    }, "\n")
+  end
+  return "none"
+end
+
+-- Every part of a sign, from the lowest layer up. Also returns what it says of the picture alone, and of the parts of
+-- the mark that are in sight.
 local function describe(sign)
-  local lines, picture = {}, nil
+  local slot, disc = sign.points.TOPRIGHT.relativeTo, nil
+  for _, texture in ipairs(sign.textures) do
+    if texture.points.CENTER.relativeTo == slot then disc = texture end
+  end
+  assert(not (sign.alpha or sign.ownLook), "a sign with a look of its own")
+
+  local lines, picture, markLines = {}, nil, {}
   for index, layer in ipairs({ "BACKGROUND", "BORDER", "ARTWORK", "OVERLAY" }) do
+    local isTaken = {} -- by the sign and by the mark
     for _, texture in ipairs(sign.textures) do
       if texture.layer == layer then
-        assert(not lines[index], "two pictures in the layer " .. layer)
         local place = texture.points.CENTER
-        assert(place.relativeTo == sign and place.relativePoint == "CENTER" and not next(texture.points, "CENTER")
-          and next(texture.points) == "CENTER", "a picture hangs on something else than the middle of its sign")
-        assert(not (texture.covers or texture.blendMode or texture.alpha or texture.usesArtSize),
+        local isOfSign = place.relativeTo == sign
+        assert(isOfSign or texture == disc or place.relativeTo == disc, "a picture hangs on something else")
+        assert(place.relativePoint == (texture == disc and "BOTTOMRIGHT" or "CENTER")
+          and next(texture.points) == "CENTER" and not next(texture.points, "CENTER"), "another point of a picture")
+        assert(not (texture.covers or texture.blendMode or texture.alpha or texture.usesArtSize or texture.ownLook),
           "a picture with a size or a look of its own")
+        assert(not isTaken[isOfSign], "two pictures in the layer " .. layer)
+        isTaken[isOfSign] = true
         local look = ("%s %s x %s at %s, %s, %s"):format(texture.atlas or texture.file, join(texture.width),
-          join(texture.height), join(place.x, place.y), texture.tint, texture.coordinates or "whole")
-        if layer == "ARTWORK" then picture = look end
-        lines[index] = layer .. " " .. look .. (texture.shown and "" or ", hidden")
+          join(texture.height), join(place.x, place.y), texture.tint or "1 1 1", texture.coordinates or "whole")
+        if isOfSign then
+          if layer == "ARTWORK" then picture = look end
+          lines[index] = layer .. " " .. look .. (texture.shown and "" or ", hidden")
+        elseif texture.shown then
+          table.insert(markLines, layer .. " " .. look)
+        end
       end
     end
   end
-  expectEqual("pictures of a sign", #sign.textures, #lines)
-  return table.concat(lines, "\n"), picture
+  expectEqual("pictures of a sign and of its lock", #sign.textures, #lines + 3)
+
+  local word, place = sign.texts[1], sign.texts[1].points.BOTTOMRIGHT
+  expectEqual("texts of a sign", #sign.texts, 1)
+  assert(place.relativeTo == slot and place.relativePoint == "BOTTOMRIGHT" and not next(word.points, "BOTTOMRIGHT")
+    and next(word.points) == "BOTTOMRIGHT", "the word hangs on something else")
+  assert(not (word.width or word.height or word.fontHeight or word.alpha or word.ownLook),
+    "the word has a size or a look of its own")
+  if word.shown then
+    table.insert(markLines, ("%s %s in %s at %s, %s"):format(word.layer, word.text, word.font, join(place.x, place.y),
+      word.textColor or "the color of its font"))
+  end
+  for _, part in ipairs({ word, unpack(sign.textures) }) do
+    assert(not (part.takesMouse or next(part.scripts)), "a part of a sign takes the mouse or has a script")
+  end
+  return table.concat(lines, "\n"), picture, #markLines > 0 and table.concat(markLines, "\n") or "none"
 end
 
 -- Logs in with every bag closed, and with the bag panel switched off, so that only the signs ask about the bags.
@@ -193,6 +248,20 @@ local function newGame(bags, case)
     table.insert(self.textures, texture)
     return texture
   end
+  local createText = Own.CreateFontString
+  function Own:CreateFontString(name, layer, font)
+    local text = createText(self, name, layer, font)
+    text.layer = layer
+    self.texts = self.texts or {}
+    table.insert(self.texts, text)
+    return text
+  end
+  function Own:SetTextColor(...) self.textColor = join(...) end
+  -- What else could change the look of a part of a sign. describe allows none of it.
+  for _, name in ipairs({ "SetFont", "SetTextHeight", "SetTextScale", "SetScale", "SetShadowColor", "SetShadowOffset",
+    "SetAlphaGradient", "SetGradient", "SetDesaturated", "SetDesaturation", "SetRotation", "SetDrawLayer" }) do
+    Own[name] = function(self) self.ownLook = name end
+  end
   -- The client keeps the coordinates of a picture when it gets another one, unless SetAtlas is told to forget them:
   -- Blizzard_OrderHallUI/Blizzard_OrderHallTalents.lua:930-936
   function Own:SetAtlas(atlas, usesArtSize, _, forgetsCoordinates)
@@ -224,9 +293,12 @@ local function newGame(bags, case)
     return table.concat(lines, ", ")
   end
 
+  -- Also returns whether this piece is bound.
   local function getItem(bag, slot)
     assert(game.bags[bag] and slot >= 1 and slot <= #game.bags[bag], "there is no such slot")
-    return ITEMS[game.bags[bag]:sub(slot, slot)]
+    local letter = game.bags[bag]:sub(slot, slot)
+    local item = ITEMS[letter:lower()]
+    return item, item ~= nil and (item.isBound or letter ~= letter:lower())
   end
   local function fire(event, ...)
     for index = 1, #created do
@@ -235,7 +307,8 @@ local function newGame(bags, case)
     end
   end
   game.fire = fire
-  -- The game has tried to load an item. In game.unknown, by letter, is what it does not know yet: "quality" or "type".
+  -- The game has tried to load an item. In game.unknown, by letter, is what it does not know yet: "quality", "type", or
+  -- "bind" if it knows both and only GetItemInfo still returns nothing.
   function game.answer(letter, success)
     if success then game.unknown[letter] = nil end
     fire("GET_ITEM_INFO_RECEIVED", ITEMS[letter].id, success)
@@ -243,10 +316,10 @@ local function newGame(bags, case)
 
   local function getContainerItemInfo(bag, slot)
     count("GetContainerItemInfo")
-    local item = getItem(bag, slot)
+    local item, isBound = getItem(bag, slot)
     if not item then return end
     return strict("slotInfo", {
-      itemID = item.id, hyperlink = item.link, itemName = item.name, isBound = item.isBound or false, stackCount = 1,
+      itemID = item.id, hyperlink = item.link, itemName = item.name, isBound = isBound, stackCount = item.count or 1,
       iconFileID = 1,
       hasNoValue = false, quality = game.unknown[item.letter] ~= "quality" and item.quality or nil,
     }, { quality = true })
@@ -282,7 +355,7 @@ local function newGame(bags, case)
     count("GetItemCount")
     local number = 0
     for _, letters in pairs(game.bags) do
-      number = number + select(2, letters:gsub(itemByLink[itemID].letter, ""))
+      number = number + select(2, letters:lower():gsub(itemByLink[itemID].letter, ""))
     end
     return number
   end
@@ -478,7 +551,8 @@ local function newGame(bags, case)
     }),
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 }, ItemClass = { Armor = 4, Questitem = 12 }, ItemBind = { Quest = 4 },
+      ItemQualityMeta = { NumValues = 9 }, ItemClass = { Armor = 4, Questitem = 12 },
+      ItemBind = strict("Enum.ItemBind", { OnEquip = 2, Quest = 4 }),
       QuestFrequency = { Default = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       AddOnRestrictionType = { Combat = 0 },
@@ -563,17 +637,29 @@ local function newGame(bags, case)
     return all .. " " .. shown
   end
 
-  -- Returns the letter of a sign. It has to have the look, the place and the level that its slot asks for.
+  -- A sign over a slot of its own, for a test without bags
+  function game.newSign()
+    local sign = game.ns.createSign(uiParent)
+    game.ns.placeSign(sign, createFrame("Frame", nil, uiParent))
+    return sign
+  end
+
+  -- Returns the letter of a sign and that of its mark. Both have to have the look, the place and the level that the
+  -- slot asks for.
   local function readSign(sign, button)
     local slot = slots[button]
     local item = getItem(slot.bag, slot.slot)
     assert(slot.isInUse and item, "a sign was left over a slot without an item")
-    local look, picture = describe(sign)
-    local kind
+    local look, picture, mark = describe(sign)
+    local kind, markLetter
     for name, text in pairs(PICTURES) do
       if text == picture then kind = name end
     end
     assert(kind, "a sign has a picture that is not in the build sheet: " .. picture)
+    for name, letter in pairs(MARKS) do
+      if mark == expectedMark(name, slot.isDark) then markLetter = letter end
+    end
+    assert(markLetter, "a mark is not in the build sheet, or not as bright as its sign: " .. mark)
     local color = game.colors[item.quality]
     local brightness = item.quality <= 1 and 0.7 or 1
     expectEqual("the sign on " .. item.name, look, expectedLook(kind, item.quality, slot.isDark,
@@ -590,10 +676,11 @@ local function newGame(bags, case)
     expectEqual("a script of the sign", next(sign.scripts), nil)
     -- What the controller navigation could go to: Blizzard_GamepadSmartNavigation/Utility.lua:263-278
     expectEqual("kind of the sign", sign.frameType, "Frame")
-    return slot.isDark and LETTERS[kind]:lower() or LETTERS[kind]
+    return (slot.isDark and LETTERS[kind]:lower() or LETTERS[kind]) .. markLetter
   end
 
-  -- The open bags as "bag:slots", with one letter per slot: that of its sign, or "_" for none
+  -- The open bags as "bag:slots", with one letter per slot: that of its sign, or "_" for none. Behind it "+" for the
+  -- word "BoE" or "#" for the lock.
   function game.look()
     local letters = {}
     for _, object in ipairs(created) do
@@ -664,9 +751,10 @@ for kind in pairs(PICTURES) do
   local game = newGame({})
   for quality in pairs(RINGS) do
     for _, isShaded in ipairs({ false, true }) do
-      local sign = game.ns.createSign(game.uiParent)
+      local sign = game.newSign()
       game.ns.drawSign(sign, kind, quality, isShaded)
       expectEqual(("%s in quality %d"):format(kind, quality), describe(sign), expectedLook(kind, quality, isShaded))
+      expectEqual("a sign that was not given a mark", select(3, describe(sign)), "none")
       expectEqual("size of a sign", join(sign.width, sign.height), "16 16")
     end
   end
@@ -674,7 +762,7 @@ end
 
 do
   local game = newGame({})
-  local sign = game.ns.createSign(game.uiParent)
+  local sign = game.newSign()
   game.colors[0], game.colors[1] = nil, nil
   for quality = 0, 1 do
     game.ns.drawSign(sign, "junk", quality, false)
@@ -696,7 +784,7 @@ for name, case in pairs({
     info.topTexCoord, info.bottomTexCoord = 0.0009765625, 0.1259765625
   end
   game.atlasInfo = info
-  local sign = game.ns.createSign(game.uiParent)
+  local sign = game.newSign()
   for _, before in ipairs({ "weapon", "key", "leftover", "usable" }) do
     game.ns.drawSign(sign, before, 1, false)
     game.ns.drawSign(sign, "usable", 1, false)
@@ -708,7 +796,7 @@ end
 -- A sign that is used again has nothing left of the look before.
 do
   local game = newGame({})
-  local sign = game.ns.createSign(game.uiParent)
+  local sign = game.newSign()
   for before in pairs(PICTURES) do
     for kind in pairs(PICTURES) do
       for _, qualities in ipairs({ { 3, 1 }, { 1, 3 } }) do
@@ -724,12 +812,101 @@ do
   end
 end
 
+-- The same for its mark: each of the three after each other one, bright and dark.
+do
+  local game = newGame({})
+  local sign = game.newSign()
+  for before in pairs(MARKS) do
+    for mark in pairs(MARKS) do
+      for _, brightness in ipairs({ { false, false }, { false, true }, { true, false }, { true, true } }) do
+        local wasShaded, isShaded = brightness[1], brightness[2]
+        sign:Hide()
+        game.ns.drawSign(sign, "leftover", 1, wasShaded, before ~= "none" and before or nil)
+        game.ns.drawSign(sign, "weapon", 3, isShaded, mark ~= "none" and mark or nil)
+        local name = ("mark %s after %s, dark: %s after %s"):format(mark, before, tostring(isShaded),
+          tostring(wasShaded))
+        expectEqual(name, select(3, describe(sign)), expectedMark(mark, isShaded))
+        expectEqual("the sign with " .. name, describe(sign), expectedLook("weapon", 3, isShaded))
+        expectEqual("size of the sign with " .. name, join(sign.width, sign.height), "16 16")
+      end
+    end
+  end
+end
+
 -- What is on which item
 
 do
   local game = newGame({ [0] = "pcgbh-dklqamrn" })
   game.open(BACKPACK)
   expectEqual("a mixed bag", game.look(), "0:UMWJO_WKQQAURB")
+end
+
+-- Which mark is on which item: letter, look, whether the game is asked how it binds, and fields that differ from ITEMS
+
+local ONE_SLOT = "GetContainerItemInfo 1, GetContainerItemQuestInfo 1, "
+local NOT_ASKED, ASKED = ONE_SLOT .. "GetItemInfoInstant 1", ONE_SLOT .. "GetItemInfo 1, GetItemInfoInstant 1"
+
+local function expectMark(name, letter, look, isAsked, fields)
+  local item, before = ITEMS[letter:lower()], {}
+  for field in pairs(fields or {}) do before[field] = item[field] end
+  for field, value in pairs(fields or {}) do item[field] = value end
+  local game = newGame({ [0] = letter })
+  game.open(BACKPACK)
+  expectEqual(name, game.look(), "0:" .. look)
+  expectEqual(name .. ", questions", game.takeQuestions(), isAsked and ASKED or NOT_ASKED)
+  for _ = 1, FRAMES_TO_PLAY do game.nextFrame() end
+  expectEqual(name .. ", no redraw without end", game.takeQuestions(), "")
+  for field in pairs(fields or {}) do item[field] = before[field] end
+end
+
+do
+  local game = newGame({ [0] = "uzs" })
+  game.open(BACKPACK)
+  expectEqual("three swords", game.look(), "0:W+W#W")
+end
+expectMark("armor that binds when equipped", "v", "A+", true)
+expectMark("a knife, but only one", "x", "W+", true, { count = 1 })
+for quality = 0, 5 do
+  expectMark("not worn, quality " .. quality, "u", "W+", true, { quality = quality })
+  expectMark("worn, quality " .. quality, "U", "W#", false, { quality = quality })
+end
+expectMark("gray and bound", "J", "A#", false)
+expectMark("boss loot", "V", "A#", false, { bind = 1 })
+for bindType = 0, 9 do
+  expectMark("bound, bind type " .. bindType, "U", "W#", false, { bind = bindType })
+  if bindType ~= 2 then
+    expectMark("a sword that does not bind when equipped, " .. bindType, "u", "W", true, { bind = bindType })
+    expectMark("armor that does not bind when equipped, " .. bindType, "v", "A", true, { bind = bindType })
+  end
+end
+
+expectMark("200 arrows", "i", "W", false)
+expectMark("200 bound arrows", "I", "W", false)
+expectMark("two knives that bind when equipped", "x", "W", false)
+expectMark("two bound knives", "X", "W", false)
+
+-- Other things that bind, bound and not
+for letter, look in pairs({
+  p = "U", c = "M", b = "J", h = "O", k = "K", l = "Q", q = "Q", m = "U", r = "R", n = "B", f = "Q", o = "Q",
+}) do
+  for bindType = 0, 4 do
+    local name = ("%s, bind type %d"):format(ITEMS[letter].name, bindType)
+    expectMark(name, letter, look, false, { bind = bindType })
+    expectMark(name .. ", bound", letter:upper(), look, false, { bind = bindType })
+  end
+end
+expectMark("a sword that starts a quest", "u", "Q", false, { startsQuest = CARAVAN })
+expectMark("a bound sword that starts a quest", "U", "Q", false, { startsQuest = CARAVAN })
+expectMark("a sword that the game calls a quest item", "u", "Q", false, { isQuestItem = true })
+expectMark("a bound one", "U", "Q", false, { isQuestItem = true })
+
+do -- "Sword of a quest"
+  local game = newGame({ [0] = "wU" }, { log = { CARAVAN } })
+  game.open(BACKPACK)
+  expectEqual("a sword whose quest is not done", game.look(), "0:QW#")
+  game.quests.openWindow(CARAVAN)
+  game.quests.handIn(CARAVAN, "recorded")
+  expectEqual("the same sword once it is done", game.look(), "0:LW#")
 end
 
 do -- "Cloth that a quest asks for", and what is left of it
@@ -758,6 +935,47 @@ do
   game.change({ [0] = "g--" })
   expectEqual("a sign comes back", game.look(), "0:W__ 1:___")
   expectEqual("signs are used again", game.countSigns(), "3 1")
+end
+
+-- Marks follow the pieces
+
+do
+  local game = newGame({ [0] = "u-p", [1] = "-z" })
+  game.options.isInFight = true
+  game.open(BACKPACK, BAG_1)
+  expectEqual("not worn yet", game.look(), "0:W+_U 1:_W#")
+  game.change({ [0] = "--p" })
+  expectEqual("worn", game.look(), "0:__U 1:_W#")
+  game.change({ [0] = "U-p" })
+  expectEqual("taken off", game.look(), "0:W#_U 1:_W#")
+  game.change({ [0] = "u-p" })
+  expectEqual("another one of the same", game.look(), "0:W+_U 1:_W#")
+  game.change({ [0] = "z-p", [1] = "-u" })
+  expectEqual("two swords change places", game.look(), "0:W#_U 1:_W+")
+  game.change({ [0] = "z-u", [1] = "-p" })
+  expectEqual("a potion takes the place", game.look(), "0:W#_W+ 1:_U")
+  game.change({ [0] = "s-U", [1] = "-x" })
+  expectEqual("a sword that never binds, and a stack", game.look(), "0:W_W# 1:_W")
+  game.change({ [0] = "---", [1] = "--" })
+  expectEqual("nothing is left", game.look(), "0:___ 1:__")
+end
+
+do
+  local game = newGame({ [0] = "uU-", [1] = "vp" })
+  game.open(COMBINED)
+  expectEqual("marks in the combined bags", game.look(), "0:W+W#_ 1:A+U")
+  game.reopen({ COMBINED }, { BACKPACK, BAG_1 })
+  game.nextFrame()
+  expectEqual("marks, combined to separate", game.look(), "0:W+W#_ 1:A+U")
+  game.reopen({ BACKPACK, BAG_1 }, { COMBINED })
+  game.nextFrame()
+  expectEqual("marks, separate to combined", game.look(), "0:W+W#_ 1:A+U")
+  game.close(COMBINED)
+  game.bags[0], game.bags[1] = "-pu", "Vs"
+  game.reopen({}, { BACKPACK, BAG_1 })
+  expectEqual("no mark of the items before", game.countSigns(), "4 0")
+  game.nextFrame()
+  expectEqual("other items after the bags were closed", game.look(), "0:_UW+ 1:A#W")
 end
 
 do
@@ -799,7 +1017,8 @@ do
   game.open(COMBINED)
   expectEqual("combined bags", game.look(), "0:W 1:U_ 2:M")
   game.takeQuestions()
-  local ONE_REDRAW = "GetContainerItemInfo 4, GetContainerItemQuestInfo 3, GetItemInfoInstant 3"
+  -- The fourth question is how the sword binds.
+  local ONE_REDRAW = "GetContainerItemInfo 4, GetContainerItemQuestInfo 3, GetItemInfo 1, GetItemInfoInstant 3"
   game.reopen({ COMBINED }, { BACKPACK, BAG_1, BAG_2 })
   expectEqual("no sign before the next frame", game.countSigns(), "3 0")
   game.nextFrame()
@@ -867,7 +1086,7 @@ do
   game.answer("g", true)
   game.nextFrame()
   expectEqual("two answers are one redraw", game.takeQuestions(),
-    "GetContainerItemInfo 2, GetContainerItemQuestInfo 2, GetItemInfoInstant 2")
+    "GetContainerItemInfo 2, GetContainerItemQuestInfo 2, GetItemInfo 2, GetItemInfoInstant 2")
   expectEqual("the item is there after all", game.look(), "0:WW")
   game.answer("g", true)
   game.nextFrame()
@@ -878,6 +1097,71 @@ do
   game.takeQuestions()
   game.nextFrame()
   expectEqual("an old answer asks for no redraw", game.takeQuestions(), "")
+end
+
+-- The type and the quality are known, and how the piece binds is not. It has its sign, and never a guessed mark.
+for name, case in pairs({
+  ["told inside the call"] = { "inside", "0:WW+W" }, ["told later"] = { "later", "0:WWW" },
+}) do
+  local game = newGame({ [0] = "suu" }, { answers = case[1] })
+  game.unknown.u = "bind"
+  game.open(BACKPACK)
+  expectEqual("how it binds is not known: " .. name, game.look(), case[2])
+  for _ = 1, FRAMES_TO_PLAY do game.nextFrame() end
+  expectEqual("how it binds is known by now: " .. name, game.look(), "0:WW+W+")
+  expectEqual("that took one more redraw: " .. name, game.takeQuestions():match("GetContainerItemInfo %d+"),
+    "GetContainerItemInfo 6")
+end
+
+for _, bindType in ipairs({ 2, 0 }) do
+  local game = newGame({ [0] = "uUi" })
+  ITEMS.u.bind = bindType
+  game.unknown.u, game.unknown.i = "bind", "bind"
+  game.open(BACKPACK)
+  expectEqual("bound, and how it binds is not known", game.look(), "0:WW#W")
+  game.takeQuestions()
+  for _ = 1, FRAMES_TO_PLAY do game.nextFrame() end
+  game.answer("u", false)
+  game.answer("i", true) -- a stack, which was not asked about
+  for _ = 1, FRAMES_TO_PLAY do game.nextFrame() end
+  expectEqual("no answer, and one without success", game.takeQuestions(), "")
+  expectEqual("the sign stays without a mark", game.look(), "0:WW#W")
+  game.answer("u", true)
+  game.answer("u", true)
+  expectEqual("the answer itself does not draw", game.takeQuestions(), "")
+  game.nextFrame()
+  expectEqual("the answer is there after all", game.look(), bindType == 2 and "0:W+W#W" or "0:WW#W")
+  expectEqual("two answers are one redraw here too", game.takeQuestions(),
+    "GetContainerItemInfo 3, GetContainerItemQuestInfo 3, GetItemInfo 1, GetItemInfoInstant 3")
+  game.answer("u", true)
+  game.nextFrame()
+  expectEqual("news of a piece that has its mark", game.takeQuestions(), "")
+  ITEMS.u.bind = 2
+end
+
+do
+  local game = newGame({ [0] = "uU" })
+  game.unknown.u = "type"
+  game.open(BACKPACK)
+  expectEqual("no type, no sign and no mark", game.look(), "0:__")
+  game.unknown.u = "bind"
+  game.fire("GET_ITEM_INFO_RECEIVED", ITEMS.u.id, true)
+  game.nextFrame()
+  expectEqual("the type gets known first", game.look(), "0:WW#")
+  game.answer("u", true)
+  game.nextFrame()
+  expectEqual("and then how it binds", game.look(), "0:W+W#")
+
+  game.unknown.u = "bind"
+  game.change({ [0] = "Uu" })
+  expectEqual("forgotten again", game.look(), "0:W#W")
+  game.close(BACKPACK)
+  game.takeQuestions()
+  game.answer("u", true)
+  game.nextFrame()
+  expectEqual("an answer after the bags were closed", game.countSigns() .. game.takeQuestions(), "2 0")
+  game.open(BACKPACK)
+  expectEqual("the next opening", game.look(), "0:W#W+")
 end
 
 for _, isLate in ipairs({ false, true }) do
@@ -901,6 +1185,8 @@ do
   game.changeColor(0, 0.2, 0.3, 0.4)
   game.changeColor(2, 0.9, 0.1, 0.5)
   expectEqual("other colors", game.look(), "0:WWWJ") -- the look compares the rings with the colors of now
+  game.change({ [0] = "uUJd" })
+  expectEqual("marks beside other colors", game.look(), "0:W+W#A#W")
 end
 
 do
@@ -978,6 +1264,26 @@ do
 end
 
 do
+  local game = newGame({ [0] = "uUpVx", [-1] = "k" })
+  game.open(BACKPACK, KEYRING)
+  game.search("potion")
+  expectEqual("marks during a search", game.look(), "0:w+w#Ua#w -1:k")
+  game.change({ [0] = "pvUux" })
+  expectEqual("pieces moved during a search", game.look(), "0:Ua+w#w+w -1:k")
+  game.search("plate")
+  expectEqual("a search for one of them", game.look(), "0:uA+w#w+w -1:k")
+  game.search(nil)
+  expectEqual("marks after the search", game.look(), "0:UA+W#W+W -1:K")
+
+  game.typeCommand()
+  game.pointAt(2)
+  expectEqual("the highlight over marks", game.readHighlight(), "..**.")
+  expectEqual("the marks below it", game.look(), "0:UA+W#W+W -1:K")
+  game.search("plate")
+  expectEqual("the highlight over dark marks", game.readHighlight() .. " " .. game.look(), "..**. 0:uA+w#w+w -1:k")
+end
+
+do
   local game = newGame({ [0] = "sgp-g" })
   game.open(BACKPACK)
   game.typeCommand()
@@ -1011,6 +1317,21 @@ do
   game.ns.switchSigns(true)
   expectEqual("switched on again", game.look(), "0:WWU_W")
   expectEqual("the highlight with signs again", game.readHighlight(), "*.*..")
+end
+
+do
+  local game = newGame({ [0] = "uUv" })
+  game.unknown.v = "bind"
+  game.open(BACKPACK)
+  expectEqual("marks before the switch", game.look(), "0:W+W#A")
+  game.ns.switchSigns(false)
+  expectEqual("marks switched off", game.look(), "0:___")
+  game.answer("v", true)
+  game.nextFrame()
+  expectEqual("marks stay off", game.look(), "0:___")
+  game.takeQuestions()
+  game.ns.switchSigns(true)
+  expectEqual("marks at once, one of them told meanwhile", game.look(), "0:W+W#A+")
 end
 
 for _, isOff in ipairs({ true, false }) do
@@ -1129,6 +1450,13 @@ do
   end
   game.explain(0, 5)
   expectEqual("new frames for the tooltip", #game.created, created)
+  game.change({ [1] = "uU" })
+  for slot = 1, 2 do
+    game.takeQuestions()
+    expectEqual("nothing to say of a mark", game.explain(1, slot), "")
+    expectEqual("nor to ask", game.takeQuestions(), NOT_ASKED)
+  end
+  game.change({ [1] = "wl" })
 
   -- Off: no sign and no line
   game.ns.switchSigns(false)
@@ -1247,14 +1575,17 @@ do
   local SIZES = { [-1] = 16, [0] = 16, 24, 24, 24, 24 }
   local game = newGame({})
   for bag, size in pairs(SIZES) do game.bags[bag] = fillBag(size, "psqacgbhr") end
-  local ONE_REDRAW = "GetContainerItemInfo 128, GetContainerItemQuestInfo 128, GetItemInfoInstant 128"
+  -- 48 of these items are swords and plate that are not bound.
+  local SLOTS = "GetContainerItemInfo 128, GetContainerItemQuestInfo 128, "
+  local ONE_REDRAW = SLOTS .. "GetItemInfo 48, GetItemInfoInstant 128"
   local ALL = { BACKPACK, BAG_1, BAG_2, BAG_3, BAG_4, KEYRING }
   local before = #game.created
   game.open(unpack(ALL))
   expectEqual("six bags opened in one frame", game.takeQuestions(), ONE_REDRAW)
   expectEqual("nobody asks about quests", game.quests.takeCounts(), "")
   expectEqual("signs of 128 slots", game.countSigns(), "128 128")
-  expectEqual("a sign is a frame with four pictures", #game.created - before, 128 * 5)
+  expectEqual("a sign is a frame with four pictures of its own, a word, and three pictures for the lock",
+    #game.created - before, 128 * 9)
 
   before = #game.created
   for _ = 1, 20 do game.fire("BAG_UPDATE", 0) end
@@ -1269,12 +1600,25 @@ do
   expectEqual("all bags closed and opened again", game.takeQuestions(), ONE_REDRAW)
   expectEqual("nothing new after the first redraw", #game.created - before, 0)
 
+  -- What the marks cost
+  for letter, questions in pairs({ u = "GetItemInfo 128, ", U = "", X = "", x = "", p = "" }) do
+    local changed = {}
+    for bag, size in pairs(SIZES) do changed[bag] = fillBag(size, letter) end
+    game.change(changed)
+    expectEqual("128 slots with " .. letter, game.takeQuestions(), SLOTS .. questions .. "GetItemInfoInstant 128")
+  end
+  expectEqual("nothing new for other marks", #game.created - before, 0)
+  local changed = {}
+  for bag, size in pairs(SIZES) do changed[bag] = fillBag(size, "psqacgbhr") end
+  game.change(changed)
+  expectEqual("the mixed bags once more", game.takeQuestions(), ONE_REDRAW)
+
   game.change({ [1] = fillBag(24, "-") })
   expectEqual("an empty slot is one question", game.takeQuestions(),
-    "GetContainerItemInfo 128, GetContainerItemQuestInfo 104, GetItemInfoInstant 104")
+    "GetContainerItemInfo 128, GetContainerItemQuestInfo 104, GetItemInfo 39, GetItemInfoInstant 104")
   game.unknown.p = "quality"
-  game.change({ [1] = "p" .. fillBag(23, "-"), [2] = fillBag(24, "s"), [3] = fillBag(24, "s"), [4] = fillBag(24, "s"),
-    [0] = fillBag(16, "s"), [-1] = fillBag(16, "s") })
+  game.change({ [1] = "p" .. fillBag(23, "-"), [2] = fillBag(24, "c"), [3] = fillBag(24, "c"), [4] = fillBag(24, "c"),
+    [0] = fillBag(16, "c"), [-1] = fillBag(16, "c") })
   expectEqual("a missing quality is a fourth question", game.takeQuestions(),
     "GetContainerItemInfo 128, GetContainerItemQuestInfo 105, GetItemInfo 1, GetItemInfoInstant 105")
   game.unknown.p = "type"
@@ -1290,11 +1634,12 @@ do
     done = { WOLVES, CARAVAN }, log = { DELIVERY }, leftovers = { f = { WOLVES, 10 } },
   })
   local SLOTS = "GetContainerItemInfo 128, GetContainerItemQuestInfo 128, "
+  local GEAR = "GetItemCount 10, GetItemInfo 44, " -- how 44 swords and plates bind
   local NOTED = "HaveQuestData 1, IsOnQuest 1, IsQuestFlaggedCompleted 11, IsRepeatableQuest 1"
   game.takeQuestions()
   game.open(BACKPACK, BAG_1, BAG_2, BAG_3, BAG_4, KEYRING)
   expectEqual("ten checks and one more", game.look():match("0:%a+"), "0:LLLLLLLLLLLUWQAM")
-  expectEqual("questions with ten items", game.takeQuestions(), SLOTS .. "GetItemCount 10, GetItemInfoInstant 128")
+  expectEqual("questions with ten items", game.takeQuestions(), SLOTS .. GEAR .. "GetItemInfoInstant 128")
   expectEqual("the log is read once", game.quests.takeCounts(), "GetInfo 2, GetNumQuestLogEntries 1, "
     .. "GetNumQuestObjectives 1, GetQuestLogSpecialItemInfo 1, GetQuestObjectives 1, GetTitleForQuestID 1, "
     .. "HaveQuestData 2, IsFailed 1, IsOnQuest 1, IsQuestFlaggedCompleted 11, IsRepeatableQuest 1")
@@ -1303,7 +1648,7 @@ do
   for _ = 1, 20 do game.fire("BAG_UPDATE", 0) end
   game.pass(0)
   expectEqual("questions after forty events", game.takeQuestions(),
-    SLOTS .. "GetItemCount 11, GetItemInfoInstant 128") -- one of them to tidy up, all fangs being one item
+    SLOTS .. GEAR:gsub("10", "11") .. "GetItemInfoInstant 128") -- one of them to tidy up, all fangs being one item
   expectEqual("the log is read once after forty events",
     game.quests.takeCounts():match("GetNumQuestLogEntries %d+"), "GetNumQuestLogEntries 1")
   game.fire("BAG_UPDATE", 0)

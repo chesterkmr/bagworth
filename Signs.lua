@@ -1,6 +1,7 @@
 -- The round signs on the items in the game's open bags. The picture of a sign says which type the item has, and its
--- ring has the color of the quality. Also the switch for them, the list that says what each picture means, and the
--- reason in the tooltip of an item that is left over from a finished quest.
+-- ring has the color of the quality. On weapons and armor the sign also has a mark in the lower right corner: "BoE" if
+-- the piece binds when equipped, a lock if it is bound. Also the switch for the signs, the list that says what each
+-- picture means, and the reason in the tooltip of an item that is left over from a finished quest.
 -- They lie over the slots of the game. Never write a field of a bag window or of a slot, hook one or give one a script,
 -- and never create a frame inside one: the game could then block using items in combat. A sign gets neither the mouse
 -- nor a script, so that every click goes through to the slot.
@@ -15,6 +16,7 @@ local RAISE = 4 -- above the item button: over its cooldown, and below the overl
 local QUIET_BRIGHTNESS = 0.7 -- of the ring of gray and white items, because most items are one of the two
 local LIGHT_DISC = 0.8 -- how bright the disc of a left over item is. All others are black
 local SHADE_ALPHA = 0.8 -- as dark as the game makes a slot
+local LOCK_DISC_SIZE, LOCK_WIDTH, LOCK_HEIGHT = 14, 9, 11.25
 local WHITE = { r = 1, g = 1, b = 1 }
 
 -- The game's mask for round portraits. Shown as a picture, it is a white circle that reaches the edges.
@@ -39,35 +41,54 @@ local ICON_START, ICON_END = 0.06, 0.94 -- of a file, which has a border around 
 local ICON_FILE_SIZE = 64 -- in pixels, which a picture inside a text needs to know
 local LEGEND_SIZE = 14
 
-local function createCircle(sign, layer, size)
+-- middle: the part of the sign on whose middle it lies, nil if it gets its place later
+local function createCircle(sign, layer, size, middle)
   local circle = sign:CreateTexture(nil, layer)
   circle:SetTexture(CIRCLE)
   circle:SetSize(size, size)
-  circle:SetPoint("CENTER", sign, "CENTER", 0, 0)
+  if middle then
+    circle:SetPoint("CENTER", middle, "CENTER", 0, 0)
+  end
   return circle
 end
 
--- Returns a frame that can lie over a slot. Whoever creates it gives it its place.
+-- Returns a frame that can lie over a slot, with the parts of both marks. Whoever creates it gives it its place.
 function ns.createSign(parent)
   local sign = CreateFrame("Frame", nil, parent)
   sign:SetSize(SIZE, SIZE)
-  sign.ring = createCircle(sign, "BACKGROUND", SIZE)
-  sign.disc = createCircle(sign, "BORDER", DISC_SIZE)
+  sign.ring = createCircle(sign, "BACKGROUND", SIZE, sign)
+  sign.disc = createCircle(sign, "BORDER", DISC_SIZE, sign)
   sign.picture = sign:CreateTexture(nil, "ARTWORK")
-  sign.shade = createCircle(sign, "OVERLAY", SIZE)
+  sign.shade = createCircle(sign, "OVERLAY", SIZE, sign)
   sign.shade:SetVertexColor(0, 0, 0, SHADE_ALPHA)
+
+  -- The font of the number of a stack, not one of Fonts.xml: with a large Text Size the word would not fit into a slot.
+  sign.word = sign:CreateFontString(nil, "ARTWORK", "NumberFontNormal")
+  sign.word:SetText("BoE")
+  sign.lockDisc = createCircle(sign, "BORDER", LOCK_DISC_SIZE)
+  sign.lockDisc:SetVertexColor(0, 0, 0)
+  sign.lock = sign:CreateTexture(nil, "ARTWORK")
+  sign.lock:SetAtlas("communities-icon-lock")
+  sign.lock:SetSize(LOCK_WIDTH, LOCK_HEIGHT)
+  sign.lock:SetPoint("CENTER", sign.lockDisc, "CENTER", 0, 0)
+  sign.lockShade = createCircle(sign, "OVERLAY", LOCK_DISC_SIZE, sign.lockDisc)
+  sign.lockShade:SetVertexColor(0, 0, 0, SHADE_ALPHA)
   return sign
 end
 
--- Puts the sign into the corner of a slot. A new parent changes the level, so call this after SetParent.
+-- Puts the sign into the upper right corner of a slot, and its marks into the lower right one. A new parent changes the
+-- level, so call this after SetParent.
 function ns.placeSign(sign, slot)
   sign:SetPoint("TOPRIGHT", slot, "TOPRIGHT", 0, 0)
   sign:SetFrameLevel(slot:GetFrameLevel() + RAISE)
+  sign.word:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -5, 2) -- where the number of a stack stands
+  sign.lockDisc:SetPoint("CENTER", slot, "BOTTOMRIGHT", -8, 8)
 end
 
 -- Shows the sign with the look it needs. Sets every part each time, because the sign may have had another look before.
 -- kind: one of PICTURES. isShaded: true while the game darkens the slot, false otherwise.
-function ns.drawSign(sign, kind, quality, isShaded)
+-- mark: "boe" for the word, "bound" for the lock, nil for none.
+function ns.drawSign(sign, kind, quality, isShaded, mark)
   local color = ColorManager.GetColorDataForItemQuality(quality) or WHITE
   local isQuiet = quality <= Enum.ItemQuality.Common
   local brightness = isQuiet and QUIET_BRIGHTNESS or 1
@@ -97,6 +118,14 @@ function ns.drawSign(sign, kind, quality, isShaded)
   picture:SetPoint("CENTER", sign, "CENTER", art.x or 0, art.y or 0)
 
   sign.shade:SetShown(isShaded)
+
+  local wordBrightness = isShaded and 1 - SHADE_ALPHA or 1 -- what the black of the game makes of a white number
+  sign.word:SetTextColor(wordBrightness, wordBrightness, wordBrightness)
+  sign.word:SetShown(mark == "boe")
+  local isLocked = mark == "bound"
+  sign.lockDisc:SetShown(isLocked)
+  sign.lock:SetShown(isLocked)
+  sign.lockShade:SetShown(isLocked and isShaded)
   sign:Show()
 end
 
@@ -135,8 +164,8 @@ local eventFrame = CreateFrame("Frame")
 local signs = {} -- one per filled slot, created on first use, then reused from the first on
 local isRedrawQueued = false
 
--- Item IDs, both emptied by each redraw: those whose type or quality the game did not know, and those that arrived
--- since it began.
+-- Item IDs, both emptied by each redraw: those of which the game did not know the type, the quality or how they bind,
+-- and those that arrived since it began.
 local missing, arrived = {}, {}
 
 -- BaggregateDB.itemSigns: false while the player has switched the signs off. Anything else counts as on.
@@ -176,6 +205,15 @@ local function readSign(bag, slot)
   return item, leftover and "leftover" or kind, leftover
 end
 
+-- Returns the mark for ns.drawSign, nil for none, and whether that is because the game does not know yet how the item
+-- binds. Then the call makes the game load the item, as ns.readSlot does. A bound piece needs no such question.
+local function readMark(item, kind)
+  if kind ~= "weapon" and kind ~= "armor" or item.count > 1 then return end
+  if item.isBound then return "bound" end
+  local _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = C_Item.GetItemInfo(item.link)
+  return bindType == Enum.ItemBind.OnEquip and "boe" or nil, bindType == nil
+end
+
 local function redraw()
   isRedrawQueued = false
   if not followWindows() then return end
@@ -199,8 +237,12 @@ local function redraw()
           local sign = signs[used]
           sign:SetParent(window)
           ns.placeSign(sign, button)
+          local mark, isLoading = readMark(item, kind)
           -- The game shows one dark picture for all its reasons, such as the search and the bank. Only read it.
-          ns.drawSign(sign, kind, item.quality, button.ItemContextOverlay:IsShown())
+          ns.drawSign(sign, kind, item.quality, button.ItemContextOverlay:IsShown(), mark)
+          if isLoading then
+            missing[item.itemID] = true
+          end
         elseif item then
           missing[item.itemID] = true
         end
@@ -211,7 +253,7 @@ local function redraw()
     signs[index]:Hide()
   end
 
-  -- An event inside ns.readSlot comes before its item is in "missing", so the handler did not ask for a redraw.
+  -- An event inside a call comes before its item is in "missing", so the handler did not ask for a redraw.
   for itemID in pairs(missing) do
     if arrived[itemID] then
       ns.redrawSigns()

@@ -386,19 +386,19 @@ do
   })
   expectSlot("an empty slot", game, 0, 1, nil, "GetContainerItemInfo")
   expectSlot("armor that can be worn and starts a quest", game, 0, 2, {
-    itemID = 600, link = "shield", name = "Shield", quality = 3, isBound = true, classID = 4, subclassID = 6,
-    isWearable = true, isQuestItem = false, startsQuest = 1423,
+    itemID = 600, link = "shield", name = "Shield", quality = 3, count = 1, isBound = true, classID = 4,
+    subclassID = 6, isWearable = true, isQuestItem = false, startsQuest = 1423,
   }, NO_PRICE)
   expectSlot("armor that cannot be worn", game, 0, 3, {
-    itemID = 5514, link = "agate", name = "Mana Agate", quality = 1, isBound = true, classID = 4, subclassID = 0,
-    isWearable = false, isQuestItem = false,
+    itemID = 5514, link = "agate", name = "Mana Agate", quality = 1, count = 1, isBound = true, classID = 4,
+    subclassID = 0, isWearable = false, isQuestItem = false,
   }, NO_PRICE)
   expectSlot("a quest item", game, 3, 1, {
-    itemID = 750, link = "meat", name = "Tough Wolf Meat", quality = 1, isBound = false, classID = 12, subclassID = 0,
-    isQuestItem = true,
+    itemID = 750, link = "meat", name = "Tough Wolf Meat", quality = 1, count = 8, isBound = false, classID = 12,
+    subclassID = 0, isQuestItem = true,
   }, NO_PRICE)
   expectSlot("a key in the keyring", game, -1, 2, {
-    itemID = 700, link = "skeleton key", name = "Skeleton Key", quality = 2, isBound = false, classID = 13,
+    itemID = 700, link = "skeleton key", name = "Skeleton Key", quality = 2, count = 1, isBound = false, classID = 13,
     subclassID = 0, isQuestItem = false,
   }, NO_PRICE)
 end
@@ -409,8 +409,8 @@ do
     hasNoValue = true, loaded = true,
   }
   local expected = {
-    itemID = 268580, link = "limb", name = "Intact Limb", quality = 1, isBound = false, classID = 12, subclassID = 0,
-    isQuestItem = true,
+    itemID = 268580, link = "limb", name = "Intact Limb", quality = 1, count = 25, isBound = false, classID = 12,
+    subclassID = 0, isQuestItem = true,
   }
   local bags = bagsWith({ link = "limb", count = 25 })
   expectSlot("a quality that only GetItemInfo knows", newGame(bags, { limb = limb }), 0, 1, expected, WITH_QUALITY)
@@ -427,7 +427,7 @@ end
 do -- GetItemInfoInstant does not answer. Only GetItemInfo makes the game load the item, so that one is asked as well.
   local unknown = { id = 100, name = "Cloth", icon = 501, slotQuality = 1, quality = 3 }
   local expected = {
-    itemID = 100, link = "cloth", name = "Cloth", quality = 1, isBound = false, isQuestItem = false,
+    itemID = 100, link = "cloth", name = "Cloth", quality = 1, count = 20, isBound = false, isQuestItem = false,
   }
   local game = newGame(bagsWith(CLOTH), { cloth = unknown }, missingLater)
   expectSlot("a type that nobody knows yet", game, 0, 1, expected, WITH_QUALITY)

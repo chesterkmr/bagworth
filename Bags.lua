@@ -21,6 +21,8 @@ end
 -- Returns what is in one slot of any bag, the keyring included, and nil for an empty slot. Asks for no price.
 -- What the game does not tell is nil. While that is the type or the quality, the game loads the item and then fires
 -- GET_ITEM_INFO_RECEIVED.
+--   count: how many lie in the slot
+--   isBound: whether this piece is bound to the character
 --   isWearable: whether any character can wear it, only for what the game counts as armor
 --   startsQuest: the ID of the quest that the item starts
 function ns.readSlot(bag, slot)
@@ -45,6 +47,7 @@ function ns.readSlot(bag, slot)
     link = link,
     name = slotInfo.itemName,
     quality = quality,
+    count = slotInfo.stackCount,
     isBound = slotInfo.isBound,
     classID = classID,
     subclassID = subclassID,
