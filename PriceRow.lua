@@ -1,7 +1,8 @@
 -- The price row: round signs for the types of items on the left, the price in the middle, the rarities on the right,
--- and a gear at the end. Its signs and their names, its two settings, and how it looks.
--- Shows what ns.sumUp in Summary.lua returns, with every part where ns.layOutPriceRow in RowLayout.lua says. Does not
--- read bags or add up prices.
+-- and a gear at the end. Its signs and their names, its two settings, how it looks, where it stands at the bags, what
+-- happens while the player points at a sign, and when it opens and closes.
+-- Shows what ns.sumUp in Summary.lua returns, with every part where ns.layOutPriceRow in RowLayout.lua says, at the
+-- place that ns.findPriceRowSpot there finds. Does not read bags or add up prices.
 
 local _, ns = ...
 
@@ -94,6 +95,8 @@ end
 
 local DEFAULT_SIZE = 100
 
+local drawAnew -- brings an open row up to date at once, see below
+
 function ns.getRowSize()
   for _, size in ipairs(ns.ROW_SIZES) do
     if size == BaggregateDB.rowSize then return size end
@@ -103,6 +106,7 @@ end
 
 function ns.setRowSize(size)
   BaggregateDB.rowSize = size ~= DEFAULT_SIZE and size or nil
+  drawAnew()
 end
 
 function ns.isInRow(key)
@@ -122,11 +126,13 @@ function ns.putInRow(key, isIn)
     saved[key] = isIn
   end
   BaggregateDB.rowSigns = next(saved) ~= nil and saved or nil
+  drawAnew()
 end
 
 -- Puts everything on the page of the row back to how it was at first, also whether it opens with the bags.
 function ns.resetRowSettings()
   BaggregateDB.rowSize, BaggregateDB.rowSigns, BaggregateDB.opensWithBags = nil, nil, nil
+  drawAnew()
 end
 
 -- One sign, for the row and for its page in the options
@@ -363,4 +369,342 @@ function ns.fillPriceRow(row, summary, pointed)
     sign.light:SetShown(isPointed)
     sign.lightHole:SetShown(isPointed)
   end
+end
+
+-- Adds up what lies in the bags, for the row and for its preview. Asks each time what the items are, because what is
+-- left over from a quest can change without any change in the bags.
+-- items: the list from ns.startBagWatch. Returns what ns.sumUp does.
+function ns.sumUpBags(items)
+  for _, item in ipairs(items) do
+    item.kind = ns.getSign(item)
+    item.mark = ns.getMark(item, item.kind)
+  end
+  return ns.sumUp(items)
+end
+
+-- The row in the game
+
+local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand in one column
+local GAP_ABOVE_BAGS, GAP_BESIDE_BAGS = 8, 11 -- as RowLayout.lua looks for room
+local WIDTH_WITHOUT_BAGS, PLACE_WITHOUT_BAGS = 430, 440 -- the second from the top of the screen to the lower edge
+local HINT_GAP = 2 -- between the tooltip and what it hangs on
+
+-- A plain frame that hangs on a bag window. Never let a window or a slot of the game hang on it or lie in it: the game
+-- could then block moving the row, or using items, in a fight.
+local priceRow = ns.createPriceRow(UIParent, "BaggregatePriceRow")
+priceRow:Hide()
+priceRow:SetFrameStrata("MEDIUM")
+priceRow:SetToplevel(true)
+priceRow:EnableMouse(true) -- so that no click falls through, also none on a sign
+priceRow:SetClampedToScreen(true)
+priceRow:SetDontSavePosition(true)
+table.insert(UISpecialFrames, "BaggregatePriceRow") -- Escape closes it
+ns.priceRow = priceRow
+
+local items -- the last list from the bags, for redraws without a scan
+local summary -- what they add up to, nil until the first drawing
+local pointed -- the key of the sign that is pointed at, nil for none
+local need -- the width of the widest text when the row last made room for it, nil to let it do so anew
+local isRoomMissing = false -- whether there is a wider one by now, which waits until no sign is pointed at
+local side -- of the bags: that of ns.findPriceRowSpot, nil without a bag window
+local isRedrawQueued = false
+
+-- Not IsShown: with the interface hidden the row can count as shown before OnShow ever ran. And when the interface
+-- comes back, it is visible before that.
+local function isDrawn()
+  return priceRow:IsVisible() and summary ~= nil
+end
+
+-- key: of the sign that has the items. count: how many of them no open bag shows
+local function explainMissing(key, count, isAnyWindowOpen)
+  local text = count .. " items are in closed bags."
+  if not isAnyWindowOpen then
+    text = "Highlighting works only in the game's own bag windows."
+  elseif count == 1 then
+    text = "1 item is in a closed bag."
+  end
+  local sign, edge = priceRow.signs[key], signByKey[key].side == "right" and "RIGHT" or "LEFT"
+  GameTooltip:SetOwner(sign, "ANCHOR_NONE")
+  if side == nil or side == "above" then
+    GameTooltip:SetPoint("BOTTOM" .. edge, sign, "TOP" .. edge, 0, HINT_GAP)
+  else -- below the whole row, whose signs can stand in several lines. Offsets count in units of the tooltip.
+    local below = (sign:GetBottom() - priceRow:GetBottom()) * priceRow:GetScale()
+    GameTooltip:SetPoint("TOP" .. edge, sign, "BOTTOM" .. edge, 0, -below - HINT_GAP)
+  end
+  GameTooltip_SetTitle(GameTooltip, text, NORMAL_FONT_COLOR)
+  GameTooltip:Show()
+end
+
+-- The only place that changes what is pointed at. Sets everything every time, also for the same sign.
+-- key: that of the sign, nil for none
+local function pointAt(key)
+  ns.clearHighlight() -- first, so that no error below can leave the bags dark
+  if pointed then -- the tooltip is shared: while the player points at a bag item, it belongs to that item
+    ns.hideTooltip(priceRow.signs[pointed])
+  end
+  pointed = key
+  ns.fillPriceRow(priceRow, summary, key)
+
+  local group = key and summary.groups[key]
+  -- A hidden row does not hide what lies over the slots, so nothing may appear while it is hidden. Without items
+  -- everything would be dark.
+  if group and priceRow:IsVisible() then
+    local missing, isAnyWindowOpen = ns.highlight(group.items)
+    if missing and missing > 0 then
+      explainMissing(key, missing, isAnyWindowOpen)
+    end
+  end
+  if not key and isRoomMissing then
+    -- On the next frame, because between two signs the mouse leaves the first before it enters the second.
+    ns.redrawPriceRow()
+  end
+end
+
+-- Asks for the focus and for the place, because each alone can be wrong. A sign below another window has its place
+-- under the mouse but not the focus. It gets no OnEnter, so no OnLeave would ever end its highlight. And when the row
+-- has just moved under a mouse that did not, the focus may still be on the old sign.
+local function findSignUnderMouse()
+  local isOnSigns = false
+  for key, sign in pairs(priceRow.signs) do
+    if sign:IsMouseMotionFocus() then
+      -- First, because on the edge between two signs the mouse has its place in both.
+      if sign:IsShown() and sign:IsMouseOver() then return key end
+      isOnSigns = true
+    end
+  end
+  if not isOnSigns then return end
+
+  for key, sign in pairs(priceRow.signs) do
+    if sign:IsShown() and sign:IsMouseOver() then return key end
+  end
+end
+
+-- Returns the window of the game with its scale and its edges in units of UIParent, nil while it is hidden or has no
+-- place yet. Frames answer in units of their own scale, and the game shrinks its bags.
+local function measureFrame(window)
+  if not window:IsVisible() or not window:GetLeft() then return end
+  local scale = window:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  return {
+    window = window, scale = scale,
+    left = window:GetLeft() * scale, right = window:GetRight() * scale,
+    top = window:GetTop() * scale, bottom = window:GetBottom() * scale,
+  }
+end
+
+-- Returns what ns.findPriceRowSpot needs to know, nil when no bag window is shown.
+local function measureBags()
+  local columns, inTheWay = {}, {}
+  for _, window in ipairs(ns.bagWindows) do
+    local bag = measureFrame(window)
+    if bag then
+      table.insert(inTheWay, bag)
+      local place = #columns + 1
+      for index, other in ipairs(columns) do
+        if math.abs(bag.left - other.left) < SAME_COLUMN then
+          place = index
+        end
+      end
+      if not columns[place] or bag.top > columns[place].top then
+        columns[place] = bag -- the highest window stands for its column
+      end
+    end
+  end
+  if #columns == 0 then return end
+  table.sort(columns, function(one, other) return one.left > other.left end)
+
+  local bank = measureFrame(BankFrame)
+  if bank then
+    table.insert(inTheWay, bank)
+  end
+  return {
+    columns = columns, inTheWay = inTheWay, bankRight = bank and bank.right, screenHeight = UIParent:GetHeight(),
+    -- The game lays out its bags from there too.
+    rightEnd = UIParent:GetWidth() - EditModeUtil:GetRightActionBarWidth(),
+    size = ns.getRowSize(),
+  }
+end
+
+-- Works out anew where the row stands and where everything in it does. Signs can change their places, so look
+-- afterwards what is under the mouse.
+local function arrange()
+  ns.clearHighlight() -- first, as in pointAt, which has to follow
+  if not need then
+    need, isRoomMissing = ns.measurePriceRow(priceRow, summary), false
+  end
+
+  local counts = { left = 0, right = 0 }
+  for _, sign in ipairs(SIGNS) do
+    if ns.isInRow(sign.key) then
+      counts[sign.side] = counts[sign.side] + 1
+    end
+  end
+  local function getLayout(width, size)
+    return ns.layOutPriceRow({
+      width = width, left = counts.left, right = counts.right, widest = need, textSize = ns.scale(1), size = size,
+      prices = #priceRow.prices,
+    })
+  end
+
+  local bags = measureBags()
+  local spot
+  if bags then
+    spot = ns.findPriceRowSpot(bags, getLayout)
+  else
+    local scale = ns.getRowSize() / 100
+    spot = { scale = scale, plan = getLayout(WIDTH_WITHOUT_BAGS / scale, scale) }
+  end
+  side = spot.side
+
+  priceRow:SetScale(spot.scale)
+  ns.arrangePriceRow(priceRow, spot.plan)
+  priceRow:ClearAllPoints()
+  -- Offsets count in units of the row. Where it would stick out at the top of the screen, the client pushes it down.
+  if side == "left" then
+    priceRow:SetPoint("TOPRIGHT", spot.window, "TOPLEFT", -GAP_BESIDE_BAGS / spot.scale, 0)
+  elseif side == "right" then
+    priceRow:SetPoint("TOPLEFT", spot.window, "TOPRIGHT", GAP_BESIDE_BAGS / spot.scale, 0)
+  elseif side then
+    priceRow:SetPoint("BOTTOMLEFT", spot.window, "TOPLEFT", 0, GAP_ABOVE_BAGS / spot.scale)
+  else
+    priceRow:SetPoint("BOTTOM", UIParent, "TOP", 0, -PLACE_WITHOUT_BAGS / spot.scale)
+  end
+end
+
+-- Shows what is in the bags now. Nothing moves, unless a text got too wide. And not even then while the player points
+-- at a sign: that waits until pointAt asks for another redraw.
+local function draw()
+  ns.clearHighlight() -- first, as in pointAt, which follows
+  summary = ns.sumUpBags(items)
+  isRoomMissing = need ~= nil and ns.measurePriceRow(priceRow, summary) > need
+  if isRoomMissing and not findSignUnderMouse() then
+    need = nil
+  end
+  if not need then
+    arrange()
+  end
+  pointAt(findSignUnderMouse())
+end
+
+-- For whatever changes the room that the texts need: a setting of the row, the Text Size, and colorblind mode.
+function drawAnew()
+  need = nil
+  if isDrawn() then
+    draw()
+  end
+end
+
+-- Joins everything that happens in one frame into one redraw on the next, and does nothing while the row is hidden.
+function ns.redrawPriceRow()
+  if isRedrawQueued or not priceRow:IsVisible() then return end
+  isRedrawQueued = true
+  C_Timer.After(0, function()
+    isRedrawQueued = false
+    if isDrawn() then
+      draw()
+    end
+  end)
+end
+
+for key, sign in pairs(priceRow.signs) do
+  sign:SetScript("OnEnter", function() pointAt(key) end)
+  sign:SetScript("OnLeave", function() pointAt(nil) end)
+end
+priceRow:SetScript("OnShow", function()
+  need = nil
+  ns.startBagWatch(priceRow, function(list)
+    items = list
+    draw()
+  end)
+end)
+priceRow:SetScript("OnHide", function()
+  pointAt(nil)
+  ns.stopBagWatch(priceRow)
+end)
+
+-- Opening and closing
+
+-- What the command does.
+function ns.togglePriceRow()
+  priceRow:SetShown(not priceRow:IsShown())
+end
+
+-- Runs after the game has laid out its bag windows, which it does whenever one opens, closes or moves.
+-- Only the first bag opens the row and only the last one closes it. In between it stays as the player leaves it.
+-- When the player swaps a bag or switches between combined and separate bags, the game closes the bags and opens them
+-- again in one frame. Nothing tells that they will come back, so the row closes too. leftOpen says how it was.
+-- When the whole interface is hidden, for example by a movie, no bag has closed. The row comes back with it.
+-- BaggregateDB.opensWithBags: false if the first bag should not open it. Anything else counts as on.
+local bagsWereOpen = false
+local leftOpen -- whether the row was open when the last bag closed, nil from the next frame on
+local isBehindBags = false -- until the next frame, because the game may raise the bags after the row has opened
+local function followBags()
+  if not UIParent:IsShown() then return end
+  local bagsAreOpen = false
+  for _, window in ipairs(ns.bagWindows) do
+    if window:IsVisible() and window:GetID() ~= Enum.BagIndex.Keyring then
+      bagsAreOpen = true
+    end
+  end
+  if bagsAreOpen ~= bagsWereOpen then
+    bagsWereOpen, isBehindBags = bagsAreOpen, bagsAreOpen
+    if not bagsAreOpen then
+      leftOpen = priceRow:IsShown()
+      priceRow:Hide()
+    elseif leftOpen or leftOpen == nil and BaggregateDB.opensWithBags ~= false then
+      priceRow:Show()
+    end
+  end
+  if isDrawn() then
+    arrange()
+    pointAt(findSignUnderMouse()) -- other items can glow now, although no sum has changed
+  end
+end
+
+-- Follows the bags once more on the next frame, if the game has laid them out or the bank is open by then.
+-- Where nothing beside the bags has room, row and bags overlap, and the game raises a bag window only after the row has
+-- opened. So this look raises the row, but only when it has just come there: bags that are clicked later, or a window
+-- that is put on them, stay in front.
+-- hadRoom: whether the row did not lie over the bags before.
+local isLookQueued, wereBagsLaidOut = false, false
+local function queueLook(hadRoom)
+  if isLookQueued then return end
+  isLookQueued = true
+  C_Timer.After(0, function()
+    isLookQueued = false
+    if wereBagsLaidOut or BankFrame:IsVisible() then
+      wereBagsLaidOut = false
+      followBags()
+      if (isBehindBags or hadRoom) and side == "over" and priceRow:IsVisible() then
+        priceRow:Raise()
+      end
+      isBehindBags = false
+    end
+    leftOpen = nil -- last, because the look itself may find the bags closed
+  end)
+end
+
+-- Lets the row follow the bags. Call this once, when the saved settings are there, because the bags open the row and
+-- that needs them.
+function ns.startPriceRow()
+  hooksecurefunc("UpdateContainerFrameAnchors", function()
+    local hadRoom = side ~= "over"
+    need = nil -- when the bags move, the signs may also go back to fewer lines
+    followBags()
+    wereBagsLaidOut = true
+    queueLook(hadRoom) -- another addon may move the bags after this
+  end)
+  -- The game may close the bags while the interface is hidden, and then lays out nothing when it comes back.
+  EventRegistry:RegisterCallback("UI.TopLevelParentShown", function()
+    wereBagsLaidOut = true
+    queueLook()
+  end, priceRow)
+  -- Open bags are not laid out again when the bank opens, which may take the room beside them.
+  -- The bank window opens at this event and has its final width only at the end of it, so look a frame later.
+  -- The event also comes at a vendor or a mailbox.
+  priceRow:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+  priceRow:SetScript("OnEvent", function() queueLook(side ~= "over") end)
+
+  EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", ns.redrawPriceRow, priceRow)
+  EventRegistry:RegisterCallback("Baggregate.TextSize", drawAnew, priceRow)
+  CVarCallbackRegistry:RegisterCallback("colorblindMode", drawAnew, priceRow)
 end

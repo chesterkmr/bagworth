@@ -100,7 +100,8 @@ local function newGame(world, saved, arrival)
   quests.all, quests.log, quests.done = world.all, world.log, world.done
   local character = copy(saved) or {}
   local countsFrom = 0 -- the time from which the game counts right
-  local areBagsOpen, isRedrawQueued, drawn = true, false, nil
+  local areBagsOpen = true
+  local drawn = {} -- what the signs and the price row have drawn last
   local ns = {}
 
   local function countIn(slots, itemID)
@@ -116,8 +117,8 @@ local function newGame(world, saved, arrival)
     return world.bags[slot]
   end
 
-  -- Of the signs only when they are drawn: on the next frame, after each change in the bags and whenever Leftovers.lua
-  -- asks for it. Writes down everything that ever had a check.
+  -- Of the signs and of the price row only when they are drawn: on the next frame, after each change in the bags and
+  -- whenever Leftovers.lua asks for it. Writes down everything that ever had a check.
   local function describe(index)
     if not world.bags[index] then return "-" end
     local item = ns.readSlot(0, index) -- nil while the game does not know the bags
@@ -129,18 +130,26 @@ local function newGame(world, saved, arrival)
     for index = 1, #world.bags do texts[index] = describe(index) end
     return table.concat(texts, ", ")
   end
-  local function draw()
-    isRedrawQueued = false
-    if not areBagsOpen then return end
-    drawn = look()
-    for text in drawn:gmatch("[^,]+") do
-      if text:find("%a") then game.checks[text] = true end
+  local function newRedraw(name)
+    local isQueued = false
+    return function()
+      if isQueued then return end
+      isQueued = true
+      after(0, function()
+        isQueued = false
+        if not areBagsOpen then return end
+        drawn[name] = look()
+        for text in drawn[name]:gmatch("[^,]+") do
+          if text:find("%a") then game.checks[text] = true end
+        end
+      end)
     end
   end
-  function ns.redrawSigns()
-    if isRedrawQueued then return end
-    isRedrawQueued = true
-    after(0, draw)
+  ns.redrawSigns, ns.redrawPriceRow = newRedraw("signs"), newRedraw("row")
+  -- Both look at the bags themselves as soon as something changes there.
+  local function redrawBoth()
+    ns.redrawSigns()
+    ns.redrawPriceRow()
   end
   -- As in UI.lua
   function ns.listen(frame, isNeeded)
@@ -154,7 +163,7 @@ local function newGame(world, saved, arrival)
       local frame = created[index]
       if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
     end
-    if event == "BAG_UPDATE" and areBagsOpen then ns.redrawSigns() end
+    if event == "BAG_UPDATE" and areBagsOpen then redrawBoth() end
   end
   -- In steps, because the addon looks at the bags again and again. Two frames in each, because what happens in the
   -- first can ask for a redraw.
@@ -194,14 +203,15 @@ local function newGame(world, saved, arrival)
   function game.openBags(isOpen)
     areBagsOpen = isOpen
     if isOpen then
-      ns.redrawSigns()
+      redrawBoth()
       game.pass(0)
     end
   end
   -- What the player sees, "!" for a quest item without a check. It has to be what is true now.
   function game.look()
-    expectEqual("what was drawn last", drawn, look())
-    return drawn
+    expectEqual("what the signs have drawn last", drawn.signs, look())
+    expectEqual("what the price row has drawn last", drawn.row, look())
+    return drawn.signs
   end
   function game.saved() return copy(character) end
   function game.savedItems()
@@ -1794,7 +1804,8 @@ do
   local game = settle(world, { leftovers = leftovers })
   expectEqual("ten items", game.look(), (LEFT .. ", "):rep(10) .. "!, !")
 
-  local ONLY_DONE = "IsQuestFlaggedCompleted 10"
+  -- Of each of the ten items once for the signs and once for the price row. The log is read only once for both.
+  local ONLY_DONE = "IsQuestFlaggedCompleted 20"
   local WITH_LOG = "GetInfo 3, GetNumQuestLogEntries 1, GetNumQuestObjectives 2, GetQuestLogSpecialItemInfo 2, "
     .. "GetQuestObjectives 2, HaveQuestData 2, IsFailed 1, " .. ONLY_DONE
   game.quests.takeCounts()
@@ -1807,14 +1818,14 @@ do
     game.fire(event, questID or nil, true)
     game.pass(0)
     expectEqual("the log is read again after " .. event, game.quests.takeCounts(),
-      event == "QUEST_REMOVED" and WITH_LOG:gsub("10$", "12") or WITH_LOG) -- it asks whether the quest is done
+      event == "QUEST_REMOVED" and WITH_LOG:gsub("20$", "22") or WITH_LOG) -- it asks whether the quest is done
   end
   game.leaveWorld()
   game.enterWorld()
   game.pass(4)
   expectEqual("nothing is asked for until the game knows", game.quests.takeCounts(), "")
   game.pass(4)
-  expectEqual("after a loading screen", game.quests.takeCounts(), (WITH_LOG:gsub("10$", "20"))) -- and tidied up
+  expectEqual("after a loading screen", game.quests.takeCounts(), (WITH_LOG:gsub("20$", "30"))) -- and tidied up
   game.look()
 
   -- Without a noted item and without a starter nobody asks anything.

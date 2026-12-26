@@ -97,6 +97,7 @@ function standIns.newFrames(named)
     Own[name] = function() return 1 end
   end
   function Own:SetScale(scale) self.scale = scale end
+  function Own:GetScale() return self.scale or 1 end
   function Own:GetEffectiveScale()
     return (self.scale or 1) * (self.parent and self.parent:GetEffectiveScale() or 1)
   end
@@ -378,7 +379,8 @@ local POINTS = {
 
 -- Gives our own frames anchors and edges, and lets the player drag them. game.raised is the last one that was raised.
 -- Without an anchor a frame has no edges to tell.
--- Own: the methods from newFrames. uiParent: its size is that of the screen, and a test may change it.
+-- Own: the methods from newFrames. uiParent: its size is that of the screen, and a test may change it. A test can also
+-- give it a scale, that of the game's interface. Then its size counts in units of its own, as in the client.
 -- Returns the function that all edges come from: left, right, top and bottom on the screen.
 function standIns.addPlaces(game, Own, uiParent)
   function Own:SetWidth(width) self.width = width end
@@ -393,9 +395,16 @@ function standIns.addPlaces(game, Own, uiParent)
     self.points[point] = { relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
   end
 
+  local function getScreenSize()
+    local scale = uiParent:GetEffectiveScale()
+    return uiParent.width * scale, uiParent.height * scale
+  end
   -- Left, right, top and bottom on the screen, from its lower left corner.
   local function edgesOf(object)
-    if object == uiParent then return 0, uiParent.width, uiParent.height, 0 end
+    if object == uiParent then
+      local width, height = getScreenSize()
+      return 0, width, height, 0
+    end
     if not rawget(object, "scripts") then -- a window of the game, which answers in units of its own scale
       local scale = object:GetEffectiveScale()
       return object:GetLeft() * scale, object:GetRight() * scale, object:GetTop() * scale, object:GetBottom() * scale
@@ -426,8 +435,9 @@ function standIns.addPlaces(game, Own, uiParent)
     -- they were put is not known, so a test can choose with game.tellsHeldEdges.
     if game.tellsHeldEdges and object.isClamped then
       width, height = right - left, top - bottom
-      left = math.max(0, math.min(left, uiParent.width - width))
-      top = math.max(height, math.min(top, uiParent.height))
+      local screenWidth, screenHeight = getScreenSize()
+      left = math.max(0, math.min(left, screenWidth - width))
+      top = math.max(height, math.min(top, screenHeight))
       return left, left + width, top, top - height
     end
     return left, right, top, bottom
@@ -956,8 +966,8 @@ function standIns.newTooltip(gold)
   function methods.IsOwned(_, owner) return tooltip.owner == owner end
   function methods.SetPoint(_, point, relativeTo, relativePoint, x, y)
     assert(tooltip.anchor == "ANCHOR_NONE" and not tooltip.place, "the tooltip already has a place")
-    assert(relativeTo.template == "DefaultPanelFlatTemplate"
-      or relativeTo == tooltip.owner and findGameWindow(relativeTo), "the tooltip hangs on something else")
+    assert(relativeTo.template == "DefaultPanelFlatTemplate" or relativeTo == tooltip.owner,
+      "the tooltip hangs on something else")
     tooltip.place = ("%s at %s %g %g"):format(point, relativePoint, x, y)
   end
   function methods.Show() tooltip.isShown = true end

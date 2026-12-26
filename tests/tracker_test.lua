@@ -1390,7 +1390,7 @@ do
   expectEqual("any other word closes the bag panel", game.BaggregatePanel:IsShown(), false)
   expectEqual("any other word closes the tracker", game.isOpen(), true)
   expectEqual("windows that Escape closes", game.escapeCloses(),
-    "BaggregatePanel BaggregateHistory BaggregateXPHistory")
+    "BaggregatePanel BaggregatePriceRow BaggregateHistory BaggregateXPHistory")
 
   game.press("Start")
   game.wait(5)

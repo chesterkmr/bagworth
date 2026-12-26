@@ -1,6 +1,6 @@
 -- Finds the quest items that a finished quest has left in the bags, and says which quest it was.
 -- The only file that asks the game about quests, apart from the XP of a finished one in XP.lua. Creates nothing
--- visible: Signs.lua shows what ns.getLeftover says.
+-- visible: Signs.lua and PriceRow.lua show what ns.getLeftover says.
 -- The player may destroy an item because of that. So wherever the game does not tell something for certain, nothing is
 -- left over. Never call SetAbandonQuest(): while the game asks whether to abandon a quest, its Yes could then drop
 -- another one.
@@ -178,6 +178,12 @@ function ns.getLeftover(item)
 
   if mayBeWanted(item) then return end -- last, so that the log is read only for the few items that get here
   return { kind = kind, title = title }
+end
+
+-- Call this after everything that changes what is left over. The signs on the items and the price row both ask for it.
+local function redraw()
+  ns.redrawSigns()
+  ns.redrawPriceRow()
 end
 
 -- What a quest leaves when it is handed in
@@ -375,7 +381,7 @@ local function watchArrivals(questID)
   C_Timer.After(SECONDS_TO_ARRIVE, function()
     if changes == changesThen then
       linkItems(questID, lastClick.before)
-      ns.redrawSigns() -- what a quest in the log has handed out has no check
+      redraw() -- what a quest in the log has handed out has no check
     end
   end)
 end
@@ -428,7 +434,7 @@ local function settle()
     end
   end
   tidyUp()
-  ns.redrawSigns()
+  redraw()
 end
 
 -- Calls a function later, unless the game has settled by then or another loading screen has begun.
@@ -513,5 +519,5 @@ eventFrame:SetScript("OnEvent", function(_, event, questID, success)
     noteItems(questID, true) -- no change to count: QUEST_REMOVED is one, and this event may come a minute later
   end
   isLogOld = true
-  ns.redrawSigns()
+  redraw()
 end)

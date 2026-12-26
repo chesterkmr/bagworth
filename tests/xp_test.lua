@@ -3267,7 +3267,7 @@ do
   game.escape()
   expectEqual("open after the bags and Escape", game.isOpen(), true)
   expectEqual("windows that Escape closes", game.escapeCloses,
-    "BaggregatePanel BaggregateHistory BaggregateXPHistory")
+    "BaggregatePanel BaggregatePriceRow BaggregateHistory BaggregateXPHistory")
   game.showInterface(false)
   game.type("xp")
   game.showInterface(true)
