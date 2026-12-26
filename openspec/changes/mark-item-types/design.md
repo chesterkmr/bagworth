@@ -49,11 +49,12 @@ This is group 1 and needs none of the rest.
 ```
 itemID, link, name, quality, isBound     GetContainerItemInfo
 classID, subclassID                      GetItemInfoInstant, returns 6 and 7
-isWearable                               IsEquippableItem, asked only for class 4
+isWearable                               the same call, return 4, worked out only for class 4
 isQuestItem, startsQuest                 GetContainerItemQuestInfo: isQuestItem and questID
 ```
 
 - `quality` can be nil there. Only then `C_Item.GetItemInfo(link)` is asked, return 3. If that returns nothing, the client loads the item and answers with `GET_ITEM_INFO_RECEIVED`.
+- Return 4 names the place where an item is worn. The item cannot be worn if that text is empty or begins with `INVTYPE_NON_EQUIP`. The place is the same for every character, so plate in a mage's bag is still armor.
 - What the game does not tell stays nil in the table. The caller decides what follows.
 - The scan for the panel does not change. It asks for a price, this one does not.
 *Rejected:* one scan for both. The panel is often closed while signs are needed, and the keyring belongs to the signs only.
@@ -110,7 +111,7 @@ Buttons are asked for at every redraw and never stored. A slot counts only if it
 *Rejected:* `isFiltered` of the item for the search and the picture for the rest. Two answers to one question.
 
 **9. The limit for one redraw: 2 ms with 128 filled slots,** the target that the skill names for a full refresh. The first opening after a login may take 10 ms, because the frames are made then.
-- **Counted by a test,** which the coder can do: per redraw at most three questions to the game for a filled slot (`GetContainerItemInfo`, `GetContainerItemQuestInfo`, `GetItemInfoInstant`), a fourth only for class 4 or a missing quality, one for an empty one. What an item costs that is noted or starts a quest comes on top. The quest log is read at most once, and not at all if no item needs it. The second redraw creates nothing. Twenty events in one frame are one redraw. Opening six separate bags in one frame is one redraw.
+- **Counted by a test,** which the coder can do: per redraw at most three questions to the game for a filled slot (`GetContainerItemInfo`, `GetContainerItemQuestInfo`, `GetItemInfoInstant`), a fourth only for a missing quality, one for an empty one. What an item costs that is noted or starts a quest comes on top. The quest log is read at most once, and not at all if no item needs it. The second redraw creates nothing. Twenty events in one frame are one redraw. Opening six separate bags in one frame is one redraw.
 - **Measured by the owner,** check 8.6: the client measures every addon by itself, `C_AddOnProfiler.GetAddOnMetric` with `LastTime`, "Total time in the most recent tick", in milliseconds (Docs`AddOnProfilerDocumentation.lua:45`, `AddOnProfilerConstantsDocumentation.lua:29`). With the bag panel switched off, so that only the signs count.
 - **If it is above 2 ms:** first set only what has changed, by keeping in our own table what each sign shows. Only then think of tracking single slots.
 *Rejected:* a counter with `debugprofilestop()` in the addon. It would stay in there for one check.
@@ -255,7 +256,9 @@ There are 13 tests now. New: `tests/item_types_test.lua` (decision 4), `tests/si
 
 | What | Source |
 |---|---|
-| `C_Item.GetItemInfoInstant`, `GetItemSpell`, `IsEquippableItem`, `GetItemCount(item, includeBank)`, `GetItemClassInfo` | Docs`ItemDocumentation.lua:659, 970, 1324, 451, 404`. Returns 12 and 14 of `GetItemInfo`: `:649, 651` |
+| `C_Item.GetItemInfoInstant`, `GetItemSpell`, `GetItemCount(item, includeBank)`, `GetItemClassInfo` | Docs`ItemDocumentation.lua:659, 970, 451, 404`. Returns 4, 6 and 7 of the first: `:674, 676, 677`. Returns 12 and 14 of `GetItemInfo`: `:649, 651` |
+| `INVTYPE_NON_EQUIP`, `INVTYPE_NON_EQUIP_IGNORE`, two texts that return 4 can have | `GlobalStrings/enUS.lua:12626, 12627` in Dump's folder |
+| `Enum.ItemClass` | `LuaEnum.lua:4653` in Dump's folder |
 | `C_Container.GetContainerItemQuestInfo` | Docs`ContainerDocumentation.lua:281, 817` |
 | `INVENTORY_SEARCH_UPDATE` | same file, `:715` |
 | `button.ItemContextOverlay` | IB`Shared/ItemButtonTemplate.xml:40`, `ItemButtonTemplate.lua:96-105` in the same folder. Only read |

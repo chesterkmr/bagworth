@@ -19,12 +19,14 @@ local function strict(label, members, optionalName)
 end
 
 -- bags: [bag] = list of { link, count }, or false for an empty slot.
--- items: [link] = { id, quality, price, icon, loaded, slotQuality, hasNoValue }.
+-- items: [link] = { id, quality, price, icon, loaded, slotQuality, hasNoValue }. For game.readSlot also name, isBound,
+--   class, subclass, equipLoc, isQuestItem and startsQuest. Without a class, GetItemInfoInstant does not answer.
 -- respond(item, answer, later): called in every price call, says when the item event fires.
 --   answer(success) fires it inside the call, later(success) on the next frame.
 local function newGame(bags, items, respond)
   local game = { lists = {}, bagsRead = {} }
   local ns, frames, timers, lateEvents = {}, {}, {}, {}
+  local questions = {} -- the functions that were asked about an item or its slot
 
   function game.fire(event, ...)
     for _, deliver in ipairs(frames) do
@@ -51,6 +53,23 @@ local function newGame(bags, items, respond)
 
   function game.getVendorPrice(link) return ns.getVendorPrice(link) end
 
+  -- Returns the names of the functions that were asked since the last call, from A to Z.
+  function game.takeQuestions()
+    local names = questions
+    questions = {}
+    table.sort(names)
+    return table.concat(names, " ")
+  end
+
+  -- Returns what ns.readSlot returns, and which functions it asked.
+  function game.readSlot(bag, slot)
+    game.takeQuestions()
+    game.isReadingSlot = true
+    local item = ns.readSlot(bag, slot)
+    game.isReadingSlot = false
+    return item, game.takeQuestions()
+  end
+
   local function createFrame(frameType)
     assert(frameType == "Frame", "unexpected frame type")
     local registered, handler = {}, nil
@@ -73,6 +92,7 @@ local function newGame(bags, items, respond)
   end
 
   local function getContainerItemInfo(bag, slot)
+    table.insert(questions, "GetContainerItemInfo")
     local stack = bags[bag][slot]
     if not stack then return end
     local item = items[stack.link]
@@ -83,12 +103,33 @@ local function newGame(bags, items, respond)
       hyperlink = stack.link,
       hasNoValue = item.hasNoValue or false,
       itemID = item.id,
+      itemName = item.name,
+      isBound = item.isBound or false,
     }, "quality")
   end
 
+  local function getContainerItemQuestInfo(bag, slot)
+    table.insert(questions, "GetContainerItemQuestInfo")
+    local item = items[bags[bag][slot].link]
+    return strict("questInfo", {
+      isQuestItem = item.isQuestItem or false,
+      questID = item.startsQuest,
+      isActive = false,
+    }, "questID")
+  end
+
+  local function getItemInfoInstant(link)
+    table.insert(questions, "GetItemInfoInstant")
+    local item = assert(items[link], "GetItemInfoInstant was not given the item's link")
+    if item.class then
+      return item.id, "type", "subtype", item.equipLoc or "", item.icon, item.class, item.subclass
+    end
+  end
+
   local function getItemInfo(link)
+    table.insert(questions, "GetItemInfo")
     local item = assert(items[link], "GetItemInfo was not given the item's link")
-    assert(not item.hasNoValue, "GetItemInfo was asked about an item without value")
+    assert(game.isReadingSlot or not item.hasNoValue, "GetItemInfo was asked about an item without value")
     item.calls = (item.calls or 0) + 1
     local wasLoaded = item.loaded
     local function answer(success)
@@ -108,7 +149,10 @@ local function newGame(bags, items, respond)
   local environment = strict("_G", {
     pairs = pairs, ipairs = ipairs, table = table,
     NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5,
-    Enum = strict("Enum", { BagIndex = strict("Enum.BagIndex", { Backpack = 0 }) }),
+    Enum = strict("Enum", {
+      BagIndex = strict("Enum.BagIndex", { Backpack = 0 }),
+      ItemClass = strict("Enum.ItemClass", { Armor = 4 }),
+    }),
     CreateFrame = createFrame,
     C_Container = strict("C_Container", {
       GetContainerNumSlots = function(bag)
@@ -116,8 +160,9 @@ local function newGame(bags, items, respond)
         return bags[bag] and #bags[bag] or 0
       end,
       GetContainerItemInfo = getContainerItemInfo,
+      GetContainerItemQuestInfo = getContainerItemQuestInfo,
     }),
-    C_Item = strict("C_Item", { GetItemInfo = getItemInfo }),
+    C_Item = strict("C_Item", { GetItemInfo = getItemInfo, GetItemInfoInstant = getItemInfoInstant }),
     C_Timer = strict("C_Timer", {
       After = function(seconds, callback)
         assert(seconds == 0, "a scan must wait for the next frame only")
@@ -307,6 +352,119 @@ do
   expectPrice("an item that is still loading", "cloth", nil, nil)
   items.cloth.loaded = true
   expectPrice("the same item once it is loaded", "cloth", 13, 1)
+end
+
+-- One slot on its own, without watching the bags
+
+local NO_PRICE = "GetContainerItemInfo GetContainerItemQuestInfo GetItemInfoInstant"
+local WITH_QUALITY = "GetContainerItemInfo GetContainerItemQuestInfo GetItemInfo GetItemInfoInstant"
+
+-- expected: every field that is there, nil for an empty slot.
+local function expectSlot(name, game, bag, slot, expected, expectedQuestions)
+  local item, questions = game.readSlot(bag, slot)
+  expectEqual(name .. ", is there", item ~= nil, expected ~= nil)
+  for field, value in pairs(expected or {}) do expectEqual(name .. ", " .. field, item[field], value) end
+  for field, value in pairs(item or {}) do expectEqual(name .. ", " .. field, value, expected[field]) end
+  expectEqual(name .. ", what the game was asked", questions, expectedQuestions)
+end
+
+do
+  local game = newGame({
+    [0] = { false, { link = "shield", count = 1 }, { link = "agate", count = 1 } },
+    [3] = { { link = "meat", count = 8 } },
+    [-1] = { false, { link = "skeleton key", count = 1 } },
+  }, {
+    shield = {
+      id = 600, name = "Shield", icon = 506, slotQuality = 3, isBound = true, class = 4, subclass = 6,
+      equipLoc = "INVTYPE_SHIELD", startsQuest = 1423,
+    },
+    agate = { id = 5514, name = "Mana Agate", icon = 507, slotQuality = 1, isBound = true, class = 4, subclass = 0 },
+    meat = {
+      id = 750, name = "Tough Wolf Meat", icon = 508, slotQuality = 1, class = 12, subclass = 0, isQuestItem = true,
+    },
+    ["skeleton key"] = { id = 700, name = "Skeleton Key", icon = 509, slotQuality = 2, class = 13, subclass = 0 },
+  })
+  expectSlot("an empty slot", game, 0, 1, nil, "GetContainerItemInfo")
+  expectSlot("armor that can be worn and starts a quest", game, 0, 2, {
+    itemID = 600, link = "shield", name = "Shield", quality = 3, isBound = true, classID = 4, subclassID = 6,
+    isWearable = true, isQuestItem = false, startsQuest = 1423,
+  }, NO_PRICE)
+  expectSlot("armor that cannot be worn", game, 0, 3, {
+    itemID = 5514, link = "agate", name = "Mana Agate", quality = 1, isBound = true, classID = 4, subclassID = 0,
+    isWearable = false, isQuestItem = false,
+  }, NO_PRICE)
+  expectSlot("a quest item", game, 3, 1, {
+    itemID = 750, link = "meat", name = "Tough Wolf Meat", quality = 1, isBound = false, classID = 12, subclassID = 0,
+    isQuestItem = true,
+  }, NO_PRICE)
+  expectSlot("a key in the keyring", game, -1, 2, {
+    itemID = 700, link = "skeleton key", name = "Skeleton Key", quality = 2, isBound = false, classID = 13,
+    subclassID = 0, isQuestItem = false,
+  }, NO_PRICE)
+end
+
+do
+  local limb = {
+    id = 268580, name = "Intact Limb", icon = 510, quality = 1, class = 12, subclass = 0, isQuestItem = true,
+    hasNoValue = true, loaded = true,
+  }
+  local expected = {
+    itemID = 268580, link = "limb", name = "Intact Limb", quality = 1, isBound = false, classID = 12, subclassID = 0,
+    isQuestItem = true,
+  }
+  local bags = bagsWith({ link = "limb", count = 25 })
+  expectSlot("a quality that only GetItemInfo knows", newGame(bags, { limb = limb }), 0, 1, expected, WITH_QUALITY)
+
+  limb.loaded = false
+  local game = newGame(bags, { limb = limb }, missingLater)
+  expected.quality = nil
+  expectSlot("a quality that nobody knows yet", game, 0, 1, expected, WITH_QUALITY)
+  game.play()
+  expected.quality = 1
+  expectSlot("the same item once it is loaded", game, 0, 1, expected, WITH_QUALITY)
+end
+
+do
+  local game = newGame(bagsWith(CLOTH), { cloth = { id = 100, name = "Cloth", icon = 501, slotQuality = 1 } })
+  expectSlot("GetItemInfoInstant with no answer", game, 0, 1, {
+    itemID = 100, link = "cloth", name = "Cloth", quality = 1, isBound = false, isQuestItem = false,
+  }, NO_PRICE)
+end
+
+-- Returns whether an item can be worn, by its class and the place that the game names for it.
+local function isWearable(class, equipLoc)
+  local game = newGame(bagsWith(CLOTH), {
+    cloth = { id = 100, name = "Cloth", icon = 501, slotQuality = 1, class = class, subclass = 0, equipLoc = equipLoc },
+  })
+  local item, questions = game.readSlot(0, 1)
+  expectEqual("what the game was asked about class " .. class, questions, NO_PRICE)
+  return item.isWearable
+end
+
+for equipLoc, expected in pairs({
+  [""] = false, INVTYPE_NON_EQUIP = false, INVTYPE_NON_EQUIP_IGNORE = false,
+  INVTYPE_CHEST = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true, INVTYPE_HOLDABLE = true, INVTYPE_BODY = true,
+}) do
+  expectEqual(("armor with the place %q, can be worn"):format(equipLoc), isWearable(4, equipLoc), expected)
+end
+for class = 0, 20 do
+  expectEqual("class " .. class .. ", can be worn", isWearable(class, "INVTYPE_CHEST"), class == 4 or nil)
+end
+
+do
+  local limb = {
+    id = 268580, name = "Intact Limb", icon = 510, quality = 1, class = 12, subclass = 0, hasNoValue = true,
+  }
+  local game = newGame(bagsWith(CLOTH, { link = "limb", count = 1 }), { cloth = cloth(true), limb = limb },
+    missingDuringCall)
+  game.takeQuestions()
+  game.start()
+  expectEqual("a scan asks for neither type nor quest", game.takeQuestions(),
+    "GetContainerItemInfo GetContainerItemInfo GetItemInfo")
+  expectEqual("an item that arrives while its slot is read", game.readSlot(0, 2).quality, nil)
+  expectEqual("the same item afterwards", game.readSlot(0, 2).quality, 1)
+  game.play()
+  expectEqual("reading a slot does not make the watched bags scan", #game.lists, 1)
 end
 
 -- Bag changes, stopping and starting

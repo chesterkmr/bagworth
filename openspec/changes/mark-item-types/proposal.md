@@ -68,7 +68,7 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 16. If the addon Simple Item Level writes its number in the same corner, the sign lies over it. README says so. That addon can move its number.
 17. The sign covers most of one of the four pale corners by which the game marks cosmetic items.
 18. Mounts, pets, lockboxes, the Hearthstone and everything else without a sign of its own get the pouch, because you want every item marked.
-19. Some items that you would not call quest items have the quest sign, because the game counts them as such: Juju Power, Darkmoon cards, class books, Un'Goro Soil.
+19. Some items that you would not call quest items have the quest sign, because the game counts them as such: Juju Power, Darkmoon cards, class books, Un'Goro Soil. A few things that you would call keys, such as the Silver Skeleton Key, have the sign for consumables, because the game counts them as such and they are used up.
 20. Only the tooltip of the switch and README explain what the signs mean. Pointing at an item in the bags does not, except for a left over one. In that tooltip the vial is mirrored compared with the bags.
 21. Known recipes, mounts and toys that are bound come in a second version. All other kinds of items that nobody needs any more are left out, see [research.md](research.md).
 

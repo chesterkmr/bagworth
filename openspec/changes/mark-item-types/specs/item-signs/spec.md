@@ -9,11 +9,11 @@ Every item in an open bag window of the game and in the keyring SHALL carry one 
 
 | Type | Picture | What it is on |
 |---|---|---|
-| Key | key | keys, also those that belong to a quest |
+| Key | key | what the game counts as a key, also if it belongs to a quest |
 | Quest | "!" | quest items, items that start a quest, and what else the game counts as a quest item |
 | Weapon | sword | weapons, tools that are held like one, arrows and bullets |
-| Armor | shield | everything else that can be worn |
-| Usable | vial | food, potions, bandages and other things that are used up, and armor that cannot be worn |
+| Armor | shield | what the game counts as armor and any character can wear, also if this one cannot |
+| Usable | vial | food, potions, bandages and other things that are used up, and armor that nobody can wear |
 | Material | leaf | cloth, leather, ore, herbs, meat and other reagents |
 | Recipe | scroll | recipes and books that teach something |
 | Bag | backpack | bags, quivers and ammo pouches |

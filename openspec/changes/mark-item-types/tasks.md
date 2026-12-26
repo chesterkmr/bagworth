@@ -22,13 +22,13 @@ Groups 2 to 7 belong into one version.
 
 ## 2. Reading the type
 
-- [ ] 2.1 `ItemTypes.lua` with `ns.getItemType(item)` (decision 4), free of WoW globals, and `tests/item_types_test.lua`, which loads it as `tests/summary_test.lua` loads `Summary.lua`. Verify all checks pass, and the test covers:
+- [x] 2.1 `ItemTypes.lua` with `ns.getItemType(item)` (decision 4), free of WoW globals, and `tests/item_types_test.lua`, which loads it as `tests/summary_test.lua` loads `Summary.lua`. Verify all checks pass, and the test covers:
   - every row of the table in the spec, "A sign on every item", with the class and subclass of each example in R, "Reading the type"
   - each neighbour in the order: a key that is a quest item, a key that starts a quest, a sword that is a quest item, a recipe that starts a quest
   - "Gray sword", a gray potion, gray cloth, 15/0 in Poor and in Common, 15/1 in Poor
   - class 4 that can be worn and that cannot
   - class nil, quality nil, both nil: nil. A class that nobody knows: "other"
-- [ ] 2.2 `ns.readSlot(bag, slot)` in `Bags.lua` (decision 3). Verify all checks pass, the cases of today in `tests/bags_test.lua` are unchanged, and new ones cover: an empty slot, every field, the keyring as bag -1, a quality that only `GetItemInfo` knows, one that nobody knows yet, `GetItemInfoInstant` with no answer, `IsEquippableItem` asked for class 4 only, and that no price is asked for
+- [x] 2.2 `ns.readSlot(bag, slot)` in `Bags.lua` (decision 3). Verify all checks pass, the cases of today in `tests/bags_test.lua` are unchanged, and new ones cover: an empty slot, every field, the keyring as bag -1, a quality that only `GetItemInfo` knows, one that nobody knows yet, `GetItemInfoInstant` with no answer, what can be worn (an empty place, both `INVTYPE_NON_EQUIP...` texts, a real place, a ring, a trinket, and nothing for any class but 4), and that no price is asked for
 
 ## 3. Signs on the slots
 
@@ -108,9 +108,9 @@ Every point of sheet "To look at in the game" and of R "Open until somebody look
 - [ ] 8.1 **Owner, whenever it suits, also with the version of today:** paste these three lines into the chat, one after the other, with quest items in the bags and quests in the log, and send what they write. They hold no character names
   - `/run for b=0,4 do for s=1,C_Container.GetContainerNumSlots(b) do local q=C_Container.GetContainerItemQuestInfo(b,s) if q.isQuestItem or q.questID then print(C_Container.GetContainerItemLink(b,s),q.isQuestItem,q.questID,q.isActive) end end end`
   - `/run for i=1,60 do local q=C_QuestLog.GetInfo(i)if q and not q.isHeader then local d=q.questID print(q.title,HaveQuestData(d),C_QuestLog.GetNumQuestObjectives(d),C_QuestLog.IsRepeatableQuest(d),q.frequency,(GetQuestLogSpecialItemInfo(i)))end end`
-  - `/dump C_Item.IsEquippableItem(5514)`
+  - `/dump C_Item.GetItemInfoInstant(5514)`
 
-  Expected: every quest item is there, and an item that starts a quest has a number, also if that quest is done. Every quest has "true" and then the number of its goals, 0 for one that only sends you to somebody. The last line says false. If you have a daily quest: does it have "true" or a 1 behind the number of its goals?
+  Expected: every quest item is there, and an item that starts a quest has a number, also if that quest is done. Every quest has "true" and then the number of its goals, 0 for one that only sends you to somebody. The last line is about a Mana Agate: behind [4] stands an empty text or one that begins with `INVTYPE_NON_EQUIP`. If you have a daily quest: does it have "true" or a 1 behind the number of its goals?
 - [ ] 8.2 **Owner:** open the bags, combined and separate, and the keyring. Every item has a round, clean sign in the upper right corner, and the pictures are clear, above all vial, leaf and backpack. An empty slot has none. Send a screenshot of each. If you know someone who is colorblind, ask them once
 - [ ] 8.3 **Owner:** with the bags open, move, split, sort, loot, sell and destroy something, open single bags in any order, put on another bag, and switch between combined and separate bags: each item keeps its own sign, and none stays behind. Log in and open the bags at once: missing signs come by themselves
 - [ ] 8.4 **Owner:** type into the search field, open the bank, enchant something or feed a pet: the signs get dark with their slots and bright again. Then point at each row of the panel, with quest items and a new item in the bags: no gold or white line stays bright on a dark slot

@@ -15,6 +15,7 @@ Summary.lua
 Bags.lua
 Earnings.lua
 Zones.lua
+ItemTypes.lua
 Fonts.xml
 UI.lua
 BagButton.lua
