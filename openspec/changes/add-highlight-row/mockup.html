@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: add-highlight-row, three designs to choose from</title>
+<style>
+/* One CSS pixel is one UI unit. */
+:root { --gold: #ffd100; --ground: linear-gradient(170deg, #6b5644, #4b382c 45%, #5d4634); --cap: #fff; --capshadow: 0 1px 2px #000; }
+body.snow { --ground: linear-gradient(170deg, #eef3f7, #cfd9e2 50%, #e3eaf0); --cap: #1b2128; --capshadow: none; }
+body.night { --ground: linear-gradient(170deg, #10151f, #070a10 50%, #0d131c); }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 32px 48px; width: 1470px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 21px; margin: 0; } p { margin: 0 0 10px; max-width: 940px; }
+section { margin-top: 36px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.title { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.best { font: 600 12px/1 system-ui, sans-serif; background: #2a4d63; color: #fff; border-radius: 4px; padding: 5px 8px; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 12px; max-width: 1000px; } .facts dt { font-weight: 600; } .facts dd { margin: 0; }
+table { border-collapse: collapse; background: #fff; margin-top: 12px; width: 100%; } th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid #ddd5c8; vertical-align: top; } th { font-weight: 600; } thead th { background: #f6f2ea; } td:nth-child(3), th:nth-child(3) { background: #eaf1f5; }
+.stage { background: var(--ground); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-end; }
+.stage + .stage { margin-top: 12px; }
+figure { margin: 0; }
+figcaption { font: 600 13px/1.35 system-ui, sans-serif; color: var(--cap); text-shadow: var(--capshadow); margin-bottom: 14px; max-width: 430px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; align-items: center; font: 600 13px system-ui, sans-serif; }
+.controls button { font: inherit; padding: 5px 10px; border: 1px solid #a79f92; background: #fff; color: #2a2520; border-radius: 4px; cursor: pointer; }
+.controls button[aria-pressed=true] { background: #2a4d63; border-color: #2a4d63; color: #fff; }
+button:focus-visible { outline: 3px solid #27bfff; }
+
+/* ---------- the game's bag window, drawn by hand, shared with the other mockups ---------- */
+.ui { font-family: "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif; font-weight: 600; line-height: 1; color: #fff; text-shadow: 1px 1px 0 #000; font-size: 12px; white-space: nowrap; user-select: none; cursor: default; }
+.ui i { font-style: normal; }
+.frame { position: absolute; inset: -3px 0 0 0; z-index: -1; border-radius: 5px; background: #242021; box-shadow: 0 0 0 1px #120b05, inset 0 0 0 1px #c6a064, inset 0 0 0 4px #80602f, inset 0 0 0 5px #1a1008; }
+.frame::after { content: ""; position: absolute; left: 5px; right: 5px; top: 5px; height: 21px; background: linear-gradient(#24190f, #1a110a); border-bottom: 3px solid #8a6838; box-shadow: 0 1px 0 #120b05; }
+.bag { position: relative; isolation: isolate; } .bag > * { position: absolute; }
+.name { left: 35px; right: 54px; top: 5px; height: 14px; text-align: center; color: var(--gold); line-height: 14px; }
+.face { left: -6px; top: -2px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #a5773f, #59371a 70%); box-shadow: inset 0 0 0 1px #c6a064, inset 0 0 0 4px #80602f, inset 0 0 0 5px #1a1008, 0 0 0 1px #120b05; }
+.face::after { content: ""; position: absolute; left: 11px; top: 13px; width: 18px; height: 15px; border-radius: 3px 3px 7px 7px; background: #c99a5b; box-shadow: inset 0 5px 0 #8b5e2d; }
+.x { right: 0; top: -2px; width: 27px; height: 26px; border-radius: 5px; background: linear-gradient(#a81610, #5b0604); box-shadow: inset 0 0 0 1px #17100b, inset 0 0 0 3px #c3ab94, inset 0 0 0 4px #2a0402; }
+.x::before, .x::after { content: ""; position: absolute; left: 6px; top: 11px; width: 15px; height: 4px; background: #f6c93b; transform: rotate(45deg); } .x::after { transform: rotate(-45deg); }
+.key { right: 30px; top: 0; width: 22px; height: 22px; border-radius: 4px; background: linear-gradient(#560202, #7d0505); box-shadow: inset 0 0 0 1px #0a0909, inset 0 0 0 2px #ffe08a, inset 0 0 0 3px #7a4a0c, 0 0 3px 1px rgba(255,205,90,.5); }
+.key::after { content: ""; position: absolute; left: 4.5px; top: 6px; width: 13px; height: 12px; border-radius: 50%; background: linear-gradient(150deg, #ffe45a, #e2ab14 50%, #a87706); box-shadow: 0 0 0 .5px #4a3200; }
+.search { left: 57px; right: 38px; top: 37px; height: 20px; border-radius: 5px; background: #100d0d; box-shadow: inset 0 0 0 1px #8f7a62; color: #6f6a66; line-height: 20px; padding-left: 24px; }
+.search::before { content: ""; position: absolute; left: 9px; top: 5px; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8b8681; }
+.search::after { content: ""; position: absolute; left: 15px; top: 13px; width: 5px; height: 2px; background: #8b8681; transform: rotate(45deg); }
+.sort { right: 13px; top: 39px; width: 20px; height: 18px; border-radius: 3px; background: linear-gradient(#5a584f, #2f2d29); box-shadow: inset 0 0 0 1px #8d8f8c; }
+.sort::before { content: ""; position: absolute; left: 3px; top: 7px; width: 11px; height: 8px; border-radius: 2px 5px 3px 3px; background: linear-gradient(120deg, #f0dc2e, #a88d10); }
+.money { left: 8px; right: 8px; bottom: 8px; height: 17px; border-radius: 5px; background: #0f0c0c; box-shadow: inset 0 0 0 1px #6f604d; display: flex; justify-content: flex-end; align-items: center; padding-right: 5px; }
+.grid { left: 7px; top: 75px; overflow: visible; display: block; text-shadow: none; pointer-events: none; }
+.grid text, .sum text { font: 400 14px Arial, "Liberation Sans", Helvetica, sans-serif; stroke: #000; stroke-width: 2.2px; stroke-linejoin: round; paint-order: stroke; }
+.sum { display: block; overflow: visible; text-shadow: none; flex: none; }
+.tip { position: absolute; pointer-events: none; width: max-content; background: rgba(9,12,24,.95); border-radius: 5px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8d8a84, inset 0 0 0 2px #23252c; padding: 10px; z-index: 60; }
+.tip > * { display: flex; align-items: center; min-height: 13px; } .tip > * + * { margin-top: 3px; } .tip > :first-child { font-size: 14px; } .tip .do { color: #1eff00; }
+
+/* ---------- the row above the bags ---------- */
+.unit { position: relative; }
+.row { position: relative; margin-bottom: 8px; }
+.row > *, .row > .gear { position: absolute; }
+.plate { inset: 0; border-radius: 4px; background: linear-gradient(rgba(24,21,19,.95), rgba(12,11,10,.95)); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #57503f; }
+.hit { display: block; } .hit > * { position: absolute; } .hit svg { display: block; overflow: visible; }
+.hit.faint > * { opacity: .28; } .hit.is-dim > * { opacity: .38; } .hit.is-dim.faint > * { opacity: .16; } .hit.is-at.faint > * { opacity: .6; }
+.halo { display: none; } .is-at .halo { display: block; }
+.gear { position: relative; display: block; border: 0; padding: 0; background: none; width: 24px; height: 24px; cursor: default; }
+.gear::before { content: ""; position: absolute; inset: 2px; border-radius: 4px; background: linear-gradient(#3d3a35, #1d1b19); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6f695e; }
+.gear svg { position: absolute; left: 0; top: 0; }
+.gear:hover::before, .gear.is-hover::before { background: linear-gradient(#645e54, #36322d); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #d9c48a; } .gear:hover svg, .gear.is-hover svg { filter: brightness(1.45); }
+.gear:active::before, .gear.is-down::before { background: linear-gradient(#141210, #2b2825); } .gear:active svg, .gear.is-down svg { transform: translateY(1px); }
+.field { display: flex; pointer-events: none; }
+.field.mid { flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: linear-gradient(90deg, transparent, rgba(255,222,150,.17) 30%, rgba(255,222,150,.17) 70%, transparent); }
+.field.mid .lab { font-size: 10px; } .field .lab { color: var(--gold); } .field .no { height: 18px; line-height: 18px; }
+.field.end { justify-content: flex-end; align-items: center; gap: 8px; } .field.wide { justify-content: space-between; align-items: center; }
+.groove { border-radius: 7px; background: #000; box-shadow: 0 0 0 1px #000, 0 1px 0 1px rgba(255,255,255,.12); }
+.track { display: block; height: 11px; overflow: hidden; } .fill { display: block; height: 100%; }
+.is-at .track { box-shadow: 0 0 0 1.5px #fff; }
+.menu { position: absolute; z-index: 70; background: rgba(17,15,14,.97); border-radius: 5px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6b6455; padding: 8px 14px 8px 10px; }
+.menu > * { display: flex; align-items: center; height: 22px; gap: 7px; } .menu > :hover, .menu > .is-hover { background: linear-gradient(90deg, rgba(255,255,255,.16), transparent); }
+.menu hr { height: 1px; border: 0; background: #57503f; margin: 5px 0; padding: 0; }
+.box { width: 15px; height: 15px; border-radius: 2px; background: #0d0c0b; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8f8672; position: relative; }
+.box.on::after { content: ""; position: absolute; left: 5px; top: 0; width: 5px; height: 10px; border: solid #ffd100; border-width: 0 2.5px 2.5px 0; transform: rotate(40deg); }
+.legend { display: grid; grid-template-columns: repeat(6, 100px); gap: 14px 6px; } .legend span { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".5" stop-color="#f2b81f"/><stop offset="1" stop-color="#a96a08"/></linearGradient>
+  <linearGradient id="cs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b9c0c7"/><stop offset="1" stop-color="#6d757d"/></linearGradient>
+  <linearGradient id="cc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffcf9f"/><stop offset=".5" stop-color="#c9723a"/><stop offset="1" stop-color="#7a3a14"/></linearGradient>
+</defs></svg>
+<header>
+  <h1>Baggregate: one slim row above the bags</h1>
+  <p>Change <code>add-highlight-row</code>. Three designs to choose from. Point at a round sign or at a color: the items light up in the bag, and you read what they are worth to a vendor. Nothing is hidden, nothing stays switched on, and the light goes out when the mouse leaves. In each section the bag on the left is live, so try it with the mouse.</p>
+  <p class="warn"><b>This is an approximation.</b> The game's bags, icons, signs and fonts are not copied here. They are redrawn by hand, so places and sizes are close, while fonts, art and colors differ in the game. Item names and prices are made up. One pixel here is one UI unit, and the slots are 37 wide as in the game.</p>
+  <div class="controls" id="grounds"><span>What lies behind the bags</span><button data-ground="" aria-pressed="true">Rock</button><button data-ground="snow" aria-pressed="false">Snow</button><button data-ground="night" aria-pressed="false">Night</button></div>
+</header>
+<main id="page"></main>
+
+<script>
+// ==== shapes, as in the mockups of mark-item-types and mark-boe-gear (32 by 32 for the item pictures, around 0/0 for the signs) ====
+const Q = ["#9d9d9d", "#ffffff", "#1eff00", "#0070dd", "#a335ee", "#ff8000"], NAMES = ["Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary"];
+const EDGE = [null, "#a8a8a8", "#1eff00", "#0070dd", "#a335ee", "#ff8000"]; // the border the game puts on a slot. None for Poor
+const GLOW = ["#ffffff", "#ffffff", "#1eff00", "#1f8bff", "#b45cff", "#ff9a30"]; // our highlight is the game's glow on new items
+const bgd = color => `<rect width="32" height="32" fill="${color}"/>`;
+const p = (d, fill, more = "") => `<path d="${d}" fill="${fill}" ${more}/>`;
+const l = (d, color, width) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+const c = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+const e = (x, y, rx, ry, fill) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
+const flask = (glass, juice, ground) => bgd(ground) + p("M13 4L19 4L19 12C25 15 26 19 26 22C26 27 22 29 16 29C10 29 6 27 6 22C6 19 7 15 13 12Z", glass) + p("M8 19L24 19C26 25 22 27 16 27C10 27 6 25 8 19Z", juice);
+const scales = (a, b) => bgd(b) + [[8, 9], [24, 9], [16, 16], [8, 24], [24, 24]].map(([x, y]) => p(`M${x} ${y - 9}L${x + 8} ${y}L${x} ${y + 8}L${x - 8} ${y}Z`, a) + l(`M${x} ${y - 9}L${x} ${y + 8}`, b, 1.2)).join("");
+const ART = {
+  hearth: bgd("#14181c") + e(16, 17, 13, 11, "#3b434b") + l("M10 18C10 11 21 10 22 17C22 23 14 23 15 18", "#7fb6d8", 2.4),
+  pumpkin: bgd("#1a120c") + e(16, 19, 13, 10, "#d9731a") + e(16, 19, 6, 10, "#f0912c") + p("M15 10L13 4L18 5L18 10Z", "#5f7a2a"),
+  poison: bgd("#040a05") + p("M29 2L24 14L12 24L8 20L18 9Z", "#3d8a34") + p("M29 2L16 14L10 21L13 23L24 13Z", "#8be06a") + p("M8 20L12 24L5 29L3 27Z", "#6b5a2c"),
+  fire: bgd("#240b06") + p("M16 2C20 9 27 13 25 22C24 28 20 30 16 30C10 30 6 26 7 20C8 15 12 14 12 8C15 9 16 6 16 2Z", "#e2551a") + p("M16 14C19 18 21 20 20 24C19 28 13 28 12 24C12 20 15 19 16 14Z", "#ffd24a"),
+  bandage: bgd("#10161c") + e(16, 9, 9, 4, "#e9e6da") + p("M7 9L25 9L24 26L8 26Z", "#c9c4b2") + e(16, 9, 4, 1.8, "#77725f") + l("M8 16L24 19", "#8f8a78", 1.4),
+  bowl: bgd("#101214") + p("M3 13L29 13C28 23 23 27 16 27C9 27 4 23 3 13Z", "#77706a") + e(16, 13, 13, 4.4, "#b9b0a2") + e(16, 13.6, 10, 3, "#7a4a22"),
+  snow: bgd("#0c1828") + c(16, 17, 11, "#c5daee") + c(13, 14, 6, "#ffffff") + c(21, 21, 3, "#9fbcd8"),
+  meat: bgd("#160c0c") + e(17, 16, 12, 9, "#b03a3a") + e(17, 15, 8, 5, "#dc7a76") + c(20, 15, 2.6, "#efe6d6"),
+  sword: bgd("#12342e") + p("M28 2L27 9L14 22L10 18L22 5Z", "#dfe9ee") + l("M6 16L16 26", "#e0b050", 3) + l("M10 22L4 28", "#8a5a2c", 3.4),
+  knife: bgd("#0a0a0b") + p("M4 5C14 5 22 11 24 18L20 22C16 15 10 11 4 5Z", "#cfd5da") + l("M20 19L28 27", "#9b5f2c", 4),
+  naga: scales("#6d5a8c", "#2c2440"), whelp: scales("#d8413c", "#5c1414"), deviate: scales("#7b6a74", "#3b3038"),
+  mace: bgd("#0c0c0d") + l("M27 28L15 15", "#7b5b36", 3.4) + c(11, 11, 7.6, "#5b5e63") + c(9, 9, 3, "#8b8f95") + p("M2 11L5 8L5 14ZM11 2L8 5L14 5Z", "#5b5e63"),
+  hat: bgd("#0a1a0c") + p("M5 22C7 8 18 4 27 12C30 16 29 22 26 26L23 24C24 19 23 16 20 15L24 22Z", "#1f9a35") + e(14, 23, 11, 4.4, "#eef1ee") + c(26, 27, 3.4, "#ffffff"),
+  hide: bgd("#241309") + p("M6 5L12 8L20 8L26 5L25 14L28 26L20 24L16 28L12 24L4 26L7 14Z", "#a55f33"),
+  dust: bgd("#0c1c08") + p("M3 28C8 25 9 12 16 6C22 12 24 25 29 28Z", "#79c33c") + p("M9 28C13 24 13 16 16 11C19 16 20 24 23 28Z", "#d9f7a6"),
+  cloak: bgd("#0b1424") + p("M9 4L23 4L28 28L18 25L4 28Z", "#4a62a8") + p("M12 6L20 6L21 26L12 25Z", "#1b2446") + c(16, 6, 2.6, "#d9c27a"),
+  phial: flask("#d8e6b4", "#a8c72c", "#1c2008"), blue: flask("#d2ecf8", "#3f93cf", "#08131c"), red: flask("#e8c9c4", "#c0161c", "#160506"), mana: flask("#c4d2ee", "#2348c4", "#050a18"),
+  letter: bgd("#140d08") + p("M9 7L26 3L30 20L13 25Z", "#e6d6ac") + l("M13 11L24 8M14 15L26 12M15 19L24 17", "#8d7a50", 1.3) + c(23, 21, 3.6, "#b3221c"),
+  crate: bgd("#0e0b08") + p("M4 10L20 5L28 9L28 25L13 29L4 24Z", "#7d7468") + l("M4 10L13 14L28 9M13 14L13 29", "#3f392f", 1.8),
+  boots: bgd("#120d0a") + p("M10 4L19 4L19 18L28 22L28 27L10 27Z", "#8b5a3c") + l("M10 9L19 9M10 24L28 24", "#4c2d1a", 2),
+  scraps: bgd("#1a0d09") + p("M3 8L12 4L16 9L27 6L29 17L23 20L26 28L12 27L8 20L3 21Z", "#9b5240") + c(12, 13, 2.6, "#1a0d09") + c(20, 21, 2, "#1a0d09"),
+  keg: bgd("#0f0a06") + e(16, 7, 9, 3.4, "#a67844") + p("M7 7L25 7C28 13 28 19 25 26L7 26C4 19 4 13 7 7Z", "#7c5229") + l("M5 12L27 12M5 21L27 21", "#9ba0a4", 2),
+  blade: bgd("#0a0c14") + p("M4 3L13 6L25 22L21 26L6 13Z", "#8fa3cf") + p("M4 3L25 22L21 26Z", "#dde7fa") + l("M20 27L27 20", "#c39a3e", 2.6),
+  rod: bgd("#170606") + l("M6 28L20 12", "#c89a3c", 3) + c(22, 9, 6, "#d8301f") + c(21, 7.6, 2.4, "#ffb09a"),
+  skull: bgd("#171310") + p("M16 4C25 4 28 11 26 18L22 21L22 27L10 27L10 21L6 18C4 11 7 4 16 4Z", "#d8cfb4") + c(12, 15, 3, "#1b130c") + c(20, 15, 3, "#1b130c") + l("M14 27L14 23M18 27L18 23", "#1b130c", 1.4),
+  chest: bgd("#1c4a24") + p("M4 14C4 8 9 6 16 6C23 6 28 8 28 14L28 26L4 26Z", "#d8c04c") + l("M4 15L28 15", "#6b5a18", 2.4) + c(16, 16, 3, "#46390c"),
+  pouch: bgd("#0f0a07") + p("M7 12C9 6 23 6 25 12L28 24C28 29 4 29 4 24Z", "#b9803a") + p("M6 13L26 13L23 20L9 20Z", "#8a5820") + c(16, 20, 2, "#e3d3a4"),
+  shard: bgd("#2a0c04") + p("M20 2L26 9L14 30L8 24Z", "#ff9d52") + p("M20 2L14 30L12 16Z", "#fff1d8"),
+  paper: bgd("#101a1c") + p("M7 4L25 6L24 28L6 26Z", "#b8d8d4") + l("M10 10L21 11M10 15L21 16M10 20L18 21", "#4a7a78", 1.6),
+  feather: bgd("#070707") + p("M27 3C16 5 8 14 7 25L10 25C20 22 26 13 27 3Z", "#a9a9a6") + l("M5 29L23 8", "#4c4c4a", 1.4),
+  key: bgd("#050506") + `<circle cx="22" cy="10" r="5" fill="none" stroke="#c6cbd0" stroke-width="3"/>` + l("M18 14L6 26M9 23L12 26", "#c6cbd0", 3),
+  fang: bgd("#2c3a1c") + p("M7 5C17 4 25 13 24 28C15 22 8 15 7 5Z", "#efe3c4") + l("M11 8C17 12 20 17 22 24", "#a08c6c", 1.5),
+  wand: bgd("#2b0e07") + l("M6 28L20 9", "#a5794a", 2.8) + p("M20 9L18 3L24 2L29 8L24 12Z", "#5a63a8") + p("M22 10L30 14L27 25L21 18Z", "#8f7d68") + c(21, 8, 2.2, "#e2d08c"),
+  hammer: bgd("#0b0b0c") + l("M16 12L22 29", "#8a6038", 3.8) + p("M4 9L10 3L24 6L25 14L12 16L6 15Z", "#bdbcae") + p("M4 9L12 11L12 16L6 15Z", "#8e8d80"),
+  pants: bgd("#0c1016") + p("M7 3L25 3L28 29L18 29L16 13L14 29L4 29Z", "#5b83b6") + p("M7 3L25 3L26 8L6 8Z", "#9a9aa2") + l("M16 8L16 14M9 14L8 26M23 14L24 26", "#38557f", 1.4),
+  fleece: bgd("#c9c2b0") + [[6, 6], [16, 5], [26, 6], [10, 13], [21, 13], [5, 19], [16, 20], [27, 19], [10, 26], [21, 27]].map(([x, y]) => c(x, y, 4.9, "#b3ab97") + c(x - .4, y - .8, 4.1, "#f1ecdf")).join(""),
+  charm: bgd("#4d4272") + p("M16 1L19 11L29 6L23 15L31 20L21 21L20 31L14 22L4 27L10 18L1 13L12 12Z", "#f3f1fb") + c(16, 17, 5.4, "#7f7c92") + c(16, 17, 3, "#d9d6e8"),
+  plate: bgd("#0a0b0c") + p("M5 6L12 3L20 3L27 6L26 15L24 29L8 29L6 15Z", "#8f9a97") + p("M8 8L15 7L15 16L9 17ZM17 7L24 8L23 17L17 16Z", "#c5cecb") + l("M10 21L22 21M10 25L22 25", "#59625f", 1.5),
+  mail: bgd("#0a0c0f") + p("M7 3L25 3L28 29L18 29L16 14L14 29L4 29Z", "#56616b") + p("M7 3L25 3L25 8L7 8Z", "#8b4520") + l("M8 13L14 13M18 13L25 13M7 18L14 18M18 18L26 18M6 23L14 23M18 23L27 23", "#9aa6b0", 1.2),
+  club: bgd("#0a0907") + l("M6 27L20 13", "#d9c791", 4.6) + c(21, 9, 4.6, "#efe0ae") + c(25, 13, 4, "#e2d19c") + c(5, 27, 3, "#cdb981"),
+  shot: bgd("#0f1114") + p("M3 29L9 8L14 14L20 3L24 13L29 11L27 27Z", "#a8aeb3") + p("M9 8L12 24L3 29ZM20 3L19 22L14 14Z", "#dfe4e8") + c(20, 14, 2.2, "#4d5358"),
+  gaunt: bgd("#0d0b08") + p("M8 13L10 4L14 3L15 10L18 2L22 4L21 12L26 10L27 15L23 29L9 29Z", "#8a8f96") + p("M9 21L24 21L23 29L9 29Z", "#c99b34") + l("M12 6L13 15M19 6L18 15", "#4f545a", 1.4),
+};
+const SIGN = { // each lies in a circle of 6.5 around 0/0, as large as the real art is drawn
+  weapon: p("M-5.2 -5.2L-2.4 -4.5L2.3 .9L.9 2.3L-4.5 -2.4Z", "#c3ccd6") + l("M-5.2 -5.2L1.6 1.6", "#7f8a96", .7) + l("M-.6 3.4L3.4 -.6", "#e8b03c", 1.4) + l("M2 2L4.2 4.2", "#a8431f", 1.7) + c(4.6, 4.6, 1, "#e8b03c"),
+  armor: p("M0 -6C2 -5 3.6 -4.7 5.2 -4.7C5.2 1 4 4.2 0 6C-4 4.2 -5.2 1 -5.2 -4.7C-3.6 -4.7 -2 -5 0 -6Z", "#5d6064") + p("M0 -4.4C1.4 -3.7 2.6 -3.5 3.8 -3.5C3.7 .8 2.8 3 0 4.4C-2.8 3 -3.7 .8 -3.8 -3.5C-2.6 -3.5 -1.4 -3.7 0 -4.4Z", "#a5a9ad"),
+  use: `<g transform="rotate(45)">` + p("M-1.5 -6.4L1.5 -6.4L1.5 -3.8L-1.5 -3.8Z", "#dcb768") + p("M-2 -3.6L2 -3.6L2 3.4C2 6.6 -2 6.6 -2 3.4Z", "#d6fff4") + p("M-1.5 -1.6L1.5 -1.6L1.5 3.4C1.5 5.8 -1.5 5.8 -1.5 3.4Z", "#2fc3a9") + `</g>`,
+  mat: p("M-3.5 3.5C-5 -1 -1 -4.9 5 -4.9C4.9 1 1 5 -3.5 3.5Z", "#58b334") + p("M-3.5 3.5C1 5 4.9 1 5 -4.9Z", "#3a8a22") + l("M-4.8 4.8L3 -3", "#1d5512", .9),
+  recipe: p("M-3 -5.4L4.6 -4.6L3.6 3L-3.4 2.4Z", "#d8b578") + l("M-1.4 -3L2.8 -2.5M-1.6 -.8L2.6 -.3", "#7e5c2c", .8) + p("M-4.8 1.8L2.8 2.6L2.6 5.5L-4.8 4.8Z", "#b08548") + l("M-4.6 2.9L2.6 3.7", "#7e5c2c", .6),
+  quest: p("M-2.4 -5.8L2.4 -5.8C2.6 -3 1.4 0 1.1 2L-1.1 2C-1.4 0 -2.6 -3 -2.4 -5.8Z", "#ffcc14") + c(0, 4.3, 1.6, "#ffb400"),
+  left: p("M-5.8 .2L-3.6 -1.8L-1.7 .7L4.8 -5L6 -3.4L-1.5 4.9Z", "#000000"),
+  key: `<circle cx="1.9" cy="-1.9" r="2.2" fill="none" stroke="#d3d8dc" stroke-width="1.7"/>` + l("M.2 -.2L-4.3 4.3M-3 3L-1.6 4.4", "#d3d8dc", 1.6),
+  bag: p("M-4.4 -3.6C-3 -6.2 3 -6.2 4.4 -3.6L5.4 4C5.2 5.9 -5.2 5.9 -5.4 4Z", "#b5732c") + p("M-4.9 -2.8L4.9 -2.8L3.8 1.2L-3.8 1.2Z", "#7f4c1a") + p("M-1 0L1 0L1 2.6L-1 2.6Z", "#e2dac6"),
+  junk: e(0, 0, 5.2, 4.5, "#8f5f08") + e(0, -.5, 5.2, 4, "#f4b41e") + e(0, -.6, 2.8, 2, "#ffd95c"),
+  other: p("M-2.6 -5.8L2.2 -6L1.2 -2.2L-1.2 -2.2Z", "#9b6a3e") + p("M-1.2 -2.4L1.2 -2.4C5.4 0 5.6 6 0 6C-5.6 6 -5.4 0 -1.2 -2.4Z", "#c08a58") + l("M-1.8 -2.2L1.8 -2.2", "#a3271b", 1.4),
+  gold: p("M-5.6 .2L-3.5 -1.7L-1.7 .7L4.6 -4.8L5.7 -3.3L-1.5 4.7Z", "#ffcc14"),
+};
+// The padlock on what is soulbound
+const LOCK = l("M-2.5 -.8L-2.5 -2.3C-2.5 -5.5 2.5 -5.5 2.5 -2.3L2.5 -.8", "#94886d", 1.5) + p("M-4.1 -1.1L4.1 -1.1L4.1 5.2L-4.1 5.2Z", "#94886d") + p("M-4.1 3.5L4.1 3.5L4.1 5.2L-4.1 5.2Z", "#766b54") + c(0, 1.2, 1.2, "#14110d") + p("M-.6 1.4L.6 1.4L.6 3.6L-.6 3.6Z", "#14110d");
+const dimmed = (hex, by) => `rgb(${[1, 3, 5].map(at => Math.round(parseInt(hex.slice(at, at + 2), 16) * by)).join(",")})`;
+const frame = (color, grow, height = 37) => [[1, 1, 2], [2.5, .45, 1.5], [4, .3, 1.5], [5.5, .16, 1.5]].map(([at, alpha, width]) =>
+  `<rect x="${at - grow}" y="${at - grow}" width="${37 + 2 * (grow - at)}" height="${height + 2 * (grow - at)}" rx="2.5" fill="none" stroke="${color}" stroke-width="${width}" opacity="${alpha}"/>`).join("");
+const num = (x, y, text) => `<text transform="translate(${x} ${y}) scale(.82 1)" text-anchor="end" fill="#ffffff">${text}</text>`;
+// One slot with its sign and mark as they are today. how: "" | lit | dark (our highlight)
+const slot = (item, how) => {
+  const black = `<rect x="-1" y="-1" width="39" height="39" fill="#000000" opacity=".6"/>`;
+  let out = `<rect x="0" y="0" width="37" height="37" rx="3" fill="#0e0c0b"/><rect x=".5" y=".5" width="36" height="36" rx="3" fill="none" stroke="#3b352e" stroke-width="1"/>`;
+  if (!item) return out + (how === "dark" ? black : "");
+  const has = flag => item.flags.includes(flag), isPlain = item.q < 2;
+  out += `<g transform="scale(1.15625)">${ART[item.art]}</g>`;
+  if (EDGE[item.q]) out += `<rect x="1" y="1" width="35" height="35" rx="2.5" fill="none" stroke="${EDGE[item.q]}" stroke-width="2"/>`;
+  if (item.n > 1) out += num(32, 32.5, item.n);
+  if (has("s")) out += frame("#e0a92e", 0, 38) + `<g transform="translate(7.5 19) scale(2.3)">${SIGN.quest}</g>`;
+  if (has("q")) out += frame("#e0a92e", 0, 38);
+  out += `<g transform="translate(29 8)">${c(0, 0, 8, isPlain ? dimmed(Q[item.q], .7) : Q[item.q])}${c(0, 0, isPlain ? 7 : 6.5, item.sign === "left" ? "#cccccc" : "#000000")}${SIGN[item.sign]}</g>`;
+  if (item.n === 1 && has("E")) out += num(32, 32.5, "BoE");
+  if (item.n === 1 && has("B")) out += `<g transform="translate(29 29)">${c(0, 0, 7, "#000000")}${LOCK}</g>`;
+  if (how === "lit") out += frame(GLOW[item.q], 1);
+  return out + (how === "dark" ? black : "");
+};
+
+// name, picture, quality, count, sign, flags, vendor price of one in copper (0: none).
+// flags: B soulbound, E binds when equipped, q quest frame, s starts a quest
+const I = (name, art, q, n, sign, flags = "", price = 0) => ({ name, art, q, n, sign, flags, price });
+const ITEMS = [
+  I("Hearthstone", "hearth", 1, 1, "other"), I("Healing Potion", "red", 1, 5, "use", "", 250), I("Healing Potion", "red", 1, 2, "use", "", 250), I("Mana Potion", "mana", 1, 4, "use", "", 300),
+  I("Elixir of Stone", "phial", 1, 3, "use", "", 450), I("Linen Bandage", "bandage", 1, 20, "use", "", 100), I("Hunter's Stew", "bowl", 1, 3, "use", "", 200), I("Roasted Pumpkin", "pumpkin", 1, 4, "use", "", 62),
+  I("Smoked Haunch", "meat", 1, 5, "use", "", 200), I("Scroll of Swiftness", "paper", 1, 1, "use", "", 100), I("Frost Oil", "blue", 1, 5, "use", "", 125), I("Viper Poison", "poison", 1, 20, "use", "", 15), I("Ember Mask", "fire", 2, 1, "use"),
+  I("Sword of the Watch", "sword", 2, 1, "weapon", "E", 41237), I("Emberwood Wand", "wand", 2, 1, "weapon", "B", 28664), I("Dusk Blade", "blade", 3, 1, "weapon", "B", 62108), I("Skinning Knife", "knife", 1, 1, "weapon", "", 16), I("Blacksmith Hammer", "hammer", 1, 1, "weapon", "", 3),
+  I("Rough Shot", "shot", 1, 140, "weapon", "", 1), I("Gnarled Club", "club", 0, 1, "weapon", "", 9812), I("Notched Mace", "mace", 0, 1, "weapon", "", 10455),
+  I("Pathfinder Trousers", "pants", 2, 1, "armor", "B", 21540), I("Thick Fleece Cloak", "fleece", 2, 1, "armor", "E", 17385), I("Dragonscale Cloak", "cloak", 3, 1, "armor", "E", 38947), I("Guard's Gauntlets", "gaunt", 2, 1, "armor", "E", 14718),
+  I("Winter Hat", "hat", 2, 1, "armor", "B"), I("Charm of the Dawn", "charm", 1, 1, "armor", "B"), I("Worn Plate Vest", "plate", 0, 1, "armor", "", 8421), I("Loose Mail Pants", "mail", 0, 1, "armor", "", 7764), I("Scuffed Boots", "boots", 0, 1, "armor", "", 5130),
+  I("Heavy Leather", "hide", 1, 16, "mat", "", 150), I("Thick Leather", "hide", 1, 20, "mat", "", 300), I("Torn Hide", "scraps", 1, 3, "mat", "", 75), I("Hawk Feather", "feather", 1, 15, "mat", "", 60), I("Naga Scale", "naga", 1, 4, "mat", "", 200),
+  I("Red Whelp Scale", "whelp", 1, 4, "mat", "", 125), I("Marsh Scale", "deviate", 1, 4, "mat", "", 50), I("Vision Dust", "dust", 1, 9, "mat"), I("Clear Shard", "shard", 2, 3, "mat"), I("Frost Essence", "snow", 2, 5, "mat", "", 400),
+  I("Coarse Powder", "keg", 1, 20, "mat", "", 15), I("Raw Boar Meat", "meat", 1, 6, "mat", "", 25), I("Copper Rod", "rod", 1, 1, "mat", "", 124),
+  I("Foreman's Mace", "mace", 1, 1, "quest"), I("Raven Quill", "feather", 1, 4, "quest", "q"), I("Gray Wolf Fang", "fang", 1, 2, "left", "q"), I("Violet Plume", "naga", 1, 7, "quest"),
+  I("Crumpled Letter", "letter", 1, 1, "quest", "s"), I("Crystal Phial", "phial", 1, 1, "quest", "q"), I("Old Bone", "skull", 1, 2, "quest", "q"), I("Supply Crate", "crate", 1, 1, "quest", "q"),
+  I("Steel Lockbox", "chest", 2, 1, "other", "", 250), I("Powder Keg", "keg", 1, 9, "other", "", 40), I("Skeleton Key", "key", 1, 1, "key"), I("Travel Pack", "pouch", 1, 1, "bag", "", 2500),
+  I("Cracked Scale", "whelp", 0, 3, "junk", "", 412), I("Broken Scale", "naga", 0, 5, "junk", "", 365), I("Ruffled Feather", "feather", 0, 2, "junk", "", 530), I("Chipped Fang", "fang", 0, 4, "junk", "", 287)];
+const SLOTS = 68; // seven lines of ten, the first one two short
+const named = name => ITEMS.find(item => item.name === name);
+// One of the five bags when they are not combined
+const PACK = [...["Hearthstone", "Healing Potion", "Linen Bandage", "Hunter's Stew", "Sword of the Watch", "Pathfinder Trousers", "Guard's Gauntlets", "Winter Hat", "Worn Plate Vest", "Heavy Leather", "Hawk Feather", "Raven Quill", "Crumpled Letter", "Broken Scale"].map(named), null, null];
+
+const valueOf = list => list.reduce((sum, item) => sum + item.price * item.n, 0);
+const group = (key, name, test, q = -1) => { const items = ITEMS.filter(test); return { key, name, q, items, value: valueOf(items) }; };
+const TYPES = [["weapon", "Weapons"], ["armor", "Armor"], ["use", "Consumables"], ["mat", "Reagents"], ["recipe", "Recipes"], ["quest", "Quest Items"]]
+  .map(([key, name]) => group(key, name, item => (item.sign === "left" ? "quest" : item.sign) === key));
+const RARITIES = NAMES.map((name, q) => group(name.toLowerCase(), name, item => item.q === q, q));
+const GROUPS = [...TYPES, ...RARITIES], find = key => GROUPS.find(group => group.key === key);
+const TOTAL = valueOf(ITEMS), MOST = Math.max(...RARITIES.map(group => group.value));
+
+// ---------- money and words ----------
+const split = copper => [[Math.floor(copper / 10000), "g", "gold"], [Math.floor(copper / 100) % 100, "s", "silver"], [copper % 100, "c", "copper"]].filter(([value]) => value);
+const spoken = copper => split(copper).map(([value, , word]) => `${value.toLocaleString("en-US")} ${word}`).join(" ") || "nothing";
+// The font of money is Arial Narrow, which few computers have. It is Arial at 82% of its width here.
+const money = (copper, size) => {
+  const base = size * .95; let x = 1, out = "";
+  split(copper).forEach(([value, unit], index) => {
+    const text = value.toLocaleString("en-US");
+    if (index) x += size * .24;
+    out += `<text transform="translate(${x.toFixed(2)} ${base}) scale(.82 1)" fill="#ffffff" style="font-size:${size}px">${text}</text>`;
+    x += [...text].reduce((width, sign) => width + (sign === "," ? .228 : .456), 0) * size + size * .1;
+    out += `<circle cx="${(x + size * .45).toFixed(2)}" cy="${base - size * .36}" r="${size * .44}" fill="url(#c${unit})" stroke="#2a1c08" stroke-width=".8"/>`;
+    x += size * .92;
+  });
+  return `<svg class="sum" width="${Math.ceil(x)}" height="${Math.ceil(size * 1.2)}">${out}</svg>`;
+};
+// What stands where the price stands
+const worth = (at, size) => !at ? money(TOTAL, size) : at.value ? money(at.value, size) : `<span class="no">${at.items.length ? "No sell price" : "None in your bags"}</span>`;
+
+// ---------- the parts of a row ----------
+const halo = `<g class="halo"><circle r="11.2" fill="none" stroke="#ffffff" stroke-width="1.6"/><circle r="12.6" fill="none" stroke="#ffffff" stroke-width="1.4" opacity=".3"/></g>`;
+// A type is the picture of the sign on its dark disc. A rarity is its ring, without a picture.
+const bead = (g, size = 24) => `<svg width="${size}" height="${size}" viewBox="-12 -12 24 24">${halo}${g.q < 0
+  ? c(0, 0, 10, "#050505") + `<circle r="9.6" fill="none" stroke="#4a4338" stroke-width=".8"/><g transform="scale(1.32)">${SIGN[g.key]}</g>`
+  : c(0, 0, 10, "#050505") + `<circle r="8" fill="${dimmed(Q[g.q], .24)}" stroke="${Q[g.q]}" stroke-width="2.8"/>`}</svg>`;
+const cell = (g, at, x, y, w, h, body) => `<i class="hit${g.items.length ? "" : " faint"}${at === g ? " is-at" : at ? " is-dim" : ""}" data-g="${g.key}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${body}</i>`;
+// before, after: how much more the first and the last one catch, so that no gap lies between two groups
+const beads = (list, at, x, y, h = 24, before = 0, after = 0) => list.map((g, index) => {
+  const left = index ? 0 : before, right = index === list.length - 1 ? after : 0;
+  return cell(g, at, x + index * 24 - left, y, 24 + left + right, h, `<span style="left:${left}px;top:${(h - 24) / 2}px">${bead(g)}</span>`);
+}).join("");
+const cog = `<svg width="24" height="24" viewBox="-12 -12 24 24">${[0, 45, 90, 135].map(turn => `<rect x="-1.5" y="-7" width="3" height="14" rx=".8" fill="#c9bd9c" transform="rotate(${turn})"/>`).join("")}${c(0, 0, 5, "#c9bd9c")}${c(0, 0, 2.2, "#1d1b19")}</svg>`;
+const gear = (x, y, look = "") => `<button class="gear ${look}" data-gear aria-label="Trackers and options" style="left:${x}px;top:${y}px">${cog}</button>`;
+const menu = open => `<div class="menu" style="right:0;bottom:calc(100% + 4px)"><span data-do="gold"><i class="box ${open.gold ? "on" : ""}"></i>Gold tracker</span><span data-do="xp"><i class="box ${open.xp ? "on" : ""}"></i>XP tracker</span><hr><span data-do="options">Options</span></div>`;
+
+// ---------- the three designs. Each returns the row and its height. at: the group pointed at. slim: over one bag of 178 ----------
+const signsOnly = (at, slim) => {
+  const middle = at ? (at.q < 0 ? TYPES.indexOf(at) : RARITIES.indexOf(at)) * 24 + (at.q < 0 || slim ? 0 : 164) : 0;
+  // The tooltip begins at the sign and grows to the side with more room, so it stays over the bag.
+  const side = middle < (slim ? 60 : 215) ? `left:${middle}px` : `right:${(slim ? 178 : 430) - middle - 24}px`;
+  const tip = at ? `<div class="tip" style="${side};bottom:calc(100% + 2px)"><span>${at.name}</span><span>${at.value ? `Sell Price:&nbsp;${money(at.value, 12)}` : worth(at, 12)}</span></div>` : "";
+  return slim ? [48, beads(TYPES, at, 0, 0) + beads(RARITIES, at, 0, 24) + gear(154, 0) + tip]
+    : [24, beads(TYPES, at, 0, 0, 24, 0, 10) + beads(RARITIES, at, 164, 0, 24, 10) + gear(406, 0) + tip];
+};
+const field = (at, x, y, w, h) => `<div class="field mid" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span class="lab">${at ? at.name : "Sell Price"}</span>${worth(at, 15)}</div>`;
+const priceInTheMiddle = (at, slim) => slim
+  ? [87, `<i class="plate"></i>` + field(at, 30, 3, 118, 32) + gear(150, 4) + beads(TYPES, at, 17, 36) + beads(RARITIES, at, 17, 60)]
+  : [36, `<i class="plate"></i>` + beads(TYPES, at, 4, 0, 36) + field(at, 148, 2, 106, 32) + beads(RARITIES, at, 254, 0, 36) + gear(402, 6)];
+const segments = (at, x, y, w, h) => `<i class="groove" style="left:${x - 2}px;top:${y + 2}px;width:${w * 6 + 4}px;height:15px"></i>` + RARITIES.map((g, index) => {
+  const round = index === 0 ? "border-radius:5px 0 0 5px" : index === 5 ? "border-radius:0 5px 5px 0" : "", share = g.value ? Math.max(g.value / MOST, .05) * 100 : 0;
+  return cell(g, at, x + index * w, y, w, h, `<b class="track" style="left:1px;right:1px;top:4px;background:${dimmed(Q[g.q], .27)};${round}"><b class="fill" style="width:${share.toFixed(1)}%;background:linear-gradient(rgba(255,255,255,.28), transparent 45%, rgba(0,0,0,.3)), ${Q[g.q]}"></b></b>`);
+}).join("");
+const line = (at, kind, x, y, w, h) => `<div class="field ${kind}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span class="lab">${at ? at.name : "Sell Price"}</span>${worth(at, 14)}</div>`;
+const colorBar = (at, slim) => slim
+  ? [69, `<i class="plate"></i>` + line(at, "wide", 8, 4, 162, 18) + beads(TYPES, at, 4, 23) + gear(149, 23) + segments(at, 8, 47, 27, 19)]
+  : [48, `<i class="plate"></i>` + beads(TYPES, at, 6, 3) + line(at, "end", 156, 3, 238, 24) + gear(400, 3) + segments(at, 8, 27, 69, 19)];
+const DRAW = { a: signsOnly, b: priceInTheMiddle, c: colorBar };
+
+// ---------- bag and row together ----------
+const grid = (list, columns, skip, count, at) => {
+  let out = "";
+  for (let place = skip; place < count + skip; place++) {
+    const item = list[place - skip], how = !at || !at.items.length ? "" : item && at.items.includes(item) ? "lit" : "dark";
+    out += `<g transform="translate(${place % columns * 42} ${Math.floor(place / columns) * 42})">${slot(item, how)}</g>`;
+  }
+  return out;
+};
+const PURSE = 1874263; // the gold the character carries, in the bag's own money field
+const bag = (at, slim, tip = "") => {
+  const columns = slim ? 4 : 10, rows = slim ? 4 : 7, width = slim ? 178 : 430;
+  return `<div class="ui bag" style="width:${width}px;height:${75 + rows * 42 - 5 + 30}px"><i class="frame"></i><i class="face"></i><span class="name">${slim ? "Backpack" : "Combined Backpack"}</span><i class="key" data-coin></i><i class="x"></i>
+    <span class="search">Search</span><i class="sort"></i><svg class="grid" width="${columns * 42 - 5}" height="${rows * 42 - 5}">${slim ? grid(PACK, 4, 0, 16, at) : grid(ITEMS, 10, 2, SLOTS, at)}</svg><div class="money">${money(PURSE, 12)}</div>${tip}</div>`;
+};
+const coinTip = `<div class="tip" style="right:52px;top:26px"><span>Sell Price</span><span>${money(TOTAL, 12)}</span><span class="do">&lt;Click to hide&gt;</span></div>`;
+// o: { point: key, slim, menu, coin }
+const unit = (design, o = {}) => {
+  const at = o.point ? find(o.point) : null, [height, row] = DRAW[design](at, o.slim);
+  return `<div class="unit" style="width:${o.slim ? 178 : 430}px"><div class="ui row" style="height:${height}px">${row}${o.menu ? menu(o.menu) : ""}</div>${bag(at, o.slim, o.coin ? coinTip : "")}</div>`;
+};
+const fig = (title, text, body, room = 14) => `<figure><figcaption>${title}<small>${text}</small></figcaption><div style="padding-top:${room}px">${body}</div></figure>`;
+const says = key => { const at = find(key); return `${at.items.length} items. ${at.value ? `Together ${spoken(at.value)}` : "None of them has a price, so the words of the game stand in its place"}.`; };
+
+const DESIGNS = [
+  { key: "a", name: "A. Signs only", first: "The signs. There is no frame and no number, only 12 round signs that float above the bag.",
+    price: "In the game's own tooltip, right above the sign you point at.",
+    cost: "You see no sum until you point at something. The sum of everything moves into the tooltip of the coin. And with very full screens (96 slots at 115% interface scale) there is no room for the tooltip, so the game pushes it down over the signs.", room: 58 },
+  { key: "b", name: "B. Price in the middle", first: "The number. What all your items are worth stands in the middle, types on its left, rarities on its right.",
+    price: "In the same place. While you point, name and number change to those of the group.",
+    cost: "A dark plate, 12 higher than A. From 1,000 gold on, or with large text, the number needs a line of its own above the signs.", best: true, room: 14 },
+  { key: "c", name: "C. Color bar", first: "The colors. One bar shows which rarity your gold is in: the fuller a field, the more it is worth. The fields are the rarity buttons.",
+    price: "At the right end above the bar. At rest it is the sum of everything.",
+    cost: "Two lines, twice as high as A. It says the most, so it is the least quiet of the three, and one has to learn that the bar can be pointed at.", room: 14 },
+];
+const design = d => `<section id="${d.key}"><div class="title"><h2>${d.name}</h2>${d.best ? `<span class="best">Recommended</span>` : ""}</div>
+  <dl class="facts"><dt>Seen first</dt><dd>${d.first}</dd><dt>The price</dt><dd>${d.price}</dd><dt>What it costs</dt><dd>${d.cost}</dd></dl>
+  <div class="stage">${fig("Live: move the mouse over the row", d.key === "a" ? "Also try the coin beside the X, and the gear." : "Also try the gear.", `<div data-live="${d.key}">${unit(d.key)}</div>`, d.room)}
+    ${fig("Pointing at a type: Armor", says("armor"), unit(d.key, { point: "armor" }), d.room)}${fig("Pointing at a rarity: Uncommon", says("uncommon"), unit(d.key, { point: "uncommon" }), d.room)}</div>
+  <div class="stage">${fig("At rest", d.key === "a" ? "Recipes, Epic and Legendary are faint, because the bag has none." : `The whole bag: ${spoken(TOTAL)}. Recipes, Epic and Legendary are faint, because the bag has none.`, unit(d.key), d.room)}
+    ${fig("Pointing at a type without a price: Quest Items", says("quest"), unit(d.key, { point: "quest" }), d.room)}
+    ${fig("Separate bags, at rest", "One bag is 178 wide.", `<div style="width:178px">${unit(d.key, { slim: true })}</div>`, d.room)}${fig("Pointing at Armor", "The sum of all bags.", unit(d.key, { slim: true, point: "armor" }), d.room)}</div></section>`;
+
+const overview = `<section id="choice"><div class="title"><h2>The three side by side</h2></div><p>The same bag, the same 12 signs and the same prices, first at rest and then pointing at Weapons.</p>
+  <div class="stage">${DESIGNS.map(d => fig(d.name + (d.best ? " (recommended)" : ""), "At rest", unit(d.key))).join("")}</div>
+  <div class="stage">${DESIGNS.map(d => fig(d.name, says("weapon"), unit(d.key, { point: "weapon" }), 58)).join("")}</div>
+  <table><thead><tr><th></th>${DESIGNS.map(d => `<th>${d.name}</th>`).join("")}</tr></thead><tbody>
+  <tr><th>Sum of all items</th><td>Only in the tooltip of the coin</td><td>Always</td><td>Always</td></tr>
+  <tr><th>Where you read a price</th><td>At the mouse</td><td>In the middle, close to every sign</td><td>At the right end</td></tr>
+  <tr><th>Height of the row</th><td>24, and about 55 more while the tooltip shows</td><td>36</td><td>48</td></tr>
+  <tr><th>Over one separate bag</th><td>2 lines, 48</td><td>3 lines, 87</td><td>3 lines, 69</td></tr>
+  <tr><th>Room for all ten types</th><td>Yes, the line is then full</td><td>No, six</td><td>No, eight</td></tr></tbody></table></section>`;
+
+const shared = `<section id="same"><div class="title"><h2>The same in all three</h2></div>
+  <p><b>Round means point, square means click.</b> A round sign does nothing when you click it, so it does not look like a button. The one you point at gets a light ring and the others go dark, just like the items in the bag. A sign keeps its place, and it is faint while your bags have nothing for it.</p>
+  <div class="stage" style="align-items:flex-start">${fig("The 12 signs", "A type has the picture that its items have in the bag. A rarity has their ring.", `<div class="ui legend">${GROUPS.map(g => `<span>${bead(g, 36)}${g.name}</span>`).join("")}</div>`)}
+    ${fig("The gear: trackers and options", "One click opens the menu, a second one the tracker. A check shows which one is open.", `<div class="ui" style="position:relative;width:200px;height:120px"><div style="position:absolute;right:30px;bottom:4px;width:24px;height:24px">${gear(0, 0, "is-down")}<div style="position:absolute;right:0;top:0">${menu({ gold: true })}</div></div></div>`)}
+    ${fig("The gear at rest, pointed at, pressed", "It is always there, so it is never disabled.", `<div class="ui" style="position:relative;width:200px;height:36px">${["", "is-hover", "is-down"].map((look, index) => `<div style="position:absolute;left:${index * 40}px;top:4px">${gear(0, 0, look)}</div>`).join("")}</div>`)}
+    ${fig("Pointing at a faint sign: Recipes", "The bags stay as they are.", `<div class="ui row" style="width:430px;height:36px">${DRAW.b(find("recipe"))[1]}</div>`)}</div></section>`;
+
+document.getElementById("page").innerHTML = overview + DESIGNS.map(design).join("") + shared;
+
+// ---------- the live rows ----------
+for (const box of document.querySelectorAll("[data-live]")) {
+  const state = { point: "", coin: false, menu: null }, open = { gold: false, xp: false };
+  const draw = () => { box.innerHTML = unit(box.dataset.live, state); };
+  const set = (point, coin) => { if (point !== state.point || coin !== state.coin) { Object.assign(state, { point, coin }); draw(); } };
+  box.addEventListener("mouseover", event => set(event.target.closest("[data-g]")?.dataset.g ?? "", box.dataset.live === "a" && Boolean(event.target.closest("[data-coin]"))));
+  box.addEventListener("mouseleave", () => set("", false));
+  box.addEventListener("click", event => {
+    const what = event.target.closest("[data-do]")?.dataset.do;
+    if (what in open) open[what] = !open[what];
+    state.menu = event.target.closest("[data-gear]") && !state.menu ? open : null;
+    draw();
+  });
+}
+document.getElementById("grounds").addEventListener("click", event => {
+  const button = event.target.closest("[data-ground]");
+  if (!button) return;
+  document.body.className = button.dataset.ground;
+  for (const other of document.querySelectorAll("[data-ground]")) other.setAttribute("aria-pressed", String(other === button));
+});
+
+// mockup.html?only=b shows one section only: choice, a, b, c or same. &ground=snow or night changes what lies behind.
+const query = new URLSearchParams(location.search), only = query.get("only");
+if (only) for (const part of document.querySelectorAll("main > section")) part.hidden = part.id !== only;
+if (query.get("ground")) document.querySelector(`[data-ground="${query.get("ground")}"]`)?.click();
+</script>
+</body></html>
