@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Baggregate: add-highlight-row, three designs to choose from</title>
+<title>Baggregate: add-highlight-row, the price row, mockup to try</title>
 <style>
 /* One CSS pixel is one UI unit. */
 :root { --gold: #ffd100; --ground: linear-gradient(170deg, #6b5644, #4b382c 45%, #5d4634); --cap: #fff; --capshadow: 0 1px 2px #000; }
@@ -13,10 +13,6 @@ body { margin: 0; padding: 28px 32px 48px; width: 1470px; background: #ece7df; c
 h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 21px; margin: 0; } p { margin: 0 0 10px; max-width: 940px; }
 section { margin-top: 36px; }
 .warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
-.title { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
-.best { font: 600 12px/1 system-ui, sans-serif; background: #2a4d63; color: #fff; border-radius: 4px; padding: 5px 8px; }
-.facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 12px; max-width: 1000px; } .facts dt { font-weight: 600; } .facts dd { margin: 0; }
-table { border-collapse: collapse; background: #fff; margin-top: 12px; width: 100%; } th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid #ddd5c8; vertical-align: top; } th { font-weight: 600; } thead th { background: #f6f2ea; } td:nth-child(3), th:nth-child(3) { background: #eaf1f5; }
 .stage { background: var(--ground); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-end; }
 .stage + .stage { margin-top: 12px; }
 figure { margin: 0; }
@@ -65,32 +61,59 @@ button:focus-visible { outline: 3px solid #27bfff; }
 .gear svg { position: absolute; left: 0; top: 0; }
 .gear:hover::before, .gear.is-hover::before { background: linear-gradient(#645e54, #36322d); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #d9c48a; } .gear:hover svg, .gear.is-hover svg { filter: brightness(1.45); }
 .gear:active::before, .gear.is-down::before { background: linear-gradient(#141210, #2b2825); } .gear:active svg, .gear.is-down svg { transform: translateY(1px); }
-.field { display: flex; pointer-events: none; }
-.field.mid { flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: linear-gradient(90deg, transparent, rgba(255,222,150,.17) 30%, rgba(255,222,150,.17) 70%, transparent); }
-.field.mid .lab { font-size: 10px; } .field .lab { color: var(--gold); } .field .no { height: 18px; line-height: 18px; }
-.field.end { justify-content: flex-end; align-items: center; gap: 8px; } .field.wide { justify-content: space-between; align-items: center; }
-.groove { border-radius: 7px; background: #000; box-shadow: 0 0 0 1px #000, 0 1px 0 1px rgba(255,255,255,.12); }
-.track { display: block; height: 11px; overflow: hidden; } .fill { display: block; height: 100%; }
-.is-at .track { box-shadow: 0 0 0 1.5px #fff; }
 .menu { position: absolute; z-index: 70; background: rgba(17,15,14,.97); border-radius: 5px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6b6455; padding: 8px 14px 8px 10px; }
 .menu > * { display: flex; align-items: center; height: 22px; gap: 7px; } .menu > :hover, .menu > .is-hover { background: linear-gradient(90deg, rgba(255,255,255,.16), transparent); }
 .menu hr { height: 1px; border: 0; background: #57503f; margin: 5px 0; padding: 0; }
 .box { width: 15px; height: 15px; border-radius: 2px; background: #0d0c0b; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8f8672; position: relative; }
 .box.on::after { content: ""; position: absolute; left: 5px; top: 0; width: 5px; height: 10px; border: solid #ffd100; border-width: 0 2.5px 2.5px 0; transform: rotate(40deg); }
-.legend { display: grid; grid-template-columns: repeat(6, 100px); gap: 14px 6px; } .legend span { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.field { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.field.lit { background: linear-gradient(90deg, transparent, rgba(255,222,150,.17) 30%, rgba(255,222,150,.17) 70%, transparent); }
+.field .cap { color: var(--gold); display: block; } .field .word { display: flex; align-items: center; }
+.field .two { display: grid; grid-template-columns: auto auto; align-items: center; justify-items: end; } .field .two .cap { justify-self: start; } .field .pale { opacity: .65; }
+.unit { position: relative; } .crop { overflow: hidden; padding: 4px 8px 0; margin: 0 -8px; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+.stage.rock { --ground: linear-gradient(170deg, #6b5644, #4b382c 45%, #5d4634); --cap: #fff; --capshadow: 0 1px 2px #000; }
+.stage.snow { --ground: linear-gradient(170deg, #eef3f7, #cfd9e2 50%, #e3eaf0); --cap: #1b2128; --capshadow: none; }
+.stage.night { --ground: linear-gradient(170deg, #10151f, #070a10 50%, #0d131c); --cap: #fff; --capshadow: 0 1px 2px #000; }
+.later { outline: 2px dashed #7fc4e8; outline-offset: 7px; } .later figcaption::before { content: "Later, with TSM"; display: inline-block; background: #1d5a78; color: #fff; text-shadow: none; border-radius: 4px; padding: 2px 6px; margin: 0 7px 2px 0; }
+.stage.top { align-items: flex-start; } .deu { filter: url(#deu); } .gray { filter: grayscale(1); }
+.try { display: grid; grid-template-columns: 510px 1fr; gap: 24px; } .knobs { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; align-items: center; margin-bottom: 16px; } .knobs .controls { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { display: flex; align-items: center; gap: 5px; font: 600 12px system-ui, sans-serif; padding: 2px 8px 2px 3px; border: 1px solid #a79f92; background: #fff; color: #2a2520; border-radius: 13px; cursor: pointer; } .chips button[aria-pressed=false] { opacity: .5; background: #ddd5c8; }
+.rules td:nth-child(3), .rules th:nth-child(3) { background: none; }
+.screen { position: relative; border-top: 3px solid #27bfff; padding-top: 2px; }
+
+/* ---------- the page in the game's options, as in add-options-page ---------- */
+.rbtn { border: 0; font: inherit; color: var(--gold); text-shadow: inherit; border-radius: 3px; background: linear-gradient(#a3221a, #7a130d 45%, #4e0805); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #b9846a, inset 0 0 0 2px #3a0402; }
+.rbtn:disabled { color: #808080; background: linear-gradient(#4b4a48, #343331 45%, #242322); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #77736c, inset 0 0 0 2px #1a1918; }
+.cv { position: relative; width: 665px; height: 601px; background: #0c0b0b; box-shadow: 0 0 0 1px #000, 0 0 0 2px #4d4942; }
+.cv .head { position: absolute; left: 7px; top: 22px; font-size: 20px; } .cv .defaults { position: absolute; right: 36px; top: 16px; width: 96px; height: 22px; padding: 0; }
+.cv .line { position: absolute; left: 17px; top: 50px; width: 630px; height: 1px; background: linear-gradient(90deg, transparent, #8b8069 12%, #8b8069 88%, transparent); }
+.set { position: absolute; left: 10px; top: 62px; width: 635px; } .set > * + * { margin-top: 9px; }
+.sec { height: 45px; padding: 16px 0 0 7px; font-size: 16px; }
+.line2 { position: relative; height: 26px; } .line2::before { content: ""; position: absolute; inset: 0 5px 0 -10px; background: rgba(255,255,255,.1); display: none; } .line2:hover::before, .line2.is-hover::before { display: block; } .line2.tall { height: 53px; } .line2.tall::before { display: none !important; }
+.lab { position: absolute; left: 37px; width: 196px; top: 0; bottom: 0; display: flex; align-items: center; color: var(--gold); } .lab.kid { left: 52px; width: 181px; font-size: 10px; }
+.cb { position: absolute; left: 238px; top: -1px; width: 30px; height: 29px; border: 0; padding: 0; background: none; cursor: default; }
+.cb::before { content: ""; position: absolute; left: 5px; top: 4px; width: 20px; height: 20px; border-radius: 3px; background: linear-gradient(#0b0a0a, #1c1a18); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8f8672, inset 0 0 0 2px #2b2824; }
+.cb.on::after { content: ""; position: absolute; left: 11px; top: 3px; width: 7px; height: 14px; border: solid #ffd100; border-width: 0 3px 3px 0; transform: rotate(40deg); filter: drop-shadow(1px 1px 0 #000); }
+.dd { position: absolute; left: 271px; top: 0; width: 220px; height: 25px; display: flex; align-items: center; justify-content: center; color: var(--gold); border-radius: 4px; background: linear-gradient(#33312e, #1d1c1a 60%, #151413); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6f695e; }
+.st { position: absolute; top: 0; width: 26px; height: 25px; border-radius: 4px; background: linear-gradient(#33312e, #1d1c1a 60%, #151413); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6f695e; } .st.back { left: 240px; filter: grayscale(1) brightness(.6); } .st.next { left: 495px; }
+.st::before { content: ""; position: absolute; left: 8px; top: 7.5px; border: 5px solid transparent; border-right: 8px solid #e8c04a; border-left: 0; } .st.next::before { left: 10px; border-left: 8px solid #e8c04a; border-right: 0; }
+.cv .where { position: absolute; left: 17px; top: 62px; width: 630px; height: 84px; border-radius: 5px; background: rgba(9,12,24,.95); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8d8a84, inset 0 0 0 2px #23252c; display: flex; align-items: center; justify-content: center; }
+.cv .pick { position: absolute; width: 208px; height: 29px; } .cv .pick .cb { left: 0; top: 0; } .cv .pick svg { position: absolute; left: 34px; top: 4px; } .cv .pick span { position: absolute; left: 61px; top: 0; width: 143px; height: 29px; display: flex; align-items: center; color: var(--gold); white-space: normal; line-height: 1.05; }
+.tree { width: 187px; background: #0c0b0b; box-shadow: 0 0 0 1px #000, 0 0 0 2px #4d4942; padding: 10px 0; } .tree > * { display: flex; align-items: center; height: 21px; padding-left: 14px; } .tree .kid { padding-left: 32px; } .tree .on { background: linear-gradient(90deg, rgba(255,209,0,.28), transparent); } .tree .head { color: var(--gold); }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="deu"><feColorMatrix type="matrix" values=".367322 .860646 -.227968 0 0  .280085 .672501 .047413 0 0  -.01182 .04294 .968881 0 0  0 0 0 1 0"/></filter>
   <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".5" stop-color="#f2b81f"/><stop offset="1" stop-color="#a96a08"/></linearGradient>
   <linearGradient id="cs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b9c0c7"/><stop offset="1" stop-color="#6d757d"/></linearGradient>
   <linearGradient id="cc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffcf9f"/><stop offset=".5" stop-color="#c9723a"/><stop offset="1" stop-color="#7a3a14"/></linearGradient>
 </defs></svg>
 <header>
-  <h1>Baggregate: one slim row above the bags</h1>
-  <p>Change <code>add-highlight-row</code>. Three designs to choose from. Point at a round sign or at a color: the items light up in the bag, and you read what they are worth to a vendor. Nothing is hidden, nothing stays switched on, and the light goes out when the mouse leaves. In each section the bag on the left is live, so try it with the mouse.</p>
+  <h1>Baggregate: the price row above the bags</h1>
+  <p>Change <code>add-highlight-row</code>, design "Price in the middle", which the owner picked. Point at a round sign: its items light up in the bag, and the middle says what they are worth. Nothing is hidden and nothing stays switched on. The exact numbers are in <code>build-sheet.md</code>.</p>
   <p class="warn"><b>This is an approximation.</b> The game's bags, icons, signs and fonts are not copied here. They are redrawn by hand, so places and sizes are close, while fonts, art and colors differ in the game. Item names and prices are made up. One pixel here is one UI unit, and the slots are 37 wide as in the game.</p>
-  <div class="controls" id="grounds"><span>What lies behind the bags</span><button data-ground="" aria-pressed="true">Rock</button><button data-ground="snow" aria-pressed="false">Snow</button><button data-ground="night" aria-pressed="false">Night</button></div>
 </header>
 <main id="page"></main>
 
@@ -139,6 +162,7 @@ const ART = {
   feather: bgd("#070707") + p("M27 3C16 5 8 14 7 25L10 25C20 22 26 13 27 3Z", "#a9a9a6") + l("M5 29L23 8", "#4c4c4a", 1.4),
   key: bgd("#050506") + `<circle cx="22" cy="10" r="5" fill="none" stroke="#c6cbd0" stroke-width="3"/>` + l("M18 14L6 26M9 23L12 26", "#c6cbd0", 3),
   fang: bgd("#2c3a1c") + p("M7 5C17 4 25 13 24 28C15 22 8 15 7 5Z", "#efe3c4") + l("M11 8C17 12 20 17 22 24", "#a08c6c", 1.5),
+  helm: bgd("#10240f") + p("M6 27L6 14C6 7 10 4 16 4C22 4 26 7 26 14L26 27L19 27L19 18L13 18L13 27Z", "#a9b3a2") + l("M16 4L16 16", "#5c6a56", 2),
   wand: bgd("#2b0e07") + l("M6 28L20 9", "#a5794a", 2.8) + p("M20 9L18 3L24 2L29 8L24 12Z", "#5a63a8") + p("M22 10L30 14L27 25L21 18Z", "#8f7d68") + c(21, 8, 2.2, "#e2d08c"),
   hammer: bgd("#0b0b0c") + l("M16 12L22 29", "#8a6038", 3.8) + p("M4 9L10 3L24 6L25 14L12 16L6 15Z", "#bdbcae") + p("M4 9L12 11L12 16L6 15Z", "#8e8d80"),
   pants: bgd("#0c1016") + p("M7 3L25 3L28 29L18 29L16 13L14 29L4 29Z", "#5b83b6") + p("M7 3L25 3L26 8L6 8Z", "#9a9aa2") + l("M16 8L16 14M9 14L8 26M23 14L24 26", "#38557f", 1.4),
@@ -210,159 +234,246 @@ const SLOTS = 68; // seven lines of ten, the first one two short
 const named = name => ITEMS.find(item => item.name === name);
 // One of the five bags when they are not combined
 const PACK = [...["Hearthstone", "Healing Potion", "Linen Bandage", "Hunter's Stew", "Sword of the Watch", "Pathfinder Trousers", "Guard's Gauntlets", "Winter Hat", "Worn Plate Vest", "Heavy Leather", "Hawk Feather", "Raven Quill", "Crumpled Letter", "Broken Scale"].map(named), null, null];
+// The same bag with an epic and a legendary piece in front, one with only common items, one without any price
+const SIX = [I("Crown of the Tides", "helm", 4, 1, "armor", "B", 152340), I("Rod of the Sun", "rod", 5, 1, "weapon", "B", 248615), ...ITEMS];
+const ONE = ITEMS.filter(item => item.q === 1), NOTHING = ITEMS.filter(item => !item.price && item.q === 1);
 
+// ---------- what can be in the row ----------
+const isType = key => item => (item.sign === "left" && key === "quest" ? "quest" : item.sign) === key;
+const K = (key, side, name, long, test, q = -1) => ({ key, side, name, long, test, q });
+const KINDS = [
+  K("weapon", "left", "Weapons", "Weapons", isType("weapon")), K("armor", "left", "Armor", "Armor", isType("armor")), K("use", "left", "Consumables", "Consumables", isType("use")), K("mat", "left", "Reagents", "Reagents", isType("mat")),
+  K("recipe", "left", "Recipes", "Recipes", isType("recipe")), K("quest", "left", "Quest Items", "Quest Items", isType("quest")), K("left", "left", "Left over", "Quest items left over", isType("left")), K("key", "left", "Key", "Key", isType("key")),
+  K("bag", "left", "Bags", "Bags", isType("bag")), K("junk", "left", "Other gray items", "Other gray items", isType("junk")), K("other", "left", "Everything else", "Everything else", isType("other")),
+  K("boe", "left", "BoE", "Binds when equipped", item => item.n === 1 && item.flags.includes("E")), K("bound", "left", "Soulbound", "Soulbound", item => item.n === 1 && item.flags.includes("B")),
+  ...NAMES.map((name, q) => K(name.toLowerCase(), "right", name, name, item => item.q === q, q))];
+const KEYS = KINDS.map(kind => kind.key), DEFAULT = ["weapon", "armor", "use", "mat", "recipe", "quest", ...KEYS.slice(-6)];
+const GERMAN = { title: "Verkaufspreis", none: "Kein Verkaufspreis", weapon: "Waffen", armor: "Rüstung", use: "Verbrauchbares", mat: "Reagenzien", recipe: "Rezepte", quest: "Questgegenstände", poor: "Schlecht", common: "Verbreitet", uncommon: "Selten", rare: "Rar", epic: "Episch", legendary: "Legendär" };
 const valueOf = list => list.reduce((sum, item) => sum + item.price * item.n, 0);
-const group = (key, name, test, q = -1) => { const items = ITEMS.filter(test); return { key, name, q, items, value: valueOf(items) }; };
-const TYPES = [["weapon", "Weapons"], ["armor", "Armor"], ["use", "Consumables"], ["mat", "Reagents"], ["recipe", "Recipes"], ["quest", "Quest Items"]]
-  .map(([key, name]) => group(key, name, item => (item.sign === "left" ? "quest" : item.sign) === key));
-const RARITIES = NAMES.map((name, q) => group(name.toLowerCase(), name, item => item.q === q, q));
-const GROUPS = [...TYPES, ...RARITIES], find = key => GROUPS.find(group => group.key === key);
-const TOTAL = valueOf(ITEMS), MOST = Math.max(...RARITIES.map(group => group.value));
+// Made up for the second price line: gear and gray things have no such price when they are bound or gray
+const LATER = { weapon: 2.6, armor: 2.2, use: 1.7, mat: 3.4, bag: 1.5, other: 1.3 };
+const laterOf = list => list.reduce((sum, item) => sum + (item.q && !item.flags.includes("B") ? Math.round(item.price * item.n * (LATER[item.sign] ?? 0)) : 0), 0);
 
 // ---------- money and words ----------
 const split = copper => [[Math.floor(copper / 10000), "g", "gold"], [Math.floor(copper / 100) % 100, "s", "silver"], [copper % 100, "c", "copper"]].filter(([value]) => value);
 const spoken = copper => split(copper).map(([value, , word]) => `${value.toLocaleString("en-US")} ${word}`).join(" ") || "nothing";
 // The font of money is Arial Narrow, which few computers have. It is Arial at 82% of its width here.
-const money = (copper, size) => {
+const money = (copper, size, o = {}) => {
   const base = size * .95; let x = 1, out = "";
   split(copper).forEach(([value, unit], index) => {
-    const text = value.toLocaleString("en-US");
+    const text = value.toLocaleString("en-US") + (o.cb ? unit : "");
     if (index) x += size * .24;
     out += `<text transform="translate(${x.toFixed(2)} ${base}) scale(.82 1)" fill="#ffffff" style="font-size:${size}px">${text}</text>`;
     x += [...text].reduce((width, sign) => width + (sign === "," ? .228 : .456), 0) * size + size * .1;
+    if (o.cb) return;
     out += `<circle cx="${(x + size * .45).toFixed(2)}" cy="${base - size * .36}" r="${size * .44}" fill="url(#c${unit})" stroke="#2a1c08" stroke-width=".8"/>`;
     x += size * .92;
   });
-  return `<svg class="sum" width="${Math.ceil(x)}" height="${Math.ceil(size * 1.2)}">${out}</svg>`;
+  return { width: Math.ceil(x), svg: `<svg class="sum" width="${Math.ceil(x)}" height="${Math.ceil(size * 1.2)}">${out}</svg>` };
 };
-// What stands where the price stands
-const worth = (at, size) => !at ? money(TOTAL, size) : at.value ? money(at.value, size) : `<span class="no">${at.items.length ? "No sell price" : "None in your bags"}</span>`;
+const canvas = document.createElement("canvas").getContext?.("2d");
+const measure = (text, size) => {
+  if (canvas) canvas.font = `600 ${size}px "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif`;
+  return Math.ceil(canvas ? canvas.measureText(text).width : [...text].reduce((sum, sign) => sum + (/[iljtfrI.,' ]/.test(sign) ? .33 : /[mwMW]/.test(sign) ? .82 : .57), 0) * size);
+};
 
-// ---------- the parts of a row ----------
-const halo = `<g class="halo"><circle r="11.2" fill="none" stroke="#ffffff" stroke-width="1.6"/><circle r="12.6" fill="none" stroke="#ffffff" stroke-width="1.4" opacity=".3"/></g>`;
-// A type is the picture of the sign on its dark disc. A rarity is its ring, without a picture.
-const bead = (g, size = 24) => `<svg width="${size}" height="${size}" viewBox="-12 -12 24 24">${halo}${g.q < 0
-  ? c(0, 0, 10, "#050505") + `<circle r="9.6" fill="none" stroke="#4a4338" stroke-width=".8"/><g transform="scale(1.32)">${SIGN[g.key]}</g>`
-  : c(0, 0, 10, "#050505") + `<circle r="8" fill="${dimmed(Q[g.q], .24)}" stroke="${Q[g.q]}" stroke-width="2.8"/>`}</svg>`;
-const cell = (g, at, x, y, w, h, body) => `<i class="hit${g.items.length ? "" : " faint"}${at === g ? " is-at" : at ? " is-dim" : ""}" data-g="${g.key}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${body}</i>`;
-// before, after: how much more the first and the last one catch, so that no gap lies between two groups
-const beads = (list, at, x, y, h = 24, before = 0, after = 0) => list.map((g, index) => {
-  const left = index ? 0 : before, right = index === list.length - 1 ? after : 0;
-  return cell(g, at, x + index * 24 - left, y, 24 + left + right, h, `<span style="left:${left}px;top:${(h - 24) / 2}px">${bead(g)}</span>`);
-}).join("");
+// ---------- the signs ----------
+const halo = `<g class="halo"><circle r="11.2" fill="none" stroke="#ffffff" stroke-width="1.6"/></g>`;
+const HOLE = [6.8, 5.8, 4.7, 3.5, 2.1, 0]; // radius. The better the rarity, the smaller the hole
+const BRIGHT = [1, .85]; // of Poor and Common. White a little less, so that the sum stays the brightest
+const inside = { left: c(0, 0, 9.4, "#cccccc") + `<g transform="scale(1.32)">${SIGN.left}</g>`, bound: `<g transform="scale(1.2)">${LOCK}</g>`,
+  boe: `<text transform="translate(0 3.7) scale(.78 1)" text-anchor="middle" fill="#ffffff" style="font:700 10.5px Arial,Helvetica,sans-serif">BoE</text>` };
+const bead = (g, size = 24, flat = false) => `<svg width="${size}" height="${size}" viewBox="-12 -12 24 24">${halo}${c(0, 0, 10, "#050505")}${g.q < 0
+  ? `<circle r="9.6" fill="none" stroke="#4a4338" stroke-width=".8"/>${inside[g.key] ?? `<g transform="scale(1.32)">${SIGN[g.key]}</g>`}`
+  : c(0, 0, 9.4, dimmed(Q[g.q], BRIGHT[g.q] ?? 1)) + c(0, 0, flat ? 6.6 : HOLE[g.q], "#050505")}</svg>`;
 const cog = `<svg width="24" height="24" viewBox="-12 -12 24 24">${[0, 45, 90, 135].map(turn => `<rect x="-1.5" y="-7" width="3" height="14" rx=".8" fill="#c9bd9c" transform="rotate(${turn})"/>`).join("")}${c(0, 0, 5, "#c9bd9c")}${c(0, 0, 2.2, "#1d1b19")}</svg>`;
 const gear = (x, y, look = "") => `<button class="gear ${look}" data-gear aria-label="Trackers and options" style="left:${x}px;top:${y}px">${cog}</button>`;
-const menu = open => `<div class="menu" style="right:0;bottom:calc(100% + 4px)"><span data-do="gold"><i class="box ${open.gold ? "on" : ""}"></i>Gold tracker</span><span data-do="xp"><i class="box ${open.xp ? "on" : ""}"></i>XP tracker</span><hr><span data-do="options">Options</span></div>`;
+const menu = (open, down) => `<div class="menu" style="right:0;${down ? "top" : "bottom"}:calc(100% + 4px)"><span data-do="gold"><i class="box ${open.gold ? "on" : ""}"></i>Gold tracker</span><span data-do="xp"><i class="box ${open.xp ? "on" : ""}"></i>XP tracker</span><hr><span data-do="options">Options</span></div>`;
 
-// ---------- the three designs. Each returns the row and its height. at: the group pointed at. slim: over one bag of 178 ----------
-const signsOnly = (at, slim) => {
-  const middle = at ? (at.q < 0 ? TYPES.indexOf(at) : RARITIES.indexOf(at)) * 24 + (at.q < 0 || slim ? 0 : 164) : 0;
-  // The tooltip begins at the sign and grows to the side with more room, so it stays over the bag.
-  const side = middle < (slim ? 60 : 215) ? `left:${middle}px` : `right:${(slim ? 178 : 430) - middle - 24}px`;
-  const tip = at ? `<div class="tip" style="${side};bottom:calc(100% + 2px)"><span>${at.name}</span><span>${at.value ? `Sell Price:&nbsp;${money(at.value, 12)}` : worth(at, 12)}</span></div>` : "";
-  return slim ? [48, beads(TYPES, at, 0, 0) + beads(RARITIES, at, 0, 24) + gear(154, 0) + tip]
-    : [24, beads(TYPES, at, 0, 0, 24, 0, 10) + beads(RARITIES, at, 164, 0, 24, 10) + gear(406, 0) + tip];
+// ---------- the one rule for the row ----------
+// width: of the row in its own units. left, right: how many signs. need: the widest thing that can ever stand in the middle.
+// lines: how many price lines. text: Text Size. size: of the row, so that no text ever gets smaller than it is at 100%.
+// The signs stand beside the price in one, two or three lines, the first that leaves it room. Else the price stands above them.
+const EDGE_PAD = 4, SIGN_SIZE = 24, GEAR_ROOM = SIGN_SIZE + 2 * EDGE_PAD;
+const arrange = ({ width, left, right, need, lines, text, size }) => {
+  const block = (12 + 18 * lines) * text;
+  for (const rows of [1, 2, 3]) {
+    const columnsLeft = Math.ceil(left / rows), columnsRight = Math.ceil(right / rows), room = width - EDGE_PAD - GEAR_ROOM - SIGN_SIZE * (columnsLeft + columnsRight);
+    if (room >= need + 4) {
+      const height = Math.ceil(Math.max(36, SIGN_SIZE * rows + EDGE_PAD, block + (lines > 1 ? 4 : 6)));
+      return { above: false, rows, columnsLeft, columnsRight, height, text, middle: { x: EDGE_PAD + SIGN_SIZE * columnsLeft, y: 0, w: room, h: height } };
+    }
+  }
+  const fitted = Math.max(Math.min(1, 1 / size), Math.min(text, text * (width - 8) / need)), tall = Math.ceil((12 + 18 * lines) * fitted) + 4;
+  const columns = Math.floor((width - EDGE_PAD - GEAR_ROOM + 2) / SIGN_SIZE), isOneLine = left + right <= columns;
+  const rows = isOneLine ? Math.min(1, left + right) || 1 : Math.ceil(left / columns) + Math.ceil(right / columns);
+  return { above: true, rows, columns, isOneLine, text: fitted, height: tall + 2 + SIGN_SIZE * rows + EDGE_PAD, middle: { x: 4, y: 2, w: width - 8, h: tall } };
 };
-const field = (at, x, y, w, h) => `<div class="field mid" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span class="lab">${at ? at.name : "Sell Price"}</span>${worth(at, 15)}</div>`;
-const priceInTheMiddle = (at, slim) => slim
-  ? [87, `<i class="plate"></i>` + field(at, 30, 3, 118, 32) + gear(150, 4) + beads(TYPES, at, 17, 36) + beads(RARITIES, at, 17, 60)]
-  : [36, `<i class="plate"></i>` + beads(TYPES, at, 4, 0, 36) + field(at, 148, 2, 106, 32) + beads(RARITIES, at, 254, 0, 36) + gear(402, 6)];
-const segments = (at, x, y, w, h) => `<i class="groove" style="left:${x - 2}px;top:${y + 2}px;width:${w * 6 + 4}px;height:15px"></i>` + RARITIES.map((g, index) => {
-  const round = index === 0 ? "border-radius:5px 0 0 5px" : index === 5 ? "border-radius:0 5px 5px 0" : "", share = g.value ? Math.max(g.value / MOST, .05) * 100 : 0;
-  return cell(g, at, x + index * w, y, w, h, `<b class="track" style="left:1px;right:1px;top:4px;background:${dimmed(Q[g.q], .27)};${round}"><b class="fill" style="width:${share.toFixed(1)}%;background:linear-gradient(rgba(255,255,255,.28), transparent 45%, rgba(0,0,0,.3)), ${Q[g.q]}"></b></b>`);
-}).join("");
-const line = (at, kind, x, y, w, h) => `<div class="field ${kind}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span class="lab">${at ? at.name : "Sell Price"}</span>${worth(at, 14)}</div>`;
-const colorBar = (at, slim) => slim
-  ? [69, `<i class="plate"></i>` + line(at, "wide", 8, 4, 162, 18) + beads(TYPES, at, 4, 23) + gear(149, 23) + segments(at, 8, 47, 27, 19)]
-  : [48, `<i class="plate"></i>` + beads(TYPES, at, 6, 3) + line(at, "end", 156, 3, 238, 24) + gear(400, 3) + segments(at, 8, 27, 69, 19)];
-const DRAW = { a: signsOnly, b: priceInTheMiddle, c: colorBar };
+
+// o: { list, point, shown, width, size, text, later, sum, laterSum, state, cb, words, menu, note }. All may be left out.
+const row = (o = {}) => {
+  const list = o.list ?? ITEMS, shown = o.shown ?? DEFAULT, size = o.size ?? 1, width = (o.width ?? 430) / size, words = o.words ?? {};
+  const groups = KINDS.filter(kind => shown.includes(kind.key)).map(kind => { const items = list.filter(kind.test); return { ...kind, name: words[kind.key] ?? kind.name, items, value: valueOf(items), later: laterOf(items) }; });
+  const left = groups.filter(g => g.side === "left"), right = groups.filter(g => g.side === "right"), at = groups.find(g => g.key === o.point);
+  const total = o.sum ?? valueOf(list), later = o.laterSum ?? laterOf(list), title = words.title ?? "Sell Price";
+  const nameWidth = o.later ? Math.max(measure("Vendor", 10), measure("TSM", 10)) + 6 : 0;
+  const need = (Math.max(money(total, 15, o).width, o.later ? money(later, 15, o).width : 0) + nameWidth) * (o.text ?? 1);
+  const widest = Math.max(need, ...[title, ...groups.map(g => g.name)].map(name => measure(name, 10) * (o.text ?? 1)));
+  const plan = arrange({ width, left: left.length, right: right.length, need: widest, lines: o.later ? 2 : 1, text: o.text ?? 1, size });
+  const { middle, text } = plan;
+
+  const word = (says, isPale) => { // a word in place of a sum: as large as the room allows, at least 10
+    const room = middle.w - 6 - (o.later ? nameWidth * text : 0), high = Math.max(10, Math.min(12, 12 * room / (measure(says, 12) * text))) * text;
+    return `<span class="word${isPale ? " pale" : ""}" style="height:${18 * text}px;font-size:${high}px">${says}</span>`;
+  };
+  const pale = o.state === "loading" ? " class=\"pale\"" : "";
+  const amount = (value, none) => value ? `<span${pale}>${money(value, 15 * text, o).svg}</span>` : word(none);
+  const cap = says => `<span class="cap" style="font-size:${10 * text}px;height:${12 * text}px">${says}</span>`;
+  const none = at ? at.items.length ? words.none ?? "No sell price" : "None in your bags" : list.length ? words.none ?? "No sell price" : "Bags are empty";
+  let block;
+  if (o.state === "allLoading") block = cap(title) + word("Loading...", true);
+  else if (o.later && !(at && !at.items.length) && list.length) {
+    block = cap(at ? at.name : title) + `<div class="two" style="column-gap:${6 * text}px;grid-auto-rows:${18 * text}px"><span class="cap" style="font-size:${10 * text}px">Vendor</span>${amount(at ? at.value : total, none)}<span class="cap" style="font-size:${10 * text}px">TSM</span>${amount(at ? at.later : later, "No price")}</div>`;
+  } else block = cap(at ? at.name : o.state === "loading" ? "Loading..." : title) + (o.later ? word(none) : amount(at ? at.value : total, none));
+
+  const signs = [], place = (g, x, y, w, h) => { signs.push({ x, y, w, h }); return `<i class="hit${g.items.length && o.state !== "allLoading" ? "" : " faint"}${at === g ? " is-at" : at ? " is-dim" : ""}" data-g="${g.key}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span style="left:0;top:${(h - 24) / 2}px">${bead(g)}</span></i>`; };
+  let out = `<i class="plate"></i><div class="field lit" style="left:${middle.x}px;top:${middle.y}px;width:${middle.w}px;height:${middle.h}px">${block}</div>`, cogAt;
+  if (!plan.above) {
+    const high = plan.height / plan.rows, start = width - GEAR_ROOM - SIGN_SIZE * plan.columnsRight;
+    left.forEach((g, i) => { out += place(g, EDGE_PAD + i % plan.columnsLeft * SIGN_SIZE, Math.floor(i / plan.columnsLeft) * high, SIGN_SIZE, high); });
+    right.forEach((g, i) => { out += place(g, start + i % plan.columnsRight * SIGN_SIZE, Math.floor(i / plan.columnsRight) * high, SIGN_SIZE, high); });
+    cogAt = { x: width - SIGN_SIZE - EDGE_PAD, y: (plan.height - SIGN_SIZE) / 2 };
+  } else {
+    const top = middle.y + middle.h, columns = plan.columns, next = Math.ceil(left.length / columns) * SIGN_SIZE;
+    left.forEach((g, i) => { out += place(g, EDGE_PAD + i % columns * SIGN_SIZE, top + Math.floor(i / columns) * SIGN_SIZE, SIGN_SIZE, SIGN_SIZE); });
+    right.forEach((g, i) => { out += plan.isOneLine ? place(g, width - GEAR_ROOM - SIGN_SIZE * (right.length - i), top, SIGN_SIZE, SIGN_SIZE) : place(g, EDGE_PAD + i % columns * SIGN_SIZE, top + next + Math.floor(i / columns) * SIGN_SIZE, SIGN_SIZE, SIGN_SIZE); });
+    cogAt = { x: width - SIGN_SIZE - EDGE_PAD, y: top };
+  }
+  out += gear(cogAt.x, cogAt.y);
+  if (o.note && at) { const where = signs[groups.indexOf(at)]; out += `<div class="tip" style="left:${where.x}px;bottom:calc(100% + 2px)"><span style="font-size:12px;color:var(--gold)">${o.note}</span></div>`; }
+  if (o.menu) out += menu(o.menu);
+  return { plan, width, signs, cog: cogAt, at, html: `<div class="ui row" style="width:${width}px;height:${plan.height}px;margin:0;zoom:${size}">${out}</div>` };
+};
 
 // ---------- bag and row together ----------
-const grid = (list, columns, skip, count, at) => {
-  let out = "";
-  for (let place = skip; place < count + skip; place++) {
-    const item = list[place - skip], how = !at || !at.items.length ? "" : item && at.items.includes(item) ? "lit" : "dark";
-    out += `<g transform="translate(${place % columns * 42} ${Math.floor(place / columns) * 42})">${slot(item, how)}</g>`;
-  }
-  return out;
-};
 const PURSE = 1874263; // the gold the character carries, in the bag's own money field
-const bag = (at, slim, tip = "") => {
-  const columns = slim ? 4 : 10, rows = slim ? 4 : 7, width = slim ? 178 : 430;
-  return `<div class="ui bag" style="width:${width}px;height:${75 + rows * 42 - 5 + 30}px"><i class="frame"></i><i class="face"></i><span class="name">${slim ? "Backpack" : "Combined Backpack"}</span><i class="key" data-coin></i><i class="x"></i>
-    <span class="search">Search</span><i class="sort"></i><svg class="grid" width="${columns * 42 - 5}" height="${rows * 42 - 5}">${slim ? grid(PACK, 4, 0, 16, at) : grid(ITEMS, 10, 2, SLOTS, at)}</svg><div class="money">${money(PURSE, 12)}</div>${tip}</div>`;
+// lines: how many lines of slots are drawn. Less than all: the bag fades out below
+const bag = (at, o) => {
+  const slim = o.slim, columns = slim ? 4 : 10, all = o.all ?? (slim ? 4 : 7), lines = o.lines ?? all, width = slim ? 178 : 430, list = slim ? PACK : o.list ?? ITEMS, skip = slim ? 0 : 2;
+  let grid = "";
+  for (let place = skip; place < lines * columns; place++) {
+    const item = list[place - skip], how = !at || !at.items.length ? "" : item && at.items.includes(item) ? "lit" : "dark";
+    grid += `<g transform="translate(${place % columns * 42} ${Math.floor(place / columns) * 42})">${slot(item, how)}</g>`;
+  }
+  const height = 75 + all * 42 - 5 + 30, body = `<div class="ui bag" style="width:${width}px;height:${height}px"><i class="frame"></i><i class="face"></i><span class="name">${slim ? "Backpack" : "Combined Backpack"}</span><i class="key"></i><i class="x"></i>
+    <span class="search">Search</span><i class="sort"></i><svg class="grid" width="${columns * 42 - 5}" height="${lines * 42 - 5}">${grid}</svg><div class="money">${money(PURSE, 12, o).svg}</div></div>`;
+  return lines < all ? `<div class="crop" style="height:${lines ? 80 + lines * 42 : 46}px">${body}</div>` : body;
 };
-const coinTip = `<div class="tip" style="right:52px;top:26px"><span>Sell Price</span><span>${money(TOTAL, 12)}</span><span class="do">&lt;Click to hide&gt;</span></div>`;
-// o: { point: key, slim, menu, coin }
-const unit = (design, o = {}) => {
-  const at = o.point ? find(o.point) : null, [height, row] = DRAW[design](at, o.slim);
-  return `<div class="unit" style="width:${o.slim ? 178 : 430}px"><div class="ui row" style="height:${height}px">${row}${o.menu ? menu(o.menu) : ""}</div>${bag(at, o.slim, o.coin ? coinTip : "")}</div>`;
+const unit = (o = {}) => {
+  const scale = o.bagScale ?? 1, wide = (o.slim ? 178 : 430) * scale, drawn = row({ ...o, width: wide / scale, size: Math.max(o.size ?? 1, .75 / scale) }); // bags and size together never go below 75%
+  return `<div class="unit" style="width:${wide}px"><div style="zoom:${scale}">${drawn.html}<div style="height:${o.lines < 7 && o.lines !== undefined ? 4 : 8}px"></div>${bag(drawn.at, o)}</div></div>`;
 };
-const fig = (title, text, body, room = 14) => `<figure><figcaption>${title}<small>${text}</small></figcaption><div style="padding-top:${room}px">${body}</div></figure>`;
-const says = key => { const at = find(key); return `${at.items.length} items. ${at.value ? `Together ${spoken(at.value)}` : "None of them has a price, so the words of the game stand in its place"}.`; };
+const fig = (title, text, body, look = "") => `<figure class="${look}"><figcaption>${title}${text ? `<small>${text}</small>` : ""}</figcaption>${body}</figure>`;
+const stage = (body, look = "rock") => `<div class="stage ${look}">${body}</div>`;
+const section = (id, title, text, ...stages) => `<section id="${id}"><h2>${title}</h2><p>${text}</p>${stages.join("")}</section>`;
+const HUGE = 1234567890, THOUSAND = 12345678;
+const group = key => { const items = ITEMS.filter(KINDS.find(kind => kind.key === key).test); return { count: items.length, value: valueOf(items) }; };
+const says = key => { const { count, value } = group(key); return `${count} items, ${value ? `together ${spoken(value)}` : "none of them with a price"}.`; };
+const head = { lines: 0 }, short = { lines: 1 };
 
-const DESIGNS = [
-  { key: "a", name: "A. Signs only", first: "The signs. There is no frame and no number, only 12 round signs that float above the bag.",
-    price: "In the game's own tooltip, right above the sign you point at.",
-    cost: "You see no sum until you point at something. The sum of everything moves into the tooltip of the coin. And with very full screens (96 slots at 115% interface scale) there is no room for the tooltip, so the game pushes it down over the signs.", room: 58 },
-  { key: "b", name: "B. Price in the middle", first: "The number. What all your items are worth stands in the middle, types on its left, rarities on its right.",
-    price: "In the same place. While you point, name and number change to those of the group.",
-    cost: "A dark plate, 12 higher than A. From 1,000 gold on, or with large text, the number needs a line of its own above the signs.", best: true, room: 14 },
-  { key: "c", name: "C. Color bar", first: "The colors. One bar shows which rarity your gold is in: the fuller a field, the more it is worth. The fields are the rarity buttons.",
-    price: "At the right end above the bar. At rest it is the sum of everything.",
-    cost: "Two lines, twice as high as A. It says the most, so it is the least quiet of the three, and one has to learn that the bar can be pointed at.", room: 14 },
-];
-const design = d => `<section id="${d.key}"><div class="title"><h2>${d.name}</h2>${d.best ? `<span class="best">Recommended</span>` : ""}</div>
-  <dl class="facts"><dt>Seen first</dt><dd>${d.first}</dd><dt>The price</dt><dd>${d.price}</dd><dt>What it costs</dt><dd>${d.cost}</dd></dl>
-  <div class="stage">${fig("Live: move the mouse over the row", d.key === "a" ? "Also try the coin beside the X, and the gear." : "Also try the gear.", `<div data-live="${d.key}">${unit(d.key)}</div>`, d.room)}
-    ${fig("Pointing at a type: Armor", says("armor"), unit(d.key, { point: "armor" }), d.room)}${fig("Pointing at a rarity: Uncommon", says("uncommon"), unit(d.key, { point: "uncommon" }), d.room)}</div>
-  <div class="stage">${fig("At rest", d.key === "a" ? "Recipes, Epic and Legendary are faint, because the bag has none." : `The whole bag: ${spoken(TOTAL)}. Recipes, Epic and Legendary are faint, because the bag has none.`, unit(d.key), d.room)}
-    ${fig("Pointing at a type without a price: Quest Items", says("quest"), unit(d.key, { point: "quest" }), d.room)}
-    ${fig("Separate bags, at rest", "One bag is 178 wide.", `<div style="width:178px">${unit(d.key, { slim: true })}</div>`, d.room)}${fig("Pointing at Armor", "The sum of all bags.", unit(d.key, { slim: true, point: "armor" }), d.room)}</div></section>`;
+// ---------- the page of the game's options ----------
+const pick = (key, column, line) => { const g = KINDS.find(kind => kind.key === key); return `<div class="pick" style="left:${47 + column * 208}px;top:${279 + line * 29}px"><button class="cb ${DEFAULT.includes(key) ? "on" : ""}"></button>${bead(g, 21)}<span>${g.long}</span></div>`; };
+const TYPES = KINDS.filter(kind => kind.side === "left"), RARITIES = KINDS.filter(kind => kind.side === "right");
+const settings = `<div class="ui cv"><div class="head">Price Row</div><button class="rbtn defaults">Defaults</button><div class="line"></div>
+  <div class="where">${row().html}</div>
+  <div class="set" style="top:155px"><div class="line2"><div class="lab">Open with the bags</div><button class="cb on"></button></div>
+  <div class="line2"><div class="lab">Size</div><i class="st back" style="left:240px"></i><span class="dd">100%</span><i class="st next" style="left:495px"></i></div></div>
+  <div class="sec" style="position:absolute;left:10px;top:225px">Signs in the Row</div>
+  ${TYPES.map((g, i) => pick(g.key, i < 7 ? 0 : 1, i < 7 ? i : i - 7)).join("")}${RARITIES.map((g, i) => pick(g.key, 2, i)).join("")}</div>`;
+const tree = `<div class="ui tree"><span class="head">AddOns</span><span>Baggregate</span><span class="kid on">Price Row</span></div>`;
 
-const overview = `<section id="choice"><div class="title"><h2>The three side by side</h2></div><p>The same bag, the same 12 signs and the same prices, first at rest and then pointing at Weapons.</p>
-  <div class="stage">${DESIGNS.map(d => fig(d.name + (d.best ? " (recommended)" : ""), "At rest", unit(d.key))).join("")}</div>
-  <div class="stage">${DESIGNS.map(d => fig(d.name, says("weapon"), unit(d.key, { point: "weapon" }), 58)).join("")}</div>
-  <table><thead><tr><th></th>${DESIGNS.map(d => `<th>${d.name}</th>`).join("")}</tr></thead><tbody>
-  <tr><th>Sum of all items</th><td>Only in the tooltip of the coin</td><td>Always</td><td>Always</td></tr>
-  <tr><th>Where you read a price</th><td>At the mouse</td><td>In the middle, close to every sign</td><td>At the right end</td></tr>
-  <tr><th>Height of the row</th><td>24, and about 55 more while the tooltip shows</td><td>36</td><td>48</td></tr>
-  <tr><th>Over one separate bag</th><td>2 lines, 48</td><td>3 lines, 87</td><td>3 lines, 69</td></tr>
-  <tr><th>Room for all ten types</th><td>Yes, the line is then full</td><td>No, six</td><td>No, eight</td></tr></tbody></table></section>`;
+// ---------- the sections ----------
+const flatRow = flat => `<div class="ui" style="display:flex">${RARITIES.map(g => bead(g, 34, flat)).join("")}</div>`;
+const looks = [["", "As it is"], ["deu", "Weak green"], ["gray", "No color at all"]];
+document.getElementById("page").innerHTML = [
+  `<section id="live"><h2>Try it</h2><p>Point at the signs, click the gear, and change what the player will be able to change. "Later, with TSM" shows the second price line, which is not built now.</p>
+    <div class="try"><div class="stage rock" id="box" style="min-height:640px;padding-left:38px"></div><div><div class="knobs" id="tools"></div><p style="margin:0 0 8px"><b>Signs in the row</b></p><div class="chips" id="chips"></div></div></div></section>`,
+  section("main", "At rest and while pointing", "The largest and brightest thing is the sum. The sign you point at gets a light ring, the others go dark, just like the items in the bag.",
+    stage(fig("Pointing at a type: Armor", says("armor"), unit({ point: "armor" })) + fig("Pointing at a rarity: Uncommon", says("uncommon"), unit({ point: "uncommon" })) + fig("Pointing at a type without a price: Quest Items", says("quest"), unit({ point: "quest" }))),
+    stage(fig("At rest", `The whole bag: ${spoken(valueOf(ITEMS))}. Recipes, Epic and Legendary are faint, because there are none.`, unit(short)) + fig("Pointing at a faint sign: Recipes", "The bags stay as they are.", unit({ ...short, point: "recipe" })) +
+      fig("Separate bags", "At rest. One bag is 178 wide.", `<div style="width:178px">${unit({ slim: true, lines: 2 })}</div>`) + fig("Pointing at Armor", "The sum of all bags.", unit({ slim: true, lines: 2, point: "armor" })))),
+  section("middle", "One rule for the middle", "The signs stand beside the price in one line. If the widest text that can ever stand in the middle has no room there, they stand in two lines, then in three. If even that is not enough, the price goes above them. The row decides this when it opens or when a setting changes, never while you point, so no sign moves under the mouse.",
+    stage(fig("Up to 999 gold", "One line, 36 high.", unit(head)) + fig("From 1,000 gold on", "The signs fold into two lines, 52 high.", unit({ ...head, sum: THOUSAND })) + fig("The largest sum", "The same two lines. Room is left.", unit({ ...head, sum: HUGE })) +
+      fig("Text Size 200%", "Only the letters grow. The signs make room.", unit({ ...head, text: 2 })) + fig("Text Size 200% and the largest sum", "Three lines.", unit({ ...head, text: 2, sum: HUGE })) + fig("The largest sum over one separate bag", "", unit({ ...head, slim: true, sum: HUGE })) + fig("There at 200%", "Letters grow as far as the width allows.", unit({ ...head, slim: true, text: 2 })) +
+      fig("Game in German: \"Verbrauchbares\"", "The long \"Verbrauchbare Gegenstände\" has a shorter word in the game itself.", unit({ ...head, words: GERMAN, point: "use" })) + fig("Game in German: no price", "Words get smaller before they get cut, down to 10.", unit({ ...head, words: GERMAN, point: "quest" })) + fig("Colorblind mode of the game", "Letters instead of coins.", unit({ ...head, cb: true }))),
+    stage([["At rest", {}], ["Pointing at Armor", { point: "armor" }], ["Pointing at Quest Items", { point: "quest" }], ["The largest sums", { sum: HUGE, laterSum: HUGE }], ["Text Size 200%", { text: 2 }]].map(([title, o]) => fig(title, "", unit({ ...head, later: true, ...o }), "later")).join("") +
+      fig("Separate bag", "", unit({ ...head, slim: true, later: true, point: "armor" }), "later"), "rock")),
+  section("signs", "What is in the row", "19 signs can be chosen, 12 are there at first. Every choice fits: the same rule makes room. A sign that is taken out leaves no gap.",
+    stage(fig("Only rarities", "", unit({ ...head, shown: KEYS.slice(-6) })) + fig("Only four types", "", unit({ ...head, shown: ["weapon", "armor", "use", "mat"] })) + fig("No signs at all", "Price and gear stay.", unit({ ...head, shown: [] })) +
+      fig("At first: 12", "", unit(head)) + fig("13: one more", "From here on two lines.", unit({ ...head, shown: [...DEFAULT, "boe"], point: "boe" })) + fig("All 19", "Still two lines.", unit({ ...head, shown: KEYS })) +
+      fig("All 19 over one separate bag", "", unit({ ...head, slim: true, shown: KEYS })) + fig("Three signs there", "", unit({ ...head, slim: true, shown: ["poor", "common", "uncommon"] })))),
+  section("size", "Size", "Makes the whole row larger or smaller: signs, letters and plate. It never gets wider than the bag. A larger row has less room in its width, so it folds by the same rule. Text Size only changes letters.",
+    stage(fig("80%", "", unit({ ...short, size: .8 })) + fig("100%, at first", "", unit(short)) + fig("125%", "", unit({ ...short, size: 1.25 })) + fig("150%", "", unit({ ...short, size: 1.5 })) +
+      fig("The game has shrunk the bags to 75%", "The row shrinks with them, 100%.", unit({ ...short, bagScale: .75 })) + fig("The same at 150%", "", unit({ ...short, bagScale: .75, size: 1.5 })) + fig("150%, separate bag", "", unit({ ...head, slim: true, size: 1.5 })) + fig("80%, separate bag", "", unit({ ...head, slim: true, size: .8 })))),
+  section("states", "Every other state", "The row is 36 high in all of these, and no sign moves.",
+    stage(fig("Some items still loading", "The sum is pale and its name says why.", unit({ ...short, state: "loading", sum: 214580 })) + fig("Everything still loading", "", unit({ ...short, state: "allLoading" })) + fig("Empty bags", "", unit({ ...short, list: [] })) +
+      fig("Nothing with a price", "", unit({ ...short, list: NOTHING })) + fig("Only one rarity", "", unit({ ...short, list: ONE })) + fig("All six rarities", "", unit({ ...short, list: SIX })) +
+      fig("Some items are in closed bags", "Only then a tooltip, above the row.", `<div style="height:36px"></div>${unit({ ...short, slim: false, point: "armor", note: "3 items are in closed bags." })}`) +
+      fig("The gear is open", "A check shows which tracker is open. Options opens the page of the row.", `<div style="height:96px"></div>${unit({ ...short, menu: { gold: true } })}`) +
+      fig("No bag of the game is open", "Opened with /baggregate. It stands where it was last and can be dragged by its middle.", `<div style="padding-bottom:46px">${row({ point: "armor" }).html}</div>`)),
+    `<div class="stage rock top"><figure><figcaption>No room above the bags: 128 slots<small>The blue line is the upper edge of the screen. The row stands left of the bags, in the form it has over one separate bag. Nothing of the bags is covered.</small></figcaption><div class="screen"><div style="display:flex;gap:11px;align-items:flex-start"><div style="padding-top:4px">${row({ width: 178, point: "armor" }).html}</div><div style="width:430px">${bag({ items: ITEMS.filter(isType("armor")) }, { lines: 4, all: 13 })}</div></div></div></figure></div>`),
+  section("color", "Rarities without color", "The better the rarity, the smaller the hole in its ring. The signs on the items do the same already: gray and white have a thin ring, everything better a thick one. Nobody has to know it, but it tells green from gray for those who do not see the color.",
+    stage(looks.map(([look, title]) => fig(title, "Above all rings alike, below as built.", `<div class="${look}">${flatRow(true)}<div style="height:10px"></div>${flatRow(false)}</div>`)).join("") + `<div style="flex-basis:100%"></div>` + looks.slice(1).map(([look, title]) => fig(title, "", `<div class="${look}">${unit({ ...short, list: SIX })}</div>`)).join(""))),
+  section("grounds", "On snow and at night", "The plate is dark and nearly opaque, so sum, rings and the light around a sign do not depend on what lies behind.",
+    stage(fig("Snow", "", unit({ ...short, point: "common" })) + fig("Snow, at rest", "", unit(short)), "snow"), stage(fig("Night", "", unit({ ...short, point: "common" })) + fig("Night, at rest", "", unit(short)), "night")),
+  section("settings", "Where the player sets it", "A second page below ours in the game's options, opened by the gear. The box above shows the row as it is with these settings, at its real size while it fits. \"Open with the bags\" moves here from the first page. Below the signs is room for one more heading with one setting: that is where the switch for TSM goes later.",
+    `<div class="stage night top">${fig("The list on the left", "", tree)}${fig("The page", "", settings)}${fig("Round means point, square means click", "The gear at rest, pointed at, pressed. A sign at rest, pointed at, dark, faint.", `<div class="ui row" style="width:230px;height:70px;margin:0"><i class="plate"></i>${["", "is-hover", "is-down"].map((look, i) => gear(8 + i * 32, 6, look)).join("")}${["", "is-at", "is-dim", "faint"].map((look, i) => `<i class="hit ${look}" style="left:${8 + i * 32}px;top:38px;width:24px;height:24px"><span>${bead(KINDS[1])}</span></i>`).join("")}</div>`)}</div>`),
+].join("");
 
-const shared = `<section id="same"><div class="title"><h2>The same in all three</h2></div>
-  <p><b>Round means point, square means click.</b> A round sign does nothing when you click it, so it does not look like a button. The one you point at gets a light ring and the others go dark, just like the items in the bag. A sign keeps its place, and it is faint while your bags have nothing for it.</p>
-  <div class="stage" style="align-items:flex-start">${fig("The 12 signs", "A type has the picture that its items have in the bag. A rarity has their ring.", `<div class="ui legend">${GROUPS.map(g => `<span>${bead(g, 36)}${g.name}</span>`).join("")}</div>`)}
-    ${fig("The gear: trackers and options", "One click opens the menu, a second one the tracker. A check shows which one is open.", `<div class="ui" style="position:relative;width:200px;height:120px"><div style="position:absolute;right:30px;bottom:4px;width:24px;height:24px">${gear(0, 0, "is-down")}<div style="position:absolute;right:0;top:0">${menu({ gold: true })}</div></div></div>`)}
-    ${fig("The gear at rest, pointed at, pressed", "It is always there, so it is never disabled.", `<div class="ui" style="position:relative;width:200px;height:36px">${["", "is-hover", "is-down"].map((look, index) => `<div style="position:absolute;left:${index * 40}px;top:4px">${gear(0, 0, look)}</div>`).join("")}</div>`)}
-    ${fig("Pointing at a faint sign: Recipes", "The bags stay as they are.", `<div class="ui row" style="width:430px;height:36px">${DRAW.b(find("recipe"))[1]}</div>`)}</div></section>`;
-
-document.getElementById("page").innerHTML = overview + DESIGNS.map(design).join("") + shared;
-
-// ---------- the live rows ----------
-for (const box of document.querySelectorAll("[data-live]")) {
-  const state = { point: "", coin: false, menu: null }, open = { gold: false, xp: false };
-  const draw = () => { box.innerHTML = unit(box.dataset.live, state); };
-  const set = (point, coin) => { if (point !== state.point || coin !== state.coin) { Object.assign(state, { point, coin }); draw(); } };
-  box.addEventListener("mouseover", event => set(event.target.closest("[data-g]")?.dataset.g ?? "", box.dataset.live === "a" && Boolean(event.target.closest("[data-coin]"))));
-  box.addEventListener("mouseleave", () => set("", false));
-  box.addEventListener("click", event => {
-    const what = event.target.closest("[data-do]")?.dataset.do;
-    if (what in open) open[what] = !open[what];
-    state.menu = event.target.closest("[data-gear]") && !state.menu ? open : null;
-    draw();
-  });
-}
-document.getElementById("grounds").addEventListener("click", event => {
-  const button = event.target.closest("[data-ground]");
+// ---------- the live row ----------
+const FIRST = { size: 1, text: 1, bags: "combined", sum: "", later: false, cb: false, ground: "rock" };
+const live = { ...FIRST, point: "", menu: null, shown: [...DEFAULT] }, open = { gold: false, xp: false };
+const box = document.getElementById("box"), tools = document.getElementById("tools"), chips = document.getElementById("chips");
+const draw = () => {
+  box.className = `stage ${live.ground}`;
+  box.innerHTML = unit({ point: live.point, shown: live.shown, size: live.size, text: live.text, later: live.later, cb: live.cb, menu: live.menu, slim: live.bags === "separate", bagScale: live.bags === "shrunk" ? .75 : 1,
+    sum: live.sum ? Number(live.sum) : undefined, laterSum: live.sum ? Number(live.sum) : undefined });
+};
+const drawTools = () => {
+  const set = (key, ...choices) => choices.map(([value, word]) => `<button data-set="${key}" data-value="${value}" aria-pressed="${String(live[key]) === String(value)}">${word}</button>`).join("");
+  const line = (word, ...buttons) => `<b>${word}</b><div class="controls">${buttons.join("")}</div>`;
+  tools.innerHTML = line("Size", set("size", ...[.8, .9, 1, 1.1, 1.25, 1.5].map(value => [value, `${Math.round(value * 100)}%`]))) + line("Text Size", set("text", [.8571, "Small"], [1, "Medium"], [1.4286, "Extra Large"], [2, "Gigantic"]))
+    + line("Bags", set("bags", ["combined", "Combined"], ["separate", "Separate"], ["shrunk", "Combined, shrunk to 75%"])) + line("Sum", set("sum", ["", "This bag"], [THOUSAND, "1,234 gold"], [HUGE, "123,456 gold"]))
+    + line("Colorblind mode", set("cb", [false, "Off"], [true, "On"])) + line("Behind it", set("ground", ["rock", "Rock"], ["snow", "Snow"], ["night", "Night"])) + line("Later, with TSM", set("later", [false, "No"], [true, "Yes"]));
+  chips.innerHTML = KINDS.map(g => `<button data-sign="${g.key}" aria-pressed="${live.shown.includes(g.key)}">${bead(g, 22)}${g.long}</button>`).join("") + `<button data-sign="" style="padding-left:8px">Defaults</button>`;
+};
+tools.addEventListener("click", event => {
+  const button = event.target.closest("[data-set]");
   if (!button) return;
-  document.body.className = button.dataset.ground;
-  for (const other of document.querySelectorAll("[data-ground]")) other.setAttribute("aria-pressed", String(other === button));
+  const { set, value } = button.dataset;
+  live[set] = typeof FIRST[set] === "number" ? Number(value) : typeof FIRST[set] === "boolean" ? value === "true" : value;
+  drawTools(); draw();
 });
+chips.addEventListener("click", event => {
+  const button = event.target.closest("[data-sign]");
+  if (!button) return;
+  const key = button.dataset.sign;
+  live.shown = !key ? [...DEFAULT] : live.shown.includes(key) ? live.shown.filter(other => other !== key) : [...live.shown, key];
+  drawTools(); draw();
+});
+const pointAt = key => { if (key !== live.point) { live.point = key; draw(); } };
+box.addEventListener("mouseover", event => pointAt(event.target.closest("[data-g]")?.dataset.g ?? ""));
+box.addEventListener("mouseleave", () => pointAt(""));
+box.addEventListener("click", event => {
+  const what = event.target.closest("[data-do]")?.dataset.do;
+  if (what in open) open[what] = !open[what];
+  live.menu = event.target.closest("[data-gear]") && !live.menu ? open : null;
+  draw();
+});
+drawTools(); draw();
 
-// mockup.html?only=b shows one section only: choice, a, b, c or same. &ground=snow or night changes what lies behind.
-const query = new URLSearchParams(location.search), only = query.get("only");
+// mockup.html?only=middle shows one section only: live, main, middle, signs, size, states, color, grounds or settings.
+const only = new URLSearchParams(location.search).get("only");
 if (only) for (const part of document.querySelectorAll("main > section")) part.hidden = part.id !== only;
-if (query.get("ground")) document.querySelector(`[data-ground="${query.get("ground")}"]`)?.click();
 </script>
 </body></html>
