@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Baggregate
-## Notes: Vendor value of your bags, by item quality.
+## Notes: Vendor value of your bags, by item type and quality.
 ## Author: chesterkmr
 ## Version: @project-version@
 ## Category: Inventory
@@ -21,10 +21,10 @@ RowLayout.lua
 Fonts.xml
 UI.lua
 Highlight.lua
-BagButton.lua
 Leftovers.lua
 Signs.lua
 PriceRow.lua
+BagButton.lua
 Tracker.lua
 HistoryWindow.lua
 History.lua

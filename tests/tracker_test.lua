@@ -168,7 +168,7 @@ local function newGame(saved, now, arrival, texts, prices)
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", SELL_PRICE = "Sell Price",
     RETRIEVING_ITEM_INFO = LOADING, QUEUED_STATUS_SUSPENDED = "Paused",
 
-    -- Only for the bag panel
+    -- Only for the price row and the bags
     ContainerFrameCombinedBags = standIns.newBagWindow("bag window", {
       IsVisible = function() return false end, GetLeft = doNothing, GetTop = doNothing,
     }),
@@ -176,23 +176,20 @@ local function newGame(saved, now, arrival, texts, prices)
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
       ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    NineSliceUtil = {
-      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
-    },
-    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
-    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame, game)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
+  local rowGlobals, menu = standIns.newRowGlobals(game, createFrame, uiParent)
+  for name, value in pairs(rowGlobals) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs((standIns.newSignGlobals())) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
@@ -350,11 +347,28 @@ local function newGame(saved, now, arrival, texts, prices)
     if not isClickFirst then button.scripts.OnClick(button, "LeftButton", false) end
   end
 
-  -- Presses the button and lets go beside it, which is no click.
-  function game.pressAndLeave(word)
-    local button = buttonWith(word)
-    button.scripts.OnMouseDown(button, "LeftButton")
-    button.scripts.OnMouseUp(button, "LeftButton")
+  -- A click on the gear of the price row, which opens its menu
+  function game.clickGear()
+    assert(ns.priceRow.gear:IsVisible(), "the price row is closed")
+    ns.priceRow.gear.pressByGame()
+  end
+  -- Clicks the gear, then the entry of the gold tracker, and then somewhere else, which closes the menu.
+  function game.clickGoldEntry()
+    game.clickGear()
+    menu.click("Gold tracker")
+    menu.close()
+  end
+  -- How the gold tracker stands in that menu: "checked", "unchecked" or "gone". Without a sound
+  function game.goldEntry()
+    local sounds = game.sounds
+    game.sounds = {}
+    game.clickGear()
+    local text = menu.read()
+    menu.close()
+    game.sounds = sounds
+    return text:find("[x] Gold tracker", 1, true) and "checked"
+      or text:find("[ ] Gold tracker", 1, true) and "unchecked"
+      or assert(not text:find("Gold") and "gone")
   end
 
   function game.close()
@@ -382,6 +396,7 @@ local function newGame(saved, now, arrival, texts, prices)
 
   function game.openPlain(...) return standIns.openPlain(ns, ...) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
+  function game.clickMinimap() environment[toc.entry.click]("Baggregate", "LeftButton") end
   function game.toggleSilently() ns.toggleTracker(true) end -- as the menu of the price row does
   -- What the options page does with the switch of the gold tracker. It never makes a sound.
   function game.switch(isOn)
@@ -427,6 +442,16 @@ local function newGame(saved, now, arrival, texts, prices)
   function game.choose(textSize)
     globals.BaggregateDB.textSize = textSize
     ns.applyTextSize()
+  end
+
+  -- How high the text of a button is while nothing happens to it, while the player points at it and while it is gray.
+  -- All our buttons get their fonts in the same place.
+  function game.buttonTexts()
+    local button, heights = window.mainButton, {}
+    for index, font in ipairs({ button.Text.font, button.highlightFont, button.disabledFont }) do
+      heights[index] = (getLineHeight({ font = font }))
+    end
+    return table.concat(heights, " ")
   end
 
   -- What the window shows
@@ -493,16 +518,6 @@ local function newGame(saved, now, arrival, texts, prices)
     return find("first button", function(object)
       return object.template == "UIPanelButtonTemplate" and object.parent == window.body
     end).text
-  end
-
-  -- How the Gold button on the bag panel looks: "Up" or "Down", "gone" while the open panel does not have it
-  function game.goldButton()
-    local button = buttonWith("Gold")
-    assert(button.parent == game.BaggregatePanel.content and button.parent:IsVisible(), "the bag panel is closed")
-    if not button:IsVisible() then return "gone" end
-    expectEqual("art in the middle of the button", button.Middle.file, button.Left.file)
-    expectEqual("art at the right of the button", button.Right.file, button.Left.file)
-    return button.Left.file:match("^Interface\\Buttons\\UI%-Panel%-Button%-(%a+)$")
   end
 
   -- Everything that is not a text, in words
@@ -744,7 +759,7 @@ do
   local names = {}
   for name in pairs(saved.account) do table.insert(names, name) end
   table.sort(names)
-  expectEqual("saved for the whole account", table.concat(names, " "), "hiddenQualities history xpHistory")
+  expectEqual("saved for the whole account", table.concat(names, " "), "history xpHistory")
   expectEqual("saved for the character", saved.character.session.activeSeconds, 70)
 
   game = newGame({ account = saved.account }, 1000, "login")
@@ -869,7 +884,7 @@ end
 
 -- Every way to close and to open it
 for name, act in pairs({
-  ["the button"] = function(game) game.press("Gold") end,
+  ["the menu of the gear"] = function(game) game.clickGoldEntry() end,
   ["the command"] = function(game) game.type("tracker") end,
   ["the X"] = function(game)
     if game.isOpen() then game.close() else game.type("tracker") end
@@ -1217,6 +1232,10 @@ for name, case in pairs({
   expectEqual(name, measureForms(openAt(case[1], case[2])), case[3])
 end
 
+for word, heights in pairs({ medium = "12 12 12", gigantic = "24 24 24" }) do
+  expectEqual("a button in every state, " .. word, openAt(1, word).buttonTexts(), heights)
+end
+
 -- The game's Text Size changes.
 do
   local game = openAt(1, "medium")
@@ -1383,15 +1402,15 @@ end
 do
   local game = newGame(nil, 1000, "login")
   game.type("")
-  expectEqual("/baggregate opens the bag panel", game.BaggregatePanel:IsShown(), true)
+  expectEqual("/baggregate opens the price row", game.BaggregatePriceRow:IsShown(), true)
   expectEqual("/baggregate opens the tracker", game.isOpen(), false)
   game.type("Tracker")
   expectEqual("/baggregate Tracker opens the tracker", game.isOpen(), true)
   game.type("something else")
-  expectEqual("any other word closes the bag panel", game.BaggregatePanel:IsShown(), false)
+  expectEqual("any other word closes the price row", game.BaggregatePriceRow:IsShown(), false)
   expectEqual("any other word closes the tracker", game.isOpen(), true)
   expectEqual("windows that Escape closes", game.escapeCloses(),
-    "BaggregatePanel BaggregatePriceRow BaggregateHistory BaggregateXPHistory")
+    "BaggregatePriceRow BaggregateHistory BaggregateXPHistory")
 
   game.press("Start")
   game.wait(5)
@@ -1403,23 +1422,24 @@ do
   expect("the session went on after the X", game, "0c | 00:01:05 | 0c | 0c | 0c", " | Sell Price | Pause", "light")
 end
 
--- The Gold button on the bag panel
+-- "The menu shows that the window is open": its entry in the menu of the gear on the price row
 
-for _, isClickFirst in ipairs({ false, true }) do
-  local at = isClickFirst and ", click before mouse-up" or ", mouse-up before click"
+do
   local game = newGame(nil, 1000, "login")
   game.type("")
-  expectEqual("button at first", game.goldButton(), "Up")
-  game.press("Gold", isClickFirst)
-  expectEqual("the button opens the window" .. at, game.isOpen(), true)
-  expectEqual("button after a click" .. at, game.goldButton(), "Down")
-  game.press("Gold", isClickFirst)
-  expectEqual("the button closes the window" .. at, game.isOpen(), false)
-  expectEqual("button after a second click" .. at, game.goldButton(), "Up")
-  expectEqual("one sound per click" .. at, table.concat(game.sounds, " "), "on quit")
+  expectEqual("entry at first", game.goldEntry(), "unchecked")
+  game.clickGoldEntry()
+  expectEqual("the entry opens the window", game.isOpen(), true)
+  expectEqual("entry after a click", game.goldEntry(), "checked")
+  game.clickGoldEntry()
+  expectEqual("the entry closes the window", game.isOpen(), false)
+  expectEqual("entry after a second click", game.goldEntry(), "unchecked")
+  -- The entry has a sound of its own, so the window makes none.
+  expectEqual("sounds of two clicks", table.concat(game.sounds, ", "),
+    "menu opens, entry, menu closes, menu opens, entry, menu closes")
 end
 
--- The menu of the price row has a sound of its own. Everything else that opens and closes the window still makes one.
+-- Everything else that opens and closes the window makes a sound.
 do
   local game = newGame(nil, 1000, "login")
   game.type("")
@@ -1430,54 +1450,50 @@ do
     expectEqual("without a sound, sounds", #game.sounds, 0)
   end
   game.close()
-  game.press("Gold")
-  game.press("Gold")
   game.type("tracker")
   game.close()
-  expectEqual("X, button, button, command, X: sounds", table.concat(game.sounds, " "), "quit on quit on quit")
+  game.clickMinimap()
+  game.clickMinimap()
+  expectEqual("X, command, X, minimap, minimap: sounds", table.concat(game.sounds, " "), "quit on quit on quit")
 end
 
 do
   local game = newGame(nil, 1000, "login")
   game.type("")
   game.type("tracker")
-  expectEqual("button after the command", game.goldButton(), "Down")
-  game.pressAndLeave("Gold")
-  expectEqual("button after letting go beside it, window open", game.goldButton(), "Down")
+  expectEqual("entry after the command", game.goldEntry(), "checked")
   game.close()
-  expectEqual("button after the X", game.goldButton(), "Up")
-  game.pressAndLeave("Gold")
-  expectEqual("button after letting go beside it, window closed", game.goldButton(), "Up")
+  expectEqual("entry after the X", game.goldEntry(), "unchecked")
   game.type("tracker")
   game.type("tracker")
-  expectEqual("button after the command has closed the window", game.goldButton(), "Up")
+  expectEqual("entry after the command has closed the window", game.goldEntry(), "unchecked")
 
   game.type("tracker")
   game.type("")
   game.type("")
-  expectEqual("button after the bag panel was closed and opened", game.goldButton(), "Down")
+  expectEqual("entry after the row was closed and opened", game.goldEntry(), "checked")
   game.type("")
   game.close()
   game.type("")
-  expectEqual("button after the X while the bag panel was closed", game.goldButton(), "Up")
+  expectEqual("entry after the X while the row was closed", game.goldEntry(), "unchecked")
 
   game.type("tracker")
   game.BaggregateTracker:Hide()
-  expectEqual("button after another addon has closed the window", game.goldButton(), "Up")
+  expectEqual("entry after another addon has closed the window", game.goldEntry(), "unchecked")
 end
 
 do
   local game = newGame(farmed(), 1000, "login")
   game.type("")
-  expectEqual("button when the window has opened by itself", game.goldButton(), "Down")
+  expectEqual("entry when the window has opened by itself", game.goldEntry(), "checked")
   game.showInterface(false)
   game.showInterface(true)
-  expectEqual("button after the interface was hidden", game.goldButton(), "Down")
+  expectEqual("entry after the interface was hidden", game.goldEntry(), "checked")
   game.showInterface(false)
   game.type("tracker")
   game.showInterface(true)
   expectEqual("window closed while the interface was hidden: open", game.isOpen(), false)
-  expectEqual("button after that", game.goldButton(), "Up")
+  expectEqual("entry after that", game.goldEntry(), "unchecked")
 end
 
 -- Loot
@@ -1539,11 +1555,9 @@ do
 end
 
 do
-  local saved = farmed({ runningSince = 7 })
-  saved.account = { hiddenQualities = { [0] = true } }
-  local game = newGame(saved, 1000, "reload", nil, { [CLOTH] = 10 })
+  local game = newGame(farmed({ runningSince = 7 }), 1000, "reload", nil, { [CLOTH] = 10 })
   game.lootItem(CLOTH)
-  expectEqual("a Poor item while Poor is switched off", game.session().items, 21790)
+  expectEqual("a Poor item", game.session().items, 21790)
 end
 
 do
@@ -1986,12 +2000,12 @@ for _, isSmall in ipairs({ false, true }) do
     local before, saved = game.size() .. ", " .. game.corner(), game.savedWindow()
     local plainCorner = game.corner(plain)
     game.switch(false)
-    expectEqual("the button while off" .. at, game.goldButton(), "gone")
+    expectEqual("the entry while off" .. at, game.goldEntry(), "gone")
     expectEqual("saved while off" .. at, game.savedWindow(), (saved:gsub("isOpen", "isOff true, isOpen", 1)))
     game.switch(true)
     expectEqual("size and place" .. at, game.size() .. ", " .. game.corner(), before)
     expectEqual("the other window" .. at, game.corner(plain), plainCorner)
-    expectEqual("the button after switching on" .. at, game.goldButton(), "Down")
+    expectEqual("the entry after switching on" .. at, game.goldEntry(), "checked")
     expectEqual("saved after switching on" .. at, game.savedWindow(), saved)
     expectEqual("counts as dragged" .. at, game.BaggregateTracker:IsUserPlaced(), corner == "dragged")
     if isSmall then game.clickArrow("Maximize") else game.clickArrow("Minimize") end
@@ -2019,15 +2033,15 @@ for name, arrive in pairs({
   game.switch(false)
   game = arrive(game)
   game.type("")
-  expectEqual("closed, the button while off, " .. name, game.goldButton(), "gone")
+  expectEqual("closed, the entry while off, " .. name, game.goldEntry(), "gone")
   game.raised = nil
   game.switch(true)
   expectEqual("closed, open after switching on " .. name, game.isOpen(), false)
   expectEqual("closed, raised after switching on " .. name, game.raised, nil)
-  expectEqual("closed, the button after switching on " .. name, game.goldButton(), "Up")
+  expectEqual("closed, the entry after switching on " .. name, game.goldEntry(), "unchecked")
   expectEqual("closed, saved after switching on " .. name, game.savedWindow(), "isOpen false")
-  game.press("Gold")
-  expectEqual("closed, opened with the button " .. name, game.values(), "4g 82s | 00:42:17 | " .. FARMED)
+  game.clickGoldEntry()
+  expectEqual("closed, opened with the entry " .. name, game.values(), "4g 82s | 00:42:17 | " .. FARMED)
 end
 
 -- Logging in while it is off
@@ -2051,9 +2065,9 @@ for _, arrival in ipairs({ "login", "reload" }) do
       expectOff("a loading screen, " .. name, game)
     end
     game.type("")
-    expectEqual("the button" .. at, game.goldButton(), "gone")
+    expectEqual("the entry" .. at, game.goldEntry(), "gone")
     game.switch(true)
-    expectEqual("the button after switching on" .. at, game.goldButton(), "Down")
+    expectEqual("the entry after switching on" .. at, game.goldEntry(), "checked")
     if isSmall then
       expectEqual("switched on" .. at, game.small(), "4g 78s | 00:42:37 | Paused | play")
       game.clickArrow("Maximize")
@@ -2098,7 +2112,7 @@ do -- the command
     expectEqual("the line in the chat", game.chat[count], OFF_LINE)
   end
   expectEqual("sounds of the command while off", #game.sounds, 0)
-  expectEqual("the bag panel after the command", game.BaggregatePanel:IsVisible(), true)
+  expectEqual("the price row after the command", game.BaggregatePriceRow:IsVisible(), true)
   expectEqual("saved after the command", game.savedWindow(), "isOff true, isOpen true")
   game.switch(true)
   game.type("tracker")
@@ -2148,7 +2162,7 @@ for _, value in ipairs({ "true", 1, {}, false }) do
   game.type("tracker")
   game.type("tracker")
   game.type("")
-  expectEqual(name .. ", the button", game.goldButton(), "Down")
+  expectEqual(name .. ", the entry", game.goldEntry(), "checked")
   expectEqual(name .. ", the chat", #game.chat, 0)
   game.switch(false)
   expectOff(name .. ", switched off", game)
@@ -2411,13 +2425,10 @@ end
 
 -- What v0.0.1-alpha has saved
 do
-  local saved = farmed()
-  saved.account = { hiddenQualities = { [0] = true } }
-  local game = newGame(saved, 1000, "login")
+  local game = newGame(farmed(), 1000, "login")
   expectEqual("session after the update", game.values(), "4g 82s | 00:42:17 | " .. FARMED)
   game.press("Reset")
   expectEqual("history after the update", game.history(), TUESDAY .. " nil Anna 2537 34015")
-  expectEqual("Poor is still switched off after the update", game.leave().account.hiddenQualities[0], true)
 end
 
 do

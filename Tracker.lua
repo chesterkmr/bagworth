@@ -386,11 +386,11 @@ local function measureAndDraw()
   end
 end
 
-ns.toggleTracker, ns.switchTracker = ns.connectWindow(tracker, ns.goldButton, measureAndDraw, writeDetails, stop)
+ns.toggleTracker, ns.switchTracker = ns.connectWindow(tracker, measureAndDraw, writeDetails, stop)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndDraw, tracker)
 
--- For the line in the chat after a login, the entry at the minimap and the options page. Never goes by what was drawn
--- last, because a closed window draws nothing.
+-- For the line in the chat after a login, the entry at the minimap, the menu of the price row and the options page.
+-- Never goes by what was drawn last, because a closed window draws nothing.
 -- Returns { isOff, isOpen, hasSession, isPaused }, with a session also number, seconds and notes. isOff: whether the
 -- tracker is switched off. number: gold per hour as a text, nil for "--". notes: a list of what it leaves out.
 function ns.getGoldStatus()

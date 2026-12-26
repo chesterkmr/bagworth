@@ -18,7 +18,7 @@ local FONT_HEIGHTS = {
 }
 
 local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
-local WINDOWS = { "BaggregatePanel", "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }
+local WINDOWS = { "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }
 -- The glows of new items: Blizzard_Colors/Mainline/ColorConstants.lua:52-61
 local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "bags-glow-blue" }
 local SLOT_SIZE = 37
@@ -75,7 +75,6 @@ local function newGame(saved, arrival, fields, texts)
   local function getTime() return now end
   local after, callBack = standIns.newAfter(getTime)
   local tickers, callbacks = {}, {}
-  local fillMenu -- what UI.lua fills the menu of Filter with
   local hook, runHooks = standIns.newHooks()
   local function afterLayout() runHooks("UpdateContainerFrameAnchors") end
 
@@ -111,7 +110,6 @@ local function newGame(saved, arrival, fields, texts)
       if object.level and isInside(object) then object.level = nil end
     end
   end
-  function Own.SetupMenu(_, fill) fillMenu = fill end -- of Filter. The lists of the page have their own.
 
   local function registerCallback(_, event, func, owner)
     callbacks[event] = callbacks[event] or {}
@@ -170,7 +168,9 @@ local function newGame(saved, arrival, fields, texts)
   local bagMembers = getEdges(1180, 350, 178)
   bagMembers.GetID = function() return 0 end
   bagMembers.EnumerateValidItems = function() return ipairs(itemButtons) end
-  local bagItems = { { bag = 0, slot = 1, quality = 2, count = 1, price = 4200 } }
+  local bagItems = {
+    { bag = 0, slot = 1, itemID = 1, quality = 2, count = 1, isBound = true, classID = 2, price = 4200 },
+  }
 
   local function doNothing() end
   local gold = { r = 1, g = 0.8, b = 0 }
@@ -198,7 +198,7 @@ local function newGame(saved, arrival, fields, texts)
     },
     CVarCallbackRegistry = { RegisterCallback = registerCallback, UnregisterCallback = unregisterCallback },
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
-    NORMAL_FONT_COLOR = gold, DISABLED_FONT_COLOR = gold, ColorManager = colorManager,
+    NORMAL_FONT_COLOR = gold, ColorManager = colorManager,
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", SELL_PRICE = "Sell Price",
     RETRIEVING_ITEM_INFO = "Retrieving item information", QUEUED_STATUS_SUSPENDED = "Paused",
     ContainerFrameCombinedBags = standIns.newBagWindow("bag window", bagMembers),
@@ -208,25 +208,22 @@ local function newGame(saved, arrival, fields, texts)
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
-    NineSliceUtil = {
-      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
-    },
-    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
-    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     hooksecurefunc = hook,
   }
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   local historyGlobals, _, boxes = standIns.newHistoryGlobals(createFrame, game)
+  local rowGlobals, menu = standIns.newRowGlobals(game, createFrame, uiParent)
   for _, values in ipairs({
     historyGlobals, xpGlobals, tooltipGlobals, standIns.newOptionsGlobals(game, createFrame, uiParent),
     standIns.newButtonGlobals(game), (standIns.newSignGlobals()), standIns.texts.English, texts or {},
+    rowGlobals,
   }) do
     for name, value in pairs(values) do globals[name] = value end
   end
@@ -342,7 +339,7 @@ local function newGame(saved, arrival, fields, texts)
     assert(button:IsVisible() and not button.isDisabled, name .. " cannot be pressed")
     button.scripts.OnClick(button, "LeftButton", false)
   end
-  -- Presses a button of a tracker, of the history or of the bag panel.
+  -- Presses a button of a tracker or of the history.
   function game.press(word, window)
     for _, object in ipairs(created) do
       if object.template == "UIPanelButtonTemplate" and object.text == word
@@ -361,30 +358,22 @@ local function newGame(saved, arrival, fields, texts)
   end
   function game.clickEntry(mouseButton) environment[toc.entry.click]("Baggregate", mouseButton) end -- at the minimap
 
-  -- The menu of Filter. Each entry is a text, "---" for a line. choose: the entry that the player clicks.
-  function game.useFilter(choose)
-    local entries, chosen = {}, nil
-    local function add(text) table.insert(entries, text) end
-    local function withInitializer(text)
-      return { AddInitializer = function(_, initialize)
-        initialize({ fontString = uiParent:CreateFontString(nil, "ARTWORK", "GameFontHighlight") })
-        add(text)
-      end }
+  -- Opens the price row if it is closed, clicks its gear, and in the menu this entry, or for nil somewhere else.
+  -- Returns what was in the menu, such as "[x] Gold tracker, [ ] XP tracker, line, Options". With both trackers
+  -- switched off there is none. Leaves out the sounds of the menu, which are the game's.
+  function game.useGear(choose)
+    local wasOpen, sounds = ns.priceRow:IsShown(), game.sounds
+    if not wasOpen then game.type("") end
+    game.sounds = {}
+    ns.priceRow.gear.pressByGame()
+    local text = menu.read()
+    if choose then menu.click(choose) else menu.close() end
+    for _, sound in ipairs(game.sounds) do
+      if not sound:find("^menu ") and sound ~= "entry" then table.insert(sounds, sound) end
     end
-    fillMenu(nil, {
-      CreateCheckbox = function(_, text) return withInitializer(text) end,
-      CreateDivider = function() add("---") end,
-      CreateButton = function(_, text, callback, data)
-        if text == choose then chosen = { callback = callback, data = data } end
-        return withInitializer(text)
-      end,
-    })
-    if choose then
-      assert(chosen, "there is no entry " .. choose)
-      expectEqual("answer to the menu, which should close",
-        chosen.callback(chosen.data, { context = 1, buttonName = "LeftButton" }, {}), nil)
-    end
-    return table.concat(entries, ", ")
+    game.sounds = sounds
+    if not wasOpen then game.type("") end
+    return text
   end
 
   -- As the game does it: first its boxes, all at once, then every window in the list for Escape and the options.
@@ -416,10 +405,11 @@ local function newGame(saved, arrival, fields, texts)
     end
     return table.concat(places, ", ")
   end
-  -- How high the title of the bag panel and a text in one of our fonts are
+  -- How high the title of the gold tracker, the name in the price row and a text in one of our fonts are
   function game.textHeights()
     local text = uiParent:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
-    return ("%g %g"):format(getLineHeight(game.BaggregatePanel.title), (getLineHeight(text)))
+    return ("%g %g %g"):format((getLineHeight(game.BaggregateTracker.title)), (getLineHeight(ns.priceRow.name)),
+      (getLineHeight(text)))
   end
   game.tooltip = tooltip.read
 
@@ -640,20 +630,8 @@ local function newGame(saved, arrival, fields, texts)
     end
     return count
   end
-  -- The row Uncommon of the bag panel
-  function game.panelRow()
-    return find("row Uncommon", function(object)
-      return object.copper and object.name.text == "Uncommon" and object.parent == game.BaggregatePanel.content
-    end)
-  end
-  -- The words on the buttons of the bag panel that belong to a tracker, from the left
-  function game.panelButtons()
-    local words = {}
-    for _, button in ipairs({ ns.goldButton, ns.xpButton }) do
-      if button:IsVisible() then table.insert(words, button.text) end
-    end
-    return table.concat(words, " ")
-  end
+  -- The sign Uncommon of the price row
+  function game.rowSign() return ns.priceRow.signs[2] end
 
   game.created, game.boxes, game.edgesOf = created, boxes, edgesOf
   return game
@@ -899,44 +877,45 @@ end
 do
   local game = openPage({ character = { session = newGoldSession(), xpSession = newXPSession() } })
   game.openBag(true)
-  expectEqual("the bags open", game.openWindows(), "Panel Tracker XP")
+  expectEqual("the bags open", game.openWindows(), "PriceRow Tracker XP")
   game.openBag(false)
   game.click("Open with the bags")
   game.openBag(true)
   expectEqual("the bags open, switched off", game.openWindows(), "Tracker XP")
   game.type("")
-  expectEqual("opened by command", game.openWindows(), "Panel Tracker XP")
+  expectEqual("opened by command", game.openWindows(), "PriceRow Tracker XP")
 
-  expectEqual("texts at first", game.textHeights(), "12 12")
+  expectEqual("texts at first", game.textHeights(), "12 10 12")
   game.list("Text Size").choose("Gigantic")
-  expectEqual("texts at Gigantic", game.textHeights(), "18 24") -- the title grows half as fast
+  expectEqual("texts at Gigantic", game.textHeights(), "18 20 24") -- the title grows half as fast
   game.setScale(2)
-  expectEqual("texts at Gigantic, the game at 200%", game.textHeights(), "18 24")
+  expectEqual("texts at Gigantic, the game at 200%", game.textHeights(), "18 20 24")
   game.list("Text Size").choose("Medium")
-  expectEqual("texts at Medium, the game at 200%", game.textHeights(), "12 12")
+  expectEqual("texts at Medium, the game at 200%", game.textHeights(), "12 10 12")
   game.list("Text Size").choose("Same as the game")
-  expectEqual("texts as in the game, which is at 200%", game.textHeights(), "18 24")
+  expectEqual("texts as in the game, which is at 200%", game.textHeights(), "18 20 24")
   game.setScale(1)
 
   for index, look in ipairs({ "* .", "+ .", "# .", "_ .", "_ _" }) do
     game.list("Item highlight").choose(LOOKS[index])
-    game.pointAt(game.panelRow())
+    game.pointAt(game.rowSign())
     expectEqual("the bags with " .. LOOKS[index], game.bagSlots(), look)
     game.pointAt(nil)
     expectEqual("the bags without the mouse", game.bagSlots(), "_ _")
   end
 
-  expectEqual("buttons on the bag panel", game.panelButtons(), "Gold XP")
+  local BOTH = "[x] Gold tracker, [x] XP tracker, line, Options"
+  expectEqual("the menu of the gear", game.useGear(), BOTH)
   game.click("Gold tracker")
-  expectEqual("buttons without gold", game.panelButtons(), "XP")
-  expectEqual("windows without gold", game.openWindows(), "Panel XP")
+  expectEqual("the menu without gold", game.useGear(), "[x] XP tracker, line, Options")
+  expectEqual("windows without gold", game.openWindows(), "PriceRow XP")
   game.click("XP tracker")
-  expectEqual("buttons without both", game.panelButtons(), "")
-  expectEqual("windows without both", game.openWindows(), "Panel")
+  expectEqual("the menu without both", game.useGear(), "")
+  expectEqual("windows without both", game.openWindows(), "PriceRow")
   game.click("Gold tracker")
   game.click("XP tracker")
-  expectEqual("buttons with both again", game.panelButtons(), "Gold XP")
-  expectEqual("windows with both again", game.openWindows(), "Panel Tracker XP")
+  expectEqual("the menu with both again", game.useGear(), BOTH)
+  expectEqual("windows with both again", game.openWindows(), "PriceRow Tracker XP")
 end
 
 -- "Switching beside open bags": at once, so nothing waits for the next frame.
@@ -1195,9 +1174,12 @@ for _, name in ipairs({ "the label", "the button" }) do
   expectEqual("tooltip after the reset, by " .. name, game.options.readTooltip(),
     "Window positions (white)\n" .. NOTHING_MOVED .. " (gold)")
 end
-for name, account in pairs({ side = { panelSide = "above" }, place = { panelPlace = { left = 5, bottom = 5 } } }) do
-  expectEqual("the button with a chosen " .. name, openPage({ account = account }).button("Reset Position").isDisabled,
-    false)
+-- "Nothing moved": the side of the bags that was chosen for the panel of v0.0.10-alpha does not count.
+for name, case in pairs({
+  side = { { panelSide = "above" }, true }, place = { { panelPlace = { left = 5, bottom = 5 } }, false },
+}) do
+  expectEqual("the button with a chosen " .. name .. ", disabled",
+    openPage({ account = case[1] }).button("Reset Position").isDisabled, case[2])
 end
 
 do -- the words come from the client, ours stay English
@@ -1365,14 +1347,14 @@ for index, look in ipairs({ "* .", "+ .", "# .", "_ .", "_ _" }) do
   game.openBag(true)
   game.list("Item highlight").choose(LOOKS[index])
   local slots = game.slots()
-  game.pointAt(game.panelRow())
+  game.pointAt(game.rowSign())
   expectEqual("the bags beside the page, " .. LOOKS[index], game.bagSlots(), look)
-  expectEqual("the preview while pointing at a row, " .. LOOKS[index], game.slots(), slots)
+  expectEqual("the preview while pointing at a sign, " .. LOOKS[index], game.slots(), slots)
   game.setColorblind(true) -- draws the page
   expectEqual("the bags after the page was drawn, " .. LOOKS[index], game.bagSlots(), look)
   game.pointAt(nil)
-  expectEqual("the preview after pointing at a row, " .. LOOKS[index], game.slots(), slots)
-  expectEqual("the bags after pointing at a row, " .. LOOKS[index], game.bagSlots(), "_ _")
+  expectEqual("the preview after pointing at a sign, " .. LOOKS[index], game.slots(), slots)
+  expectEqual("the bags after pointing at a sign, " .. LOOKS[index], game.bagSlots(), "_ _")
 end
 do
   local game = openPage()
@@ -1397,7 +1379,8 @@ local QUESTIONS = {
   Defaults = { "BAGGREGATE_DEFAULTS", DEFAULTS_TEXT },
 }
 
--- A player who has changed everything: every setting, Filter, the places of all windows and both sessions.
+-- A player who has changed everything: every setting, the places of all windows and both sessions, and the two choices
+-- that only v0.0.10-alpha and older ones know.
 -- isGoldOpen: whether the gold tracker was open when it was switched off.
 local function openChanged(isGoldOpen)
   local game = openPage({
@@ -1545,9 +1528,10 @@ for name, act in pairs({
     expectEqual("the preview after " .. at, game.slots() .. " " .. game.signs(), GLOWING .. " " .. SIGNED)
     game.openBag(true)
     expectEqual("the signs in the bags after " .. at, game.countBagSigns(), 1)
-    expectEqual("the bags after " .. at, game.openWindows(), isGoldOpen and "Panel Tracker" or "Panel")
-    expectEqual("buttons after " .. at, game.panelButtons(), "Gold XP")
-    expectEqual("the texts after " .. at, game.textHeights(), "12 12")
+    expectEqual("the bags after " .. at, game.openWindows(), isGoldOpen and "PriceRow Tracker" or "PriceRow")
+    expectEqual("the menu of the gear after " .. at, game.useGear(),
+      (isGoldOpen and "[x]" or "[ ]") .. " Gold tracker, [ ] XP tracker, line, Options")
+    expectEqual("the texts after " .. at, game.textHeights(), "12 10 12")
   end
 end
 
@@ -1571,8 +1555,11 @@ do -- "All Settings" when nothing was ever chosen, and the page was never shown
 end
 
 do -- Reset Position, confirmed, with all windows dragged and open
-  local game = openPage({ character = { session = newGoldSession(), xpSession = newXPSession() } })
-  game.type("")
+  local game = openPage({ character = {
+    session = newGoldSession(), trackerWindow = { isOpen = false },
+    xpSession = newXPSession(), xpWindow = { isOpen = false },
+  } })
+  for _, command in ipairs({ "", "tracker", "xp" }) do game.type(command) end
   game.press("History", game.BaggregateTracker)
   local first = game.places()
   for index, name in ipairs({ "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }) do
@@ -1595,7 +1582,7 @@ end
 local WAYS = {
   ["By command"] = function(game) game.type("options") end,
   ["By command, in capitals"] = function(game) game.type("OPTIONS") end,
-  ["From Filter"] = function(game) game.useFilter("Options") end,
+  ["From the gear"] = function(game) game.useGear("Options") end,
   ["Right-click"] = function(game) game.clickEntry("RightButton") end,
 }
 for name, go in pairs(WAYS) do
@@ -1633,8 +1620,6 @@ for name, go in pairs(WAYS) do
     expectEqual(("%s after a fight, %s, asked again"):format(name, state), game.options.page:IsVisible(), true)
   end
 end
-expectEqual("the menu of Filter", newGame().useFilter(),
-  "Poor, Common, Uncommon, Rare, Epic, Legendary, ---, Options")
 
 -- "A fight starts while the page is open", and "A fight starts" with a question
 do
@@ -1688,7 +1673,7 @@ for _, arrival in ipairs({ "login", "reload" }) do
   local CHOSEN = "off, off, < Off, on, on, < Small >, gray"
   expectEqual("choices before the earlier version", game.read(), CHOSEN)
   local saved = game.leave()
-  saved.account.hiddenQualities[1] = true
+  saved.account.hiddenQualities = { [1] = true }
   saved.account.history = { { startedAt = 5000, character = "Anna", seconds = 60, copper = 7, isIncomplete = false } }
   saved.character.session = newGoldSession()
 
@@ -1748,7 +1733,7 @@ for name, change in pairs({
     game.pressPage("Defaults")
     game.boxes.BAGGREGATE_DEFAULTS.press("Cancel")
     game.options.close()
-    game.useFilter()
+    game.useGear()
     local left = game.leave()
     -- What the login itself changes, such as pausing a session, is the same without the page.
     expectSameTable("saved without the page, " .. at, newGame(saved, arrival).leave(), left)

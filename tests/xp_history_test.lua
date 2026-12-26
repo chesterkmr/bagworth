@@ -145,7 +145,7 @@ local function newGame(entries, options)
     NORMAL_FONT_COLOR = gold,
     START = "Start", RESET = "Reset", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
 
-    -- Only for gold and the bag panel
+    -- Only for gold and the price row
     GetMoneyString = function(copper) return copper .. "c" end, COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     ITEMS = "Items", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = "Retrieving item information",
     ContainerFrameCombinedBags = standIns.newBagWindow("bag window", {
@@ -159,18 +159,13 @@ local function newGame(entries, options)
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
       ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    NineSliceUtil = {
-      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
-    },
-    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
-    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
@@ -180,6 +175,7 @@ local function newGame(entries, options)
   for _, values in ipairs({
     historyGlobals, xpGlobals, tooltipGlobals, standIns.newOptionsGlobals(game, createFrame, uiParent),
     standIns.newButtonGlobals(game), (standIns.newSignGlobals()), standIns.texts.English,
+    (standIns.newRowGlobals(game, createFrame, uiParent)),
     { HOURS_ABBR = "%d Hr", MINUTES_ABBR = "%d Min" }, -- as wide as in the game, without the letters of a grammar code
     options.texts or {},
   }) do
@@ -321,10 +317,9 @@ local function newGame(entries, options)
   function game.openBag(left, right, top, bottom)
     bag = { isVisible = true, left = left, right = right, top = SCREEN_HEIGHT - top, bottom = SCREEN_HEIGHT - bottom }
   end
-  -- The command opens the panel where UI.lua puts it. Then it gets the size it has in the build sheet.
-  function game.openPanel()
+  function game.openRowAt(left, bottom) -- where the player has put it without a bag window
+    globals.BaggregateDB.panelPlace = { left = left, bottom = bottom }
     game.type("")
-    game.BaggregatePanel:SetSize(281, 267)
   end
   function game.setScale(scale)
     game.scale = scale
@@ -1367,7 +1362,6 @@ end
 
 -- The place on the screen
 
-local BAG = { 1177, 1355, 425, 683 } -- as in the build sheet
 local GOLD_TRACKER, XP_TRACKER = "16 to 268, 257 to 511", "276 to 528, 257 to 590"
 local THIRD, FOURTH = "536 to 840, 257 to 629", "848 to 1152, 257 to 629"
 
@@ -1403,11 +1397,10 @@ do -- all four, in both orders
   expectEqual("the XP history does not move", game.place(), THIRD)
 end
 
-do -- all four and the bag panel: no room, so the last one lies over the other history
+do -- all four and the price row: no room, so the last one lies over the other history and ends 8 before the row
   local game = newGame(savedEntries(), { hasGold = true })
-  game.openBag(unpack(BAG))
-  game.openPanel()
-  expectEqual("no room, bag panel", game.place(game.BaggregatePanel), "885 to 1166, 416 to 683")
+  game.openRowAt(885, SCREEN_HEIGHT - 440)
+  expectEqual("no room, price row", game.place(game.BaggregatePriceRow), "885 to 1315, 404 to 440")
   game.pressGold()
   game.press("History")
   expectEqual("no room, gold history", game.place(game.BaggregateHistory), THIRD)
@@ -1437,13 +1430,14 @@ do -- "Dragged", also after a reload
   expectEqual("moved after Reset Position", game.hasMovedWindow(), false)
 end
 
--- Reset Position. Each case names what the player has typed before, which closes a tracker or opens the bag panel, and
+-- Reset Position. Each case names what the player has typed before, which closes a tracker or opens the price row, and
 -- where the open windows then stand: gold tracker, XP tracker, gold history, XP history.
 for name, case in pairs({
   ["all open"] = { {}, { GOLD_TRACKER, XP_TRACKER, THIRD, FOURTH } },
-  -- The panel is in the middle, and the last one has no room any more.
-  ["the bag panel too"] = { { "" }, {
-    GOLD_TRACKER, XP_TRACKER, "816.5 to 1120.5, 257 to 629", "1061 to 1365, 257 to 629",
+  -- The row is from 467.5 to 897.5, so only the XP tracker fits beside it. The gold history ends 8 before the row, and
+  -- the XP history opens to the left of its tracker, as far as the edge of the screen.
+  ["the price row too"] = { { "" }, {
+    GOLD_TRACKER, "905.5 to 1157.5, 257 to 590", "155.5 to 459.5, 257 to 629", "0 to 304, 257 to 629",
   } },
   ["gold closed"] = { { "tracker" }, {
     nil, "16 to 268, 217.5 to 550.5", "276 to 580, 217.5 to 589.5", "588 to 892, 217.5 to 589.5",

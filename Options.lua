@@ -30,7 +30,7 @@ local SAMPLE_AMOUNT = 42000
 local ICONS = "Interface\\Icons\\"
 local RARE = Enum.ItemQuality.Rare
 
--- The slots of the first preview, from the left. isCounted: whether the item belongs to the row pointed at.
+-- The slots of the first preview, from the left. isCounted: whether the item belongs to what is pointed at.
 -- sign, mark: the kind and the mark for ns.drawSign.
 local SLOTS = {
   { icon = "INV_Misc_Bone_Skull_02", quality = Enum.ItemQuality.Poor, isCounted = true, sign = "junk" },
@@ -211,7 +211,7 @@ local function addPreview()
   return box
 end
 
--- Six slots of a bag, as they look while the player points at a row of the bag panel.
+-- Six slots of a bag, as they look while the player points at a sign of the price row.
 local function addSlots(box)
   for index, sample in ipairs(SLOTS) do
     local slot = CreateFrame("Frame", nil, box)
@@ -247,7 +247,7 @@ local function addSlots(box)
   end
 end
 
--- One row of the bag panel. Its fonts are those of our windows, so it follows the Text Size by itself.
+-- One row as in our windows. It has their fonts, so it follows the Text Size by itself.
 local function addSample(box)
   local row = ns.createRow({ content = box }, ITEM_QUALITY3_DESC, { "amount" })
   local inset = SAMPLE_PADDING - ns.sizes.ROW_OVERHANG
@@ -434,8 +434,8 @@ end)
 local category = Settings.RegisterCanvasLayoutCategory(page, addonName)
 Settings.RegisterAddOnCategory(category)
 
--- In a fight the game blocks this for addons, so the chat says it instead. Returns nothing, so that the menu of Filter
--- closes.
+-- In a fight the game blocks this for addons, so the chat says it instead. Returns nothing, so that the menu of the
+-- gear closes.
 function ns.openOptions()
   if InCombatLockdown() then
     ChatFrameUtil.DisplaySystemMessageInPrimary("Baggregate: " .. ERR_NOT_IN_COMBAT)

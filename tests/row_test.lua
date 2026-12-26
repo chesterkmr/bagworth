@@ -139,6 +139,7 @@ end
 -- interface: the scale of the game's interface. The screen is 1365.33 by 768 at 1.
 -- bags: [bag] = its letters
 -- leftover: whether a quest has left the draught. The game has just loaded the character then.
+-- character: BaggregateCharacterDB, which comes with leftover. isReload: whether that was a reload and no login.
 -- Of what the client does it is not known in which order: mouseComesLast: in a frame the timers run before the mouse is
 -- looked at. leavesAtOnce: what disappears under the mouse is told so. laysOutLate: see game.showInterface.
 local function newGame(case)
@@ -223,9 +224,9 @@ local function newGame(case)
     if shown ~= self.shown then setShown(self, shown) end
   end
 
-  -- What lies in front of what, as in tests/highlight_test.lua and tests/panel_test.lua: the game raises a toplevel
-  -- window when it is shown or clicked, by a number that no function tells. The combined window is toplevel, and the
-  -- separate ones hang together in a frame that is: Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:227, 313
+  -- What lies in front of what, as in tests/highlight_test.lua: the game raises a toplevel window when it is shown or
+  -- clicked, by a number that no function tells. The combined window is toplevel, and the separate ones hang together
+  -- in a frame that is: Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:227, 313
   local raisedAs, raiseCount = {}, 0
   game.raises = 0 -- how often the addon itself has raised the row
   local function raise(window)
@@ -339,7 +340,7 @@ local function newGame(case)
     local item = getItem(bag, number)
     if not item then return end
     return strict("slotInfo", {
-      itemID = item.id, hyperlink = item.link, itemName = item.name, quality = item.quality, iconFileID = 1,
+      itemID = item.id, hyperlink = item.link, itemName = item.name, quality = item.quality,
       isBound = item.isBound or false, stackCount = item.count or 1, hasNoValue = item.hasNoValue or false,
     })
   end
@@ -424,7 +425,6 @@ local function newGame(case)
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return game.barWidth end }),
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       -- The client dump, LuaEnum.lua:4653
@@ -434,9 +434,7 @@ local function newGame(case)
       ItemBind = { OnEquip = 2, Quest = 4 }, QuestFrequency = { Default = 0 }, TooltipDataType = { Item = 0 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, -- only for the trackers
     }),
-    NineSliceUtil = {
-      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
-    },
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     ColorManager = {
       GetColorDataForItemQuality = function(quality) return game.colors[quality] end,
       GetAtlasDataForNewItemQuality = function(quality) return GLOWS[quality] end,
@@ -459,9 +457,8 @@ local function newGame(case)
     },
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     GetMoneyString = getMoneyString,
-    NORMAL_FONT_COLOR = game.colors[1], DISABLED_FONT_COLOR = game.colors[1],
+    NORMAL_FONT_COLOR = game.colors[1],
     SELL_PRICE = "Sell Price", ITEM_UNSELLABLE = "No sell price", SEARCH_LOADING_TEXT = "Loading...",
-    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
     hooksecurefunc = hook, GetTime = function() return now end,
 
     -- Only for our other windows
@@ -488,16 +485,16 @@ local function newGame(case)
   standIns.loadFiles(game, toc, environment, ns)
   globals.BaggregateDB = case.saved
   if case.leftover then
-    globals.BaggregateCharacterDB = {
+    globals.BaggregateCharacterDB = case.character or {
       leftovers = { [ITEM_BY_LETTER.f.id] = { quest = WOLVES, title = "Wolves Across the Border", left = 1 } },
     }
     quests.all[WOLVES], quests.done[WOLVES] = { title = "Wolves Across the Border" }, true
   end
-  -- The panel is still there and follows the bags as well. Until it goes, the test keeps it out of the way.
-  function game.BaggregatePanel.Show() end
   tell("ADDON_LOADED", "Baggregate")
   game.db = globals.BaggregateDB
-  if case.leftover then tell("PLAYER_ENTERING_WORLD", true, false) end
+  if case.leftover then tell("PLAYER_ENTERING_WORLD", not case.isReload, case.isReload or false) end
+  game.fire = tell
+  function game.character() return globals.BaggregateCharacterDB end
 
   -- Puts a row together: measured, laid out, arranged and filled.
   -- items: as for ns.sumUp. options, each left out for the usual: name of the row, width of the bags, size of the row
@@ -656,9 +653,8 @@ local function newGame(case)
     return own
   end
 
-  -- The real row. From here on game.row is this one.
-  function game.start()
-    ns.startPriceRow()
+  -- The real row, which the login has started. From here on game.row is this one.
+  function game.useRealRow()
     game.row = ns.priceRow
     return game
   end
@@ -884,6 +880,10 @@ local function newGame(case)
     game.textSize = textSize
     trigger(nil, "TextSizeManager.OnTextScaleUpdated", textSize)
   end
+  function game.choose(textSize) -- ours, on the options page. nil for the game's
+    game.db.textSize = textSize
+    ns.applyTextSize()
+  end
   function game.setColorblind(isOn)
     game.isColorblind = isOn
     trigger(nil, "colorblindMode")
@@ -910,8 +910,9 @@ local function newGame(case)
   end
   function game.closeUnseen(index) windows[index].isOpen = false end -- while the interface is hidden, without a layout
 
-  function game.typeCommand() ns.togglePriceRow() end
   function game.type(text) slashCommands.BAGGREGATE(text) end
+  function game.typeCommand() game.type("") end
+  function game.clickEntry(button) environment[toc.entry.click]("Baggregate", button) end -- at the minimap
   -- The game closes its bags first and then what is in UISpecialFrames:
   -- Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1174-1194
   function game.escape()
@@ -1037,9 +1038,16 @@ local function newGame(case)
   -- Row, bags and another window, as far as they are open, from the front to the back
   function game.openAnotherWindow() raise("window") end
   function game.clickBag(index) raiseBag(index) end
-  function game.clickCoin(index) -- as the coin will do
+  -- The coin in the title bar of the combined window or of the backpack
+  function game.findCoin(index)
+    for _, object in ipairs(created) do
+      if object.parent == windows[index].window and object.frameType == "Button" then return object end
+    end
+  end
+  function game.clickCoin(index)
     raiseBag(index)
-    ns.togglePriceRow()
+    local coin = game.findCoin(index)
+    coin.scripts.OnClick(coin, "LeftButton", false)
   end
   function game.stack()
     local texts = { window = "window", [ns.priceRow] = ns.priceRow:IsVisible() and "row" or nil }
@@ -1053,12 +1061,6 @@ local function newGame(case)
     table.sort(open, function(front, back) return raisedAs[front] > raisedAs[back] end)
     for index, window in ipairs(open) do stack[index] = texts[window] end
     return table.concat(stack, " ")
-  end
-  -- The coin in the title bar of the combined window
-  function game.findCoin()
-    for _, object in ipairs(created) do
-      if object.parent == windows[ALL_BAGS].window and object.frameType == "Button" then return object end
-    end
   end
   return game
 end
@@ -1503,7 +1505,7 @@ end
 
 -- The row in the game
 
-local function newRow(case) return newGame(case).start() end
+local function newRow(case) return newGame(case).useRealRow() end
 
 -- left, bottom, width, height: of the row on the screen, in units of the interface
 local function expectWhere(name, game, ...)
@@ -1535,7 +1537,7 @@ local function withOrder(order, fields)
   return fields
 end
 
--- The frame, and that nothing happens before the row is started
+-- The frame
 
 do
   local game = newGame({ bags = { [0] = "s" } })
@@ -1549,9 +1551,6 @@ do
   expectEqual("the client saves its place", row.isNotSaved, true)
   expectEqual("closed by Escape", game.countEscapes(), 1)
   expectEqual("at first", row:IsShown(), false)
-  game.openBags(ALL_BAGS)
-  game.ns.setRowSize(110)
-  expectEqual("before the start", row:IsShown(), false)
 end
 
 -- "Combined bags" and "Separate bags"
@@ -2449,7 +2448,7 @@ do
   game.openBank(unpack(WIDE_BANK)) -- nothing tells the bags to move, so only the bank does
   expectSpot("no room at any side", game, unpack(OVER_LARGE))
   local _, right = game.edgesOf(game.row)
-  assert(right <= (game.edgesOf(game.findCoin())), "the row covers the coin or the X, which is right of it")
+  assert(right <= (game.edgesOf(game.findCoin(ALL_BAGS))), "the row covers the coin or the X, which is right of it")
   game.openBank(16, 620, 500, 200)
   expectSpot("a bank that is lower than the row", game, unpack(OVER_LARGE))
   game.putBank(nil)
@@ -3488,8 +3487,8 @@ do
 end
 
 -- "A click on the gear SHALL open a menu above it, or below it without room above". The menu is 8 + 15 + 3 x 20 + 13 =
--- 96 high and 12 x 6 + 36 = 108 wide. It hangs on the row: 10 beyond its right end and 4 above it, so that it covers
--- nothing of the row. At a text size of 200% an entry is 12 x 2 + 8 = 32 high.
+-- 96 high and 12 x 6 + 36 = 108 wide. It hangs on the row: with the right edges in line and 4 above it, so that it
+-- covers nothing of the row. At a text size of 200% an entry is 12 x 2 + 8 = 32 high.
 local function expectMenuPlace(name, game, left, bottom, width, height)
   local rowLeft, rowBottom, rowWidth, rowHeight = unpack(game.where())
   local x, y, menuWidth, menuHeight = game.menu.place()
@@ -3504,19 +3503,19 @@ end
 do
   local game = gearGame()
   clickGear(game)
-  expectMenuPlace("above the bags", game, 1365.33 - 108, 443 + 36 + 4, 108, 96)
+  expectMenuPlace("above the bags", game, 1355.33 - 108, 443 + 36 + 4, 108, 96)
   expectEqual("entries", game.menu.readFonts(), ("BaggregateFontHighlight 20, "):rep(2) .. "BaggregateFontHighlight 20")
 
   -- "above" a separate bag, where the gear is below the price: 85 + 263 + 8 + 88
   game = newRow({ bags = { [0] = "s" } }).openBags(1)
   clickGear(game)
-  expectMenuPlace("above a separate bag", game, 1365.33 - 108, 444 + 4, 108, 96)
+  expectMenuPlace("above a separate bag", game, 1355.33 - 108, 444 + 4, 108, 96)
 
   -- 768 - 36 = 732 is as high as the row can be. 100 more are needed above it: at 632 there are, at 633 not.
   for bottom, menuBottom in pairs({ [732] = 732 - 4 - 96, [633] = 633 - 4 - 96, [632] = 632 + 36 + 4 }) do
     game = commandGame({ saved = savedAt(300, bottom) })
     clickGear(game)
-    expectMenuPlace("lower edge at " .. bottom, game, 300 + 430 + 10 - 108, menuBottom, 108, 96)
+    expectMenuPlace("lower edge at " .. bottom, game, 300 + 430 - 108, menuBottom, 108, 96)
   end
 
   game = gearGame({ textSize = 2 })
@@ -3592,6 +3591,324 @@ for _, order in ipairs(ORDERS) do
       isUnderMouse and "common-dropdown-a-button-settings-hover-shadowless"
       or "common-dropdown-a-button-settings-shadowless")
   end
+end
+
+-- "Reset Position": it knows only the place that the player has given the row without a bag window. An open row goes
+-- back at once, a closed one when it opens. Beside the bags nothing changes.
+for name, case in pairs({
+  ["a place"] = { savedAt(300, 200), true }, ["a place and a side"] = { savedAt(300, 200), true, "above" },
+  ["only a side"] = { {}, false, "above" }, ["nothing"] = { {}, false },
+  ["a place that nobody understands"] = { { panelPlace = { left = "300" } }, false, "middle" },
+}) do
+  for _, isAtBags in ipairs({ true, false }) do
+    for _, isClosed in ipairs({ true, false }) do
+      local at = (", %s, %s bags, row %s"):format(
+        name, isAtBags and "with" or "without", isClosed and "closed" or "open")
+      local place = case[1].panelPlace
+      local game = newRow({ bags = { [0] = "s" }, saved = {
+        panelPlace = place and { left = place.left, bottom = place.bottom }, panelSide = case[3],
+      } })
+      if isAtBags then game.openBags(ALL_BAGS) else game.typeCommand() end
+      if isClosed then game.typeCommand() end
+      expectEqual("moved before the reset" .. at, game.ns.hasMovedWindow(), case[2])
+      game.ns.resetPlaces()
+      expectEqual("moved after the reset" .. at, game.ns.hasMovedWindow(), false)
+      expectEqual("shown after the reset" .. at, isShown(game), not isClosed)
+      expectEqual("saved after the reset" .. at, game.db.panelPlace, nil)
+      expectEqual("the side after the reset" .. at, game.db.panelSide, case[3])
+      if isClosed then game.typeCommand() end
+      expectWhere("after the reset" .. at, game, unpack(isAtBags and { 925.33, 443, 430, 36 } or IN_THE_MIDDLE))
+      expectEqual("sounds of the reset" .. at, #game.sounds, 0)
+      if isAtBags then
+        game.closeBags(ALL_BAGS)
+        game.typeCommand()
+        expectWhere("after the reset, then without the bags" .. at, game, unpack(IN_THE_MIDDLE))
+      end
+    end
+  end
+end
+do
+  local game = commandGame({})
+  expectEqual("moved, never dragged", game.ns.hasMovedWindow(), false)
+  game.drag(500, 420)
+  expectEqual("moved, dragged", game.ns.hasMovedWindow(), true)
+  game.ns.resetPlaces()
+  expectPlace("reset after a drag", game, IN_THE_MIDDLE, nil)
+  expectEqual("moved, reset", game.ns.hasMovedWindow(), false)
+end
+
+-- "The row and our other windows"
+
+-- By window that was never dragged: what opens it, and before that the tracker that a history opens beside
+local OUR_WINDOWS = {
+  BaggregateTracker = { open = function(game) game.type("tracker") end },
+  BaggregateXP = { open = function(game) game.type("xp") end },
+  BaggregateHistory = { tracker = "tracker", open = function(game) game.ns.toggleHistory(game.BaggregateTracker) end },
+  BaggregateXPHistory = { tracker = "xp", open = function(game) game.ns.toggleXPHistory(game.BaggregateXP) end },
+}
+local function rectOf(game, frame)
+  local left, right, top, bottom = game.edgesOf(frame)
+  return { left = left, right = right, top = top, bottom = bottom }
+end
+local function touches(one, other)
+  return one.left < other.right and one.right > other.left and one.bottom < other.top and one.top > other.bottom
+end
+
+-- "A tracker opens": the row stands where the window would open, on each side of its bags, which another addon has
+-- moved. at: the edges of that place. Returns how high each bag window is and where it stands. The second bag takes
+-- the room above the first one and has 30 above itself, which is not enough. On the right the bags are too near to the
+-- left edge of the screen for a row left of them.
+local PLACES_AT = {
+  above = function(at) return { 136 }, { { at.left + 20, at.bottom - 4 - 136 } } end,
+  left = function(at)
+    return { 300, 768 - 30 - 405 }, { { at.left + 210, 100 }, { at.left + 230, 405 } }
+  end,
+  right = function(at)
+    local left = math.max(at.left - 150, 0)
+    return { 300, 768 - 30 - 405 }, { { left + 5, 100 }, { left, 405 } }
+  end,
+}
+for name, case in pairs(OUR_WINDOWS) do
+  local free = newRow({})
+  if case.tracker then free.type(case.tracker) end
+  case.open(free)
+  local at = rectOf(free, free[name])
+  for side, placeBags in pairs(PLACES_AT) do
+    for _, size in ipairs({ 80, 100, 150 }) do
+      local label = ("%s, row %s, size %d"):format(name, side, size)
+      local heights, places = placeBags(at)
+      local game = newRow({ bags = { [0] = "s" }, saved = { rowSize = size } })
+      for index, height in ipairs(heights) do game.windowHeights[index] = height end
+      function game.otherAddon()
+        for index, place in ipairs(places) do game.move(index, unpack(place)) end
+      end
+      if case.tracker then game.type(case.tracker) end
+      game.openBags(unpack(#heights == 1 and { 1 } or { 1, 2 }))
+      game.layOut()
+      local row = rectOf(game, game.row)
+      expectEqual(label .. ", what the row hangs on", game.anchor():match("^%u+"),
+        ({ above = "BOTTOMLEFT", left = "TOPRIGHT", right = "TOPLEFT" })[side])
+      assert(touches(row, at), label .. ": the row is not in the way")
+      case.open(game)
+      local opened = rectOf(game, game[name])
+      assert(game[name]:IsVisible() and opened.left >= 0 and opened.right <= 1365.34, label .. ": not on the screen")
+      assert(not touches(opened, row), label .. ": it covers the row")
+      for index, place in ipairs(places) do
+        assert(not touches(opened, { left = place[1], right = place[1] + SEPARATE, bottom = place[2],
+          top = place[2] + heights[index] }), label .. ": it covers a bag")
+      end
+      if side ~= "left" then expectEqual(label .. ", beside the row", join(opened.left), join(row.right + 8)) end
+      local after = rectOf(game, game.row)
+      expectEqual(label .. ", the row stays", join(after.left, after.right, after.top, after.bottom),
+        join(row.left, row.right, row.top, row.bottom))
+    end
+  end
+
+  -- The row without a bag window, where the window would open
+  for _, size in ipairs({ 80, 150 }) do
+    local label = ("%s, row without bags, size %d"):format(name, size)
+    local game = commandGame({ saved = savedAt(at.left + 10, at.bottom + 50, size) })
+    if case.tracker then game.type(case.tracker) end
+    local where = game.where()
+    case.open(game)
+    expectEqual(label .. ", beside the row", join(game[name]:GetLeft()), join(at.left + 10 + 430 + 8))
+    expectPlace(label .. ", the row stays", game, where, join(at.left + 10, at.bottom + 50))
+  end
+end
+
+-- "No room": very large bags with the row left of them at 150%, which reaches down to the windows, and the largest
+-- text. Neither before the row nor beyond the bags is enough room for the second tracker.
+do
+  local game = newLarge({ bags = { [0] = "s" }, textSize = 2, saved = { rowSize = 150 } })
+  game.openBags(ALL_BAGS)
+  game.type("tracker")
+  game.type("xp")
+  local row, gold, xp = rectOf(game, game.row), rectOf(game, game.BaggregateTracker), rectOf(game, game.BaggregateXP)
+  local scale = game.uiParent:GetScale()
+  expectEqual("no room, the XP tracker ends before the row", join(xp.right), join(row.left - 8 * scale))
+  assert(touches(xp, gold) and not touches(gold, row), "no room: the XP tracker does not lie over the gold tracker")
+end
+
+-- "An open window SHALL NOT move": the row comes where a tracker stands, and lies in front of it.
+do
+  local game = newRow({ bags = { [0] = "s" } })
+  game.type("tracker")
+  local gold = rectOf(game, game.BaggregateTracker)
+  function game.otherAddon() game.move(1, gold.left, gold.bottom - 100) end
+  game.windowHeights[1] = HEIGHT_8
+  game.openBags(1)
+  game.layOut()
+  assert(touches(rectOf(game, game.row), gold), "the row does not stand where the tracker is")
+  expectEqual("the tracker stays", join(game.edgesOf(game.BaggregateTracker)),
+    join(gold.left, gold.right, gold.top, gold.bottom))
+end
+
+-- "Price row being dragged": a tracker opens meanwhile, by a command or at the minimap, beside where the row is then.
+for name, case in pairs({
+  ["gold by command"] = { "BaggregateTracker", function(game) game.type("tracker") end },
+  ["gold at the minimap"] = { "BaggregateTracker", function(game) game.clickEntry("LeftButton") end },
+  ["XP by command"] = { "BaggregateXP", function(game) game.type("xp") end },
+  ["XP at the minimap"] = { "BaggregateXP", function(game)
+    game.ns.switchTracker(false)
+    game.clickEntry("LeftButton")
+  end },
+}) do
+  for size, height in pairs({ [80] = 28.8, [150] = 78 }) do
+    local at = (" %s, size %d"):format(name, size)
+    local game = commandGame({ saved = { rowSize = size } })
+    local window, act = game[case[1] ], case[2]
+    game.moveTo(game.row.middle)
+    game.pickUp()
+    game.carry(20, 350)
+    act(game)
+    local function expectBeside(when)
+      expectEqual("beside the carried row" .. when .. at, join(window:GetLeft()), join(20 + 430 + 8))
+      expectEqual("open" .. when .. at, window:IsVisible(), true)
+    end
+    expectBeside("")
+    expectEqual("saved" .. at, window.state.isOpen, true)
+    expectEqual("sound" .. at, table.concat(game.sounds, " "), "on")
+    expectWhere("the carried row" .. at, game, 20, 350, 430, height)
+    expectEqual("the drag goes on" .. at, game.row.isMoving, true)
+    game.carry(900, 600)
+    expectBeside(", the row has gone on")
+    game.letGo()
+    expectPlace("dropped" .. at, game, { 900, 600, 430, height }, "900 600")
+    expectBeside(", dropped")
+
+    game.moveTo(game.row.middle)
+    game.pickUp()
+    act(game)
+    expectEqual("closed" .. at, window:IsVisible(), false)
+    expectEqual("sounds" .. at, table.concat(game.sounds, " "), "on quit")
+    game.carry(300, 200)
+    game.letGo()
+    expectPlace("dropped after closing" .. at, game, { 300, 200, 430, height }, "300 200")
+  end
+end
+
+-- A Text Size of our own takes the place of the game's, also in the menu of the gear. By hand from the sheet: name 10
+-- and sum 15 in lines of 12 and 18, an entry of the menu 12 in at least 20. At 200% the 170 of the words need two
+-- lines of signs.
+do
+  local function openAt(textSize, ours) return gearGame({ textSize = textSize, saved = { textSize = ours } }) end
+  local function measure(game)
+    local text = ("%s high, %s, "):format(join(game.where()[4]), game.heights())
+    clickGear(game)
+    text = text .. game.menu.readFonts()
+    game.menu.close()
+    return text
+  end
+  local function listEntries(height) return ("BaggregateFontHighlight %d, "):format(height):rep(3):sub(1, -3) end
+  local AT_100 = "36 high, 10 9, 15 24, " .. listEntries(20)
+  local AT_200 = "66 high, 20 15, 30 45, " .. listEntries(32)
+  for name, case in pairs({
+    ["the game at 100%"] = { 1, nil, AT_100 }, ["the game at 200%"] = { 2, nil, AT_200 },
+    ["the game at 200%, ours medium"] = { 2, "medium", AT_100 },
+    ["the game at 100%, ours gigantic"] = { 1, "gigantic", AT_200 },
+    ["a word that nobody knows"] = { 2, "tiny", AT_200 }, ["a number"] = { 2, 1, AT_200 },
+  }) do
+    local game = openAt(case[1], case[2])
+    expectEqual(name, measure(game), case[3])
+    expectEqual(name .. ", still saved", game.db.textSize, case[2])
+  end
+
+  -- The words and sizes of the game's own setting, from the build sheet of add-options-page
+  for word, size in pairs({
+    small = 0.8571, medium = 1, large = 1.1429, extraLarge = 1.4286, huge = 1.7143, gigantic = 2,
+  }) do
+    expectEqual(word, measure(openAt(1.2, word)), measure(openAt(size)))
+  end
+
+  local game = openAt(1, "medium")
+  game.setTextSize(2)
+  expectEqual("the game changes, ours is medium", measure(game), AT_100)
+  game.choose(nil)
+  expectEqual("the game's Text Size again", measure(game), AT_200)
+  game.setTextSize(1)
+  expectEqual("the game changes, without ours", measure(game), AT_100)
+  for _, isClosed in ipairs({ false, true }) do
+    for _, case in ipairs({ { "gigantic", AT_200 }, { "medium", AT_100 }, { "gigantic", AT_200 }, { nil, AT_100 } }) do
+      if isClosed then game.closeBags(ALL_BAGS) end
+      game.choose(case[1])
+      if isClosed then game.openBags(ALL_BAGS) end
+      expectEqual(tostring(case[1]) .. (isClosed and ", closed in between" or ", open"), measure(game), case[2])
+    end
+  end
+end
+
+-- "Choices from before the update": all that v0.0.10-alpha saves, with both sessions paused. A login, the open row and
+-- a logout leave it as it is, also what only that version reads. So it finds everything when the player goes back.
+
+local function copy(value)
+  if type(value) ~= "table" then return value end
+  local result = {}
+  for key, member in pairs(value) do result[key] = copy(member) end
+  return result
+end
+local function expectSame(name, before, after)
+  if type(before) ~= "table" or type(after) ~= "table" then return expectEqual(name, after, before) end
+  for key, value in pairs(before) do expectSame(name .. "." .. key, value, after[key]) end
+  for key in pairs(after) do assert(before[key] ~= nil, name .. "." .. key .. " is new") end
+end
+
+for _, isReload in ipairs({ false, true }) do
+  local at = isReload and ", after a reload" or ", after a login"
+  local account = {
+    hiddenQualities = { [0] = true }, panelSide = "above", panelPlace = { left = 300, bottom = 200 },
+    opensWithBags = false, highlight = "frame", textSize = "large", itemSigns = false,
+    history = {
+      { startedAt = 1797854400, zone = "Deadmines", character = "Anna", seconds = 3600, copper = 500000,
+        isIncomplete = false, zones = { { name = "Deadmines", kind = "party", seconds = 3000 },
+          { name = "Westfall", seconds = 600 } } },
+      { startedAt = 1797854000, character = "Berta", seconds = 60.5, copper = 7, isIncomplete = true },
+    },
+    xpHistory = {
+      { startedAt = 1797850000, zone = "Westfall", character = "Anna", seconds = 1800, kills = 2000, quests = 500,
+        other = 10, startLevel = 19, level = 20, zones = { { name = "Westfall", seconds = 1800 } } },
+    },
+  }
+  local character = {
+    session = {
+      activeSeconds = 1800, coins = 4005, items = 230, waiting = {}, isIncomplete = false, startedAt = 1797857000,
+      zone = "Westfall", zones = { { name = "Westfall", seconds = 1800 } }, inZone = 1, zonedSeconds = 1800,
+    },
+    xpSession = {
+      activeSeconds = 900, kills = 100, quests = 20, other = 5, inLevel = 125, level = 20, xp = 200, xpMax = 1000,
+      unnamed = 0, named = {}, startedAt = 1797857000, zone = "Westfall", startLevel = 20,
+      zones = { { name = "Westfall", seconds = 900 } }, zonedSeconds = 900,
+    },
+    trackerWindow = { isOpen = true, isSmall = true }, xpWindow = { isOpen = false, isSmall = false, isOff = true },
+    leftovers = { [ITEM_BY_LETTER.f.id] = { quest = WOLVES, title = "Wolves Across the Border", left = 1 } },
+    handedOut = { [ITEM_BY_LETTER.k.id] = 0 },
+  }
+  local game = newRow({
+    bags = { [0] = "spf" }, saved = copy(account), character = copy(character), leftover = true, isReload = isReload,
+  })
+  expectEqual("the gold tracker" .. at, game.BaggregateTracker:IsVisible(), true)
+  expectEqual("the XP tracker, which is off" .. at, game.BaggregateXP:IsVisible(), false)
+  game.pass(10)
+  game.openBags(1)
+  expectEqual("\"Open with the bags\" is off" .. at, isShown(game), false)
+  game.typeCommand()
+  expectEqual("Poor was switched off" .. at, game.read(), "Sell Price | 4() 1[] 50<>")
+  expectEqual("the place of the row, not at the side" .. at, game.anchor(), "BOTTOMLEFT of 1 at TOPLEFT 0 8")
+  expectEqual("Text Size" .. at, game.heights():match("^%S+"), join(10 * 1.1429))
+  expectEqual("Item highlight" .. at, game.ns.getHighlight(), "frame")
+  expectEqual("Item signs" .. at, game.ns.areSignsOn(), false)
+  game.closeBags(1)
+  game.typeCommand()
+  expectEqual("the place without bags" .. at, join(game.where()[1], game.where()[2]), "300 200")
+  game.typeCommand()
+  game.fire("PLAYER_LOGOUT")
+  expectSame("account" .. at, account, game.db)
+  expectSame("character" .. at, character, game.character())
+end
+
+do -- a new player: nothing of the panel is written
+  local game = newRow({ bags = { [0] = "s" } })
+  game.openBags(1)
+  expectSame("account of a new player", { history = {}, xpHistory = {} }, game.db)
 end
 
 print("row_test: ok")

@@ -28,6 +28,7 @@ local SAVED, TOO_SHORT = "Saved to the history.", "Not saved: under one minute."
 local NOTHING_COUNTED, TOO_LITTLE = "Not saved: nothing was counted.", "Not saved: under 1 XP per hour."
 -- XP per hour, time, time to the next level, rested XP, Kills, Quests, Other, Total
 local NOTHING = "-- | -- | -- | 0 | -- | -- | -- | --"
+local BOTH_CLOSED = "[ ] Gold tracker, [ ] XP tracker, line, Options" -- the menu of the gear
 local NO_SESSION = " |  | Start | no Reset" -- as game.words() says it
 
 -- As game.listens() says it. The first: a session runs and the window is closed. The second: the window is open and no
@@ -173,14 +174,12 @@ local function newGame(saved, arrival, fields, texts)
     CVarCallbackRegistry = { RegisterCallback = registerCallback, UnregisterCallback = unregisterCallback },
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
       ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     START = "Start", RESET = "Reset", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
-    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
 
     GetServerTime = function() return game.serverTime end, GetRealZoneText = function() return game.zone end,
     UnitName = function(unit)
@@ -188,7 +187,7 @@ local function newGame(saved, arrival, fields, texts)
       return game.player
     end,
 
-    -- Only for the gold tracker and the bag panel
+    -- Only for the gold tracker and the price row
     GetMoneyString = function(copper) return copper .. "c" end, COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     ITEMS = "Items", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = "Retrieving item information",
     ContainerFrameCombinedBags = standIns.newBagWindow("bag window", {
@@ -200,15 +199,14 @@ local function newGame(saved, arrival, fields, texts)
       GetColorDataForItemQuality = function() return gold end,
       GetColorDataForBagItemQuality = function() return gold end, GetAtlasDataForNewItemQuality = doNothing,
     },
-    NineSliceUtil = {
-      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
-    },
-    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame, game)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
+  local rowGlobals, menu = standIns.newRowGlobals(game, createFrame, uiParent)
+  for name, value in pairs(rowGlobals) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs((standIns.newSignGlobals())) do globals[name] = value end
   for name, value in pairs(xpGlobals) do globals[name] = value end
@@ -393,6 +391,26 @@ local function newGame(saved, arrival, fields, texts)
   function game.type(text) slashCommands.BAGGREGATE(text) end
   function game.toggleSilently() ns.toggleXP(true) end -- as the menu of the price row does
 
+  -- The menu of the gear on the price row, such as "[x] Gold tracker, [ ] XP tracker, line, Options". With both
+  -- trackers switched off there is none, and the click opens the page in the options. Without a sound
+  function game.readMenu()
+    assert(ns.priceRow.gear:IsVisible(), "the price row is closed")
+    local sounds = game.sounds
+    game.sounds = {}
+    ns.priceRow.gear.pressByGame()
+    local text = menu.isOpen() and menu.read() or game.options.isOpen() and "the options"
+    if menu.isOpen() then menu.close() else game.options.close() end
+    game.sounds = sounds
+    return text
+  end
+  -- Clicks the gear, then this entry, and then somewhere else, which closes the menu.
+  function game.clickInMenu(text)
+    assert(ns.priceRow.gear:IsVisible(), "the price row is closed")
+    ns.priceRow.gear.pressByGame()
+    menu.click(text)
+    menu.close()
+  end
+
   -- The entry in the game's list at the minimap. Its functions get what the game gives them:
   -- Blizzard_Minimap/Mainline/AddonCompartment.lua:110-146. The line of the list stops the test when the addon sets a
   -- field of it or calls anything of it.
@@ -400,7 +418,9 @@ local function newGame(saved, arrival, fields, texts)
   game.lineRight, game.lineScale = 1300, 1
   local entryLine = strict("line of the list", {
     IsVisible = function() return true end, UpdateTooltip = false,
-    GetRight = function() return game.lineRight end, GetEffectiveScale = function() return game.lineScale end,
+    GetLeft = function() return game.lineRight - 150 end, GetRight = function() return game.lineRight end,
+    GetTop = function() return 600 end, GetBottom = function() return 580 end,
+    GetEffectiveScale = function() return game.lineScale end,
   })
   function game.pointAtEntry() environment[toc.entry.enter]("Baggregate", entryLine) end
   function game.leaveEntry() environment[toc.entry.leave]("Baggregate", entryLine) end
@@ -417,7 +437,7 @@ local function newGame(saved, arrival, fields, texts)
     end
   end
   -- What the options page does with the switch of a tracker. It never makes a sound.
-  -- word: "XP", also if left out, or "Gold", as on the buttons of the bag panel.
+  -- word: "XP", also if left out, or "Gold"
   function game.switch(isOn, word)
     local sounds = #game.sounds
     ns[word == "Gold" and "switchTracker" or "switchXP"](isOn)
@@ -427,7 +447,7 @@ local function newGame(saved, arrival, fields, texts)
   function game.resetPlaces()
     local function describe()
       local states = { #game.sounds }
-      for _, frame in ipairs({ "BaggregatePanel", "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }) do
+      for _, frame in ipairs({ "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }) do
         table.insert(states, frame .. " " .. tostring(game[frame]:IsShown()))
       end
       return table.concat(states, ", ")
@@ -545,28 +565,6 @@ local function newGame(saved, arrival, fields, texts)
       end
     end
     return table.concat(motions, ", ")
-  end
-
-  -- How a button on the bag panel looks: "Up" or "Down"
-  function game.panelButton(name)
-    local button = buttonWith(name, game.BaggregatePanel)
-    assert(button:IsVisible(), "the bag panel is closed")
-    return button.Middle.file:match("^Interface\\Buttons\\UI%-Panel%-Button%-(%a+)$")
-  end
-  -- From the left end of the bag panel to the right: each button in sight and its distance from the right end of the
-  -- content
-  function game.panelButtons()
-    local places, panel = {}, game.BaggregatePanel
-    assert(panel:IsVisible(), "the bag panel is closed")
-    for _, name in ipairs({ "Gold", "XP" }) do
-      local button = buttonWith(name, panel)
-      if button:IsVisible() then
-        local left, right = edgesOf(button)
-        local end_ = select(2, edgesOf(panel.content))
-        table.insert(places, ("%s %g to %g"):format(name, end_ - left, end_ - right))
-      end
-    end
-    return table.concat(places, ", ")
   end
 
   -- See standIns.readSmall and standIns.measureSmall.
@@ -1517,7 +1515,7 @@ end
 
 -- Every way to close and to open it
 for name, act in pairs({
-  ["the button"] = function(game) game.press("XP", game.BaggregatePanel) end,
+  ["the menu of the gear"] = function(game) game.clickInMenu("XP tracker") end,
   ["the command"] = function(game) game.type("xp") end,
   ["the X"] = function(game)
     if game.isOpen() then game.close() else game.type("xp") end
@@ -1549,9 +1547,9 @@ end
 
 -- The chat line about a paused session whose window stays closed
 
-local GOLD_LINE = "Baggregate: Your gold session is paused. Open it with Gold on the bag panel."
-local XP_LINE = "Baggregate: Your XP session is paused. Open it with XP on the bag panel."
-local BOTH_LINE = "Baggregate: Your gold and XP sessions are paused. Open them with Gold and XP on the bag panel."
+local GOLD_LINE = "Baggregate: Your gold session is paused. Open it with the gear on the price row."
+local XP_LINE = "Baggregate: Your XP session is paused. Open it with the gear on the price row."
+local BOTH_LINE = "Baggregate: Your gold and XP sessions are paused. Open them with the gear on the price row."
 
 -- A character with a paused session in both trackers. isGoldOpen, isXPOpen: how the windows were left
 local function pausedCharacter(isGoldOpen, isXPOpen)
@@ -1702,14 +1700,6 @@ for name, character in pairs({
   expectChat(name, game, "")
 end
 
-do -- the words of the client on the two buttons
-  local texts = { BONUS_ROLL_REWARD_MONEY = "Geld", XP = "EP" }
-  local game = newGame(pausedCharacter(false, false), "login", { xp = 500 }, texts)
-  game.wait(5)
-  expectChat("in German", game,
-    "Baggregate: Your gold and XP sessions are paused. Open them with Geld and EP on the bag panel.")
-end
-
 do
   local game = resume({ runningSince = 7 }, "reload")
   game.wait(10)
@@ -1847,17 +1837,18 @@ for _, isSmall in ipairs({ false, true }) do
     local game = newGame({ character = { session = GOLD_SESSION, xpSession = newSession() } }, "login", { xp = 500 })
     if corner == "dragged" then game.drag(500, 600) end
     if isSmall then game.clickArrow("Minimize") end
-    game.type("")
-    local before, saved, buttons = game.size() .. ", " .. game.corner(), game.savedWindow(), game.panelButtons()
+    local before, saved = game.size() .. ", " .. game.corner(), game.savedWindow()
     local goldCorner = game.corner(game.tracker)
     game.switch(false)
-    expectEqual("the buttons while off" .. at, game.panelButtons(), "Gold 52 to 0")
+    game.type("")
+    expectEqual("the menu while off" .. at, game.readMenu(), "[x] Gold tracker, line, Options")
+    game.type("") -- because the row would be in the way of a window that was never dragged
     expectEqual("saved while off" .. at, game.savedWindow(), (saved:gsub("isOpen", "isOff true, isOpen", 1)))
     game.switch(true)
     expectEqual("size and place" .. at, game.size() .. ", " .. game.corner(), before)
     expectEqual("the gold tracker" .. at, game.corner(game.tracker), goldCorner)
-    expectEqual("the buttons after switching on" .. at, game.panelButtons(), buttons)
-    expectEqual("the look of the button" .. at, game.panelButton("XP"), "Down")
+    game.type("")
+    expectEqual("the menu after switching on" .. at, game.readMenu(), "[x] Gold tracker, [x] XP tracker, line, Options")
     expectEqual("saved after switching on" .. at, game.savedWindow(), saved)
   end
 end
@@ -1870,15 +1861,17 @@ do -- a closed window
   game.switch(true)
   expectEqual("closed, open after switching on", game.isOpen(), false)
   expectEqual("closed, listens to after switching on", game.listens(), "")
-  expectEqual("closed, the button after switching on", game.panelButton("XP"), "Up")
+  expectEqual("closed, the menu after switching on", game.readMenu(), BOTH_CLOSED)
   expectEqual("closed, saved after switching on", game.savedWindow(), "isOpen false")
 end
 
 -- Logging in while one or both are off. Both were left open.
 for _, arrival in ipairs({ "login", "reload" }) do
   for name, case in pairs({
-    ["gold off"] = { isGoldOff = true, "XP 40 to 0" }, ["XP off"] = { isXPOff = true, "Gold 52 to 0" },
-    ["both off"] = { isGoldOff = true, isXPOff = true, "" }, ["both on"] = { "Gold 100 to 48, XP 40 to 0" },
+    ["gold off"] = { isGoldOff = true, "[x] XP tracker, line, Options" },
+    ["XP off"] = { isXPOff = true, "[x] Gold tracker, line, Options" },
+    ["both off"] = { isGoldOff = true, isXPOff = true, "the options" },
+    ["both on"] = { "[x] Gold tracker, [x] XP tracker, line, Options" },
   }) do
     local at = (", %s, after a %s"):format(name, arrival)
     local game = newGame(pausedCharacter(true, true), "login", { xp = 500 })
@@ -1893,14 +1886,14 @@ for _, arrival in ipairs({ "login", "reload" }) do
     game.fire("PLAYER_ENTERING_WORLD", false, false)
     expectOpen("after a loading screen")
     game.type("")
-    expectEqual("buttons" .. at, game.panelButtons(), case[1])
+    expectEqual("menu" .. at, game.readMenu(), case[1])
     expectEqual("sounds" .. at, #game.sounds, 0)
     game.type("")
     if case.isGoldOff then game.switch(true, "Gold") end
     if case.isXPOff then game.switch(true) end
     expectEqual("both open" .. at, game.tracker:IsVisible() and game.isOpen(), true)
     game.type("")
-    expectEqual("buttons after switching on" .. at, game.panelButtons(), "Gold 100 to 48, XP 40 to 0")
+    expectEqual("menu after switching on" .. at, game.readMenu(), "[x] Gold tracker, [x] XP tracker, line, Options")
     expectEqual("the session" .. at, game.amounts(), " 4,000 | 1,500 | 500 | 6,000")
     expectEqual("the word on the button" .. at, game.words(), " | Paused | Resume")
   end
@@ -2015,7 +2008,7 @@ end
 local function entryOf(gold, xp)
   return ("ANCHOR_LEFT Baggregate\n%s%s\n<Click for the %s> (green)\n<Right-click for the options> (green)"):format(
     gold and "\nGold per Hour: " .. gold .. "\n" or "", xp and "\nXP per Hour: " .. xp .. "\n" or "",
-    gold and "gold tracker" or xp and "XP tracker" or "bag panel")
+    gold and "gold tracker" or xp and "XP tracker" or "price row")
 end
 local function expectEntry(name, game, gold, xp)
   game.pointAtEntry()
@@ -2204,27 +2197,25 @@ for _, isOpen in ipairs({ false, true }) do
   expectSameTable("the history" .. at, plain.history(), game.history())
 end
 
--- A click does what the button on the bag panel does, for the first tracker that is on. With both off it does what the
--- command does. So with every mouse button but the right one, or if the game names none. That one opens the options
--- page and nothing else. on: the words on the buttons of the trackers that are on.
+-- A click does what the command does, for the first tracker that is on, and with both off for the price row. So with
+-- every mouse button but the right one, or if the game names none. That one opens the options page and nothing else.
+-- on: the trackers that are on.
 for _, on in ipairs({ "Gold XP", "XP", "Gold", "" }) do
   local isGoldOn, isXPOn = on:find("Gold") ~= nil, on:find("XP") ~= nil
-  local word = isGoldOn and "Gold" or isXPOn and "XP" or nil
-  local target = isGoldOn and "BaggregateTracker" or isXPOn and "BaggregateXP" or "BaggregatePanel"
+  local isAnyOn = isGoldOn or isXPOn
+  local target = isGoldOn and "BaggregateTracker" or isXPOn and "BaggregateXP" or "BaggregatePriceRow"
   local entry = entryOf(isGoldOn and "30000c (gold)\nPaused: 30 Min (white)" or nil,
     isXPOn and "6,000 (gold)\nPaused: 1 Hr (white)" or nil)
   local function describe(game)
     local states = { table.concat(game.sounds, " ") }
-    for _, frameName in ipairs({ "BaggregatePanel", "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }) do
+    for _, frameName in ipairs({ "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }) do
       local frame = game[frameName]
-      table.insert(states, ("%s %s %s %s"):format(
-        frameName, tostring(frame:IsVisible()), game.corner(frame), frame:GetHeight()))
+      table.insert(states, ("%s %s %s %s"):format( -- the row has no place until it opens
+        frameName, tostring(frame:IsVisible()), frame:GetLeft() and game.corner(frame) or "nowhere", frame:GetHeight()))
     end
     table.insert(states, game.savedWindow("trackerWindow"))
     table.insert(states, game.savedWindow("xpWindow"))
-    for button in game.BaggregatePanel:IsVisible() and on:gmatch("%a+") or function() end do
-      table.insert(states, game.panelButton(button))
-    end
+    table.insert(states, game.BaggregatePriceRow:IsVisible() and game.readMenu() or "no menu")
     return table.concat(states, ", ")
   end
 
@@ -2237,7 +2228,7 @@ for _, on in ipairs({ "Gold XP", "XP", "Gold", "" }) do
       saved.character.trackerWindow.isOff = not isGoldOn or nil
       saved.character.xpWindow.isOff = not isXPOn or nil
       local game, other = newGame(saved, "login", { xp = 500 }), newGame(saved, "login", { xp = 500 })
-      if word or isRight then -- so that the buttons on the bag panel are in sight
+      if isAnyOn or isRight then -- so that the menu of the gear can be read
         game.type("")
         other.type("")
       end
@@ -2251,15 +2242,13 @@ for _, on in ipairs({ "Gold XP", "XP", "Gold", "" }) do
         if isRight then
           expectEqual(name .. ", the page", game.options.page:IsVisible(), true)
           game.options.close()
-        elseif word then
-          other.press(word, other.BaggregatePanel)
         else
-          other.type("")
+          other.type(isGoldOn and "tracker" or isXPOn and "xp" or "")
         end
-        expectEqual(name .. ", as with button or command", describe(game), describe(other))
+        expectEqual(name .. ", as with the command", describe(game), describe(other))
         if not isRight then expectEqual(name .. ", open", game[target]:IsVisible(), isOpen) end
       end
-      expectEqual(name .. ", sounds", table.concat(game.sounds, " "), word and not isRight and "on quit on" or "")
+      expectEqual(name .. ", sounds", table.concat(game.sounds, " "), isAnyOn and not isRight and "on quit on" or "")
       expectEqual(name .. ", chat", #game.chat, 0)
       expectSameTable(name .. ", saved", other.leave(), game.leave())
     end
@@ -3051,10 +3040,9 @@ end
 -- Pointing at the X of both trackers, in both forms
 
 for _, case in ipairs({
-  { frame = "BaggregateTracker", command = "tracker", word = "Gold" },
-  { frame = "BaggregateXP", command = "xp", word = "XP" },
+  { frame = "BaggregateTracker", command = "tracker" }, { frame = "BaggregateXP", command = "xp" },
 }) do
-  local reopen = ("Open the window again with %s on the bag panel."):format(case.word)
+  local reopen = "Open the window again with the gear on the price row."
   for _, isSmall in ipairs({ false, true }) do
     local game = newGame()
     local frame = game[case.frame]
@@ -3080,20 +3068,10 @@ for _, case in ipairs({
   end
 end
 
-do -- the words of the client on the two buttons
-  local game = newGame(nil, "login", nil, { BONUS_ROLL_REWARD_MONEY = "Geld", XP = "EP" })
-  for command, word in pairs({ tracker = "Geld", xp = "EP" }) do
-    game.type(command)
-    game.pointAt("X", command == "tracker" and game.tracker or nil)
-    expectEqual("the word on the button", game.tooltip(),
-      ("ANCHOR_RIGHT Open the window again with %s on the bag panel."):format(word))
-  end
-end
-
 -- Pointing at arrow, play button and the small window
 
 local BELOW = "TOPLEFT at BOTTOMLEFT 4 -4 " -- where the tooltip hangs. The other place is in tests/tracker_test.lua.
-local X_KEPT = "ANCHOR_RIGHT The session is kept.\nOpen the window again with XP on the bag panel. (gold)"
+local X_KEPT = "ANCHOR_RIGHT The session is kept.\nOpen the window again with the gear on the price row. (gold)"
 
 do
   local game = open()
@@ -3175,7 +3153,7 @@ do
         game.pointAt("play")
         expectDetails("the disabled play button", "")
         game.pointAt("X")
-        expectDetails("X at the highest level", "ANCHOR_RIGHT Open the window again with XP on the bag panel.")
+        expectDetails("X at the highest level", "ANCHOR_RIGHT Open the window again with the gear on the price row.")
       end
     end
   end
@@ -3238,44 +3216,37 @@ end
 do
   local game = newGame(nil, "login")
   game.type("")
-  expectEqual("buttons of the bag panel", game.panelButtons(), "Gold 100 to 48, XP 40 to 0")
-  expectEqual("button at first", game.panelButton("XP"), "Up")
-  for name, others in pairs({ BONUS_ROLL_REWARD_MONEY = 12 + 28, XP = 24 + 28 }) do
-    local wide = newGame(nil, "login", nil, { [name] = ("x"):rep(100) })
-    wide.type("")
-    -- The stand-in for Filter has no width.
-    expectEqual("width of the bag panel with a long " .. name, wide.BaggregatePanel.width,
-      32 + 10 + 44 + 16 + 600 + 28 + 8 + others)
-  end
-  game.press("XP", game.BaggregatePanel)
-  expectEqual("the button opens the window", game.isOpen(), true)
+  expectEqual("menu at first", game.readMenu(), BOTH_CLOSED)
+  game.clickInMenu("XP tracker")
+  expectEqual("the entry opens the window", game.isOpen(), true)
   expectEqual("the gold tracker stays closed", game.tracker:IsVisible(), false)
-  expectEqual("button while open", game.panelButton("XP"), "Down")
-  expectEqual("the other button while open", game.panelButton("Gold"), "Up")
+  expectEqual("menu while open", game.readMenu(), "[ ] Gold tracker, [x] XP tracker, line, Options")
   expectEqual("raised", game.raised, game.BaggregateXP)
   game.type("xp")
   expectEqual("the command closes the window", game.isOpen(), false)
-  expectEqual("button after the command", game.panelButton("XP"), "Up")
+  expectEqual("menu after the command", game.readMenu(), BOTH_CLOSED)
   game.type("XP")
   expectEqual("the command in capitals", game.isOpen(), true)
   game.close()
   expectEqual("the X closes the window", game.isOpen(), false)
-  expectEqual("button after the X", game.panelButton("XP"), "Up")
-  expectEqual("sounds of the window", table.concat(game.sounds, " "), "on quit on quit")
+  expectEqual("menu after the X", game.readMenu(), BOTH_CLOSED)
+  -- The entry has a sound of its own, so the window makes none for it.
+  expectEqual("sounds of the window", table.concat(game.sounds, ", "),
+    "menu opens, entry, menu closes, quit, on, quit")
 
   game.type("xp")
   game.type("")
   game.escape()
   expectEqual("open after the bags and Escape", game.isOpen(), true)
   expectEqual("windows that Escape closes", game.escapeCloses,
-    "BaggregatePanel BaggregatePriceRow BaggregateHistory BaggregateXPHistory")
+    "BaggregatePriceRow BaggregateHistory BaggregateXPHistory")
   game.showInterface(false)
   game.type("xp")
   game.showInterface(true)
   expectEqual("closed while the interface was hidden", game.isOpen(), false)
 end
 
--- The menu of the price row has a sound of its own. Everything else that opens and closes the window still makes one.
+-- Everything but the menu makes a sound.
 do
   local game = newGame(nil, "login")
   game.type("")
@@ -3285,11 +3256,12 @@ do
     expectEqual("without a sound, sounds", #game.sounds, 0)
   end
   game.close()
-  game.press("XP", game.BaggregatePanel)
-  game.press("XP", game.BaggregatePanel)
   game.type("xp")
   game.close()
-  expectEqual("X, button, button, command, X: sounds", table.concat(game.sounds, " "), "quit on quit on quit")
+  game.switch(false, "Gold") -- so that the minimap opens this one
+  game.clickEntry("LeftButton")
+  game.clickEntry("LeftButton")
+  expectEqual("X, command, X, minimap, minimap: sounds", table.concat(game.sounds, " "), "quit on quit on quit")
 end
 
 do
@@ -3624,7 +3596,7 @@ local function openInOrder(game, names)
     if name == "history" then
       game.press("History", game.tracker)
     else
-      game.type(({ panel = "", gold = "tracker", xp = "xp" })[name])
+      game.type(({ row = "", gold = "tracker", xp = "xp" })[name])
     end
   end
 end
@@ -3632,7 +3604,7 @@ end
 local function describeOpen(game)
   local places = {}
   for _, case in ipairs({
-    { "panel", "BaggregatePanel" }, { "gold", "BaggregateTracker" }, { "xp", "BaggregateXP" },
+    { "row", "BaggregatePriceRow" }, { "gold", "BaggregateTracker" }, { "xp", "BaggregateXP" },
     { "history", "BaggregateHistory" },
   }) do
     if game[case[2]]:IsShown() then table.insert(places, case[1] .. " " .. game.corner(game[case[2]])) end
@@ -3650,12 +3622,13 @@ local function newDragged(saved, keepsPlacedMark)
   return game
 end
 
--- Open windows. Each stands where another one belongs, and the panel where the gold tracker belongs.
+-- Open windows. Each stands where another one belongs, and the row where the gold tracker belongs. The row is from
+-- 467.5 to 897.5, so the XP tracker goes past it. Then the history, 304 wide, has no room and ends 8 before the row.
 for names, expected in pairs({
-  ["panel gold xp history"] = "panel 556.5 469, gold 16 511, xp 276 511, history 816.5 511",
+  ["row gold xp history"] = "row 467.5 364, gold 16 511, xp 905.5 511, history 155.5 511",
   ["gold xp history"] = "gold 16 511, xp 276 511, history 536 511",
   ["gold history"] = "gold 16 511, history 276 511", ["gold xp"] = "gold 16 511, xp 276 511",
-  ["panel gold"] = "panel 556.5 469, gold 16 511", ["gold"] = "gold 16 511", ["xp"] = "xp 16 550.5",
+  ["row gold"] = "row 467.5 364, gold 16 511", ["gold"] = "gold 16 511", ["xp"] = "xp 16 550.5",
   -- The history alone, and beside an XP tracker. The gold tracker, from which it was opened, is closed.
   ["history"] = "history 16 570", ["xp history"] = "xp 16 550.5, history 276 550.5",
 }) do
@@ -3678,21 +3651,21 @@ for names, expected in pairs({
     game.resetPlaces()
     expectEqual("after the reset" .. at, describeOpen(game), expected)
     expectForgotten("after the reset" .. at, game)
-    if hasGold and names ~= "gold" and names ~= "panel gold" then
+    if hasGold and names ~= "gold" and names ~= "row gold" then
       expectEqual("the last one is raised" .. at, game.raised,
         names:find("history", 1, true) and game.BaggregateHistory or game.BaggregateXP)
     end
 
-    -- Afterwards nothing comes back. The history and the panel are closed after a login.
+    -- Afterwards nothing comes back. The history and the row are closed after a login.
     for _, arrival in ipairs({ "reload", "login" }) do
       local places, saved = game.places(), game.leave()
       saved.places = places
-      expectEqual("saved place of the panel, " .. arrival .. at, saved.account.panelPlace, nil)
+      expectEqual("saved place of the row, " .. arrival .. at, saved.account.panelPlace, nil)
       game = newGame(saved, arrival)
       expectForgotten("after a " .. arrival .. at, game)
-      openInOrder(game, "panel" .. (game.tracker:IsShown() and "" or " gold") .. (game.isOpen() and "" or " xp"))
-      expectEqual("the panel after a " .. arrival .. at, describeOpen(game):match("panel [%d.]+ [%d.]+"),
-        "panel 556.5 469")
+      openInOrder(game, (game.tracker:IsShown() and "" or "gold ") .. (game.isOpen() and "" or "xp ") .. "row")
+      expectEqual("the row after a " .. arrival .. at, describeOpen(game):match("row [%d.]+ [%d.]+"),
+        "row 467.5 364")
       if game.corner(game.tracker) ~= "16 511" then -- the XP tracker was there first
         expectEqual("both trackers after a " .. arrival .. at, describeOpen(game):match("gold.*"),
           "gold 276 550.5, xp 16 550.5")

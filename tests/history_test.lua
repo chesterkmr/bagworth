@@ -142,7 +142,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     NORMAL_FONT_COLOR = gold,
 
-    -- Only for the tracker and the bag panel
+    -- Only for the tracker and the price row
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", SELL_PRICE = "Sell Price",
     RETRIEVING_ITEM_INFO = "Retrieving item information", QUEUED_STATUS_SUSPENDED = "Paused",
     ContainerFrameCombinedBags = standIns.newBagWindow("bag window", {
@@ -156,18 +156,13 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     NUM_CONTAINER_FRAMES = 0,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
       ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
-    NineSliceUtil = {
-      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
-    },
-    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
-    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     hooksecurefunc = doNothing,
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
@@ -175,6 +170,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   local historyGlobals, box = standIns.newHistoryGlobals(createFrame, game)
   for name, value in pairs(historyGlobals) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
+  for name, value in pairs((standIns.newRowGlobals(game, createFrame, uiParent))) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
   for name, value in pairs((standIns.newSignGlobals())) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
@@ -283,11 +279,12 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     bag = { isVisible = not isBelowHiddenFrame, scale = scale or 1, left = left, right = right }
     if left then bag.top, bag.bottom = uiParent.height - top, uiParent.height - bottom end
   end
-  -- The command opens the panel where UI.lua puts it. Then it gets the size it has in the build sheet.
-  function game.openPanel(width, height)
-    slashCommands.BAGGREGATE("")
-    game.BaggregatePanel:SetSize(width, height)
+  function game.toggleRow() slashCommands.BAGGREGATE("") end
+  function game.openRowAt(left, bottom) -- where the player has put it without a bag window
+    globals.BaggregateDB.panelPlace = { left = left, bottom = bottom }
+    game.toggleRow()
   end
+  function game.setRowSize(size) ns.setRowSize(size) end
   function game.openPlain(...) return standIns.openPlain(ns, ...) end
   function game.setScreen(width, height) uiParent:SetSize(width, height) end
 
@@ -973,46 +970,55 @@ for _, name in ipairs({ "BaggregateTracker", "BaggregateHistory" }) do
 end
 
 -- The places that the build sheet names, with plain windows of its sizes: with the letters of this test the real ones
--- have other widths at 200%. The size of the bag and the heights of the panel are from the mockup.
+-- have other widths at 200%. The size of the bag is from the mockup.
 -- Each case lists the windows in the order in which they open: width, height, place. The third opens beside the first,
--- as the history does. bag: its edges. panel: like a window.
-local BAG = { 1177, 1355, 425, 683 }
-local PANEL, PANEL_AT_200 = { 281, 267, "885 to 1166, 416 to 683" }, { 378, 333, "788 to 1166, 350 to 683" }
+-- as the history does. bag: its edges. row: where the price row stands, closed if left out. size: that of the row
+local BAG, ABOVE_BAG = { 1177, 1355, 425, 683 }, "1177 to 1355, 329 to 417"
+-- 22 are free above these bags. So the row stands left of them, at 150% with four lines of signs: 136 x 1.5 = 204 high
+local LARGE_BAGS, LEFT_OF_BAGS = { 968, 1355, 30, 683 }, "779 to 957, 30 to 234"
+local ROW_IN_THE_MIDDLE = "467.5 to 897.5, 404 to 440" -- 440 from the upper edge of the screen to its lower edge
 for name, case in pairs({
   ["1365 by 768"] = {
-    bag = BAG, panel = PANEL, { 252, 254, "16 to 268, 257 to 511" }, { 252, 333, "276 to 528, 257 to 590" },
+    bag = BAG, row = ABOVE_BAG, { 252, 254, "16 to 268, 257 to 511" }, { 252, 333, "276 to 528, 257 to 590" },
     { 304, 372, "536 to 840, 257 to 629" },
   },
-  ["XP tracker alone"] = { bag = BAG, panel = PANEL, { 252, 333, "16 to 268, 217.5 to 550.5" } },
+  ["XP tracker alone"] = { bag = BAG, row = ABOVE_BAG, { 252, 333, "16 to 268, 217.5 to 550.5" } },
   ["1920 by 1080"] = {
-    screen = { 1920, 1080 }, bag = { 1732, 1910, 737, 995 }, panel = { 281, 267, "1440 to 1721, 728 to 995" },
+    screen = { 1920, 1080 }, bag = { 1732, 1910, 737, 995 }, row = "1732 to 1910, 641 to 729",
     { 252, 254, "16 to 268, 413 to 667" }, { 252, 333, "276 to 528, 413 to 746" },
     { 304, 372, "536 to 840, 413 to 785" },
   },
+  -- The third has no room: beyond the second it would begin at 718 and lie over the row, and right of the bags the
+  -- screen ends. So it ends 8 before the row.
   ["200%"] = {
-    bag = BAG, panel = PANEL_AT_200, { 371, 352, "16 to 387, 208 to 560" }, { 315, 451, "395 to 710, 208 to 659" },
-    { 509, 538, "271 to 780, 208 to 746" },
+    bag = LARGE_BAGS, row = LEFT_OF_BAGS, size = 150, { 371, 352, "16 to 387, 208 to 560" },
+    { 315, 451, "395 to 710, 208 to 659" }, { 509, 538, "262 to 771, 208 to 746" },
   },
   ["German at 200%"] = {
-    bag = BAG, panel = PANEL_AT_200, { 479, 352, "16 to 495, 208 to 560" }, { 439, 451, "341 to 780, 208 to 659" },
+    bag = LARGE_BAGS, row = LEFT_OF_BAGS, size = 150, { 479, 352, "16 to 495, 208 to 560" },
+    { 439, 451, "332 to 771, 208 to 659" },
   },
-  ["panel in the middle"] = {
-    panel = { 281, 267, "542 to 823, 173 to 440" }, { 252, 254, "16 to 268, 257 to 511" },
-    { 252, 333, "276 to 528, 257 to 590" }, { 304, 372, "831 to 1135, 257 to 629" },
+  -- The second fits to the right of the row but not before it. Then the third has no room any more.
+  ["row in the middle"] = {
+    row = ROW_IN_THE_MIDDLE, { 252, 254, "16 to 268, 257 to 511" }, { 252, 333, "905.5 to 1157.5, 257 to 590" },
+    { 304, 372, "155.5 to 459.5, 257 to 629" },
   },
-  ["panel in the middle at 200%"] = {
-    panel = { 378, 333, "493.5 to 871.5, 107 to 440" }, { 371, 352, "16 to 387, 208 to 560" },
-    { 315, 451, "879.5 to 1194.5, 208 to 659" },
+  ["row in the middle at 200%"] = {
+    row = ROW_IN_THE_MIDDLE, { 371, 352, "16 to 387, 208 to 560" }, { 315, 451, "905.5 to 1220.5, 208 to 659" },
   },
   ["a bag at the left edge"] = { bag = { 10, 188, 425, 683 }, { 252, 254, "196 to 448, 257 to 511" } },
+  ["the row at the left edge"] = { -- its bag is below the window
+    bag = { 10, 188, 560, 760 }, row = "10 to 188, 464 to 552", { 252, 254, "196 to 448, 257 to 511" },
+  },
 }) do
   local game = newGame({})
   game.toggleTracker() -- hidden, so it is in nobody's way
   if case.screen then game.setScreen(unpack(case.screen)) end
   if case.bag then game.openBag(unpack(case.bag)) end
-  if case.panel then
-    game.openPanel(case.panel[1], case.panel[2])
-    expectEqual(name .. ", bag panel", game.place(game.BaggregatePanel), case.panel[3])
+  if case.size then game.setRowSize(case.size) end
+  if case.row then
+    game.toggleRow()
+    expectEqual(name .. ", price row", game.place(game.BaggregatePriceRow), case.row)
   end
   local opened = {}
   for index, window in ipairs(case) do
@@ -1023,6 +1029,7 @@ for name, case in pairs({
         case[earlier][3])
     end
   end
+  if case.row then expectEqual(name .. ", price row at the end", game.place(game.BaggregatePriceRow), case.row) end
 end
 
 -- The real tracker and history, with a plain window of the size of the XP tracker
@@ -1034,14 +1041,14 @@ do
   expectEqual("beyond the XP tracker", game.place(), "536 to 840, 257 to 629")
   expectEqual("raised beyond the XP tracker", game.raised, game.BaggregateHistory)
   game.press("History")
-  game.openPanel(281, 267)
+  game.toggleRow()
   game.press("History")
-  expectEqual("beyond the bag panel in the middle", game.place(), "831 to 1135, 257 to 629")
+  expectEqual("beyond the price row in the middle", game.place(), "905.5 to 1209.5, 257 to 629")
   expectEqual("the tracker does not move", game.place(tracker), "16 to 268, 257 to 511")
   expectEqual("the XP tracker does not move", game.place(plain), "276 to 528, 257 to 590")
-  expectEqual("the bag panel does not move", game.place(game.BaggregatePanel), "542 to 823, 173 to 440")
+  expectEqual("the price row does not move", game.place(game.BaggregatePriceRow), ROW_IN_THE_MIDDLE)
   game.press("History")
-  game.openPanel(281, 267) -- closes it
+  game.toggleRow()
   game.drag(plain, 400, 200)
   game.press("History")
   expectEqual("beyond an XP tracker that was dragged", game.place(), "660 to 964, 200 to 572")
@@ -1086,25 +1093,30 @@ for name, close in pairs({
 end
 
 do -- only the trackers have a small form
-  local game = open(savedEntries())
-  for _, name in ipairs({ "BaggregatePanel", "BaggregateHistory" }) do
-    expectEqual("body of " .. name, game[name].body, nil)
-    expectEqual("arrow of " .. name, game[name].sizeButton, nil)
-  end
+  local history = open(savedEntries()).BaggregateHistory
+  expectEqual("body of the history", history.body, nil)
+  expectEqual("arrow of the history", history.sizeButton, nil)
 end
 
--- The game shrinks its bags, so their edges come in other units.
-for _, scale in ipairs({ 1, 0.75 }) do
+-- The game shrinks its bags, so their edges come in other units, and the row has a scale of its own. Above these bags
+-- is no room, so it stands left of them, 178 times their scale wide. At 150% it has four lines of signs, 136 high in
+-- its own units, and reaches down to where the history opens.
+for scale, case in pairs({
+  [1] = { "561 to 739, 10 to 214", "249 to 553, 100 to 472" },
+  [0.75] = { "605.5 to 739, 10 to 163", "293.5 to 597.5, 100 to 472" },
+}) do
   local at = ", bags at a scale of " .. scale
   local game = newGame(savedEntries())
-  game.drag(game.BaggregateTracker, 1000, 400)
-  game.openBag(750, 928, 400, 658, scale)
+  game.setRowSize(150)
+  game.drag(game.BaggregateTracker, 1000, 100)
+  game.openBag(750, 928, 10, 658, scale)
   game.press("History")
-  expectEqual("left of the tracker and a bag" .. at, game.place(), "438 to 742, 396 to 768")
+  expectEqual("left of the tracker and a bag" .. at, game.place(), "438 to 742, 100 to 472")
   game.press("History")
-  game.openPanel(281, 267)
+  game.toggleRow()
+  expectEqual("the price row left of a bag" .. at, game.place(game.BaggregatePriceRow), case[1])
   game.press("History")
-  expectEqual("left of the tracker, a bag and the bag panel" .. at, game.place(), "146 to 450, 396 to 768")
+  expectEqual("left of the tracker, a bag and the price row" .. at, game.place(), case[2])
 end
 
 do
@@ -1154,6 +1166,15 @@ for name, case in pairs({
   game.openBag(unpack(case.bag))
   game.press("History")
   expectEqual(name, game.place(), case.place)
+end
+
+do -- "The other side is free", with the price row on the left of the tracker
+  local game = newGame(savedEntries())
+  game.drag(game.BaggregateTracker, 700, 257)
+  game.openRowAt(250, SCREEN_HEIGHT - 440)
+  expectEqual("the price row leaves no room on the left", game.place(game.BaggregatePriceRow), "250 to 680, 404 to 440")
+  game.press("History")
+  expectEqual("to the right of the tracker instead", game.place(), "960 to 1264, 257 to 629")
 end
 
 -- Reset Position with a bag in the way. Beside the gold tracker is no room for the history, and it still opens there.

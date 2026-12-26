@@ -183,11 +183,6 @@ function standIns.newFrames(named)
       frame.scripts.OnShow = frame.scripts.OnMouseUp
       frame.scripts.OnShow()
     end
-    -- Filter puts its font back whenever it is switched off and on: Blizzard_Menu/MenuTemplates.lua:1044-1054
-    if template == "WowStyle1FilterDropdownTemplate" then
-      function frame:Disable() self.Text:SetFontObject(self.disableFontObject) end
-      function frame:Enable() self.Text:SetFontObject(self.baseFontObject) end
-    end
     -- The game's bar for dragging: Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua:1538-1634. It moves the
     -- window itself unless the callback returns nothing.
     if template == "PanelDragBarTemplate" then
@@ -729,6 +724,14 @@ function standIns.newMenus(game, createFrame, uiParent)
   }, menu
 end
 
+-- What else of the game only the price row needs, for the globals of a test, with CreateFrame for its gear. Also
+-- returns the menu, as newMenus does.
+function standIns.newRowGlobals(game, createFrame, uiParent)
+  local globals, menu = standIns.newMenus(game, createFrame, uiParent)
+  globals.ITEM_UNSELLABLE, globals.SEARCH_LOADING_TEXT = "No sell price", "Loading..."
+  return globals, menu
+end
+
 -- The game closes bag windows and opens them again, all in one frame, in the order of the client. The numbers are lines
 -- of Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua. What the player does:
 -- 1. Switches between combined and separate bags. One call closes all windows and opens each bag that was open, 2474.
@@ -1093,15 +1096,6 @@ function standIns.measureSmall(window, edgesOf)
       ("%g %g %g %g"):format(left - window:GetLeft(), window:GetTop() - top, right - left, top - bottom))
   end
   return table.concat(places, ", ")
-end
-
--- For NineSliceUtil.ApplyIdenticalCornersLayout. Of the nine pieces only the filling, which the addon moves. In the
--- game it begins where the corners end, which are 16 wide: Blizzard_SharedXML/NineSlice.lua:114-133
-function standIns.applyIdenticalCorners(container, kit)
-  assert(not container.template, "a template may bring art of its own")
-  container.kit, container.Center = kit, container:CreateTexture()
-  container.Center:SetPoint("TOPLEFT", container, "TOPLEFT", 16, -16)
-  container.Center:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -16, 16)
 end
 
 -- Opens a window that stands where the XP window will, with nothing in it.

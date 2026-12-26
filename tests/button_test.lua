@@ -1,7 +1,7 @@
 -- Run from the repo root: luajit tests/button_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, opens and closes the
 -- game's bag windows, clicks the button in their title bar and points at it, and looks at what it shows and says, what
--- it covers, and what becomes of the bag panel. The stand-ins stop the test at any global name they do not have, and
+-- it covers, and what becomes of the price row. The stand-ins stop the test at any global name they do not have, and
 -- when the addon writes into a window of the game or calls something there.
 
 local standIns = dofile("tests/own_frames.lua")
@@ -50,7 +50,7 @@ end
 -- hasBagAddon: whether another addon keeps the game's bag windows below a hidden frame.
 -- Three things about the client that are not known, so both ways have to be right: clicksFirst: whether OnClick comes
 -- before OnMouseUp. laysOutFirst: whether the combined window lays out the bags before the OnShow of what hangs on it.
--- isPanelFirst: whether Escape closes the panel before the bags.
+-- isRowFirst: whether Escape closes the row before the bags.
 local function newGame(case)
   case = case or {}
   local game = { sounds = {} }
@@ -125,7 +125,6 @@ local function newGame(case)
     },
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       AddOnRestrictionType = { Combat = 0 },
       ItemClass = { Key = 13 },
@@ -134,24 +133,21 @@ local function newGame(case)
     C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     SELL_PRICE = "Sell Price",
 
-    -- Only for the panel and our other windows
+    -- Only for the price row and our other windows
     CVarCallbackRegistry = { RegisterCallback = doNothing },
     TextSizeManager = strict("TextSizeManager", { GetScale = function() return 1 end }), GetFontInfo = getFontInfo,
     ColorManager = { GetColorDataForItemQuality = function() return color end },
-    NORMAL_FONT_COLOR = color, DISABLED_FONT_COLOR = color,
-    NineSliceUtil = {
-      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
-    },
-    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
+    NORMAL_FONT_COLOR = color,
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     GetMoneyString = function(copper) return copper .. "c" end, COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     RETRIEVING_ITEM_INFO = "Retrieving item information", QUEUED_STATUS_SUSPENDED = "Paused",
-    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP", START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total",
+    START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total",
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for _, values in ipairs({
     standIns.newHistoryGlobals(createFrame, game), standIns.newOptionsGlobals(game, createFrame, uiParent),
     standIns.newButtonGlobals(game), standIns.newXPGlobals(), tooltipGlobals, standIns.texts.English,
-    (standIns.newSignGlobals()),
+    (standIns.newSignGlobals()), (standIns.newRowGlobals(game, createFrame, uiParent)),
   }) do
     for name, value in pairs(values) do globals[name] = value end
   end
@@ -178,7 +174,7 @@ local function newGame(case)
       end
     end
   end
-  local panel = game.BaggregatePanel
+  local row = game.BaggregatePriceRow
 
   -- The buttons: [name of the window] = button. Whatever else the addon puts there stops the test.
   local buttons = {}
@@ -285,23 +281,23 @@ local function newGame(case)
   function game.typeCommand() slashCommands.BAGGREGATE("") end
   function game.clickMinimap() environment[toc.entry.click]("Baggregate", "LeftButton") end
   function game.escape()
-    local function closePanel()
+    local function closeRow()
       for _, name in ipairs(specialFrames) do game[name]:Hide() end
     end
-    if case.isPanelFirst then closePanel() end
+    if case.isRowFirst then closeRow() end
     local open = {}
     for _, place in ipairs(WINDOWS) do
       if isOpen[place.name] then table.insert(open, place.name) end
     end
     game.reopen(open, {})
-    if not case.isPanelFirst then closePanel() end
+    if not case.isRowFirst then closeRow() end
     nextFrame()
   end
 
   -- What the player sees and hears
 
-  function game.isPanelOpen() return panel:IsVisible() end
-  function game.panelPlace() return ("%g %g"):format(panel:GetLeft(), panel:GetBottom()) end
+  function game.isRowOpen() return row:IsVisible() end
+  function game.rowPlace() return ("%g %g"):format(row:GetLeft(), row:GetBottom()) end
   function game.takeSounds()
     local sounds = table.concat(game.sounds, " ")
     game.sounds = {}
@@ -346,6 +342,14 @@ local function newGame(case)
       end
     end
   end
+  -- The row leaves the button free, and the X, which begins 3 above the window and is the last thing on the right.
+  local function expectFree(name)
+    if not row:IsVisible() then return end
+    local left, _, top, bottom = edgesOf(buttons[name])
+    local rowLeft, rowRight, rowTop, rowBottom = edgesOf(row)
+    assert(rowRight <= left or rowLeft >= windows[name]:GetRight() or rowBottom >= top + 3 or rowTop <= bottom,
+      "the price row covers the button or the X in the " .. name)
+  end
   -- The windows with a button in sight, and how it looks
   function game.coins()
     local coins = {}
@@ -353,6 +357,7 @@ local function newGame(case)
       local name = place.name
       if buttons[name] and buttons[name]:IsVisible() then
         expectOnTop(name)
+        expectFree(name)
         table.insert(coins, name .. " " .. game.lookOf(name))
       end
     end
@@ -393,9 +398,9 @@ local function newGame(case)
   return game
 end
 
-local function expect(name, game, coins, isPanelOpen)
+local function expect(name, game, coins, isRowOpen)
   expectEqual(name .. ", coins", game.coins(), coins)
-  expectEqual(name .. ", panel is open", game.isPanelOpen(), isPanelOpen)
+  expectEqual(name .. ", row is open", game.isRowOpen(), isRowOpen)
 end
 
 -- What it is made of
@@ -501,7 +506,7 @@ for _, name in ipairs(WITH_BUTTON) do
     game.letGo(name)
     expect("opened" .. at, game, name .. " on", true)
     expectEqual("sound of opening" .. at, game.takeSounds(), "on")
-    expectEqual("place of the panel" .. at, game.panelPlace(), byCommand.panelPlace())
+    expectEqual("place of the row" .. at, game.rowPlace(), byCommand.rowPlace())
     expectEqual("bags after the click" .. at, game.openBags(), name)
 
     -- Closing it
@@ -509,7 +514,7 @@ for _, name in ipairs(WITH_BUTTON) do
     game.open(name)
     expectEqual("sound of the bags" .. at, game.takeSounds(), "")
     game.press(name)
-    expect("the mouse is down on an open panel" .. at, game, name .. " on", true)
+    expect("the mouse is down on an open row" .. at, game, name .. " on", true)
     game.letGo(name)
     expect("closed" .. at, game, name .. " off", false)
     expectEqual("sound of closing" .. at, game.takeSounds(), "quit")
@@ -526,7 +531,7 @@ for _, name in ipairs(WITH_BUTTON) do
       local saved = game.saved()
       game.open(name, BAG_2)
       for _ = 1, clicks do game.click(name) end
-      expectEqual("open after the clicks" .. at, game.isPanelOpen(), opensWithBags == (clicks % 2 == 0))
+      expectEqual("open after the clicks" .. at, game.isRowOpen(), opensWithBags == (clicks % 2 == 0))
       game.close(name)
       game.close(BAG_2)
       expect("all bags closed" .. at, game, "", false)
@@ -582,10 +587,10 @@ for _, name in ipairs(WITH_BUTTON) do
     expectEqual("sounds" .. at, game.takeSounds(), "")
   end
 
-  for _, isPanelFirst in ipairs({ true, false }) do
+  for _, isRowFirst in ipairs({ true, false }) do
     for _, opensWithBags in ipairs({ true, false }) do
-      local at = (", %s, option %s, panel first: %s"):format(name, tostring(opensWithBags), tostring(isPanelFirst))
-      local game = newGame({ opensWithBags = opensWithBags, isPanelFirst = isPanelFirst })
+      local at = (", %s, option %s, row first: %s"):format(name, tostring(opensWithBags), tostring(isRowFirst))
+      local game = newGame({ opensWithBags = opensWithBags, isRowFirst = isRowFirst })
       game.open(name)
       if not opensWithBags then game.click(name) end
       game.takeSounds()
@@ -604,7 +609,7 @@ end
 for _, name in ipairs(WITH_BUTTON) do
   for _, opensWithBags in ipairs({ true, false }) do
     for _, isOpen in ipairs({ true, false }) do
-      local at = (" in the %s, option %s, panel open: %s"):format(name, tostring(opensWithBags), tostring(isOpen))
+      local at = (" in the %s, option %s, row open: %s"):format(name, tostring(opensWithBags), tostring(isOpen))
       local function hide()
         local game = newGame({ opensWithBags = opensWithBags })
         game.open(name)
@@ -650,7 +655,7 @@ for title, case in pairs({
   for _, opensWithBags in ipairs({ true, false }) do
     for _, isOpen in ipairs({ true, false }) do
       for _, laysOutFirst in ipairs({ true, false }) do
-        local at = (", option %s, panel open: %s, laid out first: %s"):format(tostring(opensWithBags), tostring(isOpen),
+        local at = (", option %s, row open: %s, laid out first: %s"):format(tostring(opensWithBags), tostring(isOpen),
           tostring(laysOutFirst))
         local game = newGame({ opensWithBags = opensWithBags, laysOutFirst = laysOutFirst })
         local before = case.open or case[1]
@@ -701,7 +706,7 @@ for _, name in ipairs(WITH_BUTTON) do
     game.open(name)
     expectEqual("before pointing" .. at, game.tooltip(), "")
     game.pointAt(name)
-    expectEqual("the panel is closed" .. at, game.tooltip(), SHOWS)
+    expectEqual("the row is closed" .. at, game.tooltip(), SHOWS)
     game.press(name)
     expectEqual("the mouse is down" .. at, game.tooltip(), SHOWS)
     game.letGo(name)
@@ -714,7 +719,7 @@ for _, name in ipairs(WITH_BUTTON) do
     expectEqual("no tooltip without pointing" .. at, game.tooltip(), "")
 
     game.pointAt(name)
-    expectEqual("the panel is open" .. at, game.tooltip(), HIDES)
+    expectEqual("the row is open" .. at, game.tooltip(), HIDES)
     game.typeCommand()
     game.updateTooltip()
     expectEqual("command while pointing" .. at, game.tooltip(), SHOWS)

@@ -389,7 +389,7 @@ local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand
 local GAP_ABOVE_BAGS, GAP_BESIDE_BAGS = 8, 11 -- as RowLayout.lua looks for room
 local WIDTH_WITHOUT_BAGS, PLACE_WITHOUT_BAGS = 430, 440 -- the second from the top of the screen to the lower edge
 local HINT_GAP = 2 -- between the tooltip and what it hangs on
-local MENU_RIGHT, MENU_ABOVE = 10, 4 -- from the upper right corner of the row to the lower right one of the menu
+local MENU_ABOVE = 4 -- from the upper edge of the row to the menu
 local ENTRY_TEXT, ENTRY_PADDING, MIN_ENTRY_HEIGHT = 12, 8, 20 -- of the menu. The second is added to the first.
 
 -- A plain frame that hangs on a bag window. Never let a window or a slot of the game hang on it or lie in it: the game
@@ -499,23 +499,11 @@ local function findSignUnderMouse()
   end
 end
 
--- Returns the window of the game with its scale and its edges in units of UIParent, nil while it is hidden or has no
--- place yet. Frames answer in units of their own scale, and the game shrinks its bags.
-local function measureFrame(window)
-  if not window:IsVisible() or not window:GetLeft() then return end
-  local scale = window:GetEffectiveScale() / UIParent:GetEffectiveScale()
-  return {
-    window = window, scale = scale,
-    left = window:GetLeft() * scale, right = window:GetRight() * scale,
-    top = window:GetTop() * scale, bottom = window:GetBottom() * scale,
-  }
-end
-
 -- Returns what ns.findPriceRowSpot needs to know, nil when no bag window is shown.
 local function measureBags()
   local columns, inTheWay = {}, {}
   for _, window in ipairs(ns.bagWindows) do
-    local bag = measureFrame(window)
+    local bag = ns.measureFrame(window)
     if bag then
       table.insert(inTheWay, bag)
       local place = #columns + 1
@@ -532,7 +520,7 @@ local function measureBags()
   if #columns == 0 then return end
   table.sort(columns, function(one, other) return one.left > other.left end)
 
-  local bank = measureFrame(BankFrame)
+  local bank = ns.measureFrame(BankFrame)
   if bank then
     table.insert(inTheWay, bank)
   end
@@ -545,8 +533,9 @@ local function measureBags()
 end
 
 -- Returns where the player has put the row without a bag window: its left and lower edge, in units of UIParent. Nil for
--- the middle of the screen, also when what is saved cannot be used. The bag panel has saved its place there too.
-local function chosenPlace()
+-- the middle of the screen, also when what is saved cannot be used. v0.0.10-alpha has saved the place of its panel in
+-- the same field, and that still counts.
+function ns.getRowPlace()
   local saved = BaggregateDB.panelPlace
   if type(saved) == "table" and type(saved.left) == "number" and type(saved.bottom) == "number" then return saved end
 end
@@ -608,7 +597,7 @@ local function arrange()
   elseif side then
     priceRow:SetPoint("BOTTOMLEFT", spot.window, "TOPLEFT", 0, GAP_ABOVE_BAGS / spot.scale)
   else
-    local saved = chosenPlace()
+    local saved = ns.getRowPlace()
     if saved then
       priceRow:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", saved.left / spot.scale, saved.bottom / spot.scale)
     else
@@ -630,6 +619,15 @@ local function draw()
     arrange()
   end
   pointAt(findSignUnderMouse())
+end
+
+-- Forgets where the player has put the row without a bag window. An open row goes back at once.
+function ns.resetRowPlace()
+  BaggregateDB.panelPlace = nil
+  if isDrawn() then
+    arrange()
+    pointAt(findSignUnderMouse())
+  end
 end
 
 -- For whatever changes the room that the texts need: a setting of the row, the Text Size, and colorblind mode.
@@ -691,11 +689,9 @@ grip:SetOnDragStopCallback(function()
   pointAt(findSignUnderMouse())
 end)
 grip:SetScript("OnClick", function()
-  if isDragged or not chosenPlace() then return end
-  BaggregateDB.panelPlace = nil
+  if isDragged or not ns.getRowPlace() then return end
   ns.hideTooltip(grip)
-  arrange()
-  pointAt(findSignUnderMouse())
+  ns.resetRowPlace()
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
 end)
 
@@ -715,7 +711,7 @@ grip:HookScript("OnHide", function()
 end)
 ns.addTooltip(grip, "ANCHOR_TOP", function()
   GameTooltip_SetTitle(GameTooltip, "Drag to move")
-  if chosenPlace() then
+  if ns.getRowPlace() then
     GameTooltip_AddInstructionLine(GameTooltip, "<Right-click to reset>")
   end
 end, function() return not isDragged end)
@@ -753,7 +749,7 @@ gear:RegisterCallback(DropdownButtonMixin.Event.OnMenuClose, drawGear, gear)
 
 -- Above the row and not only above the gear, so that the menu covers neither signs nor price. Without room there the
 -- game turns it over by itself.
-gear:SetMenuAnchor(AnchorUtil.CreateAnchor("BOTTOMRIGHT", priceRow, "TOPRIGHT", MENU_RIGHT, MENU_ABOVE))
+gear:SetMenuAnchor(AnchorUtil.CreateAnchor("BOTTOMRIGHT", priceRow, "TOPRIGHT", 0, MENU_ABOVE))
 
 -- A click comes through here too. With both trackers switched off the menu would have only one entry, so the click does
 -- at once what that entry does.
@@ -789,7 +785,7 @@ end
 
 -- Opening and closing
 
--- What the command does.
+-- What the command and the coin do, and a click at the minimap while both trackers are switched off.
 function ns.togglePriceRow()
   priceRow:SetShown(not priceRow:IsShown())
 end

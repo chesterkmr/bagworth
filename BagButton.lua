@@ -1,4 +1,4 @@
--- The button with the coin in the title bar of the game's bag windows. It opens and closes the bag panel and shows
+-- The button with the coin in the title bar of the game's bag windows. It opens and closes the price row and shows
 -- whether that is open.
 -- It hangs in a window of the game. Never write a field of that window, hook it, or move a part of it: the game could
 -- then block using items in combat.
@@ -12,8 +12,8 @@ local COIN_SIZE, COIN_DROP = 14, 1 -- how far the coin moves down while the butt
 local COIN_LIGHT_ALPHA = 0.4
 local HINT_BELOW = 4 -- from the button down to its tooltip
 
--- The art of Gold and XP on the bag panel. Its ends are 12 wide, which is too much here, so only the drawn corners of
--- them are left. Of each piece from left to right: the width, and where it begins and ends in the picture.
+-- The art of the game's red buttons. Its ends are 12 wide, which is too much here, so only the drawn corners of them
+-- are left. Of each piece from left to right: the width, and where it begins and ends in the picture.
 local ART = "Interface\\Buttons\\UI-Panel-Button-"
 local PIECES = {
   { width = 6, from = 0, to = 0.046875 }, { width = 10, from = 0.265625, to = 0.359375 },
@@ -23,7 +23,7 @@ local ART_RIGHT, ART_BOTTOM = 0.625, 0.6875 -- where the button ends in it
 
 -- isHeld: true while the mouse is pressed on it, left out otherwise.
 local function drawButton(button, isHeld)
-  local isOpen = ns.panel:IsShown() -- still true if only the whole interface was hidden
+  local isOpen = ns.priceRow:IsShown() -- still true if only the whole interface was hidden
   local isPressedIn = isOpen or isHeld
   for _, piece in ipairs(button.pieces) do
     piece:SetTexture(ART .. (isPressedIn and "Down" or "Up"))
@@ -79,19 +79,19 @@ local function createButton(window)
   button:SetScript("OnMouseDown", function(_, mouseButton) drawButton(button, mouseButton == "LeftButton") end)
   button:SetScript("OnMouseUp", function() drawButton(button) end)
   button:SetScript("OnClick", function()
-    ns.togglePanel()
-    PlaySound(ns.panel:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
+    ns.togglePriceRow()
+    PlaySound(ns.priceRow:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
     if GameTooltip:IsOwned(button) then
       button.UpdateTooltip() -- at once, because it says what the next click does
     end
   end)
-  -- Below the title bar and left of the button, where it covers neither the X nor the open panel.
+  -- Below the title bar and left of the button, where it covers neither the X nor the price row.
   ns.addTooltip(button, function()
     GameTooltip:SetOwner(button, "ANCHOR_NONE")
     GameTooltip:SetPoint("TOPRIGHT", button, "BOTTOMLEFT", 0, -HINT_BELOW)
   end, function()
     GameTooltip_SetTitle(GameTooltip, SELL_PRICE)
-    if ns.panel:IsShown() then
+    if ns.priceRow:IsShown() then
       GameTooltip_AddInstructionLine(GameTooltip, "<Click to hide>")
     else
       GameTooltip_AddNormalLine(GameTooltip, "The vendor price of the items in your bags.")
@@ -115,5 +115,5 @@ local function drawAll()
     drawButton(button)
   end
 end
-ns.panel:HookScript("OnShow", drawAll)
-ns.panel:HookScript("OnHide", drawAll)
+ns.priceRow:HookScript("OnShow", drawAll)
+ns.priceRow:HookScript("OnHide", drawAll)

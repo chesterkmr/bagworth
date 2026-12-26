@@ -26,7 +26,6 @@ end
 --   isWearable: whether any character can wear it, only for what the game counts as armor
 --   startsQuest: the ID of the quest that the item starts
 --   hasNoValue: whether the bags say that the item has no vendor price
---   icon: only for the bag panel
 function ns.readSlot(bag, slot)
   local slotInfo = C_Container.GetContainerItemInfo(bag, slot)
   if not slotInfo then return end
@@ -57,7 +56,6 @@ function ns.readSlot(bag, slot)
     isQuestItem = questInfo.isQuestItem,
     startsQuest = questInfo.questID,
     hasNoValue = slotInfo.hasNoValue,
-    icon = slotInfo.iconFileID,
   }
 end
 

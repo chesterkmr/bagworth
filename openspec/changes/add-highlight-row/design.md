@@ -173,7 +173,7 @@ The bag panel lives in `UI.lua`, together with the parts that all our windows sh
 - *Rejected:* the ticker, the blue place and the light. They were for landing at a side.
 
 **18. The gear** is `CreateFrame("DropdownButton", nil, row)` without a template, with one picture (sheet, "Parts"): `-pressedhover-`, `-hover-`, `-pressed-`, `-open-`, or none of them, in this order. It is set at `OnEnter`, `OnLeave`, `OnMouseDown`, `OnMouseUp`, `OnShow` and at the events `OnMenuOpen` and `OnMenuClose`.
-- **One menu anchor,** above. The game turns the menu over by itself when there is no room (R, "The gear").
+- **One menu anchor,** `BOTTOMRIGHT` on `TOPRIGHT` of the row, 0, 4: above the whole row, with the right edges in line. The game turns the menu over by itself when there is no room (R, "The gear").
 - Entries: `CreateCheckbox` for each tracker that is not off, `CreateDivider`, `CreateButton(OPTIONS, ...)`, each with today's `fitEntry`. Checked: `isOpen` of its status.
 - Both trackers off: our gear has an `OpenMenu` of its own that opens the page instead, else calls `DropdownButtonMixin.OpenMenu`. The click on the button runs through it (DB:100-106, 143-149). So nothing has to be kept in step with the switches.
 - An entry makes the sound of the menu, so the tracker must make none: the function from `ns.connectWindow` gets a parameter, `toggle(isSilent)`. **The buttons that call it pass themselves as the first value,** so they need a function around it.
@@ -248,6 +248,7 @@ Only the differences are saved, so a sign that a later version brings, or puts i
 | Words get smaller, down to 10 | They also count when the row looks for room | decision 10 |
 | "Never smaller than they are at size 100%" | With Text Size Small the limit is that of Small | decision 9. Otherwise Small would do nothing above one separate bag |
 | Menu "without room below it" | The game does it | R |
+| Menu 10 to the right of the row | Its right edge in line with the row, as in the mockup | decision 18: with the bags at their usual place its background was cut off at the edge of the screen |
 | 128 slots as the example for no room | At an interface scale of 100% or less one line still fits above them at 80%, 28.8 high in 31. Above 100% nothing fits | decision 14 |
 | "Else above, held on the screen" | in the narrow form, at 80% | decision 14 |
 | The row gets lower "never back while open" | Also when a bag opens, closes or moves, and when a setting, Text Size or colorblind mode changes | decision 13, "Poorer again" and assumption 12. Not when the bank alone opens |

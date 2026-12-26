@@ -1,7 +1,6 @@
--- The bag panel, the parts that the windows of the addon draw alike, what both trackers say at Reset, the Text Size of
--- the windows and the places where they open, the saved tables with both histories, the line in the chat after a login,
--- the entry in the game's addon list at the minimap, and the /baggregate command.
--- Shows totals from Summary.lua. Does not read bags or decide prices, shares or qualities.
+-- The parts that the windows of the addon draw alike, what both trackers say at Reset, the Text Size of the windows and
+-- the places where they open, the list of the game's bag windows, the saved tables with both histories, the line in the
+-- chat after a login, the entry in the game's addon list at the minimap, and the /baggregate command.
 
 local addonName, ns = ...
 
@@ -9,58 +8,32 @@ local addonName, ns = ...
 local TITLE_BAR_HEIGHT = 20
 local PADDING_LEFT, PADDING_RIGHT, PADDING_BOTTOM = 18, 14, 14
 local MIN_CONTENT_WIDTH = 220
-local COMMAND_PLACE = 440 -- from the top of the screen down to the bottom edge of the panel
-local GAP_BESIDE_BAGS, GAP_ABOVE_BAGS = 11, 8 -- the second one also below them
-local SAME_COLUMN = 1 -- bag windows whose left or right edges are closer than this stand in one column
-
-local GAP_ABOVE_NUMBER, GAP_ABOVE_BAR, GAP_ABOVE_BAR_ALONE = 12, 4, 16
-local GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 12, 16
 
 local TITLE_TEXT, NUMBER_TEXT, ROW_TEXT, BUTTON_TEXT = 12, 24, 14, 12
 local NUMBER_PADDING, ROW_PADDING, BUTTON_PADDING = 2, 8, 8 -- added to the height of the text
 local MIN_ROW_HEIGHT, MIN_BUTTON_HEIGHT = 28, 22
 local BUTTON_TEXT_PADDING, BUTTON_CLICK_OVERHANG = 28, 1
-local SENTENCE_WIDTH = 160
 
 local LIGHT_OVERHANG = 3
 local LOADING_ALPHA = 0.65
-local FLARE_ALPHA = 0.3
 local FADE_SECONDS = 0.3
 
 local BAR_BOX_HEIGHT, BAR_BOX_OVERHANG = 29, 4
 local BAR_HEIGHT, BAR_INSET = 15, 6
-local BAR_OPEN_END = 26 -- stays empty while something is loading
 local BAR_EDGE_WIDTH = 2
-local BAR_DARKENED = 0.32 -- of its color, while another row is pointed at
+local BAR_DARKENED = 0.32 -- of its color, while the session is paused
 
 local ROW_OVERHANG = 6
 local ICON_SIZE, GAP_BEFORE_NAME, GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = 24, 8, 16, 8
 local WIDEST_TWO_DIGITS = 88
 local STRIP_END_WIDTH, STRIP_ALPHA = 6, 0.2
 
-local FILTER_TEXT_PADDING = 48
-local FILTER_ART_OVERHANG = 4
-local FILTER_LOWER = 4 -- than the row of buttons
-local GAP_BEFORE_MARKS, MARK_WIDTH, GAP_BETWEEN_MARKS = 10, 4, 4
-local MARK_HEIGHT, MARK_HEIGHT_OFF, MARK_EDGE = 10, 2, 1
-local GAP_AFTER_MARKS = 16
-local MENU_ART_OVERHANG, MENU_RAISE = 10, 4
-local MIN_ENTRY_HEIGHT = 20
-
--- Of the bag panel while the player drags it
-local TITLE_GRIP_HEIGHT = 24
-local SECONDS_BETWEEN_LOOKS = 0.05
-local OUTLINE_LEFT, OUTLINE_TOP, OUTLINE_BOTTOM = 4, 3, 2 -- inside, above and below the panel, where its metal ends
-local OUTLINE_ART = 8 -- how far the art of the line reaches beyond its filling
-local GROUND_OVERHANG, GROUND_ALPHA = 3, 0.4
-local LANDING_ALPHA = 0.6
-
 -- Of the windows that the player can drag, until that happens
 local FIRST_PLACE = 16 -- from the left edge of the screen
 local GAP_BETWEEN_WINDOWS = 8
 
--- Of the windows with a session. Those named SESSION differ from the bag panel.
-local SESSION_GAP_ABOVE_NUMBER, SESSION_GAP_ABOVE_ROWS, SESSION_GAP_ABOVE_BUTTONS = 8, 4, 12
+-- Of the windows with a session
+local GAP_ABOVE_NUMBER, GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 8, 4, 12
 local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
 local MIN_PLAIN_ROW_HEIGHT = 24 -- of a row without an icon
 local GAP_BETWEEN_BUTTONS = 8
@@ -72,7 +45,7 @@ local PLAY_SIZE, PLAY_OVERHANG, GAP_AFTER_PLAY = 32, 6, 12 -- its art leaves the
 local NUMBER_SECONDS = 10 -- how long the number stays as it is while no amount changes
 local HINT_RIGHT, HINT_BELOW, HINT_ABOVE = 4, 4, 6 -- from a left corner of the small form to its tooltip
 
--- What the other windows of the addon need of these, so that no number is written in two files.
+-- What the other files of the addon need of these, so that no number is written in two of them.
 ns.sizes = {
   ROW_TEXT = ROW_TEXT, MIN_ROW_HEIGHT = MIN_ROW_HEIGHT, MIN_PLAIN_ROW_HEIGHT = MIN_PLAIN_ROW_HEIGHT,
   LIGHT_OVERHANG = LIGHT_OVERHANG, LOADING_ALPHA = LOADING_ALPHA,
@@ -83,7 +56,7 @@ ns.sizes = {
   GAP_BETWEEN_BUTTONS = GAP_BETWEEN_BUTTONS,
   GAP_BEFORE_HISTORY = 16, -- only the trackers have that button, so this needs no local
 }
-ns.NO_VALUE = "--" -- what the other windows show for an amount they do not have
+ns.NO_VALUE = "--" -- what our windows show for an amount they do not have
 ns.FIRST_MINUTE = "Shown after one minute."
 ns.NO_SESSION = "No session"
 ns.GOLD_PER_HOUR, ns.XP_PER_HOUR = "Gold per Hour", "XP per Hour" -- the titles of the trackers
@@ -96,46 +69,19 @@ ns.AFTER_RESET = { -- saved, or the reason from ns.toEntry and ns.toXPEntry. Eac
 ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing about item quality
 
 local BLACK = { r = 0, g = 0, b = 0 }
-local WHITE = { r = 1, g = 1, b = 1 }
-local FLARE_COLOR = { r = 1, g = 0.82, b = 0 }
 
-local QUALITIES = {
-  Enum.ItemQuality.Poor, Enum.ItemQuality.Common, Enum.ItemQuality.Uncommon,
-  Enum.ItemQuality.Rare, Enum.ItemQuality.Epic, Enum.ItemQuality.Legendary,
-}
 local COINS = { "gold", "silver", "copper" }
-local SIDES = { "left", "above", "right", "below" } -- of the bags, in the order in which the panel tries them
-local NO_ROOM = { -- in the tooltip of the title, by the chosen side
-  left = "Does not fit on the left at the moment.",
-  above = "Does not fit above at the moment.",
-  right = "Does not fit on the right at the moment.",
-  below = "Does not fit below at the moment.",
-}
 local PAUSE, RESUME = "Pause", "Resume"
 local GOES_ON, KEPT = "The session goes on.", "The session is kept." -- while the player points at the X
-local REOPEN = "Open the window again with %s on the bag panel." -- %s: the word on that button
+local REOPEN = "Open the window again with the gear on the price row."
 local PLAY_ART, PAUSE_ART = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-", "Interface\\TimeManager\\PauseButton"
 local PAUSE_PRESSED = 0.6 -- brightness, because the game has no picture of it pressed
 local SECONDS_BEFORE_CHAT = 3 -- after a login, as the game waits before a line of its own
-local PAUSED = { -- in the chat. %s: the words on the buttons of the bag panel
-  gold = "Baggregate: Your gold session is paused. Open it with %s on the bag panel.",
-  xp = "Baggregate: Your XP session is paused. Open it with %s on the bag panel.",
-  both = "Baggregate: Your gold and XP sessions are paused. Open them with %s and %s on the bag panel.",
+local PAUSED = { -- in the chat
+  gold = "Baggregate: Your gold session is paused. Open it with the gear on the price row.",
+  xp = "Baggregate: Your XP session is paused. Open it with the gear on the price row.",
+  both = "Baggregate: Your gold and XP sessions are paused. Open them with the gear on the price row.",
 }
-local SENTENCES = {
-  empty = "Your bags are empty.",
-  noPrice = "Nothing in your bags has a vendor price.",
-  allHidden = "Every quality in your bags is switched off.",
-}
-
-local function nameOf(quality)
-  return _G["ITEM_QUALITY" .. quality .. "_DESC"]
-end
-
--- Asked for on every redraw, because the player can change these colors.
-local function colorOf(quality)
-  return ColorManager.GetColorDataForItemQuality(quality) or WHITE
-end
 
 -- The parts that every window of the addon draws alike. Never hand them a frame of the game.
 
@@ -303,32 +249,28 @@ function ns.createBar(barBox, level, atlas)
   return bar
 end
 
--- The light strip of the game's own lists: two ends and a middle that stretches.
-function ns.createStrip(parent)
-  local left = parent:CreateTexture(nil, "BACKGROUND")
-  left:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
-  left:SetWidth(STRIP_END_WIDTH)
-  left:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-  left:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
-  local right = parent:CreateTexture(nil, "BACKGROUND")
-  right:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
-  right:SetTexCoord(1, 0, 0, 1) -- mirrored
-  right:SetWidth(STRIP_END_WIDTH)
-  right:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
-  right:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
-  local middle = parent:CreateTexture(nil, "BACKGROUND")
-  middle:SetAtlas("charactercreate-customize-dropdown-linemouseover-middle")
-  middle:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
-  middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
-  return { left, middle, right }
-end
-
--- A light strip behind the whole row, on an own frame, so that it shows and fades as one.
+-- The light strip of the game's own lists behind the whole row: two ends and a middle that stretches. On an own frame,
+-- so that it shows and fades as one.
 function ns.createStripFrame(row)
   local strip = CreateFrame("Frame", nil, row)
   strip:SetAllPoints(row)
   strip:SetFrameLevel(row:GetFrameLevel() - 1)
-  ns.createStrip(strip)
+
+  local left = strip:CreateTexture(nil, "BACKGROUND")
+  left:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
+  left:SetWidth(STRIP_END_WIDTH)
+  left:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 0, 0)
+  local right = strip:CreateTexture(nil, "BACKGROUND")
+  right:SetAtlas("charactercreate-customize-dropdown-linemouseover-side")
+  right:SetTexCoord(1, 0, 0, 1) -- mirrored
+  right:SetWidth(STRIP_END_WIDTH)
+  right:SetPoint("TOPRIGHT", strip, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, 0)
+  local middle = strip:CreateTexture(nil, "BACKGROUND")
+  middle:SetAtlas("charactercreate-customize-dropdown-linemouseover-middle")
+  middle:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+  middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
   return strip
 end
 
@@ -421,12 +363,12 @@ end
 function ns.fitWindow(window, widths, height)
   local windowHeight = TITLE_BAR_HEIGHT + height + PADDING_BOTTOM
   window:SetSize(PADDING_LEFT + widths.content + PADDING_RIGHT, windowHeight)
-  -- Without rows the bag panel is so low that the lower corners of its frame would lie over the upper ones.
+  -- The small form of a tracker is so low that the lower corners of its frame would lie over the upper ones.
   NineSliceUtil.UpdateCornerCropping(window, windowHeight)
 end
 
 -- The Text Size: the one saved for our windows or, without one, the game's.
-do -- because Lua allows a file 200 locals at a time, and this one is close to that
+do -- so that the names in here are not in the way of the rest of the file
   -- The sizes of the game's own setting, by the word in BaggregateDB.textSize
   local SIZES = { small = 0.8571, medium = 1, large = 1.1429, extraLarge = 1.4286, huge = 1.7143, gigantic = 2 }
 
@@ -617,7 +559,7 @@ function ns.layOutTop(window, widths)
   widths.content = math.max(widths.content, clockWidth + 2 * sideWidth)
 
   local numberHeight, clockHeight = ns.getNumberHeight(), getClockHeight()
-  local top = SESSION_GAP_ABOVE_NUMBER
+  local top = GAP_ABOVE_NUMBER
   window.playButton:SetPoint("LEFT", content, "TOPLEFT", -PLAY_OVERHANG, -top - (numberHeight + clockHeight) / 2)
   window.light:SetSize(widths.content, numberHeight + clockHeight + 2 * LIGHT_OVERHANG)
   window.light:SetPoint("TOP", content, "TOP", 0, LIGHT_OVERHANG - top)
@@ -629,7 +571,7 @@ function ns.layOutTop(window, widths)
 
   window.barBox:SetSize(widths.content + 2 * BAR_BOX_OVERHANG, BAR_BOX_HEIGHT)
   window.barBox:SetPoint("TOP", content, "TOP", 0, -top)
-  return top + BAR_BOX_HEIGHT + ns.getNoteHeight() + SESSION_GAP_ABOVE_ROWS
+  return top + BAR_BOX_HEIGHT + ns.getNoteHeight() + GAP_ABOVE_ROWS
 end
 
 -- Places everything from the divider down to the buttons and gives the window the size of its present form. Its top
@@ -643,12 +585,12 @@ function ns.layOutBottom(window, totalRow, widths, top)
   top = top + DIVIDER_HEIGHT + GAP_ABOVE_TOTAL
   local totalHeight = ns.getRowHeight(MIN_PLAIN_ROW_HEIGHT)
   ns.placeRow(totalRow, widths, top, totalHeight)
-  top = top + totalHeight + SESSION_GAP_ABOVE_BUTTONS + ns.getButtonHeight()
+  top = top + totalHeight + GAP_ABOVE_BUTTONS + ns.getButtonHeight()
 
   window.fullHeight = TITLE_BAR_HEIGHT + top + PADDING_BOTTOM
   if window.state.isSmall then
     top = math.max(
-      SESSION_GAP_ABOVE_NUMBER + ns.getNumberHeight() + getClockHeight(),
+      GAP_ABOVE_NUMBER + ns.getNumberHeight() + getClockHeight(),
       MIN_SMALL_HEIGHT - TITLE_BAR_HEIGHT - PADDING_BOTTOM
     )
   end
@@ -712,21 +654,18 @@ function ns.isOff(window)
   return window.state.isOff == true
 end
 
--- Lets the button on the bag panel and the X of the window open and close it, lets its arrow make it small and large,
--- lets the player drag it, and adds the tooltips of X, arrow, play button and small form.
+-- Lets the X of the window close it and its arrow make it small and large, lets the player drag it, and adds the
+-- tooltips of X, arrow, play button and small form.
 -- measureAndDraw: runs when the window appears or changes its form, and for another Text Size, for that also while the
 -- window is closed.
 -- writeDetails: writes the tooltip of the small form. Must not change the session.
 -- stop: runs when the tracker is switched off. Pauses a running session and makes no sound.
--- Returns the function that opens and closes the window, for the command and the menu of the price row, and the one
--- that switches the tracker off or on. The first takes isSilent: true for a caller that makes a sound of its own.
+-- Returns the function that opens and closes the window, for the command, the minimap and the menu of the price row,
+-- and the one that switches the tracker off or on. The first takes isSilent: true for a caller that makes a sound of
+-- its own.
 -- window.state: what ns.openAsLeft brings back after a login or a reload.
-function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
+function ns.connectWindow(window, measureAndDraw, writeDetails, stop)
   window.state = {} -- until the saved one is there
-  window.panelButton = button -- for ns.openAsLeft
-  local function drawButton()
-    ns.setSwitch(button, window:IsShown()) -- still true if only the whole interface was hidden
-  end
   local function toggle(isSilent)
     -- Only here, where the player acts. OnShow and OnHide also run when the whole interface is hidden.
     window.state.isOpen = not window:IsShown()
@@ -734,7 +673,6 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
     if window:IsShown() then
       ns.placeWindow(window)
     end
-    drawButton() -- OnShow and OnHide do not run if the player has hidden the whole interface
     if not isSilent then
       PlaySound(window:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
     end
@@ -750,8 +688,6 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
       window:Show()
       ns.placeWindow(window)
     end
-    button:SetShown(isOn)
-    ns.arrangeButtons()
   end
   -- For whatever changes the height. The upper left corner stays, but at the lower edge of the screen the window moves
   -- up as far as it must, and state.top keeps where it belongs.
@@ -776,21 +712,14 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
     window:Raise()
   end
 
-  -- A button passes itself as the first value, which would count as isSilent.
-  button:SetScript("OnClick", function() toggle() end)
   -- Instead of the template's own handler, which calls HideUIPanel. An addon may not do that in combat.
+  -- With a function around it, because the button passes itself as the first value, which would count as isSilent.
   window.closeButton:SetScript("OnClick", function() toggle() end)
   -- Both run before the template changes its picture, so only state.isSmall tells the form. It also makes the sound.
   window.sizeButton:SetOnMinimizedCallback(function() setForm(true) end)
   window.sizeButton:SetOnMaximizedCallback(function() setForm(false) end)
-  window:SetScript("OnShow", function()
-    drawButton()
-    measureInPlace() -- the Text Size may have changed while the window was closed
-  end)
-  window:SetScript("OnHide", function()
-    drawButton()
-    setTicker(window, nil)
-  end)
+  window:SetScript("OnShow", function() measureInPlace() end) -- the Text Size may have changed while it was closed
+  window:SetScript("OnHide", function() setTicker(window, nil) end)
   ns.makeMovable(window, function()
     window.state.top = nil
     ns.holdCorner(window)
@@ -818,23 +747,22 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
     GameTooltip_SetTitle(GameTooltip, HERO_TALENTS_EXPAND)
   end)
   ns.addTooltip(window.closeButton, "ANCHOR_RIGHT", function()
-    local reopen = REOPEN:format(button.words[1])
     if not window.session then
-      GameTooltip_SetTitle(GameTooltip, reopen)
+      GameTooltip_SetTitle(GameTooltip, REOPEN)
       return
     end
     GameTooltip_SetTitle(GameTooltip, window.session.runningSince and GOES_ON or KEPT)
-    GameTooltip_AddNormalLine(GameTooltip, reopen)
+    GameTooltip_AddNormalLine(GameTooltip, REOPEN)
   end)
 
-  -- The owner is the window, not ns: an owner has one callback per event, and those of ns belong to the bag panel.
+  -- The owner is the window, not ns: an owner has one callback per event, and both trackers need this one.
   EventRegistry:RegisterCallback("Baggregate.TextSize", function() measureInPlace() end, window)
   return toggle, switch
 end
 
 -- For a login or a reload, after the session was taken over: opens the window if the player had left it open, with or
 -- without a session. While nothing is saved about the window yet, it opens if there is a session. If the tracker is
--- switched off, it opens nothing and takes the button away.
+-- switched off, it opens nothing.
 -- name: of the window's table in BaggregateCharacterDB, which is { isOpen = whether it is open, isSmall = whether it
 -- has its small form, top = where its upper edge belongs, only while the window had to move up from there, isOff = true
 -- only while the tracker is switched off, which leaves the others as they are }.
@@ -849,10 +777,7 @@ function ns.openAsLeft(window, name, hasSession)
   if window.state.isSmall then
     window.sizeButton:Minimize(nil, true) -- only the picture: no callback, no sound
   end
-  if ns.isOff(window) then
-    window.panelButton:Hide()
-    ns.arrangeButtons()
-  elseif window.state.isOpen then
+  if window.state.isOpen and not ns.isOff(window) then
     window:Show()
     if window:IsUserPlaced() then
       -- What opened before could not see this window and may lie under it, so it looks for its place once more.
@@ -877,497 +802,27 @@ function ns.listen(eventFrame, isNeeded)
   end
 end
 
--- The bag panel
-
-local panel = ns.createWindow("BaggregatePanel", SELL_PRICE)
-local content, light, number = panel.content, panel.light, panel.number
-table.insert(UISpecialFrames, "BaggregatePanel") -- Escape closes it
-ns.panel = panel -- for BagButton.lua
-
--- A second light on top of the first, seen only while it fades after the total has changed.
-local flare = content:CreateTexture(nil, "BORDER")
-flare:SetAtlas("UI-Character-Info-ItemLevel-Bounce")
-flare:SetAllPoints(light)
-flare:SetBlendMode("ADD")
-flare:SetVertexColor(FLARE_COLOR.r, FLARE_COLOR.g, FLARE_COLOR.b)
-local flareMotion = ns.createFade(flare, FLARE_ALPHA)
-
--- The texts have no width of their own, except the sentence, so the client never cuts them off.
-number:SetPoint("CENTER", light, "CENTER", 0, 0)
-local sentence = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight")
-
-local barBox = ns.createBarBox(panel)
-local note = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
-note:SetPoint("TOP", barBox, "BOTTOM", 0, 0)
-
--- Never give Filter an is-default callback: it would show the template's red reset button.
--- The template has read its font settings by now, so its text is set again in measureAnew.
-local filter = CreateFrame("DropdownButton", nil, content, "WowStyle1FilterDropdownTemplate")
-filter:SetHitRectInsets(-FILTER_ART_OVERHANG, -FILTER_ART_OVERHANG, -FILTER_ART_OVERHANG, -FILTER_ART_OVERHANG)
-filter.baseFontObject = "BaggregateFontNormal"
-filter.disableFontObject = "BaggregateFontDisable"
-filter.resizeToTextPadding = FILTER_TEXT_PADDING
-filter.Text:SetFontObject(filter.baseFontObject)
-filter.Text:SetHeight(0)
-filter.Text:ClearAllPoints()
-filter.Text:SetPoint("CENTER", filter, "CENTER", 0, 0)
--- Right of the bags the menu opens on the other side of the panel, away from them. place() picks one of the two.
-local menuOnLeft = AnchorUtil.CreateAnchor("BOTTOMRIGHT", panel, "BOTTOMLEFT", -MENU_ART_OVERHANG, MENU_RAISE)
-local menuOnRight = AnchorUtil.CreateAnchor("BOTTOMLEFT", panel, "BOTTOMRIGHT", MENU_ART_OVERHANG, MENU_RAISE)
--- The template does not redraw when its menu closes, so Filter would keep its "menu open" look.
-filter:RegisterCallback(DropdownButtonMixin.Event.OnMenuClose, filter.OnButtonStateChanged, filter)
-
--- One mark per quality beside Filter, shown while any quality is switched off.
-local markBox = CreateFrame("Frame", nil, content)
-markBox:SetSize(#QUALITIES * (MARK_WIDTH + GAP_BETWEEN_MARKS) - GAP_BETWEEN_MARKS, MARK_HEIGHT)
-markBox:SetPoint("LEFT", filter, "RIGHT", GAP_BEFORE_MARKS, 0)
-local markByQuality = {}
-for index, quality in ipairs(QUALITIES) do
-  local mark = markBox:CreateTexture(nil, "ARTWORK")
-  mark:SetWidth(MARK_WIDTH)
-  mark:SetPoint("BOTTOMLEFT", markBox, "BOTTOMLEFT", (index - 1) * (MARK_WIDTH + GAP_BETWEEN_MARKS), 0)
-  local edge = markBox:CreateTexture(nil, "BORDER")
-  edge:SetColorTexture(BLACK.r, BLACK.g, BLACK.b)
-  edge:SetPoint("TOPLEFT", mark, "TOPLEFT", -MARK_EDGE, MARK_EDGE)
-  edge:SetPoint("BOTTOMRIGHT", mark, "BOTTOMRIGHT", MARK_EDGE, -MARK_EDGE)
-  markByQuality[quality] = mark
-end
-
--- Tracker.lua and XP.lua, which load after this file, connect these two with their windows.
-ns.goldButton = ns.createSwitch(panel, BONUS_ROLL_REWARD_MONEY)
-ns.xpButton = ns.createSwitch(panel, XP)
-ns.xpButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
-ns.goldButton:SetPoint("RIGHT", ns.xpButton, "LEFT", -GAP_BETWEEN_BUTTONS, 0)
-
--- Not ns.makeMovable: the other windows would line up with the panel, and it has to land beside the bags.
-panel:SetMovable(true)
-panel:RegisterForDrag("LeftButton")
-panel:SetDontSavePosition(true)
-
--- The game's own bar for dragging, over the title. It has handlers of its own, so ours are hooked to them.
-local titleGrip = CreateFrame("Button", nil, panel, "PanelDragBarTemplate")
-titleGrip:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
-titleGrip:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, 0)
-titleGrip:SetHeight(TITLE_GRIP_HEIGHT)
-titleGrip:SetFrameLevel(panel.TitleContainer:GetFrameLevel() + 1)
-titleGrip:RegisterForClicks("RightButtonUp")
-titleGrip.showCursorOnHover = true
-
--- The blue line and filling that Edit Mode draws around what can be moved. The filling, in the field Center, ends where
--- the metal of the panel does, and the line lies just outside it.
--- Not NineSliceCodeTemplate: on the panel it would take over the metal frame.
-local function createOutline(parent)
-  local outline = CreateFrame("Frame", nil, parent)
-  outline:SetPoint("TOPLEFT", parent, "TOPLEFT", OUTLINE_LEFT - OUTLINE_ART, OUTLINE_TOP + OUTLINE_ART)
-  outline:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", OUTLINE_ART, -OUTLINE_BOTTOM - OUTLINE_ART)
-  NineSliceUtil.ApplyIdenticalCornersLayout(outline, "editmode-actionbar-highlight")
-  -- This layout begins the filling where the corners end, Edit Mode in the middle of them.
-  outline.Center:SetPoint("TOPLEFT", outline, "TOPLEFT", OUTLINE_ART, -OUTLINE_ART)
-  outline.Center:SetPoint("BOTTOMRIGHT", outline, "BOTTOMRIGHT", -OUTLINE_ART, OUTLINE_ART)
-  return outline
-end
-
--- Stands where the carried panel will land. The dark ground makes the outline stand out from snow and water.
-local landing = CreateFrame("Frame", nil, UIParent)
-landing:Hide()
-landing:SetFrameStrata("MEDIUM")
-local filling = createOutline(landing).Center
-local ground = landing:CreateTexture(nil, "BACKGROUND")
-ground:SetColorTexture(BLACK.r, BLACK.g, BLACK.b, GROUND_ALPHA)
-ground:SetPoint("TOPLEFT", filling, "TOPLEFT", -GROUND_OVERHANG, GROUND_OVERHANG)
-ground:SetPoint("BOTTOMRIGHT", filling, "BOTTOMRIGHT", GROUND_OVERHANG, -GROUND_OVERHANG)
-
--- Lights up around the panel when it has landed.
-local landingLight = createOutline(panel)
-landingLight:SetFrameLevel(titleGrip:GetFrameLevel() + 1)
-local landingMotion = ns.createFade(landingLight, LANDING_ALPHA)
-
-local carryTicker -- looks at the bags while the player carries the panel, nil at any other time
-
--- One part per quality: its row and its piece of the bar. Created once, then reused.
-local parts = {} -- from the lowest quality up
-local partByQuality = {}
-
 -- The game's bag windows, in the order in which it lays them out. The keyring has one of them too.
 -- Ask them IsVisible, not IsShown: replacement bag addons keep them below a hidden frame, where they still
 -- count as shown.
-local bagWindows = { ContainerFrameCombinedBags }
+ns.bagWindows = { ContainerFrameCombinedBags }
 for index = 1, NUM_CONTAINER_FRAMES do
-  table.insert(bagWindows, _G["ContainerFrame" .. index])
-end
-ns.bagWindows = bagWindows -- for Highlight.lua and Signs.lua
-
-local function explainMissing(part, count, isAnyWindowOpen)
-  local text = count .. " items are in closed bags."
-  if not isAnyWindowOpen then
-    text = "Highlighting works only in the game's own bag windows."
-  elseif count == 1 then
-    text = "1 item is in a closed bag."
-  end
-  GameTooltip:SetOwner(part.row, "ANCHOR_LEFT")
-  GameTooltip_SetTitle(GameTooltip, nameOf(part.quality))
-  GameTooltip_AddNormalLine(GameTooltip, text)
-  GameTooltip:Show()
+  table.insert(ns.bagWindows, _G["ContainerFrame" .. index])
 end
 
--- The only place that sets how the row pointed at, all others and the bag items look.
--- pointed: the part of the row, or nil for none.
-local function pointAt(pointed)
-  ns.clearHighlight() -- first, so that no error below can leave the bags dark
-  -- The tooltip is shared: while the player points at a bag item, it belongs to that item.
-  for _, part in ipairs(parts) do
-    ns.hideTooltip(part.row)
-  end
-  if carryTicker then
-    pointed = nil
-  end
-  for _, part in ipairs(parts) do
-    local isPointed = part == pointed
-    for _, texture in ipairs(part.strip) do
-      texture:SetAlpha(isPointed and STRIP_ALPHA or 0)
-    end
-    local nameColor = isPointed and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
-    part.row.name:SetTextColor(nameColor.r, nameColor.g, nameColor.b)
-    local color = colorOf(part.quality)
-    local brightness = (isPointed or not pointed) and 1 or BAR_DARKENED
-    part.bar:SetStatusBarColor(color.r * brightness, color.g * brightness, color.b * brightness)
-  end
-  -- A hidden panel does not hide the overlays, so none may appear while it is hidden.
-  if pointed and pointed.items and panel:IsVisible() then
-    local missing, isAnyWindowOpen = ns.highlight(pointed.items)
-    if missing and missing > 0 then
-      explainMissing(pointed, missing, isAnyWindowOpen)
-    end
-  end
-end
+-- The places on the screen
 
-local function createPart(quality)
-  local part = { quality = quality }
-
-  -- The lower quality covers the higher one.
-  part.bar = ns.createBar(barBox, Enum.ItemQualityMeta.NumValues - quality)
-  part.row = ns.createRow(panel, nameOf(quality))
-  part.row:EnableMouseMotion(true)
-  part.row:SetScript("OnEnter", function() pointAt(part) end)
-  part.row:SetScript("OnLeave", function() pointAt(nil) end)
-  part.strip = ns.createStrip(part.row)
-
-  partByQuality[quality] = part
-  table.insert(parts, part)
-  table.sort(parts, function(left, right) return left.quality < right.quality end)
-end
-
-for _, quality in ipairs(QUALITIES) do
-  createPart(quality)
-end
-
--- Drawing
-
-local items -- the last list from the bags, for redraws without a scan
-local shownTotal -- what the number shows, nil until the first drawing after opening
-
--- Widths of the columns and of the content. They only grow until they are measured anew,
--- so that the open panel never gets narrower.
-local widths
-
-local function grow(key, width)
-  widths[key] = math.max(widths[key], math.ceil(width))
-end
-
-local function measureAnew()
-  widths = ns.measureColumns(parts[1].row)
-  filter:SetText(FILTER) -- also sets its width from the text
-  local width, gap = filter:GetWidth() + GAP_BEFORE_MARKS + markBox:GetWidth(), GAP_AFTER_MARKS
-  for _, button in ipairs({ ns.goldButton, ns.xpButton }) do
-    ns.fitButton(button)
-    if button:IsShown() then -- not while its tracker is switched off
-      width, gap = width + gap + button:GetWidth(), GAP_BETWEEN_BUTTONS
-    end
-  end
-  grow("content", width)
-end
-
-local function drawParts(rows, isLoading, isOpening)
-  local rowByQuality = {}
-  for _, row in ipairs(rows) do
-    rowByQuality[row.quality] = row
-    if not partByQuality[row.quality] then
-      createPart(row.quality)
-    end
-  end
-
-  local barRight = isLoading and BAR_INSET + BAR_OPEN_END or BAR_INSET
-  local shareSum = 0
-  for _, part in ipairs(parts) do
-    local row = rowByQuality[part.quality]
-    local color = colorOf(part.quality)
-    part.items = row and row.items -- nil without a row, so that nothing old can glow
-
-    if row then
-      shareSum = shareSum + row.share
-      part.row.icon:SetTexture(row.icon)
-      ns.setAmount(part.row, row.value)
-      for _, coin in ipairs(COINS) do
-        grow(coin, part.row[coin]:GetUnboundedStringWidth())
-      end
-    end
-    grow("name", part.row.name:GetUnboundedStringWidth())
-    part.row:SetShown(row ~= nil)
-    part.row.border:SetVertexColor(color.r, color.g, color.b)
-
-    part.bar:SetPoint("RIGHT", barBox, "RIGHT", -barRight, 0)
-    part.bar:SetValue(shareSum, Enum.StatusBarInterpolation.ExponentialEaseOut)
-    if isOpening then
-      part.bar:SetToTargetValue() -- no gliding, and none left over from before the panel was closed
-    end
-    part.bar.edge:SetShown(row ~= nil and row ~= rows[#rows])
-  end
-end
-
-local function drawMarks()
-  local hidden = BaggregateDB.hiddenQualities
-  markBox:SetShown(next(hidden) ~= nil)
-  for quality, mark in pairs(markByQuality) do
-    local color = hidden[quality] and DISABLED_FONT_COLOR or colorOf(quality)
-    mark:SetColorTexture(color.r, color.g, color.b)
-    mark:SetHeight(hidden[quality] and MARK_HEIGHT_OFF or MARK_HEIGHT)
-  end
-end
-
-local contentHeight -- what the content of the panel needs, set by layOut
-
--- Stacks everything from the title bar down and gives the panel its size, which place() changes below the bags.
-local function layOut(rows, isLoading)
-  local top = GAP_ABOVE_BAR_ALONE
-  if #rows > 0 then
-    local numberHeight = ns.getNumberHeight()
-    light:SetSize(widths.content, numberHeight + 2 * LIGHT_OVERHANG)
-    light:SetPoint("TOP", content, "TOP", 0, LIGHT_OVERHANG - GAP_ABOVE_NUMBER)
-    top = GAP_ABOVE_NUMBER + numberHeight + GAP_ABOVE_BAR
-  end
-
-  barBox:SetSize(widths.content + 2 * BAR_BOX_OVERHANG, BAR_BOX_HEIGHT)
-  barBox:SetPoint("TOP", content, "TOP", 0, -top)
-  top = top + BAR_BOX_HEIGHT
-
-  if isLoading then
-    top = top + ns.getNoteHeight()
-  end
-
-  if #rows > 0 then
-    local rowHeight = ns.getRowHeight(MIN_ROW_HEIGHT)
-    top = top + GAP_ABOVE_ROWS
-    for _, row in ipairs(rows) do
-      ns.placeRow(partByQuality[row.quality].row, widths, top, rowHeight)
-      top = top + rowHeight
-    end
-  elseif not isLoading then
-    top = top + GAP_ABOVE_ROWS
-    sentence:SetWidth(ns.scale(SENTENCE_WIDTH, 0.5))
-    sentence:SetPoint("TOP", content, "TOP", 0, -top)
-    top = top + sentence:GetStringHeight()
-  end
-
-  -- Filter hangs on the bottom edge, so that it stays where it is when the rows change.
-  local buttonHeight = ns.getButtonHeight()
-  filter:SetHeight(buttonHeight - FILTER_LOWER)
-  filter:SetPoint("LEFT", content, "BOTTOMLEFT", 0, buttonHeight / 2)
-  contentHeight = top + GAP_ABOVE_BUTTONS + buttonHeight
-  ns.fitWindow(panel, widths, contentHeight)
-end
-
--- The place on the screen
-
--- getEdge: "GetLeft", "GetRight", "GetTop" or "GetBottom". Frames answer in units of their own scale, and the game
--- shrinks the bags but not the panel, so this converts to the panel's units. Nil while the frame has no place yet.
-local function edgeOf(frame, getEdge)
-  local edge = frame[getEdge](frame)
-  return edge and edge * frame:GetEffectiveScale() / panel:GetEffectiveScale()
-end
-
--- Returns the frame with its edges, nil while it is hidden or has no place yet.
-local function measureFrame(frame)
+-- Returns the frame, in the field window, with its scale and its edges in units of UIParent. Nil while it is hidden or
+-- has no place yet. Frames answer in units of their own scale: the game shrinks its bags, and the price row has a size
+-- of its own.
+function ns.measureFrame(frame)
   if not frame:IsVisible() or not frame:GetLeft() then return end
+  local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
   return {
-    frame = frame,
-    left = edgeOf(frame, "GetLeft"), right = edgeOf(frame, "GetRight"),
-    top = edgeOf(frame, "GetTop"), bottom = edgeOf(frame, "GetBottom"),
+    window = frame, scale = scale,
+    left = frame:GetLeft() * scale, right = frame:GetRight() * scale,
+    top = frame:GetTop() * scale, bottom = frame:GetBottom() * scale,
   }
-end
-
--- Returns what the places beside the bags depend on, nil when no bag window is shown.
-local function measureBags()
-  local inTheWay = {}
-  -- Of the leftmost column the lowest and the highest window, of the rightmost one the lowest.
-  local lowest, highest, lowestRight
-  for _, window in ipairs(bagWindows) do
-    local bag = measureFrame(window)
-    if bag then
-      table.insert(inTheWay, bag)
-      if not lowest or bag.left < lowest.left - SAME_COLUMN then
-        lowest, highest = bag, bag
-      elseif bag.left < lowest.left + SAME_COLUMN then
-        lowest = bag.bottom < lowest.bottom and bag or lowest
-        highest = bag.top > highest.top and bag or highest
-      end
-      if not lowestRight or bag.right > lowestRight.right + SAME_COLUMN
-        or bag.right > lowestRight.right - SAME_COLUMN and bag.bottom < lowestRight.bottom then
-        lowestRight = bag
-      end
-    end
-  end
-  if not lowest then return end
-
-  local bank = measureFrame(BankFrame)
-  if bank then
-    table.insert(inTheWay, bank)
-  end
-  -- Where the action bars at the right edge of the screen begin. The game lays out its bags from there too.
-  local rightEnd = UIParent:GetWidth() - EditModeUtil:GetRightActionBarWidth()
-  return {
-    inTheWay = inTheWay, bank = bank, lowest = lowest, highest = highest, lowestRight = lowestRight,
-    rightEnd = rightEnd,
-    outerEdge = lowestRight.right > rightEnd / 2 and "RIGHT" or "LEFT", -- in line above and below the bags
-  }
-end
-
--- Of the content with the panel at that side. Below the bags there is always room for six rows and the loading note,
--- so that the buttons stay where they are there too. height: what the content needs.
-local function getHeightAt(side, height)
-  if side ~= "below" then return height end
-  return math.max(height, GAP_ABOVE_NUMBER + ns.getNumberHeight() + GAP_ABOVE_BAR + BAR_BOX_HEIGHT + ns.getNoteHeight()
-    + GAP_ABOVE_ROWS + #QUALITIES * ns.getRowHeight(MIN_ROW_HEIGHT) + GAP_ABOVE_BUTTONS + ns.getButtonHeight())
-end
-
-local heightAtLook -- contentHeight when the panel last looked for a side
-
--- Returns where the panel would stand at that side of the bags: what its lower corner hangs on, its place on the
--- screen, and whether it has room there. The client holds the panel on the screen, so along that side it is held there
--- first and then looked at.
--- bags: from measureBags. edgeInLine: "LEFT" or "RIGHT", for above and below the bags. bags.outerEdge if left out.
-local function spotAt(side, bags, edgeInLine)
-  local width = panel:GetWidth()
-  local height = TITLE_BAR_HEIGHT + getHeightAt(side, heightAtLook) + PADDING_BOTTOM
-
-  edgeInLine = edgeInLine or bags.outerEdge
-  local bag, corner, bagEdge, bagCorner = bags.lowest, edgeInLine, "BOTTOM", edgeInLine
-  local x, y = 0, 0
-  if side == "left" then
-    corner, bagCorner, x = "RIGHT", "LEFT", -GAP_BESIDE_BAGS
-  elseif side == "right" then
-    bag, corner, bagCorner, x = bags.lowestRight, "LEFT", "RIGHT", GAP_BESIDE_BAGS
-  elseif side == "above" then
-    bag, bagEdge, y = bags.highest, "TOP", GAP_ABOVE_BAGS
-  else
-    y = -GAP_ABOVE_BAGS - height
-  end
-  local left = (bagCorner == "LEFT" and bag.left or bag.right) + x - (corner == "RIGHT" and width or 0)
-  local bottom = (bagEdge == "TOP" and bag.top or bag.bottom) + y
-
-  local hasRoom
-  local screenHeight = UIParent:GetHeight()
-  local heldLeft = math.max(0, math.min(left, UIParent:GetWidth() - width))
-  local heldBottom = math.max(0, math.min(bottom, screenHeight - height))
-  if side == "left" then -- right of the open bank at every height, as the game lays out its bags
-    hasRoom = left >= math.max(0, bags.bank and bags.bank.right or 0)
-  else
-    if side == "right" then
-      bottom = heldBottom
-      hasRoom = left + width <= bags.rightEnd
-    else
-      left = heldLeft
-      hasRoom = bottom >= 0 and bottom + height <= screenHeight
-    end
-    for _, other in ipairs(bags.inTheWay) do
-      hasRoom = hasRoom and not (left < other.right and left + width > other.left
-        and bottom < other.top and bottom + height > other.bottom)
-    end
-  end
-  return {
-    side = side, hasRoom = hasRoom, left = heldLeft, bottom = heldBottom, width = width, height = height,
-    point = "BOTTOM" .. corner, frame = bag.frame, relativePoint = bagEdge .. bagCorner, x = x, y = y,
-  }
-end
-
--- Returns the side that the player has chosen, nil for left: nothing is saved for it. An unknown word, for example from
--- a later version, counts as left too.
-local function chosenSide()
-  local side = BaggregateDB.panelSide
-  if side == "above" or side == "right" or side == "below" then return side end
-end
-
--- Returns the spot at the player's side, or else at the first side with room. Without any the panel is above the bags,
--- held on the screen. Their left edges are in line then, so that the upper right corner of the bags stays free.
-local function spotNow(bags)
-  local spot = spotAt(chosenSide() or "left", bags)
-  if spot.hasRoom then return spot end
-  for _, side in ipairs(SIDES) do
-    spot = spotAt(side, bags)
-    if spot.hasRoom then return spot end
-  end
-  return spotAt("above", bags, "LEFT")
-end
-
--- Returns the spot with room that is nearest to the carried panel, from middle to middle. If two are equally near, the
--- one that spotNow takes first. Without any it is above the bags as well.
-local function nearestSpot(bags)
-  local nearest = spotNow(bags)
-  -- The client may have no place to tell for a frame. Then the panel goes where it would stand without the drag.
-  if not panel:GetLeft() then return nearest end
-  local function getDistance(spot) -- squared, which is enough to compare
-    local x = spot.left + spot.width / 2 - (panel:GetLeft() + panel:GetRight()) / 2
-    local y = spot.bottom + spot.height / 2 - (panel:GetBottom() + panel:GetTop()) / 2
-    return x * x + y * y
-  end
-  for _, side in ipairs(SIDES) do
-    local spot = spotAt(side, bags)
-    if spot.hasRoom and getDistance(spot) < getDistance(nearest) then
-      nearest = spot
-    end
-  end
-  return nearest
-end
-
--- Returns where the player has put the panel without a bag window: its left and lower edge. Nil for the middle of the
--- screen, also when what is saved cannot be used.
-local function chosenPlace()
-  local saved = BaggregateDB.panelPlace
-  if type(saved) == "table" and type(saved.left) == "number" and type(saved.bottom) == "number" then return saved end
-end
-
--- Returns the spot without a bag window, which has no side. The client holds the panel on the screen.
-local function spotWithoutBags()
-  local saved = chosenPlace()
-  if saved then
-    return { point = "BOTTOMLEFT", frame = UIParent, relativePoint = "BOTTOMLEFT", x = saved.left, y = saved.bottom }
-  end
-  return { point = "BOTTOM", frame = UIParent, relativePoint = "TOP", x = 0, y = -COMMAND_PLACE }
-end
-
-local standing = {} -- the spot of the last look or redraw, while the panel is carried the one it would stand at
-
--- Beside the bags, or at its place without them when no bag window is shown.
--- Always held at the bottom edge, so that the panel grows upward and the buttons stay where they are.
--- A carried panel only gets its height, so nothing but the mouse moves it.
--- isLook: false for a redraw. Then the height of the last look decides, so that a row never changes the side.
--- Returns what measureBags found.
-local function place(isLook)
-  if isLook then
-    heightAtLook = contentHeight
-  end
-  local bags = measureBags()
-  local spot = bags and spotNow(bags) or spotWithoutBags()
-  ns.fitWindow(panel, widths, getHeightAt(spot.side, contentHeight))
-  filter:SetMenuAnchor(spot.side == "right" and menuOnRight or menuOnLeft)
-  if spot.side ~= standing.side or spot.hasRoom ~= standing.hasRoom then
-    ns.hideTooltip(titleGrip) -- what it says is no longer true, and it would stay at the old place
-  end
-  standing = spot
-  if not carryTicker then
-    panel:ClearAllPoints()
-    panel:SetPoint(spot.point, spot.frame, spot.relativePoint, spot.x, spot.y)
-  end
-  return bags
 end
 
 -- Returns the left and the upper edge for ns.placeWindow. Goes from one frame in the way to the next. If that leads off
@@ -1379,38 +834,39 @@ local function findPlace(window, tracker)
   local screenWidth, highestBottom = UIParent:GetWidth(), UIParent:GetHeight() - height
   local left, bottom
 
+  -- Returns the first of these frames that the window would touch, as ns.measureFrame does. Nil for none.
   local function findTouched(frames)
     for _, frame in ipairs(frames) do
-      if frame ~= window and frame:IsVisible() and edgeOf(frame, "GetLeft")
-        and left < edgeOf(frame, "GetRight") and left + width > edgeOf(frame, "GetLeft")
-        and bottom < edgeOf(frame, "GetTop") and bottom + height > edgeOf(frame, "GetBottom") then
-        return frame
+      local other = frame ~= window and ns.measureFrame(frame)
+      if other and left < other.right and left + width > other.left
+        and bottom < other.top and bottom + height > other.bottom then
+        return other
       end
     end
   end
   local function findTouchedBag()
-    return findTouched(bagWindows) or findTouched({ panel })
+    return findTouched(ns.bagWindows) or findTouched({ ns.priceRow })
   end
 
-  local function goBeyond(frame, toLeft)
+  local function goBeyond(other, toLeft)
     if toLeft then
-      left = edgeOf(frame, "GetLeft") - GAP_BETWEEN_WINDOWS - width
+      left = other.left - GAP_BETWEEN_WINDOWS - width
     else
-      left = edgeOf(frame, "GetRight") + GAP_BETWEEN_WINDOWS
+      left = other.right + GAP_BETWEEN_WINDOWS
     end
   end
 
-  -- To the side of the tracker with more room
-  local goesLeft = tracker and tracker:GetLeft() + tracker:GetRight() > screenWidth
+  local start = tracker and ns.measureFrame(tracker)
+  local goesLeft = start and start.left + start.right > screenWidth -- to the side of the tracker with more room
   local function walk(passesBags)
     left, bottom = FIRST_PLACE, highestBottom / 2
-    local ours, touched = tracker, tracker
+    local ours, touched = start, start
     repeat
       if touched then
         goBeyond(touched, goesLeft)
       end
       if ours then -- upper edges in line, but on the screen, because the height decides what is touched next
-        bottom = math.max(0, math.min(edgeOf(ours, "GetTop") - height, highestBottom))
+        bottom = math.max(0, math.min(ours.top - height, highestBottom))
       end
       ours = findTouched(movableWindows)
       touched = ours or passesBags and findTouchedBag()
@@ -1420,12 +876,12 @@ local function findPlace(window, tracker)
   walk(true)
   if left < 0 then
     left = 0
-    if findTouchedBag() then -- the other side of the tracker is better than a place over panel or bags
+    if findTouchedBag() then -- the other side of the tracker is better than a place over price row or bags
       goesLeft = false
       walk(true)
     end
   end
-  if left + width > screenWidth then -- no free place: over our other windows, but not over panel and bags
+  if left + width > screenWidth then -- no free place: over our other windows, but not over price row and bags
     walk(false)
     left = math.min(left, screenWidth - width)
     local bag = findTouchedBag()
@@ -1450,27 +906,24 @@ function ns.placeWindow(window, tracker)
   window:Raise()
 end
 
--- Whether the bag panel, a tracker or a history has a place that the player has chosen.
+-- Whether the price row, a tracker or a history has a place that the player has chosen.
 function ns.hasMovedWindow()
   for _, window in ipairs(movableWindows) do
     if window:IsUserPlaced() then return true end
   end
-  return chosenSide() ~= nil or chosenPlace() ~= nil
+  return ns.getRowPlace() ~= nil
 end
 
 -- Forgets every place that the player has chosen. What is open goes to its first place at once, as if it was opened in
--- the order bag panel, gold tracker, XP tracker, gold history, XP history. What is closed goes there when it opens.
+-- the order price row, gold tracker, XP tracker, gold history, XP history. What is closed goes there when it opens.
 function ns.resetPlaces()
-  BaggregateDB.panelSide, BaggregateDB.panelPlace = nil, nil
   for _, window in ipairs(movableWindows) do
     window:SetUserPlaced(false)
     if window:IsShown() then
       window:ClearAllPoints() -- so that none is in the way of another at its old place
     end
   end
-  if panel:IsVisible() then
-    place(true)
-  end
+  ns.resetRowPlace()
 
   for _, window in ipairs(movableWindows) do
     if window.state and window:IsShown() then
@@ -1484,297 +937,7 @@ function ns.resetPlaces()
   end
 end
 
--- Asks for the focus and for the place, because each alone can be wrong. A row below another window has its place
--- under the mouse but not the focus. It gets no OnEnter, so no OnLeave would ever end its highlight. And when the
--- rows have just changed their places under a mouse that did not move, the focus may still be on the old row.
-local function partUnderMouse()
-  local isOnRows = false
-  for _, part in ipairs(parts) do
-    isOnRows = isOnRows or part.row:IsMouseMotionFocus()
-  end
-  if not isOnRows then return end
-
-  for _, part in ipairs(parts) do
-    if part.row:IsShown() and part.row:IsMouseOver() then
-      return part
-    end
-  end
-end
-
--- Sets everything every time, so that nothing is left over from the state before.
--- isLook: as for place, false if left out. The first drawing after opening always is one.
-local function draw(isLook)
-  local summary = ns.summarize(items, BaggregateDB.hiddenQualities)
-  local rows = summary.rows
-  local hasRows, isLoading = #rows > 0, summary.loading > 0
-  local isOpening = shownTotal == nil
-
-  ns.fitTexts(panel)
-  number:SetText(hasRows and GetMoneyString(summary.total, true) or "")
-  number:SetAlpha(isLoading and LOADING_ALPHA or 1)
-  light:SetShown(hasRows)
-  note:SetText(isLoading and RETRIEVING_ITEM_INFO or "")
-  sentence:SetText(SENTENCES[summary.message] or "")
-  drawParts(rows, isLoading, isOpening)
-  drawMarks()
-
-  grow("content", number:GetUnboundedStringWidth())
-  grow("content", note:GetUnboundedStringWidth())
-  grow("content", ns.getRowWidth(parts[1].row, widths))
-  layOut(rows, isLoading)
-  place(isLook or isOpening) -- whether there is room beside the bags depends on the new width
-  pointAt(partUnderMouse())
-
-  if isOpening or isLoading or not hasRows then
-    flareMotion:Stop()
-  elseif summary.total ~= shownTotal then
-    flareMotion:Restart()
-  end
-  shownTotal = summary.total
-end
-
--- Dragging the panel, and the title that hints at it
-
--- Returns the spot where the carried panel would land, nil without a bag window, and shows it to the player.
-local function showLanding()
-  local bags = place(true)
-  local spot = bags and nearestSpot(bags)
-  landing:SetShown(spot ~= nil)
-  if spot then
-    landing:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", spot.left, spot.bottom)
-    landing:SetSize(spot.width, spot.height)
-  end
-  SetCursor("UI_MOVE_CURSOR") -- every time: the title takes it away when the mouse slips off it
-  return spot
-end
-
--- Returns nothing, like putDown: otherwise the title would move the panel as well.
-local function pickUp()
-  if carryTicker then return end
-  carryTicker = C_Timer.NewTicker(SECONDS_BETWEEN_LOOKS, showLanding)
-  pointAt(nil)
-  ns.hideTooltip(titleGrip)
-  panel:SetFrameStrata("HIGH") -- above the bags, the bank and the blue place
-  panel:StartMoving()
-  showLanding()
-  landing:Raise()
-end
-
--- Also runs when the panel was hidden in the middle of the drag. Then the player has chosen no side.
-local function putDown()
-  if not carryTicker then return end
-  local spot = panel:IsVisible() and showLanding()
-  carryTicker:Cancel()
-  carryTicker = nil
-  -- Escape may close the bags just before the panel, so ask the blue place too: it is still where the last tick put it.
-  -- Bags that have opened since that tick are known only to standing.
-  local wasBesideBags = standing.side or landing:IsShown()
-  landing:Hide()
-  panel:StopMovingOrSizing()
-  panel:SetFrameStrata("MEDIUM")
-  SetCursor(nil)
-  -- Without a bag window the panel stays where it is, also when it was hidden. The client may have no place to tell for
-  -- a frame.
-  if not wasBesideBags and panel:GetLeft() then
-    BaggregateDB.panelPlace = { left = panel:GetLeft(), bottom = panel:GetBottom() }
-  end
-  if not panel:IsVisible() then return end
-
-  -- Only another side than the one where the panel would stand anyway is a choice. That is asked now and not when the
-  -- drag began, because the bank may have opened or closed since.
-  if spot and spot.side ~= standing.side then
-    BaggregateDB.panelSide = spot.side ~= "left" and spot.side or nil
-  end
-  place(true)
-  panel:Raise() -- over our other windows, if one stands there
-  if spot then
-    landingMotion:Restart()
-  end
-  pointAt(partUnderMouse())
-end
-
--- Returns the field of BaggregateDB with the choice that applies now, nil without one.
-local function getChoice()
-  if standing.side then
-    return chosenSide() and "panelSide"
-  end
-  return chosenPlace() and "panelPlace"
-end
-
-local function explainTitle()
-  if carryTicker then return end
-  GameTooltip:SetOwner(titleGrip, "ANCHOR_TOP")
-  GameTooltip_SetTitle(GameTooltip, standing.side and "Drag to another side of your bags" or "Drag to move")
-  local side = chosenSide() or "left"
-  if standing.side and (standing.side ~= side or not standing.hasRoom) then
-    GameTooltip_AddNormalLine(GameTooltip, NO_ROOM[side])
-  end
-  if getChoice() then
-    GameTooltip_AddInstructionLine(GameTooltip, "<Right-click to reset>")
-  end
-  GameTooltip:Show()
-end
-
-local function resetChoice()
-  local choice = getChoice()
-  if carryTicker or not choice then return end
-  BaggregateDB[choice] = nil
-  ns.hideTooltip(titleGrip)
-  place(true)
-  landingMotion:Restart()
-  PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
-end
-
-panel:SetScript("OnDragStart", pickUp)
-panel:SetScript("OnDragStop", putDown)
-titleGrip:SetOnDragStartCallback(pickUp)
-titleGrip:SetOnDragStopCallback(putDown)
-titleGrip:SetScript("OnClick", resetChoice)
-titleGrip:HookScript("OnEnter", explainTitle)
-titleGrip:HookScript("OnLeave", ns.hideTooltip)
-titleGrip:HookScript("OnHide", ns.hideTooltip)
-
--- Opening, closing and changed settings
-
-panel:SetScript("OnShow", function()
-  -- If the panel was hidden while Filter was held down, it would still look pressed, with its text shifted.
-  -- Not in OnHide: a mouse-up that comes after it would shift the text the other way.
-  filter:Disable()
-  filter:Enable()
-  filter.Text:ClearPointsOffset()
-
-  shownTotal = nil
-  measureAnew()
-  ns.startBagWatch(panel, function(list)
-    items = list
-    draw()
-  end)
-end)
-panel:SetScript("OnHide", function()
-  putDown()
-  ns.stopBagWatch(panel)
-  pointAt(nil)
-end)
-
--- Not IsShown: with the interface hidden the panel can count as shown before OnShow ever ran.
-local function redraw()
-  if panel:IsVisible() then
-    draw()
-  end
-end
-
-local function measureAndRedraw()
-  if panel:IsVisible() then
-    measureAnew()
-    draw(true)
-  end
-end
-
--- Call this after the button of a tracker was shown or hidden. The last one that is left goes to the right corner, and
--- an open panel gets the width it needs now.
-function ns.arrangeButtons()
-  ns.goldButton:ClearAllPoints()
-  if ns.xpButton:IsShown() then
-    ns.goldButton:SetPoint("RIGHT", ns.xpButton, "LEFT", -GAP_BETWEEN_BUTTONS, 0)
-  else
-    ns.goldButton:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
-  end
-  measureAndRedraw()
-end
-
-EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", redraw, ns)
-EventRegistry:RegisterCallback("Baggregate.TextSize", measureAndRedraw, ns)
-CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndRedraw, ns)
-
--- Runs after the game has laid out its bag windows, which it does whenever one opens, closes or moves.
--- Only the first bag opens the panel and only the last one closes it. In between it stays as the player leaves it.
--- When the player swaps a bag or switches between combined and separate bags, the game closes the bags and opens them
--- again in one frame. Nothing tells that they will come back, so the panel closes too. leftOpen says how it was.
--- When the whole interface is hidden, for example by a movie, no bag has closed. The panel comes back with it.
--- BaggregateDB.opensWithBags: false if the first bag should not open it. Anything else counts as on.
-local bagsWereOpen = false
-local leftOpen -- whether the panel was open when the last bag closed, nil from the next frame on
-local function followBags()
-  if not UIParent:IsShown() then return end
-  local bagsAreOpen = false
-  for _, window in ipairs(bagWindows) do
-    if window:IsVisible() and window:GetID() ~= Enum.BagIndex.Keyring then
-      bagsAreOpen = true
-    end
-  end
-  if bagsAreOpen ~= bagsWereOpen then
-    bagsWereOpen = bagsAreOpen
-    panel.isBehindBags = bagsAreOpen -- until the next frame, because the game may raise the bags after this
-    if not bagsAreOpen then
-      leftOpen = panel:IsShown()
-      panel:Hide()
-    elseif leftOpen or leftOpen == nil and BaggregateDB.opensWithBags ~= false then
-      panel:Show()
-    end
-  end
-  -- When the interface comes back, the bags may be laid out before the panel's OnShow. If the panel was never drawn,
-  -- there is nothing to place yet, and its first drawing is a look anyway.
-  if panel:IsVisible() and contentHeight then
-    place(true)
-    pointAt(partUnderMouse()) -- other items can glow now, although no amount has changed
-  end
-end
-
--- Follows the bags once more on the next frame, if the game has laid them out or the bank is open by then.
--- Where no side has room, panel and bags overlap, and the game raises a bag window only after the panel has opened. So
--- this look raises the panel, but only when it has just come there: bags that are clicked later, or a window that is
--- put on them, stay in front.
--- hadRoom: whether the panel stood at a side with room before.
-local isLookQueued, wereBagsLaidOut = false, false
-local function queueLook(hadRoom)
-  if isLookQueued then return end
-  isLookQueued = true
-  C_Timer.After(0, function()
-    isLookQueued = false
-    if wereBagsLaidOut or BankFrame:IsVisible() then
-      wereBagsLaidOut = false
-      followBags()
-      if (panel.isBehindBags or hadRoom) and panel:IsVisible() and standing.hasRoom == false then
-        panel:Raise()
-      end
-      panel.isBehindBags = false
-    end
-    leftOpen = nil -- last, because the look itself may find the bags closed
-  end)
-end
-
--- The saved choice and its menu
-
-local function isSwitchedOn(quality)
-  return not BaggregateDB.hiddenQualities[quality]
-end
-
--- Returns nothing: a returned value would tell the menu what to do, and it should stay open.
-local function switchQuality(quality)
-  BaggregateDB.hiddenQualities[quality] = isSwitchedOn(quality) or nil
-  redraw()
-end
-
--- The menu does not follow the Text Size by itself. Returns nothing, so that the menu measures the entry.
-local function fitEntry(entry)
-  local text = entry.fontString
-  text:SetFontObject("BaggregateFontHighlight")
-  text:SetHeight(math.max(MIN_ENTRY_HEIGHT, ns.scale(BUTTON_TEXT) + BUTTON_PADDING))
-  text:SetTextToFit(text:GetText())
-end
-
-local function fillMenu(_, menu)
-  for _, quality in ipairs(QUALITIES) do
-    menu:CreateCheckbox(nameOf(quality), isSwitchedOn, switchQuality, quality):AddInitializer(fitEntry)
-  end
-  menu:CreateDivider()
-  menu:CreateButton(OPTIONS, ns.openOptions):AddInitializer(fitEntry) -- from Options.lua. A click closes the menu.
-end
-
--- What the command does, and a click at the minimap while both trackers are switched off.
-function ns.togglePanel()
-  panel:SetShown(not panel:IsShown())
-end
+-- What the addon says and does outside of its windows
 
 -- Writes at most one line, about the paused sessions whose window is closed at this moment. At the highest level an XP
 -- session has stopped by itself. A tracker that is switched off is left out.
@@ -1784,11 +947,11 @@ local function tellPaused()
   local isXPHidden = xp.isPaused and not xp.isOpen and not xp.isHighest and not xp.isOff
   local line
   if isGoldHidden and isXPHidden then
-    line = PAUSED.both:format(BONUS_ROLL_REWARD_MONEY, XP)
+    line = PAUSED.both
   elseif isGoldHidden then
-    line = PAUSED.gold:format(BONUS_ROLL_REWARD_MONEY)
+    line = PAUSED.gold
   elseif isXPHidden then
-    line = PAUSED.xp:format(XP)
+    line = PAUSED.xp
   end
   if line then
     ChatFrameUtil.DisplaySystemMessageInPrimary(line)
@@ -1799,7 +962,7 @@ end
 -- or closes the first of our windows that is not switched off. The game calls the three functions that the TOC names.
 -- Its line of the list serves other menus too, so it gets no field and no script of ours, which rules out
 -- ns.addTooltip.
-do -- because Lua allows a file 200 locals at a time, and this one is close to that
+do -- so that the names in here are not in the way of the rest of the file
   -- Writes what one tracker has to say into the tooltip, nothing while it is switched off.
   -- status: from ns.getGoldStatus or ns.getXPStatus.
   local function writeStatus(name, status)
@@ -1826,7 +989,7 @@ do -- because Lua allows a file 200 locals at a time, and this one is close to t
   local function getTarget()
     if not ns.getGoldStatus().isOff then return "gold tracker", ns.toggleTracker end
     if not ns.getXPStatus().isOff then return "XP tracker", ns.toggleXP end
-    return "bag panel", ns.togglePanel
+    return "price row", ns.togglePriceRow
   end
 
   local pointedLine -- the line of the list under the mouse
@@ -1841,7 +1004,7 @@ do -- because Lua allows a file 200 locals at a time, and this one is close to t
   function BaggregateMinimapEnter(_, line)
     pointedLine = line
     -- To the side with more room. On the other one the client may push the tooltip back over the list.
-    local isOnLeft = edgeOf(line, "GetRight") < UIParent:GetWidth() / 2
+    local isOnLeft = ns.measureFrame(line).right < UIParent:GetWidth() / 2
     GameTooltip:SetOwner(line, isOnLeft and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
     GameTooltip_SetTitle(GameTooltip, addonName)
     writeStatus(ns.GOLD_PER_HOUR, ns.getGoldStatus())
@@ -1865,8 +1028,7 @@ do -- because Lua allows a file 200 locals at a time, and this one is close to t
   end
 end
 
--- The saved choice does not exist before ADDON_LOADED, and Filter asks for it as soon as it has its menu.
--- The bags open the panel, which needs the saved choice too, so they are followed only from then on.
+-- What is saved does not exist before ADDON_LOADED.
 local function onAddonLoaded(loadedAddonName)
   if loadedAddonName ~= addonName then return end
   -- The session of this character. First, so that a damaged BaggregateDB cannot keep it from being there.
@@ -1875,10 +1037,6 @@ local function onAddonLoaded(loadedAddonName)
   end
   if BaggregateDB == nil then
     BaggregateDB = {}
-  end
-  -- [quality] = true for each quality that is switched off. Empty means all are on.
-  if BaggregateDB.hiddenQualities == nil then
-    BaggregateDB.hiddenQualities = {}
   end
   -- The finished sessions of all characters. Earnings.lua says what an entry holds, Tracker.lua adds them.
   if BaggregateDB.history == nil then
@@ -1891,23 +1049,7 @@ local function onAddonLoaded(loadedAddonName)
   -- Only now, because the game may report its Text Size before the saved choice is there.
   ns.applyTextSize()
   EventRegistry:RegisterCallback("TextSizeManager.OnTextScaleUpdated", ns.applyTextSize, ns)
-  filter:SetupMenu(fillMenu)
-  hooksecurefunc("UpdateContainerFrameAnchors", function()
-    local hadRoom = standing.hasRoom
-    followBags()
-    wereBagsLaidOut = true
-    queueLook(hadRoom) -- another addon may move the bags after this
-  end)
-  -- The game may close the bags while the interface is hidden, and then lays out nothing when it comes back.
-  EventRegistry:RegisterCallback("UI.TopLevelParentShown", function()
-    wereBagsLaidOut = true
-    queueLook()
-  end, ns)
-  -- Open bags are not laid out again when the bank opens, which may take the room beside them.
-  -- The bank window opens at this event and has its final width only at the end of it, so look a frame later.
-  -- The event also comes at a vendor or a mailbox.
-  panel:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
-  panel:SetScript("OnEvent", function() queueLook(standing.hasRoom) end)
+  ns.startPriceRow()
 end
 
 local eventFrame = CreateFrame("Frame")
@@ -1938,7 +1080,7 @@ SlashCmdList.BAGGREGATE = function(text)
   if word == "options" then
     ns.openOptions()
   elseif not name then
-    ns.togglePanel()
+    ns.togglePriceRow()
   elseif status.isOff then
     ChatFrameUtil.DisplaySystemMessageInPrimary(
       ("Baggregate: The %s tracker is switched off. Switch it on again with /baggregate options."):format(name))

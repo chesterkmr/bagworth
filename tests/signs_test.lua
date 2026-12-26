@@ -205,7 +205,7 @@ local function describe(sign)
   return table.concat(lines, "\n"), picture, #markLines > 0 and table.concat(markLines, "\n") or "none"
 end
 
--- Logs in with every bag closed, and with the bag panel switched off, so that only the signs ask about the bags.
+-- Logs in with every bag closed, and with "Open with the bags" switched off, so that only the signs ask about the bags.
 -- bags: [bag] = its letters. case, each left out for the usual:
 -- answers: when the game tells of an item that it did not know: "inside" the call that asks for it, or "later". If left
 -- out, never. hasBagAddon: whether another addon keeps the game's bag windows below a hidden frame.
@@ -551,7 +551,7 @@ local function newGame(bags, case)
     }),
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 }, ItemClass = { Armor = 4, Questitem = 12, Key = 13 },
+      ItemClass = { Armor = 4, Questitem = 12, Key = 13 },
       ItemBind = strict("Enum.ItemBind", { OnEquip = 2, Quest = 4 }),
       QuestFrequency = { Default = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
@@ -564,14 +564,11 @@ local function newGame(bags, case)
     CVarCallbackRegistry = { RegisterCallback = doNothing },
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
     TextSizeManager = strict("TextSizeManager", { GetScale = function() return 1 end }), GetFontInfo = getFontInfo,
-    NORMAL_FONT_COLOR = gold, DISABLED_FONT_COLOR = gold,
-    NineSliceUtil = {
-      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
-    },
-    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
+    NORMAL_FONT_COLOR = gold,
+    NineSliceUtil = { UpdateCornerCropping = doNothing },
     GetMoneyString = function(copper) return copper .. "c" end, COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     RETRIEVING_ITEM_INFO = "Retrieving item information", QUEUED_STATUS_SUSPENDED = "Paused",
-    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP", START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total",
+    START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total",
     SELL_PRICE = "Sell Price",
   }
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
@@ -579,6 +576,7 @@ local function newGame(bags, case)
   for _, values in ipairs({
     standIns.newHistoryGlobals(createFrame, game), standIns.newOptionsGlobals(game, createFrame, uiParent),
     standIns.newButtonGlobals(game), standIns.newXPGlobals(), tooltipGlobals, signGlobals,
+    (standIns.newRowGlobals(game, createFrame, uiParent)),
     standIns.texts.English,
   }) do
     for name, value in pairs(values) do globals[name] = value end
@@ -703,8 +701,8 @@ local function newGame(bags, case)
     return table.concat(texts, " ")
   end
 
-  -- What lies over the slots while the player points at a row: "*" for the glow, "." for the dark layer. Both have to
-  -- lie above the sign.
+  -- What lies over the slots while the player points at a sign of the price row: "*" for the glow, "." for the dark
+  -- layer. Both have to lie above the sign of the item.
   function game.readHighlight()
     local looks = {}
     for _, object in ipairs(created) do
@@ -717,15 +715,11 @@ local function newGame(bags, case)
     end
     return table.concat(looks)
   end
-  -- quality: of the row, nil for away from it
+  -- quality: whose sign in the price row, nil for away from it
   function game.pointAt(quality)
     if game.focus then game.focus.scripts.OnLeave(game.focus) end
-    game.focus = nil
-    if not quality then return end
-    for _, object in ipairs(created) do
-      if object.text == "Quality " .. quality and object.parent.scripts.OnEnter then game.focus = object.parent end
-    end
-    game.focus.scripts.OnEnter(game.focus)
+    game.focus = quality and game.ns.priceRow.signs[quality]
+    if game.focus then game.focus.scripts.OnEnter(game.focus) end
   end
   function game.typeCommand() slashCommands.BAGGREGATE("") end
 
@@ -1317,7 +1311,7 @@ do
   game.open(BACKPACK)
   game.typeCommand()
   game.pointAt(2)
-  expectEqual("the highlight of a row", game.readHighlight(), ".*..*")
+  expectEqual("the highlight of a sign of the row", game.readHighlight(), ".*..*")
   expectEqual("the signs below it", game.look(), "0:WWU_W")
   game.search("potion")
   expectEqual("the highlight during a search", game.readHighlight(), ".*..*")

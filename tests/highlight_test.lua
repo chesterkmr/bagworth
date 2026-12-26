@@ -1,5 +1,5 @@
 -- Run from the repo root: luajit tests/highlight_test.lua
--- Loads Summary.lua, UI.lua and Highlight.lua with stand-ins for the game's frames, points at rows, drags the panel,
+-- Loads Highlight.lua and what it takes to point at the signs of the price row, with stand-ins for the game's frames,
 -- and looks at what lies over the bag slots. Also hands items to ns.highlight itself. Our own frames, from
 -- own_frames.lua, accept every call. The game's bag windows, item buttons and tooltip stop the test at a written field
 -- and at any call they do not have.
@@ -26,12 +26,12 @@ local GLOWS = { [0] = WHITE_GLOW, WHITE_GLOW, "bags-glow-green", "bags-glow-blue
 
 -- A bag is written as one letter per slot. Any other letter is an empty slot.
 local ITEMS = {
-  p = { quality = 0, count = 5, price = 10 },
-  c = { quality = 1, count = 20, price = 13 },
-  h = { quality = 1, count = 1, price = 0 }, -- a hearthstone: Common, but without a vendor price
-  u = { quality = 2, count = 1, price = 200 },
-  r = { quality = 3, count = 1, price = 900 },
-  t = { quality = 8, count = 1, price = 50 },
+  p = { quality = 0, kind = "junk", count = 5, price = 10 },
+  c = { quality = 1, kind = "material", count = 20, price = 13 },
+  h = { quality = 1, kind = "other", count = 1, price = 0 }, -- a hearthstone: Common, but without a vendor price
+  u = { quality = 2, kind = "armor", count = 1, price = 200 },
+  r = { quality = 3, kind = "weapon", count = 1, price = 900 },
+  t = { quality = 8, kind = "other", count = 1, price = 50 },
 }
 
 local function expectEqual(name, actual, expected)
@@ -52,12 +52,11 @@ end
 
 -- look: the saved look of the highlight, nil for none.
 local function newGame(bags, look)
-  local game = { bags = bags }
-  local mouseOver -- the row under the mouse, also when a window covers it
-  local focus -- the row the game last reported as pointed at
-  local vanished -- a row that has disappeared and still has its place under the mouse
-  local onItems -- set while UI.lua watches the bags
-  local afterLayout -- what UI.lua runs after the game has laid out its bag windows
+  local game = { bags = bags, sounds = {} }
+  local mouseOver -- the sign under the mouse, also when a window covers it
+  local focus -- the sign the game last reported as pointed at
+  local onItems -- set while PriceRow.lua watches the bags
+  local afterLayout -- what PriceRow.lua runs after the game has laid out its bag windows
   local timers = {}
 
   -- Our own frames, textures and texts
@@ -68,11 +67,11 @@ local function newGame(bags, look)
   standIns.addPlaces(game, Own, uiParent)
   local getFontInfo = standIns.addFonts(Own, {
     NumberFontNormalLarge = 16, GameFontNormal = 12, GameFontHighlight = 12, GameFontHighlightSmall = 10,
-    GameFontDisable = 12, NumberFontNormalRight = 14,
+    GameFontDisable = 12, NumberFontNormalRight = 14, NumberFontNormal = 14,
   })
   function Own:GetWidth() return self.width or SLOT_SIZE end
   function Own:GetHeight() return self.height or SLOT_SIZE end
-  function Own:IsMouseOver() return self == mouseOver or self == vanished end
+  function Own:IsMouseOver() return self == mouseOver end
   function Own:IsMouseMotionFocus() return self == focus end
   function Own:SetAtlas(atlas) self.atlas = atlas end
   function Own:SetBlendMode(mode) self.blendMode = mode end
@@ -80,13 +79,13 @@ local function newGame(bags, look)
   function Own:SetToplevel(isToplevel) self.isToplevel = isToplevel end
   -- A new parent changes strata and level, so Blizzard_SharedXMLBase/FrameUtil.lua:591-600 puts both back after it.
   function Own:SetParent(parent) self.parent, self.strata, self.level = parent, nil, nil end
-  function Own:SetStatusBarColor(red) self.brightness = red end
 
-  local function rowOf(name)
-    for _, object in ipairs(created) do
-      if object.text == name and object.parent.scripts.OnEnter then return object.parent end
+  -- The name of a sign is that of its rarity, or its key.
+  local function signOf(name)
+    for quality, text in pairs(QUALITY_NAMES) do
+      if text == name then name = quality end
     end
-    error("no row for " .. name)
+    return assert(game.ns.priceRow.signs[name], "there is no such sign")
   end
 
   -- What lies over what, among windows of one strata. The game raises a window when it opens or is clicked, with
@@ -207,9 +206,9 @@ local function newGame(bags, look)
 
   -- Another window of the game opens over everything that is open.
   function game.openAnotherWindow() raise(strict("window", {})) end
-  function game.clickPanel()
-    assert(game.BaggregatePanel.isToplevel, "a click on the panel does not raise it")
-    raise(game.BaggregatePanel)
+  function game.clickRow()
+    assert(game.BaggregatePriceRow.isToplevel, "a click on the row does not raise it")
+    raise(game.BaggregatePriceRow)
   end
 
   -- The shared tooltip
@@ -217,9 +216,10 @@ local function newGame(bags, look)
   local tip = { lines = {} }
   local gameTooltip = strict("GameTooltip", {
     SetOwner = function(_, owner, anchor)
-      expectEqual("anchor of the tooltip", anchor, "ANCHOR_LEFT")
+      expectEqual("anchor of the tooltip", anchor, "ANCHOR_NONE")
       tip.owner, tip.lines, tip.isShown = owner, {}, false
     end,
+    SetPoint = function(_, _, relativeTo) expectEqual("what the tooltip hangs on", relativeTo, tip.owner) end,
     IsOwned = function(_, frame) return tip.owner == frame end,
     Show = function() tip.isShown = true end,
     Hide = function() tip.owner, tip.isShown = nil, false end,
@@ -238,33 +238,27 @@ local function newGame(bags, look)
   -- The mouse and the bags
 
   function game.reportEnter(name)
-    local row = rowOf(name)
-    row.scripts.OnEnter(row)
+    local sign = signOf(name)
+    sign.scripts.OnEnter(sign)
   end
 
-  -- name: the quality of the row, or nil for a place outside the panel.
+  -- name: of the sign, or nil for a place outside the row.
   function game.pointAt(name)
     if focus then focus.scripts.OnLeave(focus) end
-    mouseOver, vanished = name and rowOf(name), nil
+    mouseOver = name and signOf(name)
     focus = mouseOver
     if name then game.reportEnter(name) end
   end
 
-  -- Points at a window that covers the row and shows a tooltip of its own.
+  -- Points at a window that covers the sign and shows a tooltip of its own.
   function game.pointAtWindowAbove(name, text)
     game.pointAt(nil)
-    mouseOver = rowOf(name)
+    mouseOver = signOf(name)
     tip.owner, tip.lines, tip.isShown = {}, { text }, true
   end
 
-  -- The player takes the panel where the mouse is, and it stays there: a row under the mouse goes along.
-  function game.pickUp() game.BaggregatePanel.scripts.OnDragStart(game.BaggregatePanel, "LeftButton") end
-  function game.letGo() game.BaggregatePanel.scripts.OnDragStop(game.BaggregatePanel) end
-
-  -- Changes the bags. rowUnderMouse: the row that takes the place of the one pointed at.
-  function game.change(changedBags, rowUnderMouse)
+  function game.change(changedBags)
     for bag, letters in pairs(changedBags) do game.bags[bag] = letters end
-    if rowUnderMouse then mouseOver, vanished = rowOf(rowUnderMouse), mouseOver end
     onItems(game.list())
   end
 
@@ -275,7 +269,9 @@ local function newGame(bags, look)
       for slot = 1, #(game.bags[bag] or "") do
         local item = ITEMS[game.bags[bag]:sub(slot, slot)]
         if item then
-          table.insert(list, { bag = bag, slot = slot, quality = item.quality, count = item.count, price = item.price })
+          table.insert(list, {
+            bag = bag, slot = slot, quality = item.quality, count = item.count, price = item.price, type = item.kind,
+          })
         end
       end
     end
@@ -364,44 +360,18 @@ local function newGame(bags, look)
     return table.concat(texts)
   end
 
-  -- Everything that reacts to being pointed at, by the texts in it.
-  function game.pointable()
-    local names = {}
-    for _, object in ipairs(created) do
-      if object.scripts.OnEnter or object.scripts.OnLeave then
-        for _, text in ipairs(created) do
-          if text.parent == object and text.text and text.text ~= "" then table.insert(names, text.text) end
-        end
-      end
-    end
-    return table.concat(names, " ")
-  end
-
-  -- The rows with a light strip, and the parts of the bar that are brighter than the others. Both by quality.
+  -- The sign with the light ring
   function game.lit()
-    local lit, bars, isAnyDark = {}, {}, false
-    for quality = 0, 5 do
-      for _, object in ipairs(created) do
-        if object.parent == rowOf(QUALITY_NAMES[quality]) and object.atlas and object.atlas:find("mouseover%-middle$")
-          and object.alpha > 0 then
-          table.insert(lit, "row " .. QUALITY_NAMES[quality])
-        end
-      end
+    for key, sign in pairs(game.ns.priceRow.signs) do
+      if sign.light.shown then return QUALITY_NAMES[key] or key end
     end
-    for _, object in ipairs(created) do
-      if object.edge then table.insert(bars, object) end -- from Poor upward
-    end
-    for _, bar in ipairs(bars) do isAnyDark = isAnyDark or bar.brightness < 1 end
-    for index, bar in ipairs(bars) do
-      if isAnyDark and bar.brightness == 1 then table.insert(lit, "bar " .. QUALITY_NAMES[index - 1]) end
-    end
-    return table.concat(lit, ", ")
   end
 
   -- Loading
 
   local function doNothing() end
   local color = { r = 1, g = 1, b = 1 }
+  local menuGlobals = standIns.newMenus(game, createFrame, uiParent)
   local slashCommands = {}
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
@@ -412,9 +382,7 @@ local function newGame(bags, look)
         assert(parent ~= windows[index].window, "a frame was created inside a bag window")
       end
       assert(not buttons[parent], "a frame was created inside an item button")
-      local frame = createFrame(frameType, name, parent, template)
-      frame.frameType = frameType
-      return frame
+      return menuGlobals.CreateFrame(frameType, name, parent, template)
     end,
     UIParent = uiParent,
     UISpecialFrames = {},
@@ -423,17 +391,13 @@ local function newGame(bags, look)
     NUM_CONTAINER_FRAMES = KEYRING_WINDOW,
     BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
-    C_Timer = {
-      After = function(_, callback) table.insert(timers, callback) end,
-      NewTicker = function() return { Cancel = doNothing } end,
-    },
+    C_Timer = strict("C_Timer", { After = function(_, callback) table.insert(timers, callback) end }),
     SetCursor = doNothing,
-    GameTooltip = gameTooltip, GameTooltip_SetTitle = addLine, GameTooltip_AddNormalLine = addLine,
+    GameTooltip = gameTooltip, GameTooltip_SetTitle = addLine,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 },
+      ItemClass = {},
       BagIndex = { Keyring = KEYRING },
-      StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     ColorManager = {
       GetColorDataForItemQuality = function() return color end,
@@ -443,16 +407,11 @@ local function newGame(bags, look)
     GetFontInfo = getFontInfo,
     EventRegistry = { RegisterCallback = doNothing, TriggerEvent = doNothing },
     CVarCallbackRegistry = { RegisterCallback = doNothing },
-    AnchorUtil = { CreateAnchor = doNothing },
-    NineSliceUtil = {
-      UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
-    },
-    DropdownButtonMixin = { Event = {} },
-    NORMAL_FONT_COLOR = color, HIGHLIGHT_FONT_COLOR = color, DISABLED_FONT_COLOR = color,
-    COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
+    AnchorUtil = menuGlobals.AnchorUtil, DropdownButtonMixin = menuGlobals.DropdownButtonMixin,
+    NORMAL_FONT_COLOR = color,
     GetMoneyString = function() return "" end,
-    FILTER = "Filter", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = "Retrieving item information",
-    BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
+    SELL_PRICE = "Sell Price", ITEM_UNSELLABLE = "No sell price", SEARCH_LOADING_TEXT = "Loading...",
+    ITEM_SOULBOUND = "Soulbound", OPTIONS = "Options",
     hooksecurefunc = function(name, func)
       expectEqual("the only hooked function", name, "UpdateContainerFrameAnchors")
       afterLayout = func
@@ -464,19 +423,25 @@ local function newGame(bags, look)
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
   local environment = strict("_G", globals, writable)
   globals._G = environment
-  globals.BaggregateDB = { highlight = look }
+  globals.BaggregateDB = { highlight = look, rowSigns = { other = true } }
 
+  -- Stand-ins for the files that this test does without. What an item is they take from the list above.
+  local function getStatus() return { isOff = false, isOpen = false } end
   local ns = {
     startBagWatch = function(_, callback)
       onItems = callback
       callback(game.list())
     end,
     stopBagWatch = function() onItems = nil end,
+    getSign = function(item) return item.type end, getMark = doNothing,
+    signNames = setmetatable({}, { __index = function(_, key) return key end }),
+    createCircle = function(frame) return frame:CreateTexture() end, drawPicture = doNothing,
+    getGoldStatus = getStatus, getXPStatus = getStatus,
   }
   game.ns = ns
-  assert(loadfile("Summary.lua"))("Baggregate", ns)
-  setfenv(assert(loadfile("UI.lua")), environment)("Baggregate", ns)
-  setfenv(assert(loadfile("Highlight.lua")), environment)("Baggregate", ns)
+  for _, file in ipairs({ "Summary.lua", "RowLayout.lua", "UI.lua", "Highlight.lua", "PriceRow.lua" }) do
+    setfenv(assert(loadfile(file)), environment)("Baggregate", ns)
+  end
   for index = 1, #created do
     local frame = created[index]
     if frame.events.ADDON_LOADED then frame.scripts.OnEvent(frame, "ADDON_LOADED", "Baggregate") end
@@ -528,15 +493,14 @@ do
   local game = newGame({ [0] = "ch-" })
   game.open(COMBINED, { 0 })
   game.pointAt("Common")
-  expect("same quality without a vendor price", game, "0:*..")
+  expect("an item without a vendor price", game, "0:**.")
 end
 
 do
   local game = newGame({ [0] = "pcu" })
   game.open(COMBINED, { 0 })
-  expectEqual("pointing at the total: only the rows react", game.pointable(), table.concat(QUALITY_NAMES, " ", 0, 5))
   game.change({})
-  expect("a redraw while no row is pointed at", game, "0:___")
+  expect("a redraw while no sign is pointed at", game, "0:___")
 end
 
 do
@@ -544,8 +508,16 @@ do
   game.open(COMBINED, { 0 })
   game.pointAt("Uncommon")
   game.change({ [0] = "tu" })
-  game.pointAt("WoW Token")
+  game.pointAt("other")
   expect("a quality for which the game names no glow, in a slot that glowed green", game, "0:*.")
+end
+
+-- "Different rarities in one type": each slot has the glow of its own item, as lookOf checks.
+do
+  local game = newGame({ [0] = "thcu" })
+  game.open(COMBINED, { 0 })
+  game.pointAt("other")
+  expect("two rarities in one type", game, "0:**..")
 end
 
 -- The looks. Pointed at are Common and then Uncommon, in the bag "cu-c" beside a closed one with a Common item.
@@ -563,15 +535,15 @@ end
 local function expectLook(name, game, case)
   local isOff = case[1] == "off"
   game.pointAt("Common")
-  expect(name .. ", Common", game, case[2], not isOff and "Common: 1 item is in a closed bag." or nil)
-  expectEqual(name .. ", Common is lit", game.lit(), "row Common, bar Common")
+  expect(name .. ", Common", game, case[2], not isOff and "1 item is in a closed bag." or nil)
+  expectEqual(name .. ", Common is lit", game.lit(), "Common")
   game.pointAt("Uncommon")
   expect(name .. ", Uncommon", game, case[3])
-  expectEqual(name .. ", Uncommon is lit", game.lit(), "row Uncommon, bar Uncommon")
+  expectEqual(name .. ", Uncommon is lit", game.lit(), "Uncommon")
   if isOff then expectEqual(name .. ", overlays in sight", game.countOverlays():match("%d+$"), "0") end
   game.pointAt(nil)
   expect(name .. ", nothing", game, "0:____")
-  expectEqual(name .. ", nothing is lit", game.lit(), "")
+  expectEqual(name .. ", nothing is lit", game.lit(), nil)
 end
 
 for name, case in pairs(LOOKS) do
@@ -609,10 +581,10 @@ do -- Off, with nothing in sight
   game.typeCommand()
   game.pointAt("Common")
   expect("Off without a bag window", game, "")
-  expectEqual("Off without a bag window, lit", game.lit(), "row Common, bar Common")
+  expectEqual("Off without a bag window, lit", game.lit(), "Common")
   game.choose(nil)
   game.change({})
-  expect("the glow again without a bag window", game, "", "Common: " .. ONLY_GAME_WINDOWS)
+  expect("the glow again without a bag window", game, "", ONLY_GAME_WINDOWS)
 end
 
 -- Items of several qualities at once, handed to ns.highlight itself. What each slot shows is checked in lookOf: the
@@ -664,7 +636,7 @@ end
 
 do -- an overlay that lies elsewhere, as those of the preview will
   local game = newLooks()
-  local overlay = game.ns.createOverlay(game.BaggregatePanel)
+  local overlay = game.ns.createOverlay(game.BaggregatePriceRow)
   game.pointAt("Common")
   for _, name in ipairs({ "glow", "off", "strong", "off", "dark", "frame" }) do
     game.choose(LOOKS[name][1])
@@ -672,8 +644,8 @@ do -- an overlay that lies elsewhere, as those of the preview will
     expectEqual("elsewhere, shown with " .. name, overlay:IsShown(), name ~= "off")
   end
   game.pointAt(nil)
-  expectEqual("elsewhere, after pointing at a row", overlay:IsShown(), true)
-  expectEqual("parent of an overlay elsewhere", overlay.parent, game.BaggregatePanel)
+  expectEqual("elsewhere, after pointing at a sign", overlay:IsShown(), true)
+  expectEqual("parent of an overlay elsewhere", overlay.parent, game.BaggregatePriceRow)
   game.ns.drawOverlay(overlay, nil, false)
   expectEqual("elsewhere, a slot that does not count", overlay.dark:IsShown() and not overlay.frame:IsShown(), true)
 end
@@ -681,7 +653,7 @@ end
 -- The dark layer in every look, also when the overlay had another size before
 for name, case in pairs(LOOKS) do
   local game = newLooks(case[1])
-  local overlay = game.ns.createOverlay(game.BaggregatePanel)
+  local overlay = game.ns.createOverlay(game.BaggregatePriceRow)
   for _, size in ipairs({ 50, SLOT_SIZE }) do
     overlay:SetSize(size, size)
     game.ns.drawOverlay(overlay, nil, false)
@@ -695,12 +667,12 @@ do
   local game = newGame({ [0] = "pcu-", [1] = "cc" })
   game.open(1, { 0 })
   game.pointAt("Uncommon")
-  expect("before moving to another row", game, "0:..*.")
+  expect("before moving to another sign", game, "0:..*.")
   game.pointAt("Common")
-  expect("moving to another row", game, "0:.*..", "Common: 2 items are in closed bags.")
+  expect("moving to another sign", game, "0:.*..", "2 items are in closed bags.")
   game.pointAt(nil)
-  expect("leaving the row", game, "0:____")
-  expectEqual("no overlay is left after leaving the row", game.countOverlays(), "4 0")
+  expect("leaving the sign", game, "0:____")
+  expectEqual("no overlay is left after leaving the sign", game.countOverlays(), "4 0")
 end
 
 do
@@ -708,22 +680,22 @@ do
   game.open(1, { 0 })
   game.open(2, { 1 })
   game.pointAt("Common")
-  expect("before closing the bags", game, "0:*. 1:**", "Common: 1 item is in a closed bag.")
+  expect("before closing the bags", game, "0:*. 1:**", "1 item is in a closed bag.")
   game.close(1)
-  expect("the first bag closes", game, "1:**", "Common: 2 items are in closed bags.")
+  expect("the first bag closes", game, "1:**", "2 items are in closed bags.")
   expectEqual("the overlays that are left over are hidden", game.countOverlays(), "4 2")
   game.close(2)
   expect("closing the bags with the keyboard", game, "")
   expectEqual("no overlay is left when the bags have closed", game.countOverlays(), "4 0")
   game.pointAt(nil)
   game.open(1, { 0 })
-  expect("opening the bags again away from the row", game, "0:__")
+  expect("opening the bags again away from the sign", game, "0:__")
 end
 
--- The panel disappears while the bags stay open. Escape calls its Hide.
+-- The row disappears while the bags stay open. Escape calls its Hide.
 for name, disappear in pairs({
   ["the command"] = function(game) game.typeCommand() end,
-  ["Escape"] = function(game) game.BaggregatePanel:Hide() end,
+  ["Escape"] = function(game) game.BaggregatePriceRow:Hide() end,
   ["hiding the interface"] = function(game) game.hideInterface() end,
 }) do
   local game = newGame({ [0] = "cu-" })
@@ -733,7 +705,7 @@ for name, disappear in pairs({
   disappear(game)
   expectEqual("no overlay is left after " .. name, game.countOverlays(), "3 0")
   game.reportEnter("Common")
-  expectEqual("the row is reported as pointed at after " .. name, game.countOverlays(), "3 0")
+  expectEqual("the sign is reported as pointed at after " .. name, game.countOverlays(), "3 0")
 end
 
 -- No overlay comes back with the window it hangs on
@@ -746,7 +718,7 @@ do
   game.pointAt(nil)
   game.close(1)
   game.open(1, { 0 })
-  expect("a bag closed and opened again away from the row", game, "0:__ 1:__")
+  expect("a bag closed and opened again away from the sign", game, "0:__ 1:__")
   game.pointAt("Common")
   game.close(2)
   game.open(2, { 1 })
@@ -754,7 +726,7 @@ do
   expectEqual("overlays for a bag closed and opened again", game.countOverlays(), "4 4")
 end
 
-for name, isPointed in pairs({ ["on the row"] = true, ["beside the rows"] = false }) do
+for name, isPointed in pairs({ ["on the sign"] = true, ["beside the signs"] = false }) do
   local game = newGame({ [0] = "cu-" })
   game.open(COMBINED, { 0 })
   game.pointAt("Common")
@@ -764,7 +736,7 @@ for name, isPointed in pairs({ ["on the row"] = true, ["beside the rows"] = fals
   expect("the interface comes back with the mouse " .. name, game, isPointed and "0:*.." or "0:___")
 end
 
-do -- the player closes the panel, and the bags after it
+do -- the player closes the row, and the bags after it
   local game = newGame({ [0] = "cu" })
   game.open(COMBINED, { 0 })
   game.pointAt("Common")
@@ -772,7 +744,7 @@ do -- the player closes the panel, and the bags after it
   game.pointAt(nil)
   game.close(COMBINED)
   game.open(COMBINED, { 0 })
-  expect("the bags open again after the panel was closed", game, "0:__")
+  expect("the bags open again after the row was closed", game, "0:__")
 end
 
 -- What lies on the bags stays on top of the overlays
@@ -782,36 +754,15 @@ do
   game.open(1, { 0 })
   game.openAnotherWindow()
   game.pointAt("Common")
-  expect("a window lies on the bag", game, "0:*.", "Common: 1 item is in a closed bag.")
-  game.clickPanel()
-  expect("a click on the panel, a window lies on the bag", game, "0:*.", "Common: 1 item is in a closed bag.")
+  expect("a window lies on the bag", game, "0:*.", "1 item is in a closed bag.")
+  game.clickRow()
+  expect("a click on the row, a window lies on the bag", game, "0:*.", "1 item is in a closed bag.")
   game.pointAt("Uncommon")
-  expect("another row after the click", game, "0:.*", "Uncommon: 1 item is in a closed bag.")
+  expect("another sign after the click", game, "0:.*", "1 item is in a closed bag.")
   game.open(2, { 1 })
   expect("a bag opens over the window", game, "0:.* 1:*.")
   game.close(1)
-  expect("the bag below the window closes", game, "1:*.", "Uncommon: 1 item is in a closed bag.")
-end
-
--- The panel is dragged by a row
-do
-  local game = newGame({ [0] = "cuc", [1] = "c" })
-  game.open(1, { 0 })
-  game.pointAt("Common")
-  expect("before the drag", game, "0:*.*", "Common: 1 item is in a closed bag.")
-  game.pickUp()
-  expect("picked up by a row", game, "0:___")
-  game.reportEnter("Uncommon")
-  game.change({ [0] = "cuu" })
-  expect("rows under the mouse during the drag", game, "0:___")
-  game.open(2, { 1 })
-  expect("a bag opens during the drag", game, "0:___ 1:_")
-  game.letGo()
-  expect("let go with the mouse on the row", game, "0:*.. 1:*")
-  game.pickUp()
-  game.pointAt(nil)
-  game.letGo()
-  expect("let go with the mouse beside the rows", game, "0:___ 1:_")
+  expect("the bag below the window closes", game, "1:*.", "1 item is in a closed bag.")
 end
 
 -- Items that cannot be shown
@@ -820,9 +771,9 @@ do
   local game = newGame({ [0] = "cc-c", [1] = "cuc" })
   game.open(1, { 0 })
   game.pointAt("Common")
-  expect("two items in a closed bag", game, "0:**.*", "Common: 2 items are in closed bags.")
+  expect("two items in a closed bag", game, "0:**.*", "2 items are in closed bags.")
   game.pointAt("Uncommon")
-  expect("one item in a closed bag", game, "0:....", "Uncommon: 1 item is in a closed bag.")
+  expect("one item in a closed bag", game, "0:....", "1 item is in a closed bag.")
   game.open(2, { 1 })
   game.pointAt("Common")
   expect("everything is visible", game, "0:**.* 1:*.*")
@@ -831,21 +782,21 @@ end
 do
   local game = newGame({ [KEYRING] = "k-", [0] = "ccu" })
   game.open(KEYRING_WINDOW, { KEYRING })
-  expectEqual("the keyring alone does not open the panel", game.BaggregatePanel:IsShown(), false)
+  expectEqual("the keyring alone does not open the row", game.BaggregatePriceRow:IsShown(), false)
   game.typeCommand()
   game.pointAt("Common")
-  expect("only the keyring is open", game, "-1:..", "Common: 2 items are in closed bags.")
+  expect("only the keyring is open", game, "-1:..", "2 items are in closed bags.")
 end
 
 do
   local game = newGame({ [0] = "cu", [1] = "cuc" })
   game.open(COMBINED, { 0, 1 }, { collapsed = 1 })
   game.pointAt("Common")
-  expect("buttons without a place", game, "0:*. 1:___", "Common: 2 items are in closed bags.")
+  expect("buttons without a place", game, "0:*. 1:___", "2 items are in closed bags.")
   game.open(COMBINED, { 0, 1 })
   expect("the bag is no longer collapsed", game, "0:*. 1:*.*")
   game.open(COMBINED, { 0, 1 }, { collapsed = 0 })
-  expect("another bag is collapsed while pointing", game, "0:__ 1:*.*", "Common: 1 item is in a closed bag.")
+  expect("another bag is collapsed while pointing", game, "0:__ 1:*.*", "1 item is in a closed bag.")
   expectEqual("overlays while a bag is collapsed", game.countOverlays(), "5 3")
 end
 
@@ -853,11 +804,11 @@ do
   local game = newGame({ [0] = "cu" })
   game.typeCommand()
   game.pointAt("Common")
-  expect("no bag window is open", game, "", "Common: " .. ONLY_GAME_WINDOWS)
+  expect("no bag window is open", game, "", ONLY_GAME_WINDOWS)
   game.open(COMBINED, { 0 }, { isBelowHiddenFrame = true })
-  expect("replacement bag addon, its bags open while pointing", game, "0:__", "Common: " .. ONLY_GAME_WINDOWS)
+  expect("replacement bag addon, its bags open while pointing", game, "0:__", ONLY_GAME_WINDOWS)
   game.pointAt("Uncommon")
-  expect("replacement bag addon", game, "0:__", "Uncommon: " .. ONLY_GAME_WINDOWS)
+  expect("replacement bag addon", game, "0:__", ONLY_GAME_WINDOWS)
 end
 
 -- Highlight follows the bags
@@ -875,7 +826,7 @@ do
   local game = newGame({ [0] = "cu", [1] = "ccp" })
   game.open(1, { 0 })
   game.pointAt("Common")
-  expect("before the bag is opened", game, "0:*.", "Common: 2 items are in closed bags.")
+  expect("before the bag is opened", game, "0:*.", "2 items are in closed bags.")
   game.open(2, { 1 })
   expect("bag opened", game, "0:*. 1:**.")
 end
@@ -895,19 +846,11 @@ do
   local game = newGame({ [0] = "pc", [1] = "p" })
   game.open(1, { 0 })
   game.pointAt("Poor")
-  expect("before the row disappears", game, "0:*.", "Poor: 1 item is in a closed bag.")
+  expect("before the last item goes", game, "0:*.", "1 item is in a closed bag.")
   game.change({ [0] = "-c", [1] = "-" })
-  expect("row disappears, no other row under the mouse", game, "0:__")
+  expect("the last item goes", game, "0:__")
   game.reportEnter("Poor")
-  expect("the row is reported as pointed at after it has disappeared", game, "0:__")
-end
-
-do
-  local game = newGame({ [0] = "pc" })
-  game.open(COMBINED, { 0 })
-  game.pointAt("Poor")
-  game.change({ [0] = "-c" }, "Common")
-  expect("row disappears, another row under the mouse", game, "0:.*")
+  expect("pointing at a sign without items", game, "0:__")
 end
 
 -- A window covers the row
@@ -930,7 +873,7 @@ do
   game.pointAt("Common")
   game.pointAtBagItem("Linen Cloth")
   game.change({ [0] = "cc" })
-  expect("the tooltip of a bag item stays when the panel redraws", game, "0:__", "Linen Cloth")
+  expect("the tooltip of a bag item stays when the row redraws", game, "0:__", "Linen Cloth")
   game.open(REAGENT_WINDOW, { 5 })
   expect("the tooltip of a bag item stays when a bag opens", game, "0:__ 5:_", "Linen Cloth")
 end

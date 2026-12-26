@@ -480,7 +480,7 @@ local function measureAndDraw()
 end
 
 -- Escape does not close the window, and colorblind mode changes nothing in it.
-ns.toggleXP, ns.switchXP = ns.connectWindow(window, ns.xpButton, measureAndDraw, writeDetails, stop)
+ns.toggleXP, ns.switchXP = ns.connectWindow(window, measureAndDraw, writeDetails, stop)
 window:HookScript("OnHide", listen)
 
 -- As ns.getGoldStatus. Also returns isHighest, but no notes.
