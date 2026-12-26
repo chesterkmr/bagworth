@@ -83,7 +83,7 @@ And a check can come later or go again:
 - **For five seconds after logging in, `/reload` or a loading screen,** and until the game has told what the quests in your log ask for, no item has a check. It shows its usual sign until then. On a slow computer the five seconds begin when the game has loaded your bags.
 - **A failed quest in your log** can lose its goals. As long as such a quest is there, no item has a check at all. The same goes for a quest of which the game says nothing about its goals. Nothing tells you which quest it is.
 - **While a quest in your log asks for an item of that name,** offers it for use or has handed it out, the item has no check.
-- **If you get more of an item than was left over,** the addon forgets that it was left over. The check is gone until another quest leaves some of it. The same goes for an item that goes and comes back in the first five seconds after a loading screen, for example into the bank and out again. And if a loading screen begins while a quest is taking its items, what it leaves of them can lose the check.
+- **If you get more of an item than was left over,** the addon forgets that it was left over. The check is gone until another quest leaves some of it. The same goes for an item that goes and comes back in the first five seconds after a loading screen, for example into the bank and out again. And if a loading screen begins while a quest is taking its items, what it leaves of them can lose the check. The same goes for what is left of an item if some of it goes in these five seconds and a second loading screen begins before they are over.
 
 What is left over is noted for each character.
 

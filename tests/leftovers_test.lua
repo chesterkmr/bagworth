@@ -120,7 +120,8 @@ local function newGame(world, saved, arrival)
   -- asks for it. Writes down everything that ever had a check.
   local function describe(index)
     if not world.bags[index] then return "-" end
-    local leftover = ns.getLeftover(ns.readSlot(0, index))
+    local item = ns.readSlot(0, index) -- nil while the game does not know the bags
+    local leftover = item and ns.getLeftover(item)
     return leftover and leftover.kind .. " " .. tostring(leftover.title) or "!"
   end
   local function look()
@@ -753,6 +754,20 @@ do -- What is in the bank does not hide that something has come and gone.
   world.isBankUnknown = nil
   game.pass(4)
   expectEqual("two of three in the bank, known later", game.look(), LEFT)
+
+  -- One more has come during the loading screen. That one destroyed as many right after it changes nothing.
+  world = newWorld({ bags = { { FANG, 1 } }, bank = { { FANG, 1 } }, done = { WOLVES }, log = {} })
+  game = settle(world, { leftovers = { [FANG] = { quest = WOLVES, title = "Wolves Across the Border", left = 2 } } })
+  expectEqual("one of two in the bank", game.look(), LEFT)
+  game.quests.clickAccept(MILL)
+  game.quests.accept(MILL)
+  game.leaveWorld()
+  world.bags = { { FANG, 2 } }
+  game.enterWorld()
+  game.pass(4)
+  game.setBags({ { FANG, 1 } })
+  game.pass(4)
+  expectEqual("one of two in the bank, and a third one in the loading screen", game.look() .. game.savedItems(), "!")
 end
 do -- The new one comes in the last frame of the five seconds.
   local game, world = newLeftover({})
@@ -1005,6 +1020,23 @@ for _, seconds in ipairs({ -0.1, 0, 0.3, 0.9, 1.1, 3 }) do -- more than a second
       expectEqual("after one more login" .. at, settle(world, game.saved()).look(), isLinked and BELONGS or "!")
     end
   end
+end
+
+-- On a slow server the quest log is there only with the bags, after more than five seconds. Nothing else is noted.
+for _, arrival in ipairs({ "login", "reload" }) do
+  local world = newWorld({ log = {} })
+  local game = settle(world)
+  accept(game, CELLAR, TORCH, 0.3)
+  world.nonsense = 6
+  table.remove(world.log)
+  game = newGame(world, game.saved(), arrival)
+  game.pass(5.9)
+  table.insert(world.log, CELLAR)
+  game.fire("QUEST_LOG_UPDATE")
+  game.pass(6)
+  expectEqual("the link after a slow " .. arrival, game.savedLinks(), "900003 5006")
+  game.handIn(CELLAR)
+  expectEqual("what came for a quest, after a slow " .. arrival, game.look(), BELONGS)
 end
 
 -- The usable item of the quest. expected, then the fields of the quest and what is in the bags

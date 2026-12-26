@@ -123,6 +123,7 @@ While the game has not told yet what a quest in the log asks for, and in the fir
 #### Scenario: A slow login
 - **WHEN** the game needs ten seconds after the login until it knows what is in the bags
 - **THEN** a left over item carries the "!" at first, and the check a few seconds after that
+- **AND** an item that a quest in the log has handed out still counts as handed out by it
 
 #### Scenario: A quest that ends in a loading screen
 - **WHEN** items are left over from older quests, and the player hands in another quest that teleports the character away at once

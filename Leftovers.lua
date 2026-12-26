@@ -188,8 +188,8 @@ local function listen()
   ns.listen(eventFrame, { BAG_UPDATE = next(leftovers) ~= nil })
 end
 
--- For the time until the game settles. What it says of the bank is not certain, so what counts is the bags: if there
--- are more of an item in there than at the last look, some of it is new.
+-- For the time until the game settles. It may not know all of the bank yet, so what counts is the bags: if there are
+-- more of an item in there than at the last look, some of it is new. And if there are too many even so, with the bank.
 local function followInBags(itemID, entry)
   local inBags, all, last = C_Item.GetItemCount(itemID), count(itemID), lastLook[itemID]
   local hasMore
@@ -199,7 +199,7 @@ local function followInBags(itemID, entry)
     -- The first look. If some of it is gone already, the rest may be gone too, and what is there may have just come.
     hasMore = inBags > entry.left or all < entry.left and changes ~= changesAtLoading
   end
-  if hasMore then
+  if hasMore or all > entry.left then
     leftovers[itemID] = nil
   else
     lastLook[itemID] = { inBags = inBags, all = all }
@@ -439,12 +439,13 @@ local function callUnsettled(seconds, callback)
   end)
 end
 
--- Whether the game has loaded the bags. It does not matter as long as nothing that was noted is missing.
+-- Whether the game has loaded the bags, and with them the quest log. It does not matter if nothing that was noted is
+-- missing, and if no quest in the log has handed anything out: `settle` forgets that if the quest is not there.
 local function areBagsThere()
   for itemID, entry in pairs(leftovers) do
     if count(itemID) < entry.left then return next((readBags())) ~= nil end
   end
-  return true
+  return not next(handedOut) or next((readBags())) ~= nil
 end
 
 -- Looks at the bags again and again until the game has settled, not only at BAG_UPDATE.
@@ -454,7 +455,7 @@ local function keepLooking()
     callUnsettled(SECONDS_TO_SETTLE, settle)
   end
   tidyUp()
-  if next(leftovers) then
+  if next(leftovers) or not lastLook then
     callUnsettled(SECONDS_BETWEEN_LOOKS, keepLooking)
   end
 end
