@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: mark-item-types, mockup to try</title>
+<style>
+/* One CSS pixel is one UI unit. */
+:root { --gold: #ffd100; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 32px 48px; width: 1470px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 19px; margin: 40px 0 4px; } p { margin: 0 0 10px; max-width: 940px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.stage { background: linear-gradient(170deg, #6b5644, #4b382c 45%, #5d4634); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+.stage + .stage { margin-top: 12px; }
+figure { margin: 0; }
+figcaption { font: 600 12px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-bottom: 12px; max-width: 430px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; align-items: center; font: 600 13px system-ui, sans-serif; }
+.controls span { margin-left: 14px; } .controls span:first-child { margin-left: 0; }
+.controls button { font: inherit; padding: 5px 10px; border: 1px solid #a79f92; background: #fff; color: #2a2520; border-radius: 4px; cursor: pointer; }
+.controls button[aria-pressed=true] { background: #2a4d63; border-color: #2a4d63; color: #fff; }
+button:focus-visible { outline: 3px solid #27bfff; }
+
+/* ---------- drawn by hand after the game's parts, shared with the other mockups ---------- */
+.ui { font-family: "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif; font-weight: 600; line-height: 1; color: #fff; text-shadow: 1px 1px 0 #000; font-size: 12px; white-space: nowrap; user-select: none; cursor: default; }
+.num, .grid text { font-family: "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", sans-serif; font-weight: 700; font-size: 14px; }
+.num { text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000, 1px 1px #000; }
+.coin { display: inline-block; width: .93em; height: .93em; border-radius: 50%; margin-left: .1em; vertical-align: -.13em; box-shadow: inset 0 0 0 .08em rgba(0,0,0,.35), 0 0 1px #000; }
+.coin.g { background: linear-gradient(150deg, #fff0a0, #f2b81f 45%, #a96a08); } .coin.s { background: linear-gradient(150deg, #fff, #b9c0c7 45%, #6d757d); } .coin.c { background: linear-gradient(150deg, #ffcf9f, #c9723a 45%, #7a3a14); }
+.frame { position: absolute; inset: -3px 0 0 0; z-index: -1; border-radius: 5px; background: #242021; box-shadow: 0 0 0 1px #120b05, inset 0 0 0 1px #c6a064, inset 0 0 0 4px #80602f, inset 0 0 0 5px #1a1008; }
+.frame::after { content: ""; position: absolute; left: 5px; right: 5px; top: 5px; height: 21px; background: linear-gradient(#24190f, #1a110a); border-bottom: 3px solid #8a6838; box-shadow: 0 1px 0 #120b05; }
+.bag { position: relative; isolation: isolate; width: 430px; } .bag > * { position: absolute; }
+.name { left: 35px; right: 54px; top: 5px; height: 14px; text-align: center; color: var(--gold); line-height: 14px; }
+.face { left: -6px; top: -2px; width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #a5773f, #59371a 70%); box-shadow: inset 0 0 0 1px #c6a064, inset 0 0 0 4px #80602f, inset 0 0 0 5px #1a1008, 0 0 0 1px #120b05; }
+.face::after { content: ""; position: absolute; left: 11px; top: 13px; width: 18px; height: 15px; border-radius: 3px 3px 7px 7px; background: #c99a5b; box-shadow: inset 0 5px 0 #8b5e2d; }
+.x { right: 0; top: -2px; width: 27px; height: 26px; border-radius: 5px; background: linear-gradient(#a81610, #5b0604); box-shadow: inset 0 0 0 1px #17100b, inset 0 0 0 3px #c3ab94, inset 0 0 0 4px #2a0402; }
+.x::before, .x::after { content: ""; position: absolute; left: 6px; top: 11px; width: 15px; height: 4px; background: #f6c93b; transform: rotate(45deg); } .x::after { transform: rotate(-45deg); }
+.key { left: 378px; top: 0; width: 22px; height: 22px; border-radius: 4px; background: linear-gradient(#7d0505, #560202); box-shadow: inset 0 0 0 1px #0a0909, inset 0 0 0 2px #5c5d61, inset 0 0 0 3px #0d0202; }
+.key::after { content: ""; position: absolute; left: 4.5px; top: 5px; width: 13px; height: 12px; border-radius: 50%; background: linear-gradient(150deg, #ffe45a, #e2ab14 50%, #a87706); box-shadow: 0 0 0 .5px #4a3200; }
+.search { left: 57px; right: 38px; top: 37px; height: 20px; border-radius: 5px; background: #100d0d; box-shadow: inset 0 0 0 1px #8f7a62; color: #6f6a66; line-height: 20px; padding-left: 24px; } .search.typed { color: #fff; }
+.search::before { content: ""; position: absolute; left: 9px; top: 5px; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 2px #8b8681; }
+.search::after { content: ""; position: absolute; left: 15px; top: 13px; width: 5px; height: 2px; background: #8b8681; transform: rotate(45deg); }
+.sort { right: 13px; top: 39px; width: 20px; height: 18px; border-radius: 3px; background: linear-gradient(#5a584f, #2f2d29); box-shadow: inset 0 0 0 1px #8d8f8c; }
+.sort::before { content: ""; position: absolute; left: 3px; top: 7px; width: 11px; height: 8px; border-radius: 2px 5px 3px 3px; background: linear-gradient(120deg, #f0dc2e, #a88d10); }
+.money { left: 8px; right: 8px; bottom: 8px; height: 16px; border-radius: 5px; background: #0f0c0c; box-shadow: inset 0 0 0 1px #6f604d; display: flex; justify-content: flex-end; align-items: center; gap: 5px; padding-right: 5px; }
+.grid { left: 7px; top: 75px; overflow: visible; display: block; text-shadow: none; }
+.grid text { fill: #fff; stroke: #000; stroke-width: 2.4px; stroke-linejoin: round; paint-order: stroke; }
+.strip { display: inline-block; background: #242021; border-radius: 5px; padding: 8px; box-shadow: 0 0 0 1px #120b05, inset 0 0 0 1px #6f5a3a; } .strip svg { display: block; }
+.tip { position: relative; pointer-events: none; width: max-content; background: rgba(9,12,24,.95); border-radius: 5px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8d8a84, inset 0 0 0 2px #23252c; padding: 10px; line-height: 1.25; font-size: 12px; z-index: 60; }
+.tip > * { display: block; font-style: normal; max-width: 290px; white-space: normal; } .tip > * + * { margin-top: 3px; } .tip > :first-child { font-size: 14px; }
+.tip .n, .tip b { color: var(--gold); font-weight: 600; } .tip .do { color: #1eff00; } .tip svg { width: 15px; height: 15px; vertical-align: -3px; margin-right: 3px; overflow: visible; }
+.tip .leg { display: flex; align-items: center; height: 15px; margin-top: 0; } .tip .leg svg { width: 14px; height: 14px; margin-right: 5px; vertical-align: 0; }
+.tip.free { position: absolute; }
+.mouse { position: absolute; z-index: 70; width: 17px; height: 22px; pointer-events: none; }
+.row2 { display: flex; gap: 14px; align-items: center; }
+.means { display: grid; grid-template-columns: repeat(11, 1fr); gap: 10px; } .means > div { width: 108px; color: #fff; font: 12px/1.3 system-ui, sans-serif; text-shadow: 0 1px 2px #000; } .means b { display: block; font-size: 13px; margin: 8px 0 2px; }
+.deu { filter: url(#deu); } .gray { filter: grayscale(1); }
+
+/* ---------- the page in the game's options, as approved in add-options-page ---------- */
+.rbtn { border: 0; font: inherit; color: var(--gold); text-shadow: inherit; border-radius: 3px; background: linear-gradient(#a3221a, #7a130d 45%, #4e0805); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #b9846a, inset 0 0 0 2px #3a0402; }
+.rbtn:disabled { color: #808080; background: linear-gradient(#4b4a48, #343331 45%, #242322); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #77736c, inset 0 0 0 2px #1a1918; }
+.cv { position: relative; width: 665px; height: 601px; background: #0c0b0b; box-shadow: 0 0 0 1px #000, 0 0 0 2px #4d4942; }
+.cv .head { position: absolute; left: 7px; top: 22px; font-size: 20px; } .cv .defaults { position: absolute; right: 36px; top: 16px; width: 96px; height: 22px; padding: 0; }
+.cv .line { position: absolute; left: 17px; top: 50px; width: 630px; height: 1px; background: linear-gradient(90deg, transparent, #8b8069 12%, #8b8069 88%, transparent); }
+.set { position: absolute; left: 10px; top: 62px; width: 635px; } .set > * + * { margin-top: 9px; }
+.sec { height: 45px; padding: 16px 0 0 7px; font-size: 16px; }
+.line2 { position: relative; height: 26px; } .line2::before { content: ""; position: absolute; inset: 0 5px 0 -10px; background: rgba(255,255,255,.1); display: none; } .line2:hover::before, .line2.is-hover::before { display: block; } .line2.tall { height: 53px; } .line2.tall::before { display: none !important; }
+.lab { position: absolute; left: 37px; width: 196px; top: 0; bottom: 0; display: flex; align-items: center; color: var(--gold); } .lab.kid { left: 52px; width: 181px; font-size: 10px; }
+.cb { position: absolute; left: 238px; top: -1px; width: 30px; height: 29px; border: 0; padding: 0; background: none; cursor: default; }
+.cb::before { content: ""; position: absolute; left: 5px; top: 4px; width: 20px; height: 20px; border-radius: 3px; background: linear-gradient(#0b0a0a, #1c1a18); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8f8672, inset 0 0 0 2px #2b2824; }
+.cb.on::after { content: ""; position: absolute; left: 11px; top: 3px; width: 7px; height: 14px; border: solid #ffd100; border-width: 0 3px 3px 0; transform: rotate(40deg); filter: drop-shadow(1px 1px 0 #000); }
+.dd { position: absolute; left: 271px; top: 0; width: 220px; height: 25px; display: flex; align-items: center; justify-content: center; color: var(--gold); border-radius: 4px; background: linear-gradient(#33312e, #1d1c1a 60%, #151413); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6f695e; }
+.st { position: absolute; top: 0; width: 26px; height: 25px; border-radius: 4px; background: linear-gradient(#33312e, #1d1c1a 60%, #151413); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #6f695e; } .st.back { left: 240px; filter: grayscale(1) brightness(.6); } .st.next { left: 495px; }
+.st::before { content: ""; position: absolute; left: 8px; top: 7.5px; border: 5px solid transparent; border-right: 8px solid #e8c04a; border-left: 0; } .st.next::before { left: 10px; border-left: 8px solid #e8c04a; border-right: 0; }
+.show { position: absolute; left: 240px; top: 0; width: 281px; height: 53px; background: rgba(9,12,24,.95); border-radius: 5px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #8d8a84, inset 0 0 0 2px #23252c; display: flex; align-items: center; justify-content: center; }
+.show svg { overflow: visible; } .show .sample { display: flex; align-items: center; gap: 8px; width: 253px; } .show .sample .num { margin-left: auto; }
+.push { position: absolute; left: 278px; top: 2px; width: 200px; height: 22px; padding: 0; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="deu"><feColorMatrix type="matrix" values=".367322 .860646 -.227968 0 0  .280085 .672501 .047413 0 0  -.01182 .04294 .968881 0 0  0 0 0 1 0"/></filter>
+  <symbol id="mouse" viewBox="0 0 17 22"><path d="M1 1l14 11-6 1 4 7-3 1-4-7-5 4z" fill="#e8d9b0" stroke="#1a1208" stroke-width="1.4"/></symbol>
+</svg>
+<header>
+  <h1>Baggregate: a sign for the type of every item</h1>
+  <p>Change <code>mark-item-types</code>. Every item in the open bags carries a small round sign in the upper right corner of its slot. The picture says what it is, the ring has the color of its quality. A quest item that is left over from a quest you have done has a light sign with a check instead of the dark one with "!". The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit, and the slots are 37 wide as in the game.</p>
+  <p class="warn"><b>This is an approximation.</b> The game's bags, icons, signs and fonts are not copied here. They are redrawn by hand, so places and sizes are close, while fonts, art and colors differ in the game. The sizes were chosen with the real art of this client, drawn at real size beside each other.</p>
+</header>
+<main id="page"></main>
+
+<script>
+// ==== shapes: begin (plain SVG, 32 by 32 for the item pictures, around 0/0 for the signs) ====
+const Q = ["#9d9d9d", "#ffffff", "#1eff00", "#0070dd", "#a335ee"], NAMES = ["Poor", "Common", "Uncommon", "Rare", "Epic"];
+const EDGE = [null, "#a8a8a8", "#1eff00", "#0070dd", "#a335ee"]; // the border the game puts on a slot. None for Poor
+const GLOW = ["#ffffff", "#ffffff", "#1eff00", "#1f8bff", "#b45cff"];
+const bgd = color => `<rect width="32" height="32" fill="${color}"/>`;
+const p = (d, fill, more = "") => `<path d="${d}" fill="${fill}" ${more}/>`;
+const l = (d, color, width) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+const c = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+const e = (x, y, rx, ry, fill) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}"/>`;
+const flask = (glass, juice, ground) => bgd(ground) + p("M13 4L19 4L19 12C25 15 26 19 26 22C26 27 22 29 16 29C10 29 6 27 6 22C6 19 7 15 13 12Z", glass) + p("M8 19L24 19C26 25 22 27 16 27C10 27 6 25 8 19Z", juice);
+const scales = (a, b) => bgd(b) + [[8, 9], [24, 9], [16, 16], [8, 24], [24, 24]].map(([x, y]) => p(`M${x} ${y - 9}L${x + 8} ${y}L${x} ${y + 8}L${x - 8} ${y}Z`, a) + l(`M${x} ${y - 9}L${x} ${y + 8}`, b, 1.2)).join("");
+const ART = {
+  hearth: bgd("#14181c") + e(16, 17, 13, 11, "#3b434b") + l("M10 18C10 11 21 10 22 17C22 23 14 23 15 18", "#7fb6d8", 2.4),
+  pumpkin: bgd("#1a120c") + e(16, 19, 13, 10, "#d9731a") + e(16, 19, 6, 10, "#f0912c") + p("M15 10L13 4L18 5L18 10Z", "#5f7a2a"),
+  horse: bgd("#2c4058") + p("M10 30L8 16L12 6L15 9L19 7L21 12L26 20L23 24L17 21L20 30Z", "#8d5b38") + p("M12 6L9 14L10 28L6 26L6 12Z", "#3c2415") + c(18, 13, 1.4, "#120a05"),
+  poison: bgd("#040a05") + p("M29 2L24 14L12 24L8 20L18 9Z", "#3d8a34") + p("M29 2L16 14L10 21L13 23L24 13Z", "#8be06a") + p("M8 20L12 24L5 29L3 27Z", "#6b5a2c"),
+  fire: bgd("#240b06") + p("M16 2C20 9 27 13 25 22C24 28 20 30 16 30C10 30 6 26 7 20C8 15 12 14 12 8C15 9 16 6 16 2Z", "#e2551a") + p("M16 14C19 18 21 20 20 24C19 28 13 28 12 24C12 20 15 19 16 14Z", "#ffd24a"),
+  mug: bgd("#17110f") + p("M6 9L24 9L22 28L9 28Z", "#8a5a34") + e(15, 9, 9, 3.4, "#b13a6a") + l("M24 13C30 13 29 23 23 22", "#8a5a34", 2.6),
+  bandage: bgd("#10161c") + e(16, 9, 9, 4, "#e9e6da") + p("M7 9L25 9L24 26L8 26Z", "#c9c4b2") + e(16, 9, 4, 1.8, "#77725f") + l("M8 16L24 19", "#8f8a78", 1.4),
+  bowl: bgd("#101214") + p("M3 13L29 13C28 23 23 27 16 27C9 27 4 23 3 13Z", "#77706a") + e(16, 13, 13, 4.4, "#b9b0a2") + e(16, 13.6, 10, 3, "#7a4a22"),
+  snow: bgd("#0c1828") + c(16, 17, 11, "#c5daee") + c(13, 14, 6, "#ffffff") + c(21, 21, 3, "#9fbcd8"),
+  meat: bgd("#160c0c") + e(17, 16, 12, 9, "#b03a3a") + e(17, 15, 8, 5, "#dc7a76") + c(20, 15, 2.6, "#efe6d6"),
+  sword: bgd("#12342e") + p("M28 2L27 9L14 22L10 18L22 5Z", "#dfe9ee") + l("M6 16L16 26", "#e0b050", 3) + l("M10 22L4 28", "#8a5a2c", 3.4),
+  knife: bgd("#0a0a0b") + p("M4 5C14 5 22 11 24 18L20 22C16 15 10 11 4 5Z", "#cfd5da") + l("M20 19L28 27", "#9b5f2c", 4),
+  pick: bgd("#0a0a0b") + l("M8 29L20 10", "#8d6234", 3.2) + p("M8 6C16 2 24 6 29 15C22 11 16 10 11 12Z", "#c9ced3"),
+  naga: scales("#6d5a8c", "#2c2440"), whelp: scales("#d8413c", "#5c1414"), deviate: scales("#7b6a74", "#3b3038"),
+  mace: bgd("#0c0c0d") + l("M27 28L15 15", "#7b5b36", 3.4) + c(11, 11, 7.6, "#5b5e63") + c(9, 9, 3, "#8b8f95") + p("M2 11L5 8L5 14ZM11 2L8 5L14 5Z", "#5b5e63"),
+  hat: bgd("#0a1a0c") + p("M5 22C7 8 18 4 27 12C30 16 29 22 26 26L23 24C24 19 23 16 20 15L24 22Z", "#1f9a35") + e(14, 23, 11, 4.4, "#eef1ee") + c(26, 27, 3.4, "#ffffff"),
+  talon: bgd("#0a0c10") + p("M5 6C14 6 20 14 18 27C14 20 10 14 5 6Z", "#aab4bf") + p("M14 4C23 6 27 14 25 26C22 18 19 11 14 4Z", "#d5dce3"),
+  hide: bgd("#241309") + p("M6 5L12 8L20 8L26 5L25 14L28 26L20 24L16 28L12 24L4 26L7 14Z", "#a55f33"),
+  hood: bgd("#0c0a10") + p("M16 3C25 5 28 14 27 29L5 29C4 14 7 5 16 3Z", "#8a7442") + p("M16 9C21 11 22 18 21 29L11 29C10 18 11 11 16 9Z", "#050407"),
+  dust: bgd("#0c1c08") + p("M3 28C8 25 9 12 16 6C22 12 24 25 29 28Z", "#79c33c") + p("M9 28C13 24 13 16 16 11C19 16 20 24 23 28Z", "#d9f7a6"),
+  recipe: bgd("#254512") + p("M6 10L22 5L27 18L11 25Z", "#e1cfa0") + e(9, 18, 4, 8, "#bfa671") + p("M18 14L24 13L25 27L21 24L18 28Z", "#3b7ec0"),
+  cloak: bgd("#0b1424") + p("M9 4L23 4L28 28L18 25L4 28Z", "#4a62a8") + p("M12 6L20 6L21 26L12 25Z", "#1b2446") + c(16, 6, 2.6, "#d9c27a"),
+  phial: flask("#d8e6b4", "#a8c72c", "#1c2008"), blue: flask("#d2ecf8", "#3f93cf", "#08131c"), red: flask("#e8c9c4", "#c0161c", "#160506"), mana: flask("#c4d2ee", "#2348c4", "#050a18"),
+  banner: bgd("#1a0a0a") + l("M7 3L7 30", "#b88f54", 2.4) + p("M8 5L27 8L24 15L28 24L8 21Z", "#c22a24") + c(17, 14, 3.4, "#e8c76a"),
+  letter: bgd("#140d08") + p("M9 7L26 3L30 20L13 25Z", "#e6d6ac") + l("M13 11L24 8M14 15L26 12M15 19L24 17", "#8d7a50", 1.3) + c(23, 21, 3.6, "#b3221c"),
+  crate: bgd("#0e0b08") + p("M4 10L20 5L28 9L28 25L13 29L4 24Z", "#7d7468") + l("M4 10L13 14L28 9M13 14L13 29", "#3f392f", 1.8),
+  boots: bgd("#120d0a") + p("M10 4L19 4L19 18L28 22L28 27L10 27Z", "#8b5a3c") + l("M10 9L19 9M10 24L28 24", "#4c2d1a", 2),
+  scraps: bgd("#1a0d09") + p("M3 8L12 4L16 9L27 6L29 17L23 20L26 28L12 27L8 20L3 21Z", "#9b5240") + c(12, 13, 2.6, "#1a0d09") + c(20, 21, 2, "#1a0d09"),
+  keg: bgd("#0f0a06") + e(16, 7, 9, 3.4, "#a67844") + p("M7 7L25 7C28 13 28 19 25 26L7 26C4 19 4 13 7 7Z", "#7c5229") + l("M5 12L27 12M5 21L27 21", "#9ba0a4", 2),
+  blade: bgd("#0a0c14") + p("M4 3L13 6L25 22L21 26L6 13Z", "#8fa3cf") + p("M4 3L25 22L21 26Z", "#dde7fa") + l("M20 27L27 20", "#c39a3e", 2.6),
+  rod: bgd("#170606") + l("M6 28L20 12", "#c89a3c", 3) + c(22, 9, 6, "#d8301f") + c(21, 7.6, 2.4, "#ffb09a"),
+  skull: bgd("#171310") + p("M16 4C25 4 28 11 26 18L22 21L22 27L10 27L10 21L6 18C4 11 7 4 16 4Z", "#d8cfb4") + c(12, 15, 3, "#1b130c") + c(20, 15, 3, "#1b130c") + l("M14 27L14 23M18 27L18 23", "#1b130c", 1.4),
+  chest: bgd("#1c4a24") + p("M4 14C4 8 9 6 16 6C23 6 28 8 28 14L28 26L4 26Z", "#d8c04c") + l("M4 15L28 15", "#6b5a18", 2.4) + c(16, 16, 3, "#46390c"),
+  pouch: bgd("#0f0a07") + p("M7 12C9 6 23 6 25 12L28 24C28 29 4 29 4 24Z", "#b9803a") + p("M6 13L26 13L23 20L9 20Z", "#8a5820") + c(16, 20, 2, "#e3d3a4"),
+  shard: bgd("#2a0c04") + p("M20 2L26 9L14 30L8 24Z", "#ff9d52") + p("M20 2L14 30L12 16Z", "#fff1d8"),
+  paper: bgd("#101a1c") + p("M7 4L25 6L24 28L6 26Z", "#b8d8d4") + l("M10 10L21 11M10 15L21 16M10 20L18 21", "#4a7a78", 1.6),
+  rocket: bgd("#04060e") + e(18, 13, 5, 9, "#4f7cf0") + p("M13 20L23 20L25 27L11 27Z", "#a9c1ff"),
+  feather: bgd("#070707") + p("M27 3C16 5 8 14 7 25L10 25C20 22 26 13 27 3Z", "#a9a9a6") + l("M5 29L23 8", "#4c4c4a", 1.4),
+  ring: bgd("#150b22") + `<circle cx="16" cy="19" r="8" fill="none" stroke="#a89ad8" stroke-width="3.4"/>` + p("M12 9L16 4L20 9L16 13Z", "#c06cf0"),
+  key: bgd("#050506") + `<circle cx="22" cy="10" r="5" fill="none" stroke="#c6cbd0" stroke-width="3"/>` + l("M18 14L6 26M9 23L12 26", "#c6cbd0", 3),
+  fang: bgd("#2c3a1c") + p("M7 5C17 4 25 13 24 28C15 22 8 15 7 5Z", "#efe3c4") + l("M11 8C17 12 20 17 22 24", "#a08c6c", 1.5),
+  arrows: bgd("#0b0d10") + l("M4 28L22 10M9 30L27 14M3 21L19 5", "#8f7a55", 1.6) + p("M27 4L25 13L18 7ZM31 10L28 17L23 12ZM23 0L22 8L15 3Z", "#cfd6dc"),
+  note: bgd("#2a2114") + p("M7 5L25 7L24 27L6 26Z", "#d9c79a") + l("M10 11L21 12M10 16L21 17M10 21L17 21", "#7c6a40", 1.6),
+  coin: bgd("#0d0a06") + e(16, 17, 11, 9, "#a8771c") + e(16, 15, 11, 9, "#e8b93a") + e(16, 15, 6, 5, "#b98a1c"),
+  watch: bgd("#0c1626") + c(16, 18, 10, "#d9a93a") + c(16, 18, 7, "#f1ead6") + l("M16 18L16 13M16 18L20 20", "#2a2016", 1.6) + c(16, 6, 2.4, "#d9a93a"),
+  helm: bgd("#10240f") + p("M6 27L6 14C6 7 10 4 16 4C22 4 26 7 26 14L26 27L19 27L19 18L13 18L13 27Z", "#a9b3a2") + l("M16 4L16 16", "#5c6a56", 2),
+};
+const SIGN = { // each lies in a circle of 6.5 around 0/0, as large as the real art is drawn
+  weapon: p("M-5.2 -5.2L-2.4 -4.5L2.3 .9L.9 2.3L-4.5 -2.4Z", "#c3ccd6") + l("M-5.2 -5.2L1.6 1.6", "#7f8a96", .7) + l("M-.6 3.4L3.4 -.6", "#e8b03c", 1.4) + l("M2 2L4.2 4.2", "#a8431f", 1.7) + c(4.6, 4.6, 1, "#e8b03c"),
+  armor: p("M0 -6C2 -5 3.6 -4.7 5.2 -4.7C5.2 1 4 4.2 0 6C-4 4.2 -5.2 1 -5.2 -4.7C-3.6 -4.7 -2 -5 0 -6Z", "#5d6064") + p("M0 -4.4C1.4 -3.7 2.6 -3.5 3.8 -3.5C3.7 .8 2.8 3 0 4.4C-2.8 3 -3.7 .8 -3.8 -3.5C-2.6 -3.5 -1.4 -3.7 0 -4.4Z", "#a5a9ad"),
+  use: `<g transform="rotate(45)">` + p("M-1.5 -6.4L1.5 -6.4L1.5 -3.8L-1.5 -3.8Z", "#dcb768") + p("M-2 -3.6L2 -3.6L2 3.4C2 6.6 -2 6.6 -2 3.4Z", "#d6fff4") + p("M-1.5 -1.6L1.5 -1.6L1.5 3.4C1.5 5.8 -1.5 5.8 -1.5 3.4Z", "#2fc3a9") + `</g>`,
+  mat: p("M-3.5 3.5C-5 -1 -1 -4.9 5 -4.9C4.9 1 1 5 -3.5 3.5Z", "#58b334") + p("M-3.5 3.5C1 5 4.9 1 5 -4.9Z", "#3a8a22") + l("M-4.8 4.8L3 -3", "#1d5512", .9),
+  recipe: p("M-3 -5.4L4.6 -4.6L3.6 3L-3.4 2.4Z", "#d8b578") + l("M-1.4 -3L2.8 -2.5M-1.6 -.8L2.6 -.3", "#7e5c2c", .8) + p("M-4.8 1.8L2.8 2.6L2.6 5.5L-4.8 4.8Z", "#b08548") + l("M-4.6 2.9L2.6 3.7", "#7e5c2c", .6),
+  quest: p("M-2.4 -5.8L2.4 -5.8C2.6 -3 1.4 0 1.1 2L-1.1 2C-1.4 0 -2.6 -3 -2.4 -5.8Z", "#ffcc14") + c(0, 4.3, 1.6, "#ffb400"),
+  left: p("M-5.8 .2L-3.6 -1.8L-1.7 .7L4.8 -5L6 -3.4L-1.5 4.9Z", "#000000"),
+  key: `<circle cx="1.9" cy="-1.9" r="2.2" fill="none" stroke="#d3d8dc" stroke-width="1.7"/>` + l("M.2 -.2L-4.3 4.3M-3 3L-1.6 4.4", "#d3d8dc", 1.6),
+  bag: p("M-4.4 -3.6C-3 -6.2 3 -6.2 4.4 -3.6L5.4 4C5.2 5.9 -5.2 5.9 -5.4 4Z", "#b5732c") + p("M-4.9 -2.8L4.9 -2.8L3.8 1.2L-3.8 1.2Z", "#7f4c1a") + p("M-1 0L1 0L1 2.6L-1 2.6Z", "#e2dac6"),
+  junk: e(0, 0, 5.2, 4.5, "#8f5f08") + e(0, -.5, 5.2, 4, "#f4b41e") + e(0, -.6, 2.8, 2, "#ffd95c"),
+  other: p("M-2.6 -5.8L2.2 -6L1.2 -2.2L-1.2 -2.2Z", "#9b6a3e") + p("M-1.2 -2.4L1.2 -2.4C5.4 0 5.6 6 0 6C-5.6 6 -5.4 0 -1.2 -2.4Z", "#c08a58") + l("M-1.8 -2.2L1.8 -2.2", "#a3271b", 1.4),
+  gold: p("M-5.6 .2L-3.5 -1.7L-1.7 .7L4.6 -4.8L5.7 -3.3L-1.5 4.7Z", "#ffcc14"),
+  plus: p("M-1.6 -5.4L1.6 -5.4L1.6 -1.6L5.4 -1.6L5.4 1.6L1.6 1.6L1.6 5.4L-1.6 5.4L-1.6 1.6L-5.4 1.6L-5.4 -1.6L-1.6 -1.6Z", "#ffcc14"),
+  clock: `<circle cx="0" cy="0" r="4.9" fill="none" stroke="#e8e8e8" stroke-width="1.6"/>` + l("M0 -3L0 .4L2.6 .4", "#e8e8e8", 1.3),
+  ask: l("M-2.5 -3.3C-2.3 -6.4 3.1 -6.2 2.7 -2.7C2.5 -.8 0 -.8 0 1.9", "#4c4c4c", 2) + c(0, 4.7, 1.3, "#4c4c4c"),
+};
+// ==== the slot, bottom to top as in the game ====
+const dimmed = (hex, by) => `rgb(${[1, 3, 5].map(at => Math.round(parseInt(hex.slice(at, at + 2), 16) * by)).join(",")})`;
+const frame = (color, grow, height = 37, soft = 1) => [[1, 1, 2], [2.5, .45 * soft, 1.5], [4, .3 * soft, 1.5], [5.5, .16 * soft, 1.5]].map(([at, alpha, width]) =>
+  `<rect x="${at - grow}" y="${at - grow}" width="${37 + 2 * (grow - at)}" height="${height + 2 * (grow - at)}" rx="2.5" fill="none" stroke="${color}" stroke-width="${width}" opacity="${alpha}"/>`).join("");
+// kind: "" as decided, "white" the first idea, "bare" without a ring. left: which picture a leftover has
+const sign = (item, { kind = "", left = "left" } = {}) => {
+  const isLeft = item.sign === "left", q = item.q, isPlain = q < 2;
+  const picture = SIGN[isLeft ? left : item.sign], isLight = isLeft && left === "left";
+  const ring = kind === "bare" ? 0 : kind === "white" || !isPlain ? 1.5 : 1;
+  return `<g transform="translate(29 8)">${ring ? c(0, 0, 8, isPlain && kind !== "white" ? dimmed(Q[q], .7) : Q[q]) : ""}${c(0, 0, 8 - ring, isLight ? "#cccccc" : "#000000")}${picture}</g>`;
+};
+// how: "" | dim (the game: search, bank, enchanting) | lit | dark (our highlight)
+const slot = (item, how = "", o = {}) => {
+  const black = (alpha, grow = 0) => `<rect x="${-grow}" y="${-grow}" width="${37 + 2 * grow}" height="${37 + 2 * grow}" fill="#000000" opacity="${alpha}"/>`;
+  const reach = o.oldLayer ? 0 : 1;
+  let out = `<rect x="0" y="0" width="37" height="37" rx="3" fill="#0e0c0b"/><rect x=".5" y=".5" width="36" height="36" rx="3" fill="none" stroke="#3b352e" stroke-width="1"/>`;
+  if (!item) return out + (how === "dark" ? black(.6, reach) : "");
+  const has = flag => (item.flags || "").includes(flag);
+  out += `<g transform="scale(1.15625)">${ART[item.art]}</g>`;
+  if (EDGE[item.q] && !has("L")) out += `<rect x="1" y="1" width="35" height="35" rx="2.5" fill="none" stroke="${EDGE[item.q]}" stroke-width="2"/>`;
+  if (has("p")) out += p("M24.5 1L36 1L36 12.5ZM1 24.5L1 36L12.5 36Z", "#f7d6ef"); // the game's pale corners on cosmetic items
+  if (item.n > 1) out += `<text x="32" y="33" text-anchor="end">${item.n}</text>`;
+  if (has("s")) out += frame("#e0a92e", 0, 38) + `<g transform="translate(7.5 19) scale(2.3)">${SIGN.quest}</g>`;
+  if (has("q")) out += frame("#e0a92e", 0, 38);
+  if (has("v")) out += `<g transform="translate(11 9) scale(1.6)">${SIGN.junk}</g>`; // the game's coin at a vendor
+  if (has("n")) out += frame("#ffffff", 1, 37, .8); // new item
+  if (how.includes("dim")) out += black(.8);
+  if (has("c")) out += p("M18.5 18.5L18.5 0L37 0L37 37L6 37Z", "#000000", `opacity=".62"`) + `<text x="18.5" y="24" text-anchor="middle">21m</text>`;
+  if (!o.off && !has("L")) out += sign(item, o) + (how.includes("dim") ? `<circle cx="29" cy="8" r="8" fill="#000000" opacity=".8"/>` : "");
+  if (has("i")) out += `<text x="35" y="12" text-anchor="end">47</text>`; // another addon in the same corner
+  if (how.includes("lit")) out += frame(GLOW[item.q], 1).repeat(o.strong ? 2 : 1);
+  if (how.includes("dark")) out += black(.6, reach);
+  return out;
+};
+// name, picture, quality, count, sign, flags (q quest frame, s starts a quest, n new, c cooldown, p cosmetic), type, reason
+const I = (name, art, q, n, sign, flags = "", type = "", why = "") => ({ name, art, q, n, sign, flags, type, why });
+const A = "Wolves Across the Border", B = "The Lost Caravan", C = "The Burning Cellar";
+const ITEMS = [
+  I("Hearthstone", "hearth", 1, 1, "other", "c", "Miscellaneous"), I("Harvest Pumpkin", "pumpkin", 1, 19, "use", "", "Food"), I("Chestnut Mare Bridle", "horse", 3, 1, "other", "", "Mount"), I("Crippling Poison", "poison", 1, 20, "use", "", "Consumable"),
+  I("Crippling Poison", "poison", 1, 8, "use", "", "Consumable"), I("Essence of Fire", "fire", 2, 4, "mat", "", "Elemental"), I("Moonberry Juice", "mug", 1, 20, "use", "", "Drink"), I("Heavy Silk Bandage", "bandage", 1, 12, "use", "", "Bandage"),
+  I("Dig Rat Stew", "bowl", 1, 2, "use", "", "Food"), I("Snowball", "snow", 1, 4, "use", "", "Consumable"), I("Chunk of Boar Meat", "meat", 1, 5, "mat", "", "Meat"), I("Knightly Longsword", "sword", 2, 1, "weapon", "", "Sword"), I("Skinning Knife", "knife", 1, 1, "weapon", "", "Dagger"),
+  I("Mining Pick", "pick", 1, 1, "weapon", "", "Tool"), I("Naga Scale", "naga", 1, 11, "mat", "", "Leather"), I("Cracked Mace", "mace", 0, 1, "weapon", "", "Mace"), I("Green Winter Hat", "hat", 2, 1, "armor", "p", "Head"), I("Red Whelp Scale", "whelp", 1, 4, "mat", "", "Leather"),
+  I("Deviate Scale", "deviate", 1, 4, "mat", "", "Leather"), I("Severed Talon", "talon", 0, 6, "junk", "", ""), I("Heavy Leather", "hide", 1, 14, "mat", "", "Leather"), I("Hood of the Deep", "hood", 4, 1, "armor", "", "Head"), I("Vision Dust", "dust", 1, 15, "mat", "", "Enchanting"),
+  I("Recipe: Elixir of Giant Growth", "recipe", 2, 1, "recipe", "", "Alchemy"), I("Dragonscale Cloak", "cloak", 3, 1, "armor", "", "Back"), I("Crystal Phial", "phial", 1, 1, "quest", "q", "Quest Item"), I("Phial of Scrying", "blue", 1, 1, "quest", "qn", "Quest Item"), I("Scourge Banner", "banner", 1, 1, "quest", "q", "Quest Item"),
+  I("Crumpled Letter", "letter", 1, 1, "quest", "s", "This Item Begins a Quest"), I("Supply Crate", "crate", 1, 1, "quest", "q", "Quest Item"), I("Superior Healing Potion", "red", 1, 2, "use", "", "Potion"), I("Mana Potion", "mana", 1, 2, "use", "", "Potion"), I("Twill Boots", "boots", 0, 1, "armor", "", "Feet"),
+  I("Ruined Leather Scraps", "scraps", 1, 20, "mat", "", "Leather"), I("Ember Keg", "keg", 1, 1, "left", "q", "Quest Item", "C"), I("Old Family Blade", "blade", 1, 1, "quest", "q", "Quest Item"), I("Rod of Order", "rod", 1, 1, "quest", "q", "Quest Item"), I("Bleached Skull", "skull", 1, 14, "quest", "q", "Quest Item"),
+  I("Steel Lockbox", "chest", 2, 1, "other", "", "Miscellaneous"), I("Small Brown Pouch", "pouch", 1, 1, "bag", "", "6 Slot Bag"), I("Large Radiant Shard", "shard", 3, 1, "mat", "", "Enchanting"), I("Scroll of Agility II", "paper", 1, 10, "use", "", "Scroll"), I("Blue Firework", "rocket", 1, 20, "use", "", "Consumable"),
+  I("Ruffled Feather", "feather", 0, 5, "junk", "", ""), I("Ring of the Shadow", "ring", 2, 1, "armor", "", "Finger"), I("Skeleton Key", "key", 1, 1, "key", "", "Key"), I("Gray Wolf Fang", "fang", 1, 3, "left", "q", "Quest Item", "A"), I("Rough Arrow", "arrows", 1, 150, "weapon", "", "Projectile")];
+const LETTER = I("Torn Shipping Order", "letter", 1, 1, "left", "s", "This Item Begins a Quest", "B");
+// The slots of a combined bag, ten in a row, first row two short. rows: how many are drawn. how: state of an item
+const grid = ({ rows = 8, how = () => "", ...o } = {}) => {
+  let out = "";
+  for (let at = 2; at < rows * 10; at++) out += `<g data-i="${at - 2}" transform="translate(${at % 10 * 42} ${Math.floor(at / 10) * 42})">${slot(ITEMS[at - 2], how(ITEMS[at - 2]), o)}</g>`;
+  return out;
+};
+const line = (items, o = {}) => items.map((item, index) => `<g transform="translate(${index * 42} 0)">${slot(item, o.how ? o.how(item, index) : "", o)}</g>`).join("");
+// ==== shapes: end ====
+
+const items = name => ITEMS.find(item => item.name === name);
+const quest = ITEMS.filter(item => /[qs]/.test(item.flags));
+console.assert(ITEMS.length === 48 && quest.length === 10 && ITEMS.filter(item => item.sign === "left").length === 2, "the bag is not what the text says");
+console.assert(Object.keys(SIGN).slice(0, 11).every(name => ITEMS.some(item => item.sign === name)), "a sign is missing in the bag");
+
+const bag = (o = {}) => {
+  const rows = o.rows ?? 8;
+  const money = [["g", 312], ["s", 48], ["c", 6]].map(([unit, value]) => `<span>${value}${o.cb ? unit : `<span class="coin ${unit}"></span>`}</span>`).join("");
+  return `<div class="ui bag ${o.look ?? ""}" style="height:${75 + rows * 42 - 5 + 28}px"><i class="frame"></i><i class="face"></i><span class="name">Combined Backpack</span><i class="key"></i><i class="x"></i>
+    <span class="search ${o.typed ? "typed" : ""}">${o.typed ?? "Search"}</span><i class="sort"></i><svg class="grid" width="415" height="${rows * 42 - 5}">${grid({ ...o, rows })}</svg><div class="money num">${money}</div></div>`;
+};
+const strip = (list, o = {}, zoom = 1) => `<span class="strip" style="zoom:${zoom}"><svg class="grid" width="${list.length * 42 - 5}" height="37" style="position:static">${line(list, o)}</svg></span>`;
+const fig = (title, body, text = "") => `<figure><figcaption>${title}${text ? `<small>${text}</small>` : ""}</figcaption>${body}</figure>`;
+const section = (id, title, text, ...stages) => `<section id="${id}"><h2>${title}</h2><p>${text}</p>${stages.map(body => `<div class="stage">${body}</div>`).join("")}</section>`;
+const only1 = name => `<svg viewBox="-7 -7 14 14">${SIGN[name]}</svg>`;
+
+// ---------- texts ----------
+const CHECK = only1("gold");
+const REASON = {
+  A: `<i>${CHECK}Left over from <b>${A}</b></i>`,
+  B: `<i>${CHECK}Starts <b>${B}</b>, which you have done.</i>`,
+  B0: `<i>${CHECK}Starts a quest that you have done.</i>`,
+  C: `<i>${CHECK}Belongs to <b>${C}</b>, which you have done.</i><i>A later quest may still ask for it.</i>`,
+};
+const itemTip = (item, extra = "", style = "") => `<div class="ui tip ${style ? "free" : ""}" style="${style}"><i style="color:${Q[item.q]}">${item.name}</i>${item.type ? `<i>${item.type}</i>` : ""}${extra}${item.why ? REASON[item.why] : ""}</div>`;
+const MEANS = [
+  ["weapon", "Weapons", "Arrows, bullets and tools too", items("Knightly Longsword")], ["armor", "Armor", "Everything that can be worn", items("Dragonscale Cloak")], ["use", "Consumables", "Potions, food, bandages, poisons", items("Superior Healing Potion")],
+  ["mat", "Reagents", "Cloth, leather, ore, herbs, dust", items("Heavy Leather")], ["recipe", "Recipes", "Patterns and spell books too", items("Recipe: Elixir of Giant Growth")], ["quest", "Quest Items", "Also those that start a quest", items("Bleached Skull")],
+  ["left", "Quest items left over", "Their quest is done", items("Gray Wolf Fang")], ["key", "Key", "Also when it came with a quest", items("Skeleton Key")], ["bag", "Bags", "Quivers and ammo pouches too", items("Small Brown Pouch")],
+  ["junk", "Other gray items", "Odds and ends. Gray gear keeps its own sign", items("Ruffled Feather")], ["other", "Everything else", "Mounts, lockboxes, the Hearthstone", items("Steel Lockbox")]];
+const LEGEND = MEANS.map(([name, word]) => `<span class="leg">${only1(name === "left" ? "gold" : name)}${word}</span>`).join("");
+const SIGNTIP = `<i>Item signs</i><i class="n">Shows in your bags what each item is. The ring has the color of its quality.</i>${LEGEND}`;
+
+// ---------- the page in the options ----------
+const SAMPLE = [["fang", 0, "junk"], ["note", 1, "quest"], ["paper", 1, "left"], ["helm", 2, "armor"], ["coin", 0, "junk"], ["watch", 3, "other"]].map(([art, q, name]) => I("", art, q, 1, name));
+const page = (isOn, o = {}) => `<div class="ui cv"><div class="head">Baggregate</div><button class="rbtn defaults">Defaults</button><div class="line"></div><div class="set">
+  <div class="sec">Bags and Bag Panel</div><div class="line2"><div class="lab">Open with the bags</div><button class="cb on"></button></div>
+  <div class="line2 ${o.tip ? "is-hover" : ""}"><div class="lab">Item signs</div><button class="cb ${isOn ? "on" : ""}" data-do="signs"></button>${o.tip ? `<div class="ui tip free" style="left:238px;bottom:100%">${SIGNTIP}</div>` : ""}</div>
+  <div class="line2"><div class="lab">Item highlight</div><i class="st back"></i><span class="dd">Glow</span><i class="st next"></i></div>
+  <div class="line2 tall"><div class="lab kid">Preview</div><div class="show"><svg class="grid" width="247" height="37" style="position:static">${line(SAMPLE, { off: !isOn, how: (_, index) => index === 1 || index === 4 ? "dark" : "lit" })}</svg></div></div>
+  <div class="sec">Trackers of This Character</div><div class="line2"><div class="lab">Gold tracker</div><button class="cb on"></button></div><div class="line2"><div class="lab">XP tracker</div><button class="cb on"></button></div>
+  <div class="sec">All Windows</div><div class="line2"><div class="lab">Text Size</div><i class="st back"></i><span class="dd">Same as the game</span><i class="st next"></i></div>
+  <div class="line2 tall"><div class="lab kid">Preview</div><div class="show"><span class="sample"><svg width="24" height="24" viewBox="0 0 37 37">${slot(I("", "watch", 3, 1, "other"), "", { off: true })}</svg><span style="color:var(--gold)">Rare</span><span class="num">4<span class="coin g"></span> 20<span class="coin s"></span></span></span></div></div>
+  <div class="line2"><div class="lab">Window positions</div><button class="rbtn push" disabled>Reset Position</button></div></div></div>`;
+
+const potion = item => item && /Potion|Food/.test(item.type) ? "" : item ? "dim" : "";
+const point = q => item => item && item.q === q ? "lit" : "dark";
+const few = ["Knightly Longsword", "Phial of Scrying", "Old Family Blade", "Gray Wolf Fang"].map(items);
+
+document.getElementById("page").innerHTML = [
+  section("main", "The bag, without and with the signs",
+    "48 items in one large bag, as many players have it: stacks up to 150, nine quest items with the game's gold frame, two of them left over, a letter that starts a quest, a new item with the game's glow, and the Hearthstone on cooldown. What one sees first are still the items. The signs stay in their corner, and only the colored rings and the two light checks step forward.",
+    fig("Today", bag({ off: true })) + fig("With the signs", bag())),
+  section("means", "What each sign says", "Ten signs, and one for quest items that are left over. Above in real size, below twice as large. The words come from the game where it has them.",
+    `<div class="means">${MEANS.map(([, word, text, item]) => `<div>${strip([item])}<br><br>${strip([item], {}, 2)}<b>${word}</b>${text}</div>`).join("")}</div>`,
+    fig("The ring", `<div class="row2">${[items("Twill Boots"), I("", "boots", 1, 1, "armor"), items("Green Winter Hat"), items("Dragonscale Cloak"), items("Hood of the Deep")].map((item, q) => `<div style="color:#fff;font-size:12px;text-align:center">${strip([item], {}, 2.6)}<br>${NAMES[q]}</div>`).join("")}</div>`,
+      "Poor and Common have a thin ring in a quieter shade of their color, everything better a wider one in full color. Seven items out of ten are Common here: with a full white ring they were louder than anything rare.")),
+  section("large", "The same bag, two and a half times as large", "The upper five rows.", `<div style="zoom:2.4">${bag({ rows: 5 })}</div>`),
+  section("calm", "Too busy? Three strengths", "A sign on every slot is much. With white rings, which was the first idea, it is too much: the bag looks dotted. In the middle is the recommended one. The calmest leaves the ring out, but then the sign no longer shows the quality.",
+    fig("First idea: every ring in full color", bag({ rows: 5, kind: "white" })) + fig("Recommended: a quiet ring for Poor and Common", bag({ rows: 5 })) + fig("Calmest: no ring", bag({ rows: 5, kind: "bare" }), "Only the picture on a dark disc.")),
+  section("blind", "How a colorblind player sees it", "The picture carries the type, never the color. Quality is a color here, but a wide ring still says better than Common, and our panel names the quality.",
+    fig("Weak green, the most common kind", bag({ rows: 5, look: "deu" })) + fig("No color at all", bag({ rows: 5, look: "gray" }), "The two left over are still the only light signs.")),
+  section("left", "What a leftover looks like", "Each candidate stands on the left item, beside two quest items still in use and on a letter whose quest is done. The game's own \"!\" on the left side stays: we do not touch it.",
+    [["left", "Recommended: dark check on a light disc", "Light where all others are dark, and another shape. Found at once, also without color. A check means done all over the game."],
+      ["gold", "Check, gold on dark", "Clear when looked at, but among many gold \"!\" it is overlooked."],
+      ["plus", "Plus: more than needed", "Right for a surplus, wrong for an item that was only to be used. Reads as \"add\"."],
+      ["clock", "Clock", "Clear shape, wrong meaning: it says that the item runs out."],
+      ["ask", "Gray question mark", "The game's sign for a quest that cannot be handed in yet, so it would say the opposite. Hard to see."]].map(([name, title, text]) => {
+      const show = [items("Gray Wolf Fang"), items("Rod of Order"), items("Bleached Skull"), LETTER];
+      return fig(title, `<div class="row2">${strip(show, { left: name })}<span class="gray">${strip(show, { left: name })}</span></div><div style="height:10px"></div>${strip(show, { left: name }, 2.3)}`, text);
+    }).join("")),
+  section("tips", "Where the reason stands", "At the end of the item's own tooltip, with the check in front. The sign itself takes no mouse, so the slot below can be clicked and dragged as always. The other items get no line: their tooltip already says what they are.",
+    fig("Left over after handing in", itemTip(items("Gray Wolf Fang"))) + fig("Came with a quest, or was used in it", itemTip(items("Ember Keg"), `<i class="do">Use: Throw it into the fire.</i>`)) + fig("Would start a quest you have done", itemTip(LETTER)) +
+    fig("The same, name of the quest not known yet", `<div class="ui tip"><i style="color:#fff">${LETTER.name}</i><i>${LETTER.type}</i>${REASON.B0}</div>`) + fig("Quest item in use: no line of ours", itemTip(items("Bleached Skull"))) + fig("Any other item: no line of ours", itemTip(items("Knightly Longsword"))),
+    fig("In the bag", `<div style="position:relative">${bag({ rows: 5 })}${itemTip(items("Gray Wolf Fang"), "", "right:87px;bottom:65px")}<svg class="mouse" style="left:362px;top:262px"><use href="#mouse"/></svg></div>`) +
+    fig("Longest names, tooltip at 200%", `<div class="ui tip" style="zoom:2"><i style="color:#fff">Gray Wolf Fang</i><i>Quest Item</i><i>${CHECK}Left over from <b>In the Name of the Light and the Honor of the Dead</b></i></div>`, "The text wraps. The sign in the bag stays as it is, because the slots do not grow with text.")),
+  section("dark", "Searching, and pointing at a row of our panel", "A sign is always as dark as its slot.",
+    fig("The game darkens: search. The same with the bank open or while enchanting", bag({ rows: 5, how: potion, typed: "potion" }), "The game darkens by 80%. Our sign lies above that, so it gets a dark layer of its own.") +
+    fig("Our highlight, pointing at Uncommon: Glow", bag({ rows: 5, how: point(2) }), "Our dark layer lies over the signs too. At 60% they are as quiet as the pictures and the numbers.") +
+    fig("Strong glow", bag({ rows: 5, how: point(2), strong: true }), "The glow lies over the sign and tints it a little. The picture stays readable."),
+    fig("Searching and pointing at Uncommon at once", bag({ rows: 5, how: item => item && potion(item) + " " + point(2)(item), typed: "potion" })) +
+    fig("Dark layer today, 37 by 37", strip(few, { oldLayer: true, how: (_, index) => index ? "dark" : "lit" }, 2.4), "Of the new item a white line stays bright all around, of quest items a gold one below: the game's frames reach 1 beyond the slot.") +
+    fig("New: 39 by 39, 1 beyond the slot on every side", strip(few, { how: (_, index) => index ? "dark" : "lit" }, 2.4), "Both are covered. Slots lie 5 apart, so 3 stay free between two layers.")),
+  section("states", "Single slots", "Two and a half times as large.",
+    [["Empty", null, "No sign."], ["Still loading", { ...items("Twill Boots"), flags: "L" }, "No sign until type and quality are known."], ["Cosmetic item", items("Green Winter Hat"), "The sign lies on the game's pale corner. A small tip stays, and the one below left still says cosmetic."],
+      ["New", items("Phial of Scrying"), "The game's glow pulses around it."], ["On cooldown", items("Hearthstone"), "The time stays readable."], ["Starts a quest", items("Crumpled Letter"), "The game's \"!\" left, ours right."],
+      ["Its quest is done", LETTER, "The game goes on showing \"!\". Ours says it is done."], ["Gray gear at a vendor", { ...items("Twill Boots"), flags: "v" }, "The game's coin left, only at a vendor."], ["Large stack", items("Rough Arrow"), "3 free between sign and number."],
+      ["Another addon in this corner", { ...items("Knightly Longsword"), flags: "i" }, "An addon that writes the item level here: both lie over each other. The player has to move one."]].map(([title, item, text]) => fig(title, strip([item], {}, 2.6), text).replace("<figure>", `<figure style="width:180px">`)).join("")),
+  section("options", "The switch", "One switch, between the two that also change the bags. The preview below shows signs and highlight together, so the change is seen at once. Pointing at the switch lists all signs: this is the only place that has to explain them. After this row the page is full.",
+    fig("On, pointed at", `<div style="padding-top:100px">${page(true, { tip: true })}</div>`, "The tooltip opens upwards, so the preview stays in sight.") + fig("Off", `<div style="padding-top:100px">${page(false)}</div>`, "No signs, and no line of ours in any tooltip. The addon goes on noting finished quests, so nothing is missing when the signs come back.")),
+  section("access", "Colorblind mode, 200% text, small and large interface", "The signs belong to the slots. So they do not follow Text Size, and shrink and grow with the bag.",
+    fig("The game's colorblind mode, and Text Size 200%", bag({ rows: 5, cb: true }), "Neither changes the signs. Letters for coins is the game's own change."),
+    fig("Smallest: 1080 lines, interface at 64%", `<div style="zoom:.9">${bag({ rows: 5 })}</div>`, "Real pixels. The sign is 14 wide.") + fig("Large: 1080 lines, interface at 100%", `<div style="zoom:1.41">${bag({ rows: 5 })}</div>`, "Real pixels.")),
+  `<section id="live"><h2>Try it</h2><p>Point at an item for its tooltip. The buttons stand for the switch, the rows of our panel and the search.</p><div class="controls" id="tools"></div><div class="stage" id="box" style="min-height:500px"></div></section>`,
+].join("");
+
+// ---------- the live window ----------
+const live = { off: false, point: -1, find: false, left: "left" };
+const box = document.getElementById("box"), tools = document.getElementById("tools");
+const draw = () => {
+  const button = (key, value, word) => `<button data-set="${key}=${value}" aria-pressed="${String(live[key]) === String(value)}">${word}</button>`;
+  tools.innerHTML = `<span>Item signs</span>${button("off", false, "On")}${button("off", true, "Off")}<span>Point at the row</span>${button("point", -1, "None")}${NAMES.map((word, q) => button("point", q, word)).join("")}<span>Search</span>${button("find", false, "Empty")}${button("find", true, "potion")}`;
+  const how = item => [live.find && item ? potion(item) : "", live.point >= 0 ? point(live.point)(item) : ""].join(" ");
+  box.innerHTML = `<div style="position:relative">${bag({ off: live.off, how, typed: live.find ? "potion" : undefined })}<div id="hint"></div></div>`;
+};
+tools.addEventListener("click", event => {
+  const [key, value] = event.target.closest("[data-set]")?.dataset.set.split("=") ?? [];
+  if (!key) return;
+  live[key] = value === "true" ? true : value === "false" ? false : Number(value);
+  draw();
+});
+box.addEventListener("mousemove", event => {
+  const at = event.target.closest("[data-i]")?.dataset.i, item = ITEMS[at], hint = document.getElementById("hint");
+  if (!item) { hint.innerHTML = ""; return; }
+  const place = box.firstElementChild.getBoundingClientRect();
+  hint.innerHTML = itemTip(live.off ? { ...item, why: "" } : item, "", `left:${event.clientX - place.left + 18}px;top:${event.clientY - place.top + 14}px`);
+});
+draw();
+
+// mockup.html?only=main shows one section only.
+const only = new URLSearchParams(location.search).get("only");
+if (only) for (const part of document.querySelectorAll("main > section")) part.hidden = part.id !== only;
+</script>
+</body>
+</html>
