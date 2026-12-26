@@ -36,6 +36,18 @@ local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
 end
 
+-- The dark layer has the size of the glow and lies in the middle of its overlay. size: that of the glow.
+local function expectDarkPlace(name, overlay, size)
+  local dark = overlay.dark
+  local place = dark.points and dark.points.CENTER or {}
+  expectEqual(name .. ", width of the dark layer", dark.width, size)
+  expectEqual(name .. ", height of the dark layer", dark.height, size)
+  expectEqual(name .. ", what the dark layer lies on", place.relativeTo, overlay)
+  expectEqual(name .. ", place of the dark layer", ("%s %s %s"):format(tostring(place.relativePoint),
+    tostring(place.x), tostring(place.y)), "CENTER 0 0")
+  expectEqual(name .. ", the dark layer has a second place", dark.covers, nil)
+end
+
 -- look: the saved look of the highlight, nil for none.
 local function newGame(bags, look)
   local game = { bags = bags }
@@ -280,7 +292,7 @@ local function newGame(bags, look)
       if texture.parent == overlay and texture.shown then
         if texture.color then
           expectEqual("color of the dark layer", texture.color, DARK_COLOR)
-          expectEqual("the dark layer covers the slot", texture.covers, overlay)
+          expectDarkPlace("in the bags", overlay, GLOW_SIZE)
           table.insert(looks, ".")
         elseif texture.file then
           expectEqual("picture of the frame", texture.file, WHITE_FRAME)
@@ -614,6 +626,17 @@ do -- an overlay that lies elsewhere, as those of the preview will
   expectEqual("parent of an overlay elsewhere", overlay.parent, game.BaggregatePanel)
   game.ns.drawOverlay(overlay, nil, false)
   expectEqual("elsewhere, a slot that does not count", overlay.dark:IsShown() and not overlay.frame:IsShown(), true)
+end
+
+-- The dark layer in every look, also when the overlay had another size before
+for name, case in pairs(LOOKS) do
+  local game = newLooks(case[1])
+  local overlay = game.ns.createOverlay(game.BaggregatePanel)
+  for _, size in ipairs({ 50, SLOT_SIZE }) do
+    overlay:SetSize(size, size)
+    game.ns.drawOverlay(overlay, nil, false)
+    expectDarkPlace(("%s, slot of %d"):format(name, size), overlay, size * (39 / 37))
+  end
 end
 
 -- Highlight ends

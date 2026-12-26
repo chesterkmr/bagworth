@@ -1,3 +1,7 @@
+## v0.0.9-alpha (unreleased)
+
+- **Point at a row** and the other slots go dark up to their edge: the darkening now also covers the gold frame of quest items and the light of new items.
+
 ## v0.0.8-alpha
 
 For WoW Forever. **A session is now named after the place where you spent the most time,** in the gold history too, and no longer after the place where you pressed Start. **Reset in the XP tracker now saves the session** to a history of its own and no longer throws it away.

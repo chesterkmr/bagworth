@@ -17,8 +17,8 @@ Groups 2 to 7 belong into one version.
 
 ## 1. The dark layer up to the edge
 
-- [ ] 1.1 Give the dark layer the size and place of decision 2 in `ns.createOverlay` and `ns.drawOverlay`. No new local at the top level of `UI.lua`. Verify all checks pass; `tests/highlight_test.lua` and, new there, `tests/options_test.lua` expect 39 by 39 on a slot of 37, `CENTER` on `CENTER`, in every look, also for an overlay that had another size before; and no other expected value changes
-- [ ] 1.2 `CHANGELOG.md`: a new section at the top, `## v0.0.9-alpha (unreleased)`, with one line for players: the darkening of the item highlight now covers the gold frame of quest items and the light of new items. Verify the section of v0.0.8-alpha is unchanged
+- [x] 1.1 Give the dark layer the size and place of decision 2 in `ns.createOverlay` and `ns.drawOverlay`. No new local at the top level of `UI.lua`. Verify all checks pass; `tests/highlight_test.lua` and, new there, `tests/options_test.lua` expect 39 by 39 on a slot of 37, `CENTER` on `CENTER`, in every look, also for an overlay that had another size before; and no other expected value changes
+- [x] 1.2 `CHANGELOG.md`: a new section at the top, `## v0.0.9-alpha (unreleased)`, with one line for players: the darkening of the item highlight now covers the gold frame of quest items and the light of new items. Verify the section of v0.0.8-alpha is unchanged
 
 ## 2. Reading the type
 

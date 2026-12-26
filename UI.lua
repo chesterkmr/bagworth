@@ -1023,23 +1023,26 @@ do -- because Lua allows a file 200 locals at a time, and this one is close to t
     overlay.frame:SetAllPoints(overlay)
     overlay.dark = overlay:CreateTexture(nil, "ARTWORK")
     overlay.dark:SetColorTexture(BLACK.r, BLACK.g, BLACK.b, DARK_ALPHA)
-    overlay.dark:SetAllPoints(overlay)
+    overlay.dark:SetPoint("CENTER", overlay, "CENTER", 0, 0)
     return overlay
   end
 
-  -- Gives the overlay the look that counts. Sets every part each time, because the overlay may have had another look or
-  -- another quality before. Call this when it has its place, because the glow goes by its size.
+  -- Gives the overlay the look that counts. Sets every part each time, because the overlay may have had another look,
+  -- quality or size before. Call this when it has its place, because the glow and the dark layer go by its size.
   -- isCounted: whether the slot belongs to the row. quality: of the item in it, only needed then.
   function ns.drawOverlay(overlay, quality, isCounted)
     local look = ns.getHighlight()
     if isCounted then
       -- The game's glow on new items. Where it names none, the game takes the white one too.
       local atlas = ColorManager.GetAtlasDataForNewItemQuality(quality) or "bags-glow-white"
-      local size = overlay:GetWidth() * GLOW_SIZE
-      for _, glow in ipairs({ overlay.glow, overlay.secondGlow }) do
-        glow:SetAtlas(atlas)
-        glow:SetSize(size, size)
-      end
+      overlay.glow:SetAtlas(atlas)
+      overlay.secondGlow:SetAtlas(atlas)
+    end
+    -- The dark layer is as large as the glow, because the game's gold frame of a quest item and its light of a new item
+    -- reach past the slot.
+    local size = overlay:GetWidth() * GLOW_SIZE
+    for _, texture in ipairs({ overlay.glow, overlay.secondGlow, overlay.dark }) do
+      texture:SetSize(size, size)
     end
     overlay.glow:SetShown(isCounted and (look == nil or look == "strong"))
     overlay.secondGlow:SetShown(isCounted and look == "strong")

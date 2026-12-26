@@ -521,6 +521,12 @@ local function newGame(saved, arrival, fields, texts)
     if overlay.frame:IsVisible() then look = look .. "#" end
     if overlay.dark:IsVisible() then
       expectEqual("color of the dark layer", overlay.dark.color, "0 0 0 0.6")
+      expectEqual("size of the dark layer", ("%.4g %.4g"):format(overlay.dark:GetWidth(), overlay.dark:GetHeight()),
+        "39 39")
+      local left, right, top, bottom = edgesOf(overlay)
+      local darkLeft, darkRight, darkTop, darkBottom = edgesOf(overlay.dark)
+      expectEqual("how far the dark layer reaches past the slot", ("%.4g %.4g %.4g %.4g"):format(left - darkLeft,
+        darkRight - right, darkTop - top, bottom - darkBottom), "1 1 1 1")
       look = look .. "."
     end
     return look == "" and "_" or look
@@ -1150,6 +1156,20 @@ do
   game.setScale(2)
   expectEqual("the sample with the game at 200%", game.sample(), "Rare, 4g 20s, 0.3, 24 28")
   expectEqual("the page with the game at 200%", game.measureAll(), places)
+end
+
+do -- slots that had another size when the page was first drawn: game.slots() looks at the size of what lies over them
+  local game = newGame()
+  local function resize(size)
+    for _, object in ipairs(game.created) do
+      if object.glow then object.covers:SetSize(size, size) end
+    end
+  end
+  resize(50)
+  game.options.show()
+  resize(SLOT_SIZE)
+  game.list("Item highlight").choose("Strong glow")
+  expectEqual("the slots after another size", game.slots(), (GLOWING:gsub("%*", "+")))
 end
 
 -- A changed color and colorblind mode, while the page is open and while it is closed
