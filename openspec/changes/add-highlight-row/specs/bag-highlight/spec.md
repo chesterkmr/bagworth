@@ -76,11 +76,23 @@ While the player points at a sign of the price row, every item that belongs to i
 - **THEN** all slots look as always, and the row shows the name and the sum
 
 ### Requirement: Items that cannot be shown
-When items that belong to the sign are in a bag that is not open, a tooltip at the sign SHALL say how many. A stack SHALL count as one item. The tooltip SHALL NOT cover the bags, except where the row itself lies over them because it has no room at any side. When all of them are visible, when there are none, or when the look is "Off", there SHALL be no tooltip.
+When items that belong to the sign are in a bag that is not open, a tooltip at the row SHALL say how many. A stack SHALL count as one item. The tooltip SHALL be completely on the screen and cover neither the row nor an open bag, so that the name, the price and the items that stand out stay in sight. Only where there is no such place directly above or beside the row, it MAY cover a part of an open bag. Where the row itself lies over the bags because it has no room at any side, it MAY cover them too. When all of them are visible, when there are none, or when the look is "Off", there SHALL be no tooltip.
 
 #### Scenario: Two items in a closed bag
 - **WHEN** 5 stacks belong to Common, 2 of them are in a closed bag, and the player points at Common
-- **THEN** 3 stacks glow, and a tooltip above the sign says "2 items are in closed bags."
+- **THEN** 3 stacks glow, and a tooltip above the row says "2 items are in closed bags."
+
+#### Scenario: Above a single separate bag
+- **WHEN** the row stands above a single separate bag, with the price above its signs, and the player points at a sign that has an item in a closed bag
+- **THEN** the tooltip stands above the whole row, and the name and the price can be read
+
+#### Scenario: No room above the row
+- **WHEN** the row stands above combined bags with 128 slots and ends at the top of the screen, and the player points at a sign that has an item in a closed bag
+- **THEN** the tooltip stands beside the row and covers neither the row nor the bags
+
+#### Scenario: A higher column beside the row
+- **WHEN** separate bags stand in two columns, the row is above the lower one, and the player points at a sign that has an item in a closed bag
+- **THEN** the tooltip covers no slot of the higher one, as long as there is room for it
 
 #### Scenario: Everything is visible
 - **WHEN** all items of the sign are in open bags and the player points at it

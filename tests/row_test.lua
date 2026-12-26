@@ -383,6 +383,7 @@ local function newGame(case)
 
   local function doNothing() end
   local tooltipGlobals, tooltip = standIns.newTooltip(game.colors[1])
+  tooltip.interface, game.tooltip = interface, tooltip
   local specialFrames, slashCommands = {}, {}
   local menuGlobals, menu = standIns.newMenus(game, createFrame, uiParent)
   game.menu = menu
@@ -462,6 +463,7 @@ local function newGame(case)
     NORMAL_FONT_COLOR = game.colors[1],
     SELL_PRICE = "Sell Price", ITEM_UNSELLABLE = "No sell price", SEARCH_LOADING_TEXT = "Loading...",
     hooksecurefunc = hook, GetTime = function() return now end,
+    issecretvalue = function(value) return rawequal(value, standIns.HIDDEN) end,
 
     -- Only for our other windows
     HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d", RETRIEVING_ITEM_INFO = "Retrieving item information",
@@ -1045,22 +1047,53 @@ local function newGame(case)
     return false
   end
 
-  -- The tooltip: its text, "" without one, then where its corner is on the screen, from the left edge of the sign that
-  -- has it, or from the right one, and from its upper edge or from the lower edge of the row
+  -- The edges of the tooltip on the screen. The client holds it there, and below the upper edge by its own inset.
+  function game.edgesOfTooltip()
+    local place, scale = tooltip.point, tooltip.scale * interface
+    local width, height = tooltip.width * scale, tooltip.height * scale
+    local left, right, top, bottom = game.edgesOf(place.relativeTo)
+    local x = (place.relativePoint:find("RIGHT") and right or left) + place.x * scale
+    local y = (place.relativePoint:find("TOP") and top or bottom) + place.y * scale
+    if place.corner:find("RIGHT") then x = x - width end
+    if place.corner:find("TOP") then y = y - height end
+    x = math.max(0, math.min(x, 4096 / 3 - width))
+    y = math.max(0, math.min(y, 768 - 25 * scale - height))
+    return x, x + width, y + height, y
+  end
+  -- The tooltip: its text, "" without one, then where it is on the screen. Above and below the row, also whether its
+  -- left or its right edge is in line with the sign that has it, or neither, because the client has pushed it. The
+  -- number is how far it is from the row. At the end what it covers of the row and of the bags.
   function game.hint()
     if tooltip.read() == "" or tooltip.owner == "someone else" then return tooltip.read() end
-    local point, relativePoint, x, y, text = tooltip.read():match("^(%u+) at (%u+) (%S+) (%S+) (.+)$")
-    local left, right, top, bottom = game.edgesOf(tooltip.owner)
-    local _, _, _, rowBottom = game.edgesOf(game.row)
-    local isBelow = point:find("^TOP") ~= nil
-    expectEqual("side of the sign", relativePoint:find("RIGHT") ~= nil, point:find("RIGHT") ~= nil)
-    expectEqual("the edge that is in line", x, "0")
-    local edge = (relativePoint:find("^TOP") and top or bottom) + y * interface
-    local distance = isBelow and rowBottom - edge or edge - top
     assert(game.row.signs[game.pointed()] == tooltip.owner, "the tooltip belongs to another sign")
-    assert(right > left)
-    return ("%s | %s %s %s"):format(text, relativePoint:find("RIGHT") and "right" or "left",
-      isBelow and "below" or "above", join(distance / interface))
+    local left, right, top, bottom = game.edgesOfTooltip()
+    local signLeft, signRight = game.edgesOf(tooltip.owner)
+    local rowLeft, rowRight, rowTop, rowBottom = game.edgesOf(game.row)
+
+    local inLine = math.abs(left - signLeft) < 0.01 and "left " or math.abs(right - signRight) < 0.01 and "right "
+      or "pushed "
+    local place, distance
+    if bottom >= rowTop then
+      place, distance = inLine .. "above", bottom - rowTop
+    elseif top <= rowBottom then
+      place, distance = inLine .. "below", rowBottom - top
+    elseif right <= rowLeft then
+      place, distance = "left of the row", rowLeft - right
+    elseif left >= rowRight then
+      place, distance = "right of the row", left - rowRight
+    end
+    local function covers(object)
+      local otherLeft, otherRight, otherTop, otherBottom = game.edgesOf(object)
+      return left < otherRight and right > otherLeft and bottom < otherTop and top > otherBottom
+    end
+    local text = ("%s | %s"):format(tooltip.text, place or "nowhere")
+    if place then text = text .. " " .. join(distance / interface) end
+    if covers(game.row) then text = text .. ", over the row" end
+    for index = ALL_BAGS, KEYRING do
+      if windows[index].isVisible() and covers(windows[index].window) then text = text .. ", over " .. index end
+    end
+    if bank.isVisible() and covers(bank.window) then text = text .. ", over the bank" end
+    return text
   end
   game.takeTooltip = tooltip.take
   -- The key of the sign with the light ring, nil for none
@@ -1981,11 +2014,12 @@ local function newLarge(fields)
   return game
 end
 -- edges: which edges of the tooltip and of the sign are in line, for the sign of a type and for that of a rarity. Left
--- and right of the bags the tooltip runs away from them. Over the bags it cannot stay off them.
+-- and right of the bags the tooltip runs away from them. Over the bags it cannot stay off them, but the price can be
+-- read.
 for side, case in pairs({
   left = { edges = { "right", "right" } },
   right = { edges = { "left", "left" }, bank = { 16, 400, 650, 200 }, moved = 420 },
-  over = { edges = { "left", "right" }, bank = WIDE_BANK },
+  over = { edges = { "left", "right" }, bank = WIDE_BANK, covered = ", over 0" },
 }) do
   for index, key in ipairs({ "weapon", 3 }) do
     local game = newLarge({ bags = { [0] = "wb", [5] = "b" } })
@@ -1997,8 +2031,131 @@ for side, case in pairs({
     game.layOut()
     game.pointAt(key)
     expectEqual(("tooltip %s of the bags, sign of %s"):format(side, key), game.hint(),
-      ("1 item is in a closed bag. (gold) | %s below 2"):format(case.edges[index]))
+      ("1 item is in a closed bag. (gold) | %s below 2%s"):format(case.edges[index], case.covered or ""))
   end
+end
+
+-- The tooltip hides neither the name and the price nor a slot. It is 26 letters x 6 + 20 = 176 wide and 34 high, and
+-- the client keeps it 25 below the upper edge of the screen, so its lower edge is never above 768 - 25 - 34 = 709.
+-- left, bottom: its lower left corner
+local function expectHint(name, game, key, hint, left, bottom)
+  game.pointAt(key)
+  expectEqual(name .. ", tooltip", game.hint(), "1 item is in a closed bag. (gold) | " .. hint)
+  local tipLeft, _, _, tipBottom = game.edgesOfTooltip()
+  assert(math.abs(tipLeft - left) < 0.02 and math.abs(tipBottom - bottom) < 0.02,
+    ("%s: expected the tooltip at %.2f %.2f, got %.2f %.2f"):format(name, left, bottom, tipLeft, tipBottom))
+end
+local HEIGHT_12 = 178 -- of a bag with 12 slots
+local function newHintGame(fields)
+  fields = fields or {}
+  fields.bags = { [0] = "cwb", [5] = "c" } -- the second is the reagent bag, which stays closed
+  return newRow(fields)
+end
+do
+  -- Above one separate bag the price stands above the signs. The row is there from 1177.33 on, 356 to 444.
+  local game = newHintGame()
+  game.bags[5] = "s"
+  game.openBags(1)
+  expectHint("one separate bag, a type", game, "weapon", "left above 2", 1181.33, 446) -- 4 from the left
+  expectHint("one separate bag, a rarity", game, 2, "right above 2", 1077.33, 446) -- it ends 76 from the left
+  game.setBags({ [0] = "cbb" })
+  expectHint("one separate bag, a rarity, after loot", game, 2, "right above 2", 1077.33, 446)
+
+  -- Combined bags with room above: the row is there from 925.33 on, 443 to 479.
+  game = newHintGame()
+  game.openBags(ALL_BAGS)
+  expectHint("combined bags, a type", game, "material", "left above 2", 1001.33, 481) -- the fourth: 4 + 3 x 24
+  expectHint("combined bags, a rarity", game, 1, "right above 2", 1051.33, 481) -- it ends at 430 - 32 - 4 x 24 = 302
+
+  -- With 128 slots the row ends at 737 + 28.8 = 765.8, so the tooltip goes beside it. There the client holds it lower
+  -- than the row, and it still reaches no bag.
+  game = newHintGame()
+  game.windowHeights[ALL_BAGS] = HEIGHT_128
+  game.openBags(ALL_BAGS)
+  expectWhere("combined bags up to the top", game, 925.33, 737, 430, 28.8)
+  for _, key in ipairs({ "material", 1 }) do
+    expectHint("combined bags up to the top, " .. key, game, key, "left of the row 2", 747.33, 709)
+  end
+
+  -- 16 slots in every bag: the right column ends at 576, the next one at 761, and the row is above the first, 584 to
+  -- 672. Common is 28 to 52 from its left edge. In line with the right edge the tooltip would reach the next column,
+  -- which ends at 1166.33, and with the left one the client holds it at the edge of the screen: 1365.33 - 176.
+  game = newHintGame()
+  game.openBags(1, 2, 3, 4, 5)
+  expectWhere("a higher column on the left", game, 1177.33, 584, 178, 88)
+  expectHint("a higher column on the left, a rarity", game, 1, "pushed above 2", 1189.33, 674)
+  expectHint("a higher column on the left, a type", game, "material", "pushed above 2", 1189.33, 674)
+
+  -- A full right column, up to 780, and the row above the second one, 229 to 317. Reagents is 76 to 100 from its left
+  -- edge, at 988.33.
+  game = newHintGame()
+  for index = 2, 5 do game.windowHeights[index] = HEIGHT_8 end
+  game.openBags(1, 2, 3, 4, 5)
+  expectWhere("a full column on the right", game, 988.33, 229, 178, 88)
+  expectHint("a full column on the right, a type", game, "material", "right above 2", 912.33, 319)
+  expectHint("a full column on the right, a rarity", game, 1, "right above 2", 864.33, 319)
+
+  -- No place is free of everything. A wider tooltip, 26 x 8 + 20 = 228, beside the column that ends at 761: it hides a
+  -- part of the top bag there.
+  game = newHintGame()
+  game.tooltip.letterWidth = 8
+  game.openBags(1, 2, 3, 4, 5)
+  expectHint("no place beside the bags", game, 1, "right above 2, over 5", 1001.33, 674)
+  -- 12 slots in every bag at 115%: the columns end at 534 and 635, and the row stands from 999.25 on, 542 to 630. Above
+  -- it the client would push the tooltip down over the price: 667.83 - 25 - 34 = 608.83.
+  game = newHintGame({ interface = 1.15 })
+  for index = 2, 5 do game.windowHeights[index] = HEIGHT_12 end
+  game.openBags(1, 2, 3, 4, 5)
+  expectWhere("no place at all", game, 999.25, 542, 178, 88)
+  game.pointAt(1)
+  expectEqual("no place at all, tooltip", game.hint(), "1 item is in a closed bag. (gold) | left of the row 2, over 5")
+
+  -- Left of the bags, 585.4 to 664.6, and with a bank that ends at 619. The tooltip goes past the bank if it can, and
+  -- otherwise hides a part of it.
+  for name, case in pairs({
+    ["the bank below the tooltip"] = { { 16, 619, 540, 200 }, "right below 2" }, -- which ends at 549.4
+    ["the bank in the way below the row"] = { { 16, 619, 560, 200 }, "left of the row 2" }, -- there it ends at 608.83
+    ["the bank in the way everywhere"] = { NARROW_BANK, "right below 2, over the bank" },
+  }) do
+    game = newLarge({ bags = { [0] = "wb", [5] = "b" } })
+    game.putBank(unpack(case[1]))
+    game.openBags(ALL_BAGS)
+    game.layOut()
+    game.pointAt("weapon")
+    expectEqual(name, game.hint(), "1 item is in a closed bag. (gold) | " .. case[2])
+  end
+
+  -- Without a bag window, at the edges of the screen. This text is 54 x 6 + 20 = 344 wide.
+  for name, case in pairs({
+    ["in the middle"] = { 467.67, 328, "left above 2" }, ["at the upper edge"] = { 467.67, 732, "left of the row 2" },
+    ["in the upper left corner"] = { 0, 732, "right of the row 2" },
+    ["in the upper right corner"] = { 935.33, 732, "left of the row 2" },
+  }) do
+    game = newHintGame({ saved = { panelPlace = { left = case[1], bottom = case[2] } } })
+    game.typeCommand()
+    game.pointAt("weapon")
+    expectEqual("without a bag window, " .. name, game.hint(),
+      "Highlighting works only in the game's own bag windows. (gold) | " .. case[3])
+  end
+
+  -- The bank on the left, up to 950, and the full column on the right again. The tooltip rather hides the bank.
+  game = newHintGame()
+  for index = 2, 5 do game.windowHeights[index] = HEIGHT_8 end
+  game.putBank(16, 950, 650, 200)
+  game.openBags(1, 2, 3, 4, 5)
+  expectHint("between bank and bags", game, "material", "right above 2, over the bank", 912.33, 319)
+
+  -- An addon that makes all tooltips larger, here by half: 264 by 51. Offsets count in that scale too. Beside the
+  -- column that ends at 761 it is too wide for the place in line with the left edge.
+  game = newHintGame()
+  game.tooltip.scale = 1.5
+  game.openBags(1, 2, 3, 4, 5)
+  expectHint("a larger tooltip", game, 1, "right above 2, over 5", 965.33, 674) -- 1177.33 + 52 - 264
+  -- The game hides how large it is. What is estimated in its place leads to the same places.
+  game = newHintGame()
+  game.tooltip.hidesSize = true
+  game.openBags(1, 2, 3, 4, 5)
+  expectHint("a hidden size", game, 1, "pushed above 2", 1189.33, 674)
 end
 
 -- A tooltip of someone else stays, whatever the row does.

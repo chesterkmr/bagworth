@@ -3,14 +3,8 @@
 -- when the game hides a part of it. The stand-ins stop the test at any name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
-
--- A value that the game hides. Whatever touches it gets an error, also a comparison with a text, which a table would
--- let pass. Only as a key of a table it raises none here, so getZone also counts whether each one was asked about.
-local function stop() error("the addon looks into a hidden value", 2) end
-local HIDDEN = require("ffi").metatype("struct { int unused; }", {
-  __eq = stop, __lt = stop, __le = stop, __index = stop, __len = stop, __concat = stop, __call = stop,
-})()
-assert(not pcall(function() return HIDDEN == "" end), "a comparison with a hidden value passes")
+-- Only as a key of a table it raises no error here, so getZone also counts whether each one was asked about.
+local HIDDEN = standIns.HIDDEN
 
 -- instance: { name, kind } as GetInstanceInfo returns them. Returns what ns.getZone returns.
 local function getZone(instance, zoneText)

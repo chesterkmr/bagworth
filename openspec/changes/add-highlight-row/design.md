@@ -27,7 +27,7 @@ The bag panel lives in `UI.lua`, together with the parts that all our windows sh
 
 | File | What it does | WoW API |
 |---|---|---|
-| `RowLayout.lua` | The two rules: where everything in the row stands, and where the row stands | none |
+| `RowLayout.lua` | The three rules: where everything in the row stands, where the row stands, and where its tooltip about closed bags does | none |
 | `Highlight.lua` | What lies over the slots: `ns.getHighlight`, `ns.createOverlay`, `ns.drawOverlay`, `ns.OVERLAY_RAISE`, all moved from `UI.lua`, and two new functions, decision 6 | yes |
 | `PriceRow.lua` | The row: parts, signs, names, middle, gear, pointing, place, opening with the bags, its two settings | yes |
 
@@ -129,7 +129,16 @@ The bag panel lives in `UI.lua`, together with the parts that all our windows sh
 - It redraws after each scan, when `Leftovers.lua` asks, and at `ColorManager.OnColorDataUpdated`. For the rest see decision 13. It listens only while it is visible, or does nothing then, as the panel does.
 - `pointAt(key)` is the only place that changes what is pointed at. It clears the highlight first, as today.
 - Which sign is under the mouse after the row has moved is asked as `partUnderMouse` does today, with `IsMouseMotionFocus` and `IsMouseOver`.
-- The tooltip: `ANCHOR_NONE`, then 2 above the sign, with the left edges in line, for rarities the right ones. If the row stands left of the bags, right of them or over them: below the row, 2 under it. Left of the bags the right edges are in line for every sign, and right of them the left ones, so that it runs away from the bags. Over the bags the edges are as above them, and it covers a part of the bags: that cannot be avoided and is accepted. One line, `GameTooltip_SetTitle(GameTooltip, text, NORMAL_FONT_COLOR)`. The three sentences are today's.
+- The tooltip about closed bags: `ANCHOR_NONE`, one line, `GameTooltip_SetTitle(GameTooltip, text, NORMAL_FONT_COLOR)`. The three sentences are today's. **It should hide neither the price nor a slot,** so `ns.findHintSpot` in `RowLayout.lua` takes the first of these places that is free:
+  1. Above the row, 2 from its upper edge, with the left edges in line with the sign, for rarities the right ones.
+  2. The same with the other edges in line.
+  3. Left of the row, 2 beside it, upper edges in line.
+  4. Right of the row in the same way.
+  - A row left or right of the bags has one place before these: below the row, 2 under it. Left of the bags the right edges are in line for every sign, and right of them the left ones, so that it runs away from the bags.
+  - Over the bags it stands below the row, with the edges as in 1, and covers a part of the bags. That cannot be avoided and is accepted.
+  - Free means that it touches neither the row nor a bag window nor the bank **where the client holds it:** on the screen, and 25 below its upper edge, which is an inset of the game's tooltip. So a place counts too if the client has to push the tooltip a little to the side.
+  - If none is free, it may cover the bank, and if that is not enough, a bag. It only covers the row if there is no other way, because the price is what the player points for. Separate bags with 12 slots each at an interface scale of 115% have no free place: the row has 38 above it, the tooltip needs 61, and the next column is higher than the row. It then covers a part of the top bag there.
+  - It gets its place once, after `Show()`, because only then its size is known. If the game hides the size, an estimate takes its place.
 
 **13. When it measures, when it moves.** `arrange()` works out layout and place and applies both. `need` is the widest text so far.
 
@@ -252,7 +261,8 @@ Only the differences are saved, so a sign that a later version brings, or puts i
 | 128 slots as the example for no room | At an interface scale of 100% or less one line still fits above them at 80%, 28.8 high in 31. Above 100% nothing fits | decision 14 |
 | "Else above, held on the screen" | in the narrow form, at 80% | decision 14 |
 | The row gets lower "never back while open" | Also when a bag opens, closes or moves, and when a setting, Text Size or colorblind mode changes | decision 13, "Poorer again" and assumption 12. Not when the bank alone opens |
-| Tooltip about closed bags: left edges in line, for rarities the right ones | Left of the bags the right ones for every sign, right of them the left ones | decision 12: it would cover the bags |
+| Tooltip about closed bags: 2 above the sign, left edges in line, for rarities the right ones, and below a row left of the bags | 2 above the whole row. Where it would cover the row or a bag there: with the other edges in line, or beside the row. Below a row left of the bags the right edges are in line for every sign, right of them the left ones | decision 12: it would hide the price or slots |
+| Height beside the signs with two prices: 4 more, so 58 for the first row of the table | 54 | decision 9, task 1.1 and the test say 54, and the code follows them. There is only one price yet. Whoever adds the second one decides anew |
 | Left or right of the bags "upper edges in line" | Not above the upper edge of the screen | decision 14: a column of bags can be higher than the screen |
 | First page: everything from "Item signs" on moves up by 35 | Nothing moves, a row "Price row" with a button stands in the free place | decision 23 |
 | "States": signs at .38, .28 and .6 of their alpha | At this brightness, with alpha 1 | decision 8: the hole in a ring has to stay black |

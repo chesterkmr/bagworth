@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit tests/row_layout_test.lua
--- Loads RowLayout.lua the way the game does and checks both rules of the price row: where its parts stand, and where it
--- stands beside the bags. All expected numbers were worked out by hand: those of the parts from build-sheet.md and
--- decision 9 of the change add-highlight-row, those of the bags from the client's own code, as noted below.
+-- Loads RowLayout.lua the way the game does and checks the three rules of the price row: where its parts stand, where
+-- it stands beside the bags, and where the tooltip about closed bags does. All expected numbers were worked out by
+-- hand: those of the parts from build-sheet.md and decision 9 of the change add-highlight-row, those of the bags from
+-- the client's own code, as noted below.
 
 local ns = {}
 assert(loadfile("RowLayout.lua"))("Baggregate", ns)
@@ -195,7 +196,7 @@ local function newBags(percent, columns, more)
   local screen = SCREENS[percent]
   local bags = {
     columns = {}, inTheWay = {}, screenHeight = screen.height, rightEnd = more.rightEnd or screen.width,
-    size = more.size or 100,
+    size = more.size or 100, screenWidth = screen.width, -- the last one only for the tooltip
   }
   local right = screen.width - 10
   for index, column in ipairs(columns) do
@@ -212,6 +213,21 @@ local function newBags(percent, columns, more)
     bags.bankRight = bank.right
   end
   return bags
+end
+
+-- The tooltip about closed bags, which is 176 by 34 here. Returns its corner, and its left and lower edge where the
+-- client holds it: on the screen, and 25 below its upper edge.
+local function findHint(input)
+  input.width, input.height = 176, 34
+  local corner, x, y = ns.findHintSpot(input)
+  local left = corner:find("RIGHT") and x - input.width or x
+  local bottom = corner:find("TOP") and y - input.height or y
+  return corner, math.max(0, math.min(left, input.screenWidth - input.width)),
+    math.max(0, math.min(bottom, input.highest - input.height))
+end
+local function isApart(left, bottom, input, other)
+  return left >= other.right or left + input.width <= other.left or bottom >= other.top
+    or bottom + input.height <= other.bottom
 end
 
 -- The row has the signs that it has at first, unless a test says something else.
@@ -246,6 +262,21 @@ local function expectSpot(name, bags, expected)
   for _, other in ipairs(bags.inTheWay) do
     assert(spot.side == "over" or place.left >= other.right or place.left + place.width <= other.left
       or place.bottom >= other.top or place.bottom + place.height <= other.bottom, name .. ": the row covers something")
+  end
+
+  -- Whichever sign it belongs to, the tooltip never hides the price.
+  local row = {
+    left = place.left, right = place.left + place.width, top = place.bottom + place.height, bottom = place.bottom,
+  }
+  for index, sign in ipairs(spot.plan.signs) do
+    local input = {
+      row = row, edge = index <= 6 and "left" or "right", side = spot.side, inTheWay = bags.inTheWay,
+      bank = bags.bankRight and bags.inTheWay[#bags.inTheWay], screenWidth = bags.screenWidth,
+      highest = bags.screenHeight - 25,
+      sign = { left = row.left + sign.x * scale, right = row.left + (sign.x + SIGN) * scale },
+    }
+    local _, tipLeft, tipBottom = findHint(input)
+    assert(isApart(tipLeft, tipBottom, input, row), name .. ": the tooltip covers the row")
   end
 end
 
@@ -379,5 +410,71 @@ expectSpot("a bag at the left edge", newBags(100, { { "bag", SEPARATE, 305, righ
   { "above", "bag", 1, 0, 313, 178, 88 })
 expectSpot("a high bag at the left edge", newBags(100, { { "bag", SEPARATE, 760, right = 178 } }),
   { "right", "bag", 1, 189, 672, 178, 88 })
+
+-- The places of the tooltip, one after the other. The row stands from 500 to 678 and from 400 to 488, and the sign in
+-- it from 528 to 552, unless a test says something else. bags: what lies in the way. bank: the same for the bank.
+-- expected: the corner, and the left and lower edge of the tooltip
+local function expectHint(name, case, expected)
+  local input = {
+    row = case.row or { left = 500, right = 678, top = 488, bottom = 400 },
+    sign = case.sign or { left = 528, right = 552 }, edge = case.edge or "left", side = case.side,
+    inTheWay = {}, bank = case.bank, screenWidth = 1365.33, highest = 768 - 25,
+  }
+  for _, bag in ipairs(case.bags or {}) do table.insert(input.inTheWay, bag) end
+  if case.bank then table.insert(input.inTheWay, case.bank) end
+  local corner, left, bottom = findHint(input)
+  expectEqual(name .. ", corner", corner, expected[1])
+  expectNear(name .. ", left edge", left, expected[2])
+  expectNear(name .. ", lower edge", bottom, expected[3])
+end
+local function edges(left, right, top, bottom) return { left = left, right = right, top = top, bottom = bottom } end
+
+local BELOW = edges(500, 678, 392, 85) -- the bag that the row stands on
+local ON_THE_RIGHT, ON_THE_LEFT = edges(689, 867, 600, 85), edges(311, 489, 600, 85) -- the columns beside it
+expectHint("above, a type", { side = "above", bags = { BELOW } }, { "BOTTOMLEFT", 528, 490 })
+expectHint("above, a rarity", { side = "above", edge = "right", bags = { BELOW } }, { "BOTTOMRIGHT", 376, 490 })
+expectHint("above, a type, a high column on the right", { side = "above", bags = { BELOW, ON_THE_RIGHT } },
+  { "BOTTOMRIGHT", 376, 490 })
+expectHint("above, a rarity, a high column on the left", { side = "above", edge = "right",
+  bags = { BELOW, ON_THE_LEFT } }, { "BOTTOMLEFT", 528, 490 })
+expectHint("above, a column that ends where the tooltip begins", { side = "above",
+  bags = { BELOW, edges(689, 867, 490, 85) } }, { "BOTTOMLEFT", 528, 490 })
+-- Between both there are 200, but not in line with the sign. So it hides a slot, but not the price.
+expectHint("above, high columns on both sides", { side = "above", bags = { BELOW, ON_THE_RIGHT, ON_THE_LEFT } },
+  { "BOTTOMLEFT", 528, 490 })
+
+-- The row ends 3 below the limit of the tooltip, so that would lie over it. The bag below it ends at 652 - 8.
+local HIGH_ROW, HIGH_BAG = edges(500, 678, 740, 652), edges(500, 678, 644, 85)
+expectHint("no room above", { side = "above", row = HIGH_ROW, bags = { HIGH_BAG } }, { "TOPRIGHT", 322, 706 })
+expectHint("no room above, a high column on the left", { side = "above", row = HIGH_ROW,
+  bags = { HIGH_BAG, edges(311, 489, 740, 85) } }, { "TOPLEFT", 680, 706 })
+expectHint("no room above, high columns on both sides", { side = "above", row = HIGH_ROW,
+  bags = { HIGH_BAG, edges(311, 489, 740, 85), edges(689, 867, 740, 85) } }, { "TOPRIGHT", 322, 706 })
+expectHint("no room above and none on the left", { row = edges(0, 178, 740, 652), sign = edges(28, 52) },
+  { "TOPLEFT", 180, 706 })
+-- 34 + 2 fit exactly.
+expectHint("just enough room above", { row = edges(500, 678, 707, 619) }, { "BOTTOMLEFT", 528, 709 })
+
+-- Beside the bags: below the row, and running away from them
+for _, edge in ipairs({ "left", "right" }) do
+  expectHint("left of the bags, " .. edge, { side = "left", edge = edge, bags = { ON_THE_RIGHT } },
+    { "TOPRIGHT", 376, 364 })
+  expectHint("right of the bags, " .. edge, { side = "right", edge = edge, bags = { ON_THE_LEFT } },
+    { "TOPLEFT", 528, 364 })
+end
+expectHint("left of the bags, near the edge of the screen", { side = "left", row = edges(0, 178, 488, 400),
+  sign = edges(28, 52), bags = { edges(189, 619, 488, 85) } }, { "TOPRIGHT", 0, 364 })
+expectHint("left of the bags, something below", { side = "left", bags = { ON_THE_RIGHT, edges(300, 678, 390, 85) } },
+  { "BOTTOMRIGHT", 376, 490 }) -- in line with the left edges it would touch the bags
+-- Over the bags it stays below the row, whatever is there.
+expectHint("over the bags, a type", { side = "over", bags = { edges(500, 930, 480, 85) } }, { "TOPLEFT", 528, 364 })
+expectHint("over the bags, a rarity", { side = "over", edge = "right", bags = { edges(500, 930, 480, 85) } },
+  { "TOPRIGHT", 376, 364 })
+
+-- The bank counts like a bag at first, but it is hidden rather than a slot or the price.
+expectHint("the bank above", { side = "above", edge = "right", bags = { BELOW }, bank = edges(16, 499, 650, 200) },
+  { "BOTTOMLEFT", 528, 490 })
+expectHint("the bank on the left, a high column on the right", { side = "above", bags = { BELOW, ON_THE_RIGHT },
+  bank = edges(16, 499, 650, 200) }, { "BOTTOMRIGHT", 376, 490 })
 
 print("row_layout_test: ok")

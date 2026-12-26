@@ -419,7 +419,7 @@ end
 local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand in one column
 local GAP_ABOVE_BAGS, GAP_BESIDE_BAGS = 8, 11 -- as RowLayout.lua looks for room
 local PLACE_WITHOUT_BAGS = 440 -- from the top of the screen to the lower edge
-local HINT_GAP = 2 -- between the tooltip and what it hangs on
+local HINT_LETTER, HINT_PADDING, HINT_HEIGHT = 6, 20, 34 -- estimated: width of a letter, free beside the text, height
 local MENU_ABOVE = 4 -- from the upper edge of the row to the menu
 local ENTRY_TEXT, ENTRY_PADDING, MIN_ENTRY_HEIGHT = 12, 8, 20 -- of the menu. The second is added to the first.
 
@@ -458,6 +458,42 @@ local function isDrawn()
   return priceRow:IsVisible() and summary ~= nil
 end
 
+-- Returns what ns.findPriceRowSpot needs to know, and the bank for ns.findHintSpot. Nil when no bag window is shown.
+local function measureBags()
+  local columns, inTheWay = {}, {}
+  for _, window in ipairs(ns.bagWindows) do
+    local bag = ns.measureFrame(window)
+    if bag then
+      table.insert(inTheWay, bag)
+      local place = #columns + 1
+      for index, other in ipairs(columns) do
+        if math.abs(bag.left - other.left) < SAME_COLUMN then
+          place = index
+        end
+      end
+      if not columns[place] or bag.top > columns[place].top then
+        columns[place] = bag -- the highest window stands for its column
+      end
+    end
+  end
+  if #columns == 0 then return end
+  table.sort(columns, function(one, other) return one.left > other.left end)
+
+  local bank = ns.measureFrame(BankFrame)
+  if bank then
+    table.insert(inTheWay, bank)
+  end
+  return {
+    columns = columns, inTheWay = inTheWay, bank = bank, bankRight = bank and bank.right,
+    screenHeight = UIParent:GetHeight(),
+    -- The game lays out its bags from there too.
+    rightEnd = UIParent:GetWidth() - EditModeUtil:GetRightActionBarWidth(),
+    size = ns.getRowSize(),
+  }
+end
+
+-- Whoever points at a sign wants to read the price and to see the slots, so ns.findHintSpot looks for a place beside
+-- both. The tooltip gets it only once it is shown, because its size is known only then.
 -- key: of the sign that has the items. count: how many of them no open bag shows
 local function explainMissing(key, count, isAnyWindowOpen)
   local text = count .. " items are in closed bags."
@@ -466,22 +502,28 @@ local function explainMissing(key, count, isAnyWindowOpen)
   elseif count == 1 then
     text = "1 item is in a closed bag."
   end
-  -- Which edges are in line. Beside the bags the text has to run away from them, whichever sign it is.
-  local sign, edge = priceRow.signs[key], signByKey[key].side == "right" and "RIGHT" or "LEFT"
-  if side == "left" then
-    edge = "RIGHT"
-  elseif side == "right" then
-    edge = "LEFT"
-  end
+  local sign = priceRow.signs[key]
   GameTooltip:SetOwner(sign, "ANCHOR_NONE")
-  if side == nil or side == "above" then
-    GameTooltip:SetPoint("BOTTOM" .. edge, sign, "TOP" .. edge, 0, HINT_GAP)
-  else -- below the whole row, whose signs can stand in several lines. Offsets count in units of the tooltip.
-    local below = (sign:GetBottom() - priceRow:GetBottom()) * priceRow:GetScale()
-    GameTooltip:SetPoint("TOP" .. edge, sign, "BOTTOM" .. edge, 0, -below - HINT_GAP)
-  end
   GameTooltip_SetTitle(GameTooltip, text, NORMAL_FONT_COLOR)
   GameTooltip:Show()
+
+  -- The game hides the size of what hangs on something hidden. That this tooltip never counts as such is not confirmed,
+  -- because the whole interface shares it.
+  local width, height = GameTooltip:GetWidth(), GameTooltip:GetHeight()
+  if issecretvalue(width) or issecretvalue(height) then
+    width, height = #text * HINT_LETTER + HINT_PADDING, HINT_HEIGHT
+  end
+  local scale = GameTooltip:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  local _, _, freeAbove = GameTooltip:GetClampRectInsets() -- the client keeps the tooltip that far below the upper edge
+  local place, bags = ns.measureFrame(sign), measureBags()
+  local corner, x, y = ns.findHintSpot({
+    row = ns.measureFrame(priceRow), sign = place, edge = signByKey[key].side, side = side,
+    inTheWay = bags and bags.inTheWay or {}, bank = bags and bags.bank,
+    width = width * scale, height = height * scale,
+    screenWidth = UIParent:GetWidth(), highest = UIParent:GetHeight() - freeAbove * scale,
+  })
+  -- Offsets count in units of the tooltip.
+  GameTooltip:SetPoint(corner, sign, "BOTTOMLEFT", (x - place.left) / scale, (y - place.bottom) / scale)
 end
 
 -- The only place that changes what is pointed at. Sets everything every time, also for the same sign.
@@ -528,39 +570,6 @@ local function findSignUnderMouse()
   for key, sign in pairs(priceRow.signs) do
     if sign:IsShown() and sign:IsMouseOver() then return key end
   end
-end
-
--- Returns what ns.findPriceRowSpot needs to know, nil when no bag window is shown.
-local function measureBags()
-  local columns, inTheWay = {}, {}
-  for _, window in ipairs(ns.bagWindows) do
-    local bag = ns.measureFrame(window)
-    if bag then
-      table.insert(inTheWay, bag)
-      local place = #columns + 1
-      for index, other in ipairs(columns) do
-        if math.abs(bag.left - other.left) < SAME_COLUMN then
-          place = index
-        end
-      end
-      if not columns[place] or bag.top > columns[place].top then
-        columns[place] = bag -- the highest window stands for its column
-      end
-    end
-  end
-  if #columns == 0 then return end
-  table.sort(columns, function(one, other) return one.left > other.left end)
-
-  local bank = ns.measureFrame(BankFrame)
-  if bank then
-    table.insert(inTheWay, bank)
-  end
-  return {
-    columns = columns, inTheWay = inTheWay, bankRight = bank and bank.right, screenHeight = UIParent:GetHeight(),
-    -- The game lays out its bags from there too.
-    rightEnd = UIParent:GetWidth() - EditModeUtil:GetRightActionBarWidth(),
-    size = ns.getRowSize(),
-  }
 end
 
 -- Returns where the player has put the row without a bag window: its left and lower edge, in units of UIParent. Nil for

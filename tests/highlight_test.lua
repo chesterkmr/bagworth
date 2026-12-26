@@ -221,6 +221,8 @@ local function newGame(bags, look)
     end,
     SetPoint = function(_, _, relativeTo) expectEqual("what the tooltip hangs on", relativeTo, tip.owner) end,
     IsOwned = function(_, frame) return tip.owner == frame end,
+    GetWidth = function() return 180 end, GetHeight = function() return 34 end,
+    GetEffectiveScale = function() return 1 end, GetClampRectInsets = function() return 0, 0, 25, 0 end,
     Show = function() tip.isShown = true end,
     Hide = function() tip.owner, tip.isShown = nil, false end,
   })
@@ -393,7 +395,7 @@ local function newGame(bags, look)
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
     C_Timer = strict("C_Timer", { After = function(_, callback) table.insert(timers, callback) end }),
     SetCursor = doNothing,
-    GameTooltip = gameTooltip, GameTooltip_SetTitle = addLine,
+    GameTooltip = gameTooltip, GameTooltip_SetTitle = addLine, issecretvalue = function() return false end,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemClass = {},
