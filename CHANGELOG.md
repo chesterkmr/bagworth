@@ -1,4 +1,4 @@
-## v0.0.10-alpha (unreleased)
+## v0.0.10-alpha
 
 For WoW Forever. **Weapons and armor in your open bags now show whether they are bound to you:** "BoE" if they bind when you equip them and are not bound yet, a small lock if they are soulbound.
 
@@ -12,9 +12,21 @@ If you update from v0.0.9-alpha, `/reload` is enough: this version has no new fi
 - **Only weapons and armor have a mark.** Bags, recipes, mounts, the Hearthstone and everything else have none, also if they are bound. A weapon or a piece of armor has none either if it starts a quest or is left over from one, or if the slot holds more than one.
 - **A lock does not keep a vendor from buying the piece.** It only says that the piece is bound to your character.
 - **No mark tells you whether your group can still get a piece.** If loot from a boss can still be traded for a while, only its tooltip says so.
-- **Everyone has the marks after the update.** They come and go with the switch "Item signs" on the page Baggregate in the game's options. You cannot switch them off alone, or choose another corner or size.
+- **Everyone has the marks after the update,** unless you have switched off "Item signs" on the page Baggregate in the game's options. They come and go with that switch. You cannot switch them off alone, or choose another corner or size.
 - **What the marks mean** is in the tooltip of that switch, below the signs.
 - **There are no marks** in the bank, in the bag panel and in addons that replace the game's bags.
+
+### Install
+
+1. Download `Baggregate-v0.0.10-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one. If you come from v0.0.9-alpha, type `/reload`. If you come from an older version, restart the game completely, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept. After `/reload` a running session goes on, after a restart it is paused until you press Resume. If you come from v0.0.4-alpha or older, the tracker of a session opens once.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says.
 
 ## v0.0.9-alpha
 
@@ -49,18 +61,6 @@ After the update, restart the game completely: this version has four new files, 
 ### The highlight in the bags
 
 - **Point at a row** and the other slots go dark up to their edge: the darkening now also covers the gold frame of quest items and the light of new items.
-
-### Install
-
-1. Download `Baggregate-v0.0.9-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and if you come from v0.0.4-alpha or older, its tracker opens once.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an item has a check although a quest still needs it, report the name of the item and of the quest.
 
 ## v0.0.8-alpha
 
