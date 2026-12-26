@@ -1,7 +1,7 @@
 -- The round signs on the items in the game's open bags. The picture of a sign says which type the item has, and its
 -- ring has the color of the quality. On weapons and armor the sign also has a mark in the lower right corner: "BoE" if
 -- the piece binds when equipped, a lock if it is bound. Also the switch for the signs, the list that says what each
--- picture means, and the reason in the tooltip of an item that is left over from a finished quest.
+-- picture and mark means, and the reason in the tooltip of an item that is left over from a finished quest.
 -- They lie over the slots of the game. Never write a field of a bag window or of a slot, hook one or give one a script,
 -- and never create a frame inside one: the game could then block using items in combat. A sign gets neither the mouse
 -- nor a script, so that every click goes through to the slot.
@@ -16,7 +16,7 @@ local RAISE = 4 -- above the item button: over its cooldown, and below the overl
 local QUIET_BRIGHTNESS = 0.7 -- of the ring of gray and white items, because most items are one of the two
 local LIGHT_DISC = 0.8 -- how bright the disc of a left over item is. All others are black
 local SHADE_ALPHA = 0.8 -- as dark as the game makes a slot
-local LOCK_DISC_SIZE, LOCK_WIDTH, LOCK_HEIGHT = 14, 9, 11.25
+local LOCK, LOCK_DISC_SIZE, LOCK_WIDTH, LOCK_HEIGHT = "communities-icon-lock", 14, 9, 11.25
 local WHITE = { r = 1, g = 1, b = 1 }
 
 -- The game's mask for round portraits. Shown as a picture, it is a white circle that reaches the edges.
@@ -39,7 +39,7 @@ local PICTURES = {
 }
 local ICON_START, ICON_END = 0.06, 0.94 -- of a file, which has a border around the picture
 local ICON_FILE_SIZE = 64 -- in pixels, which a picture inside a text needs to know
-local LEGEND_SIZE = 14
+local LEGEND_SIZE, LEGEND_LOCK_WIDTH = 14, 11
 
 -- middle: the part of the sign on whose middle it lies, nil if it gets its place later
 local function createCircle(sign, layer, size, middle)
@@ -68,7 +68,7 @@ function ns.createSign(parent)
   sign.lockDisc = createCircle(sign, "BORDER", LOCK_DISC_SIZE)
   sign.lockDisc:SetVertexColor(0, 0, 0)
   sign.lock = sign:CreateTexture(nil, "ARTWORK")
-  sign.lock:SetAtlas("communities-icon-lock")
+  sign.lock:SetAtlas(LOCK)
   sign.lock:SetSize(LOCK_WIDTH, LOCK_HEIGHT)
   sign.lock:SetPoint("CENTER", sign.lockDisc, "CENTER", 0, 0)
   sign.lockShade = createCircle(sign, "OVERLAY", LOCK_DISC_SIZE, sign.lockDisc)
@@ -129,7 +129,7 @@ function ns.drawSign(sign, kind, quality, isShaded, mark)
   sign:Show()
 end
 
--- Returns the list for the options page: one line per sign, with its picture and a word for it.
+-- Returns the list for the options page: one line per sign, with its picture and a word for it, then one per mark.
 function ns.getSignLegend()
   local lines = {}
   for index, sign in ipairs({
@@ -155,6 +155,9 @@ function ns.getSignLegend()
     end
     lines[index] = picture .. " " .. HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(sign.word)
   end
+  table.insert(lines, CreateAtlasMarkup(LOCK, LEGEND_LOCK_WIDTH, LEGEND_SIZE) .. " "
+    .. HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(ITEM_SOULBOUND))
+  table.insert(lines, HIGHLIGHT_FONT_COLOR:WrapTextInColorCode("BoE: " .. ITEM_BIND_ON_EQUIP))
   return table.concat(lines, "\n")
 end
 

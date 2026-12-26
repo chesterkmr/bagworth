@@ -31,14 +31,14 @@ local ICONS = "Interface\\Icons\\"
 local RARE = Enum.ItemQuality.Rare
 
 -- The slots of the first preview, from the left. isCounted: whether the item belongs to the row pointed at.
--- sign: the kind for ns.drawSign.
+-- sign, mark: the kind and the mark for ns.drawSign.
 local SLOTS = {
   { icon = "INV_Misc_Bone_Skull_02", quality = Enum.ItemQuality.Poor, isCounted = true, sign = "junk" },
   { icon = "INV_Misc_Note_02", quality = Enum.ItemQuality.Common, isCounted = false, sign = "quest" },
   { icon = "INV_Scroll_04", quality = Enum.ItemQuality.Common, isCounted = true, sign = "leftover" },
-  { icon = "INV_Helmet_08", quality = Enum.ItemQuality.Uncommon, isCounted = true, sign = "armor" },
+  { icon = "INV_Helmet_08", quality = Enum.ItemQuality.Uncommon, isCounted = true, sign = "armor", mark = "boe" },
   { icon = "INV_Misc_Coin_02", quality = Enum.ItemQuality.Poor, isCounted = false, sign = "junk" },
-  { icon = "INV_Misc_PocketWatch_01", quality = RARE, isCounted = true, sign = "other" },
+  { icon = "INV_Sword_27", quality = RARE, isCounted = true, sign = "weapon", mark = "bound" },
 }
 
 -- What the two lists offer. word: what is saved, nil for the default, which saves nothing.
@@ -241,7 +241,7 @@ local function addSlots(box)
       -- The levels each time, because the game gives the page a new parent whenever it shows it.
       ns.placeSign(sign, slot)
       overlay:SetFrameLevel(slot:GetFrameLevel() + ns.OVERLAY_RAISE)
-      ns.drawSign(sign, sample.sign, sample.quality, false)
+      ns.drawSign(sign, sample.sign, sample.quality, false, sample.mark)
       sign:SetShown(ns.areSignsOn()) -- ns.drawSign shows it in any case
     end)
   end

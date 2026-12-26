@@ -25,7 +25,7 @@ local SLOT_SIZE = 37
 -- The signs of the preview, by their picture
 local SIGNS = {
   ["bags-junkcoin"] = "coin", QuestNormal = "!", ["Warfronts-BaseMapIcons-Empty-Armory"] = "shield",
-  Crosshair_buy_32 = "pouch", ["checkmark-minimal"] = "check",
+  Crosshair_Attack_32 = "sword", ["checkmark-minimal"] = "check",
 }
 
 local function expectEqual(name, actual, expected)
@@ -99,6 +99,7 @@ local function newGame(saved, arrival, fields, texts)
   function Own:SetAtlas(atlas) self.atlas = atlas end
   function Own:SetBlendMode(mode) self.blendMode = mode end
   function Own:SetAlpha(alpha) self.alpha = alpha end
+  function Own:SetTextColor(...) self.textColor = table.concat({ ... }, " ") end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:SetValue(value) self.value = value end
   function Own:SetWordWrap(wraps) self.wraps = wraps end
@@ -569,8 +570,29 @@ local function newGame(saved, arrival, fields, texts)
     end
     return table.concat(looks, ", ")
   end
+  -- The mark in a slot of the preview, " BoE" or " lock", "" for none. Says it also if the sign is out of sight.
+  local function markOf(sign, slot)
+    local mark = ""
+    local _, right, _, bottom = edgesOf(slot)
+    local function expectPlace(part, place)
+      local _, partRight, _, partBottom = edgesOf(part)
+      expectEqual("place of a mark in its slot", ("%g %g"):format(right - partRight, partBottom - bottom), place)
+    end
+    if sign.word:IsVisible() then
+      mark = mark .. " " .. sign.word.text
+      expectPlace(sign.word, "5 2")
+      expectEqual("color of the word", sign.word.textColor, "1 1 1")
+    end
+    if sign.lock:IsVisible() then
+      mark = mark .. " lock"
+      expectPlace(sign.lock, "3.5 2.375")
+      expectEqual("the lock is on its disc", sign.lockDisc:IsVisible(), true)
+      expectEqual("a lock that is dark by itself", sign.lockShade:IsVisible(), false)
+    end
+    return mark
+  end
   -- The signs in the preview from the left, each with the red part of the color of its ring, its mark if it has one,
-  -- "BoE" or "lock", and "." for one that lies under the dark layer. "none" for a slot without a sign.
+  -- and "." for one that lies under the dark layer. "none" for a slot without a sign.
   function game.signs()
     local signs = {}
     for index, slot in ipairs(game.childrenOf("Preview Item highlight", function(object)
@@ -578,7 +600,8 @@ local function newGame(saved, arrival, fields, texts)
     end)) do
       local overlay = find("overlay", function(object) return object.parent == slot and object.glow end)
       local sign = find("sign", function(object) return object.parent == slot and object.ring end)
-      signs[index] = "none"
+      local mark = markOf(sign, slot)
+      signs[index] = "none" .. mark
       if sign:IsVisible() then
         local left, _, top = edgesOf(slot)
         local signLeft, signRight, signTop, signBottom = edgesOf(sign)
@@ -587,7 +610,6 @@ local function newGame(saved, arrival, fields, texts)
         expectEqual("levels of a sign and of what lies over it", sign.level .. " " .. overlay.level,
           slot:GetFrameLevel() + 4 .. " " .. slot:GetFrameLevel() + 5)
         expectEqual("a sign that is dark by itself", sign.shade:IsVisible(), false)
-        local mark = sign.word:IsVisible() and " BoE" or sign.lock:IsVisible() and " lock" or ""
         signs[index] = ("%s %s%s%s"):format(assert(SIGNS[sign.picture.atlas], "another picture"),
           sign.ring.tint:match("^%S+"), mark, overlay.dark:IsVisible() and " ." or "")
       end
@@ -654,7 +676,7 @@ local IN_A_FIGHT = "Baggregate: You can't do that while in combat"
 -- The first preview at first, as game.slots() and game.signs() say it. The colors are those of this test: 0.66 is the
 -- gray of the bags. The rings of Poor and Common have 0.7 times their color.
 local GLOWING = "no border *, 0.66 ., 0.66 *, 0.2 *, no border ., 0.3 *"
-local SIGNED = "coin 0, ! 0.07 ., check 0.07, shield 0.2, coin 0 ., pouch 0.3"
+local SIGNED = "coin 0, ! 0.07 ., check 0.07, shield 0.2 BoE, coin 0 ., sword 0.3 lock"
 local UNSIGNED = "none, none, none, none, none, none"
 
 -- The places, all from the build sheet
@@ -1098,6 +1120,8 @@ local EXPLANATIONS = {
     "<gamepad-radial-icon-bags 14x14>" .. white("Bags"),
     "<bags-junkcoin 14x14>" .. white("Other gray items"),
     "<Crosshair_buy_32 14x14>" .. white("Everything else"),
+    "<communities-icon-lock 11x14>" .. white("Soulbound"),
+    "|cffffffffBoE: Binds when equipped|r",
   }, "\n"),
   ["Item highlight"] = "How the items of one quality stand out in your bags while you point at its row on the bag "
     .. "panel.",
@@ -1189,6 +1213,7 @@ do -- the words come from the client, ours stay English
     AUCTION_CATEGORY_WEAPONS = "Waffen", ARMOR = "Rüstung", BAG_FILTER_CONSUMABLES = "Verbrauchbare Gegenstände",
     BAG_FILTER_REAGENTS = "Reagenzien", AUCTION_CATEGORY_RECIPES = "Rezepte",
     BAG_FILTER_QUEST_ITEMS = "Questgegenstände", HUD_EDIT_MODE_BAGS_LABEL = "Taschen",
+    ITEM_SOULBOUND = "Seelengebunden", ITEM_BIND_ON_EQUIP = "Wird beim Anlegen gebunden",
     C_Item = { GetItemClassInfo = function() return "Schlüssel" end },
   })
   expectEqual("looks in another language", game.list("Item highlight").readEntries(),
@@ -1213,7 +1238,9 @@ do -- the words come from the client, ours stay English
     "<Interface\\Icons\\INV_Misc_Key_14 14x14, 3 60 3 60 of 64x64>" .. white("Schlüssel"),
     "<gamepad-radial-icon-bags 14x14>" .. white("Taschen"),
     "<bags-junkcoin 14x14>" .. white("Other gray items"),
-    "<Crosshair_buy_32 14x14>" .. white("Everything else") .. " (gold)",
+    "<Crosshair_buy_32 14x14>" .. white("Everything else"),
+    "<communities-icon-lock 11x14>" .. white("Seelengebunden"),
+    "|cffffffffBoE: Wird beim Anlegen gebunden|r (gold)",
   }, "\n"))
 end
 
@@ -1239,7 +1266,7 @@ do
     end
   end
   expectEqual("the icons", table.concat(icons, " "), "INV_Misc_Bone_Skull_02 INV_Misc_Note_02 INV_Scroll_04 "
-    .. "INV_Helmet_08 INV_Misc_Coin_02 INV_Misc_PocketWatch_01")
+    .. "INV_Helmet_08 INV_Misc_Coin_02 INV_Sword_27")
   expectEqual("the places of the slots", table.concat(lefts, ", "), "267 229 37 37, 309 229 37 37, 351 229 37 37, "
     .. "393 229 37 37, 435 229 37 37, 477 229 37 37")
 
@@ -1313,7 +1340,7 @@ for _, isOpen in ipairs({ true, false }) do
   expectEqual("the slots with a color for Poor" .. at, game.slots(),
     "0.8 *, 0.66 ., 0.66 *, 0.2 *, 0.8 ., 0.9 *") -- the game gives them a border then too
   expectEqual("the signs with other colors for Poor and Rare" .. at, game.signs(),
-    "coin 0.56, ! 0.07 ., check 0.07, shield 0.2, coin 0.56 ., pouch 0.9")
+    "coin 0.56, ! 0.07 ., check 0.07, shield 0.2 BoE, coin 0.56 ., sword 0.9 lock")
   change(function() game.setColorblind(true) end)
   expectEqual("the sample in colorblind mode" .. at, game.sample(), "Rare, 4 gold 20 silver, 0.9, 12 14")
   change(function() game.setColorblind(false) end)

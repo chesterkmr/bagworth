@@ -633,7 +633,7 @@ function standIns.newSignGlobals()
     end,
     AUCTION_CATEGORY_WEAPONS = "Weapons", ARMOR = "Armor", BAG_FILTER_CONSUMABLES = "Consumables",
     BAG_FILTER_REAGENTS = "Reagents", AUCTION_CATEGORY_RECIPES = "Recipes", BAG_FILTER_QUEST_ITEMS = "Quest Items",
-    HUD_EDIT_MODE_BAGS_LABEL = "Bags",
+    HUD_EDIT_MODE_BAGS_LABEL = "Bags", ITEM_SOULBOUND = "Soulbound", ITEM_BIND_ON_EQUIP = "Binds when equipped",
   }
   for name, value in pairs(questGlobals) do globals[name] = value end
   return globals, function()
