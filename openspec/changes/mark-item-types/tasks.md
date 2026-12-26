@@ -32,15 +32,15 @@ Groups 2 to 7 belong into one version.
 
 ## 3. Signs on the slots
 
-- [ ] 3.1 `Signs.lua` with `ns.createSign`, `ns.placeSign` and `ns.drawSign` (decision 5), and the new `tests/signs_test.lua`. Verify all checks pass, and the test covers every number of sheet "One sign" and "The pictures" for the ten types and the check: size, place, layer, color, texture coordinates; the narrow and the wide ring; the vial mirrored, and not mirrored when the game has no data for it; a quality without a color; and a sign that is drawn as each kind after each other kind, with nothing left over from the one before
-- [ ] 3.2 Signs in the bags (decisions 6 to 8). `ns.bagWindows` in `UI.lua` beside `ns.panel`. Tests that keep one hooked function keep a list by name now ("Tests" in `design.md`). Verify all checks pass, and `tests/signs_test.lua` covers:
+- [x] 3.1 `Signs.lua` with `ns.createSign`, `ns.placeSign` and `ns.drawSign` (decision 5), and the new `tests/signs_test.lua`. Verify all checks pass, and the test covers every number of sheet "One sign" and "The pictures" for the ten types and the check: size, place, layer, color, texture coordinates; the narrow and the wide ring; the vial mirrored, and not mirrored when the game has no data for it; a quality without a color; and a sign that is drawn as each kind after each other kind, with nothing left over from the one before
+- [x] 3.2 Signs in the bags (decisions 6 to 8). `ns.bagWindows` in `UI.lua` beside `ns.panel`. Tests that keep one hooked function keep a list by name now ("Tests" in `design.md`). Verify all checks pass, and `tests/signs_test.lua` covers:
   - all scenarios of "Signs follow the bags": moved, two change places, slot gets empty, loot that reads as empty first, one bag opened alone and then a second one, combined and separate with `reopenBags`, a bag put on, not known yet with the event inside and after the call, and the interface hidden by a movie
   - all scenarios of "A sign gets dark with its slot", with the level: above the cooldown, below the overlay of the highlight
   - the keyring has signs. The bank has none
   - an open window whose signs are not hidden before the redraw, and a closed one whose signs are hidden at once
   - the events are only listened to while a bag window is visible, and nothing is drawn if the bags close before the next frame
-- [ ] 3.3 The rules about the game's windows (decision 17). Verify `tests/signs_test.lua` stops at a written field, a hook, a script and a new frame on or in a window or slot of the game, fails when a sign is created inside a window, when it takes the mouse and when it has a script, and covers "Bags opened in a fight"; and `grep -n "HookScript\|SetScript\|EnableMouse" Signs.lua` finds only the event frame
-- [ ] 3.4 The work of a redraw (decision 9). Verify `tests/signs_test.lua` counts it with 128 filled slots: the questions to the game per slot, one redraw for twenty events and for six bags opened in one frame, and no new frame at the second redraw
+- [x] 3.3 The rules about the game's windows (decision 17). Verify `tests/signs_test.lua` stops at a written field, a hook, a script and a new frame on or in a window or slot of the game, fails when a sign is created inside a window, when it takes the mouse and when it has a script, and covers "Bags opened in a fight"; and `grep -n "HookScript\|SetScript\|EnableMouse" Signs.lua` finds only the event frame
+- [x] 3.4 The work of a redraw (decision 9). Verify `tests/signs_test.lua` counts it with 128 filled slots: the questions to the game per slot, one redraw for twenty events and for six bags opened in one frame, and no new frame at the second redraw
 
 ## 4. The switch, the preview and the list
 

@@ -56,7 +56,8 @@ local function newGame(case)
   local game = { sounds = {} }
   local after, nextFrame = standIns.newAfter(function() return 1000 end)
   local callbacks = {}
-  local afterLayout -- what UI.lua runs after the game has laid out its bag windows
+  local hook, runHooks = standIns.newHooks()
+  local function afterLayout() runHooks("UpdateContainerFrameAnchors") end
 
   -- Our own frames
 
@@ -89,6 +90,7 @@ local function newGame(case)
       GetLeft = function() return place.left end, GetRight = function() return place.right end,
       GetTop = function() return place.top end, GetBottom = function() return place.bottom end,
       GetEffectiveScale = function() return 1 end,
+      EnumerateValidItems = function() return ipairs({}) end, -- without slots, which only the signs would ask about
     })
   end
   local function raise(window)
@@ -108,10 +110,7 @@ local function newGame(case)
     NUM_CONTAINER_FRAMES = 4,
     BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
-    hooksecurefunc = function(name, func)
-      expectEqual("the only hooked function", name, "UpdateContainerFrameAnchors")
-      afterLayout = func
-    end,
+    hooksecurefunc = hook,
     C_Timer = { After = after },
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
@@ -150,6 +149,7 @@ local function newGame(case)
   for _, values in ipairs({
     standIns.newHistoryGlobals(createFrame, game), standIns.newOptionsGlobals(game, createFrame, uiParent),
     standIns.newButtonGlobals(game), standIns.newXPGlobals(), tooltipGlobals, standIns.texts.English,
+    (standIns.newSignGlobals()),
   }) do
     for name, value in pairs(values) do globals[name] = value end
   end

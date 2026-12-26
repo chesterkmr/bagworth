@@ -192,6 +192,7 @@ local function newGame(saved, now, arrival, texts, prices)
   for name, value in pairs(standIns.newHistoryGlobals(createFrame, game)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
+  for name, value in pairs((standIns.newSignGlobals())) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(ENGLISH) do globals[name] = text end

@@ -1,8 +1,9 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
 -- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, its boxes
--- for questions, the parts of the game that only the button in the title bar of the bags, only the two histories, only
--- the XP window or only the options page needs, the mouse on the rows of a history, the names in them with their signs,
--- the way of the character from zone to zone, and the client's texts about loot and kills.
+-- for questions, the functions of the game that the addon hooks, the parts of the game that only the button in the
+-- title bar of the bags, only the signs on the items, only the two histories, only the XP window or only the options
+-- page needs, the mouse on the rows of a history, the names in them with their signs, the way of the character from
+-- zone to zone, and the client's texts about loot and kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -529,6 +530,17 @@ function standIns.newTrigger(callbacks)
   end
 end
 
+-- For hooksecurefunc. Only the functions named here may be hooked, and no method of a frame of the game.
+-- Also returns what runs everything that was hooked on one of them, in the order in which it was hooked.
+function standIns.newHooks()
+  local hooked = { UpdateContainerFrameAnchors = {} }
+  return function(name, func)
+    table.insert(assert(hooked[name], "the addon hooks something else: " .. tostring(name)), func)
+  end, function(name)
+    for _, func in ipairs(hooked[name]) do func() end
+  end
+end
+
 -- The game closes bag windows and opens them again, all in one frame, in the order of the client. The numbers are lines
 -- of Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua. What the player does:
 -- 1. Switches between combined and separate bags. One call closes all windows and opens each bag that was open, 2474.
@@ -584,6 +596,35 @@ function standIns.newButtonGlobals(game)
       end,
     }),
   }
+end
+
+-- What else of the game only the signs on the items need, for the globals of a test. Also returns what the game calls
+-- when it darkens or lights up slots for another reason than the search, such as the bank.
+function standIns.newSignGlobals()
+  local callbacks = {}
+  return {
+    -- Blizzard_FrameXMLUtil/ItemUtil.lua:59-69. A plain function, unlike that of EventRegistry.
+    ItemButtonUtil = standIns.strict("ItemButtonUtil", {
+      Event = standIns.strict("ItemButtonUtil.Event", { ItemContextChanged = "ItemContextChanged" }),
+      RegisterCallback = function(event, func, owner)
+        assert(event == "ItemContextChanged" and type(func) == "function" and owner, "a callback the game refuses")
+        callbacks[owner] = func
+      end,
+    }),
+    -- The numbers of build 1.60.1, from Resources/AtlasInfo.lua:10667 of the client dump
+    C_Texture = standIns.strict("C_Texture", {
+      GetAtlasInfo = function(atlas)
+        assert(atlas == "Mobile-Alchemy", "the addon asks for another atlas: " .. tostring(atlas))
+        return {
+          width = 128, height = 128, file = 1450460,
+          leftTexCoord = 0.0009765625, rightTexCoord = 0.1259765625, topTexCoord = 0.0009765625,
+          bottomTexCoord = 0.1259765625,
+        }
+      end,
+    }),
+  }, function()
+    for owner, func in pairs(callbacks) do func(owner) end
+  end
 end
 
 -- The small form of a tracker

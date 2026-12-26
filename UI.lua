@@ -995,6 +995,7 @@ local bagWindows = { ContainerFrameCombinedBags }
 for index = 1, NUM_CONTAINER_FRAMES do
   table.insert(bagWindows, _G["ContainerFrame" .. index])
 end
+ns.bagWindows = bagWindows -- for Signs.lua
 
 -- How the slots of the bags look while the player points at a row.
 do -- because Lua allows a file 200 locals at a time, and this one is close to that

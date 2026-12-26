@@ -177,7 +177,7 @@ local function newGame(entries, options)
   character.level, character.xp, character.xpMax = options.level or 23, 500, 1000
   for _, values in ipairs({
     historyGlobals, xpGlobals, tooltipGlobals, standIns.newOptionsGlobals(game, createFrame, uiParent),
-    standIns.newButtonGlobals(game), standIns.texts.English,
+    standIns.newButtonGlobals(game), (standIns.newSignGlobals()), standIns.texts.English,
     { HOURS_ABBR = "%d Hr", MINUTES_ABBR = "%d Min" }, -- as wide as in the game, without the letters of a grammar code
     options.texts or {},
   }) do

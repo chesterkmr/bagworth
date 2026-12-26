@@ -1,0 +1,202 @@
+-- The round signs on the items in the game's open bags. The picture of a sign says which type the item has, and its
+-- ring has the color of the quality.
+-- They lie over the slots of the game. Never write a field of a bag window or of a slot, hook one or give one a script,
+-- and never create a frame inside one: the game could then block using items in combat. A sign gets neither the mouse
+-- nor a script, so that every click goes through to the slot.
+
+local _, ns = ...
+
+-- Sizes in UI units
+local SIZE = 16
+local DISC_SIZE, QUIET_DISC_SIZE = 13, 14 -- what they leave free of the sign is its ring
+local RAISE = 4 -- above the item button: over its cooldown, and below the overlay of the highlight
+
+local QUIET_BRIGHTNESS = 0.7 -- of the ring of gray and white items, because most items are one of the two
+local LIGHT_DISC = 0.8 -- how bright the disc of a left over item is. All others are black
+local SHADE_ALPHA = 0.8 -- as dark as the game makes a slot
+local WHITE = { r = 1, g = 1, b = 1 }
+
+-- The game's mask for round portraits. Shown as a picture, it is a white circle that reaches the edges.
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+
+-- The pictures of the ten types from ItemTypes.lua and of "leftover". All but the last keep their own colors.
+-- x, y: from the middle of the sign, left out for 0.
+local PICTURES = {
+  weapon = { atlas = "Crosshair_Attack_32", width = 10.5, height = 10.5 },
+  armor = { atlas = "Warfronts-BaseMapIcons-Empty-Armory", width = 21.5, height = 20.5 },
+  usable = { atlas = "Mobile-Alchemy", width = 10.5, height = 10.5, isMirrored = true }, -- or it looks like the sword
+  material = { atlas = "Mobile-Herbalism", width = 10, height = 10 },
+  recipe = { atlas = "Crosshair_WorkOrders_32", width = 12, height = 12, x = -1.5 },
+  quest = { atlas = "QuestNormal", width = 13, height = 13 },
+  leftover = { atlas = "checkmark-minimal", width = 17, height = 16.5, x = -1.75, y = -3 },
+  bag = { atlas = "gamepad-radial-icon-bags", width = 13.5, height = 14 },
+  junk = { atlas = "bags-junkcoin", width = 15, height = 13.5 },
+  other = { atlas = "Crosshair_buy_32", width = 12.5, height = 12.5, x = -1 },
+  key = { file = "Interface\\Icons\\INV_Misc_Key_14", width = 9, height = 9 },
+}
+local ICON_START, ICON_END = 0.06, 0.94 -- of a file, which has a border around the picture
+
+local function createCircle(sign, layer, size)
+  local circle = sign:CreateTexture(nil, layer)
+  circle:SetTexture(CIRCLE)
+  circle:SetSize(size, size)
+  circle:SetPoint("CENTER", sign, "CENTER", 0, 0)
+  return circle
+end
+
+-- Returns a frame that can lie over a slot. Whoever creates it gives it its place.
+function ns.createSign(parent)
+  local sign = CreateFrame("Frame", nil, parent)
+  sign:SetSize(SIZE, SIZE)
+  sign.ring = createCircle(sign, "BACKGROUND", SIZE)
+  sign.disc = createCircle(sign, "BORDER", DISC_SIZE)
+  sign.picture = sign:CreateTexture(nil, "ARTWORK")
+  sign.shade = createCircle(sign, "OVERLAY", SIZE)
+  sign.shade:SetVertexColor(0, 0, 0, SHADE_ALPHA)
+  return sign
+end
+
+-- Puts the sign into the corner of a slot. A new parent changes the level, so call this after SetParent.
+function ns.placeSign(sign, slot)
+  sign:SetPoint("TOPRIGHT", slot, "TOPRIGHT", 0, 0)
+  sign:SetFrameLevel(slot:GetFrameLevel() + RAISE)
+end
+
+-- Shows the sign with the look it needs. Sets every part each time, because the sign may have had another look before.
+-- kind: one of PICTURES. isShaded: true while the game darkens the slot, false otherwise.
+function ns.drawSign(sign, kind, quality, isShaded)
+  local color = ColorManager.GetColorDataForItemQuality(quality) or WHITE
+  local isQuiet = quality <= Enum.ItemQuality.Common
+  local brightness = isQuiet and QUIET_BRIGHTNESS or 1
+  sign.ring:SetVertexColor(color.r * brightness, color.g * brightness, color.b * brightness)
+
+  local discSize = isQuiet and QUIET_DISC_SIZE or DISC_SIZE
+  local discColor = kind == "leftover" and LIGHT_DISC or 0
+  sign.disc:SetSize(discSize, discSize)
+  sign.disc:SetVertexColor(discColor, discColor, discColor)
+
+  local art, picture = PICTURES[kind], sign.picture
+  local atlasInfo = art.isMirrored and C_Texture.GetAtlasInfo(art.atlas)
+  local mirroredFile = atlasInfo and (atlasInfo.file or atlasInfo.filename)
+  if art.file then
+    picture:SetTexture(art.file)
+    picture:SetTexCoord(ICON_START, ICON_END, ICON_START, ICON_END)
+  elseif mirroredFile then
+    picture:SetTexture(mirroredFile)
+    picture:SetTexCoord(atlasInfo.rightTexCoord, atlasInfo.leftTexCoord, atlasInfo.topTexCoord,
+      atlasInfo.bottomTexCoord)
+  else
+    picture:SetAtlas(art.atlas, false, nil, true) -- true: without the coordinates of the picture before
+  end
+  local tint = kind == "leftover" and 0 or 1
+  picture:SetVertexColor(tint, tint, tint)
+  picture:SetSize(art.width, art.height)
+  picture:SetPoint("CENTER", sign, "CENTER", art.x or 0, art.y or 0)
+
+  sign.shade:SetShown(isShaded)
+  sign:Show()
+end
+
+-- The signs in the bags
+
+local eventFrame = CreateFrame("Frame")
+local signs = {} -- one per filled slot, created on first use, then reused from the first on
+local isRedrawQueued = false
+
+-- Item IDs, both emptied by each redraw: those whose type or quality the game did not know, and those that arrived
+-- since it began.
+local missing, arrived = {}, {}
+
+-- Hides the signs of closed windows, whose slots may hold other items when they open again, and listens to the bags
+-- only while one is open. Returns whether one is.
+local function followWindows()
+  local isAnyOpen = false
+  for _, window in ipairs(ns.bagWindows) do
+    if window:IsVisible() then
+      isAnyOpen = true
+    end
+  end
+  for _, sign in ipairs(signs) do
+    if not sign:IsVisible() then
+      sign:Hide()
+    end
+  end
+  ns.listen(eventFrame, {
+    BAG_UPDATE = isAnyOpen,
+    INVENTORY_SEARCH_UPDATE = isAnyOpen,
+    GET_ITEM_INFO_RECEIVED = isAnyOpen,
+  })
+  return isAnyOpen
+end
+
+local function redraw()
+  isRedrawQueued = false
+  if not followWindows() then return end
+  missing, arrived = {}, {}
+
+  local used = 0
+  for _, window in ipairs(ns.bagWindows) do
+    if window:IsVisible() then
+      for _, button in window:EnumerateValidItems() do
+        -- The slots of a bag collapsed in the controller interface count as visible but have no place.
+        local hasPlace = button:IsVisible() and button:GetLeft()
+        local item = hasPlace and ns.readSlot(button:GetBagID(), button:GetID())
+        local kind = item and ns.getItemType(item)
+        if kind then
+          used = used + 1
+          -- Never create it inside the bag window, and give it the window as its parent each time, before the level.
+          -- "highlight" in UI.lua says why.
+          signs[used] = signs[used] or ns.createSign(UIParent)
+          local sign = signs[used]
+          sign:SetParent(window)
+          ns.placeSign(sign, button)
+          -- The game shows one dark picture for all its reasons, such as the search and the bank. Only read it.
+          ns.drawSign(sign, kind, item.quality, button.ItemContextOverlay:IsShown())
+        elseif item then
+          missing[item.itemID] = true
+        end
+      end
+    end
+  end
+  for index = used + 1, #signs do
+    signs[index]:Hide()
+  end
+
+  -- An event inside ns.readSlot comes before its item is in "missing", so the handler did not ask for a redraw.
+  for itemID in pairs(missing) do
+    if arrived[itemID] then
+      ns.redrawSigns()
+    end
+  end
+end
+
+-- Joins everything that happens in one frame into one redraw on the next.
+function ns.redrawSigns()
+  if isRedrawQueued then return end
+  isRedrawQueued = true
+  C_Timer.After(0, redraw)
+end
+
+eventFrame:SetScript("OnEvent", function(_, event, itemID, success)
+  if event ~= "GET_ITEM_INFO_RECEIVED" then
+    ns.redrawSigns()
+  elseif success then
+    arrived[itemID] = true
+    if missing[itemID] then
+      ns.redrawSigns()
+    end
+  end
+end)
+
+-- Runs after the game has laid out its bag windows, which it does whenever one opens, closes or moves. A window that
+-- opens has its slots by then.
+hooksecurefunc("UpdateContainerFrameAnchors", function()
+  if followWindows() then
+    ns.redrawSigns()
+  end
+end)
+-- Separate bags are not laid out when the hidden interface comes back.
+EventRegistry:RegisterCallback("UI.TopLevelParentShown", ns.redrawSigns, eventFrame)
+EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", ns.redrawSigns, eventFrame)
+-- The bank, enchanting or feeding a pet, for which the game darkens what does not fit
+ItemButtonUtil.RegisterCallback(ItemButtonUtil.Event.ItemContextChanged, ns.redrawSigns, eventFrame)

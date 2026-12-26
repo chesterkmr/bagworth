@@ -10,6 +10,7 @@ local toc = standIns.readToc()
 local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 local LOADING = "Retrieving item information"
 local LETTER_WIDTH = 10
+local SLOTS = 16 -- of the backpack
 local WIDTH = 252 -- of the panel with small amounts, from the build sheet
 local ROOM = WIDTH + 11 -- what the panel needs left of the bags
 local LEFT_OF, ABOVE = "BOTTOMRIGHT at BOTTOMLEFT -11 0 of ", "BOTTOMRIGHT at TOPRIGHT 0 8 of "
@@ -47,7 +48,8 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   game.raises = 0 -- how often the addon itself has raised the panel
   local timers, tickers, callbacks, croppedHeights = {}, {}, {}, {}
   local fillMenu -- what UI.lua fills the menu of Filter with
-  local afterLayout -- what UI.lua runs after the game has laid out its bag windows
+  local hook, runHooks = standIns.newHooks()
+  local function afterLayout() runHooks("UpdateContainerFrameAnchors") end
 
   local created, Own, createFrame = standIns.newFrames(game)
   game.created = created
@@ -99,6 +101,14 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   -- The windows of the game: three bags, the keyring and the bank. edges: [name] = { left, top, right, bottom } since
   -- it was first opened, because a closed window keeps its place.
   local edges, isOpen, names = {}, {}, { [uiParent] = "the screen" }
+  local slots = {} -- of the backpack. The other bags have none
+  for slot = 1, SLOTS do
+    slots[slot] = strict("item button", {
+      IsVisible = function() return uiParent:IsShown() end, GetLeft = function() return 1000 end,
+      GetFrameLevel = function() return 10 end, GetBagID = function() return 0 end, GetID = function() return slot end,
+      ItemContextOverlay = strict("ItemContextOverlay", { IsShown = function() return false end }),
+    })
+  end
   local function newWindow(name)
     local function get(edge) return function() return edges[name] and edges[name][edge] end end
     local window = standIns.newBagWindow(name, {
@@ -106,6 +116,9 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
       GetID = function() return name == "keyring" and -1 or 0 end,
       GetLeft = get("left"), GetTop = get("top"), GetRight = get("right"), GetBottom = get("bottom"),
       GetEffectiveScale = function() return name:find("^bag") and game.bagScale or 1 end,
+      EnumerateValidItems = function()
+        return ipairs((name == "combined bags" or name == "bag 1") and slots or {})
+      end,
     })
     names[window] = name
     return window
@@ -140,10 +153,14 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     ContainerFrame1 = newWindow("bag 1"), ContainerFrame2 = newWindow("bag 2"), ContainerFrame3 = newWindow("bag 3"),
     ContainerFrame4 = newWindow("keyring"), NUM_CONTAINER_FRAMES = 4, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5,
     C_Container = {
-      GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
+      GetContainerNumSlots = function(bag) return bag == 0 and SLOTS or 0 end,
       GetContainerItemInfo = getContainerItemInfo,
+      GetContainerItemQuestInfo = function() return { isQuestItem = false, isActive = false } end,
     },
-    C_Item = { GetItemInfo = getItemInfo },
+    C_Item = {
+      GetItemInfo = getItemInfo,
+      GetItemInfoInstant = function(link) return link.id, "type", "subtype", "", 1, 15, 0 end,
+    },
     C_Timer = { After = function(_, callback) table.insert(timers, callback) end, NewTicker = newTicker },
     SetCursor = function(name) game.cursor = name end,
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
@@ -155,6 +172,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
       ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
+      ItemClass = { Armor = 4 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 },
     }),
     NineSliceUtil = {
@@ -179,7 +197,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     GetMoneyString = function(copper) return ("%d"):format(copper) end,
     FILTER = "Filter", SELL_PRICE = "Sell Price", RETRIEVING_ITEM_INFO = LOADING,
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
-    hooksecurefunc = function(_, func) afterLayout = func end,
+    hooksecurefunc = hook,
 
     -- Only for our other windows
     GetTime = function() return 1000 end,
@@ -190,6 +208,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   for name, value in pairs(standIns.newHistoryGlobals(createFrame, game)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
+  for name, value in pairs((standIns.newSignGlobals())) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(otherTexts or {}) do globals[name] = text end
@@ -284,7 +303,9 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     game.clickBag(number) -- the coin is a part of that window
     local window = globals[number == 0 and "ContainerFrameCombinedBags" or "ContainerFrame1"]
     for _, object in ipairs(created) do
-      if object.parent == window then object.scripts.OnClick(object, "LeftButton", false) end
+      if object.parent == window and object.frameType == "Button" then
+        object.scripts.OnClick(object, "LeftButton", false)
+      end
     end
   end
   function game.openAnotherWindow() raise("window") end -- over everything that is open
@@ -919,8 +940,9 @@ do
   function game.otherAddon() game.putBag(1, 100, 700) end
   game.openBag(1, 1000, 300)
   expectEqual("another addon moves the bag after us", game.place(), RIGHT_OF .. "bag 1")
-  expectEqual("looks after three layouts in one frame", game.layOut(3), 1)
-  expectEqual("looks after one more layout", game.layOut(), 1)
+  -- One of the panel, and one of the signs on the items
+  expectEqual("looks after three layouts in one frame", game.layOut(3), 2)
+  expectEqual("looks after one more layout", game.layOut(), 2)
 end
 
 -- The buttons stay where they are

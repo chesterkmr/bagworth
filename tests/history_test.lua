@@ -174,6 +174,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   for name, value in pairs(historyGlobals) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
+  for name, value in pairs((standIns.newSignGlobals())) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   game.box = box

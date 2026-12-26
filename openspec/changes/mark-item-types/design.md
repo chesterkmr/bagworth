@@ -94,7 +94,7 @@ Buttons are asked for at every redraw and never stored. A slot counts only if it
 |---|---|
 | `UpdateContainerFrameAnchors` has run (a hook of its own, set while the file loads) | At once: hide the signs whose window is not visible. Then ask for a redraw, and listen or stop listening to the events below |
 | `BAG_UPDATE`, `INVENTORY_SEARCH_UPDATE` | Redraw. Only listened to while a bag window is visible |
-| `GET_ITEM_INFO_RECEIVED` with success, for an item whose quality was missing | Redraw. Listened to in the same way. Two sets of item IDs as in `Bags.lua` ("Items that are still loading" in the skill), so that it can neither be missed nor run forever |
+| `GET_ITEM_INFO_RECEIVED` with success, for an item whose type or quality was missing | Redraw. Listened to in the same way. Two sets of item IDs as in `Bags.lua` ("Items that are still loading" in the skill), so that it can neither be missed nor run forever |
 | `ItemButtonUtil.Event.ItemContextChanged` | Redraw. The bank, enchanting, feeding |
 | `ColorManager.OnColorDataUpdated` | Redraw |
 | `UI.TopLevelParentShown` | On the next frame the same as after a layout. Separate bags do not lay out when the interface comes back, and whether they count as visible at the event itself is not known |

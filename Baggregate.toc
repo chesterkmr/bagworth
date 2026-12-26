@@ -19,6 +19,7 @@ ItemTypes.lua
 Fonts.xml
 UI.lua
 BagButton.lua
+Signs.lua
 Tracker.lua
 HistoryWindow.lua
 History.lua

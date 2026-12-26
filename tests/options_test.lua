@@ -71,7 +71,8 @@ local function newGame(saved, arrival, fields, texts)
   local after, callBack = standIns.newAfter(getTime)
   local tickers, callbacks = {}, {}
   local fillMenu -- what UI.lua fills the menu of Filter with
-  local afterLayout -- what UI.lua runs after the game has laid out its bag windows
+  local hook, runHooks = standIns.newHooks()
+  local function afterLayout() runHooks("UpdateContainerFrameAnchors") end
 
   local xpGlobals, character = standIns.newXPGlobals()
   character.xp = 500
@@ -149,6 +150,7 @@ local function newGame(saved, arrival, fields, texts)
     members.GetFrameLevel = function() return 20 end
     members.GetBagID = function() return 0 end
     members.GetID = function() return slot end
+    members.ItemContextOverlay = strict("ItemContextOverlay", { IsShown = function() return false end })
     itemButtons[slot] = strict("item button", members)
   end
   local bagMembers = getEdges(1180, 350, 178)
@@ -202,13 +204,13 @@ local function newGame(saved, arrival, fields, texts)
     },
     AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} }, FILTER = "Filter",
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
-    hooksecurefunc = function(_, func) afterLayout = func end,
+    hooksecurefunc = hook,
   }
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   local historyGlobals, _, boxes = standIns.newHistoryGlobals(createFrame, game)
   for _, values in ipairs({
     historyGlobals, xpGlobals, tooltipGlobals, standIns.newOptionsGlobals(game, createFrame, uiParent),
-    standIns.newButtonGlobals(game), standIns.texts.English, texts or {},
+    standIns.newButtonGlobals(game), (standIns.newSignGlobals()), standIns.texts.English, texts or {},
   }) do
     for name, value in pairs(values) do globals[name] = value end
   end
@@ -221,6 +223,7 @@ local function newGame(saved, arrival, fields, texts)
   local ns = {
     startBagWatch = function(callback) callback(bagItems) end, stopBagWatch = doNothing,
     getVendorPrice = function() return 50 end,
+    readSlot = function(_, slot) return slot == 1 and { itemID = 1, quality = 2, classID = 2 } or nil end,
   }
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
 
