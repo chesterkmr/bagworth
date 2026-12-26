@@ -20,6 +20,8 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 `v0.0.10-alpha` goes out on the owner's order of 2026-12-26 with the marks for soulbound and BoE gear (checks 3.1 to 3.8 of `mark-boe-gear`), and what is open from the earlier versions, not yet confirmed in the game.
 
+`v0.0.11-alpha` goes out on the owner's order of 2026-12-26 with the price row in place of the bag panel (checks 9.1 to 9.12 of `add-highlight-row`), and what is open from the earlier versions, not yet confirmed in the game.
+
 ## Blockers before the first release
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), write it in the section "The XP tracker" of README.md.
