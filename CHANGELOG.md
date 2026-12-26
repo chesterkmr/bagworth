@@ -1,4 +1,4 @@
-## v0.0.9-alpha (unreleased)
+## v0.0.9-alpha
 
 For WoW Forever. **Every item in your open bags now has a small round sign** that shows what kind of item it is. **Quest items that a finished quest has left** in your bags have a sign with a check.
 
@@ -21,7 +21,7 @@ After the update, restart the game completely: this version has four new files, 
 - **An item gets it** if it stays after you hand in a quest that asked for it, if it starts a quest that you have done, or if it was handed out for a quest or used in it.
 - **The check is no promise.** It only says where the item is from. A later quest can still ask for it, and only one of the three texts in the tooltip warns you of that. Whether you keep the item is your own decision. The addon never sells, deletes or moves anything.
 - **Quests that you handed in before the update leave no check,** except through items that start one of them: these have it.
-- **These never get a check:** 864 items on a list, because two or more quests name them or because they start a daily quest, what is left of a quest that can be repeated, what can be sold or is not bound to a quest, an item that two quests have handed out to your character, and an item that was handed out for a quest if that is not certain. Nothing in the game says why.
+- **These never get a check:** 864 items on a list, nearly all because two or more quests name them or because they start a daily quest, what is left of a quest that can be repeated, what can be sold or is not bound to a quest, unless it starts one that you have done, an item that two quests have handed out to your character, and an item that was handed out for a quest if that is not certain. Nothing in the game says why.
 - **No item has a check** for five seconds after logging in, `/reload` or a loading screen, and while a failed quest without goals is in your log.
 - **While a quest in your log asks for the item,** offers it for use or has handed it out, the item has no check.
 - **If you get more of an item than was left over,** the check is gone until another quest leaves some of it.
@@ -31,6 +31,18 @@ After the update, restart the game completely: this version has four new files, 
 ### The highlight in the bags
 
 - **Point at a row** and the other slots go dark up to their edge: the darkening now also covers the gold frame of quest items and the light of new items.
+
+### Install
+
+1. Download `Baggregate-v0.0.9-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one and restart the game completely, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and if you come from v0.0.4-alpha or older, its tracker opens once.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an item has a check although a quest still needs it, report the name of the item and of the quest.
 
 ## v0.0.8-alpha
 
@@ -81,18 +93,6 @@ After the update, restart the game completely: this version has three new files,
 - **Text Size and Reset Position** on the options page count for both histories.
 - **On a small screen** there is no room for both trackers, both histories and the bag panel at once. The one you open last then lies over another. A click brings the other to the front, and you can drag them.
 - **The XP tracker is wider** in some languages, such as German, French and Russian, because of its third button, and so is its small window. In English it is wider only with very large text.
-
-### Install
-
-1. Download `Baggregate-v0.0.8-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, see the top. Your settings, the gold history, the places of dragged windows and the sessions in both trackers should be kept; a session is paused until you press Resume, and if you come from v0.0.4-alpha or older, its tracker opens once.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat.
 
 ## v0.0.7-alpha
 
