@@ -30,7 +30,7 @@ CF, IB and Docs as in R. **Seen**, **reported** and **concluded** as there.
 | File | Does | In the TOC |
 |---|---|---|
 | `ItemTypes.lua` | `ns.getItemType(item)`: which of the ten types. No WoW API | after `Zones.lua` |
-| `GuardList.lua` | `ns.guardList[itemID] = true` for the 640 numbers, and the credit line as a comment. Nothing else | after `ItemTypes.lua` |
+| `GuardList.lua` | `ns.guardList[itemID] = true` for the 864 numbers, and the credit line as a comment. Nothing else | after `ItemTypes.lua` |
 | `Leftovers.lua` | The three rules, the noted items in `BaggregateCharacterDB`, the reading of the quest log. The only file that asks about quests, apart from the XP of a turn-in in `XP.lua`. Creates nothing visible | after `BagButton.lua` |
 | `Signs.lua` | The signs, when they are drawn, the line in the tooltip, the words of the list on the options page, whether the switch is on | after `Leftovers.lua` |
 
@@ -53,7 +53,7 @@ isWearable                               the same call, return 4, worked out onl
 isQuestItem, startsQuest                 GetContainerItemQuestInfo: isQuestItem and questID
 ```
 
-- `quality` can be nil there. Only then `C_Item.GetItemInfo(link)` is asked, return 3. If that returns nothing, the client loads the item and answers with `GET_ITEM_INFO_RECEIVED`.
+- `quality` can be nil there, and `GetItemInfoInstant` can return nothing. Only if one of the two is missing, `C_Item.GetItemInfo(link)` is asked: only that call makes the client load the item, and then it answers with `GET_ITEM_INFO_RECEIVED`. Its return 3 serves as the quality if the slot has none.
 - Return 4 names the place where an item is worn. The item cannot be worn if that text is empty or begins with `INVTYPE_NON_EQUIP`. The place is the same for every character, so plate in a mage's bag is still armor.
 - What the game does not tell stays nil in the table. The caller decides what follows.
 - The scan for the panel does not change. It asks for a price, this one does not.
@@ -111,7 +111,7 @@ Buttons are asked for at every redraw and never stored. A slot counts only if it
 *Rejected:* `isFiltered` of the item for the search and the picture for the rest. Two answers to one question.
 
 **9. The limit for one redraw: 2 ms with 128 filled slots,** the target that the skill names for a full refresh. The first opening after a login may take 10 ms, because the frames are made then.
-- **Counted by a test,** which the coder can do: per redraw at most three questions to the game for a filled slot (`GetContainerItemInfo`, `GetContainerItemQuestInfo`, `GetItemInfoInstant`), a fourth only for a missing quality, one for an empty one. What an item costs that is noted or starts a quest comes on top. The quest log is read at most once, and not at all if no item needs it. The second redraw creates nothing. Twenty events in one frame are one redraw. Opening six separate bags in one frame is one redraw.
+- **Counted by a test,** which the coder can do: per redraw at most three questions to the game for a filled slot (`GetContainerItemInfo`, `GetContainerItemQuestInfo`, `GetItemInfoInstant`), a fourth only for a missing type or quality, one for an empty one. What an item costs that is noted or starts a quest comes on top. The quest log is read at most once, and not at all if no item needs it. The second redraw creates nothing. Twenty events in one frame are one redraw. Opening six separate bags in one frame is one redraw.
 - **Measured by the owner,** check 8.6: the client measures every addon by itself, `C_AddOnProfiler.GetAddOnMetric` with `LastTime`, "Total time in the most recent tick", in milliseconds (Docs`AddOnProfilerDocumentation.lua:45`, `AddOnProfilerConstantsDocumentation.lua:29`). With the bag panel switched off, so that only the signs count.
 - **If it is above 2 ms:** first set only what has changed, by keeping in our own table what each sign shows. Only then think of tracking single slots.
 *Rejected:* a counter with `debugprofilestop()` in the addon. It would stay in there for one check.
@@ -121,7 +121,7 @@ Buttons are asked for at every redraw and never stored. A slot counts only if it
 **10. `BaggregateDB.itemSigns` is `false` while signs are off. Missing, and anything else, means on.** `ns.areSignsOn()` in `Signs.lua` is the only place that reads it. On the page it is an `addSwitch` between "Open with the bags" and "Item highlight" (sheet, "The switch"). `ns.switchSigns(isOn)` in the same file writes it, nil for on, and draws at once. The box and `page.OnDefault` call it.
 - Its place moves every row below by 35 without a number to change: `takeRoom` hands the places out.
 - **The list in the tooltip** is a text from `ns.getSignLegend()`, given as a function, so that it is made when it is shown. Pictures with `CreateAtlasMarkup`, the key with `CreateTextureMarkup` (`Blizzard_SharedXMLBase/TextureUtil.lua:289, 263`), 14 by 14. The words are in the sheet, white as in the mockup (`color:WrapTextInColorCode`). A picture in a text cannot be mirrored for certain, so the vial there stands the other way round (assumption 20).
-- **The preview:** each of the six slots gets a sign with `ns.createSign` and `ns.placeSign`, and its overlay the level of the slot plus 5, as in the bags. Today the overlay has no level of its own. Which sign: a new field in `SLOTS`.
+- **The preview:** each of the six slots gets a sign with `ns.createSign` and `ns.placeSign`, and its overlay the level of the slot plus 5, as in the bags: `ns.OVERLAY_RAISE`, which `UI.lua` hands out. Before this change the overlay had no level of its own. Which sign: a new field in `SLOTS`.
 - Until group 5 the list has ten lines and the third slot of the preview has the "!", because no item has a check before that.
 
 ### What is left over
@@ -138,15 +138,19 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 |---|---|
 | `QUEST_PROGRESS` | Keep in memory for `GetQuestID()`: the title (`GetTitleText()`) and the item ID of each required item (`GetQuestItemInfo("required", i)`, return 6, only up to `GetNumQuestItems()`, because the game raises an error beyond). Nothing for a quest that is repeatable, or of which the game does not say that it is not: `HaveQuestData` is false, `C_QuestLog.IsRepeatableQuest`, it is flagged as completed already, or `C_QuestLog.GetInfo` names no `frequency` or another than 0 |
 | `QUEST_TURNED_IN` or `QUEST_REMOVED`, whichever comes first for this quest | Note every kept item that the character has, that has class 12 and bind type 4, no use (`C_Item.GetItemSpell` returns nothing), and is not on the guard list. `left` is the number now. Then forget what was kept, so that the second event finds nothing. At `QUEST_REMOVED` of a quest that is not flagged, an item that is noted already stays as it is: this one may be abandoned |
-| `BAG_UPDATE`, once per frame, only listened to while something is noted | Tidy up: more than `left`, or none: forget the item. Fewer: `left` is that number. Within five seconds after a loading screen only what was noted since then |
+| `BAG_UPDATE`, once per frame, only listened to while something is noted | Tidy up: more than `left`, or none: forget the item. Fewer: `left` is that number. Within five seconds after a loading screen only what was noted since then. For the rest see below |
 | `QUEST_ACCEPTED` | Forget what was noted for this quest. It is not done after all |
-| Five seconds after `PLAYER_ENTERING_WORLD` | Tidy up, and forget what was noted before the loading screen and belongs to a quest that is not flagged as completed: it was abandoned |
+| Within five seconds after `PLAYER_ENTERING_WORLD`, at `BAG_UPDATE` and every half second | Look at the bags alone, without the bank. The number falls: keep that in mind. It rises after a look has found any, or it is more than `left`, or it appears after something has happened that can bring an item (decision 16): forget the item for good |
+| Five seconds after `PLAYER_ENTERING_WORLD` | One last look of that kind, then tidy up, and forget what was noted before the loading screen and belongs to a quest that is not flagged as completed: it was abandoned |
 
 - **No required item is read at `QUEST_COMPLETE`** (corrected while building). A quest that takes something always shows `QUEST_PROGRESS` first, as in the recording. One that takes nothing comes straight to `QUEST_COMPLETE`, and nobody has recorded what `GetNumQuestItems()` says then. If it still tells the items of the window before, they would be noted for the wrong quest. Rule C reads the title and the usable item there.
 - **Nothing waits for an event after the turn-in.** In the recording `QUEST_TURNED_IN` came while all copies were still there, 0.14 s before they were taken. So `left` is too high at first and falls with the next `BAG_UPDATE`, to nothing if the quest took all. If `QUEST_TURNED_IN` is late or missing, `QUEST_REMOVED` does the same, after the copies are gone.
 - **No wrong check in between:** the flag was still false at `QUEST_TURNED_IN` and is reported to be set by `QUEST_REMOVED`. It is asked at every drawing, `C_QuestLog.IsQuestFlaggedCompleted(quest)`. So a late flag and an abandoned quest need no code of their own, and `/reload` right after the turn-in loses nothing.
 - The number is `C_Item.GetItemCount(itemID, true)`, with the bank, so that putting something there is no change. If the client does not know the bank, the item is forgotten when it goes there, and no wrong check follows.
 - Tidying also runs while the bags are closed. Otherwise one left over piece could be destroyed and a new one handed out, and the number would be the same.
+- **The first five seconds after a loading screen count too** (added after `bughunter`). Until then nothing was followed there, so one left over piece could be destroyed and a new one handed out in that time, and it kept its check. The same went for pieces of a new quest if the old one took its items in the moment of the loading screen: `left` was still the number before that. A number that only appears is no reason to forget the item. The client may say at first that there is none, and it loads the bags in one go, in one frame (R, "What a quest in the log still asks for").
+  - What may be lost: the check of an item that goes into the bank and comes out again within these five seconds, and of one that appears in the bags only after the player has looted something or accepted a quest.
+  - What stays open: the old quest takes all its items in the moment of the loading screen, and within the same five seconds new ones come from talking to somebody, from a spell or from a roll. That has no event, and the number only appears. It is the gap of rule C in number 1 of the assumptions.
 - A table that is damaged counts as empty, an entry without number, title or quest is dropped. `v0.0.8-alpha` leaves the field as it is.
 *Rejected:* waiting for `BAG_UPDATE_DELAYED` after the quest is gone, as the first research had it. In the recording it comes before `QUEST_REMOVED`, and a later one came only because of the reward.
 *Rejected:* a list of quests that are waiting for their flag.
@@ -180,9 +184,9 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 1. On the guard list: nil.
 2. It starts a quest: rule B decides alone. If that quest is not done, nil, whatever is noted (assumption 33).
 3. Not noted, or the noted quest is not flagged as completed, or more of it there than `left`: nil.
-4. The table of decision 13, with the name and the ID of the item: nil if it is wanted, offered for use, handed out by a quest in the log, or not certain. This is last, so that the log is read only for the few items that get here. Rule B asks it too.
+4. The table of decision 13, with the name and the ID of the item: nil if it is wanted, offered for use, handed out by a quest in the log or by two quests, or not certain. This is last, so that the log is read only for the few items that get here. Rule B asks it too.
 
-**The guard list comes first because it knows about quests that the player has not met.** The log only knows those that are accepted. The list, how it was counted and why it has 640 numbers: [guard-list.md](guard-list.md). One list for all three rules: an item that two quests name is not safe under any of them.
+**The guard list comes first because it knows about quests that the player has not met.** The log only knows those that are accepted. The list, how it was counted and why it has 864 numbers in two groups, for items that several quests name and for those that start a daily or weekly quest: [guard-list.md](guard-list.md). One list for all three rules: an item that two quests name is not safe under any of them.
 *Rejected:* a list for each rule. Three questions and the same answer, and an item can fall under two rules.
 *Rejected:* leaving a pair of quests out if they have the same title, or if no race can do both. That needs a judgement about each pair, and a wrong one costs the player a quest.
 
@@ -192,21 +196,22 @@ BaggregateCharacterDB.leftovers = { [itemID] = { quest = number, title = text, l
 - It also works in bag addons that show their items with the game's function (assumption 15).
 *Rejected:* a hook on `GameTooltip`. *Rejected:* finding the slot through the owner of the tooltip, which can be any frame.
 
-**16. Rule C: two links between an item and its quest.** Both only for class 12, and only for quests of which decision 11 has kept something at the turn-in.
+**16. Rule C: two links between an item and its quest.** Both only for quests of which decision 11 has kept something at the turn-in, and **nothing is noted through either of them that is not class 12 with bind type 4,** as in rule A. If the game does not know that at the turn-in, nothing is noted.
 
 | Link | How | Certain because |
 |---|---|---|
 | The usable item of the quest | At `QUEST_PROGRESS` and `QUEST_COMPLETE`, while the quest is in the log: `GetQuestLogSpecialItemInfo(C_QuestLog.GetLogIndexForQuestID(quest))`, the first return is a link. Kept in memory with the rest. Ask only if the index is not nil | The game says so |
 | Handed out at Accept | A hook on the global function `AcceptQuest` notes `GetQuestID()` and what is in the bags. One second after `QUEST_ACCEPTED` of this quest: each class 12 item in the bags that was not there belongs to it | Only if nothing else has happened that can bring an item, from five seconds before the click until then, and the bank has none of the item (`GetItemCount` with and without it). Otherwise nothing is linked |
 
-The second link has to last until the turn-in, which can be days later: `BaggregateCharacterDB.handedOut = { [itemID] = questID }`. It goes at `QUEST_REMOVED` of that quest, after it was used, and, five seconds after a login, if the quest is not in the log.
+The second link has to last until the turn-in, which can be days later: `BaggregateCharacterDB.handedOut = { [itemID] = questID }`, or 0 for an item that two quests have handed out. A link goes at `QUEST_REMOVED` of that quest, after it was used, and, five seconds after a login, if the quest is not in the log.
 At the turn-in every linked item that the character has and that is not on the guard list is noted as in decision 11, with `isHandedOut`. If rule A has noted the same item, rule A stays: "Left over from" is the more exact word. Everything from there on is decisions 11, 13 and 14.
+- **Why the bind type is asked** (added after `bughunter`): a trade, the mail and a purchase have no event that we listen to. Before, a class 12 item that came that way in the second around Accept, such as a Darkmoon card, was linked to the quest and had the check after it. That is no quest item in the sense of assumption 9. What can be traded or sent is not bound to a quest. It is asked where items are noted and not where they are linked, because the link has a second duty, see below: 282 of the 560 items that start a quest are class 12 and only bound on pickup, and other quests hand some of them out.
+- **What is left** and accepted, number 1 of the assumptions: an item that is bound to a quest and comes from talking to somebody, from a spell or from a roll in the second around Accept, or in another way without an event.
 - **What can bring an item** (added while building): another quest that comes into the log or leaves it, another click on Accept, loot (`LOOT_READY`; in the recordings an item is there up to a second later) and a loading screen. "Exactly one quest since the click" was not enough: the item of a quest that was accepted right before could be late and would then belong to the wrong one. Five seconds is a guess on the safe side. The price: whoever accepts quests one after the other, or a new one right after handing in, gets this link only for a quest with five quiet seconds before it. The first link does not depend on that.
 - `GetQuestID()` knows the quest at `QUEST_DETAIL` (recorded, W `quest.lua:99-103`, and `Blizzard_UIPanels_Game/Mainline/QuestFrame.lua:48`). A click that the game refuses, for example with full bags, counts for five seconds.
 - **While the quest is in the log, the link also keeps the check away** (added while building), because the quest still needs the item, whatever another one has left.
-- If a second quest hands out the same item, the link goes and none takes its place: the addon knows of two quests then.
+- **If a second quest hands out an item that has a link, the link becomes 0** (corrected after `bughunter`): it belongs to several quests, and the game never says which has which piece. It never has a check again on this character, whatever the rule. The 0 is saved, stays after a login and stays when both quests are gone. First the link was only deleted. Then the item had the check as soon as the second quest was handed in, if that one asked for it too or offered it for use, although the first one was still in the log. An item that was simply there before has no link and gets none.
 - The comparison works whether the item arrives before or after `QUEST_ACCEPTED`. Nobody has recorded that order.
-- Class 12 only: the bind type of some items is not in the client's table, so an item of another class could be needed by a second quest without being on the list for a reason that we see.
 - `hooksecurefunc` leaves `AcceptQuest` as it is. Quests that begin with `AcknowledgeAutoAcceptQuest` or `ConfirmAcceptQuest` have no link (assumption 8).
 *Rejected:* the list of items that the game would destroy when a quest is abandoned. It needs `SetAbandonQuest()`, and with the game's question open, its Yes could then drop another quest.
 *Rejected:* linking by the name of the item in the text of the quest.
@@ -231,19 +236,23 @@ Two functions of the game are hooked, `UpdateContainerFrameAnchors` as before an
 | Asked for by the quest and handed out by it | Rule A: "Left over from". With a use, rule C |
 | Left over, and on the guard list | "!" |
 | Left over, and a quest in the log asks for it, offers it for use or has handed it out | "!" until that quest is gone, then the check |
-| Handed out by one quest, and then by a second one | "!", also after both are done |
+| Handed out by one quest, and then by a second one | "!" for good, also after both are done, and if a third one leaves some of it |
+| Handed out at Accept, and not bound to a quest | Its usual sign after the quest. While the quest is in the log, no check for another reason either |
+| Starts a daily or weekly quest that is done | "!", as long as our data knows that quest |
 | That quest is handed in too, with some left | Noted anew, for the later quest |
 | That quest is abandoned, also after a look at its window for handing in | The check again, for the earlier quest |
 | Left over, and only a delivery in the log | The check |
 | Left over, and the log is not certain | "!" , nothing is forgotten |
 | The number grows while the bags are closed | Forgotten |
-| The number grows in the five seconds after a login | Not shown then, and forgotten when they are over |
+| The number grows in the five seconds after a login | Forgotten |
+| It falls in these five seconds and grows again, also to the same number | Forgotten |
+| It only appears in these five seconds, because the game has loaded the bags | Noted as before |
 | Handed in while the switch is off | Noted |
 | `/reload` between the turn-in and the flag | Noted already. The check comes when the flag is there |
 | `QUEST_REMOVED` first, `QUEST_TURNED_IN` a minute later | The second one finds nothing kept |
 | The game darkens the slot, and the player points at a row that counts it | Glow over a dark sign |
 | The game darkens the slot, and so does the highlight | Both. The sign is hardly to be seen, like its slot |
-| The type is known, the quality is not | No sign |
+| The type is known, the quality is not, or the other way round | No sign, and the game is asked to load the item |
 | A redraw is asked for, and the bags close in the same frame | Nothing is drawn |
 | The bags close and open again in one frame | The signs are hidden and drawn anew once, on the next frame |
 | The bags are open during a loading screen | The signs stay, the check changes to "!" for five seconds |
@@ -295,17 +304,17 @@ None of the functions for items and slots returned a hidden value in a fight (R)
 | Rule | Here |
 |---|---|
 | Only `Bags.lua` handles bag events | `Signs.lua` and `Leftovers.lua` listen to `BAG_UPDATE` too, each for its own question. What is in a slot is still read by `Bags.lua` alone |
-| Take the quality from `C_Item.GetItemInfo` | For a sign the quality of the slot is enough. `GetItemInfo` is asked if it is missing. No price is needed |
+| Take the quality from `C_Item.GetItemInfo` | For a sign the quality of the slot is enough. `GetItemInfo` is asked if it or the type is missing. No price is needed |
 | A setting has a row with room on the page | The page is full now (assumption 2) |
 
 `wow-addon-coding` gets the first two as rules.
 
 ## Risks / Trade-offs
 
-- [A needed item gets the check] → Guard list first, then the log, then softer words for rule C. The rest is assumption 1. A report about such an item is a serious finding: its number goes onto the list by hand at once.
+- [A needed item gets the check] → Guard list first, then the log, then softer words for rule C. The rest is assumption 1 and the last sentence of assumption 10. A report about such an item is a serious finding: its number goes onto the list by hand at once.
 - [`isQuestItem` covers less or more than expected, or an item no longer names the quest that it starts once that is done] → Check 8.1. In the second case rule B marks nothing and has to be thought about again. Nothing wrong is shown.
 - [A quest takes every surplus copy on this server] → Then rule A has nothing to do. Check 8.8.
-- [`GetItemCount` with the bank says less than there is right after a login] → Nothing is tidied up for five seconds. If that is too short, an item is forgotten, and no wrong check follows.
+- [`GetItemCount` with the bank says less than there is right after a login] → Only the bags are followed for five seconds. If that is too short, an item is forgotten, and no wrong check follows.
 - [`GetQuestItemInfo` has no item ID in some quest] → That item is passed over.
 - [The frames of the first opening take too long in a fight] → They are 128 plain frames with four pictures. Check 8.6 looks at it.
 - [The vial, the leaf or the backpack look rough] → Sheet, "To look at in the game", names other pictures.

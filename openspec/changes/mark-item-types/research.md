@@ -95,6 +95,7 @@ What the server does: some quests take every copy, others only the required numb
 
 Two more things that Q reports: `HaveQuestData` can be true before a row has its type (`:132`), and some quests have rows with an empty text for good, so waiting for those never ends (`Modules/Libs/QuestieLib.lua:439-444`).
 
+- **After a loading screen the client loads the bags in one go.** Seen: W `hearth.lua:409, 523-1700`, a hearthstone: `PLAYER_ENTERING_WORLD` at 21.527, 79 times `BAG_UPDATE` and one `BAG_UPDATE_DELAYED` at 21.750, all in one frame. The two recordings of a login and a `/reload` in the same repository, `crates/wowlua-engine/data/camelot-login.txt` and `camelot-reload.txt`, build 70425, have `BAG_UPDATE_DELAYED` 2.6 and 0.6 seconds after `PLAYER_ENTERING_WORLD`. So a number that only appears then is no new item. What `GetItemCount` says before that is not recorded.
 - `HaveQuestData` has no page in Blizzard's docs, but it is in the client (Dump's folder, `GlobalAPI.lua:6025`) and Blizzard's code calls it in 12 places.
 - `C_QuestLog.RequestLoadQuestByID(questID)` asks for the data, `QUEST_DATA_LOAD_RESULT` answers with `questID, success` (Docs`QuestLogDocumentation.lua:1219, 1338`; Blizzard uses the pair in `Blizzard_ObjectAPI/Mainline/AsyncCallbackSystem.lua:17`).
 - Quests below a closed heading of the log are in the list too (W `questlog.lua:31-40`).
@@ -103,7 +104,7 @@ Two more things that Q reports: `HaveQuestData` can be true before a row has its
 
 ### Which items two quests name
 
-See [guard-list.md](guard-list.md). **Corrected:** the first research had 22 numbers and "43 more". It had left out pairs of quests with the same title and items of which only one is asked for. The new count leaves nothing out and has 640. QuestieDB must not be shipped (GPL-3 or all rights reserved).
+See [guard-list.md](guard-list.md). **Corrected:** the first research had 22 numbers and "43 more". It had left out pairs of quests with the same title and items of which only one is asked for. The new count leaves nothing out and has 640. After `reviewer` 224 more came, which start a daily quest: `flags` of the quests, together with `StartQuestID` of the client's table ItemSparse. QuestieDB must not be shipped (GPL-3 or all rights reserved).
 
 **Looks left over but is not:** Ensorcelled Parchment 3706 (starts 551, 554 takes it), Extra-Dimensional Ghost Revealer 22115, Lieutenant's Insignia 14544 (handed back by the next quest), Bloodscalp Tusk 3901 (9 for one quest, 30 for another), Zorbin's Ultra-Shrinker 18904, Minion's Scourgestone 12840, Mallet of Zul'Farrak 9240, Drakefire Amulet 16309, Shadowforge Key 11000, Coin of Ancestry 21100, Un'Goro Soil 11018. All eleven are on the list.
 

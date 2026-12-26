@@ -27,13 +27,22 @@ local leftovers = {}
 local isNew = {} -- [itemID] = true for what was noted since the last loading screen
 local isTidyQueued = false
 
+-- Right after a loading screen the game may count too few, and what it says of the bank is not certain. Until that is
+-- over, only what is in the bags is followed: [itemID] = how many were there at the last look, nil until a look has
+-- found any.
+local seenInBags = {}
+local changesAtLoading = 0 -- what `changes` was then
+
 -- [quest ID] = { title, items = { [itemID] = true }, usable = itemID }: from its window for handing in, what a quest
 -- takes and which quest item it offers for use. Only there does the game name what it takes by the number of the item.
 local kept = {}
 
--- [itemID] = the ID of the quest in the log that has handed it out
+-- [itemID] = the ID of the quest in the log that has handed it out, or SEVERAL
 -- BaggregateCharacterDB.handedOut is the same table as soon as there was one.
 local handedOut = {}
+-- Two quests have handed the item out, and the game never says which of them has which piece. So it never has a check
+-- again on this character, also when both are gone. No quest has this number.
+local SEVERAL = 0
 -- The last click on Accept, while its quest is not in the log yet and nothing speaks against it:
 -- { quest, time, before = { [itemID] = how many there were } }
 local click
@@ -126,7 +135,7 @@ local function readLog()
 end
 
 -- Whether a quest in the log needs an item, or might do so: it asks for one of this name, offers it for use, or has
--- handed it out.
+-- handed it out. Also true for what belongs to SEVERAL.
 local function mayBeWanted(item)
   if isLogOld then
     readLog()
@@ -176,18 +185,33 @@ local function listen()
   ns.listen(eventFrame, { BAG_UPDATE = next(leftovers) ~= nil })
 end
 
+-- For the time after a loading screen. A number may appear once, because the game loads all bags in one go. What rises
+-- after that is new, and so is what appears after something has happened that can bring an item.
+local function followInBags(itemID, entry)
+  local number, most = C_Item.GetItemCount(itemID), seenInBags[itemID]
+  if not most then
+    most = changes == changesAtLoading and entry.left or 0
+  end
+  if number > most then
+    leftovers[itemID] = nil
+  elseif number > 0 or seenInBags[itemID] then
+    seenInBags[itemID] = number
+  end
+end
+
 -- Forgets what the character no longer has, and what has become more: something hands it out again.
 local function tidyUp()
   isTidyQueued = false
   for itemID, entry in pairs(leftovers) do
-    -- Right after loading the game may count too few. What was noted since then was counted since then.
-    if isSettled or isNew[itemID] then
+    if isSettled or isNew[itemID] then -- what was noted since the loading screen was counted since then
       local number = count(itemID)
       if number == 0 or number > entry.left then
         leftovers[itemID] = nil
       else
         entry.left = number
       end
+    else
+      followInBags(itemID, entry)
     end
   end
   listen()
@@ -240,18 +264,15 @@ local function keepQuest(isFirstPage)
 
   local link = GetQuestLogSpecialItemInfo(logIndex)
   if link then
-    local itemID, _, _, _, _, classID = C_Item.GetItemInfoInstant(link)
-    if classID == Enum.ItemClass.Questitem then
-      quest.usable = itemID
-    end
+    quest.usable = C_Item.GetItemInfoInstant(link)
   end
 end
 
--- Whether an item is good for nothing but quests: bound to one, and without a use of its own.
-local function isPlainQuestItem(itemID)
+-- Whether an item is a quest item and bound to a quest, so that nobody can trade or send it. Also false while the game
+-- does not know the item.
+local function isQuestBound(itemID)
   local _, _, _, _, _, _, _, _, _, _, _, classID, _, bindType = C_Item.GetItemInfo(itemID)
   return classID == Enum.ItemClass.Questitem and bindType == Enum.ItemBind.Quest
-    and not C_Item.GetItemSpell(itemID)
 end
 
 -- For the two events when a quest leaves the log. They come in either order, up to a minute apart, and the second one
@@ -266,7 +287,7 @@ local function noteItems(questID, isHandedIn)
 
   local function note(itemID, isHandedOut)
     local number, entry = count(itemID), leftovers[itemID]
-    if number == 0 or ns.guardList[itemID] then return end
+    if number == 0 or ns.guardList[itemID] or not isQuestBound(itemID) then return end
     -- "Left over from" is the more exact word, so what came for a quest does not take its place.
     if entry and (not isHandedIn or isHandedOut and not entry.isHandedOut) then return end
     leftovers[itemID] = { quest = questID, title = quest.title, left = number, isHandedOut = isHandedOut }
@@ -274,7 +295,7 @@ local function noteItems(questID, isHandedIn)
     BaggregateCharacterDB.leftovers = leftovers
   end
   for itemID in pairs(quest.items) do
-    if isPlainQuestItem(itemID) then
+    if not C_Item.GetItemSpell(itemID) then -- one with a use can be good for more than this quest
       note(itemID)
     end
   end
@@ -291,7 +312,9 @@ end
 
 -- What a quest hands out when the player accepts it
 -- The game never says for which quest an item has come. So one belongs to a quest only if it was not there when the
--- player clicked on Accept, and if nothing else could have brought it, neither since then nor right before.
+-- player clicked on Accept, and if nothing else could have brought it, neither since then nor right before. Some ways
+-- to get an item have no event here, such as a trade. That is why `note` only takes what is bound to a quest. A link of
+-- anything else can only keep a check away, from an item that also starts a quest.
 
 -- Returns how many the character has of each item in the bags, by its ID, and which of them are quest items.
 local function readBags()
@@ -326,9 +349,10 @@ local function linkItems(questID, before)
   local numbers, questItems = readBags()
   for itemID in pairs(questItems) do
     if numbers[itemID] > (before[itemID] or 0) then
-      if before[itemID] or handedOut[itemID] or numbers[itemID] > C_Item.GetItemCount(itemID) then
-        handedOut[itemID] = nil -- was there already, also in the bank, or is from two quests, so neither is certain
-      else
+      if handedOut[itemID] then
+        handedOut[itemID] = SEVERAL
+      -- One that was there already, also in the bank, can be from anywhere.
+      elseif not before[itemID] and numbers[itemID] == C_Item.GetItemCount(itemID) then
         handedOut[itemID] = questID
         BaggregateCharacterDB.handedOut = handedOut
       end
@@ -384,6 +408,7 @@ local function openSaved()
 end
 
 local function settle()
+  tidyUp() -- the last look at the bags alone
   isSettled = true
   for itemID, entry in pairs(leftovers) do
     if not isNew[itemID] and not isDone(entry.quest) then -- the quest was abandoned
@@ -391,7 +416,7 @@ local function settle()
     end
   end
   for itemID, questID in pairs(handedOut) do
-    if not C_QuestLog.IsOnQuest(questID) then -- it has left the log while the addon was off
+    if questID ~= SEVERAL and not C_QuestLog.IsOnQuest(questID) then -- it has left the log while the addon was off
       handedOut[itemID] = nil
     end
   end
@@ -399,9 +424,10 @@ local function settle()
 end
 
 local function startLoading()
-  isSettled, isNew = false, {}
+  isSettled, isNew, seenInBags = false, {}, {}
   loadingScreens = loadingScreens + 1
   countChange()
+  changesAtLoading = changes
 end
 
 -- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so UI.lua has seen to the saved table by then.
@@ -426,6 +452,9 @@ eventFrame:SetScript("OnEvent", function(_, event, questID, success)
   elseif event == "PLAYER_ENTERING_WORLD" then
     startLoading() -- again, because nothing says that the event above always comes before
     openSaved()
+    -- Not only at BAG_UPDATE: the game may know the bags without telling. Half a second is less than the player needs
+    -- to destroy an item that has just appeared.
+    for look = 0, SECONDS_TO_SETTLE * 2 - 1 do C_Timer.After(look / 2, tidyUp) end
     local loadingScreen = loadingScreens
     C_Timer.After(SECONDS_TO_SETTLE, function()
       if loadingScreen ~= loadingScreens then return end -- another one has begun meanwhile

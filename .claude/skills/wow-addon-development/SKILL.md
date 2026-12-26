@@ -85,7 +85,7 @@ Two more fields hold how the player has left the two windows: `trackerWindow` an
 Two more fields hold what quests have left. `Leftovers.lua` reads and writes them, also while the signs are off. Each is missing until there is something to note. A damaged table counts as empty, and a damaged entry is dropped. v0.0.8-alpha knows neither and leaves them as they are.
 
 - `leftovers`: `[itemID] = { quest = number, title = text, left = number, isHandedOut = true }`. `left` is how many there were at the last count, with the bank. More of them, or none, and the entry goes. `isHandedOut` is there only for what came for the quest. The entry is made when a quest leaves the log whose window for handing in was open before, also if it was abandoned: only the game's flag for a finished quest makes a check of it.
-- `handedOut`: `[itemID] = questID`, from one second after a quest was accepted until it leaves the log.
+- `handedOut`: `[itemID] = questID`, from one second after a quest was accepted until it leaves the log. 0 instead of a quest means that two quests have handed the item out. That stays for good, and the item never has a check.
 
 For another setting in `BaggregateDB`:
 

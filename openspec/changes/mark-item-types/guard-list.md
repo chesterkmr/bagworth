@@ -1,23 +1,25 @@
 # The guard list
 
-Item numbers that never count as left over, whatever rule A, B or C says (decision 14 in [design.md](design.md)). `GuardList.lua` holds exactly these 640 numbers.
+Item numbers that never count as left over, whatever rule A, B or C says (decision 14 in [design.md](design.md)). `GuardList.lua` holds exactly these 864 numbers, in two groups: 640 that several quests name, and 224 that start a daily quest.
 
-**Counting rule.** An item is on the list if two or more quests name it. A quest names an item if it asks for it (`objectives` of the type `item`), if the item drops for it (`itemDrops`), or if it hands it out (`startItemId`). Nothing else is asked: not which of the two quests the character has done, not the race, not what kind of item it is.
+## Several quests name them
+
+**Counting rule.** An item is in this group if two or more quests name it. A quest names an item if it asks for it (`objectives` of the type `item`), if the item drops for it (`itemDrops`), or if it hands it out (`startItemId`). Nothing else is asked: not which of the two quests the character has done, not the race, not what kind of item it is.
 
 **Source.** `quests.enUS.json` of every client build that has one, 15 files from 1.60.1.70532 to 1.60.1.71619, in `data/wowf/` of `github.com/JIVESCORP/eg-link-output-wowf`, read on 2026-12-26. Each file holds only the quests that players' games asked for in that build, so all of them together know more: 5,811 quests that name 3,760 items, 635 of them by two or more. The file of 1.60.1.71542 alone has 5,454 quests and gives 593, that of 1.60.1.71619 has 4,974 and gives 532.
 
-**Credit,** also in the file and in README.md: "Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0. Reduced to the numbers of items that several quests name."
+**Credit,** also in the file and in README.md: "Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0. Reduced to the numbers of items that several quests name, or that start a daily or weekly quest."
 
 **Added by hand, 5 numbers** that the count does not find and that are needed all the same: 6766 Flayed Demon Skin (drops for one quest and starts another, which only the client's item table tells), 9240 Mallet of Zul'Farrak, 11000 Shadowforge Key, 16309 Drakefire Amulet and 21100 Coin of Ancestry (needed without a quest that names them twice).
 
-| Rule | Items it could mark, by the client's item tables | Of these on the list |
+| Rule | Items it could mark, by the client's item tables | Of these in this group |
 |---|---|---|
 | A, surplus | 2,037: class 12, bind type 4, no use, asked for by a quest | 266 |
 | B, starts a finished quest | 560: has a quest that it starts | 11 |
 | C, handed out or used | 921: class 12, starts no quest, handed out by a quest or with a use | 192 |
 | Any of the three | | 336 |
 
-The other 304 are ordinary goods, armor and the like, which no rule can mark today. They stay on the list: leaving them out needs a second source, and the item table does not tell the bind type of some of these items.
+The other 304 of this group are ordinary goods, armor and the like, which no rule can mark today. They stay on the list: leaving them out needs a second source, and the item table does not tell the bind type of some of these items.
 
 Of the 619 items of rule A of which a quest asks for more than one, the likely ones to be left over, 46 are on the list.
 
@@ -26,9 +28,34 @@ Of the 619 items of rule A of which a quest asks for more than one, the likely o
 - Rule B had 8 numbers. 11463 Undelivered Parcel (starts 4281, handed out by 4135 too), 18706 Arena Master (7810 and 7908) and 6766 were missing.
 - Rule C had "43 of 244", without the numbers. Handed out, class 12, starts no quest and not asked for by the quest itself gives 41 of 231 in the same file.
 
-**To check the copy in `GuardList.lua`:** 640 numbers, each larger than the one before, the first 159, the last 286104, the sum 33438440.
+## They start a daily or weekly quest
 
-**To count anew** for a later build: fetch the files, apply the rule, add the five by hand. Never take a number off by hand.
+Found by `reviewer` on 2026-12-26: whoever has done such a quest today needs its item again tomorrow. For an item that starts a quest, the addon only has the game's own word on "repeatable", and whether that covers daily quests is not known (check 8.1).
+
+**Counting rule.** An item is in this group if it starts a quest that any of the 15 files calls daily or weekly. Which quest an item starts says the client's own table, [ItemSparse](https://wago.tools/db2/ItemSparse?build=1.60.1.71619), column `StartQuestID`: 560 items. Daily is 0x1000 in `flags`, weekly 0x8000, as in `QuestDef.h` of TrinityCore (lines 226 and 229). **Checked** against quests that are known: 0x1000 is on 225, which are the 72 missions of the Nightmare Incursions, "Fight the Nightmare Incursions", "Clear the Forest!" and "Repelling Invaders" of Ashenvale, and 150 Craftsman's Writs. 0x8000 is on one, "Master Angler", for the winner of the weekly fishing contest in Stranglethorn.
+
+| Items | How many | Bound, so that rule B could mark them |
+|---|---|---|
+| Nightmare Incursions, Duskwood to Feralas, 219962 to 220052 | 72 | yes |
+| 211813 Silverwing Sentinel Charm, 211814 Warsong Outrider Mark | 2 | yes |
+| Craftsman's Writs, 264011 to 264160 | 150 | no. Daily up to build 71139, no longer from 71309 on. Listed all the same, like everything that any file knows |
+
+Together 224, all daily: no item starts the weekly one. None of them is in the first group.
+
+**What this cannot find:** 85 of the 560 items start a quest that none of the files has, for example the Task Briefings of Ahn'Qiraj. If one of them comes back every day and the game does not call it repeatable, its item can have a wrong check.
+
+## The copy
+
+**To check the copy in `GuardList.lua`:** 864 numbers, the sum 89315789. In each group every number is larger than the one before.
+
+| Group | Numbers | First | Last | Sum |
+|---|---|---|---|---|
+| Several quests | 640 | 159 | 286104 | 33438440 |
+| Daily or weekly quest | 224 | 211813 | 264160 | 55877349 |
+
+**To count anew** for a later build: fetch the files and the table, apply both rules, add the five by hand to the first group. Never take a number off by hand.
+
+Several quests name them:
 
 ```
 159, 730, 737, 750, 769, 921, 1083, 1179, 1206, 1327, 1637, 2007, 2161, 2309, 2318, 2320, 2447, 2449, 2560,
@@ -71,4 +98,25 @@ Of the 619 items of rule A of which a quest asks for more than one, the likely o
 274964, 275019, 275022, 275706, 276064, 276066, 276067, 276070, 276099, 276893, 276894, 276916, 277112, 277507,
 277973, 279469, 280502, 280679, 280680, 281052, 281241, 281242, 285808, 285868, 285872, 285873, 285949, 285951,
 285952, 285953, 285960, 285962, 286104
+```
+
+They start a daily or weekly quest:
+
+```
+211813, 211814, 219962, 219966, 219967, 219968, 219969, 219970, 219971, 219972, 219973, 219974, 219975, 219976,
+219977, 219978, 219979, 219980, 219981, 219982, 219999, 220000, 220001, 220002, 220003, 220004, 220005, 220006,
+220007, 220008, 220009, 220010, 220011, 220012, 220013, 220014, 220015, 220016, 220017, 220018, 220019, 220020,
+220021, 220022, 220023, 220024, 220025, 220026, 220027, 220028, 220029, 220030, 220031, 220032, 220033, 220034,
+220035, 220036, 220037, 220038, 220039, 220040, 220041, 220042, 220043, 220044, 220045, 220046, 220047, 220048,
+220049, 220050, 220051, 220052, 264011, 264012, 264013, 264014, 264015, 264016, 264017, 264018, 264019, 264020,
+264021, 264022, 264023, 264024, 264025, 264026, 264027, 264028, 264029, 264030, 264031, 264032, 264033, 264034,
+264035, 264036, 264037, 264038, 264039, 264040, 264041, 264042, 264043, 264044, 264045, 264046, 264047, 264048,
+264049, 264050, 264051, 264052, 264053, 264054, 264055, 264056, 264057, 264058, 264059, 264060, 264061, 264062,
+264063, 264064, 264065, 264066, 264067, 264068, 264069, 264070, 264071, 264072, 264073, 264074, 264075, 264076,
+264077, 264078, 264079, 264080, 264081, 264082, 264083, 264084, 264085, 264086, 264087, 264088, 264089, 264090,
+264091, 264092, 264093, 264094, 264095, 264096, 264097, 264098, 264099, 264100, 264101, 264102, 264103, 264104,
+264105, 264106, 264107, 264108, 264109, 264110, 264111, 264112, 264113, 264114, 264115, 264116, 264117, 264118,
+264119, 264120, 264121, 264122, 264123, 264124, 264125, 264126, 264127, 264128, 264129, 264130, 264131, 264132,
+264133, 264134, 264135, 264136, 264137, 264138, 264139, 264140, 264141, 264142, 264143, 264144, 264145, 264146,
+264147, 264148, 264149, 264150, 264151, 264152, 264153, 264154, 264155, 264156, 264157, 264158, 264159, 264160
 ```

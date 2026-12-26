@@ -19,7 +19,7 @@ function ns.getVendorPrice(link)
 end
 
 -- Returns what is in one slot of any bag, the keyring included, and nil for an empty slot. Asks for no price.
--- What the game does not tell is nil. While that is the quality, the game loads the item and then fires
+-- What the game does not tell is nil. While that is the type or the quality, the game loads the item and then fires
 -- GET_ITEM_INFO_RECEIVED.
 --   isWearable: whether any character can wear it, only for what the game counts as armor
 --   startsQuest: the ID of the quest that the item starts
@@ -29,8 +29,9 @@ function ns.readSlot(bag, slot)
 
   local link, quality = slotInfo.hyperlink, slotInfo.quality
   local _, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
-  if not quality then
-    _, _, quality = C_Item.GetItemInfo(link)
+  if not (classID and quality) then
+    local _, _, loadedQuality = C_Item.GetItemInfo(link) -- also makes the game load the item
+    quality = quality or loadedQuality
   end
   -- The place where an item is worn is the same for every character, so plate in a mage's bag is still armor.
   local isWearable

@@ -35,12 +35,24 @@ When the player hands in a quest and still has some of an item that the quest as
 - **WHEN** the player moves left over items, splits them, or puts them into the bank and takes them out again while it is open
 - **THEN** they carry the check in the bags as before
 
+#### Scenario: Destroyed and handed out anew after a loading screen
+- **WHEN** the player destroys the one fang that is left over within seconds after a loading screen, and gets a new one in the same seconds
+- **THEN** the new one carries the "!", and does so from then on
+
+#### Scenario: A loading screen in the moment of the turn-in
+- **WHEN** the player hands in a quest with 11 fangs, a loading screen begins before the quest has taken 10 of them, and right after it another quest hands out three more
+- **THEN** all four carry the "!"
+
 ### Requirement: What starts a finished quest
-A bound item that starts a quest which the player has done and which cannot be repeated SHALL carry the check, whatever type of item it is, also if the quest was done before the addon was installed. An item that starts a quest which the player has not done SHALL NOT carry it, whatever else holds.
+A bound item that starts a quest which the player has done and which cannot be repeated SHALL carry the check, whatever type of item it is, also if the quest was done before the addon was installed. A quest that the addon knows to be daily or weekly SHALL count as one that can be repeated. An item that starts a quest which the player has not done SHALL NOT carry it, whatever else holds.
 
 #### Scenario: A second letter
 - **WHEN** a bound letter starts a quest that the player has done
 - **THEN** it carries the check
+
+#### Scenario: A quest of every day
+- **WHEN** an item starts a quest that comes back every day, and the player has done it today
+- **THEN** it carries the "!"
 
 #### Scenario: The quest is in the log
 - **WHEN** the player has accepted the quest that a letter starts and has not handed it in
@@ -51,7 +63,7 @@ A bound item that starts a quest which the player has done and which cannot be r
 - **THEN** it carries the "!"
 
 ### Requirement: What came for a quest
-An item that was handed out when the player accepted a quest, or that the game offers for use in a quest, and that is still there after the quest is done, SHALL carry the check. If it is not certain that the item belongs to that quest, it SHALL NOT.
+An item that was handed out when the player accepted a quest, or that the game offers for use in a quest, and that is still there after the quest is done, SHALL carry the check. This SHALL hold only for items that the game calls quest items and that are bound to a quest. If it is not certain that the item belongs to that quest, it SHALL NOT.
 
 #### Scenario: Something to use
 - **WHEN** a quest gives the player a torch to burn a cellar, and the torch is still in the bags after the quest is handed in
@@ -60,6 +72,10 @@ An item that was handed out when the player accepted a quest, or that the game o
 #### Scenario: Days between
 - **WHEN** the player accepts the quest, logs out, and hands it in on another day
 - **THEN** the torch carries the check as well
+
+#### Scenario: From a trade
+- **WHEN** the player accepts a quest and in the same second gets a Darkmoon card in a trade, by mail or by buying it
+- **THEN** the card carries the "!" also after the quest is done
 
 #### Scenario: Two quests at once
 - **WHEN** two quests are accepted at almost the same moment and a new quest item appears
@@ -74,7 +90,7 @@ An item that was handed out when the player accepted a quest, or that the game o
 - **THEN** the quest does not count as the one that handed it out
 
 ### Requirement: Never on what another quest needs
-An item SHALL NOT carry the check if the addon knows of two or more quests that ask for it, hand it out or let it drop, and not while a quest in the log asks for an item of that name, offers the item for use, or has handed it out. This SHALL hold whatever the reason for the check is.
+An item SHALL NOT carry the check if the addon knows of two or more quests that ask for it, hand it out or let it drop, and not while a quest in the log asks for an item of that name, offers the item for use, or has handed it out. An item that two quests have handed out to this character SHALL NOT carry it any more, also after both are done. This SHALL hold whatever the reason for the check is.
 
 #### Scenario: Two quests ask for it
 - **WHEN** Tough Wolf Meat is left after a quest, and another quest that the player has not met yet asks for it too
@@ -89,8 +105,12 @@ An item SHALL NOT carry the check if the addon knows of two or more quests that 
 - **WHEN** an item is left over from one quest, and the game offers it for use in another quest in the log that does not name it
 - **THEN** it carries the "!" as long as that quest is in the log
 
+#### Scenario: Two quests hand it out
+- **WHEN** a quest has handed out a package, a second quest hands out the same kind of package and asks for it, and the player hands in the second one while the first one is in the log
+- **THEN** the package carries the "!", also after logging in again and after both quests are done
+
 ### Requirement: While the game has not told everything
-While the game has not told yet what a quest in the log asks for, and in the first seconds after a loading screen, nothing SHALL carry the check. A quest that asks for nothing, for example because it only sends the player to somebody, SHALL NOT keep the check away. Nothing that was left over SHALL be forgotten because the game has not told everything yet.
+While the game has not told yet what a quest in the log asks for, and in the first seconds after a loading screen, nothing SHALL carry the check. A quest that asks for nothing, for example because it only sends the player to somebody, SHALL NOT keep the check away. Nothing that was left over SHALL be forgotten because the game has not told everything yet. But if its number in the bags falls and grows again in these seconds, it SHALL be forgotten.
 
 #### Scenario: Only a delivery in the log
 - **WHEN** an item is left over, and the only quest in the log sends the player to somebody and asks for nothing else

@@ -27,7 +27,7 @@ local ITEMS = {
 }
 -- Of the guard list. Which rule could mark them otherwise says guard-list.md.
 local GUARDED_SURPLUS = { 750, 921, 3901 }
-local GUARDED_STARTERS = { 3706, 11463, 18706 }
+local GUARDED_STARTERS = { 3706, 11463, 18706, 211813, 219962 } -- the last two start a quest of every day
 local ADDED_BY_HAND = { 6766, 9240, 11000, 16309, 21100 }
 for _, list in ipairs({ GUARDED_SURPLUS, ADDED_BY_HAND }) do
   for _, itemID in ipairs(list) do ITEMS[itemID] = { name = "Item " .. itemID } end
@@ -337,7 +337,7 @@ do
     count, sum, first, last = count + 1, sum + itemID, math.min(first, itemID), math.max(last, itemID)
   end
   expectEqual("the guard list", ("%d numbers, %d to %d, %d together"):format(count, first, last, sum),
-    "640 numbers, 159 to 286104, 33438440 together")
+    "864 numbers, 159 to 286104, 89315789 together")
 end
 
 -- What stays after handing in
@@ -526,6 +526,86 @@ do -- the signs are drawn before the addon has looked at the number again
   game.fire("BAG_UPDATE", 0)
   game.pass(0)
   expectEqual("one more, drawn at once", game.look(), "!")
+end
+-- The same in the five seconds after a loading screen. The game tells what is in the bags only after three of them, and
+-- then without an event.
+-- noted, there, steps, expected at the end
+--   noted, there: how many the game has saved as left over, and how many there are: fewer if the quest has taken its
+--     items in the moment of the loading screen
+--   steps: list of { seconds to wait, the number of fangs from then on or the event that comes }
+for name, case in pairs({
+  ["nothing happens"] = { 3, 3, {}, LEFT },
+  ["one of three destroyed"] = { 3, 3, { { 3.5, 2 } }, LEFT }, ["all destroyed"] = { 3, 3, { { 3.5, 0 } }, "-" },
+  ["destroyed and handed out anew"] = { 1, 1, { { 3.5, 0 }, { 0.5, 1 } }, "!" },
+  ["some destroyed and as many handed out"] = { 3, 3, { { 3.5, 1 }, { 0.5, 3 } }, "!" },
+  ["destroyed at the last moment"] = { 1, 1, { { 4.7, 0 }, { 0.1, 1 } }, "!" },
+  ["one more, and one destroyed"] = { 1, 1, { { 3.5, 2 }, { 0.5, 1 } }, "!" },
+  ["the quest takes the others"] = { 11, 1, {}, LEFT }, ["the quest takes all"] = { 11, 0, {}, "-" },
+  ["and more come"] = { 11, 1, { { 3.5, 4 } }, "!" },
+  ["and more come with a quest"] = { 11, 1, { { 3.5, "QUEST_ACCEPTED" }, { 0.5, 4 } }, "!" },
+  ["and all, and more come with a quest"] = { 11, 0, { { 3.5, "QUEST_ACCEPTED" }, { 0.5, 3 } }, "!" },
+  ["loot before the game tells anything"] = { 11, 0, { { 1, "LOOT_READY" }, { 0.5, 3 } }, "!" },
+}) do
+  for _, arrival in ipairs({ "login", "reload", "loading screen" }) do
+    local at = (", %s, %s"):format(name, arrival)
+    local function getBags(number) return { number > 0 and { FANG, number } } end
+    local world = newWorld({ bags = getBags(case[1]), done = { WOLVES }, log = {} })
+    local saved = { leftovers = { [FANG] = { quest = WOLVES, title = "Wolves Across the Border", left = case[1] } } }
+    local game
+    if arrival == "loading screen" then
+      game = settle(world, saved)
+      expectEqual("before" .. at, game.look(), LEFT)
+      game.leaveWorld()
+      world.bags = getBags(case[2])
+      game.enterWorld()
+    else
+      world.bags = getBags(case[2])
+      game = newGame(world, saved, arrival)
+    end
+    game.checks = {}
+    local passed = 0
+    for _, step in ipairs(case[3]) do
+      game.pass(step[1])
+      passed = passed + step[1]
+      if type(step[2]) == "string" then game.fire(step[2], DELIVERY) else game.setBags(getBags(step[2])) end
+    end
+    game.pass(4.9 - passed)
+    expectEqual("a check within the five seconds" .. at, next(game.checks), nil)
+    game.pass(0.1)
+    expectEqual("after the five seconds" .. at, game.look(), case[4])
+    expectEqual("whether it is noted" .. at, game.savedItems() ~= "", case[4] == LEFT)
+    game.setBags({ { FANG, 1 } })
+    expectEqual("one left in the end" .. at, game.look(), case[4] == LEFT and LEFT or "!")
+  end
+end
+do -- What is in the bank does not hide that something has come and gone.
+  local world = newWorld({ bags = { { FANG, 1 } }, bank = { { FANG, 2 } }, done = { WOLVES }, log = {} })
+  local saved = { leftovers = { [FANG] = { quest = WOLVES, title = "Wolves Across the Border", left = 3 } } }
+  local game = newGame(world, saved)
+  game.pass(4)
+  game.setBags({ false })
+  game.setBags({ { FANG, 1 } })
+  game.pass(1)
+  expectEqual("two of three in the bank, and the third one is new", game.look() .. game.savedItems(), "!")
+
+  -- And it is no new item if the game gets to know the bank only after the bags.
+  world.isBankUnknown = true
+  game = newGame(world, saved)
+  game.pass(4)
+  world.isBankUnknown = nil
+  game.pass(1)
+  expectEqual("two of three in the bank, known later", game.look(), LEFT)
+end
+do -- The new one comes in the last frame of the five seconds.
+  local game, world = newLeftover({})
+  game.enterWorld()
+  game.pass(4.8)
+  game.setBags({ false })
+  game.pass(0.1)
+  world.bags = { { FANG, 1 } }
+  game.fire("BAG_UPDATE", 0)
+  game.pass(0.1)
+  expectEqual("destroyed and handed out anew in the last frame", game.look(), "!")
 end
 for _, arrival in ipairs({ "login", "reload" }) do
   local _, world, saved = newLeftover({})
@@ -778,6 +858,7 @@ for name, case in pairs({
   ["and the quest takes some of them"] = { BELONGS, { usable = TORCH, takes = { [TORCH] = 2 } }, { { TORCH, 3 } } },
   ["and the quest takes all of them"] = { "-", { usable = TORCH, takes = { [TORCH] = 3 } }, { { TORCH, 3 } } },
   ["another class"] = { "!", { usable = CLOTH }, { { CLOTH, 1 } } },
+  ["not bound to a quest"] = { "!", { usable = BADGE }, { { BADGE, 1 } } },
   ["one that the game does not name"] = { "!", { usable = TORCH, hasNoLink = true } },
   ["one that is not there"] = { "!", { usable = TORCH }, { { FANG, 1 } } },
   ["one of the guard list"] = { "!", { usable = 750 }, { { 750, 1 } } },
@@ -927,6 +1008,25 @@ do
     expectEqual("handed out, of another class", game.look(), "!")
   end
 
+  -- The addon does not hear of a trade, the mail and a purchase. What can be traded or sent is not bound to a quest.
+  for name, bind in pairs({ ["no bind type"] = 0, ["on pickup"] = 1, ["on equip"] = 2, ["not known"] = "unloaded" }) do
+    ITEMS[BADGE].bind, ITEMS[BADGE].isUnloaded = tonumber(bind), bind == "unloaded"
+    local game = settle(newWorld({ log = {} }))
+    accept(game, CELLAR, BADGE, 0.3)
+    game.handIn(CELLAR)
+    expectEqual("came with a quest, bound " .. name, game.look() .. game.savedItems(), "!")
+  end
+  ITEMS[BADGE].bind, ITEMS[BADGE].isUnloaded = 1, nil
+
+  -- But as long as the quest is in the log it may need the item, also if that starts another one.
+  ITEMS[SCROLL].bind = 1
+  local other = settle(newWorld({ log = {}, done = { CARAVAN } }))
+  accept(other, MILL, SCROLL, 0.3)
+  expectEqual("a starter that is not bound to a quest, handed out by one in the log", other.look(), "!")
+  other.handIn(MILL)
+  expectEqual("the same after that quest", other.look(), STARTS)
+  ITEMS[SCROLL].bind = nil
+
   -- The game does not know what the item is when the player clicks on Accept, and then it does.
   local game = settle(newWorld({ bags = { { TORCH, 1 } }, log = {} }))
   ITEMS[TORCH].hasNoClass = true
@@ -952,26 +1052,66 @@ do -- two quests, each with an item of its own
   end
 end
 
--- A second quest hands out the same item: it belongs to neither.
-for _, way in ipairs({ "still there", "used up", "in the bank" }) do
-  for _, isFirstDoneFirst in ipairs({ true, false }) do
-    local at = (", %s, %s first"):format(way, isFirstDoneFirst and "the first" or "the second")
-    local world = newWorld({ log = {} })
-    local game = settle(world)
-    accept(game, CELLAR, TORCH, 0.3)
-    expectEqual("from the first quest" .. at, game.savedLinks(), "900003 5006")
-    if way ~= "still there" then
-      world.bags = {}
-      game.setBags(world.bags, way == "in the bank" and { { TORCH, 1 } } or {})
+-- "Two quests hand it out": the addon does not know which of them has which piece, so it never has a check again,
+-- whatever else the second one does with it.
+for name, quest in pairs({
+  ["only hands it out"] = {}, ["asks for it"] = { goals = { { "0/1 Sealed Package", "item" } }, takes = {
+    [PACKAGE] = 1 } }, ["offers it for use"] = { usable = PACKAGE },
+}) do
+  for _, way in ipairs({ "still there", "used up", "in the bank" }) do
+    for _, isFirstDoneFirst in ipairs({ true, false }) do
+      local at = (", %s, %s, %s first"):format(name, way, isFirstDoneFirst and "the first" or "the second")
+      local world = newWorld({ log = {}, quests = { [MILL] = quest } })
+      local game = settle(world)
+      accept(game, CELLAR, PACKAGE, 0.3)
+      expectEqual("from the first quest" .. at, game.savedLinks(), "900010 5006")
+      if way ~= "still there" then
+        world.bags = {}
+        game.setBags(world.bags, way == "in the bank" and { { PACKAGE, 1 } } or {})
+      end
+      game.pass(5)
+      accept(game, MILL, PACKAGE, 0.3)
+      expectEqual("from two quests" .. at, game.savedLinks(), "900010 0")
+      game.handIn(isFirstDoneFirst and CELLAR or MILL)
+      if not world.bags[1] then game.give(PACKAGE) end
+      expectEqual("from two quests, one done" .. at, game.look():gsub("^%-, ", ""), "!")
+      expectEqual("a check meanwhile" .. at, next(game.checks), nil)
+      game = settle(world, game.saved())
+      expectEqual("from two quests, after a login" .. at, game.look():gsub("^%-, ", ""), "!")
+      game.handIn(isFirstDoneFirst and MILL or CELLAR)
+      if not world.bags[1] then game.give(PACKAGE) end
+      game = settle(world, game.saved())
+      expectEqual("from two quests, both done" .. at, game.look():gsub("^%-, ", ""), "!")
+      expectEqual("it is known for good" .. at, game.savedLinks(), "900010 0")
     end
-    game.pass(5)
-    accept(game, MILL, TORCH, 0.3)
-    expectEqual("from two quests" .. at, game.savedLinks(), "")
-    game.handIn(isFirstDoneFirst and CELLAR or MILL)
-    expectEqual("from two quests, one done" .. at, game.look(), "!")
-    game.handIn(isFirstDoneFirst and MILL or CELLAR)
-    expectEqual("from two quests, both done" .. at, game.look(), "!")
   end
+end
+do -- Rule A and rule B do not mark it either.
+  local game = settle(newWorld({ log = {}, done = { CARAVAN } }))
+  accept(game, CELLAR, SCROLL, 0.3)
+  game.pass(5)
+  accept(game, MILL, SCROLL, 0.3)
+  game.handIn(CELLAR)
+  game.handIn(MILL)
+  expectEqual("from two quests, and starts a finished one", game.look(), "!")
+
+  game = settle(newWorld({ log = {}, quests = { [TROLLS] = { goals = {}, takes = { [PACKAGE] = 2 } } } }))
+  accept(game, CELLAR, PACKAGE, 0.3)
+  game.pass(5)
+  accept(game, MILL, PACKAGE, 0.3)
+  game.handIn(CELLAR)
+  game.handIn(MILL)
+  game.give(PACKAGE)
+  game.quests.accept(TROLLS)
+  game.handIn(TROLLS)
+  expectEqual("from two quests, and left over from a third one", game.look(), "!")
+
+  -- Without a link there is nothing to keep: the item was there before both.
+  game = settle(newWorld({ bags = { { PACKAGE, 1 } }, log = {} }))
+  accept(game, CELLAR, PACKAGE, 0.3)
+  game.pass(5)
+  accept(game, MILL, PACKAGE, 0.3)
+  expectEqual("there before two quests", game.savedLinks(), "")
 end
 
 -- A quest in the log has handed out the item. Another one is done that offers it for use, asks for it or is started by

@@ -13,7 +13,7 @@ Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/A
 | `C_Item.GetItemInfo(itemInfo)` | 18 returns, or nothing while the item loads | `Docs/ItemDocumentation.lua:626` |
 | `C_Item.GetItemInfoInstant(itemInfo)` | Returns 1 item ID, 4 the place where it is worn, 6 class, 7 subclass. May return nothing. The item cannot be worn if return 4 is empty or begins with `INVTYPE_NON_EQUIP`: there are two such texts, `INVTYPE_NON_EQUIP` and `INVTYPE_NON_EQUIP_IGNORE`. Whether a Mana Agate has one of the three is check 8.1 of `mark-item-types` | same file, `:659, 671-677`; client dump, `GlobalStrings/enUS.lua:12626, 12627` |
 | `C_Container.GetContainerItemQuestInfo(bag, slot)` | Returns one table: `isQuestItem`, `questID` of the quest that the item starts, nil for none, and `isActive`. What `isQuestItem` covers, and whether the ID is still there once that quest is done, is not known: check 8.1 of `mark-item-types` | `Docs/ContainerDocumentation.lua:281, 817` |
-| `C_Item.GetItemCount(itemInfo, includeBank)` | How many the character has, with `true` also those in the bank | `Docs/ItemDocumentation.lua:451` |
+| `C_Item.GetItemCount(itemInfo, includeBank)` | How many the character has, with `true` also those in the bank. Whether that is right before the bank was open once is not known | `Docs/ItemDocumentation.lua:451` |
 | `C_Item.GetItemSpell(itemInfo)` | The spell that using the item casts. Returns nothing if it has no use | same file, `:970` |
 | `C_Item.GetItemClassInfo(classID)` | The name of a class of items, translated by the client. We take "Key" from it | same file, `:404` |
 | `Enum.ItemClass` | Consumable 0, Container 1, Weapon 2, Armor 4, Reagent 5, Projectile 6, Tradegoods 7, Recipe 9, Quiver 11, Questitem 12, Key 13, Miscellaneous 15 | client dump, `LuaEnum.lua:4653` |
@@ -29,6 +29,8 @@ Fields of the `GetContainerItemInfo` table: `iconFileID`, `stackCount`, `isLocke
 Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 largest stack, 11 sell price in copper, 12 class, 14 bind type (`:649, 651`).
 
 Right after a loot, `GetContainerItemInfo` can read a new slot as empty until the client has the item. `BAG_UPDATE` then comes again (`github.com/DomenikIrrgang/wowlua`, `docs/reference/api/notes/BAG_UPDATE.md`).
+
+After a loading screen the client loads all bags in one frame, with one `BAG_UPDATE` after the other. Recorded in the same repository: 0.22 seconds after `PLAYER_ENTERING_WORLD` for a hearthstone (`crates/wowlua-engine/tests/client/scenarios/hearth.lua:409, 523-1700`), 2.6 seconds at a login and 0.6 at a `/reload` (`crates/wowlua-engine/data/camelot-login.txt`, `camelot-reload.txt`, build 70425). What `GetItemCount` says before that is not recorded.
 
 ## Events
 

@@ -27,13 +27,14 @@ local SIGN_RAISE, OVERLAY_RAISE = 4, 5
 local EVENTS = "BAG_UPDATE GET_ITEM_INFO_RECEIVED INVENTORY_SEARCH_UPDATE"
 local FRAMES_TO_PLAY = 10
 
-local WOLVES, CARAVAN, TROLLS, DELIVERY, CELLAR = 33, 1423, 1424, 1425, 1426
+local WOLVES, CARAVAN, TROLLS, DELIVERY, CELLAR, CLOTHES = 33, 1423, 1424, 1425, 1426, 1427
 local QUESTS = {
   [WOLVES] = { title = "Wolves Across the Border", goals = { { "0/2 Gray Wolf Fang", "item" } } },
   [CARAVAN] = { title = "The Lost Caravan" },
   [TROLLS] = { title = "Trolls", goals = { { "0/2 Gray Wolf Fang", "item" }, { "0/1 Old Letter", "item" } } },
   [DELIVERY] = { title = "A Letter to Stormwind" },
   [CELLAR] = { title = "The Burning Cellar" },
+  [CLOTHES] = { title = "New Clothes", goals = { { "2/2 Wool Cloth", "item" } } },
 }
 
 -- A bag is written as one letter per slot, "-" for an empty one.
@@ -61,7 +62,7 @@ local ITEMS = {
   w = { name = "Bound Sword", quality = 3, class = 2, subclass = 7, equipLoc = "INVTYPE_WEAPON",
     startsQuest = CARAVAN, isBound = true },
 }
-QUESTS[WOLVES].takes = {} -- filled below, because the numbers of the items are only known there
+QUESTS[WOLVES].takes, QUESTS[CLOTHES].takes = {}, {} -- filled below: the numbers of the items are only known there
 local itemByLink = {} -- also by their number
 do
   local nextID = 100
@@ -70,7 +71,7 @@ do
     itemByLink[item.link], itemByLink[item.id] = item, item
     nextID = nextID + 1
   end
-  QUESTS[WOLVES].takes[ITEMS.f.id] = 2
+  QUESTS[WOLVES].takes[ITEMS.f.id], QUESTS[CLOTHES].takes[ITEMS.c.id] = 2, 2
 end
 
 -- What the build sheet says of each part, as describe below writes it
@@ -730,6 +731,15 @@ do
   expectEqual("a mixed bag", game.look(), "0:UMWJO_WKQQAURB")
 end
 
+do -- "Cloth that a quest asks for", and what is left of it
+  local game = newGame({ [0] = "ccc" }, { log = { CLOTHES } })
+  game.open(BACKPACK)
+  expectEqual("cloth that a quest in the log asks for", game.look(), "0:MMM")
+  game.quests.openWindow(CLOTHES)
+  game.quests.handIn(CLOTHES, "recorded")
+  expectEqual("cloth that is left after that quest", game.look(), "0:__M")
+end
+
 -- Signs follow the bags
 
 do
@@ -824,7 +834,8 @@ end
 -- knows the item in the slot before.
 for name, case in pairs({
   ["quality, told inside the call"] = { "quality", "inside", "0:WW_" },
-  ["quality, told later"] = { "quality", "later", "0:W__" }, ["type"] = { "type", nil, "0:W__" },
+  ["quality, told later"] = { "quality", "later", "0:W__" }, ["type, told inside the call"] = { "type", "inside",
+    "0:WW_" }, ["type, told later"] = { "type", "later", "0:W__" }, ["type"] = { "type", nil, "0:W__" },
 }) do
   local game = newGame({ [0] = "sgg" }, { answers = case[2] })
   game.unknown.g = case[1]
@@ -1263,6 +1274,10 @@ do
   game.change({ [1] = "p" .. fillBag(23, "-"), [2] = fillBag(24, "s"), [3] = fillBag(24, "s"), [4] = fillBag(24, "s"),
     [0] = fillBag(16, "s"), [-1] = fillBag(16, "s") })
   expectEqual("a missing quality is a fourth question", game.takeQuestions(),
+    "GetContainerItemInfo 128, GetContainerItemQuestInfo 105, GetItemInfo 1, GetItemInfoInstant 105")
+  game.unknown.p = "type"
+  game.change({ [1] = game.bags[1] })
+  expectEqual("and so is a missing type", game.takeQuestions(),
     "GetContainerItemInfo 128, GetContainerItemQuestInfo 105, GetItemInfo 1, GetItemInfoInstant 105")
 end
 

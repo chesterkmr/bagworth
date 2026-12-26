@@ -424,11 +424,18 @@ do
   expectSlot("the same item once it is loaded", game, 0, 1, expected, WITH_QUALITY)
 end
 
-do
-  local game = newGame(bagsWith(CLOTH), { cloth = { id = 100, name = "Cloth", icon = 501, slotQuality = 1 } })
-  expectSlot("GetItemInfoInstant with no answer", game, 0, 1, {
+do -- GetItemInfoInstant does not answer. Only GetItemInfo makes the game load the item, so that one is asked as well.
+  local unknown = { id = 100, name = "Cloth", icon = 501, slotQuality = 1, quality = 3 }
+  local expected = {
     itemID = 100, link = "cloth", name = "Cloth", quality = 1, isBound = false, isQuestItem = false,
-  }, NO_PRICE)
+  }
+  local game = newGame(bagsWith(CLOTH), { cloth = unknown }, missingLater)
+  expectSlot("a type that nobody knows yet", game, 0, 1, expected, WITH_QUALITY)
+  game.play()
+  assert(unknown.loaded, "the game does not load the item")
+  expectSlot("a type that is not known, and another quality than that of the slot", game, 0, 1, expected, WITH_QUALITY)
+  unknown.class, unknown.subclass, expected.classID, expected.subclassID = 7, 5, 7, 5
+  expectSlot("the type is known by now", game, 0, 1, expected, NO_PRICE)
 end
 
 -- Returns whether an item can be worn, by its class and the place that the game names for it.

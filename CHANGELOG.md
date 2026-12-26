@@ -20,8 +20,8 @@ After the update, restart the game completely: this version has four new files, 
 - **A light sign with a dark check** means that a quest you have done has left the item in your bags. Point at the item: the end of its tooltip says which quest it was.
 - **An item gets it** if it stays after you hand in a quest that asked for it, if it starts a quest that you have done, or if it was handed out for a quest or used in it.
 - **The check is no promise.** It only says where the item is from. A later quest can still ask for it, and only one of the three texts in the tooltip warns you of that. Whether you keep the item is your own decision. The addon never sells, deletes or moves anything.
-- **Quests from before the update leave no check,** except through items that start one of them: these have it if you have done that quest.
-- **These never get a check:** 640 items on a list, most of them because two or more quests name them, what is left of a quest that can be repeated, what can be sold or is not bound to a quest, and an item that was handed out for a quest if that is not certain. Nothing in the game says why.
+- **Quests that you handed in before the update leave no check,** except through items that start one of them: these have it.
+- **These never get a check:** 864 items on a list, because two or more quests name them or because they start a daily quest, what is left of a quest that can be repeated, what can be sold or is not bound to a quest, an item that two quests have handed out to your character, and an item that was handed out for a quest if that is not certain. Nothing in the game says why.
 - **No item has a check** for five seconds after logging in, `/reload` or a loading screen, and while a failed quest without goals is in your log.
 - **While a quest in your log asks for the item,** offers it for use or has handed it out, the item has no check.
 - **If you get more of an item than was left over,** the check is gone until another quest leaves some of it.

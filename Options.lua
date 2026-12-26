@@ -24,7 +24,6 @@ local TOOLTIP_X = -10 -- from the right end of the half with the label
 
 local PREVIEW_LEFT, PREVIEW_WIDTH, PREVIEW_HEIGHT = 240, 281, 53
 local SLOT_SIZE, GAP_BETWEEN_SLOTS = 37, 5
-local OVERLAY_RAISE = 5 -- above the slot, as in the bags, so that the dark layer covers the sign too
 local SAMPLE_PADDING = 14
 local SAMPLE_AMOUNT = 42000
 
@@ -241,7 +240,7 @@ local function addSlots(box)
       ns.drawOverlay(overlay, sample.quality, sample.isCounted)
       -- The levels each time, because the game gives the page a new parent whenever it shows it.
       ns.placeSign(sign, slot)
-      overlay:SetFrameLevel(slot:GetFrameLevel() + OVERLAY_RAISE)
+      overlay:SetFrameLevel(slot:GetFrameLevel() + ns.OVERLAY_RAISE)
       ns.drawSign(sign, sample.sign, sample.quality, false)
       sign:SetShown(ns.areSignsOn()) -- ns.drawSign shows it in any case
     end)

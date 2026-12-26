@@ -1650,6 +1650,28 @@ do
   expectEqual("the chat after all that", #game.chat, 0)
 end
 
+-- "An earlier version in between": it plays with a session, and leaves in the file what it does not know.
+for _, arrival in ipairs({ "login", "reload" }) do
+  local game = openPage()
+  game.click("Open with the bags")
+  game.click("Item signs")
+  game.list("Item highlight").choose("Off")
+  game.list("Text Size").step(1)
+  local CHOSEN = "off, off, < Off, on, on, < Small >, gray"
+  expectEqual("choices before the earlier version", game.read(), CHOSEN)
+  local saved = game.leave()
+  saved.account.hiddenQualities[1] = true
+  saved.account.history = { { startedAt = 5000, character = "Anna", seconds = 60, copper = 7, isIncomplete = false } }
+  saved.character.session = newGoldSession()
+
+  game = newGame(saved, arrival)
+  game.openBag(true)
+  expectEqual("signs in the bags after the earlier version", game.countBagSigns(), 0)
+  game.options.show()
+  expectEqual("choices after the earlier version", game.read(), (CHOSEN:gsub("on, on", "on (" .. PAUSED .. "), on")))
+  expectEqual("the preview after the earlier version", game.signs(), UNSIGNED)
+end
+
 -- A player who touches nothing keeps everything. The tables are those of v0.0.5-alpha.
 
 for name, change in pairs({

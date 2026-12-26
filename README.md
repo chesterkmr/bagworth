@@ -58,21 +58,24 @@ A light sign with a dark check, instead of the usual one, says that a quest you 
 - **"Starts ..., which you have done."** The item is bound to you and starts a quest that you have done and that cannot be repeated. This works for any type of item, and also if you did the quest before you installed Baggregate. If the game does not tell the name, it says "Starts a quest that you have done."
 - **"Belongs to ..., which you have done."** The item was handed out for that quest or used in it. A second line says "A later quest may still ask for it."
 
-**The check is no promise that you do not need the item any more.** It only says where the item is from. A later quest can still ask for it. The addon looks at the quests in your log and at a list of 640 items that never get a check, most of them because two or more quests name them. That list can lack a quest, and a quest can need an item without naming it. The first two reasons do not warn you of that in the game. So whether you keep an item is your own decision. Baggregate never sells, deletes or moves anything.
+**The check is no promise that you do not need the item any more.** It only says where the item is from. A later quest can still ask for it. The addon looks at the quests in your log and at a list of 864 items that never get a check: 640, nearly all because two or more quests name them, and 224 that start a daily quest. That list can lack a quest, and a quest can need an item without naming it. The first two reasons do not warn you of that in the game. So whether you keep an item is your own decision. Baggregate never sells, deletes or moves anything.
 
-Two cases are known in which a check can be wrong:
+Four cases are known in which a check can be wrong:
 
 - **The game cannot describe a quest in your log.** That quest then counts as one that asks for nothing. An item that only this quest needs can have a check.
 - **Two quests hand out the same item,** the list does not know it, and it was not certain that the second quest handed it out, see below. The check can then come after the first quest although the second one still needs the item.
+- **An item starts a daily or weekly quest,** the game does not say that this quest can be repeated, and the list does not know it. The item then has the check after the first time, although you may need it again the next day.
+- **You get a quest item in the second in which you accept another quest,** for example from somebody you talk to, from a spell or from a roll. The addon then takes it for an item of the quest you accept, and it can have the check after that quest although its own quest still needs it. The same can happen with an item that you get in the first five seconds after a loading screen, if that came in the very moment in which you handed in a quest. What you get in a trade or by mail is not meant.
 
 These never get a check, and nothing in the game says why:
 
-- **The 640 items of the list,** also if you have done all of their quests.
-- **Quest items from before you installed this version,** except those that start a quest which you have done.
+- **The 864 items of the list,** also if you have done all of their quests.
+- **What quests have left that you handed in before you installed this version,** except items that start a quest which you have done.
 - **What is left of a quest that can be repeated,** daily and weekly ones too, because you may need it the next time.
 - **What can be sold or is not bound to a quest,** letters and keys, unless they start a quest that you have done, and what a finished chain of quests no longer needs.
 - **What is left of a quest that you handed in without its window,** for example with the help of another addon.
-- **An item that was handed out for a quest, if that is not certain.** It is not certain if you had such an item already, if another player shared the quest, if there was no Accept button, or if you accepted the quest before the update. The same goes if, in the five seconds before you accepted the quest, you looted something, saw a loading screen, or accepted, handed in or abandoned another quest. If the game offers the item for use in that quest, it can have a check all the same.
+- **An item that was handed out for a quest, if that is not certain.** It is not certain if you had such an item already, if somebody in your group was starting the quest and you joined in, if there was no Accept button, or if you accepted the quest before the update. The same goes if, in the five seconds before you accepted the quest, you looted something, saw a loading screen, or accepted, handed in or abandoned another quest. If the game offers the item for use in that quest, it can have a check all the same.
+- **An item that two quests have handed out to your character,** also after both are done, because Baggregate does not know which quest has which piece.
 - **Everything that has nothing to do with a quest,** such as a recipe, a mount or a toy that you know already.
 
 And a check can come later or go again:
@@ -80,7 +83,7 @@ And a check can come later or go again:
 - **For five seconds after logging in, `/reload` or a loading screen,** and until the game has told what the quests in your log ask for, no item has a check. It shows its usual sign until then.
 - **A failed quest in your log** can lose its goals. As long as such a quest is there, no item has a check at all. The same goes for a quest of which the game says nothing about its goals. Nothing tells you which quest it is.
 - **While a quest in your log asks for an item of that name,** offers it for use or has handed it out, the item has no check.
-- **If you get more of an item than was left over,** the addon forgets that it was left over. The check is gone until another quest leaves some of it.
+- **If you get more of an item than was left over,** the addon forgets that it was left over. The check is gone until another quest leaves some of it. The same goes for an item that goes and comes back in the first five seconds after a loading screen, for example into the bank and out again.
 
 What is left over is noted for each character.
 
@@ -283,4 +286,4 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 
 MIT, see [LICENSE](LICENSE).
 
-The item numbers in `GuardList.lua` come from another source: data from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to the numbers of items that several quests name. Five numbers were added by hand.
+The item numbers in `GuardList.lua` come from another source: data from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to the numbers of items that several quests name, or that start a daily or weekly quest. Five numbers were added by hand.

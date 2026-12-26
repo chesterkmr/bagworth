@@ -33,7 +33,6 @@ local BAR_OPEN_END = 26 -- stays empty while something is loading
 local BAR_EDGE_WIDTH = 2
 local BAR_DARKENED = 0.32 -- of its color, while another row is pointed at
 
-local OVERLAY_RAISE = 5 -- above the item button, so that its cooldown and padlock are covered too
 local GLOW_SIZE = 39 / 37 -- of the slot, as in the game's own bags
 local DARK_ALPHA = 0.6
 
@@ -98,6 +97,7 @@ ns.AFTER_RESET = { -- saved, or the reason from ns.toEntry and ns.toXPEntry. Eac
   nothing = "Not saved: nothing was counted.",
 }
 ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing about item quality
+ns.OVERLAY_RAISE = 5 -- of an overlay above its slot, so that cooldown, padlock and sign are covered too
 
 local BLACK = { r = 0, g = 0, b = 0 }
 local WHITE = { r = 1, g = 1, b = 1 }
@@ -1113,7 +1113,7 @@ local function highlight(part)
           -- because a new parent changes it.
           overlay:SetParent(window)
           overlay:SetAllPoints(button)
-          overlay:SetFrameLevel(button:GetFrameLevel() + OVERLAY_RAISE)
+          overlay:SetFrameLevel(button:GetFrameLevel() + ns.OVERLAY_RAISE)
           ns.drawOverlay(overlay, part.quality, standsOut)
         end
       end
