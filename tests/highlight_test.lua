@@ -465,7 +465,7 @@ local function newGame(bags, look)
   globals.BaggregateDB = { highlight = look }
 
   local ns = {
-    startBagWatch = function(callback)
+    startBagWatch = function(_, callback)
       onItems = callback
       callback(game.list())
     end,

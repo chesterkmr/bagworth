@@ -4,10 +4,10 @@
 local _, ns = ...
 
 local eventFrame = CreateFrame("Frame")
-local onItems -- set while the bags are watched
+local watchers = {} -- [owner] = callback, empty while nobody watches the bags
 local scanQueued = false
 
--- Item IDs, both emptied by each scan: those it got no price for, and those that arrived since it began.
+-- Item IDs, both emptied by each scan: those that the game had not loaded, and those that arrived since it began.
 local missing, arrived = {}, {}
 
 local queueScan
@@ -25,6 +25,8 @@ end
 --   isBound: whether this piece is bound to the character
 --   isWearable: whether any character can wear it, only for what the game counts as armor
 --   startsQuest: the ID of the quest that the item starts
+--   hasNoValue: whether the bags say that the item has no vendor price
+--   icon: only for the bag panel
 function ns.readSlot(bag, slot)
   local slotInfo = C_Container.GetContainerItemInfo(bag, slot)
   if not slotInfo then return end
@@ -54,6 +56,8 @@ function ns.readSlot(bag, slot)
     isWearable = isWearable,
     isQuestItem = questInfo.isQuestItem,
     startsQuest = questInfo.questID,
+    hasNoValue = slotInfo.hasNoValue,
+    icon = slotInfo.iconFileID,
   }
 end
 
@@ -64,29 +68,25 @@ local function scan()
   local items = {}
   for bag = Enum.BagIndex.Backpack, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
     for slot = 1, C_Container.GetContainerNumSlots(bag) do
-      local slotInfo = C_Container.GetContainerItemInfo(bag, slot)
-      if slotInfo then
-        local price, quality = 0, slotInfo.quality
-        if not slotInfo.hasNoValue then
-          price, quality = ns.getVendorPrice(slotInfo.hyperlink)
-          if not price then
-            missing[slotInfo.itemID] = true
-          end
+      local item = ns.readSlot(bag, slot)
+      if item then
+        -- Asked for an item without value too, because the answer also tells whether the game has loaded the item.
+        local price, quality = ns.getVendorPrice(item.link)
+        if not price then
+          missing[item.itemID] = true
+        elseif not item.classID then -- loaded just now, inside ns.readSlot, which came too early for the type
+          item = ns.readSlot(bag, slot)
         end
-        table.insert(items, {
-          bag = bag,
-          slot = slot,
-          quality = quality,
-          count = slotInfo.stackCount,
-          price = price,
-          icon = slotInfo.iconFileID,
-        })
+        item.bag, item.slot = bag, slot
+        item.quality = quality or item.quality
+        item.price = item.hasNoValue and 0 or price
+        table.insert(items, item)
       end
     end
   end
 
-  -- The item event may fire inside GetItemInfo, and whatever else listens to it may have stopped the watch.
-  if not onItems then return end
+  -- The item event may fire inside GetItemInfo, and whatever else listens to it may have stopped the last watch.
+  if not next(watchers) then return end
 
   -- An event inside GetItemInfo comes before its item is in "missing", so the handler did not queue a scan.
   for itemID in pairs(missing) do
@@ -95,7 +95,9 @@ local function scan()
     end
   end
 
-  onItems(items)
+  for _, callback in pairs(watchers) do
+    callback(items)
+  end
 end
 
 -- Joins everything that happens in one frame into one scan on the next.
@@ -103,7 +105,7 @@ function queueScan()
   if scanQueued then return end
   scanQueued = true
   C_Timer.After(0, function()
-    -- False when the watch was stopped or another scan ran in the meantime.
+    -- False when the last watch was stopped or another scan ran in the meantime.
     if scanQueued then
       scan()
     end
@@ -122,19 +124,23 @@ eventFrame:SetScript("OnEvent", function(_, event, itemID, success)
   end
 end)
 
--- Scans at once, then again after every change, and calls callback(items) after each scan.
--- items: list of { bag, slot, quality, count, price, icon } in the order of the bags.
--- price is copper for one item, nil while it is still loading, 0 when there is none.
+-- Scans at once, then again after every change, and calls callback(items) after each scan. Several owners can watch at
+-- the same time, each with one callback. One scan serves all of them, also the first one of a new owner.
+-- owner: anything that is only theirs, such as their window
+-- items: list of what ns.readSlot returns, in the order of the bags, each with three fields more: bag, slot, and price,
+-- which is copper for one item, nil while it is still loading, 0 when there is none.
 -- quality can be nil unless price is above 0.
-function ns.startBagWatch(callback)
-  onItems = callback
+function ns.startBagWatch(owner, callback)
+  watchers[owner] = callback
   eventFrame:RegisterEvent("BAG_UPDATE")
   eventFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
   scan()
 end
 
-function ns.stopBagWatch()
-  onItems = nil
-  scanQueued = false
-  eventFrame:UnregisterAllEvents()
+function ns.stopBagWatch(owner)
+  watchers[owner] = nil
+  if not next(watchers) then
+    scanQueued = false
+    eventFrame:UnregisterAllEvents()
+  end
 end

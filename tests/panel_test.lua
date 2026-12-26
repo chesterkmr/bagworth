@@ -160,6 +160,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
     C_Item = {
       GetItemInfo = getItemInfo,
       GetItemInfoInstant = function(link) return link.id, "type", "subtype", "", 1, 15, 0 end,
+      GetItemClassInfo = standIns.getItemClassInfo,
     },
     C_Timer = { After = function(_, callback) table.insert(timers, callback) end, NewTicker = newTicker },
     SetCursor = function(name) game.cursor = name end,
@@ -172,7 +173,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
       ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
-      ItemClass = { Armor = 4 },
+      ItemClass = { Armor = 4, Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     NineSliceUtil = {

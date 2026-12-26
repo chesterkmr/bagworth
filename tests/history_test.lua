@@ -158,8 +158,10 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
+      ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
+    C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
     NineSliceUtil = {
       UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
@@ -184,7 +186,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local ns = {
-    getVendorPrice = doNothing, startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing,
+    getVendorPrice = doNothing, startBagWatch = function(_, callback) callback({}) end, stopBagWatch = doNothing,
   }
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
 

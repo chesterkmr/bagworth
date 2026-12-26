@@ -600,6 +600,11 @@ function standIns.newButtonGlobals(game)
   }
 end
 
+-- C_Item.GetItemClassInfo. Signs.lua asks it for the word "Key" while it loads, with the number of Enum.ItemClass.Key.
+function standIns.getItemClassInfo(class)
+  return assert(class == 13 and "Key", "the addon asks for another class")
+end
+
 -- What else of the game only the signs on the items need, for the globals of a test. The words are those of the English
 -- client. Also returns what the game calls when it darkens or lights up slots for another reason than the search, such
 -- as the bank, and the quests of the character, as newQuests does.

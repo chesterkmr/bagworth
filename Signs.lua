@@ -41,9 +41,28 @@ local ICON_START, ICON_END = 0.06, 0.94 -- of a file, which has a border around 
 local ICON_FILE_SIZE = 64 -- in pixels, which a picture inside a text needs to know
 local LEGEND_SIZE, LEGEND_LOCK_WIDTH = 14, 11
 
--- middle: the part of the sign on whose middle it lies, nil if it gets its place later
-local function createCircle(sign, layer, size, middle)
-  local circle = sign:CreateTexture(nil, layer)
+-- What each kind of sign is called, by the kinds of ns.getSign.
+ns.signNames = {
+  weapon = AUCTION_CATEGORY_WEAPONS,
+  armor = ARMOR,
+  usable = BAG_FILTER_CONSUMABLES,
+  material = BAG_FILTER_REAGENTS,
+  recipe = AUCTION_CATEGORY_RECIPES,
+  quest = BAG_FILTER_QUEST_ITEMS,
+  leftover = "Quest items left over",
+  key = C_Item.GetItemClassInfo(Enum.ItemClass.Key),
+  bag = HUD_EDIT_MODE_BAGS_LABEL,
+  junk = "Other gray items",
+  other = "Everything else",
+}
+local LEGEND_ORDER = {
+  "weapon", "armor", "usable", "material", "recipe", "quest", "leftover", "key", "bag", "junk", "other",
+}
+
+-- middle: the part of the frame on whose middle the circle lies, nil if it gets its place later
+-- subLevel: orders the circles of one layer, the highest on top. 0 if left out
+function ns.createCircle(frame, layer, size, middle, subLevel)
+  local circle = frame:CreateTexture(nil, layer, nil, subLevel)
   circle:SetTexture(CIRCLE)
   circle:SetSize(size, size)
   if middle then
@@ -56,22 +75,22 @@ end
 function ns.createSign(parent)
   local sign = CreateFrame("Frame", nil, parent)
   sign:SetSize(SIZE, SIZE)
-  sign.ring = createCircle(sign, "BACKGROUND", SIZE, sign)
-  sign.disc = createCircle(sign, "BORDER", DISC_SIZE, sign)
+  sign.ring = ns.createCircle(sign, "BACKGROUND", SIZE, sign)
+  sign.disc = ns.createCircle(sign, "BORDER", DISC_SIZE, sign)
   sign.picture = sign:CreateTexture(nil, "ARTWORK")
-  sign.shade = createCircle(sign, "OVERLAY", SIZE, sign)
+  sign.shade = ns.createCircle(sign, "OVERLAY", SIZE, sign)
   sign.shade:SetVertexColor(0, 0, 0, SHADE_ALPHA)
 
   -- The font of the number of a stack, not one of Fonts.xml: with a large Text Size the word would not fit into a slot.
   sign.word = sign:CreateFontString(nil, "ARTWORK", "NumberFontNormal")
   sign.word:SetText("BoE")
-  sign.lockDisc = createCircle(sign, "BORDER", LOCK_DISC_SIZE)
+  sign.lockDisc = ns.createCircle(sign, "BORDER", LOCK_DISC_SIZE)
   sign.lockDisc:SetVertexColor(0, 0, 0)
   sign.lock = sign:CreateTexture(nil, "ARTWORK")
   sign.lock:SetAtlas(LOCK)
   sign.lock:SetSize(LOCK_WIDTH, LOCK_HEIGHT)
   sign.lock:SetPoint("CENTER", sign.lockDisc, "CENTER", 0, 0)
-  sign.lockShade = createCircle(sign, "OVERLAY", LOCK_DISC_SIZE, sign.lockDisc)
+  sign.lockShade = ns.createCircle(sign, "OVERLAY", LOCK_DISC_SIZE, sign.lockDisc)
   sign.lockShade:SetVertexColor(0, 0, 0, SHADE_ALPHA)
   return sign
 end
@@ -83,6 +102,29 @@ function ns.placeSign(sign, slot)
   sign:SetFrameLevel(slot:GetFrameLevel() + RAISE)
   sign.word:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", -5, 2) -- where the number of a stack stands
   sign.lockDisc:SetPoint("CENTER", slot, "BOTTOMRIGHT", -8, 8)
+end
+
+-- Lets the texture show the picture of that kind on the middle of a part. Sets everything each time, because the
+-- texture may have shown another one before.
+-- kind: one of PICTURES. factor: how much larger than on a slot, 1 for as large.
+function ns.drawPicture(texture, kind, middle, factor)
+  local art = PICTURES[kind]
+  local atlasInfo = art.isMirrored and C_Texture.GetAtlasInfo(art.atlas)
+  local mirroredFile = atlasInfo and (atlasInfo.file or atlasInfo.filename)
+  if art.file then
+    texture:SetTexture(art.file)
+    texture:SetTexCoord(ICON_START, ICON_END, ICON_START, ICON_END)
+  elseif mirroredFile then
+    texture:SetTexture(mirroredFile)
+    texture:SetTexCoord(atlasInfo.rightTexCoord, atlasInfo.leftTexCoord, atlasInfo.topTexCoord,
+      atlasInfo.bottomTexCoord)
+  else
+    texture:SetAtlas(art.atlas, false, nil, true) -- true: without the coordinates of the picture before
+  end
+  local tint = kind == "leftover" and 0 or 1
+  texture:SetVertexColor(tint, tint, tint)
+  texture:SetSize(art.width * factor, art.height * factor)
+  texture:SetPoint("CENTER", middle, "CENTER", (art.x or 0) * factor, (art.y or 0) * factor)
 end
 
 -- Shows the sign with the look it needs. Sets every part each time, because the sign may have had another look before.
@@ -99,24 +141,7 @@ function ns.drawSign(sign, kind, quality, isShaded, mark)
   sign.disc:SetSize(discSize, discSize)
   sign.disc:SetVertexColor(discColor, discColor, discColor)
 
-  local art, picture = PICTURES[kind], sign.picture
-  local atlasInfo = art.isMirrored and C_Texture.GetAtlasInfo(art.atlas)
-  local mirroredFile = atlasInfo and (atlasInfo.file or atlasInfo.filename)
-  if art.file then
-    picture:SetTexture(art.file)
-    picture:SetTexCoord(ICON_START, ICON_END, ICON_START, ICON_END)
-  elseif mirroredFile then
-    picture:SetTexture(mirroredFile)
-    picture:SetTexCoord(atlasInfo.rightTexCoord, atlasInfo.leftTexCoord, atlasInfo.topTexCoord,
-      atlasInfo.bottomTexCoord)
-  else
-    picture:SetAtlas(art.atlas, false, nil, true) -- true: without the coordinates of the picture before
-  end
-  local tint = kind == "leftover" and 0 or 1
-  picture:SetVertexColor(tint, tint, tint)
-  picture:SetSize(art.width, art.height)
-  picture:SetPoint("CENTER", sign, "CENTER", art.x or 0, art.y or 0)
-
+  ns.drawPicture(sign.picture, kind, sign, 1)
   sign.shade:SetShown(isShaded)
 
   local wordBrightness = isShaded and 1 - SHADE_ALPHA or 1 -- what the black of the game makes of a white number
@@ -132,20 +157,8 @@ end
 -- Returns the list for the options page: one line per sign, with its picture and a word for it, then one per mark.
 function ns.getSignLegend()
   local lines = {}
-  for index, sign in ipairs({
-    { kind = "weapon", word = AUCTION_CATEGORY_WEAPONS },
-    { kind = "armor", word = ARMOR },
-    { kind = "usable", word = BAG_FILTER_CONSUMABLES },
-    { kind = "material", word = BAG_FILTER_REAGENTS },
-    { kind = "recipe", word = AUCTION_CATEGORY_RECIPES },
-    { kind = "quest", word = BAG_FILTER_QUEST_ITEMS },
-    { kind = "leftover", word = "Quest items left over" },
-    { kind = "key", word = C_Item.GetItemClassInfo(Enum.ItemClass.Key) },
-    { kind = "bag", word = HUD_EDIT_MODE_BAGS_LABEL },
-    { kind = "junk", word = "Other gray items" },
-    { kind = "other", word = "Everything else" },
-  }) do
-    local art = PICTURES[sign.kind]
+  for index, kind in ipairs(LEGEND_ORDER) do
+    local art = PICTURES[kind]
     local picture
     if art.file then
       picture = CreateTextureMarkup(art.file, ICON_FILE_SIZE, ICON_FILE_SIZE, LEGEND_SIZE, LEGEND_SIZE, ICON_START,
@@ -153,7 +166,7 @@ function ns.getSignLegend()
     else
       picture = CreateAtlasMarkup(art.atlas, LEGEND_SIZE, LEGEND_SIZE)
     end
-    lines[index] = picture .. " " .. HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(sign.word)
+    lines[index] = picture .. " " .. HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(ns.signNames[kind])
   end
   table.insert(lines, CreateAtlasMarkup(LOCK, LEGEND_LOCK_WIDTH, LEGEND_SIZE) .. " "
     .. HIGHLIGHT_FONT_COLOR:WrapTextInColorCode(ITEM_SOULBOUND))
@@ -199,18 +212,21 @@ local function followWindows()
   return isNeeded
 end
 
--- Returns the item in a slot, nil for none, the kind of its sign, nil while the game does not know its type or quality,
--- and what ns.getLeftover says of it.
-local function readSign(bag, slot)
-  local item = ns.readSlot(bag, slot)
-  local kind = item and ns.getItemType(item)
+-- What an item has as its sign, for the slots and for the price row, so that both always say the same. Neither function
+-- asks whether the signs are switched on.
+-- item: what ns.readSlot returns.
+
+-- Returns the kind of the sign, nil while the game does not know the type or the quality, and what ns.getLeftover says.
+function ns.getSign(item)
+  local kind = ns.getItemType(item)
   local leftover = kind and ns.getLeftover(item)
-  return item, leftover and "leftover" or kind, leftover
+  return leftover and "leftover" or kind, leftover
 end
 
 -- Returns the mark for ns.drawSign, nil for none, and whether that is because the game does not know yet how the item
 -- binds. Then the call makes the game load the item, as ns.readSlot does. A bound piece needs no such question.
-local function readMark(item, kind)
+-- kind: what ns.getSign returns
+function ns.getMark(item, kind)
   if kind ~= "weapon" and kind ~= "armor" or item.count > 1 then return end
   if item.isBound then return "bound" end
   local _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = C_Item.GetItemInfo(item.link)
@@ -230,7 +246,8 @@ local function redraw()
         local hasPlace = button:IsVisible() and button:GetLeft()
         local item, kind
         if hasPlace then
-          item, kind = readSign(button:GetBagID(), button:GetID())
+          item = ns.readSlot(button:GetBagID(), button:GetID())
+          kind = item and ns.getSign(item)
         end
         if kind then
           used = used + 1
@@ -240,7 +257,7 @@ local function redraw()
           local sign = signs[used]
           sign:SetParent(window)
           ns.placeSign(sign, button)
-          local mark, isLoading = readMark(item, kind)
+          local mark, isLoading = ns.getMark(item, kind)
           -- The game shows one dark picture for all its reasons, such as the search and the bank. Only read it.
           ns.drawSign(sign, kind, item.quality, button.ItemContextOverlay:IsShown(), mark)
           if isLoading then
@@ -324,7 +341,9 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tool
   local bag, slot = info.getterArgs[1], info.getterArgs[2]
   if bag < Enum.BagIndex.Keyring or bag > NUM_TOTAL_EQUIPPED_BAG_SLOTS then return end -- the bank
 
-  local _, _, leftover = readSign(bag, slot)
+  local item = ns.readSlot(bag, slot)
+  if not item then return end
+  local _, leftover = ns.getSign(item)
   if not leftover then return end
   local quest = leftover.title and NORMAL_FONT_COLOR:WrapTextInColorCode(leftover.title)
   local reason = quest and REASONS[leftover.kind]:format(quest) or UNNAMED_REASON

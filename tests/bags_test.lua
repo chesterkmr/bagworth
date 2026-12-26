@@ -19,8 +19,9 @@ local function strict(label, members, optionalName)
 end
 
 -- bags: [bag] = list of { link, count }, or false for an empty slot.
--- items: [link] = { id, quality, price, icon, loaded, slotQuality, hasNoValue }. For game.readSlot also name, isBound,
---   class, subclass, equipLoc, isQuestItem and startsQuest. Without a class, GetItemInfoInstant does not answer.
+-- items: [link] = { id, quality, price, icon, loaded, slotQuality, hasNoValue, class }. For game.readSlot also name,
+--   isBound, subclass, equipLoc, isQuestItem and startsQuest. Without a class, GetItemInfoInstant does not answer, and
+--   with isTypeLate only once the item is loaded.
 -- respond(item, answer, later): called in every price call, says when the item event fires.
 --   answer(success) fires it inside the call, later(success) on the next frame.
 local function newGame(bags, items, respond)
@@ -45,11 +46,12 @@ local function newGame(bags, items, respond)
     for _ = 1, FRAMES_TO_PLAY do game.nextFrame() end
   end
 
-  function game.start(callback)
-    ns.startBagWatch(callback or function(list) table.insert(game.lists, list) end)
+  -- owner: "panel" if left out
+  function game.start(callback, owner)
+    ns.startBagWatch(owner or "panel", callback or function(list) table.insert(game.lists, list) end)
   end
 
-  function game.stop() ns.stopBagWatch() end
+  function game.stop(owner) ns.stopBagWatch(owner or "panel") end
 
   function game.getVendorPrice(link) return ns.getVendorPrice(link) end
 
@@ -64,9 +66,7 @@ local function newGame(bags, items, respond)
   -- Returns what ns.readSlot returns, and which functions it asked.
   function game.readSlot(bag, slot)
     game.takeQuestions()
-    game.isReadingSlot = true
     local item = ns.readSlot(bag, slot)
-    game.isReadingSlot = false
     return item, game.takeQuestions()
   end
 
@@ -103,7 +103,7 @@ local function newGame(bags, items, respond)
       hyperlink = stack.link,
       hasNoValue = item.hasNoValue or false,
       itemID = item.id,
-      itemName = item.name,
+      itemName = item.name or stack.link,
       isBound = item.isBound or false,
     }, "quality")
   end
@@ -121,7 +121,7 @@ local function newGame(bags, items, respond)
   local function getItemInfoInstant(link)
     table.insert(questions, "GetItemInfoInstant")
     local item = assert(items[link], "GetItemInfoInstant was not given the item's link")
-    if item.class then
+    if item.class and (item.loaded or not item.isTypeLate) then
       return item.id, "type", "subtype", item.equipLoc or "", item.icon, item.class, item.subclass
     end
   end
@@ -129,7 +129,6 @@ local function newGame(bags, items, respond)
   local function getItemInfo(link)
     table.insert(questions, "GetItemInfo")
     local item = assert(items[link], "GetItemInfo was not given the item's link")
-    assert(game.isReadingSlot or not item.hasNoValue, "GetItemInfo was asked about an item without value")
     item.calls = (item.calls or 0) + 1
     local wasLoaded = item.loaded
     local function answer(success)
@@ -147,7 +146,7 @@ local function newGame(bags, items, respond)
   end
 
   local environment = strict("_G", {
-    pairs = pairs, ipairs = ipairs, table = table,
+    pairs = pairs, ipairs = ipairs, next = next, table = table,
     NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5,
     Enum = strict("Enum", {
       BagIndex = strict("Enum.BagIndex", { Backpack = 0 }),
@@ -196,11 +195,11 @@ local function expectScans(name, game, firstPrices, lastPrices, scans)
 end
 
 local function cloth(loaded)
-  return { id = 100, quality = 1, price = 13, icon = 501, loaded = loaded }
+  return { id = 100, quality = 1, price = 13, icon = 501, loaded = loaded, slotQuality = 1, class = 7 }
 end
 
 local function sword(loaded)
-  return { id = 200, quality = 2, price = 200, icon = 502, loaded = loaded }
+  return { id = 200, quality = 2, price = 200, icon = 502, loaded = loaded, slotQuality = 2, class = 2 }
 end
 
 local function bagsWith(...)
@@ -232,6 +231,20 @@ do
     "0:1 quality 1, 20 x 13, icon 501", "0:3 quality 1, 1 x 0, icon 503",
     "2:1 quality 2, 1 x 200, icon 502", "2:2 quality 0, 3 x 0, icon 504",
   }, "; "))
+end
+
+do -- Everything that ns.readSlot returns, and three fields more
+  local game = newGame({ [3] = { false, { link = "vest", count = 1 } } }, {
+    vest = {
+      id = 600, name = "Vest", icon = 506, quality = 2, slotQuality = 2, price = 40, loaded = true, isBound = true,
+      class = 4, subclass = 1, equipLoc = "INVTYPE_CHEST", startsQuest = 1423,
+    },
+  })
+  game.start()
+  local item, expected = game.lists[1][1], game.readSlot(3, 2)
+  expected.bag, expected.slot, expected.price = 3, 2, 40
+  for field, value in pairs(expected) do expectEqual("a scanned item, " .. field, item[field], value) end
+  for field in pairs(item) do assert(expected[field] ~= nil, "a scanned item has one field more: " .. field) end
 end
 
 do
@@ -309,6 +322,31 @@ expectScans("two stacks of one item, event during the second call",
 expectScans("two stacks of one item, event after the calls",
   newGame(bagsWith(CLOTH, CLOTH), { cloth = cloth(false) }, missingLater), "nil nil", "13 13", 2)
 
+-- An item without value is worth 0 from the start. How it binds, and with it its mark, is only known once it is loaded.
+for name, case in pairs({
+  ["told inside the call"] = { missingDuringCall, 2 }, ["told later"] = { missingLater, 2 },
+  ["told every time"] = { function(_, answer) answer(true) end, 2 }, ["never told"] = { nil, 1 },
+  ["cannot be loaded"] = { function(_, _, later) later(false) end, 1 },
+}) do
+  expectScans("an item without value, " .. name, newGame(bagsWith({ link = "hearthstone", count = 1 }), {
+    hearthstone = { id = 300, icon = 503, quality = 1, slotQuality = 1, price = 0, hasNoValue = true, class = 15 },
+  }, case[1]), "0", "0", case[2])
+end
+
+-- The game tells the type only once it has loaded the item, and that is during the scan, before its price is asked for.
+do
+  local late = cloth(false)
+  late.isTypeLate = true
+  local game = newGame(bagsWith(CLOTH), { cloth = late }, missingDuringCall)
+  expectScans("a type that comes during the scan", game, "13", "13", 1)
+  expectEqual("the type that has come during the scan", game.lists[1][1].classID, 7)
+
+  local unknown = cloth(true)
+  unknown.class = nil
+  expectScans("a type that the game never tells",
+    newGame(bagsWith(CLOTH), { cloth = unknown }, function(_, answer) answer(true) end), "13", "13", 1)
+end
+
 do
   local items = { cloth = cloth(false) }
   local game = newGame(bagsWith(CLOTH), items)
@@ -359,8 +397,9 @@ end
 local NO_PRICE = "GetContainerItemInfo GetContainerItemQuestInfo GetItemInfoInstant"
 local WITH_QUALITY = "GetContainerItemInfo GetContainerItemQuestInfo GetItemInfo GetItemInfoInstant"
 
--- expected: every field that is there, nil for an empty slot.
+-- expected: every field that is there, nil for an empty slot. hasNoValue is false if left out.
 local function expectSlot(name, game, bag, slot, expected, expectedQuestions)
+  if expected then expected.hasNoValue = expected.hasNoValue or false end
   local item, questions = game.readSlot(bag, slot)
   expectEqual(name .. ", is there", item ~= nil, expected ~= nil)
   for field, value in pairs(expected or {}) do expectEqual(name .. ", " .. field, item[field], value) end
@@ -387,19 +426,19 @@ do
   expectSlot("an empty slot", game, 0, 1, nil, "GetContainerItemInfo")
   expectSlot("armor that can be worn and starts a quest", game, 0, 2, {
     itemID = 600, link = "shield", name = "Shield", quality = 3, count = 1, isBound = true, classID = 4,
-    subclassID = 6, isWearable = true, isQuestItem = false, startsQuest = 1423,
+    subclassID = 6, isWearable = true, isQuestItem = false, startsQuest = 1423, icon = 506,
   }, NO_PRICE)
   expectSlot("armor that cannot be worn", game, 0, 3, {
     itemID = 5514, link = "agate", name = "Mana Agate", quality = 1, count = 1, isBound = true, classID = 4,
-    subclassID = 0, isWearable = false, isQuestItem = false,
+    subclassID = 0, isWearable = false, isQuestItem = false, icon = 507,
   }, NO_PRICE)
   expectSlot("a quest item", game, 3, 1, {
     itemID = 750, link = "meat", name = "Tough Wolf Meat", quality = 1, count = 8, isBound = false, classID = 12,
-    subclassID = 0, isQuestItem = true,
+    subclassID = 0, isQuestItem = true, icon = 508,
   }, NO_PRICE)
   expectSlot("a key in the keyring", game, -1, 2, {
     itemID = 700, link = "skeleton key", name = "Skeleton Key", quality = 2, count = 1, isBound = false, classID = 13,
-    subclassID = 0, isQuestItem = false,
+    subclassID = 0, isQuestItem = false, icon = 509,
   }, NO_PRICE)
 end
 
@@ -410,7 +449,7 @@ do
   }
   local expected = {
     itemID = 268580, link = "limb", name = "Intact Limb", quality = 1, count = 25, isBound = false, classID = 12,
-    subclassID = 0, isQuestItem = true,
+    subclassID = 0, isQuestItem = true, hasNoValue = true, icon = 510,
   }
   local bags = bagsWith({ link = "limb", count = 25 })
   expectSlot("a quality that only GetItemInfo knows", newGame(bags, { limb = limb }), 0, 1, expected, WITH_QUALITY)
@@ -428,6 +467,7 @@ do -- GetItemInfoInstant does not answer. Only GetItemInfo makes the game load t
   local unknown = { id = 100, name = "Cloth", icon = 501, slotQuality = 1, quality = 3 }
   local expected = {
     itemID = 100, link = "cloth", name = "Cloth", quality = 1, count = 20, isBound = false, isQuestItem = false,
+    icon = 501,
   }
   local game = newGame(bagsWith(CLOTH), { cloth = unknown }, missingLater)
   expectSlot("a type that nobody knows yet", game, 0, 1, expected, WITH_QUALITY)
@@ -458,16 +498,30 @@ for class = 0, 20 do
   expectEqual("class " .. class .. ", can be worn", isWearable(class, "INVTYPE_CHEST"), class == 4 or nil)
 end
 
+-- What a scan asks for one slot
+for name, case in pairs({
+  ["an empty slot"] = { nil, "GetContainerItemInfo" },
+  ["an item that the game knows"] = { cloth(true), WITH_QUALITY },
+  ["an item without a price yet"] = { cloth(false), WITH_QUALITY },
+  ["an item without value"] = { {
+    id = 300, icon = 503, quality = 1, slotQuality = 1, price = 0, hasNoValue = true, class = 15, loaded = true,
+  }, WITH_QUALITY },
+  ["an item of which the game knows nothing"] = { { id = 400, icon = 504 },
+    "GetContainerItemInfo GetContainerItemQuestInfo GetItemInfo GetItemInfo GetItemInfoInstant" },
+}) do
+  local game = newGame(bagsWith(case[1] and CLOTH or false), { cloth = case[1] })
+  game.start()
+  expectEqual("what a scan asks for " .. name, game.takeQuestions(), case[2])
+end
+
 do
   local limb = {
-    id = 268580, name = "Intact Limb", icon = 510, quality = 1, class = 12, subclass = 0, hasNoValue = true,
+    id = 268580, name = "Intact Limb", icon = 510, quality = 1, price = 0, class = 12, subclass = 0, hasNoValue = true,
   }
-  local game = newGame(bagsWith(CLOTH, { link = "limb", count = 1 }), { cloth = cloth(true), limb = limb },
-    missingDuringCall)
-  game.takeQuestions()
+  local bags = bagsWith(CLOTH)
+  local game = newGame(bags, { cloth = cloth(true), limb = limb }, missingDuringCall)
   game.start()
-  expectEqual("a scan asks for neither type nor quest", game.takeQuestions(),
-    "GetContainerItemInfo GetContainerItemInfo GetItemInfo")
+  bags[0][2] = { link = "limb", count = 1 }
   expectEqual("an item that arrives while its slot is read", game.readSlot(0, 2).quality, nil)
   expectEqual("the same item afterwards", game.readSlot(0, 2).quality, 1)
   game.play()
@@ -543,6 +597,73 @@ do
   game.play()
   expectEqual("starting twice, scans handed to the first callback", #game.lists, 1)
   expectEqual("starting twice, scans handed to the second callback", later, 2)
+end
+
+-- Two owners watch the bags. Which of them hears of a scan first is not certain.
+do
+  local items = { cloth = cloth(false) }
+  local game = newGame(bagsWith(CLOTH), items)
+  local previews = {}
+  local function countScans() return #game.bagsRead / 6 .. " " .. #game.lists .. " " .. #previews end
+  game.start()
+  game.start(function(list) table.insert(previews, list) end, "preview")
+  expectEqual("a second one starts: scans, and lists for each", countScans(), "2 2 1")
+  expectEqual("both get the same list", game.lists[2], previews[1])
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual("one scan for both", countScans(), "3 3 2")
+
+  game.fire("BAG_UPDATE", 0)
+  game.stop()
+  game.play()
+  expectEqual("a queued scan still runs for the one that stays", countScans(), "4 3 3")
+  items.cloth.loaded = true
+  game.fire(ITEM_EVENT, items.cloth.id, true)
+  game.play()
+  expectEqual("the one that stays hears of a price", countScans() .. " " .. pricesOf(previews[4]), "5 3 4 13")
+  game.stop()
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual("stopping twice stops nobody else", countScans(), "6 3 5")
+
+  game.fire("BAG_UPDATE", 0)
+  game.stop("preview")
+  game.play()
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual("no scan once both have stopped", countScans(), "6 3 5")
+end
+
+for _, stopped in ipairs({ "panel", "preview" }) do
+  local isScanning = false
+  local game
+  game = newGame(bagsWith(CLOTH), { cloth = cloth(true) }, function()
+    if isScanning then game.stop(stopped) end
+  end)
+  local told = { panel = 0, preview = 0 }
+  for owner in pairs(told) do
+    game.start(function() told[owner] = told[owner] + 1 end, owner)
+  end
+  told.panel, told.preview, isScanning = 0, 0, true
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual(stopped .. " stops inside a price call", told[stopped], 0)
+  expectEqual(stopped .. " stops inside a price call, the other one", told.panel + told.preview, 1)
+end
+
+do
+  local game = newGame(bagsWith(CLOTH), { cloth = cloth(true) })
+  local other, told, isStopping = { panel = "preview", preview = "panel" }, 0, false
+  for owner in pairs(other) do
+    game.start(function()
+      told = told + 1
+      if isStopping then game.stop(other[owner]) end
+    end, owner)
+  end
+  told, isStopping = 0, true
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual("one stops the other while the list is handed over", told, 1)
 end
 
 do

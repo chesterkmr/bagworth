@@ -274,7 +274,7 @@ local function newGame(world, saved, arrival)
         local item = ITEMS[slot[1]]
         return strict("slotInfo", {
           itemID = slot[1], hyperlink = "item " .. slot[1], itemName = item.name, quality = 1,
-          isBound = not item.isUnbound, stackCount = slot[2],
+          isBound = not item.isUnbound, stackCount = slot[2], hasNoValue = true, iconFileID = 1,
         })
       end,
       GetContainerItemQuestInfo = function(bag, index)

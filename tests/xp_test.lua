@@ -175,8 +175,10 @@ local function newGame(saved, arrival, fields, texts)
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemQualityMeta = { NumValues = 9 },
       AddOnRestrictionType = { Combat = 0 },
+      ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
+    C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     START = "Start", RESET = "Reset", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
     BONUS_ROLL_REWARD_MONEY = "Gold", XP = "XP",
 
@@ -220,7 +222,7 @@ local function newGame(saved, arrival, fields, texts)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local ns = {
-    startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing,
+    startBagWatch = function(_, callback) callback({}) end, stopBagWatch = doNothing,
     getVendorPrice = function() return game.price end, -- of every item, nil while it is loading
   }
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")

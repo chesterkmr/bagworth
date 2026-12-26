@@ -17,6 +17,7 @@ Earnings.lua
 Zones.lua
 ItemTypes.lua
 GuardList.lua
+RowLayout.lua
 Fonts.xml
 UI.lua
 BagButton.lua

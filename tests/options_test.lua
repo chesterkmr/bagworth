@@ -214,9 +214,7 @@ local function newGame(saved, arrival, fields, texts)
       ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
-    C_Item = strict("C_Item", {
-      GetItemClassInfo = function(class) return assert(class == 13 and "Key", "the addon asks for another class") end,
-    }),
+    C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     NineSliceUtil = {
       UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
     },
@@ -239,7 +237,7 @@ local function newGame(saved, arrival, fields, texts)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local ns = {
-    startBagWatch = function(callback) callback(bagItems) end, stopBagWatch = doNothing,
+    startBagWatch = function(_, callback) callback(bagItems) end, stopBagWatch = doNothing,
     getVendorPrice = function() return 50 end,
     readSlot = function(_, slot)
       return slot == 1 and { itemID = 1, quality = 2, count = 1, isBound = true, classID = 2 } or nil

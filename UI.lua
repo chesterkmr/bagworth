@@ -1753,14 +1753,14 @@ panel:SetScript("OnShow", function()
 
   shownTotal = nil
   measureAnew()
-  ns.startBagWatch(function(list)
+  ns.startBagWatch(panel, function(list)
     items = list
     draw()
   end)
 end)
 panel:SetScript("OnHide", function()
   putDown()
-  ns.stopBagWatch()
+  ns.stopBagWatch(panel)
   pointAt(nil)
 end)
 

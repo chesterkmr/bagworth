@@ -172,8 +172,8 @@ local function describe(sign)
         assert(isOfSign or texture == disc or place.relativeTo == disc, "a picture hangs on something else")
         assert(place.relativePoint == (texture == disc and "BOTTOMRIGHT" or "CENTER")
           and next(texture.points) == "CENTER" and not next(texture.points, "CENTER"), "another point of a picture")
-        assert(not (texture.covers or texture.blendMode or texture.alpha or texture.usesArtSize or texture.ownLook),
-          "a picture with a size or a look of its own")
+        assert(not (texture.covers or texture.blendMode or texture.alpha or texture.usesArtSize or texture.ownLook
+          or texture.subLevel), "a picture with a size or a look of its own")
         assert(not isTaken[isOfSign], "two pictures in the layer " .. layer)
         isTaken[isOfSign] = true
         local look = ("%s %s x %s at %s, %s, %s"):format(texture.atlas or texture.file, join(texture.width),
@@ -241,9 +241,9 @@ local function newGame(bags, case)
   standIns.addPlaces(game, Own, uiParent)
   local getFontInfo = standIns.addFonts(Own, FONT_HEIGHTS)
   local createTexture = Own.CreateTexture
-  function Own:CreateTexture(_, layer)
+  function Own:CreateTexture(_, layer, _, subLevel)
     local texture = createTexture(self)
-    texture.layer = layer
+    texture.layer, texture.subLevel = layer, subLevel
     self.textures = self.textures or {}
     table.insert(self.textures, texture)
     return texture
@@ -535,7 +535,7 @@ local function newGame(bags, case)
     }),
     C_Item = strict("C_Item", {
       GetItemInfo = getItemInfo, GetItemInfoInstant = getItemInfoInstant, GetItemCount = getItemCount,
-      GetItemSpell = function() end,
+      GetItemSpell = function() end, GetItemClassInfo = standIns.getItemClassInfo,
     }),
     hooksecurefunc = hook, C_Timer = { After = after }, GetTime = function() return now end,
     EventRegistry = {
@@ -551,7 +551,7 @@ local function newGame(bags, case)
     }),
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
-      ItemQualityMeta = { NumValues = 9 }, ItemClass = { Armor = 4, Questitem = 12 },
+      ItemQualityMeta = { NumValues = 9 }, ItemClass = { Armor = 4, Questitem = 12, Key = 13 },
       ItemBind = strict("Enum.ItemBind", { OnEquip = 2, Quest = 4 }),
       QuestFrequency = { Default = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
@@ -830,6 +830,35 @@ do
         expectEqual("size of the sign with " .. name, join(sign.width, sign.height), "16 16")
       end
     end
+  end
+end
+
+-- Circles and pictures on their own, as the price row uses them: on another middle, and larger
+
+do
+  local game = newGame({})
+  local sign = game.newSign()
+  local circle = game.ns.createCircle(sign, "ARTWORK", 13.6, sign.lockDisc, 3)
+  expectEqual("a circle", ("%s %s %s %s"):format(circle.file, circle.layer, circle.subLevel,
+    join(circle.width, circle.height)), CIRCLE .. " ARTWORK 3 13.6 13.6")
+  expectEqual("the middle of a circle", circle.points.CENTER.relativeTo, sign.lockDisc)
+  expectEqual("a circle without a place", game.ns.createCircle(sign, "ARTWORK", 20).points, nil)
+
+  -- The numbers of the build sheet of mark-item-types times 1.32
+  local picture = sign:CreateTexture(nil, "ARTWORK")
+  for _, case in ipairs({
+    { "armor", "Warfronts-BaseMapIcons-Empty-Armory 28.38 27.06 at 0 0, 1 1 1, whole" },
+    { "key", "Interface\\Icons\\INV_Misc_Key_14 11.88 11.88 at 0 0, 1 1 1, 0.06 0.94 0.06 0.94" },
+    { "leftover", "checkmark-minimal 22.44 21.78 at -2.31 -3.96, 0 0 0, whole" },
+    { "usable", "1450460 13.86 13.86 at 0 0, 1 1 1, 0.126 0.0009766 0.0009766 0.126" },
+    { "recipe", "Crosshair_WorkOrders_32 15.84 15.84 at -1.98 0, 1 1 1, whole" },
+  }) do
+    game.ns.drawPicture(picture, case[1], circle, 1.32)
+    local place = picture.points.CENTER
+    expectEqual("a larger picture, " .. case[1], ("%s %s at %s, %s, %s"):format(picture.atlas or picture.file,
+      join(picture.width, picture.height), join(place.x, place.y), picture.tint, picture.coordinates or "whole"),
+      case[2])
+    expectEqual("the middle of a larger picture, " .. case[1], place.relativeTo, circle)
   end
 end
 
@@ -1539,6 +1568,80 @@ do
   expectEqual("the tooltip then", game.explain(0, 1), "")
   game.pass(0.1)
   expectEqual("five seconds after it", game.look(), "0:LL")
+end
+
+-- The two questions about an item, for the price row, while "Item signs" is off and no bag is open
+do
+  local game = newGame({ [0] = "uUpzfft-x", [1] = "vdJkc" }, {
+    isOff = true, done = { WOLVES, CARAVAN }, log = { DELIVERY }, leftovers = { f = { WOLVES, 2 } },
+  })
+  -- items: [bag] = { [slot] = item }. Returns what they say of each slot, as game.look writes it.
+  local function ask(items)
+    local texts = {}
+    for bag = 0, 1 do
+      local letters = {}
+      for slot = 1, #game.bags[bag] do
+        local item = items[bag][slot]
+        local kind = item and game.ns.getSign(item)
+        local mark = kind and game.ns.getMark(item, kind) or "none"
+        letters[slot] = kind and LETTERS[kind] .. MARKS[mark] or "_"
+      end
+      table.insert(texts, bag .. ":" .. table.concat(letters))
+    end
+    return table.concat(texts, " ")
+  end
+  local function readSlots()
+    local items = { [0] = {}, {} }
+    for bag = 0, 1 do
+      for slot = 1, #game.bags[bag] do items[bag][slot] = game.ns.readSlot(bag, slot) end
+    end
+    return items
+  end
+  local function scan()
+    local items = { [0] = {}, {}, {}, {}, {}, {} }
+    game.ns.startBagWatch("test", function(list)
+      for _, item in ipairs(list) do items[item.bag][item.slot] = item end
+    end)
+    game.ns.stopBagWatch("test")
+    return items
+  end
+  local EXPECTED = "0:W+W#UW#LLL_W 1:A+WA#KM"
+  expectEqual("sign and mark of what a slot holds, switched off", ask(readSlots()), EXPECTED)
+  expectEqual("sign and mark of what a scan hands over, switched off", ask(scan()), EXPECTED)
+  local items = readSlots()
+  for slot, reason in pairs({ [1] = "none", [3] = "none", [5] = "surplus", [7] = "starter" }) do
+    local _, leftover = game.ns.getSign(items[0][slot])
+    expectEqual("why the item in slot " .. slot .. " is left over", leftover and leftover.kind or "none", reason)
+  end
+  expectEqual("no sign meanwhile", game.countSigns(), "0 0")
+
+  local function askMark(slot)
+    local item = game.ns.readSlot(0, slot)
+    local mark, isLoading = game.ns.getMark(item, game.ns.getSign(item))
+    return tostring(mark) .. " " .. tostring(isLoading or false)
+  end
+  expectEqual("the mark of an unbound sword", askMark(1), "boe false")
+  game.unknown.u = "bind"
+  expectEqual("how it binds is not known", askMark(1), "nil true")
+  expectEqual("the mark of a bound one", askMark(2), "bound false")
+  game.unknown.u, game.unknown.p = nil, "type"
+  expectEqual("a type that is not known", game.ns.getSign(game.ns.readSlot(0, 3)), nil)
+  game.unknown.p = "quality"
+  expectEqual("a quality that is not known", game.ns.getSign(game.ns.readSlot(0, 3)), nil)
+  game.unknown.p = nil
+
+  game.ns.switchSigns(true)
+  game.open(BACKPACK, BAG_1)
+  expectEqual("the slots say the same", game.look(), EXPECTED)
+end
+
+-- The names of the signs
+do
+  local names = newGame({}).ns.signNames
+  for kind in pairs(PICTURES) do assert(names[kind], "a sign without a name: " .. kind) end
+  for kind in pairs(names) do assert(PICTURES[kind], "a name without a sign: " .. kind) end
+  expectEqual("names", table.concat({ names.weapon, names.leftover, names.key, names.junk }, ", "),
+    "Weapons, Quest items left over, Key, Other gray items")
 end
 
 -- The bags work as without signs

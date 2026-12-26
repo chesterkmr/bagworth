@@ -128,8 +128,10 @@ local function newGame(case)
       ItemQualityMeta = { NumValues = 9 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       AddOnRestrictionType = { Combat = 0 },
+      ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
+    C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     SELL_PRICE = "Sell Price",
 
     -- Only for the panel and our other windows
@@ -161,7 +163,7 @@ local function newGame(case)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   local ns = {
-    startBagWatch = function(callback) callback({}) end, stopBagWatch = doNothing, getVendorPrice = doNothing,
+    startBagWatch = function(_, callback) callback({}) end, stopBagWatch = doNothing, getVendorPrice = doNothing,
   }
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
