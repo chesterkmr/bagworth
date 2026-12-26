@@ -49,7 +49,7 @@ The order in the proposal of `mark-boe-gear` stays, and **this change comes afte
 | Change | Void, because the thing is gone | Read with the new rule |
 |---|---|---|
 | `show-bag-value` | 7.4, 7.5 (look of the panel), 7.8 (Filter) | 7.3, 7.9 to 7.12: the row. 7.6: point at Poor and at Common. 7.7: the row says "Loading..." |
-| `highlight-bag-items` | in 4.3 the row that takes the place of another one, in 4.5 the comparison with the mockup of `show-bag-value` | 4.1 to 4.6, 6.1: point at the signs. What lights up also has items without a price, so it need not add up to the sum |
+| `highlight-bag-items` | 4.2 (the tooltip with the number of items in closed bags, gone after v0.0.11-alpha), in 4.3 the row that takes the place of another one, in 4.5 the comparison with the mockup of `show-bag-value` | 4.1, 4.3 to 4.6, 6.1: point at the signs. What lights up also has items without a price, so it need not add up to the sum |
 | `move-bag-panel` | 5.1 to 5.6, 5.9, 5.10 | 5.7: the middle of the row instead of the title. 5.8: past the row |
 | `add-bag-button` | in 4.4 "with Gold and XP" | 4.1 to 4.5, 4.7: the row above the bags instead of the panel beside them |
 | `track-earnings` | in 9.1 the comparison of the bag panel, in 9.8 the Tracker button that stays pressed in | 9.2, 9.11: the gear and the row |
@@ -87,10 +87,10 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 8. **The panel can no longer be dragged to another side of the bags.** If you had chosen one, that choice does not count any more, and nothing tells you. The row stands above the bags. Only without an open bag can you put it anywhere, and the place you had chosen for that stays.
 9. **The row covers what is above the bags:** a strip of the game world and of the list of quests, and from about 72 slots on, with the interface at 100%, the lower edge of the minimap. What lies under the row cannot be clicked.
 10. **Without room above the bags the row gets smaller by itself, down to 80%,** and if that is not enough, it stands left of the bags in a narrow form, for example with 128 slots at an interface scale of 115%. With 128 slots at 100% it stands above them at 80%. Only the tooltip of "Size" says that this can happen.
-11. If there is no room left or right of the bags either, the row lies over their upper left corner and covers their title and part of the search field. With combined bags the coin and the X stay free. The tooltip about items in closed bags then covers a part of the bags too. This needs very large bags, the open bank and a narrow screen.
+11. If there is no room left or right of the bags either, the row lies over their upper left corner and covers their title and part of the search field. With combined bags the coin and the X stay free. This needs very large bags, the open bank and a narrow screen.
 12. **The row gets higher when its price needs more room,** for example from 1,000 gold on. It gets lower again only when it opens anew, when a bag opens or closes, or when a setting changes. While you point at a sign, it waits, and a sum that is too wide has smaller letters until then.
 13. A larger size never makes the row wider than the bags. Above a single separate bag it mainly gets higher.
-14. With separate bags there is one row, above one of the bags, and it shows the sum of all of them.
+14. With separate bags there is one row, above one of the bags, and it shows the sum of all of them. **Nothing tells you that some items of a sign are in a bag that is not open:** they are in its sum, but cannot light up. Settled by the owner on 2026-12-26, after seeing the tooltip that said so in v0.0.11-alpha: "Remove the note".
 15. **At first the row has 12 signs. Left over, Key, Bags, Other gray items, Everything else, BoE and Soulbound are not in it.** Only the page "Price Row" and README tell you that they exist. A key or a mount belongs only to the sign of its rarity until then.
 16. You cannot change the order of the signs.
 17. **"Open with the bags" moves to the page "Price Row".** In its place on the first page stands "Price row" with a button that leads there.

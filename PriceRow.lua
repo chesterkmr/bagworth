@@ -419,7 +419,8 @@ end
 local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand in one column
 local GAP_ABOVE_BAGS, GAP_BESIDE_BAGS = 8, 11 -- as RowLayout.lua looks for room
 local PLACE_WITHOUT_BAGS = 440 -- from the top of the screen to the lower edge
-local HINT_LETTER, HINT_PADDING, HINT_HEIGHT = 6, 20, 34 -- estimated: width of a letter, free beside the text, height
+local HINT_GAP = 2 -- between the row and its tooltip
+local HINT_ROOM = 100 -- above the row, enough for the tooltip in large letters and the 25 that the client keeps free
 local MENU_ABOVE = 4 -- from the upper edge of the row to the menu
 local ENTRY_TEXT, ENTRY_PADDING, MIN_ENTRY_HEIGHT = 12, 8, 20 -- of the menu. The second is added to the first.
 
@@ -458,7 +459,7 @@ local function isDrawn()
   return priceRow:IsVisible() and summary ~= nil
 end
 
--- Returns what ns.findPriceRowSpot needs to know, and the bank for ns.findHintSpot. Nil when no bag window is shown.
+-- Returns what ns.findPriceRowSpot needs to know, nil when no bag window is shown.
 local function measureBags()
   local columns, inTheWay = {}, {}
   for _, window in ipairs(ns.bagWindows) do
@@ -484,46 +485,26 @@ local function measureBags()
     table.insert(inTheWay, bank)
   end
   return {
-    columns = columns, inTheWay = inTheWay, bank = bank, bankRight = bank and bank.right,
-    screenHeight = UIParent:GetHeight(),
+    columns = columns, inTheWay = inTheWay, bankRight = bank and bank.right, screenHeight = UIParent:GetHeight(),
     -- The game lays out its bags from there too.
     rightEnd = UIParent:GetWidth() - EditModeUtil:GetRightActionBarWidth(),
     size = ns.getRowSize(),
   }
 end
 
--- Whoever points at a sign wants to read the price and to see the slots, so ns.findHintSpot looks for a place beside
--- both. The tooltip gets it only once it is shown, because its size is known only then.
--- key: of the sign that has the items. count: how many of them no open bag shows
-local function explainMissing(key, count, isAnyWindowOpen)
-  local text = count .. " items are in closed bags."
-  if not isAnyWindowOpen then
-    text = "Highlighting works only in the game's own bag windows."
-  elseif count == 1 then
-    text = "1 item is in a closed bag."
+-- Says why nothing lights up, because nothing else would. The tooltip hangs on the whole row, so it does not hide the
+-- price. No bag window of the game is open then, so it cannot hide a slot either.
+-- key: of the sign that is pointed at
+local function explainNoHighlight(key)
+  local edge = signByKey[key].side:upper() -- the end of the row at which the sign is
+  GameTooltip:SetOwner(priceRow.signs[key], "ANCHOR_NONE")
+  if priceRow:GetTop() * priceRow:GetScale() + HINT_ROOM <= UIParent:GetHeight() then
+    GameTooltip:SetPoint("BOTTOM" .. edge, priceRow, "TOP" .. edge, 0, HINT_GAP)
+  else
+    GameTooltip:SetPoint("TOP" .. edge, priceRow, "BOTTOM" .. edge, 0, -HINT_GAP)
   end
-  local sign = priceRow.signs[key]
-  GameTooltip:SetOwner(sign, "ANCHOR_NONE")
-  GameTooltip_SetTitle(GameTooltip, text, NORMAL_FONT_COLOR)
+  GameTooltip_SetTitle(GameTooltip, "Highlighting works only in the game's own bag windows.", NORMAL_FONT_COLOR)
   GameTooltip:Show()
-
-  -- The game hides the size of what hangs on something hidden. That this tooltip never counts as such is not confirmed,
-  -- because the whole interface shares it.
-  local width, height = GameTooltip:GetWidth(), GameTooltip:GetHeight()
-  if issecretvalue(width) or issecretvalue(height) then
-    width, height = #text * HINT_LETTER + HINT_PADDING, HINT_HEIGHT
-  end
-  local scale = GameTooltip:GetEffectiveScale() / UIParent:GetEffectiveScale()
-  local _, _, freeAbove = GameTooltip:GetClampRectInsets() -- the client keeps the tooltip that far below the upper edge
-  local place, bags = ns.measureFrame(sign), measureBags()
-  local corner, x, y = ns.findHintSpot({
-    row = ns.measureFrame(priceRow), sign = place, edge = signByKey[key].side, side = side,
-    inTheWay = bags and bags.inTheWay or {}, bank = bags and bags.bank,
-    width = width * scale, height = height * scale,
-    screenWidth = UIParent:GetWidth(), highest = UIParent:GetHeight() - freeAbove * scale,
-  })
-  -- Offsets count in units of the tooltip.
-  GameTooltip:SetPoint(corner, sign, "BOTTOMLEFT", (x - place.left) / scale, (y - place.bottom) / scale)
 end
 
 -- The only place that changes what is pointed at. Sets everything every time, also for the same sign.
@@ -540,9 +521,8 @@ local function pointAt(key)
   -- A hidden row does not hide what lies over the slots, so nothing may appear while it is hidden. Without items
   -- everything would be dark.
   if group and priceRow:IsVisible() then
-    local missing, isAnyWindowOpen = ns.highlight(group.items)
-    if missing and missing > 0 then
-      explainMissing(key, missing, isAnyWindowOpen)
+    if ns.highlight(group.items) == false then -- not nil, as with the look Off
+      explainNoHighlight(key)
     end
   end
   if not key and isRoomMissing then

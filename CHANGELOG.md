@@ -1,3 +1,7 @@
+## v0.0.12-alpha (unreleased)
+
+For WoW Forever. **The tooltip "1 item is in a closed bag." is gone.** The price of a sign still counts all your bags, but only items in an open bag light up, and nothing says any more that some are in a bag that is not open. If none of the game's own bag windows is open, a tooltip still tells you why nothing lights up.
+
 ## v0.0.11-alpha
 
 For WoW Forever. **A slim price row above your bags takes the place of the bag panel "Sell Price".** Point at one of its signs, and the items of that type or rarity light up in your bags, with what they are worth.

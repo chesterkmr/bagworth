@@ -1109,47 +1109,27 @@ function standIns.openPlain(ns, width, height, tracker)
   return window
 end
 
--- A value that the game hides. Whatever touches it gets an error, also a comparison with a text, which a table would
--- let pass.
-local function stop() error("the addon looks into a hidden value", 2) end
-standIns.HIDDEN = require("ffi").metatype("struct { int unused; }", {
-  __eq = stop, __lt = stop, __le = stop, __index = stop, __len = stop, __concat = stop, __call = stop,
-})()
-assert(not pcall(function() return standIns.HIDDEN == "" end), "a comparison with a hidden value passes")
-assert(not pcall(function() return standIns.HIDDEN * 1 end), "a hidden value can be multiplied")
-
 -- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take, read, update and
 -- showItem. It stops the test when the addon writes a field of it, or hides it while it belongs to someone else.
 -- gold: what the test has as NORMAL_FONT_COLOR.
 function standIns.newTooltip(gold)
   -- WrapTextInColorCode: Blizzard_SharedXMLBase/Color.lua:68
-  -- letterWidth: estimated, about .43 of the 14 of the first line. interface: the scale of the game's interface.
-  local tooltip, white = { letterWidth = 6, scale = 1, interface = 1 }, {
+  local tooltip, white = {}, {
     r = 1, g = 1, b = 1, WrapTextInColorCode = function(_, text) return "|cffffffff" .. text .. "|r" end,
   }
   local methods = {}
   function methods.SetOwner(_, owner, anchor)
     tooltip.owner, tooltip.anchor, tooltip.place, tooltip.text, tooltip.isShown = owner, anchor, nil, nil, false
-    tooltip.width, tooltip.height = 0, 0
   end
   function methods.IsOwned(_, owner) return tooltip.owner == owner end
   function methods.SetPoint(_, point, relativeTo, relativePoint, x, y)
     assert(tooltip.anchor == "ANCHOR_NONE" and not tooltip.place, "the tooltip already has a place")
-    assert(relativeTo.template == "DefaultPanelFlatTemplate" or relativeTo == tooltip.owner,
-      "the tooltip hangs on something else")
+    assert(relativeTo.template == "DefaultPanelFlatTemplate" or relativeTo == tooltip.owner
+      or relativeTo == tooltip.owner.parent, "the tooltip hangs on something else")
+    tooltip.relativeTo = relativeTo
     tooltip.place = ("%s at %s %g %g"):format(point, relativePoint, x, y)
-    tooltip.point = { corner = point, relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
   end
-  -- Only this gives the tooltip its size. How large it is with one line is estimated: 10 around it.
-  function methods.Show()
-    tooltip.isShown = true
-    tooltip.width, tooltip.height = #tooltip.text:gsub(" %(gold%)$", "") * tooltip.letterWidth + 20, 34
-  end
-  function methods.GetWidth() return tooltip.hidesSize and standIns.HIDDEN or tooltip.width end
-  function methods.GetHeight() return tooltip.hidesSize and standIns.HIDDEN or tooltip.height end
-  function methods.GetEffectiveScale() return tooltip.scale * tooltip.interface end
-  -- The client keeps it 25 below the upper edge of the screen: Blizzard_SharedXML/SharedTooltipTemplates.lua:14
-  function methods.GetClampRectInsets() return 0, 0, 25, 0 end
+  function methods.Show() tooltip.isShown = true end
   function methods.Hide()
     assert(tooltip.owner ~= "someone else", "the tooltip of someone else is hidden")
     tooltip.owner, tooltip.text, tooltip.isShown = nil, nil, false

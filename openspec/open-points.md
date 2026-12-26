@@ -20,7 +20,8 @@ Last brought up to date: 2026-12-26. Whoever settles or finds a point changes it
    - Check 3.1, one line for the chat with a piece that binds when equipped, before and after wearing it, works with every version, so the owner can do it at once. The answer before wearing follows from the screenshot. The one after wearing is open, and the lock on such a piece depends on it.
 7. **The price row above the bags, in place of the bag panel,** change `add-highlight-row`. The owner ordered it on 2026-12-26. Researched and designed on that day. The owner picked design B, "Price in the middle", from three, and asked for a middle that can take a second price, for a size and for a choice of signs. Refined, planned and built on the same day by the owner's order: its groups 1 to 8 are built. It goes out as v0.0.11-alpha on 2026-12-26, on the owner's order.
    - **Reviewed on 2026-12-26.** `reviewer` checked the whole change and found one gap in the README. `bughunter` found two defects in the tooltip about closed bags. None was serious, and all are fixed. About 2,200 random sessions and more than a million layouts of bags ran without a wrong amount, an error or a highlight that stays.
-   - Still to come after the release: the owner's checks 9.1 to 9.12 in the game, with the designer's comparison in the last one. Nothing of the row was seen in the game yet.
+   - **The tooltip about items in closed bags is gone again.** The owner saw "1 item is in a closed bag." in the game with v0.0.11-alpha on 2026-12-26, found it confusing, and said: "Remove the note". So nothing tells any more that some items of a sign are in a bag that is not open. Only without a bag window of the game a tooltip still says why nothing lights up. In `CHANGELOG.md` as v0.0.12-alpha, unreleased.
+   - Still to come after the release: the owner's checks 9.1 to 9.12 in the game, with the designer's comparison in the last one. None of them is confirmed yet.
    - Three checks can change something: 9.2, whether the plate behind the row is dark enough on snow (the build sheet has a fallback), 9.6, whether items can be used in a fight while the row is pointed at, and 9.8, the time it takes. If that is too long, the row and the signs on the items share one reading of the bags (decision 16).
 8. **Prices from the addon TradeSkillMaster (TSM).** The owner wants them, and on 2026-12-26 again: "we may show there another price line with TSM prices afterwards". `add-highlight-row` has left room for them. The page "Price Row" has a free place for one heading and one setting, which is where their switch goes. The middle of the row can take a second price: `PriceRow.lua` holds a list of prices with one entry, `RowLayout.lua` counts them, and the build sheet of that change has the look, under "Later, a second price". Not researched and not planned. Questions so far: Which of TSM's price sources? Which price counts in the trackers? What does a history mean that mixes both kinds?
 
@@ -52,7 +53,7 @@ Read in the code on 2026-12-25. What concerns the price row was read on 2026-12-
 - **`/reload` within three seconds after login** drops the line about a paused session. The next one comes at the next login. Since v0.0.5-alpha.
 - **In the upper right corner of the screen** the hint of the X covers a small tracker while the mouse is on the X. Noted. Since v0.0.5-alpha.
 - **The hint of Reset can stay during a drag,** if the mouse slips from the window onto the button before the drag begins. A drag hides only the hints made with `ns.addTooltip`. Since v0.0.4-alpha.
-- **The tooltip about closed bags can replace the tooltip of another addon,** if the price row redraws while the mouse is on one of its signs. Since v0.0.1-alpha, until v0.0.10-alpha with the bag panel.
+- **The tooltip of the price row can replace the tooltip of another addon,** if the row redraws while the mouse is on one of its signs. After v0.0.11-alpha only while no bag window of the game is open, because otherwise a sign has no tooltip any more. Since v0.0.1-alpha, until v0.0.10-alpha with the bag panel.
 
 **Numbers**
 
@@ -120,7 +121,7 @@ Before that, two older checks have to be read with the new rule, if they are don
 | Change | Void, because the thing is gone | Read with the new rule |
 |---|---|---|
 | `show-bag-value` | 7.4, 7.5 (look of the panel), 7.8 (Filter) | 7.3, 7.9 to 7.12: the row. 7.6: point at Poor and at Common. 7.7: the row says "Loading..." |
-| `highlight-bag-items` | in 4.3 the row that takes the place of another one, in 4.5 the comparison with the mockup of `show-bag-value` | 4.1 to 4.6, 6.1: point at the signs. What lights up also has items without a price, so it need not add up to the sum |
+| `highlight-bag-items` | 4.2 (the tooltip with the number of items in closed bags, gone after v0.0.11-alpha), in 4.3 the row that takes the place of another one, in 4.5 the comparison with the mockup of `show-bag-value` | 4.1, 4.3 to 4.6, 6.1: point at the signs. What lights up also has items without a price, so it need not add up to the sum |
 | `move-bag-panel` | 5.1 to 5.6, 5.9, 5.10 | 5.7: the middle of the row instead of the title. 5.8: past the row |
 | `add-bag-button` | in 4.4 "with Gold and XP" | 4.1 to 4.5, 4.7: the row above the bags instead of the panel beside them |
 | `track-earnings` | in 9.1 the comparison of the bag panel, in 9.8 the Tracker button that stays pressed in | 9.2, 9.11: the gear and the row |

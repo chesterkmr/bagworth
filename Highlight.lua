@@ -75,8 +75,7 @@ end
 -- Never write to a bag window or an item button, and never hook one: the game could then block using items in combat.
 -- Never store a button either, because the game hands them out anew each time a bag opens.
 -- items: each with bag, slot and quality
--- Returns how many of them it has not found, and whether any bag window is visible. With the look Off it does and
--- returns nothing.
+-- Returns whether any bag window is visible. With the look Off it does and returns nothing.
 function ns.highlight(items)
   if ns.getHighlight() == "off" then return end
 
@@ -85,7 +84,7 @@ function ns.highlight(items)
     itemBySlot[item.bag .. ":" .. item.slot] = item
   end
 
-  local used, missing, isAnyWindowOpen = 0, #items, false
+  local used, isAnyWindowOpen = 0, false
   for _, window in ipairs(ns.bagWindows) do
     if window:IsVisible() then
       isAnyWindowOpen = true
@@ -98,9 +97,6 @@ function ns.highlight(items)
           overlays[used] = overlays[used] or ns.createOverlay(UIParent)
           local overlay = overlays[used]
           local item = itemBySlot[button:GetBagID() .. ":" .. button:GetID()]
-          if item then
-            missing = missing - 1
-          end
           -- A child of the bag window: the game raises that window with all its children when it opens, very likely
           -- without telling it in GetFrameLevel, so a child of UIParent stays below the bags. Not a child of a window
           -- of ours: a click raises that one with all its children, over any window that lies on the bags.
@@ -114,5 +110,5 @@ function ns.highlight(items)
       end
     end
   end
-  return missing, isAnyWindowOpen
+  return isAnyWindowOpen
 end

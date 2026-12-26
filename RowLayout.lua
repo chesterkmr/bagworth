@@ -1,6 +1,5 @@
--- The three rules of the price row: where everything in it stands, where the row itself stands, and where the tooltip
--- about closed bags does.
--- Pure Lua: no WoW globals here, so that all of them can be tested outside the game.
+-- The two rules of the price row: where everything in it stands, and where the row itself stands.
+-- Pure Lua: no WoW globals here, so that both can be tested outside the game.
 
 local _, ns = ...
 
@@ -97,11 +96,6 @@ local MIN_SCALE = 0.75
 ns.ROW_SIZES = { 80, 90, 100, 110, 125, 150 }
 local SMALLEST_SIZE = ns.ROW_SIZES[1]
 
--- Returns whether something with these edges lies over the other one, which has its own as fields.
-local function touches(left, right, top, bottom, other)
-  return left < other.right and right > other.left and bottom < other.top and top > other.bottom
-end
-
 -- Finds the place of the row beside the open bags. bags, with all edges in units of the screen:
 --   columns: the columns of bag windows from the right to the left, each { left, right, top, window, scale }.
 --     top, window and scale are those of its highest window.
@@ -131,7 +125,8 @@ function ns.findPriceRowSpot(bags, getLayout)
 
     local isFree = bottom >= 0 and top <= bags.screenHeight
     for _, other in ipairs(bags.inTheWay) do
-      isFree = isFree and not touches(left, left + width, top, bottom, other)
+      isFree = isFree and not (left < other.right and left + width > other.left
+        and bottom < other.top and top > other.bottom)
     end
     return { side = side, window = column.window, scale = scale, plan = plan }, isFree
   end
@@ -159,58 +154,4 @@ function ns.findPriceRowSpot(bags, getLayout)
 
   spot = lookAt("over", leftmost, leftmost.left, NARROW_WIDTH * leftmost.scale, SMALLEST_SIZE)
   return spot
-end
-
-local HINT_GAP = 2 -- between the tooltip and the row
-
--- Finds the place of the tooltip about closed bags. input, with all edges in units of the screen, each { left, right,
--- top, bottom }:
---   row, sign: the whole row, and the sign that is pointed at
---   edge: which edges of sign and tooltip are in line above the row, "left" or "right"
---   side: where the row stands, from ns.findPriceRowSpot, nil without a bag window
---   inTheWay: as for ns.findPriceRowSpot. bank: which of them is the bank, nil while it is closed
---   width, height: of the tooltip
---   screenWidth
---   highest: how far up the client lets the tooltip reach
--- Returns a corner of the tooltip, such as "BOTTOMLEFT", and where on the screen it belongs, from the left and from
--- below. There it hides neither the price nor a slot, if there is such a place. If not, it rather hides a slot.
-function ns.findHintSpot(input)
-  local row, sign, edge, side = input.row, input.sign, input.edge, input.side
-  local otherEdge = edge == "left" and "right" or "left"
-  local above, below = row.top + HINT_GAP, row.bottom - HINT_GAP
-  if side == "over" then return "TOP" .. edge:upper(), sign[edge], below end -- the row covers the bags anyway
-
-  local places = {} -- the first that is free counts
-  local function add(corner, x, y) table.insert(places, { corner = corner, x = x, y = y }) end
-  if side == "left" then -- of the bags, so the tooltip has to run away from them
-    add("TOPRIGHT", sign.right, below)
-  elseif side == "right" then
-    add("TOPLEFT", sign.left, below)
-  end
-  add("BOTTOM" .. edge:upper(), sign[edge], above)
-  add("BOTTOM" .. otherEdge:upper(), sign[otherEdge], above)
-  add("TOPRIGHT", row.left - HINT_GAP, row.top)
-  add("TOPLEFT", row.right + HINT_GAP, row.top)
-
-  -- The client pushes a tooltip onto the screen, so what counts is where it is then.
-  -- counts: returns whether something in the way has to stay free. The row always has to.
-  local function isFree(place, counts)
-    local left = place.corner:find("RIGHT") and place.x - input.width or place.x
-    local bottom = place.corner:find("TOP") and place.y - input.height or place.y
-    left = math.max(0, math.min(left, input.screenWidth - input.width))
-    bottom = math.max(0, math.min(bottom, input.highest - input.height))
-    local right, top = left + input.width, bottom + input.height
-    for _, other in ipairs(input.inTheWay) do
-      if counts(other) and touches(left, right, top, bottom, other) then return false end
-    end
-    return not touches(left, right, top, bottom, row)
-  end
-  local function find(counts)
-    for _, place in ipairs(places) do
-      if isFree(place, counts) then return place end
-    end
-  end
-  local spot = find(function() return true end) or find(function(other) return other ~= input.bank end)
-    or find(function() return false end) or places[1]
-  return spot.corner, spot.x, spot.y
 end

@@ -219,10 +219,10 @@ local function newGame(bags, look)
       expectEqual("anchor of the tooltip", anchor, "ANCHOR_NONE")
       tip.owner, tip.lines, tip.isShown = owner, {}, false
     end,
-    SetPoint = function(_, _, relativeTo) expectEqual("what the tooltip hangs on", relativeTo, tip.owner) end,
+    SetPoint = function(_, _, relativeTo)
+      expectEqual("what the tooltip hangs on", relativeTo, game.BaggregatePriceRow)
+    end,
     IsOwned = function(_, frame) return tip.owner == frame end,
-    GetWidth = function() return 180 end, GetHeight = function() return 34 end,
-    GetEffectiveScale = function() return 1 end, GetClampRectInsets = function() return 0, 0, 25, 0 end,
     Show = function() tip.isShown = true end,
     Hide = function() tip.owner, tip.isShown = nil, false end,
   })
@@ -395,7 +395,7 @@ local function newGame(bags, look)
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
     C_Timer = strict("C_Timer", { After = function(_, callback) table.insert(timers, callback) end }),
     SetCursor = doNothing,
-    GameTooltip = gameTooltip, GameTooltip_SetTitle = addLine, issecretvalue = function() return false end,
+    GameTooltip = gameTooltip, GameTooltip_SetTitle = addLine,
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       ItemClass = {},
@@ -522,7 +522,8 @@ do
   expect("two rarities in one type", game, "0:**..")
 end
 
--- The looks. Pointed at are Common and then Uncommon, in the bag "cu-c" beside a closed one with a Common item.
+-- The looks. Pointed at are Common and then Uncommon, in the bag "cu-c" beside a closed one with a Common item. Nothing
+-- tells of that one.
 
 local LOOKS = {
   glow = { nil, "0:*..*", "0:.*.." }, strong = { "strong", "0:+..+", "0:.+.." },
@@ -537,7 +538,7 @@ end
 local function expectLook(name, game, case)
   local isOff = case[1] == "off"
   game.pointAt("Common")
-  expect(name .. ", Common", game, case[2], not isOff and "1 item is in a closed bag." or nil)
+  expect(name .. ", Common", game, case[2])
   expectEqual(name .. ", Common is lit", game.lit(), "Common")
   game.pointAt("Uncommon")
   expect(name .. ", Uncommon", game, case[3])
@@ -601,39 +602,38 @@ local function pick(game, letters)
   return items
 end
 
--- Returns what ns.highlight returns, as one text.
+-- Returns what ns.highlight returns.
 local function highlight(game, letters)
   game.ns.clearHighlight()
-  local missing, isAnyWindowOpen = game.ns.highlight(pick(game, letters))
-  return tostring(missing) .. " " .. tostring(isAnyWindowOpen)
+  return game.ns.highlight(pick(game, letters))
 end
 
 do
   local game = newGame({ [0] = "cu-rhp", [1] = "ur", [2] = "c" })
   game.open(1, { 0 })
   game.open(2, { 1 })
-  expectEqual("white, green and blue at once, returned", highlight(game, "cur"), "1 true")
-  expect("white, green and blue at once", game, "0:**.*.. 1:**") -- and no tooltip, that is up to the caller
-  expectEqual("all of them in open bags, returned", highlight(game, "urh"), "0 true")
+  expectEqual("white, green and blue at once, returned", highlight(game, "cur"), true)
+  expect("white, green and blue at once", game, "0:**.*.. 1:**")
+  expectEqual("all of them in open bags, returned", highlight(game, "urh"), true)
   expect("without a vendor price, and another item in each slot before", game, "0:.*.**. 1:**")
   game.change({ [0] = "rcuu-c" })
-  expectEqual("other items in the same slots, returned", highlight(game, "cur"), "1 true")
+  expectEqual("other items in the same slots, returned", highlight(game, "cur"), true)
   expect("other items in the same slots", game, "0:****.* 1:**")
   game.choose("strong")
   highlight(game, "cur")
   expect("two glows of the same color", game, "0:++++.+ 1:++")
   game.close(2)
-  expectEqual("a bag closed, returned", highlight(game, "cur"), "3 true")
+  expectEqual("a bag closed, returned", highlight(game, "cur"), true)
   expect("a bag closed", game, "0:++++.+")
   game.ns.clearHighlight()
   expect("cleared", game, "0:______")
   expectEqual("cleared, overlays in sight", game.countOverlays(), "8 0")
   game.choose("off")
-  expectEqual("Off, returned", highlight(game, "cur"), "nil nil")
+  expectEqual("Off, returned", highlight(game, "cur"), nil)
   expect("Off", game, "0:______")
   game.choose(nil)
   game.close(1)
-  expectEqual("without a bag window, returned", highlight(game, "cur"), "8 false")
+  expectEqual("without a bag window, returned", highlight(game, "cur"), false)
 end
 
 do -- an overlay that lies elsewhere, as those of the preview will
@@ -671,7 +671,7 @@ do
   game.pointAt("Uncommon")
   expect("before moving to another sign", game, "0:..*.")
   game.pointAt("Common")
-  expect("moving to another sign", game, "0:.*..", "2 items are in closed bags.")
+  expect("moving to another sign", game, "0:.*..")
   game.pointAt(nil)
   expect("leaving the sign", game, "0:____")
   expectEqual("no overlay is left after leaving the sign", game.countOverlays(), "4 0")
@@ -682,9 +682,9 @@ do
   game.open(1, { 0 })
   game.open(2, { 1 })
   game.pointAt("Common")
-  expect("before closing the bags", game, "0:*. 1:**", "1 item is in a closed bag.")
+  expect("before closing the bags", game, "0:*. 1:**")
   game.close(1)
-  expect("the first bag closes", game, "1:**", "2 items are in closed bags.")
+  expect("the first bag closes", game, "1:**")
   expectEqual("the overlays that are left over are hidden", game.countOverlays(), "4 2")
   game.close(2)
   expect("closing the bags with the keyboard", game, "")
@@ -756,26 +756,26 @@ do
   game.open(1, { 0 })
   game.openAnotherWindow()
   game.pointAt("Common")
-  expect("a window lies on the bag", game, "0:*.", "1 item is in a closed bag.")
+  expect("a window lies on the bag", game, "0:*.")
   game.clickRow()
-  expect("a click on the row, a window lies on the bag", game, "0:*.", "1 item is in a closed bag.")
+  expect("a click on the row, a window lies on the bag", game, "0:*.")
   game.pointAt("Uncommon")
-  expect("another sign after the click", game, "0:.*", "1 item is in a closed bag.")
+  expect("another sign after the click", game, "0:.*")
   game.open(2, { 1 })
   expect("a bag opens over the window", game, "0:.* 1:*.")
   game.close(1)
-  expect("the bag below the window closes", game, "1:*.", "1 item is in a closed bag.")
+  expect("the bag below the window closes", game, "1:*.")
 end
 
--- Items that cannot be shown
+-- Items that cannot be shown. Nothing tells of those in a bag that is not open.
 
 do
   local game = newGame({ [0] = "cc-c", [1] = "cuc" })
   game.open(1, { 0 })
   game.pointAt("Common")
-  expect("two items in a closed bag", game, "0:**.*", "2 items are in closed bags.")
+  expect("two items in a closed bag", game, "0:**.*")
   game.pointAt("Uncommon")
-  expect("one item in a closed bag", game, "0:....", "1 item is in a closed bag.")
+  expect("one item in a closed bag", game, "0:....")
   game.open(2, { 1 })
   game.pointAt("Common")
   expect("everything is visible", game, "0:**.* 1:*.*")
@@ -787,18 +787,18 @@ do
   expectEqual("the keyring alone does not open the row", game.BaggregatePriceRow:IsShown(), false)
   game.typeCommand()
   game.pointAt("Common")
-  expect("only the keyring is open", game, "-1:..", "2 items are in closed bags.")
+  expect("only the keyring is open", game, "-1:..")
 end
 
 do
   local game = newGame({ [0] = "cu", [1] = "cuc" })
   game.open(COMBINED, { 0, 1 }, { collapsed = 1 })
   game.pointAt("Common")
-  expect("buttons without a place", game, "0:*. 1:___", "2 items are in closed bags.")
+  expect("buttons without a place", game, "0:*. 1:___")
   game.open(COMBINED, { 0, 1 })
   expect("the bag is no longer collapsed", game, "0:*. 1:*.*")
   game.open(COMBINED, { 0, 1 }, { collapsed = 0 })
-  expect("another bag is collapsed while pointing", game, "0:__ 1:*.*", "1 item is in a closed bag.")
+  expect("another bag is collapsed while pointing", game, "0:__ 1:*.*")
   expectEqual("overlays while a bag is collapsed", game.countOverlays(), "5 3")
 end
 
@@ -828,7 +828,7 @@ do
   local game = newGame({ [0] = "cu", [1] = "ccp" })
   game.open(1, { 0 })
   game.pointAt("Common")
-  expect("before the bag is opened", game, "0:*.", "2 items are in closed bags.")
+  expect("before the bag is opened", game, "0:*.")
   game.open(2, { 1 })
   expect("bag opened", game, "0:*. 1:**.")
 end
@@ -848,7 +848,7 @@ do
   local game = newGame({ [0] = "pc", [1] = "p" })
   game.open(1, { 0 })
   game.pointAt("Poor")
-  expect("before the last item goes", game, "0:*.", "1 item is in a closed bag.")
+  expect("before the last item goes", game, "0:*.")
   game.change({ [0] = "-c", [1] = "-" })
   expect("the last item goes", game, "0:__")
   game.reportEnter("Poor")
