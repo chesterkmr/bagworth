@@ -29,7 +29,7 @@ The price row was built for this. Its middle is a list of prices with one entry 
 
 | Function | What it does |
 |---|---|
-| `ns.getTSMState()` | Returns `"works"`, `"notInstalled"`, `"switchedOff"`, `"notLoaded"` or `"noPrices"`, decision 2 |
+| `ns.getTSMState()` | Returns `"works"`, `"notInstalled"`, `"switchedOff"`, `"notLoaded"`, `"noPrices"` or `"failed"`, decision 2 |
 | `ns.addTSMPrices(items)` | Gives the items of a scan their second price, decision 4 |
 | `ns.isTSMOn()`, `ns.switchTSM(isOn)` | The choice of the player, decision 11 |
 
@@ -39,16 +39,18 @@ The price row was built for this. Its middle is a list of prices with one entry 
 
 | | State |
 |---|---|
-| TSM has failed five times since the files were loaded (decision 6) | `noPrices` |
+| TSM has failed five times since the files were loaded (decision 6) | `failed` |
 | TSM has told a price for a test item since then | `works` |
 | The second value of `C_AddOns.IsAddOnLoaded` is false, and | |
 | - `DoesAddOnExist` is false | `notInstalled` |
 | - `GetAddOnEnableState(name, guid)` is `None` | `switchedOff` |
 | - else | `notLoaded` |
 | One of the four test items has a price now | `works` |
+| The fifth error came at one of them | `failed` |
 | else | `noPrices` |
 
-- `guid` is `UnitGUID("player")`, as Blizzard passes it (UI/`Blizzard_AddOnList/AddonList.lua:16, 28`). The docs mark it as one that can be hidden or missing, and `GetAddOnEnableState` takes no hidden value from an addon (Docs/`UnitDocumentation.lua:1241`, `AddOnsDocumentation.lua:98`). So if it is nil or `issecretvalue(guid)`, the state is `notLoaded`. Its note is right in that case too.
+- `guid` is `UnitGUID("player")`, as Blizzard passes it (UI/`Blizzard_AddOnList/AddonList.lua:16, 28`). The docs mark it as one that can be hidden or missing, and `GetAddOnEnableState` takes no hidden value from an addon (Docs/`UnitDocumentation.lua:1241`, `AddOnsDocumentation.lua:98`). So if it is no text, or `issecretvalue(guid)` is true, the state is `notLoaded`. Its note is right in that case too.
+- **`type(guid)` is asked first, and only then `issecretvalue(guid)`,** because the docs mark the parameter of `issecretvalue` with `Nilable = false` (Docs/`FrameScriptDocumentation.lua:287, 295`). An error there would come in the middle of a scan and outside of `pcall`, and the vendor price would not be drawn. `type` may touch a hidden value: the client asks it before `issecretvalue` too (UI/`Blizzard_SharedXML/Dump.lua:308-312`). Read, not tried.
 - The test items are asked with their TSM names `"i:2589"`, `"i:2770"`, `"i:2318"` and `"i:2447"`, with the same price string as the bags.
 - **Thin data.** The string falls back to the region, so a new or empty realm alone changes nothing. A wrong "no prices" needs a region in which nobody has listed one of four of the most common goods. TSM has next to nothing to say there. Then the row is as today and the page has note 4 (assumption 8). *Rejected:* letting any item in the bags prove it as well. For everyone without the desktop app, TSM would then be asked for all items at every scan.
 
@@ -81,7 +83,7 @@ The price row was built for this. Its middle is a list of prices with one entry 
 - Only a whole number above 0 counts. nil, a text, 0, a negative number, a fraction, infinity and what is no number are "no price".
 - **Why our own memory, although TSM has one:** TSM does not keep an answer that failed, so a broken item would fail at every scan (decision 6).
 
-**6. Every call goes through `pcall`, and after the fifth error nothing is asked any more until `/reload`.** The state is `noPrices` from then on. The scan in which it happens already hands on no `hasTSM`, so the row goes back to one price at once. An item that failed is remembered as one without a price.
+**6. Every call goes through `pcall`, and after the fifth error nothing is asked any more until `/reload`.** The state is `failed` from then on, already in the answer to the question at which the fifth error came. It is a state of its own with a note of its own, note 5 of the sheet: note 4 would send the player to the desktop app, which has nothing to do with it. The scan in which it happens already hands on no `hasTSM`, so the row goes back to one price at once. An item that failed is remembered as one without a price.
 - **The limit protects TSM itself.** It counts how deep its price strings are nested, and an error inside leaves the count one too high (T/`LibTSMTypes/Source/CustomString/Internal/Object.lua:172-182`). At 100 it takes every string for an endless loop: it gives no more prices anywhere, also not in its own windows, and writes a line into the chat (T/`LibTSMApp/Source/Price/CustomPrice.lua:212-217`). `pcall` hides the error but not this. Read in the code, not tried.
 - Five is ours: enough for a few broken items, and far from 100.
 - `TSM_API` and both functions are looked up at each use, inside the function that calls them. If one is missing, that counts as "no price" and not as an error. Looking them up once does not work: our files load before those of TSM, because "Baggregate" comes before "TradeSkillMaster" (R, A5), and TSM makes the table while its own files load (T/`App/API.lua:30`).
@@ -94,7 +96,7 @@ The price row was built for this. Its middle is a list of prices with one entry 
 
 ### The row
 
-**8. `ns.measurePriceRow(row, summary)` returns a table instead of a number,** so that one value carries everything that has to stay the same while the row is open:
+**8. `ns.measurePriceRow(row, summary)` returns a table instead of a number,** so that one value carries everything that has to stay the same until the row makes room anew (decision 10):
 
 | Field | With one price | With two |
 |---|---|---|
@@ -137,6 +139,7 @@ The price row was built for this. Its middle is a list of prices with one entry 
 | Something loads | "Loading..." | "Loading..." |
 | else | `ITEM_UNSELLABLE` | "No price" |
 
+- **No sum beyond 2^53 copper is written,** for neither price. `getMoneyText` in `PriceRow.lua` writes 2^53 in its place. From there on a number has no exact copper left, and an infinite one has none at all. `GetMoneyString` writes silver and copper with `%d` and may raise an error at that (UI/`Blizzard_SharedXML/FormattingUtil.lua:72-117`, concluded, not tried), and then the vendor price would not be drawn either. The player sees 900,719,925,474 gold 9 silver 92 copper, and nothing says that the sum is larger. Only a wrong price from TSM gets there.
 - Sums and words are at .65 while anything loads, but not "None in your bags". The two names are never pale. The name above and the signs go by the first price alone, as today.
 
 **10. When the row moves** is decision 13 of `add-highlight-row`. `need` is now the table of decision 8.
@@ -151,10 +154,10 @@ The price row was built for this. Its middle is a list of prices with one entry 
 - v0.0.12-alpha does not know the field and leaves it as it is.
 
 **12. The page** (sheet, "Page 'Price Row'" and "Texts").
-- `addSwitch` gets one more value from `read`: whether the switch cannot be used now. Then the box is disabled, the label has `GRAY_FONT_COLOR`, and `box:DesaturateHierarchy(1)` takes the color off the art of the box, as the game does it (UI/`Blizzard_Settings_Shared/Blizzard_SettingControls.lua:309-312`). Otherwise the label has `NORMAL_FONT_COLOR` and the art its color. Each drawing sets all three. The other three switches give no such value and stay as they are.
+- `addSwitch` gets one more value from `read`: whether the switch cannot be used now. Then the box is disabled, the label has `GRAY_FONT_COLOR`, and `box:DesaturateHierarchy(1)` takes the color off the art of the box, as the game does it (UI/`Blizzard_Settings_Shared/Blizzard_SettingControls.lua:309-312`). Otherwise the label has `NORMAL_FONT_COLOR` and the art its color. Each drawing sets all three. The other four switches give no such value and stay as they are.
 - A click on the label asks `box:IsEnabled()` first, as the game does (`:617-621`). The template keeps the scripts for strip and tooltip while the box is disabled (`.xml:80`), and it brings the gray tick (`:95`).
 - The tooltip is one text with an empty line between its three paragraphs.
-- The state is asked at each drawing of the page, also with the switch off, because the note needs it.
+- The state is asked at each drawing of the page, also with the switch off, because the note needs it. Each state but `works` has a note of its own, five in all (sheet, "Texts").
 
 **13. No `OptionalDeps` in the TOC.** Nothing here needs TSM to load first: it is asked only in a scan or on the page, long after both have loaded, and `TSM_API` is looked up at each use anyway. The line would only change the order in which our files load for one group of players. Our rule is to add a field only when something needs it.
 
@@ -177,7 +180,8 @@ The price row was built for this. Its middle is a list of prices with one entry 
 | Defaults while TSM is gone | The choice is "on" again. The box is gray with its tick |
 | TSM is switched off in the list while the player is in the game | It goes on running until `/reload`, and so does the second price |
 | A larger sum in one line while the player points | Both sums get smaller, the names stay, the room comes afterwards (decisions 9 and 10) |
-| The fifth error while the player points | The row goes back to one price at once. What is under the mouse then counts |
+| The fifth error while the player points | The row goes back to one price at once. What is under the mouse then counts. An open page has note 5 at the same time |
+| TSM fails at every question, and the switch is off | Only the page asks, four times at its first drawing. So note 4 stands there until the page is drawn again, and then note 5 |
 | Loot of an item that TSM does not know | Only the first sum grows |
 | The row and the page are open, and the player clicks the switch | One scan, both follow |
 | A vendor price is missing for good | Both sums stay pale, as the first one does today |
@@ -190,7 +194,6 @@ The price row was built for this. Its middle is a list of prices with one entry 
 | Block wider than the middle "only over a separate bag at 150%" | Also at 100%, with sums wider than about 128, and at Text Size 200% with the largest ones | Worked out with `RowLayout.lua` and names 36 wide. The rule of the sheet covers it |
 | 6 between names and sums | times letters / t | Otherwise the block would be up to 3 too wide where letters are smaller than Text Size |
 | Nothing about a sum that is too wide while pointing | Both sums get smaller, the names do not | decision 9 |
-| Six states, none for errors | Five errors: as without prices, with note 4 | decision 6 |
 | `AddonList.lua:17` | It is line 16 | |
 
 The build sheet of `add-highlight-row` says that a row with two prices is 4 higher beside the signs, 58. Its decision 9 left that to this change. **54 is right:** the new sheet and `RowLayout.lua` agree.

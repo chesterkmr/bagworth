@@ -54,17 +54,18 @@ local function getPrice(link)
 end
 
 -- Returns "works", or why there are no prices: "notInstalled", "switchedOff" in the game's list of addons, "notLoaded"
--- for any other reason, such as a version that is out of date, or "noPrices", also after too many errors.
+-- for any other reason, such as a version that is out of date, "noPrices", or "failed" after too many errors.
 function ns.getTSMState()
-  if errors >= MAX_ERRORS then return "noPrices" end
+  if errors >= MAX_ERRORS then return "failed" end
   if hasPrices then return "works" end
 
   local _, isLoaded = C_AddOns.IsAddOnLoaded(NAME) -- the first value is also true while it is still loading
   if not isLoaded then
     if not C_AddOns.DoesAddOnExist(NAME) then return "notInstalled" end
     local guid = UnitGUID("player")
-    -- The game may hide it or not know it, and does not take a hidden one back.
-    if issecretvalue(guid) or not guid then return "notLoaded" end
+    -- The game may not know it or may hide it, and does not take a hidden one back. Only type may touch it before
+    -- issecretvalue, which may refuse nil.
+    if type(guid) ~= "string" or issecretvalue(guid) then return "notLoaded" end
     local isOff = C_AddOns.GetAddOnEnableState(NAME, guid) == Enum.AddOnEnableState.None
     return isOff and "switchedOff" or "notLoaded"
   end
@@ -75,7 +76,7 @@ function ns.getTSMState()
       return "works"
     end
   end
-  return "noPrices"
+  return errors >= MAX_ERRORS and "failed" or "noPrices" -- the last error may just have come
 end
 
 -- Gives the items of a scan their second price, tsmPrice, and the list hasTSM. ns.startBagWatch says what both mean.

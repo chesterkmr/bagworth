@@ -84,6 +84,7 @@ The text alone says whose loot it is and how it came. `Earnings.lua` makes its p
 - Some texts hold grammar codes, `|4one:few:many;` or `|1a;b;`. Whether they are still in the message is not known, so both forms are read.
 - Selling, buying back, gold from mail and the bank print no such message (W `vendor.lua`, `mail2.lua`, `bank.lua`).
 - `issecretvalue(value)` tells whether the game hides a value (`Docs/FrameScriptDocumentation.lua:287`). It is marked `AllowedWhenUntainted`, and no one here has tried it with a text that is really hidden. One addon counted 2,746 loot and 745 coin messages, 994 of them in combat, and none was hidden (`github.com/zmarotrix/ForeverAPI`, `docs/systems/ChatInfo.md:829, 836`). That does not hold everywhere: a hidden chat message was reported from a battleground (`github.com/will0w7/MoneyLooter/issues/43`, 2026-12-02). By the lines in the error it was a `CHAT_MSG_SYSTEM` (`core/Core.lua:414, 459, 490` of its version 2.1.1). Whether loot messages are hidden there too is not known, so `Tracker.lua` and `XP.lua` ask for every message. `Zones.lua` asks too, see "Where the character is".
+- **Nil and `issecretvalue`:** the docs mark its parameter with `Nilable = false` (same file, `:295`), so do not hand it nil. Blizzard itself does, for `/dump` and `/etrace`, so it may raise no error (concluded, not tried). Both ask `type(value)` before and compare its answer, also for a hidden value, so `type` may touch one (`Blizzard_SharedXML/Dump.lua:308-312`, `Blizzard_EventTrace/Blizzard_EventTrace.lua:783-797`).
 
 ## XP
 
@@ -186,7 +187,7 @@ Only `TSM.lua` asks. The addon TradeSkillMaster, TSM for short, has the folder n
 | `C_AddOns.IsAddOnLoaded(name)` | Returns `loadedOrLoading, loaded`. Only the second value says that it runs | same file, `:322` |
 | `C_AddOns.GetAddOnEnableState(name, character)` | Whether it is switched on in the game's list of addons, as `Enum.AddOnEnableState`. Blizzard passes `UnitGUID("player")`. Takes no hidden value from an addon | same file, `:98`; `Blizzard_AddOnList/AddonList.lua:16, 28` |
 | `Enum.AddOnEnableState` | None 0, Some 1, All 2 | client dump, `LuaEnum.lua:287` |
-| `UnitGUID("player")` | The game's own name for the character. Can be nil or hidden, so ask `issecretvalue` before anything else touches it | `Docs/UnitDocumentation.lua:1241` |
+| `UnitGUID("player")` | The game's own name for the character. Can be nil or hidden, so ask `type` and then `issecretvalue` before anything else touches it, see "Loot messages" | `Docs/UnitDocumentation.lua:1241` |
 
 ### Functions of TradeSkillMaster
 

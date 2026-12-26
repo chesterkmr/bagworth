@@ -89,18 +89,18 @@ As long as the game has not delivered the vendor price of an item in the bags, b
 - **THEN** both sums are right and bright without the player doing anything
 
 ### Requirement: The vendor price does not depend on TSM
-The vendor sums SHALL be the same to the copper with TSM, without it, and whatever TSM answers. An item for which TSM gives an error, a zero, a negative number, a fraction or anything else that is no whole number SHALL count as one without a TSM price. No error of TSM SHALL be seen on the screen because of the price row. When TSM has failed five times since the player logged in or typed `/reload`, the row SHALL go back to one price until the next time.
+The vendor sums SHALL be the same to the copper with TSM, without it, and whatever TSM answers. An item for which TSM gives an error, a zero, a negative number, a fraction or anything else that is no whole number SHALL count as one without a TSM price. No error of TSM SHALL be seen on the screen because of the price row. When TSM has failed five times since the player logged in or typed `/reload`, the row SHALL go back to one price until the next time, and the page of the price row SHALL say that TSM keeps failing, not that it has no prices.
 
 #### Scenario: One item fails
 - **WHEN** TSM fails for one item in the bags and has prices for the others
 - **THEN** the vendor sum is as without TSM, the TSM sum has all the others in it, and no error appears
 
 #### Scenario: TSM fails for everything
-- **WHEN** a new version of TSM fails at every question
-- **THEN** the row shows one price as without TSM, no error appears, and the page of the price row says that TSM has no prices
+- **WHEN** a new version of TSM fails at every question while the switch is on
+- **THEN** the row shows one price as without TSM, no error appears, and the page of the price row says that TSM keeps failing
 
 ### Requirement: Both columns stand still
-The names "Vendor" and "TSM" SHALL begin at one left edge and both sums SHALL end at one right edge. While the player moves the mouse from sign to sign, only the numbers and words SHALL change, never the places of the names, of that right edge or of the name above. The columns SHALL only get wider while the row is open, and never while the player points at a sign: until then a sum that is too wide SHALL have smaller letters, and so has the other sum.
+The names "Vendor" and "TSM" SHALL begin at one left edge and both sums SHALL end at one right edge. While the player moves the mouse from sign to sign, only the numbers and words SHALL change, never the places of the names, of that right edge or of the name above. The columns SHALL get wider for a sum that is too wide, but not while the player points at a sign: until then it SHALL have smaller letters, and so has the other sum. They SHALL NOT get narrower for a smaller sum. Only when the row opens, when a bag opens, closes or moves, or when a setting, the text size or colorblind mode changes SHALL they start anew.
 
 #### Scenario: Across all signs
 - **WHEN** the mouse moves across all signs, among them one whose sum is written longer than that of everything
@@ -115,7 +115,7 @@ The names "Vendor" and "TSM" SHALL begin at one left edge and both sums SHALL en
 - **THEN** names and sums of both lines are smaller by the same factor, and nothing is cut off or overlaps
 
 ### Requirement: Without prices from TSM
-The row SHALL have one price, no name in front of it and the height that it has without this feature, while TSM is not installed, is switched off in the game's list of addons, was not loaded by the game, or runs without prices, and while the switch is off. Whether TSM has prices SHALL be told by four common items: Linen Cloth, Copper Ore, Light Leather and Peacebloom. It has prices if it has one for at least one of them.
+The row SHALL have one price, no name in front of it and the height that it has without this feature, while TSM is not installed, is switched off in the game's list of addons, was not loaded by the game, runs without prices or has failed five times, and while the switch is off. Whether TSM has prices SHALL be told by four common items: Linen Cloth, Copper Ore, Light Leather and Peacebloom. It has prices if it has one for at least one of them.
 
 #### Scenario: Not installed
 - **WHEN** a player without TSM opens the bags

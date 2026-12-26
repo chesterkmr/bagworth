@@ -11,6 +11,7 @@ While TSM cannot give prices, the switch SHALL be gray, and a note beside it SHA
 | Switched off for this character | "TradeSkillMaster is switched off in the game's addon list." |
 | Not loaded for another reason | "The game has not loaded TradeSkillMaster. Its addon list says why." |
 | Runs without prices | "TradeSkillMaster has no prices. They come from its desktop app." |
+| Has failed five times since the login or the last `/reload` | "TradeSkillMaster keeps failing. Type /reload to try again." |
 
 #### Scenario: Switching it off
 - **WHEN** TSM has prices, the page and the bags are open, and the player clicks the box or its label
@@ -32,6 +33,10 @@ While TSM cannot give prices, the switch SHALL be gray, and a note beside it SHA
 #### Scenario: No prices
 - **WHEN** TSM runs and has a price for none of the four common items that `tsm-prices` names
 - **THEN** the note says "TradeSkillMaster has no prices. They come from its desktop app."
+
+#### Scenario: Keeps failing
+- **WHEN** TSM has failed five times since the player logged in or typed `/reload`
+- **THEN** the switch is gray with the choice of the player, and the note says "TradeSkillMaster keeps failing. Type /reload to try again."
 
 #### Scenario: Usable again
 - **WHEN** the player had switched the second price off, removes TSM, opens the page, installs TSM with its prices again and opens the page

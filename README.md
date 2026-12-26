@@ -32,7 +32,7 @@ What you should know about the line "TSM":
 
 - **It can be lower than "Vendor".** It counts only what is not soulbound, not gray and has a price from TSM. The rest adds nothing, not even its vendor price. Only the tooltip of the switch says what is left out.
 - **"No price"** means that none of the items counts for TSM. Poor and Soulbound always say so. Nothing shows which items have no price.
-- **A market value is what sellers ask, not what buyers have paid.** For about 9 of 100 items it was more than three times what TSM's users really paid, measured once in December 2026.
+- **A market value is what sellers ask, not what buyers have paid.** For some items it is far more than buyers pay.
 - **The cut of the auction house is not taken off.** You get less than the line says.
 - **It is the market value of your realm,** and where that is missing the average of your region. You cannot choose another price. Nothing says which of the two it is, or how old it is.
 - **An item "of the ..." counts like the one without that part of its name,** and an item with used charges counts like a full one. Nothing says so.
@@ -46,7 +46,7 @@ Baggregate uses these market values only in the price row, not in the gold track
 - **TSM is not installed, or it is switched off** in the game's addon list, or the game has not loaded it, for example because it is out of date.
 - **TSM has no prices,** for example without its desktop app. Baggregate finds out with four common items: Linen Cloth, Copper Ore, Light Leather and Peacebloom. If TSM has a price for none of them, neither for your realm nor for your region, there is no second line, even if it has one for another item.
 - **Another addon has started TSM after you logged in.** Then TSM has no prices until you log in again or type `/reload`.
-- **TSM has failed five times.** The second line then stays away until you log in again or type `/reload`. The page says "TradeSkillMaster has no prices. They come from its desktop app.", which is not the real reason then. Before the fifth time, an item at which TSM fails counts as one without a price, and nothing says so.
+- **TSM has failed five times.** The second line then stays away until you log in again or type `/reload`. The page says "TradeSkillMaster keeps failing. Type /reload to try again." Before the fifth time, an item at which TSM fails counts as one without a price, and nothing says so.
 
 ### The signs of the row
 

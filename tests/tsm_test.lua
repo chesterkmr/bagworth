@@ -45,9 +45,14 @@ local function newGame(saved)
   local globals, tsm = standIns.newTSMGlobals()
   local ns = {}
   local game = { ns = ns, tsm = tsm, globals = globals, saved = saved or {}, scansBySwitch = {} }
-  globals.ipairs, globals.type, globals.table = ipairs, type, table
+  globals.ipairs, globals.table = ipairs, table
+  -- It tells the kind of a hidden value too, as the client uses it: Blizzard_SharedXML/Dump.lua:308-312
+  function globals.type(value) return rawequal(value, HIDDEN) and "string" or type(value) end
   globals.BaggregateDB = game.saved
-  globals.issecretvalue = function(value) return rawequal(value, HIDDEN) end
+  function globals.issecretvalue(value)
+    standIns.refuseNil(value)
+    return rawequal(value, HIDDEN)
+  end
   globals.Enum = strict("Enum", {
     AddOnEnableState = strict("Enum.AddOnEnableState", { None = 0, Some = 1, All = 2 }),
     ItemQuality = strict("Enum.ItemQuality", { Poor = 0 }),
@@ -306,7 +311,7 @@ for name, isInName in pairs({ ["in the price"] = false, ["in the name"] = true }
   local function expectEnd(title, game)
     expectEqual(title .. ", errors", game.tsm.errors, 5)
     game.tsm.takeCounts()
-    expectEqual(title .. ", state", game.ns.getTSMState(), "noPrices")
+    expectEqual(title .. ", state", game.ns.getTSMState(), "failed")
     expectEqual(title .. ", next scan", game.scan({ item("good"), item("never seen") }), "nil: nil nil")
     expectEqual(title .. ", what is asked", game.tsm.takeCounts(), "")
   end
@@ -350,7 +355,7 @@ do -- Everything fails, as with a new version of TradeSkillMaster.
     expectEqual("everything fails, scan " .. scan, game.scan({ item("good"), item("better") }), "nil: nil nil")
     expectEqual("everything fails, errors after scan " .. scan, game.tsm.errors, errors)
   end
-  expectEqual("everything fails, state", game.ns.getTSMState(), "noPrices")
+  expectEqual("everything fails, state", game.ns.getTSMState(), "failed")
   game.tsm.isBroken = false
   expectEqual("it works again, but only after the next login", game.scan({ item("good") }), "nil: nil")
 
@@ -358,6 +363,13 @@ do -- Everything fails, as with a new version of TradeSkillMaster.
   game.scan({ item("good") })
   game.tsm.isBroken = true
   expectEqual("everything fails after a scan that worked", game.scan({ item("good"), item("better") }), "true: 5 nil")
+
+  -- The fifth error at a test item: this very answer has to say so, because the options page shows it.
+  game = newRunning()
+  game.tsm.isBroken = true
+  for question, state in ipairs({ "noPrices", "failed", "failed" }) do
+    expectEqual("everything fails, state at question " .. question, game.ns.getTSMState(), state)
+  end
 end
 
 -- A table without what we need is no error, however often it is asked.
@@ -411,11 +423,14 @@ do
   expectEqual("one new link", game.tsm.takeCounts(), "GetCustomPriceValue 1, ToItemString 1")
 end
 
-do -- New prices count only after the next login.
+do -- "The app brings new prices": they count only after the next login or /reload, which loads all files anew.
   local game = newRunning()
   game.scan({ item("good") })
   game.tsm.prices["i:good"] = 6
   expectEqual("a new price while the player is in the game", game.scan({ item("good") }), "true: 5")
+  local later = newRunning(game.saved)
+  later.tsm.prices["i:good"] = 6
+  expectEqual("the new price after /reload", later.scan({ item("good") }), "true: 6")
 end
 
 -- The switch
@@ -460,7 +475,7 @@ do -- Also after the fifth error the choice stays, and the player can change it.
   expectEqual("nothing is saved after five errors", next(game.saved), nil)
   game.ns.switchTSM(false)
   game.ns.switchTSM(true)
-  expectEqual("switched off and on after five errors", game.ns.getTSMState(), "noPrices")
+  expectEqual("switched off and on after five errors", game.ns.getTSMState(), "failed")
   expectEqual("errors after that", game.tsm.errors, 5)
 end
 

@@ -389,12 +389,13 @@ local function newGame(case)
   end
 
   local function doNothing() end
+  game.colors[1].WrapTextInColorCode = function(_, text) return text end -- because it is NORMAL_FONT_COLOR too
   local tooltipGlobals, tooltip = standIns.newTooltip(game.colors[1])
   local specialFrames, slashCommands = {}, {}
   local menuGlobals, menu = standIns.newMenus(game, createFrame, uiParent)
   game.menu = menu
   local globals = {
-    ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
+    ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
     -- Buttons take the mouse by themselves.
     CreateFrame = function(frameType, ...)
       local frame = menuGlobals.CreateFrame(frameType, ...)
@@ -420,7 +421,9 @@ local function newGame(case)
       end,
       GetItemSpell = doNothing,
     }),
-    C_Timer = strict("C_Timer", { After = after }),
+    C_Timer = strict("C_Timer", {
+      After = after, NewTicker = function() return { Cancel = doNothing } end, -- only for the trackers
+    }),
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
       IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
@@ -473,6 +476,8 @@ local function newGame(case)
     -- Only for our other windows
     HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d", RETRIEVING_ITEM_INFO = "Retrieving item information",
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
+    GetServerTime = function() return 1797854400 end, UnitName = function() return "Anna" end,
+    GetRealZoneText = function() return "Westfall" end,
   }
   for quality, name in pairs(NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
   for name, text in pairs(standIns.texts.English) do globals[name] = text end
@@ -1128,6 +1133,21 @@ local function newGame(case)
     return ("%s | %s %s %g"):format(text, edge, isAbove and "above" or "below", isAbove and y or -y)
   end
   game.takeTooltip = tooltip.take
+  -- What the addon writes into the tooltip while the player points at a slot
+  function game.explain(bag, slot) return tooltip.showItem("GetBagItem", bag, slot) end
+  -- All texts in sight in one of our other windows, one in each line
+  function game.readWindow(window)
+    local function isIn(object) -- the parent of some is a window of the game, which has no such field
+      return object == window or object ~= nil and isIn(rawget(object, "parent"))
+    end
+    local texts = {}
+    for _, object in ipairs(created) do
+      if object.text and object.text ~= "" and object:IsVisible() and isIn(object) then
+        table.insert(texts, object.text)
+      end
+    end
+    return table.concat(texts, "\n")
+  end
   -- The key of the sign with the light ring, nil for none
   function game.pointed()
     local found
@@ -4444,7 +4464,7 @@ do
     -- 30 + 6 + 128 around 201
     expectEqual("richer by TSM, columns afterwards", table.concat({ game.columns() }, ", "), "119 283, 10 15 15")
 
-    -- "They only get wider while the row is open"
+    -- They only get wider until the bags are opened anew.
     game.setBags({ [0] = "c-" })
     expectEqual("poorer by TSM, columns", table.concat({ game.columns() }, ", "), "119 283, 10 15 15")
     game.closeBags(ALL_BAGS)
@@ -4591,6 +4611,41 @@ do
       expectEqual(("%s, the switch stays %s"):format(name, choice), game.db.tsmPrices, saved.tsmPrices)
     end
   end
+
+  -- "The rest of the addon": a session with loot, its history and the tooltip of an item, all beside the open row. With
+  -- two prices in the row they say the same as with one.
+  local function playSession(newOne, prices)
+    local opened = newOne({ bags = { [0] = "fu--" }, leftover = true }, { f = 5000, u = 250, s = 55000 })
+    opened.pass(6)
+    opened.openBags(ALL_BAGS)
+    local gold, seen = opened.BaggregateTracker, {}
+    local function click(button) button.scripts.OnClick(button, "LeftButton") end
+    local function look(window) table.insert(seen, opened.readWindow(window)) end
+    opened.type("tracker")
+    click(gold.mainButton)
+    opened.fire("CHAT_MSG_LOOT", "You receive loot: link of Green Sword", "Anna")
+    opened.fire("CHAT_MSG_LOOT", "You receive loot: link of Healing Potionx5", "Anna")
+    opened.fire("CHAT_MSG_MONEY", "You loot 3 Silver", "Anna")
+    opened.setBags({ [0] = "fus-" })
+    opened.pass(120)
+    expectEqual("the row beside the session", opened.read(), prices)
+    click(gold.mainButton)
+    look(gold)
+    click(gold.resetButton)
+    look(gold)
+    opened.ns.toggleHistory(gold)
+    look(opened.BaggregateHistory)
+    table.insert(seen, opened.explain(0, 1))
+    expectEqual("the saved sum", opened.db.history[1].copper, 40000 + 5 * 200 + 300)
+    return table.concat(seen, "\n\n")
+  end
+  local session = playSession(newRow, "Sell Price | 4() 11[]")
+  -- 4 gold 13 silver in two minutes
+  for _, text in ipairs({ "Items\n4()\n10[]", "Best Gold per Hour\n123() 90[]\nWestfall", "Left over from" }) do
+    assert(session:find(text, 1, true), "the session does not say " .. text)
+  end
+  expectEqual("a session beside two prices",
+    playSession(marketGame, "Sell Price | Vendor | 4() 11[] | TSM | 6() 12[] 50<>"), session)
 
   -- The first price does not depend on TSM. The same bags with everything that it can answer, at rest and at every
   -- sign, while two items are loading and afterwards

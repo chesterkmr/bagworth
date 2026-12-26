@@ -1813,6 +1813,11 @@ function standIns.newXPGlobals()
   }, character
 end
 
+-- For issecretvalue. The client's documentation does not allow nil there: FrameScriptDocumentation.lua:287, 295
+function standIns.refuseNil(value)
+  if type(value) == "nil" then error("the game is asked whether nil is a hidden value", 3) end
+end
+
 -- The addon TradeSkillMaster, and what the game tells about it, for the globals of a test. It is not installed until
 -- the test says so. Also returns the addon:
 --   isInstalled, isSwitchedOn, isLoading, isLoaded: how the game has it
@@ -1900,7 +1905,10 @@ function standIns.newTSMGlobals()
       count("UnitGUID")
       return tsm.guid
     end,
-    issecretvalue = function() return false end, -- a test that hides the character has its own
+    issecretvalue = function(value) -- a test that hides the character has its own
+      standIns.refuseNil(value)
+      return false
+    end,
     BATTLE_PET_SOURCE_3 = "Vendor", -- in front of the first of two prices
     -- Before it has loaded, there is no such table, or its functions raise errors. The addon has to know that.
     TSM_API = setmetatable({}, {

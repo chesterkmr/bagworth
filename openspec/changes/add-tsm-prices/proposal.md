@@ -6,7 +6,7 @@ TSM is the addon TradeSkillMaster. It runs on Forever and has real auction price
 
 ## What Changes
 
-**Planned on 2026-12-26, not built.** The order was "Reserach, design, plan". Building starts when the owner says so.
+**Planned and built on 2026-12-26, not released.** The owner ordered "Reserach, design, plan" and then, on the same day, "Build it". Groups 2 to 5 of [tasks.md](tasks.md) are built and checked. Also on that day `reviewer` and `bughunter` checked the whole change and found no defects, and their small points are fixed. Still open are the two looks of group 1, TSM's terms and the owner's checks in the game.
 
 - **A second price in the price row.** Below the name of what is shown stand two lines, "Vendor" and "TSM", each with its sum: of everything in the bags, or of the items of the sign that the player points at.
 - **TSM counts what could be sold in the auction house:** everything that is not soulbound, not gray and has a price from TSM, times its count.
@@ -67,11 +67,11 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 2. **The TSM line can be lower than the vendor line.** It counts only what is not soulbound, not gray and has a TSM price, times its count. The rest adds nothing, and its vendor price does not take the place. Only the tooltip of the switch says what is left out.
 3. **Poor and Soulbound always say "No price" at TSM.** Only the tooltip of the switch says why, and nothing says which items have no price.
 4. **The price is the market value of your realm, and where that is missing the average market value of your region.** You cannot choose another source. Nothing says whether a price is that of the realm or of the region, how old it is, or that an item "of the ..." counts as the one without suffix. An item with used charges counts like a full one.
-5. **The market value is what sellers ask, not what buyers have paid.** For about 9 of 100 items it is more than three times what TSM's users really paid. The word "market value" in the tooltip of the switch is all that you are told.
+5. **The market value is what sellers ask, not what buyers have paid.** For some items it is far more than buyers pay. The word "market value" in the tooltip of the switch is all that you are told.
 6. **The cut of the auction house is not taken off,** so you get less than the line says. The tooltip of the switch says that it is not taken off.
 7. **If TSM runs but has no prices, there is no second line,** instead of "No price" on every sign. So it is without its desktop app. Only the page "Price Row" says why.
 8. **Whether TSM has prices is asked with four common items:** Linen Cloth, Copper Ore, Light Leather and Peacebloom. If none of them has a price on your realm or in your region, there is no second line, even if TSM had one for another item. The page then says that TSM has no prices.
-9. **If TSM fails five times in one session, the second line goes** until you log in again or type `/reload`. The page then says "TradeSkillMaster has no prices. They come from its desktop app.", which is not the real reason. An item at which TSM fails counts as one without a price until then, and nothing says so.
+9. **If TSM fails five times in one session, the second line goes** until you log in again or type `/reload`. The page then says "TradeSkillMaster keeps failing. Type /reload to try again." An item at which TSM fails counts as one without a price until then, and nothing says so.
 10. **New prices count only after you log in or type `/reload`,** because TSM reads them only then. The tooltip of the switch says so.
 11. **Everyone who has TSM gets the second line after the update,** without having asked for it. The switch takes it away again.
 12. **Without TSM nothing in the row says that there could be a second price.** Only the page "Price Row" and README do. There the tick stays under gray, so a player without TSM sees a gray tick.
@@ -90,9 +90,9 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 
 23. Two lines, "Vendor" and "TSM", never one sum of both.
 24. One switch on the page "Price Row", for all characters, on until the player switches it off. The saved choice is never changed by the addon, also not while TSM is missing. Only the player changes it, with the switch or with Defaults.
-25. Without TSM, with the switch off, or if TSM has no prices, the row is as today: one price, no names in front of it, the same height.
-26. The note beside the gray switch has four texts. Beside "not installed", "switched off in the game's addon list" and "has no prices" there is a fourth, "The game has not loaded TradeSkillMaster. Its addon list says why.", for example for a version that is out of date.
+25. Without TSM, with the switch off, or if TSM has no prices or keeps failing, the row is as today: one price, no names in front of it, the same height.
+26. The note beside the gray switch has five texts. Beside "not installed", "switched off in the game's addon list" and "has no prices" there are two more: "The game has not loaded TradeSkillMaster. Its addon list says why.", for example for a version that is out of date, and "TradeSkillMaster keeps failing. Type /reload to try again." after five errors.
 27. "No price" is our own text. The game has no fitting word: "No sell price" means "not for sale" in Russian.
-28. The desktop app is named in the tooltip of the switch and in the note about missing prices, because without it nobody would know what to do.
-29. The two columns keep their width while the row is open and only get wider. So from sign to sign only the numbers change.
+28. The desktop app is named in the tooltip of the switch and in the note about missing prices, because without it nobody would know what to do. The note after five errors does not name it, because the app is not the reason then.
+29. The two columns get wider for a larger sum, but not narrower for a smaller one. They start anew only when the row opens, when a bag opens, closes or moves, or when a setting changes. So from sign to sign only the numbers change.
 30. README names TradeSkillMaster in full with a link to its site, as credit, because another addon reports that TSM's data terms ask for one. Nobody has read these terms yet: the site does not allow AI agents. The owner reads them before the release.

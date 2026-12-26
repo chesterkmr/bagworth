@@ -566,6 +566,7 @@ local TSM_NOTES = {
   switchedOff = "TradeSkillMaster is switched off in the game's addon list.",
   notLoaded = "The game has not loaded TradeSkillMaster. Its addon list says why.",
   noPrices = "TradeSkillMaster has no prices. They come from its desktop app.",
+  failed = "TradeSkillMaster keeps failing. Type /reload to try again.",
 }
 
 addHeading(rowPage, "Prices in the Row")

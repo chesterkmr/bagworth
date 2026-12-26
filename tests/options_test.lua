@@ -1824,8 +1824,13 @@ local TSM_GONE = {
     { isInstalled = true, isSwitchedOn = true, isLoaded = true },
     "TradeSkillMaster has no prices. They come from its desktop app.",
   },
+  failing = {
+    { isInstalled = true, isSwitchedOn = true, isLoaded = true, isBroken = true },
+    "TradeSkillMaster keeps failing. Type /reload to try again.",
+  },
 }
--- Logs in and opens the page of the price row. state: a name from TSM_GONE, or "works"
+-- Logs in and opens the page of the price row. state: a name from TSM_GONE, or "works". When TSM is failing, its fifth
+-- error has come by then.
 local function openTSMPage(state, saved, arrival)
   local game = newGame(saved, arrival)
   if state == "works" then
@@ -1836,6 +1841,7 @@ local function openTSMPage(state, saved, arrival)
   end
   game.changeBags(SWORD_AND_CLOTH)
   game.options.show(game.options.rowPage)
+  if state == "failing" then game.changeBags(SWORD_AND_CLOTH) end
   return game
 end
 local function grayWith(choice, state) return ("gray, %s (%s)"):format(choice, TSM_GONE[state][2]) end
@@ -1843,7 +1849,8 @@ local function readPrices(game) return game.readPreview():match(": (.-): ") end 
 -- choice: "on" or "off"
 local function choose(choice) return choice == "off" and { tsmPrices = false } or {} end
 
--- "Not installed", "Switched off in the addon list", "Out of date" and "No prices", with the tick and without it
+-- "Not installed", "Switched off in the addon list", "Out of date", "No prices" and "Keeps failing", each with the tick
+-- and without it
 for state, case in pairs(TSM_GONE) do
   assert(#case[2] * 10 * LETTER_WIDTH <= 359, "this note does not fit: " .. case[2])
   for _, choice in ipairs({ "on", "off" }) do
@@ -1918,12 +1925,26 @@ do
   game.changeBags(broken)
   expectEqual("errors of TSM", game.tsm.errors, 5)
   expectEqual("after five errors", game.readTSM() .. ", " .. readPrices(game),
-    grayWith("on", "without prices") .. ", Sell Price 5s")
+    grayWith("on", "failing") .. ", Sell Price 5s")
   expectEqual("the tooltip after five errors", game.options.readTooltip(),
     TSM .. " (white)\n" .. EXPLANATIONS[TSM] .. " (gold)")
   expectEqual("the choice after five errors", game.account().tsmPrices, nil)
   game.pointAt(nil)
   expectEqual("the tooltip afterwards", game.options.readTooltip(), "")
+end
+
+-- "TSM fails for everything", from the login on. With the switch on a scan has asked before the first drawing, so the
+-- page knows it at once. With the switch off only the page asks, four times, and knows it at its second drawing.
+for choice, first in pairs({ on = "failing", off = "without prices" }) do
+  local game = newGame({ account = choose(choice) })
+  for field, value in pairs(TSM_GONE.failing[1]) do game.tsm[field] = value end
+  game.changeBags(SWORD_AND_CLOTH)
+  game.options.show(game.options.rowPage)
+  expectEqual("TSM fails for everything, first drawing, switch " .. choice, game.readTSM(), grayWith(choice, first))
+  game.changeBags(SWORD_AND_CLOTH)
+  expectEqual("TSM fails for everything, then, switch " .. choice, game.readTSM(), grayWith(choice, "failing"))
+  expectEqual("TSM fails for everything, preview, switch " .. choice, readPrices(game), ONE_PRICE)
+  expectEqual("TSM fails for everything, errors, switch " .. choice, game.tsm.errors, 5)
 end
 
 -- "Switching it off" and on again, beside the open row, each time at once
