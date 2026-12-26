@@ -718,7 +718,8 @@ end
 -- window is closed.
 -- writeDetails: writes the tooltip of the small form. Must not change the session.
 -- stop: runs when the tracker is switched off. Pauses a running session and makes no sound.
--- Returns what the button does, for the command, and the function that switches the tracker off or on.
+-- Returns the function that opens and closes the window, for the command and the menu of the price row, and the one
+-- that switches the tracker off or on. The first takes isSilent: true for a caller that makes a sound of its own.
 -- window.state: what ns.openAsLeft brings back after a login or a reload.
 function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
   window.state = {} -- until the saved one is there
@@ -726,7 +727,7 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
   local function drawButton()
     ns.setSwitch(button, window:IsShown()) -- still true if only the whole interface was hidden
   end
-  local function toggle()
+  local function toggle(isSilent)
     -- Only here, where the player acts. OnShow and OnHide also run when the whole interface is hidden.
     window.state.isOpen = not window:IsShown()
     window:SetShown(window.state.isOpen)
@@ -734,7 +735,9 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
       ns.placeWindow(window)
     end
     drawButton() -- OnShow and OnHide do not run if the player has hidden the whole interface
-    PlaySound(window:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
+    if not isSilent then
+      PlaySound(window:IsShown() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_QUIT)
+    end
   end
   -- The rest of window.state stays, so that the window comes back as it was.
   local function switch(isOn)
@@ -773,9 +776,10 @@ function ns.connectWindow(window, button, measureAndDraw, writeDetails, stop)
     window:Raise()
   end
 
-  button:SetScript("OnClick", toggle)
+  -- A button passes itself as the first value, which would count as isSilent.
+  button:SetScript("OnClick", function() toggle() end)
   -- Instead of the template's own handler, which calls HideUIPanel. An addon may not do that in combat.
-  window.closeButton:SetScript("OnClick", toggle)
+  window.closeButton:SetScript("OnClick", function() toggle() end)
   -- Both run before the template changes its picture, so only state.isSmall tells the form. It also makes the sound.
   window.sizeButton:SetOnMinimizedCallback(function() setForm(true) end)
   window.sizeButton:SetOnMaximizedCallback(function() setForm(false) end)

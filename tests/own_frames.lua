@@ -1,9 +1,10 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
 -- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, its boxes
--- for questions, the functions of the game that the addon hooks, the parts of the game that only the button in the
--- title bar of the bags, only the signs on the items, only the two histories, only the XP window or only the options
--- page needs, the quests of the character, the mouse on the rows of a history, the names in them with their signs, the
--- way of the character from zone to zone, and the client's texts about loot and kills.
+-- for questions, the functions of the game that the addon hooks, the menu of a button without a template, the parts of
+-- the game that only the button in the title bar of the bags, only the signs on the items, only the two histories, only
+-- the XP window or only the options page needs, the quests of the character, the mouse on the rows of a history, the
+-- names in them with their signs, the way of the character from zone to zone, and the client's texts about loot and
+-- kills.
 -- Not a test of its own.
 
 local standIns = {}
@@ -563,6 +564,169 @@ function standIns.newHooks()
   end, function(name)
     for _, func in ipairs(hooked[name]) do func() end
   end
+end
+
+-- The buttons of the type DropdownButton that have no template, with their menu, for the globals of a test. Files below
+-- Blizzard_Menu/: DropdownButton.xml:3-17 and DropdownButton.lua:77-157, 225-262, 317-329, and what else is named here.
+-- What such a button does by itself when the mouse goes down is no script of it, and comes before those of the addon:
+-- its function pressByGame. In game.sounds the game's own sounds are "menu opens", "menu closes" and "entry".
+-- game: what the test looks at. createFrame, uiParent: as for newFrames and addPlaces.
+-- Also returns the menu, of which only one is open at a time, for the test: read, readFonts, click, place, update for
+-- each new frame, close for a click elsewhere or Escape, and isOpen.
+function standIns.newMenus(game, createFrame, uiParent)
+  local menu, Mixin = {}, { Event = { OnUpdate = "OnUpdate", OnMenuOpen = "OnMenuOpen", OnMenuClose = "OnMenuClose" } }
+  local owner, entries -- the button whose menu is open, and what is in it
+  local holder = createFrame("Frame", nil, uiParent) -- of the texts
+
+  local function tell(button, event)
+    for callbackOwner, func in pairs(button.callbacks[event] or {}) do func(callbackOwner, button) end
+  end
+
+  -- MenuUtil.lua:209-223, MenuTemplates.lua:305-318, 369-381
+  local function generate(button)
+    local list, root = {}, {}
+    local function add(entry)
+      entry.initializers = {}
+      function entry:AddInitializer(initialize) table.insert(self.initializers, initialize) end
+      table.insert(list, entry)
+      return entry
+    end
+    function root.CreateCheckbox(_, text, isSelected, setSelected, data)
+      return add({ text = text, isSelected = isSelected, respond = setSelected, data = data })
+    end
+    function root.CreateButton(_, text, respond, data) return add({ text = text, respond = respond, data = data }) end
+    function root.CreateDivider() return add({ isDivider = true, height = 13 }) end -- MenuVariants.lua:30-38
+    assert(button.fill(button, root) == nil, "an answer to the game, which asks for none")
+    return list
+  end
+
+  -- An initializer that answers would tell the menu how large the entry is: Menu.lua:1031-1050
+  local function draw()
+    for _, entry in ipairs(entries) do
+      if not entry.isDivider then
+        local text = holder:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        text:SetHeight(20) -- MenuVariants.lua:18-23
+        text:SetText(entry.text)
+        text.SetTextToFit = text.SetText
+        for _, initialize in ipairs(entry.initializers) do
+          assert(initialize({ fontString = text }, entry, menu) == nil, "the menu does not measure this entry")
+        end
+        entry.fontString, entry.height = text, text.height
+        entry.isTicked = entry.isSelected ~= nil and entry.isSelected(entry.data)
+      end
+    end
+  end
+
+  function menu.isOpen() return owner ~= nil end
+  function menu.close()
+    if not owner then return end
+    local button = owner
+    owner, entries, button.menu = nil, nil, nil
+    table.insert(game.sounds, "menu closes")
+    tell(button, "OnMenuClose")
+  end
+  function menu.update() -- the menu goes with its button, one frame later: Menu.lua:2547-2554
+    if owner and not owner:IsVisible() then menu.close() end
+  end
+
+  function Mixin:SetMenuAnchor(anchor) self.menuAnchor = anchor end
+  function Mixin:SetupMenu(fill)
+    self.fill = fill
+    if self:IsShown() then generate(self) end
+  end
+  function Mixin:RegisterCallback(event, func, callbackOwner)
+    assert(Mixin.Event[event], "such a button does not have this event: " .. tostring(event))
+    self.callbacks[event] = self.callbacks[event] or {}
+    self.callbacks[event][callbackOwner] = func
+  end
+  function Mixin:IsMenuOpen() return self.menu ~= nil end
+  function Mixin:OpenMenu()
+    if self:IsMenuOpen() or not self.fill then return end
+    menu.close() -- that of another button: Menu.lua:2596-2598
+    owner, entries, self.menu = self, generate(self), menu
+    draw()
+    table.insert(game.sounds, "menu opens")
+    tell(self, "OnMenuOpen")
+  end
+  function Mixin:CloseMenu()
+    if self:IsMenuOpen() then menu.close() end
+  end
+  function Mixin:SetMenuOpen(isOpen)
+    if isOpen then self:OpenMenu() else self:CloseMenu() end
+  end
+
+  -- What the player sees, such as "[x] Gold tracker, [ ] XP tracker, line, Options". "" while no menu is open.
+  function menu.read()
+    local words = {}
+    for index, entry in ipairs(entries or {}) do
+      words[index] = entry.isDivider and "line"
+        or (entry.isSelected and (entry.isTicked and "[x] " or "[ ] ") or "") .. entry.fontString.text
+    end
+    return table.concat(words, ", ")
+  end
+  -- The font of each entry, and how high the entry is
+  function menu.readFonts()
+    local words = {}
+    for _, entry in ipairs(entries) do
+      if not entry.isDivider then table.insert(words, entry.fontString.font .. " " .. entry.height) end
+    end
+    return table.concat(words, ", ")
+  end
+  -- A click on an entry. The sound of a ticked box goes by how it was before: MenuTemplates.lua:42-48, 129-137. Then a
+  -- box is drawn anew, and any other entry closes the menu: Menu.lua:2339-2360
+  function menu.click(text)
+    for _, entry in ipairs(entries) do
+      if entry.text == text then
+        table.insert(game.sounds, "entry")
+        assert(entry.respond(entry.data, { context = 1, buttonName = "LeftButton" }, menu) == nil,
+          "an answer to the menu, which knows by itself what to do")
+        if entry.isSelected then draw() else menu.close() end
+        return
+      end
+    end
+    error("the menu has no " .. text)
+  end
+  -- Left, bottom, width and height, in units of the interface, whose scale every menu has: Menu.lua:2278. Around the
+  -- entries are 8 above, 15 below and 18 at each side: Mainline/MenuTemplates.lua:62-86
+  -- If the menu is too high or too low, the game turns it over, then it holds it on the screen: Menu.lua:1559-1681
+  function menu.place()
+    local anchor, scale = owner.menuAnchor, uiParent:GetEffectiveScale()
+    local left, right, top, bottom = game.edgesOf(anchor.relativeTo)
+    local width, height = 0, 8 + 15
+    for _, entry in ipairs(entries) do
+      width = math.max(width, entry.isDivider and 0 or entry.fontString:GetUnboundedStringWidth() + 36)
+      height = height + entry.height
+    end
+    local function findCorner(point, relativePoint, y)
+      local own, other = POINTS[point], POINTS[relativePoint]
+      return (left + other[1] * (right - left)) / scale + anchor.x - own[1] * width,
+        (bottom + other[2] * (top - bottom)) / scale + y - own[2] * height
+    end
+    local x, y = findCorner(anchor.point, anchor.relativePoint, anchor.y)
+    if y < 0 or y + height > uiParent.height then
+      x, y = findCorner(anchor.relativePoint, anchor.point, -anchor.y)
+    end
+    return math.max(0, math.min(x, uiParent.width - width)), math.max(0, math.min(y, uiParent.height - height)),
+      width, height
+  end
+
+  return {
+    CreateFrame = function(frameType, name, parent, template)
+      local frame = createFrame(frameType, name, parent, template)
+      if frameType == "DropdownButton" and not template then
+        for method, func in pairs(Mixin) do frame[method] = func end
+        frame.callbacks = {}
+        function frame.pressByGame() frame:SetMenuOpen(not frame:IsMenuOpen()) end
+      end
+      return frame
+    end,
+    DropdownButtonMixin = Mixin,
+    AnchorUtil = {
+      CreateAnchor = function(point, relativeTo, relativePoint, x, y)
+        return { point = point, relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
+      end,
+    },
+  }, menu
 end
 
 -- The game closes bag windows and opens them again, all in one frame, in the order of the client. The numbers are lines

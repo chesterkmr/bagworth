@@ -76,7 +76,7 @@ While the player points at a sign of the price row, every item that belongs to i
 - **THEN** all slots look as always, and the row shows the name and the sum
 
 ### Requirement: Items that cannot be shown
-When items that belong to the sign are in a bag that is not open, a tooltip at the sign SHALL say how many. A stack SHALL count as one item. It SHALL NOT cover the bags. When all of them are visible, when there are none, or when the look is "Off", there SHALL be no tooltip.
+When items that belong to the sign are in a bag that is not open, a tooltip at the sign SHALL say how many. A stack SHALL count as one item. The tooltip SHALL NOT cover the bags, except where the row itself lies over them because it has no room at any side. When all of them are visible, when there are none, or when the look is "Off", there SHALL be no tooltip.
 
 #### Scenario: Two items in a closed bag
 - **WHEN** 5 stacks belong to Common, 2 of them are in a closed bag, and the player points at Common

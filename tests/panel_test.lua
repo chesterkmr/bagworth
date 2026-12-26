@@ -398,7 +398,7 @@ local function newGame(stacks, saved, staysClosed, startSize, otherTexts)
   -- The bar for dragging, and the outlines of the blue place and of the light on the panel
   local title, blue, light
   for _, object in ipairs(created) do
-    if object.template == "PanelDragBarTemplate" then title = object end
+    if object.template == "PanelDragBarTemplate" and object.parent == panel then title = object end
     if object.kit and object.parent == panel then light = object elseif object.kit then blue = object end
     if object.copper and object.parent == panel.content then table.insert(rows, object) end
     if object.edge and object.parent.parent == panel.content then table.insert(bars, object) end

@@ -2,10 +2,11 @@
 -- Loads every file of Baggregate.toc with stand-ins for the game's functions, puts price rows together, and looks at
 -- their signs, their names, the settings of the row, and what stands where in which letters. Then it opens the game's
 -- bags and looks at the real row: where it stands, what lies over the slots while the mouse is on a sign, what follows
--- a change in the bags, and when the row opens, closes and comes to the front. All expected numbers are those of
--- build-sheet.md, research.md and design.md of the change add-highlight-row, or worked out from them by hand. The
--- stand-ins stop the test at any global name they do not have, and when the addon writes to a window or a slot of the
--- game, hooks one or creates something in it.
+-- a change in the bags, and when the row opens, closes and comes to the front. It also drags the row while no bag is
+-- open, and clicks the gear and what is in its menu. All expected numbers are those of build-sheet.md, research.md and
+-- design.md of the change add-highlight-row, or worked out from them by hand. The stand-ins stop the test at any global
+-- name they do not have, and when the addon writes to a window or a slot of the game, hooks one or creates something in
+-- it.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -143,7 +144,8 @@ end
 local function newGame(case)
   case = case or {}
   local game = {
-    classQuestions = 0, colors = {}, sounds = {}, textSize = case.textSize or 1, isColorblind = case.isColorblind,
+    classQuestions = 0, colors = {}, sounds = {}, chat = {},
+    textSize = case.textSize or 1, isColorblind = case.isColorblind,
     bags = case.bags or {}, unknown = {}, -- [number of an item] = true while the game does not know it
     windowHeights = {}, bagScale = 1, barWidth = 0, -- of the bag windows, and of the action bars at the right edge
     tellsHeldEdges = true, laysOutLate = case.laysOutLate,
@@ -165,6 +167,27 @@ local function newGame(case)
   uiParent:SetSize(4096 / 3 / interface, 768 / interface)
   game.edgesOf = standIns.addPlaces(game, Own, uiParent)
   game.createFrame, game.uiParent = createFrame, uiParent
+  -- What moves the row while the player drags it is the mouse alone.
+  for _, name in ipairs({ "SetPoint", "ClearAllPoints" }) do
+    local place = Own[name]
+    Own[name] = function(self, ...)
+      assert(not self.isMoving, "the addon moves a frame that follows the mouse")
+      place(self, ...)
+    end
+  end
+  -- When a drag ends, the client picks the anchor. Here it is the upper right corner.
+  local stopMoving = Own.StopMovingOrSizing
+  function Own:StopMovingOrSizing()
+    assert(self.isMoving, "no drag to end")
+    local _, right, top = game.edgesOf(self)
+    local _, screenRight, screenTop = game.edgesOf(uiParent)
+    local scale = self:GetEffectiveScale()
+    stopMoving(self)
+    self.points = { TOPRIGHT = {
+      relativeTo = uiParent, relativePoint = "TOPRIGHT",
+      x = (right - screenRight) / scale, y = (top - screenTop) / scale,
+    } }
+  end
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
   standIns.addLetters(Own, getLineHeight, LETTER_WIDTH)
   function Own:GetUnboundedStringWidth() return self:GetUnboundedStringWidthForText(self.text) end
@@ -339,7 +362,7 @@ local function newGame(case)
   -- wide as two letters.
   local function getMoneyString(copper, separatesThousands)
     assert(not game.hasError, "an error of the game")
-    assert(separatesThousands == true, "a sum without its commas")
+    assert(separatesThousands or copper < 10000000, "a sum without its commas") -- the trackers measure small ones
     local parts = {}
     for index, coin in ipairs({ { 10000, "g", "()" }, { 100, "s", "[]" }, { 1, "c", "<>" } }) do
       local count = math.floor(copper / coin[1])
@@ -359,10 +382,19 @@ local function newGame(case)
 
   local function doNothing() end
   local tooltipGlobals, tooltip = standIns.newTooltip(game.colors[1])
-  local specialFrames = {}
+  local specialFrames, slashCommands = {}, {}
+  local menuGlobals, menu = standIns.newMenus(game, createFrame, uiParent)
+  game.menu = menu
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
-    CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = {},
+    -- Buttons take the mouse by themselves.
+    CreateFrame = function(frameType, ...)
+      local frame = menuGlobals.CreateFrame(frameType, ...)
+      if frameType:find("Button$") then frame:EnableMouse() end
+      return frame
+    end,
+    DropdownButtonMixin = menuGlobals.DropdownButtonMixin, AnchorUtil = menuGlobals.AnchorUtil,
+    UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     ContainerFrameCombinedBags = windows[ALL_BAGS].window, BankFrame = bank.window,
     NUM_CONTAINER_FRAMES = KEYRING, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5,
     C_Container = strict("C_Container", {
@@ -381,7 +413,14 @@ local function newGame(case)
       GetItemSpell = doNothing,
     }),
     C_Timer = strict("C_Timer", { After = after }),
-    PlaySound = function(sound) table.insert(game.sounds, sound) end, SOUNDKIT = {},
+    PlaySound = function(sound) table.insert(game.sounds, sound) end,
+    SOUNDKIT = strict("SOUNDKIT", {
+      IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
+    }),
+    SetCursor = function(name) game.cursor = name end,
+    ChatFrameUtil = strict("ChatFrameUtil", {
+      DisplaySystemMessageInPrimary = function(text) table.insert(game.chat, text) end,
+    }),
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return game.barWidth end }),
     Enum = strict("Enum", {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
@@ -393,6 +432,7 @@ local function newGame(case)
         Consumable = 0, Container = 1, Weapon = 2, Armor = 4, Tradegoods = 7, Recipe = 9, Questitem = 12, Key = 13,
       }),
       ItemBind = { OnEquip = 2, Quest = 4 }, QuestFrequency = { Default = 0 }, TooltipDataType = { Item = 0 },
+      StatusBarInterpolation = { ExponentialEaseOut = 1 }, -- only for the trackers
     }),
     NineSliceUtil = {
       UpdateCornerCropping = doNothing, ApplyIdenticalCornersLayout = standIns.applyIdenticalCorners,
@@ -400,6 +440,7 @@ local function newGame(case)
     ColorManager = {
       GetColorDataForItemQuality = function(quality) return game.colors[quality] end,
       GetAtlasDataForNewItemQuality = function(quality) return GLOWS[quality] end,
+      GetColorDataForBagItemQuality = function(quality) return game.colors[quality] end, -- only for the options page
     },
     TextSizeManager = strict("TextSizeManager", { GetScale = function() return game.textSize end }),
     GetFontInfo = getFontInfo,
@@ -416,7 +457,6 @@ local function newGame(case)
         callbacks[name][owner] = func
       end,
     },
-    AnchorUtil = { CreateAnchor = doNothing }, DropdownButtonMixin = { Event = {} },
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     GetMoneyString = getMoneyString,
     NORMAL_FONT_COLOR = game.colors[1], DISABLED_FONT_COLOR = game.colors[1],
@@ -425,6 +465,7 @@ local function newGame(case)
     hooksecurefunc = hook, GetTime = function() return now end,
 
     -- Only for our other windows
+    HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d", RETRIEVING_ITEM_INFO = "Retrieving item information",
     START = "Start", RESET = "Reset", ITEMS = "Items", TOTAL = "Total", QUEUED_STATUS_SUSPENDED = "Paused",
   }
   for quality, name in pairs(NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
@@ -663,6 +704,7 @@ local function newGame(case)
     end
   end
   function game.nextFrame()
+    menu.update()
     if not case.mouseComesLast then lookAtMouse() end
     local count = callBack()
     if case.mouseComesLast then lookAtMouse() end
@@ -675,8 +717,16 @@ local function newGame(case)
     end
   end
 
-  -- x, y: on the screen. The next frame has not begun afterwards.
+  -- x, y: on the screen. The next frame has not begun afterwards. A dragged row goes with the mouse.
   function game.moveMouse(x, y)
+    local row = game.row
+    if row.isMoving then
+      local scale = row:GetEffectiveScale()
+      row.points = { BOTTOMLEFT = {
+        relativeTo = uiParent, relativePoint = "BOTTOMLEFT",
+        x = (x - game.grabbed.x) / scale, y = (y - game.grabbed.y) / scale,
+      } }
+    end
     mouse.x, mouse.y = x, y
     lookAtMouse()
   end
@@ -693,17 +743,82 @@ local function newGame(case)
     game.isCovered = isCovered
     lookAtMouse()
   end
-  -- Clicks where the mouse is. Returns what has got the click: "row", "sign", "gear", or "world" for what lies behind.
-  function game.click(button)
+  -- Clicks where the mouse is. Returns what has got the click: "row", "sign", "grip" for the part that the row is
+  -- dragged by, "gear", or "world" for what lies behind. press and release are its two halves, and game.pressed is what
+  -- the mouse went down on. A button only hears of what it asked for, and one with a menu only of the left button:
+  -- Blizzard_Menu/DropdownButton.lua:81
+  function game.press(button)
     local frame = findOnTop("takesClicks")
-    for _, script in ipairs({ "OnMouseDown", "OnMouseUp", "OnClick" }) do
-      if frame and frame.scripts[script] then frame.scripts[script](frame, button) end
+    game.pressed = frame
+    if menu.isOpen() and not (frame and frame.pressByGame) then menu.close() end -- Menu.lua:2007-2020
+    local hears = frame and (not frame.pressByGame or button == "LeftButton")
+    if hears and frame.pressByGame then frame.pressByGame() end
+    if hears and frame.scripts.OnMouseDown then frame.scripts.OnMouseDown(frame, button) end
+  end
+  function game.release(button)
+    local frame = game.pressed
+    game.pressed = nil
+    if not frame or frame.pressByGame and button ~= "LeftButton" then return end
+    if frame.scripts.OnMouseUp then frame.scripts.OnMouseUp(frame, button) end
+    local hears = not frame.clicks or frame.clicks:find(button .. "Up", 1, true)
+    if hears and frame == findOnTop("takesClicks") and frame.scripts.OnClick then
+      frame.scripts.OnClick(frame, button)
     end
+  end
+  function game.click(button)
+    game.press(button)
+    local frame = game.pressed
+    game.release(button)
     for _, sign in pairs(game.row.signs) do
       if frame == sign then return "sign" end
     end
-    return frame == nil and "world" or frame == game.row and "row" or "something else"
+    if frame == nil then return "world" end
+    return ({ [game.row] = "row", [game.row.gear] = "gear", [game.grip()] = "grip" })[frame] or "something else"
   end
+
+  -- Dragging. What the player takes the row by is what lies under the mouse, if it can be dragged at all.
+  function game.grip()
+    local found
+    for _, object in ipairs(created) do
+      if object.dragButton and object.parent == game.row then
+        assert(not found, "the row can be dragged by two of its parts")
+        found = object
+      end
+    end
+    return found
+  end
+  function game.pickUp() -- returns whether the row follows the mouse now
+    local frame = findOnTop("takesClicks")
+    if not frame or frame.dragButton ~= "LeftButton" or not frame.scripts.OnDragStart then return false end
+    game.press("LeftButton")
+    local left, _, _, bottom = game.edgesOf(game.row)
+    game.grabbed = { x = mouse.x - left, y = mouse.y - bottom }
+    frame.scripts.OnDragStart(frame, "LeftButton")
+    return game.row.isMoving or false
+  end
+  -- left, bottom: where the mouse carries the lower left corner of the row to, in units of the interface. It may be
+  -- beyond the screen, on which the client holds the row.
+  function game.carry(left, bottom)
+    game.moveMouse(left * interface + game.grabbed.x, bottom * interface + game.grabbed.y)
+  end
+  function game.letGo() -- the game may still tell a part that was hidden meanwhile
+    local frame = game.pressed
+    if frame then frame.scripts.OnDragStop(frame) end
+    game.pressed = nil
+    lookAtMouse()
+  end
+  function game.drag(left, bottom)
+    game.moveTo(game.row.middle)
+    expectEqual("the row can be dragged", game.pickUp(), true)
+    game.carry(left, bottom)
+    game.letGo()
+  end
+  -- What is saved, such as "300 200", nil without a place
+  function game.savedPlace()
+    local saved = game.db.panelPlace
+    return saved and join(saved.left, saved.bottom)
+  end
+  game.readTooltip, game.updateTooltip = tooltip.read, tooltip.update
 
   -- The player and the bags
 
@@ -796,6 +911,7 @@ local function newGame(case)
   function game.closeUnseen(index) windows[index].isOpen = false end -- while the interface is hidden, without a layout
 
   function game.typeCommand() ns.togglePriceRow() end
+  function game.type(text) slashCommands.BAGGREGATE(text) end
   -- The game closes its bags first and then what is in UISpecialFrames:
   -- Blizzard_UIParentPanelManager/Shared/UIParentPanelManager.lua:1174-1194
   function game.escape()
@@ -1805,6 +1921,17 @@ do
   expectPointed("with a bag addon", game, "material", "Reagents | 60[]", "0:_", ONLY_GAME_WINDOWS)
 end
 
+-- Without a bag window the row is far away from everything: types left, rarities right, as above the bags.
+do
+  local game = newRow({ bags = { [0] = "wb" } })
+  game.typeCommand()
+  for key, edge in pairs({ weapon = "left", [3] = "right" }) do
+    game.pointAt(key)
+    expectEqual("tooltip without a bag window, sign of " .. key, game.hint(),
+      ("Highlighting works only in the game's own bag windows. (gold) | %s above 2"):format(edge))
+  end
+end
+
 -- What stands left of, right of and over the bags is tested below. The reagent bag is closed and has the item.
 local NARROW_BANK, WIDE_BANK = { 16, 619, 650, 200 }, { 16, 620, 650, 200 } -- the second leaves no room beside LARGE
 local function newLarge(fields)
@@ -1814,10 +1941,14 @@ local function newLarge(fields)
   game.windowHeights[ALL_BAGS], game.bagScale = HEIGHT_128, 0.9
   return game
 end
+-- edges: which edges of the tooltip and of the sign are in line, for the sign of a type and for that of a rarity. Left
+-- and right of the bags the tooltip runs away from them. Over the bags it cannot stay off them.
 for side, case in pairs({
-  left = {}, over = { bank = WIDE_BANK }, right = { bank = { 16, 400, 650, 200 }, moved = 420 },
+  left = { edges = { "right", "right" } },
+  right = { edges = { "left", "left" }, bank = { 16, 400, 650, 200 }, moved = 420 },
+  over = { edges = { "left", "right" }, bank = WIDE_BANK },
 }) do
-  for _, key in ipairs({ "weapon", 3 }) do
+  for index, key in ipairs({ "weapon", 3 }) do
     local game = newLarge({ bags = { [0] = "wb", [5] = "b" } })
     if case.bank then game.putBank(unpack(case.bank)) end
     if case.moved then
@@ -1827,7 +1958,7 @@ for side, case in pairs({
     game.layOut()
     game.pointAt(key)
     expectEqual(("tooltip %s of the bags, sign of %s"):format(side, key), game.hint(),
-      ("1 item is in a closed bag. (gold) | %s below 2"):format(key == 3 and "right" or "left"))
+      ("1 item is in a closed bag. (gold) | %s below 2"):format(case.edges[index]))
   end
 end
 
@@ -2422,6 +2553,391 @@ for size, height in pairs({ [100] = 36, [150] = 78 }) do
   expectWhere("then the bags open, size " .. size, game, 925.33, 443, 430, height)
 end
 
+-- "The row without a bag window of the game": its place, the drag, the hint, the right-click, and the cursor
+
+local IN_THE_MIDDLE = { 467.67, 328, 430, 36 } -- 1365.33 / 2 - 215, and 768 - 440
+local TO_MOVE, RESET = "ANCHOR_TOP Drag to move", "\n<Right-click to reset> (green)"
+local MOVE_CURSOR = "UI_MOVE_CURSOR"
+local WIDE_SUM = "g" -- needs a second line, see "The signs make room for the price"
+local function savedAt(left, bottom, size)
+  return { panelPlace = { left = left, bottom = bottom }, rowSize = size }
+end
+-- Opens the row by command. That is also how it is with an addon that replaces the game's bags.
+local function commandGame(fields)
+  fields.bags = fields.bags or { [0] = "s-" }
+  local game = newRow(fields)
+  game.typeCommand()
+  return game
+end
+-- where: left, bottom, width and height. saved: as game.savedPlace writes it
+local function expectPlace(name, game, where, saved)
+  expectWhere(name, game, unpack(where))
+  expectEqual(name .. ", saved", game.savedPlace(), saved)
+  expectEqual(name .. ", follows the mouse", game.row.isMoving or false, false)
+end
+
+-- "Dragging it": to every corner, at every size. The row is as high as in the table at "Size of the row", and always
+-- 430 wide. Beyond the screen the client holds it: 1365.33 - 430 = 935.33. The interface at 115% has 1187.25 by 667.83.
+for _, order in ipairs(ORDERS) do
+  for size, height in pairs({ [80] = 28.8, [100] = 36, [150] = 78 }) do
+    for corner, case in pairs({
+      ["the lower left one"] = { -40, -30, 0, 0 }, ["the upper right one"] = { 2000, 2000, 935.33, 768 - height },
+      ["none"] = { 300, 200, 300, 200 },
+    }) do
+      local name = ("dragged to a corner, %s, size %d"):format(corner, size)
+      local where, saved = { case[3], case[4], 430, height }, join(4096 / 3 - 430, 768 - height)
+      if case[3] < 900 then saved = join(case[3], case[4]) end
+      local game = commandGame(withOrder(order, { saved = { rowSize = size } }))
+      expectPlace(name .. ", before", game, { 467.67, 328, 430, height }, nil)
+      game.moveTo(game.row.middle)
+      expectEqual(name .. ", picked up", game.pickUp(), true)
+      game.carry(400, 300)
+      expectWhere(name .. ", on the way", game, 400, 300, 430, height)
+      expectEqual(name .. ", saved on the way", game.savedPlace(), nil)
+      game.carry(case[1], case[2])
+      game.letGo()
+      expectPlace(name, game, where, saved)
+      game.nextFrame()
+      expectPlace(name .. ", a frame later", game, where, saved)
+      expectEqual(name .. ", sounds", #game.sounds, 0)
+      game.typeCommand()
+      game.typeCommand()
+      expectPlace(name .. ", opened again", game, where, saved)
+      game = commandGame({ saved = game.db })
+      expectPlace(name .. ", after a login", game, where, saved)
+
+      -- "Keeps" it beside the bags too
+      game.openBags(ALL_BAGS)
+      expectWhere(name .. ", above the bags", game, 925.33, 443, 430, height)
+      game.closeBags(ALL_BAGS)
+      game.typeCommand()
+      expectPlace(name .. ", without the bags again", game, where, saved)
+    end
+  end
+end
+do
+  local game = commandGame({ interface = 1.15, saved = { rowSize = 150 } })
+  game.drag(600, 100)
+  expectPlace("dragged at an interface scale of 115%", game, { 600, 100, 430, 78 }, "600 100")
+end
+
+-- It grows upward, also in the corner and while it is carried. Saved is its lower left corner, whatever its size.
+do
+  local game = commandGame({})
+  game.drag(300, 200)
+  game.setBags({ [0] = "sg" })
+  expectPlace("a wide sum after a drag", game, { 300, 200, 430, 52 }, "300 200")
+  game.ns.setRowSize(150) -- 128 + 4 for the sum need three lines: 286.67 - 36 - 96 = 154.67. They are 76 x 1.5 high.
+  expectPlace("another size after a drag", game, { 300, 200, 430, 114 }, "300 200")
+
+  game = commandGame({})
+  game.moveTo(game.row.middle)
+  game.pickUp()
+  game.carry(500, 400)
+  game.setBags({ [0] = "sg" })
+  expectWhere("a wide sum during a drag", game, 500, 400, 430, 52)
+  expectEqual("a wide sum during a drag, middle", game.read(), "Sell Price | 1,238() 56[] 78<>")
+  game.carry(200, 100)
+  game.letGo()
+  expectPlace("a wide sum during a drag, dropped", game, { 200, 100, 430, 52 }, "200 100")
+end
+
+-- "A place from the old panel", which was narrower, or one from a larger screen: the client holds the row on this one,
+-- and the place stays saved.
+for name, case in pairs({
+  ["the panel at the right edge"] = { savedAt(1100, 20), { 935.33, 20, 430, 36 }, "1100 20" },
+  ["beyond the screen"] = { savedAt(2300, 1200), { 935.33, 732, 430, 36 }, "2300 1200" },
+  ["beyond the screen, size 80"] = { savedAt(2300, 1200, 80), { 935.33, 739.2, 430, 28.8 }, "2300 1200" },
+  ["beyond the screen, size 150"] = { savedAt(2300, 1200, 150), { 935.33, 690, 430, 78 }, "2300 1200" },
+  ["below the screen"] = { savedAt(-50, -60), { 0, 0, 430, 36 }, "-50 -60" },
+}) do
+  expectPlace(name, commandGame({ saved = case[1] }), case[2], case[3])
+end
+
+-- What cannot be used counts as no place and stays saved until the player drags the row.
+for name, saved in pairs({
+  ["a number"] = 3, ["a word"] = "300 200", ["nothing in it"] = {}, ["no left"] = { bottom = 200 },
+  ["no bottom"] = { left = 300 }, ["left is a text"] = { left = "300", bottom = 200 },
+  ["bottom is a text"] = { left = 300, bottom = "200" },
+}) do
+  name = "damaged place, " .. name
+  local game = commandGame({ saved = { panelPlace = saved } })
+  expectWhere(name, game, unpack(IN_THE_MIDDLE))
+  game.moveTo(game.row.middle)
+  expectEqual(name .. ", hint", game.readTooltip(), TO_MOVE)
+  expectEqual(name .. ", right-click", game.click("RightButton"), "grip")
+  expectEqual(name .. ", sounds", #game.sounds, 0)
+  expectEqual(name .. ", still saved", game.db.panelPlace, saved)
+  game.drag(300, 200)
+  expectPlace(name .. ", dragged", game, { 300, 200, 430, 36 }, "300 200")
+end
+
+-- The client has no place to tell for the carried row.
+do
+  local game = commandGame({ saved = savedAt(300, 200) })
+  game.moveTo(game.row.middle)
+  game.pickUp()
+  local getLeft, getBottom = game.row.GetLeft, game.row.GetBottom
+  game.row.GetLeft, game.row.GetBottom = function() end, function() end
+  game.letGo()
+  game.row.GetLeft, game.row.GetBottom = getLeft, getBottom
+  expectPlace("no place to tell", game, { 300, 200, 430, 36 }, "300 200")
+end
+
+-- The grip covers the middle, whatever the form, and is the only part that the row can be dragged by.
+for _, size in ipairs({ 80, 150 }) do
+  local game = commandGame({ saved = { rowSize = size }, bags = { [0] = "wb" } })
+  local grip = game.grip()
+  expectEqual("place of the grip, size " .. size, game.place(grip), game.place(game.row.middle))
+  expectEqual("clicks that it takes, size " .. size, grip.clicks, "RightButtonUp")
+  for name, part in pairs({ ["a sign"] = game.row.signs.weapon, ["the gear"] = game.row.gear }) do
+    game.moveTo(part)
+    expectEqual(("dragged by %s, size %d"):format(name, size), game.pickUp(), false)
+    game.release("LeftButton")
+  end
+end
+
+-- "Beside the bags": no hint, no cursor for moving, and nothing to drag, on each side of them and beside the keyring
+for name, open in pairs({
+  ["above combined bags"] = function() return newRow({ bags = { [0] = "s" } }).openBags(ALL_BAGS) end,
+  ["above a separate bag"] = function() return newRow({ bags = { [0] = "s" } }).openBags(1) end,
+  ["left of the bags"] = function() return newLarge({ bags = { [0] = "s" } }).openBags(ALL_BAGS) end,
+  ["above the keyring"] = function() return commandGame({}).openBags(KEYRING) end,
+}) do
+  local game = open()
+  local where = game.where()
+  game.moveTo(game.row.middle)
+  game.nextFrame()
+  expectEqual(name .. ", hint", game.readTooltip(), "")
+  expectEqual(name .. ", cursor", game.cursor, nil)
+  expectEqual(name .. ", dragged", game.pickUp(), false)
+  game.release("LeftButton")
+  expectEqual(name .. ", right-click", game.click("RightButton"), "row")
+  expectPlace(name, game, where, nil)
+  expectEqual(name .. ", sounds", #game.sounds, 0)
+end
+
+-- The hint, the cursor and "Right-click"
+for _, order in ipairs(ORDERS) do
+  local game = commandGame(withOrder(order, {}))
+  local middle = game.row.middle
+  expectEqual("cursor before", game.cursor, nil)
+  game.moveTo(middle)
+  expectEqual("never dragged, hint", game.readTooltip(), TO_MOVE)
+  expectEqual("never dragged, cursor", game.cursor, MOVE_CURSOR)
+  expectEqual("never dragged, a click", game.click("LeftButton"), "grip")
+  expectEqual("never dragged, a right-click", game.click("RightButton"), "grip")
+  expectPlace("nothing to reset", game, IN_THE_MIDDLE, nil)
+  expectEqual("nothing to reset, sounds", #game.sounds, 0)
+  expectEqual("nothing to reset, hint", game.readTooltip(), TO_MOVE)
+  game.pointAway()
+  expectEqual("the mouse leaves, hint", game.readTooltip(), "")
+  expectEqual("the mouse leaves, cursor", game.cursor, nil)
+
+  game.moveTo(middle)
+  game.pickUp()
+  expectEqual("during a drag, hint", game.readTooltip(), "")
+  expectEqual("during a drag, cursor", game.cursor, MOVE_CURSOR)
+  game.carry(300, 200)
+  game.updateTooltip()
+  game.nextFrame()
+  expectEqual("carried, hint", game.readTooltip(), "")
+  expectEqual("carried, cursor", game.cursor, MOVE_CURSOR)
+  game.letGo()
+  expectEqual("let go on the middle, cursor", game.cursor, MOVE_CURSOR) -- it still says that the row can be dragged
+  game.pointAway()
+  expectEqual("let go, cursor afterwards", game.cursor, nil)
+
+  game.moveTo(middle)
+  expectEqual("dragged, hint", game.readTooltip(), TO_MOVE .. RESET)
+  game.click("RightButton")
+  expectPlace("a right-click", game, IN_THE_MIDDLE, nil)
+  expectEqual("a right-click, hint", game.readTooltip(), "")
+  expectEqual("a right-click, sounds", table.concat(game.sounds, " "), "off")
+  game.nextFrame() -- the row has gone from under the mouse
+  expectEqual("a right-click, cursor", game.cursor, nil)
+  game.moveTo(middle)
+  expectEqual("after a right-click, hint", game.readTooltip(), TO_MOVE)
+  game.click("RightButton")
+  expectEqual("a second right-click, sounds", table.concat(game.sounds, " "), "off")
+
+  -- A right-click during a drag
+  game.pickUp()
+  game.carry(300, 200)
+  game.letGo()
+  game.pickUp()
+  game.carry(500, 100)
+  game.grip().scripts.OnClick(game.grip(), "RightButton", false)
+  expectEqual("a right-click during a drag, saved", game.savedPlace(), "300 200")
+  game.letGo()
+  expectPlace("a right-click during a drag, let go", game, { 500, 100, 430, 36 }, "500 100")
+  expectEqual("a right-click during a drag, sounds", table.concat(game.sounds, " "), "off")
+end
+
+-- At the edge of the screen the mouse goes on without the row, here from the middle onto the signs of the types. The
+-- drag goes on, no sign is pointed at, and the cursor stays that for moving.
+for _, order in ipairs(ORDERS) do
+  local game = commandGame(withOrder(order, { bags = { [0] = "w-" } }))
+  game.moveTo(game.row.middle)
+  game.pickUp()
+  game.carry(-150, 300) -- from 201 of the row to 51, which is on the second sign, in one line as in two
+  for _, at in ipairs({ "", ", a frame later" }) do
+    expectWhere("the mouse goes on" .. at, game, 0, 300, 430, 36)
+    expectPointed("the mouse goes on" .. at, game, nil, "Sell Price | 1()", "")
+    expectEqual("the mouse goes on, cursor" .. at, game.cursor, MOVE_CURSOR)
+    game.nextFrame()
+  end
+  game.carry(200, 300)
+  expectEqual("the mouse is back on the middle, hint", game.readTooltip(), "")
+  expectEqual("the mouse is back on the middle, cursor", game.cursor, MOVE_CURSOR)
+  game.carry(-150, 300)
+  game.setBags({ [0] = "w" .. WIDE_SUM })
+  expectWhere("the mouse goes on, then a wide sum", game, 0, 300, 430, 52)
+  expectEqual("the mouse goes on, then a wide sum, redraws in the next frame", game.nextFrame(), 0)
+  game.letGo()
+  expectPlace("the mouse goes on, let go", game, { 0, 300, 430, 52 }, "0 300")
+  expectEqual("the mouse goes on, let go, cursor", game.cursor, nil)
+  game.nextFrame()
+  expectEqual("let go on a sign", game.pointed() ~= nil, true)
+end
+
+-- However the row hides, the drag ends, the place is kept, and the cursor is normal at once. The client may still tell
+-- the grip of the end when the mouse is let go.
+for _, order in ipairs(ORDERS) do
+  for name, hide in pairs({
+    ["Escape"] = function(game) game.escape() end,
+    ["the command"] = function(game) game.typeCommand() end,
+    ["the interface is hidden"] = function(game) game.showInterface(false, true) end,
+  }) do
+    for size, height in pairs({ [80] = 28.8, [150] = 78 }) do
+      for _, isDraggedNow in ipairs({ true, false }) do
+        local at = ("%s %s, size %d"):format(name, isDraggedNow and "during a drag" or "while pointing", size)
+        local game = commandGame(withOrder(order, { saved = savedAt(300, 200, size) }))
+        local where, saved = { 300, 200, 430, height }, "300 200"
+        game.moveTo(game.row.middle)
+        if isDraggedNow then
+          game.pickUp()
+          game.carry(700, 20)
+          where, saved = { 700, 20, 430, height }, "700 20"
+        end
+        hide(game)
+        expectEqual(at .. ", shown", game.row:IsVisible(), false)
+        expectEqual(at .. ", cursor", game.cursor, nil)
+        expectEqual(at .. ", hint", game.readTooltip(), "")
+        expectEqual(at .. ", saved", game.savedPlace(), saved)
+        expectEqual(at .. ", follows the mouse", game.row.isMoving or false, false)
+        game.letGo()
+        game.pointAway()
+        expectEqual(at .. ", let go late, cursor", game.cursor, nil)
+        game.showInterface(true)
+        if not game.row:IsShown() then game.typeCommand() end
+        expectPlace(at .. ", opened again", game, where, saved)
+        expectEqual(at .. ", sounds", #game.sounds, 0)
+        game.drag(100, 50)
+        expectPlace(at .. ", dragged again", game, { 100, 50, 430, height }, "100 50")
+      end
+    end
+  end
+end
+
+-- "The bags open during a drag", with a key: the row goes above them at once. What it had reached is kept, in units of
+-- the interface, although the row has another scale beside the bags. opens: what "Open with the bags" says.
+-- The game has shrunk the bags to 75%: 322.5 wide, from 1355.33 - 322.5 on. 80% of that would be less than 75% of the
+-- interface, which is the least, so the row is 322.5 / .75 = 430 wide in its own units and 36 x .75 high. With 150% it
+-- is 322.5 / 1.125 = 286.67 wide and 52 x 1.125 high.
+-- By size: how high the row is above the bags and without them
+for _, order in ipairs(ORDERS) do
+  for _, opens in ipairs({ true, false }) do
+    for size, heights in pairs({ [80] = { 27, 28.8 }, [150] = { 58.5, 78 } }) do
+      for _, isDraggedNow in ipairs({ true, false }) do
+        local at = ("the bags open %s, size %d, option %s"):format(
+          isDraggedNow and "during a drag" or "while pointing", size, tostring(opens))
+        local game = commandGame(withOrder(order, { saved = {
+          rowSize = size, opensWithBags = opens, panelPlace = { left = 300, bottom = 200 },
+        } }))
+        game.bagScale, game.windowHeights[ALL_BAGS] = 0.75, 350 / 0.75
+        local where, saved = { 300, 200, 430, heights[2] }, "300 200"
+        game.moveTo(game.row.middle)
+        if isDraggedNow then
+          game.pickUp()
+          game.carry(500, 420)
+          where, saved = { 500, 420, 430, heights[2] }, "500 420"
+        end
+        game.reopen({}, { ALL_BAGS })
+        for _, when in ipairs({ "", ", a frame later", ", let go late" }) do
+          expectPlace(at .. when, game, { 1032.83, 443, 322.5, heights[1] }, saved)
+          expectEqual(at .. when .. ", cursor", game.cursor, nil)
+          expectEqual(at .. when .. ", hint", game.readTooltip(), "")
+          if when == "" then game.nextFrame() else game.letGo() end
+        end
+        game.closeBags(ALL_BAGS)
+        game.typeCommand()
+        expectPlace(at .. ", without the bags again", game, where, saved)
+        expectEqual(at .. ", sounds", #game.sounds, 0)
+      end
+    end
+  end
+end
+
+-- The bags open and close within a drag, and the keyring alone, which counts as a window too
+do
+  local game = commandGame({})
+  game.moveTo(game.row.middle)
+  game.pickUp()
+  game.carry(500, 420)
+  game.reopen({}, { 1 })
+  game.reopen({ 1 }, {})
+  expectEqual("the bags open and close during a drag, shown", game.row:IsVisible(), false)
+  expectEqual("the bags open and close during a drag, cursor", game.cursor, nil)
+  game.letGo()
+  game.nextFrame()
+  game.typeCommand()
+  expectPlace("the bags open and close during a drag", game, { 500, 420, 430, 36 }, "500 420")
+
+  game.moveTo(game.row.middle)
+  game.pickUp()
+  game.carry(200, 100)
+  game.openBags(KEYRING)
+  expectPlace("the keyring opens during a drag", game, { 1177.33, 271, 178, 88 }, "200 100")
+  game.letGo()
+  game.closeBags(KEYRING)
+  expectPlace("the keyring closes again", game, { 200, 100, 430, 36 }, "200 100")
+
+  -- Another addon has hidden the bags and shows them again, which tells nobody. The end of the drag notices it.
+  game = commandGame({})
+  game.hasBagAddon = true
+  game.openBags(ALL_BAGS)
+  game.moveTo(game.row.middle)
+  game.pickUp()
+  game.carry(500, 420)
+  game.hasBagAddon = false
+  game.letGo()
+  expectPlace("let go beside bags that nobody has told of", game, { 925.33, 443, 430, 36 }, "500 420")
+  expectEqual("let go beside bags that nobody has told of, cursor", game.cursor, nil)
+end
+
+-- The cursor and the tooltip of someone else stay, whatever happens to the row.
+for name, act in pairs({
+  ["the row hides"] = function(game) game.typeCommand() end, ["the bags open"] = function(game) game.openBags(1) end,
+  ["a redraw"] = function(game) game.setBags({ [0] = "ss" }) end,
+}) do
+  local game = commandGame({})
+  game.cursor = "BUY_CURSOR"
+  act(game)
+  expectEqual("the cursor of someone else, " .. name, game.cursor, "BUY_CURSOR")
+
+  for way, begin in pairs({ pointing = function() end, ["a drag"] = function() game.pickUp() end }) do
+    game = commandGame({})
+    game.moveTo(game.row.middle)
+    begin()
+    game.takeTooltip()
+    act(game)
+    game.letGo()
+    game.pointAway()
+    expectEqual(("the tooltip of someone else, %s, %s"):format(way, name), game.readTooltip(), "Hearthstone")
+  end
+end
+
 -- "The row opens and closes with the bags"
 
 local function isShown(game) return game.row:IsVisible() end
@@ -2845,6 +3361,237 @@ do
   game.setBags({ [0] = "sg" })
   expectWhere("no room for a second line", game, 925.33, 728, 430, 32.4)
   expectEqual("no room for a second line, form", game.form(), ONE_LINE)
+end
+
+-- "The gear"
+
+local BOTH_CLOSED = "[ ] Gold tracker, [ ] XP tracker, line, Options"
+local NOT_IN_FIGHT = "Baggregate: You can't do that while in combat"
+
+local function gearGame(fields)
+  fields = fields or {}
+  fields.bags = fields.bags or { [0] = "wa-" }
+  return newRow(fields).openBags(ALL_BAGS)
+end
+local function clickGear(game)
+  game.moveTo(game.row.gear)
+  expectEqual("what takes a click on the gear", game.click("LeftButton"), "gear")
+end
+-- The sounds since the last time. Those of the game: "menu opens", "menu closes" and "entry"
+local function takeSounds(game)
+  local sounds = table.concat(game.sounds, ", ")
+  game.sounds = {}
+  return sounds
+end
+-- menu: what is in it, "" for a closed one. sounds: since the last time
+local function expectMenu(name, game, menu, sounds)
+  expectEqual(name .. ", menu", game.menu.read(), menu)
+  expectEqual(name .. ", sounds", takeSounds(game), sounds)
+end
+local function pressX(window) window.closeButton.scripts.OnClick(window.closeButton, "LeftButton", false) end
+
+-- "Opening a tracker" and "Opened in another way"
+for _, isInFight in ipairs({ false, true }) do
+  local at = isInFight and ", in a fight" or ""
+  local game = gearGame()
+  local gold, xp = game.BaggregateTracker, game.BaggregateXP
+  game.options.isInFight = isInFight
+  expectMenu("before a click" .. at, game, "", "")
+  clickGear(game)
+  expectMenu("a click on the gear" .. at, game, BOTH_CLOSED, "menu opens")
+
+  game.menu.click("Gold tracker")
+  expectEqual("the gold tracker opens" .. at, gold:IsVisible(), true)
+  expectEqual("the XP tracker stays closed" .. at, xp:IsVisible(), false)
+  expectMenu("Gold tracker" .. at, game, "[x] Gold tracker, [ ] XP tracker, line, Options", "entry")
+  game.menu.click("XP tracker")
+  expectEqual("the XP tracker opens" .. at, xp:IsVisible(), true)
+  expectMenu("XP tracker" .. at, game, "[x] Gold tracker, [x] XP tracker, line, Options", "entry")
+  game.menu.click("Gold tracker")
+  expectEqual("the gold tracker closes" .. at, gold:IsVisible(), false)
+  expectMenu("Gold tracker again" .. at, game, "[ ] Gold tracker, [x] XP tracker, line, Options", "entry")
+
+  clickGear(game)
+  expectMenu("a second click on the gear" .. at, game, "", "menu closes")
+  pressX(xp)
+  expectMenu("the X" .. at, game, "", "quit")
+  clickGear(game)
+  expectMenu("a click after the X" .. at, game, BOTH_CLOSED, "menu opens")
+  game.menu.close()
+  takeSounds(game)
+  game.type("xp")
+  expectMenu("the command" .. at, game, "", "on")
+  clickGear(game)
+  expectMenu("a click after the command" .. at, game, "[ ] Gold tracker, [x] XP tracker, line, Options", "menu opens")
+
+  -- "Options", which closes the menu by itself
+  game.menu.click("Options")
+  expectMenu("Options" .. at, game, "", "entry, menu closes")
+  expectEqual("Options, the page" .. at, game.options.isOpen(), not isInFight)
+  expectEqual("Options, chat" .. at, table.concat(game.chat, "\n"), isInFight and NOT_IN_FIGHT or "")
+  expectEqual("the XP tracker after Options" .. at, xp:IsVisible(), true)
+end
+
+-- "One tracker switched off", and both. The menu knows it at the next click.
+for _, isInFight in ipairs({ false, true }) do
+  local game = gearGame()
+  local ns = game.ns
+  game.options.isInFight = isInFight
+  ns.switchTracker(false)
+  clickGear(game)
+  expectMenu("gold switched off", game, "[ ] XP tracker, line, Options", "menu opens")
+  game.menu.close()
+  ns.switchTracker(true)
+  ns.switchXP(false)
+  takeSounds(game)
+  clickGear(game)
+  expectMenu("XP switched off", game, "[ ] Gold tracker, line, Options", "menu opens")
+  game.menu.close()
+  ns.switchTracker(false)
+  takeSounds(game)
+  for count = 1, 2 do
+    clickGear(game)
+    expectMenu("both switched off", game, "", "")
+    expectEqual("both switched off, the page", game.options.isOpen(), not isInFight)
+    expectEqual("both switched off, lines in the chat", table.concat(game.chat, "\n"),
+      isInFight and NOT_IN_FIGHT .. (count == 2 and "\n" .. NOT_IN_FIGHT or "") or "")
+  end
+  ns.switchTracker(true)
+  ns.switchXP(true)
+  clickGear(game)
+  expectMenu("both switched on again", game, BOTH_CLOSED, "menu opens")
+end
+
+-- "Gear and sign": the menu stays open until the player clicks elsewhere. It goes with the row, a frame later.
+do
+  local game = gearGame()
+  clickGear(game)
+  game.pointAt("weapon")
+  game.nextFrame()
+  expectPointed("pointing at a sign with an open menu", game, "weapon", "Weapons | 1()", "0:w..")
+  expectMenu("pointing at a sign", game, BOTH_CLOSED, "menu opens")
+  game.click("LeftButton")
+  expectMenu("a click on a sign", game, "", "menu closes")
+  expectPointed("after a click on a sign", game, "weapon", "Weapons | 1()", "0:w..")
+  game.moveTo(game.row.gear)
+  expectEqual("a right-click on the gear", game.click("RightButton"), "gear")
+  expectMenu("a right-click on the gear", game, "", "")
+  for name, hide in pairs({
+    ["the command"] = function() game.typeCommand() end, ["the bags close"] = function() game.closeBags(ALL_BAGS) end,
+  }) do
+    game = gearGame()
+    clickGear(game)
+    hide()
+    game.nextFrame()
+    expectMenu(name .. " with an open menu", game, "", "menu opens, menu closes")
+  end
+end
+
+-- "A click on the gear SHALL open a menu above it, or below it without room above". The menu is 8 + 15 + 3 x 20 + 13 =
+-- 96 high and 12 x 6 + 36 = 108 wide. It hangs on the row: 10 beyond its right end and 4 above it, so that it covers
+-- nothing of the row. At a text size of 200% an entry is 12 x 2 + 8 = 32 high.
+local function expectMenuPlace(name, game, left, bottom, width, height)
+  local rowLeft, rowBottom, rowWidth, rowHeight = unpack(game.where())
+  local x, y, menuWidth, menuHeight = game.menu.place()
+  for part, values in pairs({ left = { x, left }, bottom = { y, bottom }, width = { menuWidth, width },
+    height = { menuHeight, height } }) do
+    assert(math.abs(values[1] - values[2]) < 0.02, ("%s, %s of the menu: expected %.2f, got %.2f"):format(name, part,
+      values[2], values[1]))
+  end
+  assert(y >= rowBottom + rowHeight or y + menuHeight <= rowBottom or x >= rowLeft + rowWidth,
+    name .. ": the menu covers a part of the row")
+end
+do
+  local game = gearGame()
+  clickGear(game)
+  expectMenuPlace("above the bags", game, 1365.33 - 108, 443 + 36 + 4, 108, 96)
+  expectEqual("entries", game.menu.readFonts(), ("BaggregateFontHighlight 20, "):rep(2) .. "BaggregateFontHighlight 20")
+
+  -- "above" a separate bag, where the gear is below the price: 85 + 263 + 8 + 88
+  game = newRow({ bags = { [0] = "s" } }).openBags(1)
+  clickGear(game)
+  expectMenuPlace("above a separate bag", game, 1365.33 - 108, 444 + 4, 108, 96)
+
+  -- 768 - 36 = 732 is as high as the row can be. 100 more are needed above it: at 632 there are, at 633 not.
+  for bottom, menuBottom in pairs({ [732] = 732 - 4 - 96, [633] = 633 - 4 - 96, [632] = 632 + 36 + 4 }) do
+    game = commandGame({ saved = savedAt(300, bottom) })
+    clickGear(game)
+    expectMenuPlace("lower edge at " .. bottom, game, 300 + 430 + 10 - 108, menuBottom, 108, 96)
+  end
+
+  game = gearGame({ textSize = 2 })
+  clickGear(game)
+  expectEqual("entries at 200%", game.menu.readFonts(),
+    ("BaggregateFontHighlight 32, "):rep(2) .. "BaggregateFontHighlight 32")
+end
+
+-- The pictures: whether the gear is pointed at, whether it is pressed and whether its menu is open, in every order. The
+-- mouse can leave a pressed gear, and the menu can open and close without it, by a controller or by Escape.
+do
+  local PICTURES = {
+    ["no no no"] = "", ["no no yes"] = "open-", ["no yes no"] = "pressed-", ["no yes yes"] = "pressed-",
+    ["yes no no"] = "hover-", ["yes no yes"] = "hover-", ["yes yes no"] = "pressedhover-",
+    ["yes yes yes"] = "pressedhover-",
+  }
+  local game = gearGame()
+  local gear = game.row.gear
+  local isPointed, isPressed, isOpen = false, false, false
+  local seen = {}
+  local function yesOrNo(value) return value and "yes" or "no" end
+  local function check(name)
+    local state = ("%s %s %s"):format(yesOrNo(isPointed), yesOrNo(isPressed), yesOrNo(isOpen))
+    expectEqual(name .. ", open", gear:IsMenuOpen(), isOpen)
+    expectEqual(name .. ", pointed at, pressed and open: " .. state, gear.picture.atlas,
+      "common-dropdown-a-button-settings-" .. PICTURES[state] .. "shadowless")
+    seen[state] = true
+  end
+  local acts = {
+    function() -- the mouse comes or goes
+      if isPointed then game.pointAway() else game.moveTo(gear) end
+      isPointed = not isPointed
+    end,
+    function() -- the button of the mouse goes down or up
+      if isPressed then
+        game.release("LeftButton")
+      elseif isPointed then
+        game.press("LeftButton")
+        isOpen = not isOpen
+      else
+        return
+      end
+      isPressed = not isPressed
+    end,
+    function()
+      gear:SetMenuOpen(not isOpen)
+      isOpen = not isOpen
+    end,
+  }
+  for number = 0, 3 ^ 6 - 1 do
+    local name = "way " .. number
+    for _ = 1, 6 do
+      acts[number % 3 + 1]()
+      number = math.floor(number / 3)
+      check(name)
+    end
+  end
+  for state in pairs(PICTURES) do assert(seen[state], "never seen: " .. state) end
+end
+
+-- The row hides under the mouse, which holds the gear down, and comes back away from it or under it.
+for _, order in ipairs(ORDERS) do
+  for _, isUnderMouse in ipairs({ true, false }) do
+    local game = gearGame(withOrder(order, {}))
+    game.moveTo(game.row.gear)
+    game.press("LeftButton")
+    game.typeCommand()
+    if not isUnderMouse then game.pointAway() end
+    game.nextFrame()
+    game.typeCommand()
+    game.nextFrame()
+    expectEqual("the gear of a row that comes back", game.row.gear.picture.atlas,
+      isUnderMouse and "common-dropdown-a-button-settings-hover-shadowless"
+      or "common-dropdown-a-button-settings-shadowless")
+  end
 end
 
 print("row_test: ok")

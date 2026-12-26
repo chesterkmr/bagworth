@@ -1,6 +1,7 @@
 -- The price row: round signs for the types of items on the left, the price in the middle, the rarities on the right,
--- and a gear at the end. Its signs and their names, its two settings, how it looks, where it stands at the bags, what
--- happens while the player points at a sign, and when it opens and closes.
+-- and a gear at the end. Its signs and their names, its two settings, how it looks, where it stands at the bags and
+-- where without them, what happens while the player points at a sign or drags it, the menu of the gear, and when the
+-- row opens and closes.
 -- Shows what ns.sumUp in Summary.lua returns, with every part where ns.layOutPriceRow in RowLayout.lua says, at the
 -- place that ns.findPriceRowSpot there finds. Does not read bags or add up prices.
 
@@ -33,6 +34,7 @@ local BRIGHTNESS = { rest = 1, pointed = 1, other = 0.38 } -- other: while anoth
 local FAINT_BRIGHTNESS = { rest = 0.28, pointed = 0.6, other = 0.16 }
 
 local BAGS_ARE_EMPTY, NONE_IN_BAGS = "Bags are empty", "None in your bags"
+local GEAR_ART = "common-dropdown-a-button-settings-%sshadowless" -- %s: how it is used at the moment, "" at rest
 
 -- The signs, in the order in which they stand in the row.
 --   key: that of the group in what ns.sumUp returns
@@ -240,16 +242,15 @@ function ns.createPriceRow(parent, name)
     end
   end
 
-  local gearPicture
   if name then
     row.gear = CreateFrame("DropdownButton", nil, row)
-    gearPicture = row.gear:CreateTexture(nil, "ARTWORK")
-    gearPicture:SetAllPoints(row.gear)
+    row.gear.picture = row.gear:CreateTexture(nil, "ARTWORK")
+    row.gear.picture:SetAllPoints(row.gear)
   else
     row.gear = row:CreateTexture(nil, "ARTWORK")
-    gearPicture = row.gear
   end
-  gearPicture:SetAtlas("common-dropdown-a-button-settings-shadowless")
+  local gearPicture = row.gear.picture or row.gear
+  gearPicture:SetAtlas(GEAR_ART:format(""))
   return row
 end
 
@@ -388,6 +389,8 @@ local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand
 local GAP_ABOVE_BAGS, GAP_BESIDE_BAGS = 8, 11 -- as RowLayout.lua looks for room
 local WIDTH_WITHOUT_BAGS, PLACE_WITHOUT_BAGS = 430, 440 -- the second from the top of the screen to the lower edge
 local HINT_GAP = 2 -- between the tooltip and what it hangs on
+local MENU_RIGHT, MENU_ABOVE = 10, 4 -- from the upper right corner of the row to the lower right one of the menu
+local ENTRY_TEXT, ENTRY_PADDING, MIN_ENTRY_HEIGHT = 12, 8, 20 -- of the menu. The second is added to the first.
 
 -- A plain frame that hangs on a bag window. Never let a window or a slot of the game hang on it or lie in it: the game
 -- could then block moving the row, or using items, in a fight.
@@ -397,9 +400,17 @@ priceRow:SetFrameStrata("MEDIUM")
 priceRow:SetToplevel(true)
 priceRow:EnableMouse(true) -- so that no click falls through, also none on a sign
 priceRow:SetClampedToScreen(true)
+priceRow:SetMovable(true)
 priceRow:SetDontSavePosition(true)
 table.insert(UISpecialFrames, "BaggregatePriceRow") -- Escape closes it
 ns.priceRow = priceRow
+
+-- The game's own bar for dragging, over the middle, and only without a bag window. It has handlers of its own, so ours
+-- are hooked to them.
+local grip = CreateFrame("Button", nil, priceRow, "PanelDragBarTemplate")
+grip:SetAllPoints(priceRow.middle)
+grip:RegisterForClicks("RightButtonUp")
+grip.showCursorOnHover = true
 
 local items -- the last list from the bags, for redraws without a scan
 local summary -- what they add up to, nil until the first drawing
@@ -407,6 +418,7 @@ local pointed -- the key of the sign that is pointed at, nil for none
 local need -- the width of the widest text when the row last made room for it, nil to let it do so anew
 local isRoomMissing = false -- whether there is a wider one by now, which waits until no sign is pointed at
 local side -- of the bags: that of ns.findPriceRowSpot, nil without a bag window
+local isDragged = false -- whether the player drags the row
 local isRedrawQueued = false
 
 -- Not IsShown: with the interface hidden the row can count as shown before OnShow ever ran. And when the interface
@@ -423,7 +435,13 @@ local function explainMissing(key, count, isAnyWindowOpen)
   elseif count == 1 then
     text = "1 item is in a closed bag."
   end
+  -- Which edges are in line. Beside the bags the text has to run away from them, whichever sign it is.
   local sign, edge = priceRow.signs[key], signByKey[key].side == "right" and "RIGHT" or "LEFT"
+  if side == "left" then
+    edge = "RIGHT"
+  elseif side == "right" then
+    edge = "LEFT"
+  end
   GameTooltip:SetOwner(sign, "ANCHOR_NONE")
   if side == nil or side == "above" then
     GameTooltip:SetPoint("BOTTOM" .. edge, sign, "TOP" .. edge, 0, HINT_GAP)
@@ -463,7 +481,9 @@ end
 -- Asks for the focus and for the place, because each alone can be wrong. A sign below another window has its place
 -- under the mouse but not the focus. It gets no OnEnter, so no OnLeave would ever end its highlight. And when the row
 -- has just moved under a mouse that did not, the focus may still be on the old sign.
+-- While the player drags the row, none counts: the mouse may have slipped onto one.
 local function findSignUnderMouse()
+  if isDragged then return end
   local isOnSigns = false
   for key, sign in pairs(priceRow.signs) do
     if sign:IsMouseMotionFocus() then
@@ -524,8 +544,27 @@ local function measureBags()
   }
 end
 
+-- Returns where the player has put the row without a bag window: its left and lower edge, in units of UIParent. Nil for
+-- the middle of the screen, also when what is saved cannot be used. The bag panel has saved its place there too.
+local function chosenPlace()
+  local saved = BaggregateDB.panelPlace
+  if type(saved) == "table" and type(saved.left) == "number" and type(saved.bottom) == "number" then return saved end
+end
+
+-- Ends the drag, if there is one, and keeps the place that the row has reached. Call arrange afterwards.
+local function stopDragging()
+  if not isDragged then return end
+  isDragged = false
+  priceRow:StopMovingOrSizing()
+  SetCursor(nil)
+  local scale = priceRow:GetScale()
+  if priceRow:GetLeft() then -- the client may have no place to tell for a frame
+    BaggregateDB.panelPlace = { left = priceRow:GetLeft() * scale, bottom = priceRow:GetBottom() * scale }
+  end
+end
+
 -- Works out anew where the row stands and where everything in it does. Signs can change their places, so look
--- afterwards what is under the mouse.
+-- afterwards what is under the mouse. A dragged row only gets its size, so nothing but the mouse moves it.
 local function arrange()
   ns.clearHighlight() -- first, as in pointAt, which has to follow
   if not need then
@@ -546,8 +585,10 @@ local function arrange()
   end
 
   local bags = measureBags()
+  grip:SetShown(bags == nil)
   local spot
   if bags then
+    stopDragging() -- before the row gets another scale, in which its place would count
     spot = ns.findPriceRowSpot(bags, getLayout)
   else
     local scale = ns.getRowSize() / 100
@@ -557,6 +598,7 @@ local function arrange()
 
   priceRow:SetScale(spot.scale)
   ns.arrangePriceRow(priceRow, spot.plan)
+  if isDragged then return end
   priceRow:ClearAllPoints()
   -- Offsets count in units of the row. Where it would stick out at the top of the screen, the client pushes it down.
   if side == "left" then
@@ -566,7 +608,12 @@ local function arrange()
   elseif side then
     priceRow:SetPoint("BOTTOMLEFT", spot.window, "TOPLEFT", 0, GAP_ABOVE_BAGS / spot.scale)
   else
-    priceRow:SetPoint("BOTTOM", UIParent, "TOP", 0, -PLACE_WITHOUT_BAGS / spot.scale)
+    local saved = chosenPlace()
+    if saved then
+      priceRow:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", saved.left / spot.scale, saved.bottom / spot.scale)
+    else
+      priceRow:SetPoint("BOTTOM", UIParent, "TOP", 0, -PLACE_WITHOUT_BAGS / spot.scale)
+    end
   end
 end
 
@@ -606,7 +653,11 @@ function ns.redrawPriceRow()
 end
 
 for key, sign in pairs(priceRow.signs) do
-  sign:SetScript("OnEnter", function() pointAt(key) end)
+  sign:SetScript("OnEnter", function()
+    if not isDragged then
+      pointAt(key)
+    end
+  end)
   sign:SetScript("OnLeave", function() pointAt(nil) end)
 end
 priceRow:SetScript("OnShow", function()
@@ -617,9 +668,124 @@ priceRow:SetScript("OnShow", function()
   end)
 end)
 priceRow:SetScript("OnHide", function()
+  stopDragging()
   pointAt(nil)
   ns.stopBagWatch(priceRow)
 end)
+
+-- Dragging the row, which is possible only while the grip is shown
+
+local isOnGrip = false -- whether the mouse is on it
+
+-- Both return nothing: otherwise the template would move the row as well.
+grip:SetOnDragStartCallback(function()
+  isDragged = true
+  ns.hideTooltip(grip)
+  priceRow:StartMoving()
+  pointAt(nil)
+end)
+grip:SetOnDragStopCallback(function()
+  if not isDragged then return end -- it has ended already, because the row was hidden or a bag has opened
+  stopDragging()
+  arrange() -- because bags can be in sight by now of which nobody has told
+  pointAt(findSignUnderMouse())
+end)
+grip:SetScript("OnClick", function()
+  if isDragged or not chosenPlace() then return end
+  BaggregateDB.panelPlace = nil
+  ns.hideTooltip(grip)
+  arrange()
+  pointAt(findSignUnderMouse())
+  PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+end)
+
+-- The template sets the cursor when the mouse comes and goes, but not when the grip hides under it.
+grip:HookScript("OnEnter", function() isOnGrip = true end)
+grip:HookScript("OnLeave", function()
+  isOnGrip = false
+  if isDragged then -- at the edge of the screen the mouse goes on without the row
+    SetCursor("UI_MOVE_CURSOR")
+  end
+end)
+grip:HookScript("OnHide", function()
+  if isOnGrip then -- otherwise the cursor belongs to someone else
+    isOnGrip = false
+    SetCursor(nil)
+  end
+end)
+ns.addTooltip(grip, "ANCHOR_TOP", function()
+  GameTooltip_SetTitle(GameTooltip, "Drag to move")
+  if chosenPlace() then
+    GameTooltip_AddInstructionLine(GameTooltip, "<Right-click to reset>")
+  end
+end, function() return not isDragged end)
+
+-- The gear and its menu
+
+local gear = priceRow.gear
+local isGearPointed, isGearPressed = false, false
+
+local function drawGear()
+  local use = ""
+  if isGearPointed then
+    use = isGearPressed and "pressedhover-" or "hover-"
+  elseif isGearPressed then
+    use = "pressed-"
+  elseif gear:IsMenuOpen() then
+    use = "open-"
+  end
+  gear.picture:SetAtlas(GEAR_ART:format(use))
+end
+
+local function setGear(isPointed, isPressed)
+  isGearPointed, isGearPressed = isPointed, isPressed
+  drawGear()
+end
+
+-- Hooked, because this type of button has handlers of its own, which open the menu when the mouse goes down.
+gear:HookScript("OnEnter", function() setGear(true, isGearPressed) end)
+gear:HookScript("OnLeave", function() setGear(false, isGearPressed) end)
+gear:HookScript("OnMouseDown", function() setGear(isGearPointed, true) end)
+gear:HookScript("OnMouseUp", function() setGear(isGearPointed, false) end)
+gear:HookScript("OnShow", function() setGear(false, false) end) -- the row may have been hidden under the mouse
+gear:RegisterCallback(DropdownButtonMixin.Event.OnMenuOpen, drawGear, gear)
+gear:RegisterCallback(DropdownButtonMixin.Event.OnMenuClose, drawGear, gear)
+
+-- Above the row and not only above the gear, so that the menu covers neither signs nor price. Without room there the
+-- game turns it over by itself.
+gear:SetMenuAnchor(AnchorUtil.CreateAnchor("BOTTOMRIGHT", priceRow, "TOPRIGHT", MENU_RIGHT, MENU_ABOVE))
+
+-- A click comes through here too. With both trackers switched off the menu would have only one entry, so the click does
+-- at once what that entry does.
+function gear:OpenMenu()
+  if ns.getGoldStatus().isOff and ns.getXPStatus().isOff then
+    ns.openOptions()
+  else
+    DropdownButtonMixin.OpenMenu(self)
+  end
+end
+
+-- The menu does not follow the Text Size by itself. Returns nothing, so that the menu measures the entry.
+local function fitEntry(entry)
+  local text = entry.fontString
+  text:SetFontObject("BaggregateFontHighlight")
+  text:SetHeight(math.max(MIN_ENTRY_HEIGHT, ns.scale(ENTRY_TEXT) + ENTRY_PADDING))
+  text:SetTextToFit(text:GetText())
+end
+
+-- The game fills the menu anew each time it opens.
+local function fillMenu(_, menu)
+  local function addTracker(name, getStatus, toggle)
+    if getStatus().isOff then return end
+    menu:CreateCheckbox(name, function() return getStatus().isOpen end, function()
+      toggle(true) -- without a sound, because the entry makes one. Returns nothing, so that the menu stays open.
+    end):AddInitializer(fitEntry)
+  end
+  addTracker("Gold tracker", ns.getGoldStatus, ns.toggleTracker)
+  addTracker("XP tracker", ns.getXPStatus, ns.toggleXP)
+  menu:CreateDivider()
+  menu:CreateButton(OPTIONS, ns.openOptions):AddInitializer(fitEntry) -- from Options.lua. A click closes the menu.
+end
 
 -- Opening and closing
 
@@ -683,9 +849,10 @@ local function queueLook(hadRoom)
   end)
 end
 
--- Lets the row follow the bags. Call this once, when the saved settings are there, because the bags open the row and
--- that needs them.
+-- Gives the gear its menu and lets the row follow the bags. Call this once, when the saved settings are there, because
+-- the bags open the row and that needs them.
 function ns.startPriceRow()
+  gear:SetupMenu(fillMenu)
   hooksecurefunc("UpdateContainerFrameAnchors", function()
     local hadRoom = side ~= "over"
     need = nil -- when the bags move, the signs may also go back to fewer lines

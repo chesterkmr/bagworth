@@ -56,9 +56,9 @@ Files: `PriceRow.lua`, `Leftovers.lua`, `tests/row_test.lua`, `tests/leftovers_t
 
 Files: `PriceRow.lua`, `UI.lua` (only `toggle` in `ns.connectWindow`), `tests/row_test.lua`, `tests/tracker_test.lua`, `tests/xp_test.lua`, `tests/own_frames.lua`.
 
-- [ ] 5.1 Place, drag, hint and right-click without a bag window (decision 17). Verify the test covers all scenarios of "The row without a bag window of the game", a place that is broken or beyond the screen, at sizes 80% and 150%, a drag that ends because the row hides, and the cursor after each of them
-- [ ] 5.2 `toggle(isSilent)` in `ns.connectWindow`, with a function around it at the X and at the buttons of the panel (decision 18). Verify a click on each of them still makes its sound
-- [ ] 5.3 The gear and its menu (decision 18; sheet, "Gear"). "Options" calls `ns.openOptions()` until group 7. Verify the test covers all scenarios of "The gear" except the page it opens, the six pictures in every order of pointing, pressing and opening, both trackers off, and one sound for each click
+- [x] 5.1 Place, drag, hint and right-click without a bag window (decision 17). Verify the test covers all scenarios of "The row without a bag window of the game", a place that is broken or beyond the screen, at sizes 80% and 150%, a drag that ends because the row hides, and the cursor after each of them
+- [x] 5.2 `toggle(isSilent)` in `ns.connectWindow`, with a function around it at the X and at the buttons of the panel (decision 18). Verify a click on each of them still makes its sound
+- [x] 5.3 The gear and its menu (decision 18; sheet, "Gear"). "Options" calls `ns.openOptions()` until group 7. Verify the test covers all scenarios of "The gear" except the page it opens, the six pictures in every order of pointing, pressing and opening, both trackers off, and one sound for each click
 
 ## 6. The row replaces the panel
 

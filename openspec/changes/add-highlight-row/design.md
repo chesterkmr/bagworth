@@ -129,7 +129,7 @@ The bag panel lives in `UI.lua`, together with the parts that all our windows sh
 - It redraws after each scan, when `Leftovers.lua` asks, and at `ColorManager.OnColorDataUpdated`. For the rest see decision 13. It listens only while it is visible, or does nothing then, as the panel does.
 - `pointAt(key)` is the only place that changes what is pointed at. It clears the highlight first, as today.
 - Which sign is under the mouse after the row has moved is asked as `partUnderMouse` does today, with `IsMouseMotionFocus` and `IsMouseOver`.
-- The tooltip: `ANCHOR_NONE`, then 2 above the sign, with the left edges in line, for rarities the right ones. If the row stands left of the bags, right of them or over them: below the row, 2 under it. One line, `GameTooltip_SetTitle(GameTooltip, text, NORMAL_FONT_COLOR)`. The three sentences are today's.
+- The tooltip: `ANCHOR_NONE`, then 2 above the sign, with the left edges in line, for rarities the right ones. If the row stands left of the bags, right of them or over them: below the row, 2 under it. Left of the bags the right edges are in line for every sign, and right of them the left ones, so that it runs away from the bags. Over the bags the edges are as above them, and it covers a part of the bags: that cannot be avoided and is accepted. One line, `GameTooltip_SetTitle(GameTooltip, text, NORMAL_FONT_COLOR)`. The three sentences are today's.
 
 **13. When it measures, when it moves.** `arrange()` works out layout and place and applies both. `need` is the widest text so far.
 
@@ -137,12 +137,13 @@ The bag panel lives in `UI.lua`, together with the parts that all our windows sh
 |---|---|---|
 | The row opens | starts anew | `arrange()` |
 | A setting of the row, Text Size, colorblind mode | starts anew | `arrange()` |
-| The game lays out its bags, or the bank opens | stays | `arrange()`, also while pointing. Then look what is under the mouse |
+| The game lays out its bags, because one opens, closes or moves | starts anew, so the row can get lower again | `arrange()`, also while pointing. Then look what is under the mouse |
+| The bank alone opens | stays | the same |
 | A redraw, and the widest text is wider than `need` | grows | `arrange()`. While pointing: note it, and do it on the next frame on which nothing is pointed at |
 | Any other redraw | stays | nothing moves |
 
 - "On the next frame", because between two signs the mouse leaves the first before it enters the second.
-- If the row was noted to need room and a bag opens, the second line of the table comes with it. That is the scenario "Richer and another bag at once".
+- If the row was noted to need room and a bag opens, its second line comes with it, because `need` starts anew. That is the scenario "Richer and another bag at once".
 
 **14. The place: `ns.findPriceRowSpot(bags, getLayout)`** in `RowLayout.lua`, first match wins. All edges are in units of the screen.
 
@@ -249,6 +250,8 @@ Only the differences are saved, so a sign that a later version brings, or puts i
 | Menu "without room below it" | The game does it | R |
 | 128 slots as the example for no room | At an interface scale of 100% or less one line still fits above them at 80%, 28.8 high in 31. Above 100% nothing fits | decision 14 |
 | "Else above, held on the screen" | in the narrow form, at 80% | decision 14 |
+| The row gets lower "never back while open" | Also when a bag opens, closes or moves, and when a setting, Text Size or colorblind mode changes | decision 13, "Poorer again" and assumption 12. Not when the bank alone opens |
+| Tooltip about closed bags: left edges in line, for rarities the right ones | Left of the bags the right ones for every sign, right of them the left ones | decision 12: it would cover the bags |
 | Left or right of the bags "upper edges in line" | Not above the upper edge of the screen | decision 14: a column of bags can be higher than the screen |
 | First page: everything from "Item signs" on moves up by 35 | Nothing moves, a row "Price row" with a button stands in the free place | decision 23 |
 | "States": signs at .38, .28 and .6 of their alpha | At this brightness, with alpha 1 | decision 8: the hole in a ring has to stay black |

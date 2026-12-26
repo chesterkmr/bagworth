@@ -382,6 +382,7 @@ local function newGame(saved, now, arrival, texts, prices)
 
   function game.openPlain(...) return standIns.openPlain(ns, ...) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
+  function game.toggleSilently() ns.toggleTracker(true) end -- as the menu of the price row does
   -- What the options page does with the switch of the gold tracker. It never makes a sound.
   function game.switch(isOn)
     local sounds = #game.sounds
@@ -1416,6 +1417,24 @@ for _, isClickFirst in ipairs({ false, true }) do
   expectEqual("the button closes the window" .. at, game.isOpen(), false)
   expectEqual("button after a second click" .. at, game.goldButton(), "Up")
   expectEqual("one sound per click" .. at, table.concat(game.sounds, " "), "on quit")
+end
+
+-- The menu of the price row has a sound of its own. Everything else that opens and closes the window still makes one.
+do
+  local game = newGame(nil, 1000, "login")
+  game.type("")
+  for _, isOpen in ipairs({ true, false, true }) do
+    game.toggleSilently()
+    expectEqual("without a sound, open", game.isOpen(), isOpen)
+    expectEqual("without a sound, saved", game.savedWindow(), "isOpen " .. tostring(isOpen))
+    expectEqual("without a sound, sounds", #game.sounds, 0)
+  end
+  game.close()
+  game.press("Gold")
+  game.press("Gold")
+  game.type("tracker")
+  game.close()
+  expectEqual("X, button, button, command, X: sounds", table.concat(game.sounds, " "), "quit on quit on quit")
 end
 
 do

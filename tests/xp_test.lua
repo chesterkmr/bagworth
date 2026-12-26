@@ -391,6 +391,7 @@ local function newGame(saved, arrival, fields, texts)
   game.takeTooltip, game.updateTooltip = tooltip.take, tooltip.update
   function game.tooltip() return resolve(tooltip.read()) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
+  function game.toggleSilently() ns.toggleXP(true) end -- as the menu of the price row does
 
   -- The entry in the game's list at the minimap. Its functions get what the game gives them:
   -- Blizzard_Minimap/Mainline/AddonCompartment.lua:110-146. The line of the list stops the test when the addon sets a
@@ -3272,6 +3273,23 @@ do
   game.type("xp")
   game.showInterface(true)
   expectEqual("closed while the interface was hidden", game.isOpen(), false)
+end
+
+-- The menu of the price row has a sound of its own. Everything else that opens and closes the window still makes one.
+do
+  local game = newGame(nil, "login")
+  game.type("")
+  for _, isOpen in ipairs({ true, false, true }) do
+    game.toggleSilently()
+    expectEqual("without a sound, open", game.isOpen(), isOpen)
+    expectEqual("without a sound, sounds", #game.sounds, 0)
+  end
+  game.close()
+  game.press("XP", game.BaggregatePanel)
+  game.press("XP", game.BaggregatePanel)
+  game.type("xp")
+  game.close()
+  expectEqual("X, button, button, command, X: sounds", table.concat(game.sounds, " "), "quit on quit on quit")
 end
 
 do
