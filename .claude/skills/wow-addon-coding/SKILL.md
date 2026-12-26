@@ -73,7 +73,7 @@ end
 - The same call starts the load. `GET_ITEM_INFO_RECEIVED` reports the end with `itemID, success`. Do not also call `C_Item.RequestLoadItemDataByID`: it answers with a different event.
 - Never scan in the handler itself: it might be running inside a scan.
 - Do not rescan when `success` is false. The rescan would ask for the same item again and could repeat forever. Leave the item pending.
-- `Signs.lua` keeps two sets of its own in the same way, for items whose type or quality is missing. Their slot has no sign until then, never a guessed one.
+- `Signs.lua` keeps two sets of its own in the same way, for items whose type or quality is missing. Their slot has no sign until then, never a guessed one. An unbound weapon or piece of armor of which the game does not know how it binds counts as loading too, although its sign is there: only its mark is missing.
 
 ## Left over items
 
@@ -141,7 +141,8 @@ An item with the check may be destroyed by the player, and a wrong check can cos
   - The one exception is `BagButton.lua`. It creates its two buttons as children of the combined window and of the backpack while the files load. Both windows are there by then and closed, so the hook finds no open window and does nothing (decision 2 of `add-bag-button`). Never create one of them later.
   - Keep overlays plain: type `Frame`, no mouse, no scripts. The controller navigation also looks at the children of a bag window, but goes only to buttons, edit boxes, frames with `OnMouseUp` or `OnMouseDown`, and those marked for it (`Utility.lua:263-278` in the same folder; concluded, not tried in the game).
 - The signs on the items follow the same rules as overlays: created on `UIParent`, then `SetParent` at every drawing, then the place, then the level, no mouse, no script. Only the level differs: that of the slot **plus 4**, above the cooldown and below the overlay of the highlight, which has plus 5. So the highlight darkens a sign together with its slot.
-  - Make and draw them only with `ns.createSign(parent)`, `ns.placeSign(sign, slot)` and `ns.drawSign(sign, kind, quality, isShaded)`. The preview on the options page uses them too. `ns.drawSign` sets every part each time, because signs are reused.
+  - Make and draw them only with `ns.createSign(parent)`, `ns.placeSign(sign, slot)` and `ns.drawSign(sign, kind, quality, isShaded, mark)`. The last value is `"boe"` for the word, `"bound"` for the lock, and nil for no mark. The preview on the options page uses them too. `ns.drawSign` sets every part each time, those of the marks too, because signs are reused.
+  - `readMark` in `Signs.lua` decides about the mark. It takes `isBound` from `ns.readSlot` at every drawing. Never store it: another addon was reported again and again to show "BoE" on bound pieces (`research.md` of `mark-boe-gear`, A1). Only an unbound weapon or piece of armor that is alone in its slot costs a question more, for its bind type, return 14 of `C_Item.GetItemInfo`. `Signs.lua` asks it, not `ns.readSlot`, because how an item binds is no matter of its slot.
   - Hide the signs of a closed window at once: when it opens again, its slots hold other items. Leave those of an open one until the redraw, or they blink.
   - Read `button.ItemContextOverlay:IsShown()` for whether the game darkens the slot. Reading a field of a slot is allowed, writing is not.
 - Never anchor anything of the game to the panel. It hangs on a bag window, never the other way round. If a protected frame hangs on it, the panel counts as protected too, and the game blocks moving it in combat (decision 16 of `move-bag-panel`, from the wiki).

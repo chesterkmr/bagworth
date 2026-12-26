@@ -58,6 +58,8 @@ Set color, disc, lock and shade at every drawing and hide what is not needed, be
 | Preview | Slot 4, the helmet, gets "BoE". Slot 6 becomes `INV_Sword_27` (file 135328, the picture of item 864), Rare, counted, sign weapon, with the lock. The other four stay |
 | Item tooltips | No line of ours: the game writes "Soulbound" or "Binds when equipped" there itself |
 
+**Dropped after this sheet was written:** the tooltip has only the last two of the three lines, and "On weapons and armor:" is left out, because with it the tooltip could cover its own box at an interface scale of 100% too (decision 6 in `design.md`), so its absence in a screenshot is no fault.
+
 **Other languages:** "BoE" stays everywhere, like all our texts. No file of the dump's `GlobalStrings` has the word, so there is nothing to translate it with. The tooltip explains it in the language of the game, for example "BoE: Wird beim Anlegen gebunden".
 
 ## Questions, with what I recommend

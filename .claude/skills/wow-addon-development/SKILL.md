@@ -143,7 +143,7 @@ You cannot see the game. Give the user the steps that match the change, wait for
 - [ ] Drag the bag panel above the bags, and to a corner while the bags are closed. `/reload`: it opens at both places again. A right-click on its title puts it back, on the left and in the middle
 - [ ] With the window open: loot, split, move, destroy and sell an item, and swap a bag
 - [ ] Click the coin at the top of the bags twice: the bag panel closes and opens. Swap a bag, and switch between combined and separate bags, each once with the panel open and once closed: panel and coin stay as they were
-- [ ] Open the bags, combined and separate, and the keyring: every item has its sign in the upper right corner, and an empty slot has none. Move, split, sort, loot and search, also in a fight and by clicking exactly on a sign: each sign stays with its item and gets dark with its slot. Switch "Item signs" off and on beside open bags
+- [ ] Open the bags, combined and separate, and the keyring: every item has its sign in the upper right corner, and an empty slot has none. Move, split, sort, loot and search, also in a fight and by clicking exactly on a sign: each sign stays with its item and gets dark with its slot. A weapon or a piece of armor that binds when equipped has "BoE" in the lower right corner, and after it was worn a lock. Switch "Item signs" off and on beside open bags
 - [ ] Hand in a quest with one more of an item than it asks for, of one that no other quest needs: if one stays, it has the check, and its tooltip names the quest. `/reload`: "!" at first, the check after about five seconds.
 - [ ] Open the window with empty bags, or as close to that as possible
 - [ ] Open and close it in combat, and make a tracker small and large there

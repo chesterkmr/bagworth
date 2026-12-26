@@ -1,3 +1,21 @@
+## v0.0.10-alpha (unreleased)
+
+For WoW Forever. **Weapons and armor in your open bags now show whether they are bound to you:** "BoE" if they bind when you equip them and are not bound yet, a small lock if they are soulbound.
+
+If you update from v0.0.9-alpha, `/reload` is enough: this version has no new files. If you update from an older version, restart the game completely, because `/reload` may not load the files that have come since then.
+
+### "BoE" and soulbound
+
+- **"BoE"** in white, in the lower right corner of the item: the piece binds when you equip it, and it is not bound yet. You can still sell it to other players or give it away.
+- **A small lock** on a black disc, in the same corner: the piece is soulbound. "BoE" becomes the lock once the piece is bound, for example after you have worn it.
+- **No mark:** the piece does not bind when you equip it, or the game has not told yet how it binds. Nothing shows which of the two it is. In the second case "BoE" comes by itself.
+- **Only weapons and armor have a mark.** Bags, recipes, mounts, the Hearthstone and everything else have none, also if they are bound. A weapon or a piece of armor has none either if it starts a quest or is left over from one, or if the slot holds more than one.
+- **A lock does not keep a vendor from buying the piece.** It only says that the piece is bound to your character.
+- **Boss loot has the lock too, although your group can still get it** for some hours. Only the tooltip of the piece tells you that.
+- **Everyone has the marks after the update.** They come and go with the switch "Item signs" on the page Baggregate in the game's options. You cannot switch them off alone, or choose another corner or size.
+- **What the marks mean** is in the tooltip of that switch, below the signs.
+- **There are no marks** in the bank, in the bag panel and in addons that replace the game's bags.
+
 ## v0.0.9-alpha
 
 For WoW Forever. **Every item in your open bags now has a small round sign** that shows what kind of item it is. **Quest items that a finished quest has left** in your bags have a sign with a check.

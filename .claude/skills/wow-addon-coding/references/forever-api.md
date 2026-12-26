@@ -18,13 +18,15 @@ Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/A
 | `C_Item.GetItemClassInfo(classID)` | The name of a class of items, translated by the client. We take "Key" from it | same file, `:404` |
 | `Enum.ItemClass` | Consumable 0, Container 1, Weapon 2, Armor 4, Reagent 5, Projectile 6, Tradegoods 7, Recipe 9, Quiver 11, Questitem 12, Key 13, Miscellaneous 15 | client dump, `LuaEnum.lua:4653` |
 | `Enum.ItemMiscellaneousSubclass` | Of class 15: Junk 0, Reagent 1, CompanionPet 2, Holiday 3, Other 4, Mount 5 | same file, `:5012` |
-| `Enum.ItemBind` | OnAcquire 1, OnEquip 2, OnUse 3, Quest 4. Return 14 of `C_Item.GetItemInfo` | same file, `:4641` |
+| `Enum.ItemBind` | How an item binds, return 14 of `C_Item.GetItemInfo`: None 0, OnAcquire 1, OnEquip 2, OnUse 3, Quest 4, Unused1 5, Unused2 6, ToWoWAccount 7, ToBnetAccount 8, ToBnetAccountUntilEquipped 9. Weapons and armor have 0, 1 and 2, a few 3 or 4. No item has 7 to 9 | same file, `:4641`; counted in the item table of the client, `research.md` of `mark-boe-gear` |
 | `Enum.BagIndex` | Keyring -1, Backpack 0, Bag_1 to Bag_4, ReagentBag 5, bank from 6 | `Docs/BagIndexConstantsDocumentation.lua` |
 | `NUM_TOTAL_EQUIPPED_BAG_SLOTS` | Bags plus reagent bag: 5 | `Blizzard_FrameXMLBase/Constants.lua:170`; value from the client dump below |
 | `Enum.ItemQuality` | Poor 0, Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Artifact 6, Heirloom 7, WoWToken 8 | client dump, `LuaEnum.lua:5104` |
 | `Enum.ItemQualityMeta.NumValues` | How many qualities there are | read by `Blizzard_Colors/Mainline/ColorManager.lua:22` |
 
 Fields of the `GetContainerItemInfo` table: `iconFileID`, `stackCount`, `isLocked`, `quality`, `isReadable`, `hasLoot`, `hyperlink`, `isFiltered`, `hasNoValue`, `itemID`, `isBound`, `itemName`. Only `quality` can be nil.
+
+`isBound` says whether this piece is bound to the character (`Docs/ContainerDocumentation.lua:780`). It is true at once when a bound piece is taken off: recorded with a blue one, whose slot reads `isBound=true` in the same frame as its `BAG_UPDATE` (`github.com/DomenikIrrgang/wowlua`, `crates/wowlua-engine/tests/client/scenarios/equip.lua:122-127`, build 70450).
 
 Returns of `C_Item.GetItemInfo` that matter here: 1 name, 2 link, 3 quality, 8 largest stack, 11 sell price in copper, 12 class, 14 bind type (`:649, 651`).
 
@@ -206,6 +208,7 @@ Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`
 | `ITEM_QUALITY0_DESC` to `ITEM_QUALITY8_DESC`, `TOTAL`, `SELL_PRICE`, `FILTER`, `RETRIEVING_ITEM_INFO` | Translated by the client | client dump, `GlobalStrings/enUS.lua:13002, 23211, 19083, 9517, 18751` |
 | `START`, `RESET`, `ITEMS`, `QUEUED_STATUS_SUSPENDED`, `HOURS_MINUTES_SECONDS` | Translated too. The fourth is "Paused", the last `%.2d:%.2d:%.2d`, to be filled with three numbers | same file, `:22262, 18682, 12661, 17929, 11207` |
 | `AUCTION_CATEGORY_WEAPONS`, `ARMOR`, `BAG_FILTER_CONSUMABLES`, `BAG_FILTER_REAGENTS`, `AUCTION_CATEGORY_RECIPES`, `BAG_FILTER_QUEST_ITEMS`, `HUD_EDIT_MODE_BAGS_LABEL` | "Weapons", "Armor", "Consumables", "Reagents", "Recipes", "Quest Items", "Bags", for the list of the signs | same file, `:1167, 1006, 1482, 1490, 1165, 1489, 11991` |
+| `ITEM_SOULBOUND`, `ITEM_BIND_ON_EQUIP` | "Soulbound" and "Binds when equipped", for the two marks at the end of that list. The client has no text for "BoE" | same file, `:13046, 12673` |
 | `HISTORY`, `INCOMPLETE`, `UNKNOWN`, `DELETE`, `CANCEL` | Translated too | same file, `:11144, 12454, 24148, 5776, 3388` |
 | `UNIT_LEVEL_TEMPLATE`, `MEETINGSTONE_LEVEL` | "Level %d" and "Level %d-%d", to be filled with one level and with two. The second is "Stufe %1$d-%2$d" in German, which the client's `format` takes and LuaJIT does not. No window of the game uses it, so check 5.3 of `keep-xp-history` looks whether it is there | same file, `:23950, 14261` |
 | `MAP_LEGEND_DUNGEON`, `MAP_LEGEND_RAID`, `BATTLEGROUND`, `PARENS_TEMPLATE` | "Dungeon", "Raid", "Battleground", and "(%s)", to be filled with a text. Read in ten languages, each has all four. In Chinese the brackets are the wide ones | same file, `:14175, 14196, 1570, 16002` |
@@ -356,6 +359,7 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | `GameFontNormal`, `GameFontHighlight`, `GameFontHighlightSmall`, `GameFontDisable`, `NumberFontNormalRight`: the fonts that ours in `Fonts.xml` inherit | `Blizzard_Fonts_Shared/Shared/FontStyles.xml:50, 62, 92, 86, 401` |
 | `NumberFontNormalLarge`, `GameFontHighlightOutline`. Like `GameFontHighlight` they follow no text size, so `UI.lua` sets their height | same file, `:393, 257` |
 | `GameFontHighlightHuge`, `GameFontHighlightLarge`, `GameFontNormalSmall`, for the options page | same file, `:215, 196, 56` |
+| `NumberFontNormal`, the font of the number of a stack, for the word "BoE". Follows no text size, and the word has to stay so, or it would not fit into its slot | same file, `:389`; the number in `Blizzard_ItemButton/Shared/ItemButtonTemplate.xml:23` |
 | Atlas `UI-Character-Info-ItemLevel-Bounce` | `Blizzard_UIPanels_Game/Camelot/CharacterFrame.xml:507` |
 | Atlases `common-stat-bar-BG`, `common-stat-bar-white`, `common-stat-bar-Mask` | `Blizzard_SharedXML/Camelot/ProgressBars/ColoredProgressBar.xml:16, 19, 25` |
 | Atlases `charactercreate-customize-dropdown-linemouseover-side`, `charactercreate-customize-dropdown-linemouseover-middle` | `Blizzard_UIPanels_Game/Camelot/SkillsFrame.xml:73, 88` |
@@ -367,8 +371,10 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | Atlas `QuestNormal` | `Blizzard_SharedMapDataProviders/QuestOfferDataProvider.xml:18` |
 | Atlases of the signs: `Crosshair_Attack_32`, `Warfronts-BaseMapIcons-Empty-Armory`, `Mobile-Alchemy`, `Mobile-Herbalism`, `Crosshair_WorkOrders_32`, `Crosshair_buy_32`. How they look at 16 was drawn from the art files, not seen in the game | client dump, `AtlasInfo.lua:4696, 25795, 10667, 10675, 5059, 4732` |
 | Atlases of the signs too: `checkmark-minimal`, `gamepad-radial-icon-bags`, `bags-junkcoin` | `Blizzard_UIPanels_Game/Camelot/ReputationFrame.xml:315`, `Blizzard_Gamepad/UI/Radials/GamepadRadial.lua:622`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:139` |
+| Atlas `communities-icon-lock`, 24 by 30, the lock on soulbound weapons and armor. How it looks at 9 by 11.25 was drawn from the art file, not seen in the game | client dump, `AtlasInfo.lua:12293` |
 | File `Interface\CharacterFrame\TempPortraitAlphaMask`, the game's round mask. As a plain picture it is a white circle that reaches the edges (measured in the file, not seen in the game) | `Blizzard_ItemButton/Mainline/ItemButtonTemplate.xml:6` |
 | File `Interface\Icons\INV_Misc_Key_14`, file 134248, the picture of item 5396 | Build sheet of `mark-item-types`, "The pictures", from the item table of the client |
+| File `Interface\Icons\INV_Sword_27`, file 135328, the picture of item 864, for the preview | Build sheet of `mark-boe-gear`, "Options page", from the item table of the client |
 | Atlases of the kit `editmode-actionbar-highlight`: corner, four edges and center, each 16 by 16. Edit Mode draws them around what can be moved | `Blizzard_EditMode/Shared/EditModeSystemTemplates.xml:14`; names and size from the client dump, `AtlasInfo.lua:6592-6611` |
 | Atlas `coin-gold`, the coin in the game's money, 20 by 20 | `Blizzard_MoneyFrame/Mainline/MoneyFrame.lua:277`; size from the client dump, `AtlasInfo.lua:18229` |
 | Files `Interface\Buttons\UI-Panel-Button-Highlight`, the light of `UIPanelButtonTemplate`, and `Interface\Buttons\CheckButtonHilight`, the frame around a chosen picture, both with `ADD` | `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.xml:3`, `Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml:369` |
@@ -399,5 +405,8 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That a controller skips a frame marked with `SmartNavigation_MarkFrameIgnored`. Concluded from the source, see check 4.6 of `add-bag-button`.
 - Whether the client restores the window position as the wiki describes, and whether `SetUserPlaced(false)` keeps it from doing so.
 - That the client takes the fonts of `Fonts.xml` as the game's own are taken, in every language.
+- That a piece that binds when equipped reads `isBound` false and bind type 2, and `isBound` true after it was worn. Nobody has recorded one, and both marks on weapons and armor depend on it. See check 3.1 of `mark-boe-gear`.
+- That enchanting such a piece in the bag sends `BAG_UPDATE`. If not, it keeps its "BoE" until something else changes in the bags. See check 3.3 of `mark-boe-gear`.
+- That fresh boss loot, which the group can still get for some hours, reads as bound. See check 3.3 of `mark-boe-gear`.
 
 The client dump is `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`, folder `Resources/`, build 1.60.1 (71139), slightly older than the source above.

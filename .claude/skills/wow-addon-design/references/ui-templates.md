@@ -67,6 +67,7 @@ Source: `Blizzard_Fonts_Shared/Shared/FontStyles.xml:444-457`, sizes in `Fonts.x
 | `Settings.OpenToCategory(categoryID, scrollToElementName)` | 144 |
 
 - **A new setting is one more row,** drawn by hand with `addSwitch` or `addList`. The build sheet of `add-options-page` has all sizes. The page has no scroll bar and is full: it ends at 584 of 601, since `mark-item-types` took the last free row. The next setting needs a scroll bar or another page.
+- **The tooltip of "Item signs" is full too.** Its lower edge stands on the upper edge of its row, and the client pushes a tooltip that is too high down over the box. At an interface scale of 100% there is room for 249, and its list with the two marks takes up to 246 (worked out in decision 6 of `mark-boe-gear`, see check 3.6 there). So it has no room for another line: a new sign or mark needs another place for its explanation.
 - **Not the page with a list** (`Settings.RegisterVerticalLayoutCategory`, line 154), although the game draws its rows by itself. Lists of addons break the search of the options: typing a word there can end in "blocked from an action only available to the Blizzard UI" (`github.com/Stanzilla/WoWUIBugs/issues/873`, reported on Forever too, build 70170). Another Forever addon notes the same for options hidden with a `shown` condition.
 - **The price:** the search of the options does not find our settings.
 - **Not `Settings.RegisterAddOnSetting`** either (line 174). It belongs to the list and writes the default into our saved table, so a later default would never reach anyone.

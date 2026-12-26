@@ -45,10 +45,31 @@ If more than one fits, the one that stands higher in this list counts. So a swor
 - **Signs get dark with their slot,** for example while you search, while the bank is open, or while you point at a row of the bag panel.
 - **What a sign means** is only told here and in the tooltip of the switch in the [settings](#settings). Pointing at an item does not tell it, unless the item is left over from a quest. In the tooltip of the switch the vial is mirrored.
 - **Only the game's own bags and the keyring have signs.** The bank and the bag panel have none. If another addon replaces the game's bags, there are none either, and nothing in the game says so. Only the line in the tooltip of an item that is left over from a quest can still appear there.
-- **Cosmetic items** have four pale corners in the game. The sign covers most of one of them.
-- **The addon Simple Item Level** can write its number into the same corner. The sign then lies over it. That addon can move its number to another corner.
+- **Cosmetic items** have four pale corners in the game. The sign covers most of one of them, and on weapons and armor "BoE" or the lock covers a second one.
+- **The addon Simple Item Level** can write its number into the same corner. The sign then lies over it. That addon can move its number to another corner. It also marks what is bound, with a blue diamond in the lower left corner. A soulbound weapon or piece of armor then has two marks, the diamond and our lock.
 
-The signs are on from the start. One switch in the [settings](#settings) is for all of them together.
+The signs are on from the start, together with "BoE" and the lock. One switch in the [settings](#settings) is for all of them.
+
+### BoE and soulbound
+
+Weapons and armor can also have a mark in the lower right corner, where a stack has its number:
+
+- **"BoE"** in white means that the piece binds when you equip it, and that it is not bound yet. You can still sell it to other players or give it away.
+- **A small lock** on a black disc means that the piece is soulbound. "BoE" becomes the lock by itself once the piece is bound, for example after you have worn it.
+- **No mark** means that the piece does not bind when you equip it, or that the game has not told yet how it binds. Nothing shows which of the two it is. In the second case "BoE" comes by itself. The few pieces that bind when you use them have no mark either.
+
+What you should know about them:
+
+- **A lock does not keep a vendor from buying the piece.** It only says that the piece is bound to your character. You can sell it to a vendor as before, and it counts in the bag panel as before.
+- **Boss loot has the lock too, although your group can still get it** for some hours. Only the tooltip of the piece tells you that.
+- **Only weapons and armor have marks.** Bags, recipes, mounts, the Hearthstone and everything else have none, also if they are bound or will be.
+- **A weapon or a piece of armor that starts a quest** has the "!" and no mark. One that is left over from a quest has the check and no mark.
+- **If a slot holds more than one,** only their number is there. So a bound stack, for example of Ice Threaded Arrows, has no lock.
+- **If you enchant a "BoE" piece in your bags,** it is bound from then on. "BoE" can stay there until something else changes in your bags.
+- **"BoE" is the same in every language of the game.** The tooltip of the switch in the [settings](#settings) explains it in the words of your game.
+- **There are no marks in the bank,** and none if another addon replaces the game's bags. Nothing in the game says so.
+
+The marks get dark together with their signs. You cannot switch them off alone, or choose another corner or size.
 
 ### Left over from a quest
 
@@ -184,7 +205,7 @@ In a fight these three do not open it: the chat says so, and the page does not o
 Every change counts at once and is kept. Until you change something, everything is as described above. Open with the bags, Item signs, Item highlight and Text Size count for all your characters, the switches of the two trackers only for the one you are playing. The first three stand under "Bags and Bag Panel".
 
 - **Open with the bags:** when this is off, the bag panel does not open with your bags. Open it with the coin at the top of your backpack or with `/baggregate`. It still closes with the last bag.
-- **Item signs:** the [signs on your items](#signs-on-your-items), all of them together. When this is off, no item has a sign or a check, and no tooltip has a line about left over items. Finished quests are still noted while it is off, so nothing is missing when you switch it on again. Point at it for a list of what each sign means. You cannot switch off the check alone, or choose another corner or size.
+- **Item signs:** the [signs on your items](#signs-on-your-items) and the marks ["BoE" and lock](#boe-and-soulbound), all of them together. When this is off, no item has a sign, a check or a mark, and no tooltip has a line about left over items. Finished quests are still noted while it is off, so nothing is missing when you switch it on again. Point at it for a list of what each sign and both marks mean. If you have set the size of the game's interface above 100%, this list can cover the box. A click on the box still works, but you see its tick only when the mouse has left. You cannot switch off the check or the marks alone, or choose another corner or size.
 - **Item highlight:** how the items of a row stand out in your bags while you point at it: Glow, Strong glow, White frame, Only darken the rest, or Off. With Off nothing changes in the bags, only the row and its part of the bar light up, and nothing says any more that some of the items are in closed bags. Six slots below it show the look, and the signs too while they are on.
 - **Text Size:** for the bag panel, the menu of Filter, the trackers and both histories. "Same as the game" follows Text Scale in the game's options. Any other choice replaces it. A row below it shows the size. The page itself, the tooltips and the boxes that ask do not follow this setting.
 - **Gold tracker** and **XP tracker** switch a tracker off and on, see below.
@@ -279,7 +300,7 @@ Type `/console scriptErrors 1` first, so that Lua errors show on screen.
 20. Open the bags. With combined and with separate bags there is a button with a gold coin left of the X, with separate ones only on the backpack. Click it: the bag panel closes, and the gold frame around the coin is gone. Click it again: both are back. Point at it: a tooltip says what the next click does. Then swap a bag in the bag bar, and switch between combined and separate bags in the menu of the bag's picture, each once with the panel open and once with it closed: panel and coin stay as they were. Close the bags and open them again: "Open with the bags" decides again.
 21. Run a session in the XP tracker for more than ten minutes, with kills and a quest. Press Pause, and note XP per hour and the four amounts. Press History and then Reset: the line under the bar says "Saved to the history.", and the session lights up in the list, with the place where you spent the most time, the day of its start, its length, its level, your character and that XP per hour. It has a bar. Point at its row: a tooltip shows Total, Kills, Quests and Other as you noted them. Click the red X: Cancel keeps the session. Click it again: Delete removes it, and it is still gone after `/reload`. Save another session of more than ten minutes and log in with a character whose level is far from it: the title names the levels near this character, the session is in the list without a bar, and its tooltip says why.
 22. Outside a dungeon, press Start in both trackers and wait for more than a minute. Then go in and stay longer than you were outside, with some loot and XP. Leave, press Reset in both and open both histories: the session has a blue swirl and the name of the dungeon, not that of the zone where you pressed Start. Point at its row: the dungeon stands first, with "(Dungeon)" behind its name, and below it the zone outside, each with its time. Together the times are not more than the length of the session. Click the red X: the question names the dungeon. Cancel keeps the session.
-23. Open the bags, combined and separate, and the keyring. Every item has a round sign in its upper right corner, and an empty slot has none. Move an item, split a stack and sort the bags: each item keeps its own sign, and none stays behind. Type something into the search field: the signs of the dark slots are dark too. Right-click a potion exactly on its sign: it is used. Open the page Baggregate beside the bags and point at "Item signs": a tooltip lists eleven signs with a word for each. Click the box: all signs are gone at once, in the preview too. Click it again: they are back.
+23. Open the bags, combined and separate, and the keyring. Every item has a round sign in its upper right corner, and an empty slot has none. A weapon or a piece of armor that binds when equipped has "BoE" in its lower right corner. If you want to keep it, wear it and take it off again: it has a lock there instead. Move an item, split a stack and sort the bags: each item keeps its own sign and mark, and none stays behind. Type something into the search field: the signs of the dark slots are dark too. Right-click a potion exactly on its sign: it is used. Open the page Baggregate beside the bags and point at "Item signs": a tooltip lists eleven signs with a word for each, and ends with two lines about the lock and "BoE". Click the box: all signs and marks are gone at once, in the preview too. Click it again: they are back.
 24. Collect one more than a quest asks for, of an item that only this quest needs, and hand the quest in. If one stays in your bags, it has a light sign with a dark check, and its tooltip ends with "Left over from" and the name of the quest. Type `/reload` and open the bags at once: the item has the "!" first, and the check after about five seconds.
 
 ## License
