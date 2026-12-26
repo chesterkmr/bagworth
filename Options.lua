@@ -29,7 +29,7 @@ local SAMPLE_AMOUNT = 42000
 
 -- On the page of the price row
 local ROW_BOX_LEFT, ROW_BOX_WIDTH, ROW_BOX_HEIGHT = 17, 630, 84
-local MAX_ROW_HEIGHT = 80 -- a higher row gets smaller, so that it fits into its box
+local MAX_ROW_HEIGHT = 80 -- with its plate. A higher row gets smaller, so that it fits into its box
 local SIGNS_LEFT, SIGN_COLUMN_WIDTH, SIGN_LINE_HEIGHT = 47, 208, 29
 local SIGNS_IN_COLUMN = 7
 local SIGN_LEFT, SIGN_SCALE = 34, 21 / 24 -- from its box. In the row a sign is 24 wide, and here 21
@@ -490,7 +490,7 @@ local function addRowPreview()
   table.insert(rowPage.drawers, function()
     local summary = ns.sumUpBags(bagItems)
     local plan, scale = ns.planFreeRow(row, ns.measurePriceRow(row, summary))
-    row:SetScale(math.min(scale, MAX_ROW_HEIGHT / plan.height))
+    row:SetScale(math.min(scale, MAX_ROW_HEIGHT / (plan.height + 2 * ns.ROW_PLATE_OVERHANG)))
     ns.arrangePriceRow(row, plan)
     ns.fillPriceRow(row, summary)
   end)

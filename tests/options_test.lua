@@ -585,6 +585,12 @@ local function newGame(saved, arrival, fields, texts)
       return rawget(object, "prices") and pageOf(object) == rowPage
     end)
   end
+  -- Its background, which reaches past it
+  function game.previewPlate()
+    return find("plate of the preview", function(object)
+      return object.atlas == "common-dropdown-bg" and object.parent == game.previewRow()
+    end)
+  end
   -- Its place on the page, what its middle says, and the names of its signs, by the order of their boxes
   function game.readPreview()
     local row, words, names = game.previewRow(), {}, {}
@@ -1649,19 +1655,21 @@ do
   -- Bags closed. The sword is worth 42 silver.
   for size, place in pairs({
     [80] = "117 89.6 430 28.8", [90] = "117 87.8 430 32.4", [100] = "117 86 430 36", [110] = "117 75.4 430 57.2",
-    [125] = "117 71.5 430 65", [150] = "117 65 430 78",
+    -- 52 high with 3 of its plate above and below it, so 87 at 150%. That is too much for 80, and it gets 80 / 58.
+    [125] = "117 71.5 430 65", [150] = "134.299 68.1379 395.402 71.7241",
   }) do
     game.list("Size").choose(size .. "%")
     expectEqual(("the preview at %d%%"):format(size), game.readPreview(),
       ("%s: Sell Price 42s: %s"):format(place, SIGNS_AT_FIRST))
   end
 
-  -- "All signs": at 150% 13 and 6 stand under the price in 3 lines of up to 10, so 30 + 10 + 72 = 112 high. That gets
-  -- 80 / 112 as large, and its 286.67 are 204.76 wide then.
+  -- "All signs": at 150% 13 and 6 stand under the price in 3 lines of up to 10, so 30 + 10 + 72 = 112 high. With its
+  -- plate that is 118, so it gets 80 / 118 as large, and its 286.67 are 194.35 wide then. The plate takes all the 80.
   game.account().rowSigns = copy(ALL_SIGNS)
   game.list("Size").choose("150%")
   expectEqual("the preview with all signs at 150%", game.readPreview(),
-    "229.619 64 204.762 80: Sell Price 42s: " .. EVERY_SIGN)
+    "234.825 66.0339 194.35 75.9322: Sell Price 42s: " .. EVERY_SIGN)
+  expectEqual("the plate with all signs at 150%", game.measure(game.previewPlate()), "228.045 64 207.91 80")
   game.list("Size").choose("100%")
   expectEqual("the preview with all signs", game.readPreview(), "117 78 430 52: Sell Price 42s: " .. EVERY_SIGN)
 
@@ -1715,7 +1723,8 @@ do
     "117 86 430 36: Sell Price 42s: " .. SIGNS_AT_FIRST)
 end
 
--- The row is always in its box, in the middle, and never wider than 430: every size and text size, signs and sums
+-- The row is always in its box with its plate, in the middle, and never wider than 430: every size and text size, signs
+-- and sums. The box is 84 high, and 2 of it stay free above and below.
 for _, signs in ipairs({ false, ALL_SIGNS, NO_SIGNS }) do
   for _, textSize in ipairs({ "small", "medium", "gigantic" }) do
     for _, price in ipairs({ 0, 4200, 1234567890 }) do
@@ -1728,7 +1737,9 @@ for _, signs in ipairs({ false, ALL_SIGNS, NO_SIGNS }) do
         game.list("Size").choose(size .. "%")
         local left, top, width, height = game.measure(game.previewRow()):match("(%S+) (%S+) (%S+) (%S+)")
         local at = ("%s, %s, %d, %d%%"):format(tostring(signs), textSize, price, size)
-        assert(tonumber(height) <= 80.001 and tonumber(width) <= 430.001, "too large for its box: " .. at)
+        assert(tonumber(width) <= 430.001, "too wide for its box: " .. at)
+        local plateHeight = game.measure(game.previewPlate()):match("(%S+)$")
+        assert(tonumber(plateHeight) <= 80.001, "too high for its box: " .. at)
         assert(math.abs(left + width / 2 - 332) < 0.01 and math.abs(top + height / 2 - 104) < 0.01,
           "not in the middle of its box: " .. at)
       end

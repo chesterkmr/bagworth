@@ -9,6 +9,7 @@ local _, ns = ...
 
 -- Sizes in units of the row. Those named TEXT are heights of letters at the normal Text Size.
 local PLATE_OVERHANG_X, PLATE_OVERHANG_Y = 10, 3 -- as in the game's menus
+ns.ROW_PLATE_OVERHANG = PLATE_OVERHANG_Y -- above and below the row, for its preview, which has to fit into a box
 local NAME_TEXT, WORD_TEXT, PRICE_TEXT = 10, 12, 15
 local NAME_HEIGHT, PRICE_HEIGHT = 12, 18 -- of the lines they stand in, as RowLayout.lua counts them
 local TEXT_PADDING = 3 -- left and right of a text that had to get smaller

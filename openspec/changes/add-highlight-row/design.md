@@ -220,7 +220,7 @@ Only the differences are saved, so a sign that a later version brings, or puts i
 - Its question is a dialog of its own, `BAGGREGATE_ROW_DEFAULTS`. Each page has its own `OnDefault`.
 - A box for a sign: `SettingsCheckboxTemplate`, whose hit area reaches over the sign and the name. No tooltip, so both scripts for it are taken off.
 - The sign has 24 in the row and gets the scale 21 / 24 here.
-- **The preview** watches the bags while the page is visible (decision 2). W = 430 / size, scale = size, and if height x size is above 80, 80 / height.
+- **The preview** watches the bags while the page is visible (decision 2). W = 430 / size, scale = size. The plate reaches 3 beyond the row above and below (sheet, "Parts"), so if (height + 6) x size is above 80, the scale is 80 / (height + 6). That is so at 150% already with the 12 signs of the start: the preview is then 72 high instead of 78.
 
 **24. The preview of Text Size shows the row "Items" of the gold tracker:** `ns.createRow` with `ITEMS`, the picture `Inv_misc_bag_08` and the gray border, as `Tracker.lua` makes it. The row of the bag panel that it shows today is gone. Name and amount follow Text Size as before.
 
@@ -257,6 +257,7 @@ Only the differences are saved, so a sign that a later version brings, or puts i
 | First page: everything from "Item signs" on moves up by 35 | Nothing moves, a row "Price row" with a button stands in the free place | decision 23 |
 | "States": signs at .38, .28 and .6 of their alpha | At this brightness, with alpha 1 | decision 8: the hole in a ring has to stay black |
 | Pointing while something loads: the sum at .65 | A sum of 0 is "Loading..." | decision 11: a zero would look final |
+| Preview: "Higher than 80: smaller" | Its plate counts too | decision 23: at 150% the plate would stick out of the box |
 
 ## Risks / Trade-offs
 
