@@ -3,8 +3,8 @@
 -- for questions, the functions of the game that the addon hooks, the menu of a button without a template, the parts of
 -- the game that only the button in the title bar of the bags, only the signs on the items, only the two histories, only
 -- the XP window or only the options page needs, the quests of the character, the mouse on the rows of a history, the
--- names in them with their signs, the way of the character from zone to zone, and the client's texts about loot and
--- kills.
+-- names in them with their signs, the way of the character from zone to zone, the client's texts about loot and kills,
+-- and the addon TradeSkillMaster.
 -- Not a test of its own.
 
 local standIns = {}
@@ -1802,6 +1802,104 @@ function standIns.newXPGlobals()
     HOURS_ABBR = "%d |4Hr:Hr;", MINUTES_ABBR = "%d |4Min:Min;", TIME_UNIT_DELIMITER = " ",
     LESS_THAN_ONE_MINUTE = "< 1 minute",
   }, character
+end
+
+-- The addon TradeSkillMaster, and what the game tells about it, for the globals of a test. It is not installed until
+-- the test says so. Also returns the addon:
+--   isInstalled, isSwitchedOn, isLoading, isLoaded: how the game has it
+--   run(): it has loaded, and has a price for Linen Cloth. So it has prices.
+--   prices: [name of an item] = what it answers for the price of one, nil for none. A function is called for it.
+--   names: [link] = the name of the item, false for a link that it cannot read. A function is called for it. The name
+--     of any other link is "i:" and the link.
+--   isBroken: true if every question raises an error
+--   guid: what UnitGUID returns
+--   errors: how many errors it has raised
+--   takeCounts(): how often each function was asked since the last time, as "name number, ..."
+-- It answers as TradeSkillMaster v4.15.15 does, App/API.lua:279, 323, 535-544. Whatever a test would say inside its
+-- functions the addon would swallow, so what must not happen there has to be seen in errors and takeCounts.
+function standIns.newTSMGlobals()
+  local tsm = { prices = {}, names = {}, errors = 0, guid = "Player-1-00000001" }
+  local counts = {}
+  local function count(name) counts[name] = (counts[name] or 0) + 1 end
+
+  function tsm.run()
+    tsm.isInstalled, tsm.isSwitchedOn, tsm.isLoaded = true, true, true
+    tsm.prices["i:2589"] = 22
+  end
+  function tsm.takeCounts()
+    local lines = {}
+    for name, times in pairs(counts) do table.insert(lines, name .. " " .. times) end
+    table.sort(lines)
+    counts = {}
+    return table.concat(lines, ", ")
+  end
+
+  local function resolve(answer)
+    if type(answer) == "function" then return answer() end
+    return answer
+  end
+  local answers = {
+    ToItemString = function(link)
+      assert(type(link) == "string", "a link has to be a text")
+      if tsm.names[link] == nil then return "i:" .. link end
+      return resolve(tsm.names[link]) or nil
+    end,
+    GetCustomPriceValue = function(source, itemString)
+      assert(type(itemString) == "string" and itemString:find("^i:"), "must be a TSM item string")
+      local price
+      if source == "first(DBMarket, DBRegionMarketAvg)" then price = resolve(tsm.prices[itemString]) end
+      if price == nil then return nil, "no value" end
+      return price
+    end,
+  }
+  local api = {}
+  for name, answer in pairs(answers) do
+    api[name] = function(...)
+      count(name)
+      local results = { pcall(answer, ...) }
+      if tsm.isBroken or not results[1] then
+        tsm.errors = tsm.errors + 1
+        error(name .. " has failed")
+      end
+      return results[2], results[3]
+    end
+  end
+
+  -- Blizzard_APIDocumentationGenerated/AddOnsDocumentation.lua:32, 98, 322
+  local function newQuestion(name, answer)
+    return function(addon, ...)
+      assert(addon == "TradeSkillMaster", "the addon asks about another addon")
+      count(name)
+      return answer(...)
+    end
+  end
+  return {
+    pcall = pcall, -- for the questions to TradeSkillMaster
+    C_AddOns = standIns.strict("C_AddOns", {
+      DoesAddOnExist = newQuestion("DoesAddOnExist", function() return tsm.isInstalled or false end),
+      IsAddOnLoaded = newQuestion("IsAddOnLoaded", function()
+        return tsm.isLoaded or tsm.isLoading or false, tsm.isLoaded or false
+      end),
+      GetAddOnEnableState = newQuestion("GetAddOnEnableState", function(character)
+        assert(tsm.isInstalled, "the addon asks whether an addon is switched on that is not there")
+        assert(rawequal(character, tsm.guid) and type(character) == "string", "a character that the game refuses")
+        return tsm.isSwitchedOn and 2 or 0
+      end),
+    }),
+    UnitGUID = function(unit)
+      assert(unit == "player", "the addon asks for someone else")
+      count("UnitGUID")
+      return tsm.guid
+    end,
+    -- Before it has loaded, there is no such table, or its functions raise errors. The addon has to know that.
+    TSM_API = setmetatable({}, {
+      __index = function(_, name)
+        assert(tsm.isLoaded, "the addon asks TradeSkillMaster before it has loaded")
+        return api[name]
+      end,
+      __newindex = function() error("the addon writes into TSM_API", 2) end,
+    }),
+  }, tsm
 end
 
 -- Everything of the game that only the options pages need, for the globals of a test. The words are those of the

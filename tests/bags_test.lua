@@ -25,8 +25,13 @@ end
 -- respond(item, answer, later): called in every price call, says when the item event fires.
 --   answer(success) fires it inside the call, later(success) on the next frame.
 local function newGame(bags, items, respond)
-  local game = { lists = {}, bagsRead = {} }
+  local game = { lists = {}, bagsRead = {}, listsForTSM = {} }
   local ns, frames, timers, lateEvents = {}, {}, {}, {}
+  -- The stand-in for TSM.lua. The mark on a list tells the test that it came here before it was handed on.
+  function ns.addTSMPrices(list)
+    table.insert(game.listsForTSM, list)
+    list.hasTSM = true
+  end
   local questions = {} -- the functions that were asked about an item or its slot
 
   function game.fire(event, ...)
@@ -52,6 +57,8 @@ local function newGame(bags, items, respond)
   end
 
   function game.stop(owner) ns.stopBagWatch(owner or "row") end
+
+  function game.scanNow() ns.scanBags() end
 
   function game.getVendorPrice(link) return ns.getVendorPrice(link) end
 
@@ -695,6 +702,80 @@ do
   game.start()
   game.play()
   expectEqual("stopping inside a price call", #game.lists, 0)
+end
+
+-- The second price: TSM.lua gets each list once, before those who watch the bags
+
+do
+  local told = {}
+  local function tell(list)
+    assert(list.hasTSM, "a list is handed on before TSM.lua had it")
+    table.insert(told, list)
+  end
+  local bags = bagsWith(CLOTH, SWORD)
+  local game = newGame(bags, { cloth = cloth(true), sword = sword(true) })
+  game.start(tell)
+  expectEqual("one owner, lists for TSM.lua", #game.listsForTSM, 1)
+  game.start(tell, "preview")
+  expectEqual("a second owner, lists for TSM.lua", #game.listsForTSM, 2)
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual("two owners and one bag change, lists for TSM.lua", #game.listsForTSM, 3)
+  expectEqual("two owners and one bag change, lists handed on", #told, 5)
+  expectEqual("the first owner has the list that TSM.lua had", told[4], game.listsForTSM[3])
+  expectEqual("the second owner has the list that TSM.lua had", told[5], game.listsForTSM[3])
+
+  bags[0] = {}
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual("empty bags, lists for TSM.lua", #game.listsForTSM, 4)
+  expectEqual("empty bags, items in the list", #game.listsForTSM[4], 0)
+  expectEqual("empty bags, the list handed on", told[7], game.listsForTSM[4])
+end
+
+do -- The last watch stops inside the scan
+  local game
+  game = newGame(bagsWith(CLOTH), { cloth = cloth(true) }, function() game.stop() end)
+  game.start()
+  game.play()
+  expectEqual("a scan for nobody, lists for TSM.lua", #game.listsForTSM, 0)
+end
+
+-- A scan because of a setting
+
+do
+  local items = { cloth = cloth(true), sword = sword(true) }
+  local bags = bagsWith(CLOTH)
+  local game = newGame(bags, items)
+  game.scanNow()
+  expectEqual("a scan while nobody watches, bags read", #game.bagsRead, 0)
+  expectEqual("a scan while nobody watches, lists for TSM.lua", #game.listsForTSM, 0)
+
+  local previews = {}
+  game.start()
+  expectEqual("what the game was asked by the first scan", game.takeQuestions(), WITH_QUALITY)
+  game.start(function(list) table.insert(previews, list) end, "preview")
+  game.takeQuestions()
+  bags[0][1] = SWORD
+  game.scanNow()
+  expectEqual("a scan because of a setting comes at once", #game.lists, 3)
+  expectEqual("a scan because of a setting sees the bags of now", pricesOf(game.lists[3]), "200")
+  expectEqual("a scan because of a setting, both get the same list", previews[2], game.lists[3])
+  expectEqual("a scan because of a setting, lists for TSM.lua", #game.listsForTSM, 3)
+  expectEqual("what the game was asked by it", game.takeQuestions(), WITH_QUALITY)
+  game.play()
+  expectEqual("no other scan comes after it", #game.lists, 3)
+
+  game.fire("BAG_UPDATE", 0)
+  game.scanNow()
+  game.play()
+  expectEqual("it replaces a scan that is due", #game.lists, 4)
+
+  game.stop()
+  game.stop("preview")
+  game.takeQuestions()
+  game.scanNow()
+  expectEqual("a scan after both have stopped", game.takeQuestions(), "")
 end
 
 print("bags_test: ok")

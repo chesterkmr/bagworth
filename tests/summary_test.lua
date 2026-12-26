@@ -1,6 +1,6 @@
 -- Run from the repo root: luajit tests/summary_test.lua
--- Loads Summary.lua the way the game does and checks the sums and groups of the price row, and the shares in the bar of
--- the gold tracker.
+-- Loads Summary.lua the way the game does and checks the sums and groups of the price row, by both prices, and the
+-- shares in the bar of the gold tracker.
 
 local ns = {}
 assert(loadfile("Summary.lua"))("Baggregate", ns)
@@ -50,9 +50,9 @@ local function item(quality, kind, count, price, mark)
   return { quality = quality, kind = kind, count = count, price = price, mark = mark }
 end
 
--- Compares everything as one text: "total | loading | number of stacks | group=value (its stacks, by their place in the
--- list) ...", the groups from 0 to 9 and then from A to Z.
-local function expectSums(name, items, expected)
+-- Compares the first sums as one text: "total | loading | number of stacks | group=value (its stacks, by their place in
+-- the list) ...", the groups from 0 to 9 and then from A to Z.
+local function expectFirstSums(name, items, expected)
   local summary = ns.sumUp(items)
   local places = {}
   for index, one in ipairs(items) do places[one] = index end
@@ -66,6 +66,37 @@ local function expectSums(name, items, expected)
   expectEqual(name, table.concat({
     summary.total, summary.loading, summary.count, table.concat(groups, ", "),
   }, " | "), expected)
+end
+
+-- The same for the second sums: "total | hasTSM | group=value ...".
+local function expectTSMSums(name, items, expected)
+  local summary = ns.sumUp(items)
+  local groups = {}
+  for key, group in pairs(summary.groups) do table.insert(groups, key .. "=" .. group.tsmValue) end
+  table.sort(groups)
+  expectEqual(name .. ", second price", table.concat({
+    summary.tsmTotal, tostring(summary.hasTSM), table.concat(groups, ", "),
+  }, " | "), expected)
+end
+
+-- Compares the first sums without a second price, and then again with one on every item.
+local function expectSums(name, items, expected)
+  expectFirstSums(name, items, expected)
+  local summary = ns.sumUp(items)
+  expectEqual(name .. ", second total without a second price", summary.tsmTotal, 0)
+  expectEqual(name .. ", hasTSM without a second price", summary.hasTSM, nil)
+  for key, group in pairs(summary.groups) do
+    expectEqual(("%s, second sum of %s without a second price"):format(name, key), group.tsmValue, 0)
+  end
+
+  items.hasTSM = true
+  local tsmTotal = 0
+  for index, one in ipairs(items) do
+    one.tsmPrice = 1000 * index + 1
+    tsmTotal = tsmTotal + one.tsmPrice * one.count
+  end
+  expectFirstSums(name .. ", with second prices", items, expected)
+  expectEqual(name .. ", second total", ns.sumUp(items).tsmTotal, tsmTotal)
 end
 
 for quality = 0, 8 do
@@ -106,5 +137,38 @@ expectSums("an unknown type", { item(COMMON, nil, 2, 10) }, "20 | 0 | 1 | 1=20 (
 expectSums("an unknown quality", { item(nil, "usable", 2, 10) }, "20 | 0 | 1 | usable=20 (1)")
 expectSums("nothing is known", { item(nil, nil, 1, LOADING) }, "0 | 1 | 1 | ")
 expectSums("bags without an item", {}, "0 | 0 | 0 | ")
+
+-- The second price beside the first
+
+-- Checks the first and the second sums of one list, of which TradeSkillMaster has prices.
+local function expectBoth(name, items, expected, expectedTSM)
+  items.hasTSM = true
+  expectFirstSums(name, items, expected)
+  expectTSMSums(name, items, expectedTSM)
+end
+local function withTSM(one, tsmPrice)
+  one.tsmPrice = tsmPrice
+  return one
+end
+
+expectBoth("20 cloth", { withTSM(item(COMMON, "material", 20, 13), 22) },
+  "260 | 0 | 1 | 1=260 (1), material=260 (1)", "440 | true | 1=440, material=440")
+expectBoth("lower than the vendor: an item without a second price is worth most", {
+  item(RARE, "weapon", 1, 100000, "bound"), withTSM(item(COMMON, "material", 10, 1000), 3000),
+}, "110000 | 0 | 2 | 1=10000 (2), 3=100000 (1), bound=100000 (1), material=10000 (2), weapon=100000 (1)",
+  "30000 | true | 1=30000, 3=0, bound=0, material=30000, weapon=0")
+expectBoth("dust that no vendor buys", { withTSM(item(UNCOMMON, "material", 3, 0), 1000) },
+  "0 | 0 | 1 | 2=0 (1), material=0 (1)", "3000 | true | 2=3000, material=3000")
+expectBoth("an item without a second price beside another one of its groups", {
+  withTSM(item(COMMON, "material", 2, 5), 7), item(COMMON, "material", 4, 5),
+}, "30 | 0 | 2 | 1=30 (1 2), material=30 (1 2)", "14 | true | 1=14, material=14")
+expectBoth("a left over item with both prices", { withTSM(item(COMMON, "leftover", 3, 25), 40) },
+  "75 | 0 | 1 | 1=75 (1), leftover=75 (1), quest=75 (1)", "120 | true | 1=120, leftover=120, quest=120")
+expectBoth("the game has not told the first price yet", { withTSM(item(COMMON, "material", 2, LOADING), 7) },
+  "0 | 1 | 1 | 1=0 (1), material=0 (1)", "14 | true | 1=14, material=14")
+expectBoth("a mark and a type of one item", { withTSM(item(UNCOMMON, "weapon", 1, 200, "boe"), 5000) },
+  "200 | 0 | 1 | 2=200 (1), boe=200 (1), weapon=200 (1)", "5000 | true | 2=5000, boe=5000, weapon=5000")
+expectBoth("empty bags", {}, "0 | 0 | 0 | ", "0 | true | ")
+expectTSMSums("no second price at all", { item(COMMON, "material", 2, 5) }, "0 | nil | 1=0, material=0")
 
 print("summary_test: ok")

@@ -577,7 +577,7 @@ local function newGame(bags, case)
     standIns.newHistoryGlobals(createFrame, game), standIns.newOptionsGlobals(game, createFrame, uiParent),
     standIns.newButtonGlobals(game), standIns.newXPGlobals(), tooltipGlobals, signGlobals,
     (standIns.newRowGlobals(game, createFrame, uiParent)),
-    standIns.texts.English,
+    (standIns.newTSMGlobals()), standIns.texts.English,
   }) do
     for name, value in pairs(values) do globals[name] = value end
   end

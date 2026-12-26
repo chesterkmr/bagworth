@@ -13,6 +13,7 @@
 
 Summary.lua
 Bags.lua
+TSM.lua
 Earnings.lua
 Zones.lua
 ItemTypes.lua

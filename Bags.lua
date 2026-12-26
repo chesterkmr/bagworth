@@ -93,6 +93,7 @@ local function scan()
     end
   end
 
+  ns.addTSMPrices(items)
   for _, callback in pairs(watchers) do
     callback(items)
   end
@@ -128,6 +129,8 @@ end)
 -- items: list of what ns.readSlot returns, in the order of the bags, each with three fields more: bag, slot, and price,
 -- which is copper for one item, nil while it is still loading, 0 when there is none.
 -- quality can be nil unless price is above 0.
+-- The list also has hasTSM: true while the second price is on and TradeSkillMaster has prices, else nil. Only with it
+-- does tsmPrice of an item count: copper for one item, nil if it has no such price or is left out.
 function ns.startBagWatch(owner, callback)
   watchers[owner] = callback
   eventFrame:RegisterEvent("BAG_UPDATE")
@@ -140,5 +143,12 @@ function ns.stopBagWatch(owner)
   if not next(watchers) then
     scanQueued = false
     eventFrame:UnregisterAllEvents()
+  end
+end
+
+-- Scans at once if anybody watches the bags. For a setting that changes what a scan hands on.
+function ns.scanBags()
+  if next(watchers) then
+    scan()
   end
 end

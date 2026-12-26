@@ -176,6 +176,30 @@ Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`
 - **An open zone with the name of a dungeon:** Blackrock Depths, Blackrock Spire and The Temple of Atal'Hakkar are also areas outside. So name and kind together tell two zones apart.
 - **Which zone lies around a dungeon** the client does not say: no map of a dungeon in UiMap, no encounter journal, no parent of its area.
 
+## Other addons
+
+Only `TSM.lua` asks. The addon TradeSkillMaster, TSM for short, has the folder name `TradeSkillMaster`.
+
+| Name | Facts | Source |
+|---|---|---|
+| `C_AddOns.DoesAddOnExist(name)` | Whether the addon is installed | `Docs/AddOnsDocumentation.lua:32` |
+| `C_AddOns.IsAddOnLoaded(name)` | Returns `loadedOrLoading, loaded`. Only the second value says that it runs | same file, `:322` |
+| `C_AddOns.GetAddOnEnableState(name, character)` | Whether it is switched on in the game's list of addons, as `Enum.AddOnEnableState`. Blizzard passes `UnitGUID("player")`. Takes no hidden value from an addon | same file, `:98`; `Blizzard_AddOnList/AddonList.lua:16, 28` |
+| `Enum.AddOnEnableState` | None 0, Some 1, All 2 | client dump, `LuaEnum.lua:287` |
+| `UnitGUID("player")` | The game's own name for the character. Can be nil or hidden, so ask `issecretvalue` before anything else touches it | `Docs/UnitDocumentation.lua:1241` |
+
+### Functions of TradeSkillMaster
+
+Not the game's. Read in the addon, v4.15.15. Numbers without a file are lines of its `App/API.lua`, other paths begin at its folder. `TSM_API` is there once the files of TSM have loaded, which is after ours (`:30`), and it has prices only since `PLAYER_LOGIN` (`LibTSMService/Source/AuctionDB/AuctionDB.lua:135-158`).
+
+| Name | Facts | Source |
+|---|---|---|
+| `TSM_API.ToItemString(link)` | The name that TSM gives to an item, such as `"i:2589"`, or nil if it cannot read the link. Raises an error for anything but a text | `:323` |
+| `TSM_API.GetCustomPriceValue(priceString, itemString)` | Whole copper for one item, or nil and a text, never 0. Raises an error for what is no item name of TSM, nil too, and before TSM has loaded | `:279, 535-544`; `LibTSMTypes/Source/CustomString/Internal/Object.lua:168-170, 187-188` |
+
+- **An error inside `GetCustomPriceValue` harms TSM itself:** it counts how deep its price strings are nested, and the count stays one too high. At 100 it gives no price any more, also not in its own windows, and writes a line into the chat. `pcall` does not help against that (`Object.lua:172-182` in the same folder, `LibTSMApp/Source/Price/CustomPrice.lua:212-217`). So `TSM.lua` stops after five errors.
+- The market prices come only from the desktop app of TSM, and TSM reads them only at a login or `/reload`.
+
 ## Color, text and money
 
 | Name | Facts | Source |

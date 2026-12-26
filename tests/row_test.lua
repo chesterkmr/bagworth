@@ -475,6 +475,7 @@ local function newGame(case)
   for name, value in pairs(signGlobals) do globals[name] = value end
   for index = 1, KEYRING do globals["ContainerFrame" .. index] = windows[index].window end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
+  for name, value in pairs(standIns.newTSMGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
   for name, text in pairs(case.texts or {}) do globals[name] = text end
   local writable = standIns.newWritable(toc)
