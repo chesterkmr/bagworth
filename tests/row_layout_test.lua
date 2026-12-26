@@ -234,7 +234,7 @@ local function expectSpot(name, bags, expected)
   if spot.side == "over" then
     place.bottom = math.min(place.bottom, bags.screenHeight - place.height) -- the client pushes it down
   elseif spot.side ~= "above" then
-    place.bottom = column.top - place.height
+    place.bottom = math.min(column.top, bags.screenHeight) - place.height -- the same, if the bags are that high
     place.left = spot.side == "left" and column.left - 11 - place.width or column.right + 11
   end
   for edge, number in pairs({ left = left, bottom = bottom, width = width, height = height }) do
@@ -248,6 +248,8 @@ local function expectSpot(name, bags, expected)
       or place.bottom >= other.top or place.bottom + place.height <= other.bottom, name .. ": the row covers something")
   end
 end
+
+expectEqual("the sizes to choose from", table.concat(ns.ROW_SIZES, " "), table.concat(SIZES, " "))
 
 -- Combined bags. The row above them is 36 high, and 28.8 at 80%.
 for slots, top in pairs({ [56] = 435, [80] = 519, [96] = 603 }) do
@@ -277,6 +279,35 @@ expectSpot("the first column has room", newBags(100, { { "right", SEPARATE, 576 
   { "above", "right", 1, 1177.33, 584, 178, 88 }) -- of 16
 expectSpot("both columns are full", newBags(100, { { "right", SEPARATE, 761 }, { "left", SEPARATE, 740 } }),
   { "left", "left", 1, 799.33, 652, 178, 88 })
+
+-- A backpack and three bags of 8, and no other: 85 + 263 + 3 * (8 + 136) = 780, which is 12 above the screen. The row
+-- beside them ends at the edge of the screen: 768 - 88 = 680. Over them at 80% it is 178 / .8 = 222.5 wide and 88 high
+-- in its own units: 768 - 70.4 = 697.6.
+local function highBag(right) return { "bag", SEPARATE, 780, right = right } end
+expectSpot("a column higher than the screen", newBags(100, { highBag() }),
+  { "left", "bag", 1, 988.33, 680, 178, 88 })
+expectSpot("a column higher than the screen, with the bank beside the row", newBags(100, { highBag() }, {
+  bank = { 16, 988, 650, 200 },
+}), { "left", "bag", 1, 988.33, 680, 178, 88 })
+expectSpot("a column higher than the screen, with the bank on the left", newBags(100, { highBag(800) }, {
+  bank = { 16, 500, 650, 200 }, -- the row would begin at 800 - 178 - 189 = 433
+}), { "right", "bag", 1, 811, 680, 178, 88 })
+expectSpot("a column higher than the screen, at the left edge", newBags(100, { highBag(366) }), -- 1 too few
+  { "right", "bag", 1, 377, 680, 178, 88 })
+expectSpot("a column higher than the screen, without room at a side", newBags(100, { highBag() }, {
+  bank = { 16, 989, 650, 200 },
+}), { "over", "bag", 0.8, 1177.33, 697.6, 178, 70.4 })
+-- At every interface scale, and with bags that the game has shrunk to any size, rounding must not put the edge of the
+-- row above that of the screen.
+for percent = 64, 115 do
+  for scale = 75, 100 do
+    local height = 768 / (percent / 100)
+    local bags = newBags(100, { { "bag", SEPARATE, height + 12, scale = scale / 100 } })
+    bags.screenHeight = height
+    expectEqual(("higher than the screen at %d%%, bags of %d%%"):format(percent, scale),
+      ns.findPriceRowSpot(bags, layOutAtFirst).side, "left")
+  end
+end
 
 -- 83.83 are free above the first column, which is enough for 90%: 79.2.
 expectSpot("a smaller size", newBags(115, { { "right", SEPARATE, 576 } }),

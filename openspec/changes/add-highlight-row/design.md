@@ -149,14 +149,15 @@ The bag panel lives in `UI.lua`, together with the parts that all our windows sh
 `bags` has the columns from the right to the left, each with its left and right edge, the top of its highest window, that window and its scale; the list of what is in the way, bags and bank; the size of the screen; where the action bars at the right edge begin; the right edge of the open bank; and the chosen size. `getLayout(width, size)` calls decision 9.
 
 1. For each size from the chosen one down to 80, and for each column from the right: above it, as wide as it. The scale is that of the bags times the size, at least .75, and W is the width divided by the scale.
-2. Left of the leftmost column, 11 beside, upper edges in line with its highest window, at the chosen size, 178 times the scale of the bags wide. Has room if it is right of the bank and of the edge of the screen.
-3. Right of the rightmost column in the same way. Ends before the action bars.
+2. Left of the leftmost column, 11 beside, upper edges in line with its highest window, but not above the upper edge of the screen, at the chosen size, 178 times the scale of the bags wide. Has room if it is right of the bank and of the edge of the screen.
+3. Right of the rightmost column in the same way, also not above the upper edge of the screen. Ends before the action bars.
 4. Over the leftmost column: as 2, but at 80%, with the left edges in line and 8 above. The client pushes it down onto the screen.
 
 - "Has room" for 1 to 3 also means that it touches nothing in the way and is on the screen from top to bottom.
+- **A column can be higher than the screen.** A backpack and three bags of 8 slots reach 780 of 768 at an interface scale of 100%. Without the limit in 2 and 3 the row would lie over them, although there is room beside them.
 - **Sizes come first, columns second.** The sheet names both rules and not which goes first. What the player has chosen counts more than over which bag the row stands.
 - **In 4 the narrow form too.** The sheet does not say. As wide as the bags, the row would cover the coin and the X.
-- `PriceRow.lua` applies it: scale, size, then one anchor, at the lower left corner above the bags, else at the upper corner beside them. The numbers 8 and 11 are divided by the scale of the row, because offsets count in units of the frame that is anchored (R, "Offsets"). The row hangs on the bag window, never the other way round.
+- `PriceRow.lua` applies it: scale, size, then one anchor, at the lower left corner above the bags, else at the upper corner beside them. The numbers 8 and 11 are divided by the scale of the row, because offsets count in units of the frame that is anchored (R, "Offsets"). Beside a column that is higher than the screen this anchor alone would put the row above the screen: the client pushes it down, because the row is clamped (decision 12). The row hangs on the bag window, never the other way round.
 - With 128 slots at an interface scale of 100% rule 1 finds a place at 80%: 28.8 high in 31. The sheet names 128 slots as its example for rule 2. That holds above 100%.
 
 **15. Opening, closing and the front** are today's `followBags` and `queueLook`, moved with their comments and with `arrange()` instead of `place(true)`: `leftOpen`, the hidden interface, the look on the next frame, and raising the row once, only in case 4 (decisions 8 and 9 of `add-bag-button`). `ns.startPriceRow()` connects them, sets up the menu and is called by `onAddonLoaded` in `UI.lua`, where the panel is connected today. `ns.togglePriceRow()` replaces `ns.togglePanel()`.
@@ -248,6 +249,7 @@ Only the differences are saved, so a sign that a later version brings, or puts i
 | Menu "without room below it" | The game does it | R |
 | 128 slots as the example for no room | At an interface scale of 100% or less one line still fits above them at 80%, 28.8 high in 31. Above 100% nothing fits | decision 14 |
 | "Else above, held on the screen" | in the narrow form, at 80% | decision 14 |
+| Left or right of the bags "upper edges in line" | Not above the upper edge of the screen | decision 14: a column of bags can be higher than the screen |
 | First page: everything from "Item signs" on moves up by 35 | Nothing moves, a row "Price row" with a button stands in the free place | decision 23 |
 | Pointing while something loads: the sum at .65 | A sum of 0 is "Loading..." | decision 11: a zero would look final |
 

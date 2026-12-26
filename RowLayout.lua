@@ -92,8 +92,9 @@ end
 local GAP_ABOVE_BAGS, GAP_BESIDE_BAGS = 8, 11
 local NARROW_WIDTH = 178 -- of a separate bag before the game shrinks it
 local MIN_SCALE = 0.75
-local SIZES = { 150, 125, 110, 100, 90, 80 } -- in percent of the bags
-local SMALLEST_SIZE = SIZES[#SIZES]
+-- What the player can choose from, in percent of the bags. Also for the setting and its list on the options page.
+ns.ROW_SIZES = { 80, 90, 100, 110, 125, 150 }
+local SMALLEST_SIZE = ns.ROW_SIZES[1]
 
 -- Finds the place of the row beside the open bags. bags, with all edges in units of the screen:
 --   columns: the columns of bag windows from the right to the left, each { left, right, top, window, scale }.
@@ -106,7 +107,8 @@ local SMALLEST_SIZE = SIZES[#SIZES]
 -- getLayout(width, size): what ns.layOutPriceRow returns for that width and size.
 -- Returns { side, window, scale, plan }:
 --   side: "above", "left" or "right" of the window, or "over" it without room at any of them. Then it belongs above the
---     window, and the client has to push it down onto the screen.
+--     window, and the client has to push it down onto the screen. On the left and on the right the upper edges are in
+--     line, but never above the screen: bags can be higher than that, and there too the client pushes the row down.
 --   scale: that of the row
 --   plan: what getLayout has returned
 function ns.findPriceRowSpot(bags, getLayout)
@@ -115,20 +117,22 @@ function ns.findPriceRowSpot(bags, getLayout)
     local scale = math.max(MIN_SCALE, column.scale * size / 100)
     local plan = getLayout(width / scale, scale / column.scale)
     local height = plan.height * scale
-    local bottom = column.top - height
+    local top = math.min(column.top, bags.screenHeight)
     if side == "above" then
-      bottom = column.top + GAP_ABOVE_BAGS
+      top = column.top + GAP_ABOVE_BAGS + height
     end
+    local bottom = top - height
 
-    local isFree = bottom >= 0 and bottom + height <= bags.screenHeight
+    local isFree = bottom >= 0 and top <= bags.screenHeight
     for _, other in ipairs(bags.inTheWay) do
       isFree = isFree and not (left < other.right and left + width > other.left
-        and bottom < other.top and bottom + height > other.bottom)
+        and bottom < other.top and top > other.bottom)
     end
     return { side = side, window = column.window, scale = scale, plan = plan }, isFree
   end
 
-  for _, size in ipairs(SIZES) do
+  for index = #ns.ROW_SIZES, 1, -1 do
+    local size = ns.ROW_SIZES[index]
     if size <= bags.size then
       for _, column in ipairs(bags.columns) do
         local spot, isFree = lookAt("above", column, column.left, column.right - column.left, size)
