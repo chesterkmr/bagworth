@@ -25,7 +25,7 @@ Until the player has dragged it, the history SHALL open beside the gold tracker,
 
 #### Scenario: No room
 - **WHEN** both trackers and the price row are open, the row left of very large bags, at the largest text size, and there is no room left for the history, not even to the right of the bags
-- **THEN** it ends just before the price row and lies over the trackers
+- **THEN** it ends just before the price row or the bags, whichever is in its way, and lies over the trackers
 
 #### Scenario: Dragged
 - **WHEN** the player drags the history, closes it and opens it again

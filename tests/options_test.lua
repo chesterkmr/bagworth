@@ -1,8 +1,8 @@
 -- Run from the repo root: luajit tests/options_test.lua
--- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, opens the page of the
--- addon in the game's options, clicks and points at what is on it, answers its questions, and looks at what it shows
--- and saves and at what becomes of the other windows. Also at the ways to the page. What the TOC lets the game save is
--- copied from one login to the next. The stand-ins stop the test at any global name they do not have.
+-- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, opens the two pages of
+-- the addon in the game's options, clicks and points at what is on them, answers their questions, and looks at what
+-- they show and save and at what becomes of the other windows. Also at the ways to the pages. What the TOC lets the
+-- game save is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -22,7 +22,7 @@ local WINDOWS = { "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "Ba
 -- The glows of new items: Blizzard_Colors/Mainline/ColorConstants.lua:52-61
 local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "bags-glow-blue" }
 local SLOT_SIZE = 37
--- The signs of the preview, by their picture
+-- The signs of the first preview, by their picture
 local SIGNS = {
   ["bags-junkcoin"] = "coin", QuestNormal = "!", ["Warfronts-BaseMapIcons-Empty-Armory"] = "shield",
   Crosshair_Attack_32 = "sword", ["checkmark-minimal"] = "check",
@@ -68,7 +68,7 @@ end
 
 -- saved: { account, character }, the two saved tables. arrival: "login", also if left out, or "reload".
 -- fields: what differs from a character of level 20 with 500 of 1,000 XP. texts: texts of the client that differ.
--- The bags hold one Uncommon item with a vendor price, in the first of two slots.
+-- The bags hold one Uncommon item with a vendor price, in the first of two slots, until a test calls game.changeBags.
 local function newGame(saved, arrival, fields, texts)
   local game = { sounds = {}, chat = {}, scale = 1, isColorblind = false, isBagOpen = false }
   local now = 1000
@@ -89,10 +89,10 @@ local function newGame(saved, arrival, fields, texts)
   uiParent:SetSize(SCREEN_WIDTH, SCREEN_HEIGHT)
   local edgesOf = standIns.addPlaces(game, Own, uiParent)
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
-  function Own:GetStringHeight() return (getLineHeight(self)) end
+  standIns.addLetters(Own, getLineHeight, LETTER_WIDTH)
+  local getTextWidth = Own.GetUnboundedStringWidthForText
   function Own:GetUnboundedStringWidthForText(text)
-    text = text:gsub("|4(.-):.-;", "%1") -- of the words in a grammar code the client shows only one
-    return #text * self:GetStringHeight() * LETTER_WIDTH
+    return getTextWidth(self, (text:gsub("|4(.-):.-;", "%1"))) -- of the words in a grammar code only one is shown
   end
   function Own:GetUnboundedStringWidth() return self:GetUnboundedStringWidthForText(self.text) end
   function Own:SetAtlas(atlas) self.atlas = atlas end
@@ -102,6 +102,7 @@ local function newGame(saved, arrival, fields, texts)
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:SetValue(value) self.value = value end
   function Own:SetWordWrap(wraps) self.wraps = wraps end
+  function Own:SetHitRectInsets(left, right, top, bottom) self.insets = { left, right, top, bottom } end
   -- A new parent changes the level of a frame, and maybe of all in it: Blizzard_SharedXMLBase/FrameUtil.lua:591-600
   function Own:SetParent(parent)
     self.parent = parent
@@ -233,8 +234,13 @@ local function newGame(saved, arrival, fields, texts)
   local writable = standIns.newWritable(toc)
   local environment = strict("_G", globals, writable)
   globals._G = environment
+  local watchers = {} -- of the bags
   local ns = {
-    startBagWatch = function(_, callback) callback(bagItems) end, stopBagWatch = doNothing,
+    startBagWatch = function(owner, callback)
+      watchers[owner] = callback
+      callback(bagItems)
+    end,
+    stopBagWatch = function(owner) watchers[owner] = nil end,
     getVendorPrice = function() return 50 end,
     readSlot = function(_, slot)
       return slot == 1 and { itemID = 1, quality = 2, count = 1, isBound = true, classID = 2 } or nil
@@ -295,12 +301,20 @@ local function newGame(saved, arrival, fields, texts)
     colors[quality], bagColors[quality] = color, color
     triggerEvent(nil, "ColorManager.OnColorDataUpdated")
   end
-  -- Whether the page listens to the changes of the two settings of the game that it shows
-  function game.isPageListening()
-    local colorCallbacks, colorblindCallbacks = callbacks["ColorManager.OnColorDataUpdated"], callbacks.colorblindMode
-    expectEqual("the page listens to both or to none", colorCallbacks[game.options.page] ~= nil,
-      colorblindCallbacks[game.options.page] ~= nil)
-    return colorCallbacks[game.options.page] ~= nil
+  -- Whether this page listens to the changes of the two settings of the game that it shows. The page of the price row
+  -- also listens to our Text Size and watches the bags, for its preview.
+  function game.isPageListening(page)
+    local function hears(event) return callbacks[event] ~= nil and callbacks[event][page] ~= nil end
+    local isListening, hasRow = hears("ColorManager.OnColorDataUpdated"), page == game.options.rowPage
+    expectEqual("the page listens to both or to none", hears("colorblindMode"), isListening)
+    expectEqual("the page listens to our Text Size", hears("Baggregate.TextSize"), hasRow and isListening)
+    expectEqual("the page watches the bags", watchers[page] ~= nil, hasRow and isListening)
+    return isListening
+  end
+  -- Gives the bags other items, as startBagWatch in Bags.lua describes them.
+  function game.changeBags(items)
+    bagItems = items
+    for _, callback in pairs(copy(watchers)) do callback(items) end
   end
   -- Whether any frame of the addon listens to this event
   function game.isHeard(event)
@@ -413,9 +427,9 @@ local function newGame(saved, arrival, fields, texts)
   end
   game.tooltip = tooltip.read
 
-  -- The page
+  -- The pages
 
-  local page = game.options.page
+  local mainPage, rowPage = game.options.page, game.options.rowPage
 
   local function find(what, accepts)
     for _, object in ipairs(created) do
@@ -424,14 +438,16 @@ local function newGame(saved, arrival, fields, texts)
     error("there is no " .. what)
   end
   -- rawget: what lies over a bag slot hangs on a window of the game, where the walk ends
-  local function isInPage(object)
-    return object ~= nil and (object == page or isInPage(rawget(object, "parent")))
+  local function pageOf(object) -- nil outside of both
+    while object ~= nil and object ~= mainPage and object ~= rowPage do object = rawget(object, "parent") end
+    return object
   end
   -- label: of the row, or for the previews "Item highlight" and "Text Size" with "Preview " before it
   local function rowOf(label)
     local above = label:match("^Preview (.+)")
     local function isLabel(object, text)
-      return object.text == text and object.font ~= nil and object.parent ~= nil and object.parent.parent == page
+      local page = object.font ~= nil and object.parent ~= nil and object.parent.parent
+      return object.text == text and (page == mainPage or page == rowPage)
     end
     local row = find("row " .. label, function(object) return isLabel(object, above or label) end).parent
     if not above then return row end
@@ -455,9 +471,11 @@ local function newGame(saved, arrival, fields, texts)
   function game.half(label)
     return partOf(label, "half", function(object) return object.takesMouse and not object.template end)
   end
-  function game.button(word)
+  -- page: the first one if left out
+  function game.button(word, page)
     return find("button " .. word, function(object)
-      return object.template == "UIPanelButtonTemplate" and object.text == word and isInPage(object)
+      return object.template == "UIPanelButtonTemplate" and object.text == word
+        and pageOf(object) == (page or mainPage)
     end)
   end
 
@@ -471,41 +489,112 @@ local function newGame(saved, arrival, fields, texts)
     assert(half:IsVisible(), "there is no label in sight")
     half.scripts.OnMouseUp(half, "LeftButton")
   end
-  function game.pressPage(word) clickButton(game.button(word), word) end
+  function game.pressPage(word, page) clickButton(game.button(word, page), word) end
 
-  -- What the page shows, from top to bottom, also what it showed last when it is closed. A note stands in brackets.
+  -- What the pages show, from top to bottom, also what they showed last when they are closed
+
+  local function readBox(label) -- a note stands in brackets
+    local note = game.note(label)
+    return (game.box(label).isChecked and "on" or "off") .. (note ~= "" and " (" .. note .. ")" or "")
+  end
   function game.read()
-    local function readBox(label)
-      local note = game.note(label)
-      return (game.box(label).isChecked and "on" or "off") .. (note ~= "" and " (" .. note .. ")" or "")
-    end
     return table.concat({
-      readBox("Open with the bags"), readBox("Item signs"), game.list("Item highlight").read(),
-      readBox("Gold tracker"), readBox("XP tracker"), game.list("Text Size").read(),
-      game.button("Reset Position").isDisabled and "gray" or "can be reset",
+      readBox("Item signs"), game.list("Item highlight").read(), readBox("Gold tracker"), readBox("XP tracker"),
+      game.list("Text Size").read(), game.button("Reset Position").isDisabled and "gray" or "can be reset",
     }, ", ")
   end
+  -- The page of the price row, with the names of the signs that are in it
+  function game.readRow()
+    local names = {}
+    for _, sign in ipairs(game.signBoxes()) do
+      if sign.box.isChecked then table.insert(names, sign.name.text) end
+    end
+    return ("%s, %s, %s"):format(readBox("Open with the bags"), game.list("Size").read(), table.concat(names, "/"))
+  end
 
-  -- Of a part of the page: left, top, width and height, from the upper left corner of the page
+  -- The boxes for the signs of the price row, from top to bottom and from left to right, each { box, sign, name }
+  function game.signBoxes()
+    local signs = {}
+    for _, object in ipairs(created) do
+      if object.template == "SettingsCheckboxTemplate" and object.parent == rowPage then
+        local function findIn(what, accepts)
+          return find(what, function(part) return part.parent == object and accepts(part) end)
+        end
+        table.insert(signs, {
+          box = object, name = findIn("name", function(part) return part.font == "GameFontNormal" end),
+          sign = findIn("sign", function(part) return rawget(part, "rim") end),
+        })
+      end
+    end
+    return signs
+  end
+  function game.signBox(name)
+    for _, sign in ipairs(game.signBoxes()) do
+      if sign.name.text == name then return sign end
+    end
+    error("there is no box for " .. name)
+  end
+  -- Clicks a place on the page of the price row, from its upper left corner. Only what takes the mouse hears of it.
+  function game.clickRowPage(x, y)
+    local taker
+    for _, object in ipairs(created) do
+      local takesMouse = object.takesMouse or object.template == "SettingsCheckboxTemplate"
+      if takesMouse and pageOf(object) == rowPage and object:IsVisible() then
+        local left, right, top, bottom = edgesOf(object)
+        local insets = object.insets or { 0, 0, 0, 0 }
+        left, right = left - rowPage:GetLeft() + insets[1], right - rowPage:GetLeft() - insets[2]
+        top, bottom = rowPage:GetTop() - top + insets[3], rowPage:GetTop() - bottom - insets[4]
+        if x > left and x < right and y > top and y < bottom then
+          assert(not taker, "two parts of the page want the same click")
+          taker = object
+        end
+      end
+    end
+    if taker and taker.Click then taker:Click() end
+  end
+
+  -- Of a part of a page: left, top, width and height, from the upper left corner of the page
   function game.measure(object)
+    local page = pageOf(object)
     local left, right, top, bottom = edgesOf(object)
     return ("%g %g %g %g"):format(left - page:GetLeft(), page:GetTop() - top, right - left, top - bottom)
   end
   -- Every part of the page that has a place, with its place, and how far down the lowest one reaches. Without the
-  -- texts of the sample, which grow with our Text Size.
-  function game.measureAll()
+  -- texts of the sample, which grow with our Text Size. A sign that is not in the price row has no place.
+  function game.measureAll(page)
     local places, lowest = {}, 0
+    page = page or mainPage
     for index, object in ipairs(created) do
-      local isPlaced = object.points or object.covers
-      if isInPage(object.parent) and isPlaced and not (object.font or ""):find("^BaggregateFont") then
+      local isPlaced = (object.points or object.covers) and (page == mainPage or object:IsVisible())
+      if pageOf(object.parent) == page and isPlaced and not (object.font or ""):find("^BaggregateFont") then
         table.insert(places, index .. ": " .. game.measure(object))
         lowest = math.max(lowest, page:GetTop() - select(4, edgesOf(object)))
       end
     end
     return table.concat(places, "\n"), lowest
   end
-  function game.textIn(text)
-    return find("text " .. text, function(object) return object.text == text and isInPage(object) end)
+  function game.textIn(text, page)
+    return find("text " .. text, function(object)
+      return object.text == text and pageOf(object) == (page or mainPage)
+    end)
+  end
+
+  -- The row in the preview of its page
+  function game.previewRow()
+    return find("preview of the price row", function(object)
+      return rawget(object, "prices") and pageOf(object) == rowPage
+    end)
+  end
+  -- Its place on the page, what its middle says, and the names of its signs, by the order of their boxes
+  function game.readPreview()
+    local row, words, names = game.previewRow(), {}, {}
+    for _, text in ipairs({ row.name, row.prices[1].sum, row.prices[1].word }) do
+      if text:IsVisible() then table.insert(words, text.text) end
+    end
+    for _, sign in ipairs(ns.rowSigns) do
+      if row.signs[sign.key]:IsVisible() then table.insert(names, ns.getSignName(sign.key)) end
+    end
+    return ("%s: %s: %s"):format(game.measure(row), table.concat(words, " "), table.concat(names, "/"))
   end
   function game.childrenOf(label, accepts)
     local children, row = {}, rowOf(label)
@@ -604,7 +693,7 @@ local function newGame(saved, arrival, fields, texts)
     end
     return table.concat(signs, ", ")
   end
-  -- The name of the sample, its amount, the red part of the color of its border, and how high both texts are
+  -- The name of the sample, its amount, the red part of the color of its gray border, and how high both texts are
   function game.sample()
     local row = game.childrenOf("Preview Text Size", function(object) return object.amount end)[1]
     return ("%s, %s, %s, %g %g"):format(row.name.text, row.amount.text, row.border.tint:match("^%S+"),
@@ -637,16 +726,25 @@ local function newGame(saved, arrival, fields, texts)
   return game
 end
 
--- Logs in and opens the page.
+-- Logs in and opens the first page.
 local function openPage(...)
   local game = newGame(...)
   game.options.show()
   return game
 end
+-- The same with the page of the price row
+local function openRowPage(...)
+  local game = newGame(...)
+  game.options.show(game.options.rowPage)
+  return game
+end
 
 local PAUSED = "Your session is paused."
 local KEPT, HISTORY_KEPT = "Your session is paused and kept, and so is the history.", "The history is kept."
-local AT_FIRST = "on, on, Glow >, on, on, Same as the game >, gray" -- as game.read() says it
+local AT_FIRST = "on, Glow >, on, on, Same as the game >, gray" -- as game.read() says it
+local RARITIES = "Poor/Common/Uncommon/Rare/Epic/Legendary"
+local SIGNS_AT_FIRST = "Weapons/Armor/Consumables/Reagents/Recipes/Quest Items/" .. RARITIES
+local ROW_AT_FIRST = "on, < 100% >, " .. SIGNS_AT_FIRST -- as game.readRow() says it
 local IN_A_FIGHT = "Baggregate: You can't do that while in combat"
 
 -- The first preview at first, as game.slots() and game.signs() say it. The colors are those of this test: 0.66 is the
@@ -655,57 +753,69 @@ local GLOWING = "no border *, 0.66 ., 0.66 *, 0.2 *, no border ., 0.3 *"
 local SIGNED = "coin 0, ! 0.07 ., check 0.07, shield 0.2 BoE, coin 0 ., sword 0.3 lock"
 local UNSIGNED = "none, none, none, none, none, none"
 
--- The places, all from the build sheet
+-- The places, all from the build sheets of add-options-page, mark-item-types and add-highlight-row. The last one moves
+-- the rows of the first page up. Its design.md, decision 23, leaves them where they are.
 
-do
-  local game = openPage()
-  local page = game.options.page
-  expectEqual("name of the page", game.options.name, "Baggregate")
-  expectEqual("size of the page", page:GetWidth() .. " " .. page:GetHeight(), "665 601")
-  expectEqual("the page at first", game.read(), AT_FIRST)
-
-  local function expectText(text, font, place)
-    local object = game.textIn(text)
-    expectEqual("font of " .. text, object.font, font)
-    expectEqual("place of " .. text, game.measure(object), place)
-  end
-  expectText("Baggregate", "GameFontHighlightHuge", "7 22 100 20")
-  expectEqual("Defaults", game.measure(game.button("Defaults")), "533 16 96 22")
-  expectEqual("the line", game.measure((function()
+-- What both pages have alike. page: the page. name: what stands above it
+local function expectHead(game, page, name)
+  expectEqual("size of the page " .. name, page:GetWidth() .. " " .. page:GetHeight(), "665 601")
+  local title = game.textIn(name, page)
+  expectEqual("font of " .. name, title.font, "GameFontHighlightHuge")
+  expectEqual("place of " .. name, game.measure(title), ("7 22 %g 20"):format(#name * 20 * LETTER_WIDTH))
+  expectEqual("Defaults of " .. name, game.measure(game.button("Defaults", page)), "533 16 96 22")
+  expectEqual("the line of " .. name, game.measure((function()
     for _, object in ipairs(game.created) do
       if object.atlas == "Options_HorizontalDivider" and object.parent == page then return object end
     end
   end)()), "17.5 50 630 1")
-  expectText("Bags and Bag Panel", "GameFontHighlightLarge", "17 78 144 16")
-  expectText("Trackers of This Character", "GameFontHighlightLarge", "17 299 208 16")
-  expectText("All Windows", "GameFontHighlightLarge", "17 423 88 16")
-
-  for label, top in pairs({
-    ["Open with the bags"] = 116, ["Item signs"] = 151, ["Item highlight"] = 186, ["Gold tracker"] = 337,
-    ["XP tracker"] = 372, ["Text Size"] = 461, ["Window positions"] = 558,
-  }) do
-    expectText(label, "GameFontNormal", ("47 %g 195.5 12"):format(top + 7))
-    expectEqual(label .. " wraps", game.textIn(label).wraps, false)
+end
+local function expectHeading(game, page, text, top)
+  local heading = game.textIn(text, page)
+  expectEqual("font of " .. text, heading.font, "GameFontHighlightLarge")
+  expectEqual("place of " .. text, game.measure(heading), ("17 %g %g 16"):format(top, #text * 16 * LETTER_WIDTH))
+end
+-- rows, boxes, lists: [label] = upper edge of the row, for all rows, for those with a box and for those with a list
+local function expectRows(game, page, rows, boxes, lists)
+  for label, top in pairs(rows) do
+    local text = game.textIn(label, page)
+    expectEqual("font of " .. label, text.font, "GameFontNormal")
+    expectEqual("place of " .. label, game.measure(text), ("47 %g 195.5 12"):format(top + 7))
+    expectEqual(label .. " wraps", text.wraps, false)
     local half = game.half(label)
     expectEqual("row " .. label, game.measure(half.parent), ("10 %g 635 26"):format(top))
     expectEqual("half of " .. label, game.measure(half), ("10 %g 237.5 26"):format(top))
     expectEqual("strip of " .. label, game.measure(half.parent.strip), ("0 %g 640 26"):format(top))
     expectEqual("color of the strip of " .. label, half.parent.strip.color, "1 1 1 0.1")
   end
-  for label, top in pairs({
-    ["Open with the bags"] = 116, ["Item signs"] = 151, ["Gold tracker"] = 337, ["XP tracker"] = 372,
-  }) do
+  for label, top in pairs(boxes) do
     expectEqual("box of " .. label, game.measure(game.box(label)), ("247.5 %g 30 29"):format(top - 1.5))
     expectEqual("strip of the box of " .. label, game.measure(game.box(label).HoverBackground),
       ("0 %g 640 26"):format(top))
   end
-  for label, top in pairs({ ["Item highlight"] = 186, ["Text Size"] = 461 }) do
+  for label, top in pairs(lists) do
     local list = game.list(label)
     -- 3 above the middle of the row, as on the pages of the game: Blizzard_SettingControls.lua:826
     expectEqual("list of " .. label, game.measure(list.Dropdown), ("281 %g 220 25"):format(top - 2.5))
     expectEqual("arrow back of " .. label, game.measure(list.DecrementButton), ("250 %g 26 25"):format(top - 2.5))
     expectEqual("arrow forward of " .. label, game.measure(list.IncrementButton), ("505 %g 26 25"):format(top - 2.5))
   end
+end
+
+do
+  local game = openPage()
+  local page = game.options.page
+  expectEqual("name of the page", game.options.name, "Baggregate")
+  expectEqual("the page at first", game.read(), AT_FIRST)
+  expectHead(game, page, "Baggregate")
+  expectHeading(game, page, "Bags", 78)
+  expectHeading(game, page, "Trackers of This Character", 299)
+  expectHeading(game, page, "All Windows", 423)
+  expectRows(game, page, {
+    ["Price row"] = 116, ["Item signs"] = 151, ["Item highlight"] = 186, ["Gold tracker"] = 337, ["XP tracker"] = 372,
+    ["Text Size"] = 461, ["Window positions"] = 558,
+  }, { ["Item signs"] = 151, ["Gold tracker"] = 337, ["XP tracker"] = 372 },
+    { ["Item highlight"] = 186, ["Text Size"] = 461 })
+  expectEqual("the button Options", game.measure(game.button("Options")), "287.5 118 200 22")
   expectEqual("Reset Position", game.measure(game.button("Reset Position")), "287.5 560 200 22")
 
   for label, top in pairs({ ["Preview Item highlight"] = 221, ["Preview Text Size"] = 496 }) do
@@ -719,6 +829,46 @@ do
 
   local _, lowest = game.measureAll()
   expectEqual("the lowest edge", lowest, 584)
+end
+
+-- The names of the signs on the page of the price row, column by column. The sheet: 29 from one to the next
+local COLUMNS = {
+  [47] = { "Weapons", "Armor", "Consumables", "Reagents", "Recipes", "Quest Items", "Quest items left over" },
+  [255] = { "Key", "Bags", "Other gray items", "Everything else", "Binds when equipped", "Soulbound" },
+  [463] = { "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" },
+}
+
+do
+  local game = openRowPage()
+  local page = game.options.rowPage
+  expectEqual("name of the page of the row", game.options.rowName, "Price Row")
+  expectEqual("the page of the row at first", game.readRow(), ROW_AT_FIRST)
+  expectHead(game, page, "Price Row")
+  expectHeading(game, page, "Signs in the Row", 241)
+  expectRows(game, page, { ["Open with the bags"] = 155, Size = 190 }, { ["Open with the bags"] = 155 },
+    { Size = 190 })
+
+  local box = game.previewRow().parent
+  expectEqual("frame of the preview", box.template, "TooltipBackdropTemplate")
+  expectEqual("place of the preview", game.measure(box), "17 62 630 84")
+
+  local count = 0
+  for left, names in pairs(COLUMNS) do
+    for index, name in ipairs(names) do
+      local sign, top = game.signBox(name), 279 + 29 * (index - 1)
+      local isLong = #name * 12 * LETTER_WIDTH > 143
+      expectEqual("box of " .. name, game.measure(sign.box), ("%g %g 30 29"):format(left, top))
+      expectEqual("sign of " .. name, game.measure(sign.sign), ("%g %g 21 21"):format(left + 34, top + 4))
+      expectEqual("size of the sign of " .. name, sign.sign.width * sign.sign:GetScale(), 21)
+      expectEqual("name " .. name, game.measure(sign.name), ("%g %g 143 %g"):format(left + 61,
+        top + (isLong and 2.5 or 8.5), isLong and 24 or 12))
+      count = count + 1
+    end
+  end
+  expectEqual("boxes for signs", #game.signBoxes(), count)
+  -- 491 to 571 is free. The last line of the first column ends at 279 + 7 x 29.
+  local _, lowest = game.measureAll(page)
+  expectEqual("the lowest edge of the page of the row", lowest, 482)
 end
 
 do -- a note stands beside its box and ends with the row
@@ -752,7 +902,6 @@ local function newCases(texts, words)
   return cases
 end
 for field, cases in pairs({
-  opensWithBags = { { nil, "on" }, { false, "off" }, { true, "on" }, { 0, "on" }, { "no", "on" }, { {}, "on" } },
   itemSigns = { { nil, "on" }, { false, "off" }, { true, "on" }, { 0, "on" }, { "no", "on" }, { {}, "on" } },
   highlight = newCases(LOOKS, LOOK_WORDS), textSize = newCases(SIZES, SIZE_WORDS),
 }) do
@@ -761,13 +910,12 @@ for field, cases in pairs({
     local name = ("%s %s"):format(field, tostring(value))
     local game = openPage({ account = { [field] = value } })
     local expected = {
-      opensWithBags = field == "opensWithBags" and shown or "on",
       itemSigns = field == "itemSigns" and shown or "on",
       highlight = field == "highlight" and shown or "Glow >",
       textSize = field == "textSize" and shown or "Same as the game >",
     }
-    expectEqual("the page with " .. name, game.read(), ("%s, %s, %s, on, on, %s, gray"):format(
-      expected.opensWithBags, expected.itemSigns, expected.highlight, expected.textSize))
+    expectEqual("the page with " .. name, game.read(), ("%s, %s, on, on, %s, gray"):format(
+      expected.itemSigns, expected.highlight, expected.textSize))
     if field == "itemSigns" then
       expectEqual("the signs with " .. name, game.signs(), shown == "on" and SIGNED or UNSIGNED)
     end
@@ -775,23 +923,53 @@ for field, cases in pairs({
     expectSameTable("saved after looking at " .. name, value, game.leave().account[field])
   end
 end
+-- What the page of the price row shows for what is saved: the row "Open with the bags", the size and the signs
+local ROW_SIZES = { 80, 90, 100, 110, 125, 150 }
+local SIZE_READ = {
+  [80] = "80% >", [90] = "< 90% >", [100] = "< 100% >", [110] = "< 110% >", [125] = "< 125% >", [150] = "< 150%",
+}
+do
+  local function expectShown(field, value, opens, size, signs)
+    local game = openRowPage({ account = { [field] = value } })
+    local name = ("%s %s"):format(field, tostring(value))
+    expectEqual("the page of the row with " .. name, game.readRow(), ("%s, %s, %s"):format(opens, size, signs))
+    game.options.close()
+    expectSameTable("saved after looking at " .. name, value, game.leave().account[field])
+  end
+  for _, value in ipairs({ false, true, 0, "no", {} }) do
+    expectShown("opensWithBags", value, value == false and "off" or "on", "< 100% >", SIGNS_AT_FIRST)
+  end
+  for _, size in ipairs(ROW_SIZES) do expectShown("rowSize", size, "on", SIZE_READ[size], SIGNS_AT_FIRST) end
+  for _, value in ipairs({ 200, "80", 0, true, false, {} }) do
+    expectShown("rowSize", value, "on", "< 100% >", SIGNS_AT_FIRST)
+  end
+  for _, value in ipairs({ "weapon", 1, true, false, {}, { weapon = "no", key = 1, sparkle = true, [9] = false } }) do
+    expectShown("rowSigns", value, "on", "< 100% >", SIGNS_AT_FIRST)
+  end
+  expectShown("rowSigns", { recipe = false, boe = true, leftover = true, [0] = false }, "on", "< 100% >",
+    "Weapons/Armor/Consumables/Reagents/Quest Items/Quest items left over/Binds when equipped/"
+      .. "Common/Uncommon/Rare/Epic/Legendary")
+end
 for _, value in ipairs({ true, false, "true", 1, {} }) do
   local game = openPage({ character = { trackerWindow = { isOpen = false, isOff = value },
     xpWindow = { isOpen = false, isOff = value } } })
   local shown = value == true and ("off (%s), off (%s)"):format(HISTORY_KEPT, HISTORY_KEPT) or "on, on"
   expectEqual("the page with isOff " .. tostring(value), game.read(),
-    "on, on, Glow >, " .. shown .. ", Same as the game >, gray")
+    "on, Glow >, " .. shown .. ", Same as the game >, gray")
   local saved = game.leave().character
   expectSameTable("isOff of gold after looking", value, saved.trackerWindow.isOff)
   expectSameTable("isOff of XP after looking", value, saved.xpWindow.isOff)
 end
 
 -- Each choice, with the list and with its arrows. The default saves nothing.
+local PERCENTS = { "80%", "90%", "100%", "110%", "125%", "150%" }
 for label, case in pairs({
-  ["Item highlight"] = { "highlight", LOOKS, LOOK_WORDS }, ["Text Size"] = { "textSize", SIZES, SIZE_WORDS },
+  ["Item highlight"] = { "highlight", LOOKS, LOOK_WORDS, openPage, 1 },
+  ["Text Size"] = { "textSize", SIZES, SIZE_WORDS, openPage, 1 },
+  Size = { "rowSize", PERCENTS, { 80, 90, false, 110, 125, 150 }, openRowPage, 3 },
 }) do
-  local field, texts, words = case[1], case[2], case[3]
-  local game = openPage()
+  local field, texts, words, open, default = unpack(case)
+  local game = open()
   local list, before = game.list(label), copy(game.account())
   expectEqual("the entries of " .. label, list.readEntries(), table.concat(texts, ", "))
   game.takeSounds()
@@ -809,9 +987,10 @@ for label, case in pairs({
     end
   end
   expectEqual("our sounds of " .. label, game.takeSounds(), "") -- the list has its own
-  list.choose(texts[1])
+  list.choose(texts[default])
   expectSameTable("the default of " .. label .. " saves nothing", before, game.account())
 
+  list.choose(texts[1])
   for index = 2, #texts do
     list.step(1)
     expectChoice(label .. ", arrow forward", index)
@@ -820,6 +999,7 @@ for label, case in pairs({
     list.step(-1)
     expectChoice(label .. ", arrow back", index)
   end
+  for _ = 2, default do list.step(1) end
   expectSameTable("back at the default of " .. label .. " with the arrow", before, game.account())
 end
 
@@ -835,6 +1015,7 @@ for _, act in ipairs({ "click", "clickLabel" }) do
     ["XP tracker"] = function() return game.character().xpWindow.isOff end,
   }) do
     local name = act .. " on " .. label
+    game.options.show(label == "Open with the bags" and game.options.rowPage or game.options.page)
     game[act](label)
     expectEqual(name .. ", box", game.box(label).isChecked, false)
     expectEqual(name .. ", saved", readSaved(), label == "Gold tracker" or label == "XP tracker")
@@ -849,7 +1030,7 @@ for _, act in ipairs({ "click", "clickLabel" }) do
 end
 do -- only the labels of the boxes do something at a click
   local game = openPage()
-  for _, label in ipairs({ "Item highlight", "Text Size", "Window positions" }) do
+  for _, label in ipairs({ "Price row", "Item highlight", "Text Size", "Window positions", "Size" }) do
     expectEqual("a click on the label " .. label, game.half(label).scripts.OnMouseUp, nil)
   end
 end
@@ -858,18 +1039,23 @@ do -- "Another character"
   local game = openPage({ character = { session = newGoldSession() } })
   game.list("Item highlight").choose("White frame")
   game.list("Text Size").choose("Large")
-  game.click("Open with the bags")
   game.click("Item signs")
   game.click("Gold tracker")
+  game.options.show(game.options.rowPage)
+  game.click("Open with the bags")
+  game.list("Size").choose("80%")
+  game.signBox("Key").box:Click()
   local saved = game.leave()
   local other = openPage({ account = saved.account })
-  expectEqual("the page of another character", other.read(), "off, off, < White frame >, on, on, < Large >, gray")
+  expectEqual("the page of another character", other.read(), "off, < White frame >, on, on, < Large >, gray")
+  expectEqual("the page of the row of another character", openRowPage({ account = saved.account }).readRow(),
+    "off, 80% >, Weapons/Armor/Consumables/Reagents/Recipes/Quest Items/Key/" .. RARITIES)
   other.openBag(true)
   expectEqual("the signs of another character", other.countBagSigns() .. " " .. other.signs(), "0 " .. UNSIGNED)
   other.click("XP tracker")
   local back = openPage({ account = other.leave().account, character = saved.character })
   expectEqual("the first character again", back.read(),
-    "off, off, < White frame >, off (" .. KEPT .. "), on, < Large >, gray")
+    "off, < White frame >, off (" .. KEPT .. "), on, < Large >, gray")
 end
 
 -- What each choice does, while the page stays open
@@ -879,7 +1065,9 @@ do
   game.openBag(true)
   expectEqual("the bags open", game.openWindows(), "PriceRow Tracker XP")
   game.openBag(false)
+  game.options.show(game.options.rowPage)
   game.click("Open with the bags")
+  game.options.show()
   game.openBag(true)
   expectEqual("the bags open, switched off", game.openWindows(), "Tracker XP")
   game.type("")
@@ -911,7 +1099,9 @@ do
   expectEqual("windows without gold", game.openWindows(), "PriceRow XP")
   game.click("XP tracker")
   expectEqual("the menu without both", game.useGear(), "")
+  expectEqual("the page that the gear opens without both", game.options.rowPage:IsVisible(), true)
   expectEqual("windows without both", game.openWindows(), "PriceRow")
+  game.options.show()
   game.click("Gold tracker")
   game.click("XP tracker")
   expectEqual("the menu with both again", game.useGear(), BOTH)
@@ -1077,13 +1267,17 @@ end
 
 -- The tooltips and the light strip
 
-local MOVES = "Moves the bag panel and this character's trackers and histories back to where they stood at first."
+local MOVES = "Moves the price row and this character's trackers and histories back to where they stood at first."
 local NOTHING_MOVED = "You have not moved any window."
 local SIGNS_EXPLAINED = "Shows in your bags what each item is. The ring has the color of its quality."
 local function white(text) return " |cffffffff" .. text .. "|r" end
 local EXPLANATIONS = {
-  ["Open with the bags"] = "The bag panel opens and closes together with your bags. When this is off, open it with "
+  ["Open with the bags"] = "The price row opens and closes together with your bags. When this is off, open it with "
     .. "the coin at the top of your backpack or with /baggregate.",
+  Size = "Makes the whole price row larger or smaller, signs and letters. It never gets wider than your bags, so the "
+    .. "signs may stand in more lines. Where there is no room above the bags, it is smaller than this. For the letters "
+    .. "alone, use Text Size.",
+  ["Price row"] = "Its signs, its size and whether it opens with the bags are on a page of their own.",
   ["Item signs"] = table.concat({
     SIGNS_EXPLAINED,
     "<Crosshair_Attack_32 14x14>" .. white("Weapons"),
@@ -1100,26 +1294,30 @@ local EXPLANATIONS = {
     "<communities-icon-lock 11x14>" .. white("Soulbound"),
     "|cffffffffBoE: Binds when equipped|r",
   }, "\n"),
-  ["Item highlight"] = "How the items of one quality stand out in your bags while you point at its row on the bag "
-    .. "panel.",
-  ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its button, its window, its "
-    .. "history and its part of the minimap entry are gone. A running session is paused and kept.",
-  ["XP tracker"] = "Counts the XP you gain. When this is off, nothing is counted, and its button, its window, its "
-    .. "history and its part of the minimap entry are gone. A running session is paused and kept.",
-  ["Text Size"] = "For the bag panel, the trackers and both histories. The game's own setting is Text Scale under "
-    .. "Accessibility.",
+  ["Item highlight"] = "How items stand out in your bags while you point at a sign of the price row.",
+  ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its entry in the menu of "
+    .. "the gear, its window, its history and its part of the minimap entry are gone. A running session is paused and "
+    .. "kept.",
+  ["XP tracker"] = "Counts the XP you gain. When this is off, nothing is counted, and its entry in the menu of the "
+    .. "gear, its window, its history and its part of the minimap entry are gone. A running session is paused and "
+    .. "kept.",
+  ["Text Size"] = "For the letters in the price row, the trackers and both histories. The game's own setting is Text "
+    .. "Scale under Accessibility.",
   ["Window positions"] = NOTHING_MOVED,
 }
 for label, explanation in pairs(EXPLANATIONS) do
   for _, way in ipairs({ "leaving", "closing the options", "choosing another page" }) do
     local game = openPage()
     local half = game.half(label)
+    local isOnRowPage = label == "Open with the bags" or label == "Size"
     local control = label == "Window positions" and game.button("Reset Position")
-      or (label == "Item highlight" or label == "Text Size") and game.list(label).Dropdown or game.box(label)
+      or label == "Price row" and game.button("Options")
+      or (label == "Item highlight" or label == "Text Size" or label == "Size") and game.list(label).Dropdown
+      or game.box(label)
     for name, part in pairs({ ["the label"] = half, ["the control"] = control }) do
       local at = ("%s, %s, %s"):format(label, name, way)
       local strip = rawget(part, "HoverBackground") or half.parent.strip
-      game.options.show()
+      game.options.show(isOnRowPage and game.options.rowPage or nil)
       expectEqual("strip before, " .. at, strip:IsVisible(), false)
       game.pointAt(part)
       local text, place, owner = game.options.readTooltip()
@@ -1140,17 +1338,18 @@ for label, explanation in pairs(EXPLANATIONS) do
     end
   end
 end
-do
-  local game = openPage()
-  game.pointAt(game.button("Defaults"))
+for _, open in ipairs({ openPage, openRowPage }) do
+  local game = open()
+  local button = game.button("Defaults", open == openRowPage and game.options.rowPage or nil)
+  game.pointAt(button)
   local text, place, owner = game.options.readTooltip()
   expectEqual("tooltip of Defaults", text,
     "Defaults (white)\nSets everything on this page back to how it was at first. (gold)")
   expectEqual("place of the tooltip of Defaults", place, "ANCHOR_BOTTOM 0 0")
-  expectEqual("owner of the tooltip of Defaults", owner, game.button("Defaults"))
+  expectEqual("owner of the tooltip of Defaults", owner, button)
   game.pointAt(nil)
   expectEqual("tooltip of Defaults afterwards", game.options.readTooltip(), "")
-  game.pointAt(game.button("Defaults"))
+  game.pointAt(button)
   game.options.close()
   expectEqual("tooltip of Defaults after closing", game.options.readTooltip(), "")
 end
@@ -1189,7 +1388,7 @@ do -- the words come from the client, ours stay English
     ACCESSIBILITY_FONT_SIZE_LABEL = "Skala", ACCESSIBILITY_FONT_SIZE_SMALL_LABEL = "Klein",
     ACCESSIBILITY_FONT_SIZE_MEDIUM_LABEL = "Mittel", ACCESSIBILITY_FONT_SIZE_LARGE_LABEL = "Gross",
     ACCESSIBILITY_FONT_SIZE_EXTRA_LARGE_LABEL = "Sehr gross", ACCESSIBILITY_FONT_SIZE_HUGE_LABEL = "Riesig",
-    ACCESSIBILITY_FONT_SIZE_GIGANTIC_LABEL = "Gigantisch", ITEM_QUALITY3_DESC = "Rar",
+    ACCESSIBILITY_FONT_SIZE_GIGANTIC_LABEL = "Gigantisch", ITEMS = "Gegenstände",
     AUCTION_CATEGORY_WEAPONS = "Waffen", ARMOR = "Rüstung", BAG_FILTER_CONSUMABLES = "Verbrauchbare Gegenstände",
     BAG_FILTER_REAGENTS = "Reagenzien", AUCTION_CATEGORY_RECIPES = "Rezepte",
     BAG_FILTER_QUEST_ITEMS = "Questgegenstände", HUD_EDIT_MODE_BAGS_LABEL = "Taschen",
@@ -1202,8 +1401,9 @@ do -- the words come from the client, ours stay English
     "Same as the game, Klein, Mittel, Gross, Sehr gross, Riesig, Gigantisch")
   game.pointAt(game.half("Schrift"))
   expectEqual("the tooltip in another language", game.options.readTooltip(), "Schrift (white)\n"
-    .. "For the bag panel, the trackers and both histories. The game's own setting is Skala under Zugang. (gold)")
-  for _, text in ipairs({ "Standard", "Position", "Vorschau", "Rar" }) do game.textIn(text) end
+    .. "For the letters in the price row, the trackers and both histories. The game's own setting is Skala under "
+    .. "Zugang. (gold)")
+  for _, text in ipairs({ "Standard", "Position", "Vorschau", "Gegenstände" }) do game.textIn(text) end
   game.pointAt(game.half("Item signs"))
   expectEqual("the list of signs in another language", game.options.readTooltip(), table.concat({
     "Item signs (white)",
@@ -1270,14 +1470,14 @@ do
   -- "Another size"
   local places = game.measureAll()
   local row = game.childrenOf("Preview Text Size", function(object) return object.amount end)[1]
-  expectEqual("icon of the sample", row.icon.file, "Interface\\Icons\\INV_Misc_PocketWatch_01")
+  expectEqual("icon of the sample", row.icon.file, "Interface\\Icons\\Inv_misc_bag_08")
   expectEqual("place of the icon", game.measure(row.icon), "264 510.5 24 24")
   expectEqual("fonts of the sample", row.name.font .. " " .. row.amount.font,
     "BaggregateFontNormal BaggregateFontNumber")
   for index, size in ipairs({ 1, 0.8571, 1, 1.1429, 1.4286, 1.7143, 2 }) do
     game.list("Text Size").choose(SIZES[index])
     expectEqual("the sample at " .. SIZES[index], game.sample(),
-      ("Rare, 4g 20s, 0.3, %g %g"):format(12 * size, 14 * size))
+      ("Items, 4g 20s, 0.7, %g %g"):format(12 * size, 14 * size))
     expectEqual("the page at " .. SIZES[index], game.measureAll(), places)
     local _, nameRight, top, bottom = game.edgesOf(row.name)
     local amountLeft, amountRight = game.edgesOf(row.amount)
@@ -1286,7 +1486,7 @@ do
   end
   game.list("Text Size").choose("Same as the game")
   game.setScale(2)
-  expectEqual("the sample with the game at 200%", game.sample(), "Rare, 4g 20s, 0.3, 24 28")
+  expectEqual("the sample with the game at 200%", game.sample(), "Items, 4g 20s, 0.7, 24 28")
   expectEqual("the page with the game at 200%", game.measureAll(), places)
 end
 
@@ -1315,29 +1515,34 @@ for _, isOpen in ipairs({ true, false }) do
   end
   change(function() game.changeColor(3, { r = 0.9, g = 0, b = 0 }) end)
   expectEqual("the slots with another color for Rare" .. at, game.slots(), (GLOWING:gsub("0%.3 %*", "0.9 *")))
-  expectEqual("the sample with another color for Rare" .. at, game.sample(), "Rare, 4g 20s, 0.9, 12 14")
+  expectEqual("the sample with another color for Rare" .. at, game.sample(), "Items, 4g 20s, 0.7, 12 14")
   change(function() game.changeColor(0, { r = 0.8, g = 0, b = 0 }) end)
   expectEqual("the slots with a color for Poor" .. at, game.slots(),
     "0.8 *, 0.66 ., 0.66 *, 0.2 *, 0.8 ., 0.9 *") -- the game gives them a border then too
   expectEqual("the signs with other colors for Poor and Rare" .. at, game.signs(),
     "coin 0.56, ! 0.07 ., check 0.07, shield 0.2 BoE, coin 0.56 ., sword 0.9 lock")
   change(function() game.setColorblind(true) end)
-  expectEqual("the sample in colorblind mode" .. at, game.sample(), "Rare, 4 gold 20 silver, 0.9, 12 14")
+  expectEqual("the sample in colorblind mode" .. at, game.sample(), "Items, 4 gold 20 silver, 0.7, 12 14")
   change(function() game.setColorblind(false) end)
-  expectEqual("the sample without colorblind mode" .. at, game.sample(), "Rare, 4g 20s, 0.9, 12 14")
+  expectEqual("the sample without colorblind mode" .. at, game.sample(), "Items, 4g 20s, 0.7, 12 14")
 end
 
 do -- a page that is not in sight costs nothing
   local game = newGame()
-  expectEqual("listens before it was shown", game.isPageListening(), false)
-  expectEqual("hears of a new level before", game.isHeard("PLAYER_LEVEL_CHANGED"), false)
+  local mainPage, rowPage = game.options.page, game.options.rowPage
+  local function expectListening(name, page)
+    expectEqual("the first page listens " .. name, game.isPageListening(mainPage), page == mainPage)
+    expectEqual("the page of the row listens " .. name, game.isPageListening(rowPage), page == rowPage)
+    expectEqual("hears of a new level " .. name, game.isHeard("PLAYER_LEVEL_CHANGED"), page == mainPage)
+  end
+  expectListening("before it was shown", nil)
   for _, leave in ipairs({ game.options.close, game.options.showAnother }) do
-    game.options.show()
-    expectEqual("listens while it is shown", game.isPageListening(), true)
-    expectEqual("hears of a new level", game.isHeard("PLAYER_LEVEL_CHANGED"), true)
+    for _, page in ipairs({ mainPage, rowPage, mainPage }) do -- also from one to the other
+      game.options.show(page)
+      expectListening("while a page is shown", page)
+    end
     leave()
-    expectEqual("listens after it was shown", game.isPageListening(), false)
-    expectEqual("hears of a new level afterwards", game.isHeard("PLAYER_LEVEL_CHANGED"), false)
+    expectListening("after it was shown", nil)
   end
 end
 
@@ -1368,16 +1573,206 @@ do
   end
 end
 
+-- The boxes for the signs of the price row
+
+-- A click on box, sign and name, and on the first and the last pixel of what belongs to them. Then beside it.
+do
+  local game = openRowPage()
+  game.takeSounds()
+  local before = copy(game.account())
+  local places = game.measureAll(game.options.rowPage)
+  for left, names in pairs(COLUMNS) do
+    for index, name in ipairs(names) do
+      local top, sign = 279 + 29 * (index - 1), game.signBox(name)
+      local isInAtFirst = sign.box.isChecked
+      expectEqual("a box with a tooltip of its own, " .. name, sign.box.scripts.OnEnter, nil)
+      for place, point in pairs({
+        box = { 15, 14 }, sign = { 44, 14 }, name = { 70, 14 }, ["the first pixel"] = { 0.5, 0.5 },
+        ["the last pixel"] = { 203.5, 28.5 },
+      }) do
+        local at = ("%s, a click on %s"):format(name, place)
+        for _, isIn in ipairs({ not isInAtFirst, isInAtFirst }) do
+          game.clickRowPage(left + point[1], top + point[2])
+          expectEqual(at .. ", box", sign.box.isChecked, isIn)
+          expectEqual(at .. ", sound", game.takeSounds(), isIn and "on" or "off")
+          expectEqual(at .. ", names in the page", game.readRow() == ROW_AT_FIRST, isIn == isInAtFirst)
+        end
+        expectSameTable(at .. ", twice", before, game.account())
+      end
+      game.clickRowPage(left + 206, top + 14)
+      expectEqual("a click beside " .. name, game.readRow() .. game.takeSounds(), ROW_AT_FIRST)
+    end
+  end
+  game.clickRowPage(150, 531) -- the free place
+  expectEqual("a click below the boxes", game.readRow() .. game.takeSounds(), ROW_AT_FIRST)
+  expectEqual("the places after all clicks", game.measureAll(game.options.rowPage), places)
+end
+
+do -- "Another language": a name that is too long for one line stands in two
+  local game = openRowPage(nil, "login", nil, {
+    AUCTION_CATEGORY_WEAPONS = "Waffen", BAG_FILTER_CONSUMABLES = "Verbrauchbare Gegenstände",
+    ITEM_SOULBOUND = "Seelengebunden", ITEM_BIND_ON_EQUIP = "Wird beim Anlegen gebunden",
+    ITEM_QUALITY0_DESC = "Schlecht",
+    HUD_EDIT_MODE_SETTING_MINIMAP_SIZE = "Größe", HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE = "Schrift",
+    PERCENTAGE_STRING = "%d %%", SETTINGS_DEFAULTS = "Standard",
+    C_Item = { GetItemClassInfo = function(class) return class == 13 and "Schlüssel" or "Verbrauchbares" end },
+  })
+  expectEqual("sizes in another language", game.list("Größe").readEntries(), "80 %, 90 %, 100 %, 110 %, 125 %, 150 %")
+  for name, place in pairs({
+    Waffen = "108 287.5 143 12", ["Schlüssel"] = "316 287.5 143 12", Schlecht = "524 287.5 143 12",
+    ["Verbrauchbare Gegenstände"] = "108 339.5 143 24", ["Quest items left over"] = "108 461.5 143 12",
+    ["Wird beim Anlegen gebunden"] = "316 397.5 143 24", Seelengebunden = "316 432.5 143 12",
+  }) do
+    expectEqual("place of " .. name, game.measure(game.signBox(name).name), place)
+  end
+  game.button("Standard", game.options.rowPage)
+  game.pointAt(game.half("Größe"))
+  assert(game.options.readTooltip():find("For the letters alone, use Schrift. (gold)", 1, true),
+    "the client's word for Text Size is missing")
+end
+
+-- "Preview of the price row". Its box begins at 17, 62 and is 630 by 84, so its middle is at 332, 104. The row is
+-- 430 / size wide in its own units. "None in your bags" is the widest text, 17 letters of 5: with 4 more it needs 89.
+-- One line of 12 signs leaves 430 / size - 324, which is 66.9 at 110%, and two lines leave 144 more.
+local ALL_SIGNS = {
+  leftover = true, key = true, bag = true, junk = true, other = true, boe = true, bound = true,
+}
+local NO_SIGNS = {}
+for _, key in ipairs({ "weapon", "armor", "usable", "material", "recipe", "quest", 0, 1, 2, 3, 4, 5 }) do
+  NO_SIGNS[key] = false
+end
+do
+  local TYPES = "Weapons/Armor/Consumables/Reagents/Recipes/Quest Items"
+  local EVERY_SIGN = TYPES .. "/Left over/Key/Bags/Other gray items/Everything else/BoE/Soulbound/" .. RARITIES
+  local game = openRowPage()
+
+  -- Bags closed. The sword is worth 42 silver.
+  for size, place in pairs({
+    [80] = "117 89.6 430 28.8", [90] = "117 87.8 430 32.4", [100] = "117 86 430 36", [110] = "117 75.4 430 57.2",
+    [125] = "117 71.5 430 65", [150] = "117 65 430 78",
+  }) do
+    game.list("Size").choose(size .. "%")
+    expectEqual(("the preview at %d%%"):format(size), game.readPreview(),
+      ("%s: Sell Price 42s: %s"):format(place, SIGNS_AT_FIRST))
+  end
+
+  -- "All signs": at 150% 13 and 6 stand under the price in 3 lines of up to 10, so 30 + 10 + 72 = 112 high. That gets
+  -- 80 / 112 as large, and its 286.67 are 204.76 wide then.
+  game.account().rowSigns = copy(ALL_SIGNS)
+  game.list("Size").choose("150%")
+  expectEqual("the preview with all signs at 150%", game.readPreview(),
+    "229.619 64 204.762 80: Sell Price 42s: " .. EVERY_SIGN)
+  game.list("Size").choose("100%")
+  expectEqual("the preview with all signs", game.readPreview(), "117 78 430 52: Sell Price 42s: " .. EVERY_SIGN)
+
+  -- Our Text Size and the game's: with letters twice as high 12 signs stand in two lines, 60 + 6 high.
+  game.account().rowSigns = nil
+  game.options.show()
+  game.list("Text Size").choose("Gigantic")
+  game.options.show(game.options.rowPage)
+  expectEqual("the preview at Gigantic", game.readPreview(), "117 71 430 66: Sell Price 42s: " .. SIGNS_AT_FIRST)
+  game.account().textSize = nil
+  game.setScale(1)
+  expectEqual("the preview after another text size of the game", game.readPreview(),
+    "117 86 430 36: Sell Price 42s: " .. SIGNS_AT_FIRST)
+  game.setScale(2)
+  expectEqual("the preview with the game at 200%", game.readPreview(),
+    "117 71 430 66: Sell Price 42s: " .. SIGNS_AT_FIRST)
+  game.setScale(1)
+
+  -- A sign that is taken out and put in again, and none at all
+  game.signBox("Recipes").box:Click()
+  expectEqual("the preview without Recipes", game.readPreview(),
+    "117 86 430 36: Sell Price 42s: " .. SIGNS_AT_FIRST:gsub("Recipes/", ""))
+  game.signBox("Recipes").box:Click()
+  expectEqual("the preview with Recipes again", game.readPreview(), "117 86 430 36: Sell Price 42s: " .. SIGNS_AT_FIRST)
+  for _, name in ipairs({ "Weapons", "Armor", "Consumables", "Reagents", "Recipes", "Quest Items", "Poor", "Common",
+    "Uncommon", "Rare", "Epic", "Legendary" }) do
+    game.signBox(name).box:Click()
+  end
+  expectEqual("the preview without any sign", game.readPreview(), "117 86 430 36: Sell Price 42s: ")
+  game.pressPage("Defaults", game.options.rowPage)
+  game.boxes.BAGGREGATE_ROW_DEFAULTS.press("Reset")
+
+  -- "Something is sold", and colorblind mode
+  local sword = { bag = 0, slot = 1, itemID = 1, quality = 2, count = 1, isBound = true, classID = 2, price = 4200 }
+  local other = copy(sword)
+  other.slot = 2
+  game.changeBags({ sword, other })
+  expectEqual("the preview with a second sword", game.readPreview(),
+    "117 86 430 36: Sell Price 84s: " .. SIGNS_AT_FIRST)
+  game.setColorblind(true)
+  expectEqual("the preview in colorblind mode", game.readPreview(),
+    "117 86 430 36: Sell Price 84 silver: " .. SIGNS_AT_FIRST)
+  game.setColorblind(false)
+  game.changeBags({})
+  expectEqual("the preview with empty bags", game.readPreview(),
+    "117 86 430 36: Sell Price Bags are empty: " .. SIGNS_AT_FIRST)
+  game.options.close()
+  game.changeBags({ sword })
+  game.options.show(game.options.rowPage)
+  expectEqual("the preview after a sale behind the closed page", game.readPreview(),
+    "117 86 430 36: Sell Price 42s: " .. SIGNS_AT_FIRST)
+end
+
+-- The row is always in its box, in the middle, and never wider than 430: every size and text size, signs and sums
+for _, signs in ipairs({ false, ALL_SIGNS, NO_SIGNS }) do
+  for _, textSize in ipairs({ "small", "medium", "gigantic" }) do
+    for _, price in ipairs({ 0, 4200, 1234567890 }) do
+      local game = newGame({ account = { textSize = textSize, rowSigns = signs and copy(signs) or nil } })
+      game.changeBags({
+        { bag = 0, slot = 1, itemID = 1, quality = 2, count = 1, isBound = true, classID = 2, price = price },
+      })
+      game.options.show(game.options.rowPage)
+      for _, size in ipairs(ROW_SIZES) do
+        game.list("Size").choose(size .. "%")
+        local left, top, width, height = game.measure(game.previewRow()):match("(%S+) (%S+) (%S+) (%S+)")
+        local at = ("%s, %s, %d, %d%%"):format(tostring(signs), textSize, price, size)
+        assert(tonumber(height) <= 80.001 and tonumber(width) <= 430.001, "too large for its box: " .. at)
+        assert(math.abs(left + width / 2 - 332) < 0.01 and math.abs(top + height / 2 - 104) < 0.01,
+          "not in the middle of its box: " .. at)
+      end
+    end
+  end
+end
+
+do -- it does not take the mouse, and its gear is a picture
+  local game = openRowPage()
+  local count = 0
+  local function isInPreview(object)
+    return object ~= nil and (object == game.previewRow().parent or isInPreview(rawget(object, "parent")))
+  end
+  for _, object in ipairs(game.created) do
+    if isInPreview(object) then
+      count = count + 1
+      assert(not object.takesMouse and object.frameType ~= "DropdownButton" and object.frameType ~= "Button"
+        and not object.scripts.OnEnter and not object.scripts.OnMouseUp and not object.scripts.OnClick,
+        "the preview of the price row takes the mouse")
+    end
+  end
+  assert(count > 100, "the preview of the price row is empty")
+end
+
 -- The questions
 
-local RESET_TEXT = "Reset the window positions?\n\nThe places you chose for the bag panel, the trackers and both "
+local RESET_TEXT = "Reset the window positions?\n\nThe places you chose for the price row, the trackers and both "
   .. "histories are lost."
 local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker switches are reset for this character only. "
-  .. "Filter, window positions, sessions and both histories stay."
+  .. "Window positions, sessions and both histories stay."
+local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\nSigns, size and opening with the bags go back to how "
+  .. "they were at first."
+-- word: of the button that asks. page: the field of game.options with the page it is on
 local QUESTIONS = {
-  ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT },
-  Defaults = { "BAGGREGATE_DEFAULTS", DEFAULTS_TEXT },
+  ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT, word = "Reset Position", page = "page" },
+  Defaults = { "BAGGREGATE_DEFAULTS", DEFAULTS_TEXT, word = "Defaults", page = "page" },
+  ["Defaults of the row"] = { "BAGGREGATE_ROW_DEFAULTS", ROW_DEFAULTS_TEXT, word = "Defaults", page = "rowPage" },
 }
+-- Goes to the page with this button, if it is not there yet, and presses it.
+local function askFor(game, name)
+  local page = game.options[QUESTIONS[name].page]
+  game.options.show(page)
+  game.pressPage(QUESTIONS[name].word, page)
+end
 
 -- A player who has changed everything: every setting, the places of all windows and both sessions, and the two choices
 -- that only v0.0.10-alpha and older ones know.
@@ -1386,6 +1781,7 @@ local function openChanged(isGoldOpen)
   local game = openPage({
     account = {
       opensWithBags = false, itemSigns = false, highlight = "off", textSize = "gigantic", panelSide = "above",
+      rowSize = 80, rowSigns = { key = true, weapon = false },
       panelPlace = { left = 5, bottom = 6 }, hiddenQualities = { [0] = true },
       history = { {
         startedAt = 1797854400, zone = "Felwood", character = "Anna", seconds = 3600, copper = 500000,
@@ -1404,6 +1800,7 @@ local function openChanged(isGoldOpen)
   game.takeSounds()
   return game
 end
+local ROW_CHANGED = "off, 80% >, Armor/Consumables/Reagents/Recipes/Quest Items/Key/" .. RARITIES
 -- Every open question
 local function readQuestions(game)
   local texts = {}
@@ -1419,15 +1816,18 @@ end
 
 for name, case in pairs(QUESTIONS) do
   local game = openChanged(true)
-  local before, places, windows = game.read(), game.places(), game.openWindows()
+  local function read() return game.read() .. ", " .. game.readRow() end
+  local page = game.options[case.page]
+  game.options.show(page == game.options.page and game.options.rowPage or game.options.page) -- each is drawn once
+  local places, windows = game.places(), game.openWindows()
   local account, character = copy(game.account()), copy(game.character())
-  local box = game.boxes[case[1] ]
-  for count, answer in ipairs({ "Cancel", "Escape", "closing", "another page", "Cancel" }) do -- asks every time
-    game.options.show()
-    game.pressPage(name)
+  local box, before = game.boxes[case[1] ], nil
+  for count, answer in ipairs({ "Cancel", "Escape", "closing", "another page", "our other page", "Cancel" }) do
+    askFor(game, name) -- it asks every time
+    before = before or read()
     expectEqual("the question of " .. name, readQuestions(game), name)
     expectEqual("how often it asked, " .. name, box.count, count)
-    expectEqual("nothing has happened yet, " .. name, game.read(), before)
+    expectEqual("nothing has happened yet, " .. name, read(), before)
     if answer == "Cancel" then
       box.press("Cancel")
       expectEqual("the options after Cancel, " .. name, game.options.isOpen(), true)
@@ -1436,11 +1836,13 @@ for name, case in pairs(QUESTIONS) do
       expectEqual("the options after the first Escape, " .. name, game.options.isOpen(), true)
     elseif answer == "closing" then
       game.options.close()
-    else
+    elseif answer == "another page" then
       game.options.showAnother()
+    else
+      game.options.show(page == game.options.page and game.options.rowPage or game.options.page)
     end
     expectEqual(("the question of %s after %s"):format(name, answer), readQuestions(game), "")
-    expectEqual(("the page of %s after %s"):format(name, answer), game.read(), before)
+    expectEqual(("the pages of %s after %s"):format(name, answer), read(), before)
     expectEqual(("the places of %s after %s"):format(name, answer), game.places(), places)
     expectEqual(("the windows of %s after %s"):format(name, answer), game.openWindows(), windows)
     expectSameTable(("account, %s, %s"):format(name, answer), account, game.account())
@@ -1457,50 +1859,58 @@ for name, case in pairs(QUESTIONS) do
     expectEqual(flag .. " of " .. name, question[flag], nil)
   end
 
-  -- "Both buttons"
-  local other = name == "Defaults" and "Reset Position" or "Defaults"
-  game.options.show()
-  game.pressPage(name)
-  game.pressPage(other)
-  expectEqual("the question after both buttons", readQuestions(game), other)
-  game.pressPage(name)
-  expectEqual("the question after both buttons and the first again", readQuestions(game), name)
-  expectSameTable("account after both buttons", account, game.account())
+  -- "Both buttons", also those of two pages
+  for other in pairs(QUESTIONS) do
+    if other ~= name then
+      askFor(game, name)
+      askFor(game, other)
+      expectEqual("the question after both buttons", readQuestions(game), other)
+      askFor(game, name)
+      expectEqual("the question after both buttons and the first again", readQuestions(game), name)
+      expectSameTable("account after both buttons", account, game.account())
+    end
+  end
 end
 
--- Defaults, confirmed on the page, and as the game does it for "All Settings": on this page, on another one, with the
--- options never opened at this page before, and in a fight. It has asked by then.
+-- Defaults, confirmed on the first page, and as the game does it for "All Settings", which counts for both our pages:
+-- on each of the two, on another one, with the options closed, and in a fight. It has asked by then.
 for name, act in pairs({
   Confirmed = function(game)
     game.pressPage("Defaults")
     expectEqual("answer of the box", game.boxes.BAGGREGATE_DEFAULTS.press("Reset"), nil)
     expectEqual("the question after Reset", readQuestions(game), "")
   end,
-  ["All Settings"] = function(game) game.options.page:OnDefault() end,
+  ["All Settings"] = function(game) game.options.resetAll() end,
+  ["All Settings on the page of the row"] = function(game)
+    game.options.show(game.options.rowPage)
+    game.options.resetAll()
+  end,
   ["All Settings on another page"] = function(game)
     game.options.showAnother()
-    game.options.page:OnDefault()
+    game.options.resetAll()
   end,
   ["All Settings with the options closed"] = function(game)
     game.options.close()
-    game.options.page:OnDefault()
+    game.options.resetAll()
   end,
   ["All Settings in a fight"] = function(game)
     game.options.isInFight = true
-    game.options.page:OnDefault()
+    game.options.resetAll()
   end,
 }) do
   for _, isGoldOpen in ipairs({ true, false }) do
     local at = name .. (isGoldOpen and ", gold open before" or ", gold closed before")
     local game = openChanged(isGoldOpen)
     expectEqual("the page before, " .. at, game.read(),
-      ("off, off, < Off, off (%s), off (%s), < Gigantic, can be reset"):format(KEPT, KEPT))
+      ("off, < Off, off (%s), off (%s), < Gigantic, can be reset"):format(KEPT, KEPT))
     expectEqual("the signs before, " .. at, game.signs(), UNSIGNED)
     local account, character = game.account(), game.character()
     local kept, contents = {}, {}
     for _, field in ipairs({ "hiddenQualities", "panelPlace", "history", "xpHistory" }) do
       kept[field] = account[field]
     end
+    local isBoth = name ~= "Confirmed"
+    if not isBoth then kept.rowSigns = account.rowSigns end
     for _, field in ipairs({ "session", "xpSession", "trackerWindow", "xpWindow" }) do
       kept[field] = character[field]
     end
@@ -1511,9 +1921,14 @@ for name, act in pairs({
     local wasAsked = name == "Confirmed" and 1 or 0
     expectEqual("questions, " .. at, game.boxes.BAGGREGATE_DEFAULTS.count, wasAsked)
     expectEqual("sounds, " .. at, game.takeSounds(), "")
-    for _, field in ipairs({ "opensWithBags", "itemSigns", "highlight", "textSize" }) do
+    for _, field in ipairs({ "itemSigns", "highlight", "textSize" }) do
       expectEqual(field .. " after " .. at, account[field], nil)
     end
+    expectEqual("rowSize after " .. at, account.rowSize, not isBoth and 80 or nil)
+    if isBoth then expectEqual("rowSigns after " .. at, account.rowSigns, nil) end
+    local opensWithBags = nil
+    if not isBoth then opensWithBags = false end
+    expectEqual("opensWithBags after " .. at, account.opensWithBags, opensWithBags)
     expectEqual("panelSide after " .. at, account.panelSide, "above")
     for field, value in pairs(kept) do
       local now = account[field]
@@ -1524,15 +1939,43 @@ for name, act in pairs({
     expectEqual("windows after " .. at, game.openWindows(), isGoldOpen and "Tracker" or "")
     game.options.show()
     expectEqual("the page after " .. at, game.read(),
-      ("on, on, Glow >, on (%s), on (%s), Same as the game >, can be reset"):format(PAUSED, PAUSED))
+      ("on, Glow >, on (%s), on (%s), Same as the game >, can be reset"):format(PAUSED, PAUSED))
     expectEqual("the preview after " .. at, game.slots() .. " " .. game.signs(), GLOWING .. " " .. SIGNED)
+    game.options.show(game.options.rowPage)
+    expectEqual("the page of the row after " .. at, game.readRow(), isBoth and ROW_AT_FIRST or ROW_CHANGED)
     game.openBag(true)
     expectEqual("the signs in the bags after " .. at, game.countBagSigns(), 1)
-    expectEqual("the bags after " .. at, game.openWindows(), isGoldOpen and "PriceRow Tracker" or "PriceRow")
+    expectEqual("the bags after " .. at, game.openWindows(),
+      (isBoth and "PriceRow" or "") .. (isBoth and isGoldOpen and " " or "") .. (isGoldOpen and "Tracker" or ""))
     expectEqual("the menu of the gear after " .. at, game.useGear(),
       (isGoldOpen and "[x]" or "[ ]") .. " Gold tracker, [ ] XP tracker, line, Options")
     expectEqual("the texts after " .. at, game.textHeights(), "12 10 12")
   end
+end
+
+-- "Defaults of the price row", confirmed: "Confirmed" and "Only this page". A row that is open follows at once.
+for _, isGoldOpen in ipairs({ true, false }) do
+  local game = openChanged(isGoldOpen)
+  game.type("")
+  local windows = game.openWindows()
+  game.options.show(game.options.rowPage)
+  expectEqual("the page of the row before its Defaults", game.readRow(), ROW_CHANGED)
+  expectEqual("the scale of the row before its Defaults", game.BaggregatePriceRow:GetScale(), 0.8)
+  local account, character, places = copy(game.account()), copy(game.character()), game.places()
+  askFor(game, "Defaults of the row")
+  expectEqual("answer of the box of the row", game.boxes.BAGGREGATE_ROW_DEFAULTS.press("Reset"), nil)
+  expectEqual("the question of the row after Reset", readQuestions(game), "")
+  expectEqual("the page of the row after its Defaults", game.readRow(), ROW_AT_FIRST)
+  expectEqual("the scale of the row after its Defaults", game.BaggregatePriceRow:GetScale(), 1)
+  expectEqual("the sounds of the Defaults of the row", game.takeSounds(), "")
+  account.opensWithBags, account.rowSize, account.rowSigns = nil, nil, nil
+  expectSameTable("the account after the Defaults of the row", account, game.account())
+  expectSameTable("the character after the Defaults of the row", character, game.character())
+  expectEqual("windows after the Defaults of the row", game.openWindows(), windows)
+  assert(game.places() ~= places, "the row has not got its size back")
+  game.type("")
+  game.openBag(true)
+  expectEqual("the bags after the Defaults of the row", game.BaggregatePriceRow:IsVisible(), true)
 end
 
 -- Defaults beside open bags: the signs are there at once.
@@ -1541,14 +1984,14 @@ for _, isShown in ipairs({ true, false }) do
   if isShown then game.options.show() end
   game.openBag(true)
   expectEqual("signs in the bags before Defaults", game.countBagSigns(), 0)
-  game.options.page:OnDefault()
+  game.options.resetAll()
   expectEqual("signs in the bags after Defaults", game.countBagSigns(), 1)
 end
 
-do -- "All Settings" when nothing was ever chosen, and the page was never shown
+do -- "All Settings" when nothing was ever chosen, and no page of ours was ever shown
   local game = newGame({ character = { session = newGoldSession() } })
   local account, character, places = copy(game.account()), copy(game.character()), game.places()
-  game.options.page:OnDefault()
+  game.options.resetAll()
   expectSameTable("account after nothing to reset", account, game.account())
   expectSameTable("character after nothing to reset", character, game.character())
   expectEqual("places after nothing to reset", game.places(), places)
@@ -1567,34 +2010,53 @@ do -- Reset Position, confirmed, with all windows dragged and open
   end
   game.account().panelPlace = { left = 5, bottom = 6 }
   assert(game.places() ~= first, "the windows have not moved")
-  game.click("Open with the bags")
+  game.click("Item signs")
   game.pressPage("Reset Position")
   game.boxes.BAGGREGATE_RESET_POSITION.press("Reset")
   expectEqual("the question after its Reset", readQuestions(game), "")
   expectEqual("the places after the reset", game.places(), first)
   expectEqual("the chosen place after the reset", game.account().panelPlace, nil)
   expectEqual("the page after the reset", game.read(),
-    ("off, on, Glow >, on (%s), on (%s), Same as the game >, gray"):format(PAUSED, PAUSED))
+    ("off, Glow >, on (%s), on (%s), Same as the game >, gray"):format(PAUSED, PAUSED))
 end
 
--- The ways to the page
+-- The ways to the pages. page: the field of game.options with the one that opens. areOff: with both trackers off
 
 local WAYS = {
-  ["By command"] = function(game) game.type("options") end,
-  ["By command, in capitals"] = function(game) game.type("OPTIONS") end,
-  ["From the gear"] = function(game) game.useGear("Options") end,
-  ["Right-click"] = function(game) game.clickEntry("RightButton") end,
+  ["By command"] = { page = "page", go = function(game) game.type("options") end },
+  ["By command, in capitals"] = { page = "page", go = function(game) game.type("OPTIONS") end },
+  ["Right-click"] = { page = "page", go = function(game) game.clickEntry("RightButton") end },
+  ["From the gear"] = { page = "rowPage", go = function(game) game.useGear("Options") end },
+  ["From the gear, both off"] = { page = "rowPage", areOff = true, go = function(game)
+    expectEqual("a menu with both off", game.useGear(), "")
+  end },
 }
-for name, go in pairs(WAYS) do
-  local game = newGame({ character = { session = newGoldSession(), xpSession = newXPSession() } })
+for name, way in pairs(WAYS) do
+  local go = way.go
+  local function newPlayer()
+    return newGame({ character = {
+      session = newGoldSession(), trackerWindow = { isOpen = true, isOff = way.areOff },
+      xpSession = newXPSession(), xpWindow = { isOpen = true, isOff = way.areOff },
+    } })
+  end
+  local game = newPlayer()
   local windows = game.openWindows()
+  local function expectPage(at, isOpen)
+    for _, field in ipairs({ "page", "rowPage" }) do
+      expectEqual(("%s, %s, %s"):format(name, at, field), game.options[field]:IsVisible(),
+        isOpen and field == way.page)
+    end
+  end
   go(game)
-  expectEqual(name .. ", the page", game.options.page:IsVisible(), true)
+  expectPage("the pages", true)
   expectEqual(name .. ", the chat", #game.chat, 0)
   expectEqual(name .. ", the other windows", game.openWindows(), windows)
   expectEqual(name .. ", our sounds", game.takeSounds(), "")
   go(game)
-  expectEqual(name .. ", twice", game.options.page:IsVisible(), true)
+  expectPage("twice", true)
+  game.options.show(way.page == "page" and game.options.rowPage or game.options.page)
+  go(game)
+  expectPage("from our other page", true)
 
   -- "In a fight": also with the options closed again, at another page, and never opened
   for state, prepare in pairs({
@@ -1602,23 +2064,44 @@ for name, go in pairs(WAYS) do
     ["at another page"] = function() game.options.showAnother() end,
     ["never opened"] = function() end,
   }) do
-    game = newGame()
+    game = newPlayer()
     if state ~= "never opened" then go(game) end
     prepare()
     local isOpen = game.options.isOpen()
     game.options.isInFight = true
     go(game)
     expectEqual(("%s in a fight, %s, the chat"):format(name, state), table.concat(game.chat, "\n"), IN_A_FIGHT)
-    expectEqual(("%s in a fight, %s, the page"):format(name, state), game.options.page:IsVisible(), false)
+    expectPage("in a fight, " .. state, false)
     game.options.isInFight = false
     game.fire("PLAYER_REGEN_ENABLED")
     game.pass(60)
-    expectEqual(("%s after a fight, %s, the page"):format(name, state), game.options.page:IsVisible(), false)
+    expectPage("after a fight, " .. state, false)
     expectEqual(("%s after a fight, %s, the options"):format(name, state), game.options.isOpen(), isOpen)
     expectEqual(("%s after a fight, %s, lines"):format(name, state), #game.chat, 1)
     go(game)
-    expectEqual(("%s after a fight, %s, asked again"):format(name, state), game.options.page:IsVisible(), true)
+    expectPage("after a fight, asked again, " .. state, true)
   end
+end
+
+-- "To the price row", also when a fight has begun on the page: then only the line comes, and the page stays.
+do
+  local game = openPage()
+  expectEqual("a row that is no longer on the first page", pcall(game.textIn, "Open with the bags"), false)
+  game.options.isInFight = true
+  game.fire("PLAYER_REGEN_DISABLED")
+  game.pressPage("Options")
+  expectEqual("the first page after its button in a fight", game.options.page:IsVisible(), true)
+  expectEqual("the chat after its button in a fight", table.concat(game.chat, "\n"), IN_A_FIGHT)
+  game.options.isInFight = false
+  game.fire("PLAYER_REGEN_ENABLED")
+  game.pass(60)
+  expectEqual("the page of the row after the fight", game.options.rowPage:IsVisible(), false)
+  game.pressPage("Options")
+  expectEqual("the page of the row after the button", game.options.rowPage:IsVisible(), true)
+  expectEqual("the first page after the button", game.options.page:IsVisible(), false)
+  expectEqual("lines after the button", #game.chat, 1)
+  expectEqual("sounds of the button", game.takeSounds(), "")
+  expectEqual("what was looked for", game.box("Open with the bags"):IsVisible(), true)
 end
 
 -- "A fight starts while the page is open", and "A fight starts" with a question
@@ -1628,18 +2111,17 @@ do
   game.fire("PLAYER_REGEN_DISABLED")
   game.pass(1)
   expectEqual("the page in a fight", game.options.page:IsVisible(), true)
-  game.click("Open with the bags")
   game.click("Item signs")
   game.list("Item highlight").choose("Off")
   game.click("Gold tracker")
   game.click("XP tracker")
   game.list("Text Size").step(1)
   expectEqual("choices in a fight", game.read(),
-    "off, off, < Off, off (" .. KEPT .. "), off (" .. HISTORY_KEPT .. "), < Small >, gray")
+    "off, < Off, off (" .. KEPT .. "), off (" .. HISTORY_KEPT .. "), < Small >, gray")
   game.pressPage("Defaults")
   game.boxes.BAGGREGATE_DEFAULTS.press("Reset")
   expectEqual("Defaults in a fight", game.read(),
-    "on, on, Glow >, on (" .. PAUSED .. "), on, Same as the game >, gray")
+    "on, Glow >, on (" .. PAUSED .. "), on, Same as the game >, gray")
   game.drag(game.BaggregateTracker, 700, 600)
   game.pointAt(game.half("Window positions"))
   game.pressPage("Reset Position")
@@ -1650,8 +2132,9 @@ do
   for name, question in pairs(QUESTIONS) do
     for _, answer in ipairs({ "Cancel", "Reset" }) do
       game.drag(game.BaggregateTracker, 700, 600)
+      game.options.show()
       game.pointAt(game.half("Window positions"))
-      game.pressPage(name)
+      askFor(game, name)
       game.options.isInFight = true
       game.fire("PLAYER_REGEN_DISABLED")
       expectEqual("the question when a fight starts", readQuestions(game), name)
@@ -1662,15 +2145,36 @@ do
   end
   expectEqual("the chat after all that", #game.chat, 0)
 end
+do -- the same with everything on the page of the row, beside open bags
+  local game = openRowPage()
+  game.openBag(true)
+  game.options.isInFight = true
+  game.fire("PLAYER_REGEN_DISABLED")
+  game.pass(1)
+  game.click("Open with the bags")
+  game.list("Size").step(1)
+  game.signBox("Poor").box:Click()
+  expectEqual("choices on the page of the row in a fight", game.readRow(),
+    "off, < 110% >, " .. SIGNS_AT_FIRST:gsub("Poor/", ""))
+  askFor(game, "Defaults of the row")
+  game.boxes.BAGGREGATE_ROW_DEFAULTS.press("Reset")
+  expectEqual("Defaults of the row in a fight", game.readRow(), ROW_AT_FIRST)
+  expectEqual("the page of the row in a fight", game.options.rowPage:IsVisible(), true)
+end
 
 -- "An earlier version in between": it plays with a session, and leaves in the file what it does not know.
 for _, arrival in ipairs({ "login", "reload" }) do
-  local game = openPage()
+  local game = openRowPage()
   game.click("Open with the bags")
+  game.list("Size").choose("150%")
+  game.signBox("Bags").box:Click()
+  local ROW_CHOSEN = "off, < 150%, Weapons/Armor/Consumables/Reagents/Recipes/Quest Items/Bags/" .. RARITIES
+  expectEqual("choices for the row before the earlier version", game.readRow(), ROW_CHOSEN)
+  game.options.show()
   game.click("Item signs")
   game.list("Item highlight").choose("Off")
   game.list("Text Size").step(1)
-  local CHOSEN = "off, off, < Off, on, on, < Small >, gray"
+  local CHOSEN = "off, < Off, on, on, < Small >, gray"
   expectEqual("choices before the earlier version", game.read(), CHOSEN)
   local saved = game.leave()
   saved.account.hiddenQualities = { [1] = true }
@@ -1683,6 +2187,8 @@ for _, arrival in ipairs({ "login", "reload" }) do
   game.options.show()
   expectEqual("choices after the earlier version", game.read(), (CHOSEN:gsub("on, on", "on (" .. PAUSED .. "), on")))
   expectEqual("the preview after the earlier version", game.signs(), UNSIGNED)
+  game.options.show(game.options.rowPage)
+  expectEqual("choices for the row after the earlier version", game.readRow(), ROW_CHOSEN)
 end
 
 -- A player who touches nothing keeps everything. The tables are those of v0.0.5-alpha.
@@ -1723,14 +2229,18 @@ for name, change in pairs({
     game.openBag(false)
     game.options.show()
     for _, label in ipairs({
-      "Open with the bags", "Item signs", "Item highlight", "XP tracker", "Window positions",
+      "Price row", "Item signs", "Item highlight", "XP tracker", "Window positions",
     }) do
       game.pointAt(game.half(label))
     end
     game.pointAt(nil)
+    game.pressPage("Options")
+    for _, label in ipairs({ "Open with the bags", "Size" }) do game.pointAt(game.half(label)) end
+    game.pointAt(nil)
+    askFor(game, "Defaults of the row")
+    game.boxes.BAGGREGATE_ROW_DEFAULTS.press("Cancel")
     game.options.showAnother()
-    game.options.show()
-    game.pressPage("Defaults")
+    askFor(game, "Defaults")
     game.boxes.BAGGREGATE_DEFAULTS.press("Cancel")
     game.options.close()
     game.useGear()

@@ -411,7 +411,7 @@ local function newGame(bags, look)
     NORMAL_FONT_COLOR = color,
     GetMoneyString = function() return "" end,
     SELL_PRICE = "Sell Price", ITEM_UNSELLABLE = "No sell price", SEARCH_LOADING_TEXT = "Loading...",
-    ITEM_SOULBOUND = "Soulbound", OPTIONS = "Options",
+    ITEM_SOULBOUND = "Soulbound", ITEM_BIND_ON_EQUIP = "Binds when equipped", OPTIONS = "Options",
     hooksecurefunc = function(name, func)
       expectEqual("the only hooked function", name, "UpdateContainerFrameAnchors")
       afterLayout = func

@@ -3,10 +3,10 @@
 -- their signs, their names, the settings of the row, and what stands where in which letters. Then it opens the game's
 -- bags and looks at the real row: where it stands, what lies over the slots while the mouse is on a sign, what follows
 -- a change in the bags, and when the row opens, closes and comes to the front. It also drags the row while no bag is
--- open, and clicks the gear and what is in its menu. All expected numbers are those of build-sheet.md, research.md and
--- design.md of the change add-highlight-row, or worked out from them by hand. The stand-ins stop the test at any global
--- name they do not have, and when the addon writes to a window or a slot of the game, hooks one or creates something in
--- it.
+-- open, and clicks the gear and what is in its menu. At the end it opens the page of the row in the game's options
+-- beside it. All expected numbers are those of build-sheet.md, research.md and design.md of the change
+-- add-highlight-row, or worked out from them by hand. The stand-ins stop the test at any global name they do not have,
+-- and when the addon writes to a window or a slot of the game, hooks one or creates something in it.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -447,6 +447,7 @@ local function newGame(case)
         callbacks[event] = callbacks[event] or {}
         callbacks[event][owner] = func
       end,
+      UnregisterCallback = function(_, event, owner) callbacks[event][owner] = nil end,
       TriggerEvent = standIns.newTrigger(callbacks),
     },
     CVarCallbackRegistry = {
@@ -454,6 +455,7 @@ local function newGame(case)
         callbacks[name] = callbacks[name] or {}
         callbacks[name][owner] = func
       end,
+      UnregisterCallback = function(_, name, owner) callbacks[name][owner] = nil end,
     },
     COPPER_PER_SILVER = 100, COPPER_PER_GOLD = 10000,
     GetMoneyString = getMoneyString,
@@ -1003,6 +1005,44 @@ local function newGame(case)
     local _, _, rowTop = game.edgesOf(game.row)
     local _, _, middleTop = game.edgesOf(game.row.middle)
     return lines .. (rowTop - middleTop > 0.01 and " below" or " beside")
+  end
+
+  -- The page of the row in the options
+
+  -- Runs one of the functions of this test that look at the row, but lets it look at the preview.
+  function game.inPreview(look)
+    for _, object in ipairs(created) do
+      if object.prices and object ~= ns.priceRow then game.row = object end
+    end
+    assert(game.row ~= ns.priceRow and game.row:IsVisible(), "there is no preview in sight")
+    local result = look()
+    game.row = ns.priceRow
+    return result
+  end
+  -- The box with this name beside it, and its sign
+  function game.findBox(name)
+    for _, text in ipairs(created) do
+      local box = text.text == name and text.parent
+      if box and box.template == "SettingsCheckboxTemplate" and box.parent == game.options.rowPage then
+        for _, sign in ipairs(created) do
+          if sign.rim and sign.parent == box then return box, sign end
+        end
+      end
+    end
+    error("there is no box for " .. name)
+  end
+  function game.chooseSize(text)
+    for _, list in ipairs(created) do
+      if list.template == "SettingsDropdownWithButtonsTemplate" and list.parent.parent == game.options.rowPage then
+        return list.choose(text)
+      end
+    end
+  end
+  function game.isHeard(event) -- by any frame of the addon
+    for _, frame in ipairs(created) do
+      if frame.events[event] then return true end
+    end
+    return false
   end
 
   -- The tooltip: its text, "" without one, then where its corner is on the screen, from the left edge of the sign that
@@ -3426,7 +3466,7 @@ for _, isInFight in ipairs({ false, true }) do
   -- "Options", which closes the menu by itself
   game.menu.click("Options")
   expectMenu("Options" .. at, game, "", "entry, menu closes")
-  expectEqual("Options, the page" .. at, game.options.isOpen(), not isInFight)
+  expectEqual("Options, the page" .. at, game.options.rowPage:IsVisible(), not isInFight)
   expectEqual("Options, chat" .. at, table.concat(game.chat, "\n"), isInFight and NOT_IN_FIGHT or "")
   expectEqual("the XP tracker after Options" .. at, xp:IsVisible(), true)
 end
@@ -3451,7 +3491,7 @@ for _, isInFight in ipairs({ false, true }) do
   for count = 1, 2 do
     clickGear(game)
     expectMenu("both switched off", game, "", "")
-    expectEqual("both switched off, the page", game.options.isOpen(), not isInFight)
+    expectEqual("both switched off, the page", game.options.rowPage:IsVisible(), not isInFight)
     expectEqual("both switched off, lines in the chat", table.concat(game.chat, "\n"),
       isInFight and NOT_IN_FIGHT .. (count == 2 and "\n" .. NOT_IN_FIGHT or "") or "")
   end
@@ -3591,6 +3631,110 @@ for _, order in ipairs(ORDERS) do
       isUnderMouse and "common-dropdown-a-button-settings-hover-shadowless"
       or "common-dropdown-a-button-settings-shadowless")
   end
+end
+
+-- The page "Price Row" in the options, beside the open row. The bags are worth 4 + 12 gold and 50 silver.
+local function pageGame(fields)
+  local game = gearGame(fields)
+  clickGear(game)
+  game.menu.click("Options")
+  return game
+end
+
+-- "Something is sold", and that row and preview are open at the same time with the same sum
+do
+  local game = pageGame({ bags = { [0] = "sarq--" } })
+  -- brightness: line by line. form: in how many lines the signs stand
+  local function expectBoth(name, middle, brightness, form)
+    expectEqual(name .. ", row", game.read(), middle)
+    expectEqual(name .. ", preview", game.inPreview(game.read), middle)
+    expectEqual(name .. ", signs of the row", game.brightness(), brightness)
+    expectEqual(name .. ", signs of the preview", game.inPreview(game.brightness), brightness)
+    expectEqual(name .. ", form of the row", game.form(), form)
+    expectEqual(name .. ", form of the preview", game.inPreview(game.form), form)
+    game.inPreview(game.heights) -- stops if a text does not fit
+  end
+  expectBoth("the page opens", "Sell Price | 16() 50[]", "1 1 0.28 0.28 1 1 0.28 1 1 0.28 1 0.28", ONE_LINE)
+  game.setBags({ [0] = "sarq-g" }) -- 1,234 gold 56 silver 78 more, 16 letters of 7.5
+  expectBoth("loot", "Sell Price | 1,251() 6[] 78<>", "1 1 0.28 0.28 1 1 0.28 1 1 0.28 1 1", TWO_LINES)
+  game.setBags({ [0] = "s-----" })
+  expectEqual("sold, preview", game.inPreview(game.read), "Sell Price | 4()")
+  expectEqual("sold, form of the row, which keeps its lines", game.form(), TWO_LINES)
+  expectEqual("sold, form of the preview", game.inPreview(game.form), ONE_LINE)
+
+  -- Items that are still loading
+  game.forget("a")
+  game.setBags({ [0] = "sa----" })
+  expectEqual("loading, row", game.read(), "Loading... | 4() at 0.65")
+  expectEqual("loading, preview", game.inPreview(game.read), "Loading... | 4() at 0.65")
+  game.load("a", true)
+  expectEqual("loaded, row", game.read(), "Sell Price | 16()")
+  expectEqual("loaded, preview", game.inPreview(game.read), "Sell Price | 16()")
+
+  -- Pointing at the row changes nothing in the preview.
+  local preview = game.inPreview(game.brightness)
+  game.pointAt("weapon")
+  expectPointed("the row beside the page", game, "weapon", "Weapons | 4()", "0:s.....")
+  expectEqual("the preview meanwhile", game.inPreview(game.read), "Sell Price | 16()")
+  expectEqual("the signs of the preview meanwhile", game.inPreview(game.brightness), preview)
+  game.pointAway()
+
+  -- Each watches the bags for itself.
+  game.typeCommand()
+  game.setBags({ [0] = "s-----" })
+  expectEqual("the preview without the row", game.inPreview(game.read), "Sell Price | 4()")
+  game.typeCommand()
+  game.options.close()
+  game.setBags({ [0] = "sa----" })
+  expectEqual("the row without the page", game.read(), "Sell Price | 16()")
+  game.closeBags(ALL_BAGS)
+  expectEqual("the bags are watched without row and page", game.isHeard("BAG_UPDATE"), false)
+  game.options.show(game.options.rowPage)
+  expectEqual("the preview with closed bags", game.inPreview(game.read), "Sell Price | 16()")
+  expectEqual("the bags are watched for the page", game.isHeard("BAG_UPDATE"), true)
+  game.options.showAnother()
+  expectEqual("the bags are watched after the page", game.isHeard("BAG_UPDATE"), false)
+end
+
+-- "Beside open bags", each time at once. 52 high at 125%, so 65 on the screen
+do
+  local game = pageGame({ bags = { [0] = "sarq--" } })
+  local function expectBoth(name, names, height)
+    expectEqual(name .. ", signs of the row", game.names(), names)
+    expectEqual(name .. ", signs of the preview", game.inPreview(game.names), names)
+    expectWhere(name .. ", row", game, 925.33, 443, 430, height)
+    local preview = game.inPreview(game.where)
+    expectEqual(name .. ", size of the preview", join(preview[3], preview[4]), join(430, height))
+  end
+  expectBoth("at first", AT_FIRST, 36)
+  game.findBox("Recipes"):Click()
+  expectBoth("without Recipes", (AT_FIRST:gsub("Recipes, ", "")), 36)
+  game.chooseSize("125%")
+  expectBoth("without Recipes at 125%", -- line by line
+    "Weapons, Armor, Consumables, Poor, Common, Uncommon, Reagents, Quest Items, Rare, Epic, Legendary", 65)
+  expectEqual("the sum without Recipes", game.read(), "Sell Price | 16() 50[]")
+end
+
+-- The signs beside the boxes look as in the row at rest, whether they are in it or not, and follow the player's colors.
+do
+  local game = pageGame()
+  local LONG_NAMES = {
+    weapon = "Weapons", armor = "Armor", usable = "Consumables", material = "Reagents", recipe = "Recipes",
+    quest = "Quest Items", leftover = "Quest items left over", key = "Key", bag = "Bags", junk = "Other gray items",
+    other = "Everything else", boe = "Binds when equipped", bound = "Soulbound", [0] = "Poor", "Common", "Uncommon",
+    "Rare", "Epic", "Legendary",
+  }
+  for key, look in pairs(LOOKS) do
+    local _, sign = game.findBox(LONG_NAMES[key])
+    expectEqual("the sign beside " .. LONG_NAMES[key], game.describe(sign), look)
+  end
+  game.changeColor(2, 0.9, 0, 0)
+  local _, sign = game.findBox("Uncommon")
+  expectEqual("the sign beside Uncommon in another color", game.describe(sign),
+    "circle 20, 0 0 0; circle 18.8, 0.9 0 0; circle 9.4, 0 0 0")
+  sign = game.inPreview(function() return game.row.signs[2] end)
+  expectEqual("the same in the preview, without such an item", game.describe(sign),
+    "circle 20, 0 0 0; circle 18.8, 0.252 0 0; circle 9.4, 0 0 0") -- times .28
 end
 
 -- "Reset Position": it knows only the place that the player has given the row without a bag window. An open row goes

@@ -1,16 +1,16 @@
--- The page Baggregate in the game's options: the settings with two previews, the questions of Reset Position and
--- Defaults, and the function that opens the page.
+-- Our two pages in the game's options, Baggregate and below it Price Row: the settings with their previews, the
+-- questions of Reset Position and of both Defaults, and the functions that open the pages.
 -- Shows what is saved and writes what the player chooses. What the settings do is in the files of the windows.
 
 local addonName, ns = ...
 
--- Sizes in UI units. They are those of the game's own pages, so that this one looks like them.
+-- Sizes in UI units. They are those of the game's own pages, so that ours look like them.
 local NAME_LEFT, NAME_TOP = 7, 22
 local LINE_WIDTH, LINE_HEIGHT, LINE_TOP = 630, 1, 50
 local DEFAULTS_WIDTH, DEFAULTS_RIGHT, DEFAULTS_TOP = 96, 36, 16
 local BUTTON_HEIGHT = 22
 
-local FIRST_TOP = 62 -- of the first heading
+local FIRST_TOP = 62 -- of what stands first below the line
 local HEADING_LEFT, HEADING_HEIGHT, GAP_ABOVE_HEADING = 17, 45, 16
 local ROW_LEFT, ROW_WIDTH, ROW_HEIGHT, GAP_BETWEEN_ROWS = 10, 635, 26, 9
 local STRIP_LEFT, STRIP_RIGHT, STRIP_ALPHA = -10, -5, 0.1
@@ -18,8 +18,8 @@ local STRIP_LEFT, STRIP_RIGHT, STRIP_ALPHA = -10, -5, 0.1
 -- In a row, the first three from its left edge, the others from its middle
 local LABEL_LEFT, INDENT, NOTE_LEFT = 37, 15, 276
 local LABEL_RIGHT, HALF_RIGHT = -85, -80
-local BOX_LEFT, LIST_LEFT, LIST_HIGHER, RESET_LEFT = -80, -48, 3, -40
-local LIST_WIDTH, RESET_WIDTH = 220, 200
+local BOX_LEFT, LIST_LEFT, LIST_HIGHER, BUTTON_LEFT = -80, -48, 3, -40
+local LIST_WIDTH, BUTTON_WIDTH = 220, 200
 local TOOLTIP_X = -10 -- from the right end of the half with the label
 
 local PREVIEW_LEFT, PREVIEW_WIDTH, PREVIEW_HEIGHT = 240, 281, 53
@@ -27,8 +27,15 @@ local SLOT_SIZE, GAP_BETWEEN_SLOTS = 37, 5
 local SAMPLE_PADDING = 14
 local SAMPLE_AMOUNT = 42000
 
+-- On the page of the price row
+local ROW_BOX_LEFT, ROW_BOX_WIDTH, ROW_BOX_HEIGHT = 17, 630, 84
+local MAX_ROW_HEIGHT = 80 -- a higher row gets smaller, so that it fits into its box
+local SIGNS_LEFT, SIGN_COLUMN_WIDTH, SIGN_LINE_HEIGHT = 47, 208, 29
+local SIGNS_IN_COLUMN = 7
+local SIGN_LEFT, SIGN_SCALE = 34, 21 / 24 -- from its box. In the row a sign is 24 wide, and here 21
+local SIGN_NAME_LEFT, SIGN_NAME_WIDTH = 61, 143 -- from the box too
+
 local ICONS = "Interface\\Icons\\"
-local RARE = Enum.ItemQuality.Rare
 
 -- The slots of the first preview, from the left. isCounted: whether the item belongs to what is pointed at.
 -- sign, mark: the kind and the mark for ns.drawSign.
@@ -38,62 +45,150 @@ local SLOTS = {
   { icon = "INV_Scroll_04", quality = Enum.ItemQuality.Common, isCounted = true, sign = "leftover" },
   { icon = "INV_Helmet_08", quality = Enum.ItemQuality.Uncommon, isCounted = true, sign = "armor", mark = "boe" },
   { icon = "INV_Misc_Coin_02", quality = Enum.ItemQuality.Poor, isCounted = false, sign = "junk" },
-  { icon = "INV_Sword_27", quality = RARE, isCounted = true, sign = "weapon", mark = "bound" },
+  { icon = "INV_Sword_27", quality = Enum.ItemQuality.Rare, isCounted = true, sign = "weapon", mark = "bound" },
 }
 
--- What the two lists offer. word: what is saved, nil for the default, which saves nothing.
+-- What the lists offer. value: what the setting is then, nil for a default that saves nothing.
 local LOOKS = {
-  { text = "Glow" }, { word = "strong", text = "Strong glow" }, { word = "frame", text = "White frame" },
-  { word = "dark", text = "Only darken the rest" }, { word = "off", text = OFF },
+  { text = "Glow" }, { value = "strong", text = "Strong glow" }, { value = "frame", text = "White frame" },
+  { value = "dark", text = "Only darken the rest" }, { value = "off", text = OFF },
 }
 local TEXT_SIZES = {
   { text = "Same as the game" },
-  { word = "small", text = ACCESSIBILITY_FONT_SIZE_SMALL_LABEL },
-  { word = "medium", text = ACCESSIBILITY_FONT_SIZE_MEDIUM_LABEL },
-  { word = "large", text = ACCESSIBILITY_FONT_SIZE_LARGE_LABEL },
-  { word = "extraLarge", text = ACCESSIBILITY_FONT_SIZE_EXTRA_LARGE_LABEL },
-  { word = "huge", text = ACCESSIBILITY_FONT_SIZE_HUGE_LABEL },
-  { word = "gigantic", text = ACCESSIBILITY_FONT_SIZE_GIGANTIC_LABEL },
+  { value = "small", text = ACCESSIBILITY_FONT_SIZE_SMALL_LABEL },
+  { value = "medium", text = ACCESSIBILITY_FONT_SIZE_MEDIUM_LABEL },
+  { value = "large", text = ACCESSIBILITY_FONT_SIZE_LARGE_LABEL },
+  { value = "extraLarge", text = ACCESSIBILITY_FONT_SIZE_EXTRA_LARGE_LABEL },
+  { value = "huge", text = ACCESSIBILITY_FONT_SIZE_HUGE_LABEL },
+  { value = "gigantic", text = ACCESSIBILITY_FONT_SIZE_GIGANTIC_LABEL },
 }
+local ROW_SIZES = {}
+for index, size in ipairs(ns.ROW_SIZES) do
+  ROW_SIZES[index] = { value = size, text = PERCENTAGE_STRING:format(size) }
+end
 
-local RESET_QUESTION, DEFAULTS_QUESTION = "BAGGREGATE_RESET_POSITION", "BAGGREGATE_DEFAULTS"
+local RESET_QUESTION = "BAGGREGATE_RESET_POSITION"
 
--- The game gives the page its place and size when it shows it, and hides it for another one.
-local page = CreateFrame("Frame")
-page:Hide()
+local pages = {} -- both, from createPage
 
-local drawers = {} -- each sets one part of the page to what is saved
-
--- Call this after everything that changes what the page shows. Does nothing while the page is not visible.
+-- Call this after everything that changes what the pages show. Does nothing while none of them is visible.
 function ns.drawOptions()
-  if not page:IsVisible() then return end
-  for _, draw in ipairs(drawers) do
-    draw()
+  for _, page in ipairs(pages) do
+    if page:IsVisible() then
+      for _, draw in ipairs(page.drawers) do
+        draw()
+      end
+    end
   end
 end
 
--- The parts of the page
+-- The questions. The game's own box, as for deleting a session.
 
-local nextTop = FIRST_TOP
+local questions = {} -- the names of all in StaticPopupDialogs
 
--- Takes room for a heading or a row below the one before. Returns where it begins, from the upper edge of the page.
-local function takeRoom(height)
-  local top = nextTop
-  nextTop = top + height + GAP_BETWEEN_ROWS
+-- accept: what the button Reset does. Returns nothing, because a returned value would keep the box open.
+local function addQuestion(name, text, accept)
+  table.insert(questions, name)
+  -- Without fullScreenCover: that takes the mouse and the keys of the whole screen, so in a fight the player would
+  -- stand still.
+  StaticPopupDialogs[name] = {
+    text = text,
+    button1 = RESET,
+    button2 = CANCEL,
+    OnAccept = accept,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+  }
+end
+
+-- question: the only one that may stay open, nil for none
+local function hideQuestions(question)
+  for _, name in ipairs(questions) do
+    if name ~= question then
+      StaticPopup_Hide(name)
+    end
+  end
+end
+
+-- Never leaves more than one question open.
+local function ask(question)
+  hideQuestions(question)
+  StaticPopup_Show(question)
+end
+
+-- The parts of a page
+
+-- Returns an empty page with its name, the button Defaults and the line below them. Its fields: drawers, functions
+-- that each set one part of the page to what is saved, and nextTop, where the next part begins.
+-- question: a name for the one that Defaults asks. text: what it says about what goes back and what stays
+-- reset: puts back everything that the page sets, and nothing else
+local function createPage(name, question, text, reset)
+  -- The game gives the page its place and size when it shows it, and hides it for another one.
+  local page = CreateFrame("Frame")
+  page:Hide()
+  page.drawers, page.nextTop = {}, FIRST_TOP
+  table.insert(pages, page)
+
+  -- The game calls this for "All Settings" on any of its pages, so this one may not be visible. It has asked by then.
+  function page.OnDefault()
+    reset()
+    ns.drawOptions()
+  end
+  addQuestion(question, "Reset the settings on this page?\n\n" .. text, page.OnDefault)
+
+  local title = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
+  title:SetPoint("TOPLEFT", page, "TOPLEFT", NAME_LEFT, -NAME_TOP)
+  title:SetText(name)
+
+  -- Ours, because the game hides its own on such a page.
+  local defaultsButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+  defaultsButton:SetSize(DEFAULTS_WIDTH, BUTTON_HEIGHT)
+  defaultsButton:SetPoint("TOPRIGHT", page, "TOPRIGHT", -DEFAULTS_RIGHT, -DEFAULTS_TOP)
+  defaultsButton:SetText(SETTINGS_DEFAULTS)
+  defaultsButton:SetScript("OnClick", function() ask(question) end)
+  defaultsButton:HookScript("OnEnter", function()
+    SettingsTooltip:SetOwner(defaultsButton, "ANCHOR_BOTTOM")
+    Settings.InitTooltip(SETTINGS_DEFAULTS, "Sets everything on this page back to how it was at first.")
+    SettingsTooltip:Show()
+  end)
+  defaultsButton:HookScript("OnLeave", function() SettingsTooltip:Hide() end) -- when the page hides, its rows do this
+
+  local line = page:CreateTexture(nil, "ARTWORK")
+  line:SetAtlas("Options_HorizontalDivider")
+  line:SetSize(LINE_WIDTH, LINE_HEIGHT)
+  line:SetPoint("TOP", page, "TOP", 0, -LINE_TOP)
+
+  page:HookScript("OnShow", function()
+    EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", ns.drawOptions, page)
+    CVarCallbackRegistry:RegisterCallback("colorblindMode", ns.drawOptions, page)
+  end)
+  page:HookScript("OnHide", function()
+    EventRegistry:UnregisterCallback("ColorManager.OnColorDataUpdated", page)
+    CVarCallbackRegistry:UnregisterCallback("colorblindMode", page)
+    hideQuestions()
+  end)
+  return page
+end
+
+-- Takes room for the next part of the page. Returns where it begins, from the upper edge of the page.
+local function takeRoom(page, height)
+  local top = page.nextTop
+  page.nextTop = top + height + GAP_BETWEEN_ROWS
   return top
 end
 
-local function addHeading(text)
+local function addHeading(page, text)
   local heading = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-  heading:SetPoint("TOPLEFT", page, "TOPLEFT", HEADING_LEFT, -takeRoom(HEADING_HEIGHT) - GAP_ABOVE_HEADING)
+  heading:SetPoint("TOPLEFT", page, "TOPLEFT", HEADING_LEFT, -takeRoom(page, HEADING_HEIGHT) - GAP_ABOVE_HEADING)
   heading:SetText(text)
 end
 
 -- Returns a row that has only its label.
-local function addRow(name, height, font, labelLeft)
+local function addRow(page, name, height, font, labelLeft)
   local row = CreateFrame("Frame", nil, page)
   row:SetSize(ROW_WIDTH, height)
-  row:SetPoint("TOPLEFT", page, "TOPLEFT", ROW_LEFT, -takeRoom(height))
+  row:SetPoint("TOPLEFT", page, "TOPLEFT", ROW_LEFT, -takeRoom(page, height))
   local label = row:CreateFontString(nil, "OVERLAY", font)
   label:SetPoint("LEFT", row, "LEFT", labelLeft, 0)
   label:SetPoint("RIGHT", row, "CENTER", LABEL_RIGHT, 0)
@@ -122,8 +217,8 @@ end
 
 -- Returns the row of a setting, with its left half, which takes the mouse, in the field half.
 -- explanation: for the tooltip, a text or a function that returns it.
-local function addSetting(name, explanation)
-  local row = addRow(name, ROW_HEIGHT, "GameFontNormal", LABEL_LEFT)
+local function addSetting(page, name, explanation)
+  local row = addRow(page, name, ROW_HEIGHT, "GameFontNormal", LABEL_LEFT)
   row.strip = row:CreateTexture(nil, "BACKGROUND")
   row.strip:SetColorTexture(1, 1, 1, STRIP_ALPHA)
   row.strip:SetPoint("TOPLEFT", row, "TOPLEFT", STRIP_LEFT, 0)
@@ -141,23 +236,29 @@ local function addSetting(name, explanation)
   return row
 end
 
--- A setting with a box to tick.
--- read: returns whether it is on, and the note beside the box, nil for none.
--- write: gets whether it is on from now on.
-local function addSwitch(name, explanation, read, write)
-  local row = addSetting(name, explanation)
-  local box = CreateFrame("CheckButton", nil, row, "SettingsCheckboxTemplate")
-  box:SetPoint("LEFT", row, "CENTER", BOX_LEFT, 0)
-  -- The template lights the row up and shows the tooltip by itself. It makes no sound.
-  box:SetCustomTooltipAnchoring(row.half, "ANCHOR_RIGHT", TOOLTIP_X, 0)
-  box:SetTooltipFunc(row.explain)
-  box:HookScript("OnHide", box.OnLeave)
+-- Returns a box to tick. The template makes no sound.
+-- write: gets whether it is ticked from now on.
+local function createBox(parent, write)
+  local box = CreateFrame("CheckButton", nil, parent, "SettingsCheckboxTemplate")
   box:SetScript("OnClick", function()
     local isOn = box:GetChecked()
     PlaySound(isOn and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
     write(isOn)
     ns.drawOptions()
   end)
+  return box
+end
+
+-- A setting with a box.
+-- read: returns whether it is on, and the note beside the box, nil for none. write: as for createBox.
+local function addSwitch(page, name, explanation, read, write)
+  local row = addSetting(page, name, explanation)
+  local box = createBox(row, write)
+  box:SetPoint("LEFT", row, "CENTER", BOX_LEFT, 0)
+  -- The template lights the row up and shows the tooltip by itself.
+  box:SetCustomTooltipAnchoring(row.half, "ANCHOR_RIGHT", TOOLTIP_X, 0)
+  box:SetTooltipFunc(row.explain)
+  box:HookScript("OnHide", box.OnLeave)
   row.half:SetScript("OnMouseUp", function() box:Click() end)
 
   local note = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -165,7 +266,7 @@ local function addSwitch(name, explanation, read, write)
   note:SetPoint("RIGHT", row, "RIGHT", 0, 0)
   note:SetJustifyH("LEFT")
 
-  table.insert(drawers, function()
+  table.insert(page.drawers, function()
     local isOn, text = read()
     box:SetChecked(isOn)
     note:SetText(text or "")
@@ -173,20 +274,20 @@ local function addSwitch(name, explanation, read, write)
 end
 
 -- A setting with a list and an arrow on each side of it.
--- choices: LOOKS or TEXT_SIZES. read: returns the saved word. write: gets the word of the new choice.
-local function addList(name, explanation, choices, read, write)
-  local row = addSetting(name, explanation)
+-- choices: LOOKS, TEXT_SIZES or ROW_SIZES. read: returns the value that counts. write: gets that of the new choice.
+local function addList(page, name, explanation, choices, read, write)
+  local row = addSetting(page, name, explanation)
   local list = CreateFrame("Frame", nil, row, "SettingsDropdownWithButtonsTemplate")
   list:SetPoint("LEFT", row, "CENTER", LIST_LEFT, LIST_HIGHER)
   list.Dropdown:SetWidth(LIST_WIDTH)
   addTooltip(row, list.Dropdown)
 
   local function isChosen(choice)
-    return choice.word == read()
+    return choice.value == read()
   end
   -- Returns nothing, so that the list closes.
   local function choose(choice)
-    write(choice.word)
+    write(choice.value)
     ns.drawOptions()
   end
   -- Only here, because the list asks at once what is chosen, and nothing is saved yet while the files load.
@@ -199,12 +300,24 @@ local function addList(name, explanation, choices, read, write)
   end)
   -- Without this the arrows would stay as they were after a click on one of them: the template then changes only the
   -- text of the list.
-  table.insert(drawers, function() list.Dropdown:SignalUpdate() end)
+  table.insert(page.drawers, function() list.Dropdown:SignalUpdate() end)
+end
+
+-- A row with a red button. word: what stands on it. click: what it does. Returns the row and the button.
+local function addButton(page, name, explanation, word, click)
+  local row = addSetting(page, name, explanation)
+  local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+  button:SetSize(BUTTON_WIDTH, BUTTON_HEIGHT)
+  button:SetPoint("LEFT", row, "CENTER", BUTTON_LEFT, 0)
+  button:SetText(word)
+  button:SetScript("OnClick", click)
+  addTooltip(row, button)
+  return row, button
 end
 
 -- Returns the box for the preview of the setting above.
-local function addPreview()
-  local row = addRow(PREVIEW, PREVIEW_HEIGHT, "GameFontNormalSmall", LABEL_LEFT + INDENT)
+local function addPreview(page)
+  local row = addRow(page, PREVIEW, PREVIEW_HEIGHT, "GameFontNormalSmall", LABEL_LEFT + INDENT)
   local box = CreateFrame("Frame", nil, row, "TooltipBackdropTemplate")
   box:SetSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
   box:SetPoint("TOPLEFT", row, "TOPLEFT", PREVIEW_LEFT, 0)
@@ -212,7 +325,8 @@ local function addPreview()
 end
 
 -- Six slots of a bag, as they look while the player points at a sign of the price row.
-local function addSlots(box)
+local function addSlots(page)
+  local box = addPreview(page)
   for index, sample in ipairs(SLOTS) do
     local slot = CreateFrame("Frame", nil, box)
     slot:SetSize(SLOT_SIZE, SLOT_SIZE)
@@ -230,7 +344,7 @@ local function addSlots(box)
     overlay:SetAllPoints(slot)
     local sign = ns.createSign(slot)
 
-    table.insert(drawers, function()
+    table.insert(page.drawers, function()
       -- As the game colors its bags: gray for Common, and none for Poor.
       local color = ColorManager.GetColorDataForBagItemQuality(sample.quality)
       border:SetShown(color ~= nil)
@@ -247,110 +361,45 @@ local function addSlots(box)
   end
 end
 
--- One row as in our windows. It has their fonts, so it follows the Text Size by itself.
-local function addSample(box)
-  local row = ns.createRow({ content = box }, ITEM_QUALITY3_DESC, { "amount" })
+-- The row "Items" of the gold tracker, made as in Tracker.lua. It has our fonts, so it follows the Text Size by itself.
+local function addSample(page)
+  local box = addPreview(page)
+  local row = ns.createRow({ content = box }, ITEMS, { "amount" })
   local inset = SAMPLE_PADDING - ns.sizes.ROW_OVERHANG
   row:SetPoint("TOPLEFT", box, "TOPLEFT", inset, 0)
   row:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -inset, 0)
-  row.icon:SetTexture(ICONS .. "INV_Misc_PocketWatch_01")
-  table.insert(drawers, function()
-    local color = ColorManager.GetColorDataForItemQuality(RARE)
-    row.border:SetVertexColor(color.r, color.g, color.b)
+  row.icon:SetTexture(ICONS .. "Inv_misc_bag_08")
+  row.border:SetVertexColor(ns.GRAY.r, ns.GRAY.g, ns.GRAY.b)
+  table.insert(page.drawers, function()
     row.amount:SetText(GetMoneyString(SAMPLE_AMOUNT, true)) -- letters in colorblind mode
   end)
 end
 
--- The questions. The game's own box, as for deleting a session. Without fullScreenCover: that takes the mouse and the
--- keys of the whole screen, so in a fight the player would stand still. OnAccept returns nothing, because a returned
--- value would keep the box open.
+-- The page Baggregate from top to bottom
 
-StaticPopupDialogs[RESET_QUESTION] = {
-  text = "Reset the window positions?\n\n"
-    .. "The places you chose for the bag panel, the trackers and both histories are lost.",
-  button1 = RESET,
-  button2 = CANCEL,
-  OnAccept = function()
-    ns.resetPlaces()
-    ns.drawOptions()
-  end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
--- The game calls this for "All Settings" on any of its pages, so this one may not be visible. It has asked by then.
-function page.OnDefault()
-  BaggregateDB.opensWithBags, BaggregateDB.highlight, BaggregateDB.textSize = nil, nil, nil
-  ns.applyTextSize()
-  ns.switchSigns(true)
-  ns.switchTracker(true)
-  ns.switchXP(true)
-  ns.drawOptions()
-end
-
-StaticPopupDialogs[DEFAULTS_QUESTION] = {
-  text = "Reset the settings on this page?\n\nThe tracker switches are reset for this character only. "
-    .. "Filter, window positions, sessions and both histories stay.",
-  button1 = RESET,
-  button2 = CANCEL,
-  OnAccept = function() page.OnDefault() end,
-  timeout = 0,
-  whileDead = true,
-  hideOnEscape = true,
-}
-
--- Never leaves more than one question of the page open.
-local function ask(question, other)
-  StaticPopup_Hide(other)
-  StaticPopup_Show(question)
-end
-
--- The page from top to bottom
-
-local title = page:CreateFontString(nil, "ARTWORK", "GameFontHighlightHuge")
-title:SetPoint("TOPLEFT", page, "TOPLEFT", NAME_LEFT, -NAME_TOP)
-title:SetText(addonName)
-
--- Ours, because the game hides its own on such a page.
-local defaultsButton = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-defaultsButton:SetSize(DEFAULTS_WIDTH, BUTTON_HEIGHT)
-defaultsButton:SetPoint("TOPRIGHT", page, "TOPRIGHT", -DEFAULTS_RIGHT, -DEFAULTS_TOP)
-defaultsButton:SetText(SETTINGS_DEFAULTS)
-defaultsButton:SetScript("OnClick", function() ask(DEFAULTS_QUESTION, RESET_QUESTION) end)
-defaultsButton:HookScript("OnEnter", function()
-  SettingsTooltip:SetOwner(defaultsButton, "ANCHOR_BOTTOM")
-  Settings.InitTooltip(SETTINGS_DEFAULTS, "Sets everything on this page back to how it was at first.")
-  SettingsTooltip:Show()
-end)
-defaultsButton:HookScript("OnLeave", function() SettingsTooltip:Hide() end) -- when the page hides, its rows do this
-
-local line = page:CreateTexture(nil, "ARTWORK")
-line:SetAtlas("Options_HorizontalDivider")
-line:SetSize(LINE_WIDTH, LINE_HEIGHT)
-line:SetPoint("TOP", page, "TOP", 0, -LINE_TOP)
-
-addHeading("Bags and Bag Panel")
-addSwitch("Open with the bags",
-  "The bag panel opens and closes together with your bags. When this is off, open it with the coin at the top of "
-    .. "your backpack or with /baggregate.",
-  function() return BaggregateDB.opensWithBags ~= false end,
-  function(isOn)
-    if isOn then
-      BaggregateDB.opensWithBags = nil
-    else
-      BaggregateDB.opensWithBags = false
-    end
+local mainPage = createPage(addonName, "BAGGREGATE_DEFAULTS",
+  "The tracker switches are reset for this character only. Window positions, sessions and both histories stay.",
+  function()
+    BaggregateDB.highlight, BaggregateDB.textSize = nil, nil
+    ns.applyTextSize()
+    ns.switchSigns(true)
+    ns.switchTracker(true)
+    ns.switchXP(true)
   end)
-addSwitch("Item signs",
+
+addHeading(mainPage, "Bags")
+addButton(mainPage, "Price row",
+  "Its signs, its size and whether it opens with the bags are on a page of their own.",
+  OPTIONS, function() ns.openRowOptions() end)
+addSwitch(mainPage, "Item signs",
   function()
     return "Shows in your bags what each item is. The ring has the color of its quality.\n" .. ns.getSignLegend()
   end,
   ns.areSignsOn, ns.switchSigns)
-addList("Item highlight",
-  "How the items of one quality stand out in your bags while you point at its row on the bag panel.",
+addList(mainPage, "Item highlight",
+  "How items stand out in your bags while you point at a sign of the price row.",
   LOOKS, ns.getHighlight, function(word) BaggregateDB.highlight = word end)
-addSlots(addPreview())
+addSlots(mainPage)
 
 -- Returns what the player would not see otherwise about a tracker, nil for nothing.
 -- status: from ns.getGoldStatus or ns.getXPStatus
@@ -362,84 +411,174 @@ local function getNote(status)
   return status.isPaused and not status.isHighest and "Your session is paused." or nil
 end
 
-addHeading("Trackers of This Character")
-addSwitch("Gold tracker",
-  "Counts the gold you farm. When this is off, nothing is counted, and its button, its window, its history and its "
-    .. "part of the minimap entry are gone. A running session is paused and kept.",
+addHeading(mainPage, "Trackers of This Character")
+addSwitch(mainPage, "Gold tracker",
+  "Counts the gold you farm. When this is off, nothing is counted, and its entry in the menu of the gear, its window, "
+    .. "its history and its part of the minimap entry are gone. A running session is paused and kept.",
   function()
     local status = ns.getGoldStatus()
     return not status.isOff, getNote(status)
   end,
   ns.switchTracker)
-addSwitch("XP tracker",
-  "Counts the XP you gain. When this is off, nothing is counted, and its button, its window, its history and its "
-    .. "part of the minimap entry are gone. A running session is paused and kept.",
+addSwitch(mainPage, "XP tracker",
+  "Counts the XP you gain. When this is off, nothing is counted, and its entry in the menu of the gear, its window, "
+    .. "its history and its part of the minimap entry are gone. A running session is paused and kept.",
   function()
     local status = ns.getXPStatus()
     return not status.isOff, getNote(status)
   end,
   ns.switchXP)
 
-addHeading("All Windows")
-addList(HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE,
-  ("For the bag panel, the trackers and both histories. The game's own setting is %s under %s."):format(
+addHeading(mainPage, "All Windows")
+addList(mainPage, HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE,
+  ("For the letters in the price row, the trackers and both histories. The game's own setting is %s under %s."):format(
     ACCESSIBILITY_FONT_SIZE_LABEL, ACCESSIBILITY_LABEL),
   TEXT_SIZES, ns.getTextSize,
   function(word)
     BaggregateDB.textSize = word
     ns.applyTextSize()
   end)
-addSample(addPreview())
+addSample(mainPage)
 
-local places = addSetting("Window positions", function()
-  return ns.hasMovedWindow()
-    and "Moves the bag panel and this character's trackers and histories back to where they stood at first."
-    or "You have not moved any window."
-end)
-local resetButton = CreateFrame("Button", nil, places, "UIPanelButtonTemplate")
-resetButton:SetSize(RESET_WIDTH, BUTTON_HEIGHT)
-resetButton:SetPoint("LEFT", places, "CENTER", RESET_LEFT, 0)
-resetButton:SetText(RESET_POSITION)
+addQuestion(RESET_QUESTION,
+  "Reset the window positions?\n\nThe places you chose for the price row, the trackers and both histories are lost.",
+  function()
+    ns.resetPlaces()
+    ns.drawOptions()
+  end)
+local places, resetButton = addButton(mainPage, "Window positions",
+  function()
+    return ns.hasMovedWindow()
+      and "Moves the price row and this character's trackers and histories back to where they stood at first."
+      or "You have not moved any window."
+  end,
+  RESET_POSITION, function() ask(RESET_QUESTION) end)
 resetButton:SetMotionScriptsWhileDisabled(true) -- so that its tooltip can say why it is gray
-resetButton:SetScript("OnClick", function() ask(RESET_QUESTION, DEFAULTS_QUESTION) end)
-addTooltip(places, resetButton)
 
 local function drawResetButton()
   resetButton:SetEnabled(ns.hasMovedWindow())
 end
-table.insert(drawers, drawResetButton)
+table.insert(mainPage.drawers, drawResetButton)
 -- The player can drag a window while the page is open, and nothing tells the page.
 places.half:HookScript("OnEnter", drawResetButton)
 resetButton:HookScript("OnEnter", drawResetButton)
 
--- Opening, closing, and what changes in the game meanwhile
-
-page:SetScript("OnEvent", ns.drawOptions)
-page:HookScript("OnShow", function()
-  EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", ns.drawOptions, page)
-  CVarCallbackRegistry:RegisterCallback("colorblindMode", ns.drawOptions, page)
+mainPage:SetScript("OnEvent", ns.drawOptions)
+mainPage:HookScript("OnShow", function()
   -- For the note about a paused XP session: behind a closed window, XP.lua does not hear of the highest level.
-  page:RegisterEvent("PLAYER_LEVEL_CHANGED")
+  mainPage:RegisterEvent("PLAYER_LEVEL_CHANGED")
   ns.drawOptions()
 end)
-page:HookScript("OnHide", function()
-  EventRegistry:UnregisterCallback("ColorManager.OnColorDataUpdated", page)
-  CVarCallbackRegistry:UnregisterCallback("colorblindMode", page)
-  page:UnregisterEvent("PLAYER_LEVEL_CHANGED")
-  StaticPopup_Hide(RESET_QUESTION)
-  StaticPopup_Hide(DEFAULTS_QUESTION)
+mainPage:HookScript("OnHide", function() mainPage:UnregisterEvent("PLAYER_LEVEL_CHANGED") end)
+
+-- The page Price Row from top to bottom
+
+local ROW_PAGE = "Price Row"
+local rowPage = createPage(ROW_PAGE, "BAGGREGATE_ROW_DEFAULTS",
+  "Signs, size and opening with the bags go back to how they were at first.", ns.resetRowSettings)
+
+local bagItems = {} -- the last list from the bags, for the preview
+
+-- The price row with what is in the bags now, drawn by the same functions as the one above the bags.
+local function addRowPreview()
+  local box = CreateFrame("Frame", nil, rowPage, "TooltipBackdropTemplate")
+  box:SetSize(ROW_BOX_WIDTH, ROW_BOX_HEIGHT)
+  box:SetPoint("TOPLEFT", rowPage, "TOPLEFT", ROW_BOX_LEFT, -takeRoom(rowPage, ROW_BOX_HEIGHT))
+  local row = ns.createPriceRow(box)
+  row:SetPoint("CENTER", box, "CENTER", 0, 0)
+
+  table.insert(rowPage.drawers, function()
+    local summary = ns.sumUpBags(bagItems)
+    local plan, scale = ns.planFreeRow(row, ns.measurePriceRow(row, summary))
+    row:SetScale(math.min(scale, MAX_ROW_HEIGHT / plan.height))
+    ns.arrangePriceRow(row, plan)
+    ns.fillPriceRow(row, summary)
+  end)
+end
+
+-- One box for each sign of the row: the types in two columns, the rarities in the third.
+local function addSignBoxes()
+  local top = takeRoom(rowPage, SIGNS_IN_COLUMN * SIGN_LINE_HEIGHT)
+  local counts = { left = 0, right = 0 }
+  for _, entry in ipairs(ns.rowSigns) do
+    local key, count = entry.key, counts[entry.side]
+    counts[entry.side] = count + 1
+    local column = entry.side == "right" and 2 or math.floor(count / SIGNS_IN_COLUMN)
+
+    local box = createBox(rowPage, function(isOn) ns.putInRow(key, isOn) end)
+    box:SetPoint("TOPLEFT", rowPage, "TOPLEFT", SIGNS_LEFT + column * SIGN_COLUMN_WIDTH,
+      -top - count % SIGNS_IN_COLUMN * SIGN_LINE_HEIGHT)
+    -- No tooltip, because sign and name say it all. The template would also light up the whole page.
+    box:SetScript("OnEnter", nil)
+    box:SetScript("OnLeave", nil)
+    -- A click on the sign or on the name counts as one on the box.
+    box:SetHitRectInsets(0, box:GetWidth() - SIGN_NAME_LEFT - SIGN_NAME_WIDTH, 0, 0)
+
+    local sign = ns.createRowSign(box)
+    sign:SetScale(SIGN_SCALE)
+    sign:SetPoint("LEFT", box, "LEFT", SIGN_LEFT / SIGN_SCALE, 0) -- counts in units of the sign
+    local name = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    name:SetPoint("LEFT", box, "LEFT", SIGN_NAME_LEFT, 0)
+    name:SetWidth(SIGN_NAME_WIDTH) -- a longer name goes on in a second line
+    name:SetJustifyH("LEFT")
+    name:SetText(ns.getLongSignName(key))
+
+    table.insert(rowPage.drawers, function()
+      box:SetChecked(ns.isInRow(key))
+      ns.drawRowSign(sign, key, 1)
+    end)
+  end
+end
+
+addRowPreview()
+addSwitch(rowPage, "Open with the bags",
+  "The price row opens and closes together with your bags. When this is off, open it with the coin at the top of "
+    .. "your backpack or with /baggregate.",
+  function() return BaggregateDB.opensWithBags ~= false end,
+  function(isOn)
+    if isOn then
+      BaggregateDB.opensWithBags = nil
+    else
+      BaggregateDB.opensWithBags = false
+    end
+  end)
+addList(rowPage, HUD_EDIT_MODE_SETTING_MINIMAP_SIZE,
+  ("Makes the whole price row larger or smaller, signs and letters. It never gets wider than your bags, so the signs "
+    .. "may stand in more lines. Where there is no room above the bags, it is smaller than this. For the letters "
+    .. "alone, use %s."):format(HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE),
+  ROW_SIZES, ns.getRowSize, ns.setRowSize)
+addHeading(rowPage, "Signs in the Row")
+addSignBoxes()
+
+rowPage:HookScript("OnShow", function()
+  EventRegistry:RegisterCallback("Baggregate.TextSize", ns.drawOptions, rowPage)
+  ns.startBagWatch(rowPage, function(items) -- runs at once too, so this also draws the page that has just opened
+    bagItems = items
+    ns.drawOptions()
+  end)
+end)
+rowPage:HookScript("OnHide", function()
+  EventRegistry:UnregisterCallback("Baggregate.TextSize", rowPage)
+  ns.stopBagWatch(rowPage)
 end)
 
+-- The ways to the pages
+
 -- Never the page with a list that the game offers: lists of addons break the search of the options on Forever.
-local category = Settings.RegisterCanvasLayoutCategory(page, addonName)
-Settings.RegisterAddOnCategory(category)
+local mainCategory = Settings.RegisterCanvasLayoutCategory(mainPage, addonName)
+local rowCategory = Settings.RegisterCanvasLayoutSubcategory(mainCategory, rowPage, ROW_PAGE)
+Settings.RegisterAddOnCategory(mainCategory)
 
 -- In a fight the game blocks this for addons, so the chat says it instead. Returns nothing, so that the menu of the
 -- gear closes.
-function ns.openOptions()
+local function open(category)
   if InCombatLockdown() then
     ChatFrameUtil.DisplaySystemMessageInPrimary("Baggregate: " .. ERR_NOT_IN_COMBAT)
   else
     Settings.OpenToCategory(category:GetID())
   end
 end
+
+function ns.openOptions() open(mainCategory) end
+
+function ns.openRowOptions() open(rowCategory) end

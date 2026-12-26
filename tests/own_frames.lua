@@ -1596,6 +1596,7 @@ local function newQuestions()
   local boxes, known = {}, {}
   for _, name in ipairs({
     "BAGGREGATE_DELETE_SESSION", "BAGGREGATE_DELETE_XP_SESSION", "BAGGREGATE_RESET_POSITION", "BAGGREGATE_DEFAULTS",
+    "BAGGREGATE_ROW_DEFAULTS",
   }) do
     boxes[name], known[name] = { isOpen = false, count = 0 }, true
   end
@@ -1802,9 +1803,10 @@ function standIns.newXPGlobals()
   }, character
 end
 
--- Everything of the game that only the options page needs, for the globals of a test. The words are those of the
--- English client. game.options is the game's window of options: page, our frame in it, isInFight, which a test can
--- change, show, showAnother and close, which the player can do in any fight, and readTooltip.
+-- Everything of the game that only the options pages need, for the globals of a test. The words are those of the
+-- English client. game.options is the game's window of options: page and rowPage, our two frames in it, isInFight,
+-- which a test can change, show for one of the two, the first if left out, showAnother and close, which the player can
+-- do in any fight, resetAll and readTooltip.
 -- game: what the test looks at. createFrame, uiParent: as for newFrames and addPlaces.
 function standIns.newOptionsGlobals(game, createFrame, uiParent)
   local options = { isInFight = false }
@@ -1829,7 +1831,7 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
 
   -- The window and the part of it that shows a page: Blizzard_Settings_Shared/Blizzard_SettingsPanel.xml:4-110
   local window, canvas
-  local isOursShown = false
+  local shownPage -- of the addon, nil while it is one of the game
   local function open()
     if not window then
       window = createFrame("Frame", nil, uiParent)
@@ -1842,29 +1844,41 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
     end
     window:Show()
   end
-  -- What the game does with the frame of a page: Blizzard_SettingsPanel.lua:920-968
-  function options.show()
+  -- What the game does with the frames of two pages: Blizzard_SettingsPanel.lua:840-852, 918-968
+  local function change(page)
     open()
-    if isOursShown then return end
-    isOursShown = true
-    options.page:SetParent(canvas)
-    options.page:ClearAllPoints()
-    options.page:SetAllPoints(canvas)
-    options.page:Show()
+    if shownPage == page then return end
+    if shownPage then
+      shownPage:SetParent(nil)
+      shownPage:ClearAllPoints()
+      shownPage:Hide()
+    end
+    shownPage = page
+    if page then
+      page:SetParent(canvas)
+      page:ClearAllPoints()
+      page:SetAllPoints(canvas)
+      page:Show()
+    end
   end
-  function options.showAnother()
-    open()
-    if not isOursShown then return end
-    isOursShown = false
-    options.page:SetParent(nil)
-    options.page:ClearAllPoints()
-    options.page:Hide()
-  end
+  function options.show(page) change(page or options.page) end
+  function options.showAnother() change(nil) end -- one of the game
   function options.close() window:Hide() end
   function options.isOpen() return window ~= nil and window:IsVisible() end
 
-  local category = { GetID = function() return 7 end }
-  local isRegistered = false
+  -- The pages of the addon by the ID of their category: options.page, and below it in the list options.rowPage
+  local pages, isRegistered = {}, false
+  local function addPage(frame)
+    assert(not frame.shown and not frame.parent and not frame.width, "the game places and shows the page")
+    table.insert(pages, frame)
+    local id = #pages
+    return { GetID = function() return id end }
+  end
+  local category
+  -- "All Settings" on any page of the game, which has asked by then: Blizzard_SettingsPanel.lua:1-5, 567-600
+  function options.resetAll()
+    for _, frame in ipairs(pages) do frame:OnDefault() end
+  end
   local function initTooltip(name, text)
     assert(tooltip.owner, "a tooltip that belongs to nothing")
     if type(text) == "function" then text = text() end
@@ -1873,9 +1887,14 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
   return {
     Settings = standIns.strict("Settings", {
       RegisterCanvasLayoutCategory = function(frame, name)
-        assert(not frame.shown and not frame.parent and not frame.width, "the game places and shows the page")
+        category = addPage(frame)
         options.page, options.name = frame, name
         return category
+      end,
+      RegisterCanvasLayoutSubcategory = function(parentCategory, frame, name)
+        assert(parentCategory == category, "the page belongs below ours")
+        options.rowPage, options.rowName = frame, name
+        return addPage(frame)
       end,
       RegisterAddOnCategory = function(registered)
         assert(registered == category, "another page is registered")
@@ -1883,8 +1902,7 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
       end,
       OpenToCategory = function(categoryID)
         assert(not options.isInFight, "an action of the addon is blocked in a fight")
-        assert(isRegistered and categoryID == category.GetID(), "there is no such page")
-        options.show()
+        change(assert(isRegistered and pages[categoryID], "there is no such page"))
       end,
       InitTooltip = initTooltip,
     }),
@@ -1896,7 +1914,8 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
     ERR_NOT_IN_COMBAT = "You can't do that while in combat",
     OPTIONS = "Options", PREVIEW = "Preview", OFF = "Off",
     SETTINGS_DEFAULTS = "Defaults", RESET_POSITION = "Reset Position",
-    HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE = "Text Size",
+    HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE = "Text Size", HUD_EDIT_MODE_SETTING_MINIMAP_SIZE = "Size",
+    PERCENTAGE_STRING = "%d%%",
     ACCESSIBILITY_LABEL = "Accessibility", ACCESSIBILITY_FONT_SIZE_LABEL = "Text Scale",
     ACCESSIBILITY_FONT_SIZE_SMALL_LABEL = "Small", ACCESSIBILITY_FONT_SIZE_MEDIUM_LABEL = "Medium",
     ACCESSIBILITY_FONT_SIZE_LARGE_LABEL = "Large", ACCESSIBILITY_FONT_SIZE_EXTRA_LARGE_LABEL = "Extra Large",

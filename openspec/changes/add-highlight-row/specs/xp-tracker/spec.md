@@ -13,7 +13,7 @@ Until the player has dragged it, the window SHALL open at the left edge of the s
 
 #### Scenario: No room
 - **WHEN** the gold tracker, the price row left of very large bags and the bags are open at the largest text size, and neither between them nor to the right of them is enough room for the XP window
-- **THEN** the XP window ends just before the price row and lies over a part of the gold tracker
+- **THEN** the XP window ends just before the price row or the bags, whichever is in its way, and lies over a part of the gold tracker
 
 #### Scenario: Price row in the middle
 - **WHEN** the player has opened the price row in the middle of the screen with `/baggregate`, and the XP window fits to the right of it but not between it and the gold tracker

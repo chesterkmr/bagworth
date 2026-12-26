@@ -42,6 +42,7 @@ local GEAR_ART = "common-dropdown-a-button-settings-%sshadowless" -- %s: how it 
 --   isInAtFirst: whether it is in the row until the player chooses
 --   class: the class of items whose name takes the place of one that is too long, left out if there is none
 --   name: only if ns.signNames has none, or one that is too long for the row
+--   longName: only if there is room for a longer one on the page in the options
 --   hole: only for rarities, how large the hole in the ring is. The better the rarity, the smaller. Left out for none
 local SIGNS = {
   { key = "weapon", side = "left", isInAtFirst = true, class = Enum.ItemClass.Weapon },
@@ -55,7 +56,7 @@ local SIGNS = {
   { key = "bag", side = "left", isInAtFirst = false, class = Enum.ItemClass.Container },
   { key = "junk", side = "left", isInAtFirst = false },
   { key = "other", side = "left", isInAtFirst = false },
-  { key = "boe", side = "left", isInAtFirst = false, name = "BoE" },
+  { key = "boe", side = "left", isInAtFirst = false, name = "BoE", longName = ITEM_BIND_ON_EQUIP },
   { key = "bound", side = "left", isInAtFirst = false, name = ITEM_SOULBOUND },
   { key = Enum.ItemQuality.Poor, side = "right", isInAtFirst = true, hole = 13.6 },
   { key = Enum.ItemQuality.Common, side = "right", isInAtFirst = true, hole = 11.6 },
@@ -64,6 +65,7 @@ local SIGNS = {
   { key = Enum.ItemQuality.Epic, side = "right", isInAtFirst = true, hole = 4.2 },
   { key = Enum.ItemQuality.Legendary, side = "right", isInAtFirst = true },
 }
+ns.rowSigns = SIGNS -- for the page of the row in the options, which has a box for each
 local signByKey = {}
 for _, sign in ipairs(SIGNS) do
   signByKey[sign.key] = sign
@@ -72,13 +74,17 @@ end
 local LONGEST_NAME = 102 -- how wide a name may be at the normal Text Size, or it is too long for the row
 local ruler = CreateFrame("Frame"):CreateFontString(nil, "ARTWORK", "BaggregateFontNormal") -- the font of the names
 
+-- Returns the name of a sign for the page in the options, where it may be long.
+function ns.getLongSignName(key)
+  local sign = signByKey[key]
+  if sign.side == "right" then return _G["ITEM_QUALITY" .. key .. "_DESC"] end
+  return sign.longName or ns.signNames[key] or sign.name
+end
+
 -- Returns the name of a sign for the middle of the row. The game is asked for a shorter one only when it is needed.
 function ns.getSignName(key)
   local sign = signByKey[key]
-  local name = sign.name or ns.signNames[key]
-  if sign.side == "right" then
-    name = _G["ITEM_QUALITY" .. key .. "_DESC"]
-  end
+  local name = sign.name or ns.getLongSignName(key)
 
   ruler:SetFontHeight(NAME_TEXT)
   local width = ns.measureWidest(ruler, { name })
@@ -275,6 +281,30 @@ function ns.measurePriceRow(row, summary)
   return widest
 end
 
+-- Returns what ns.layOutPriceRow does for the signs that are in the row now.
+-- widest: what ns.measurePriceRow has returned. width, size: as for ns.layOutPriceRow
+local function layOut(row, widest, width, size)
+  local counts = { left = 0, right = 0 }
+  for _, sign in ipairs(SIGNS) do
+    if ns.isInRow(sign.key) then
+      counts[sign.side] = counts[sign.side] + 1
+    end
+  end
+  return ns.layOutPriceRow({
+    width = width, left = counts.left, right = counts.right, widest = widest, textSize = ns.scale(1), size = size,
+    prices = #row.prices,
+  })
+end
+
+local FULL_WIDTH = 430 -- of combined bags, in units of the screen
+
+-- For a row that stands at no bag: as wide as above combined bags, in the size that the player has chosen.
+-- Returns the plan for ns.arrangePriceRow and the scale that belongs to it.
+function ns.planFreeRow(row, widest)
+  local scale = ns.getRowSize() / 100
+  return layOut(row, widest, FULL_WIDTH / scale, scale), scale
+end
+
 -- Gives the row its size and every part its place.
 -- plan: what ns.layOutPriceRow returns for the signs that are in the row now
 function ns.arrangePriceRow(row, plan)
@@ -387,7 +417,7 @@ end
 
 local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand in one column
 local GAP_ABOVE_BAGS, GAP_BESIDE_BAGS = 8, 11 -- as RowLayout.lua looks for room
-local WIDTH_WITHOUT_BAGS, PLACE_WITHOUT_BAGS = 430, 440 -- the second from the top of the screen to the lower edge
+local PLACE_WITHOUT_BAGS = 440 -- from the top of the screen to the lower edge
 local HINT_GAP = 2 -- between the tooltip and what it hangs on
 local MENU_ABOVE = 4 -- from the upper edge of the row to the menu
 local ENTRY_TEXT, ENTRY_PADDING, MIN_ENTRY_HEIGHT = 12, 8, 20 -- of the menu. The second is added to the first.
@@ -560,28 +590,15 @@ local function arrange()
     need, isRoomMissing = ns.measurePriceRow(priceRow, summary), false
   end
 
-  local counts = { left = 0, right = 0 }
-  for _, sign in ipairs(SIGNS) do
-    if ns.isInRow(sign.key) then
-      counts[sign.side] = counts[sign.side] + 1
-    end
-  end
-  local function getLayout(width, size)
-    return ns.layOutPriceRow({
-      width = width, left = counts.left, right = counts.right, widest = need, textSize = ns.scale(1), size = size,
-      prices = #priceRow.prices,
-    })
-  end
-
   local bags = measureBags()
   grip:SetShown(bags == nil)
   local spot
   if bags then
     stopDragging() -- before the row gets another scale, in which its place would count
-    spot = ns.findPriceRowSpot(bags, getLayout)
+    spot = ns.findPriceRowSpot(bags, function(width, size) return layOut(priceRow, need, width, size) end)
   else
-    local scale = ns.getRowSize() / 100
-    spot = { scale = scale, plan = getLayout(WIDTH_WITHOUT_BAGS / scale, scale) }
+    local plan, scale = ns.planFreeRow(priceRow, need)
+    spot = { scale = scale, plan = plan }
   end
   side = spot.side
 
@@ -755,7 +772,7 @@ gear:SetMenuAnchor(AnchorUtil.CreateAnchor("BOTTOMRIGHT", priceRow, "TOPRIGHT", 
 -- at once what that entry does.
 function gear:OpenMenu()
   if ns.getGoldStatus().isOff and ns.getXPStatus().isOff then
-    ns.openOptions()
+    ns.openRowOptions()
   else
     DropdownButtonMixin.OpenMenu(self)
   end
@@ -780,7 +797,7 @@ local function fillMenu(_, menu)
   addTracker("Gold tracker", ns.getGoldStatus, ns.toggleTracker)
   addTracker("XP tracker", ns.getXPStatus, ns.toggleXP)
   menu:CreateDivider()
-  menu:CreateButton(OPTIONS, ns.openOptions):AddInitializer(fitEntry) -- from Options.lua. A click closes the menu.
+  menu:CreateButton(OPTIONS, ns.openRowOptions):AddInitializer(fitEntry) -- from Options.lua. A click closes the menu.
 end
 
 -- Opening and closing
