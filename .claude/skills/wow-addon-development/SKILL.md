@@ -33,6 +33,7 @@ Rules:
   ```
 
 - Compare `version.txt` on the branch with `/dump GetBuildInfo()`, and note the build next to every fact you record.
+- Read the whole entry in the generated docs, above all each line with `Secret`: what it returns can be hidden from addons. That Blizzard's own code counts with it proves nothing, because that code is allowed to.
 - Treat anything in a `Blizzard_Deprecated*` folder as absent.
 - If nothing confirms an API, say so. Do not write code that assumes it.
 

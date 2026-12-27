@@ -36,7 +36,7 @@ If you update from v0.0.15-alpha, `/reload` is enough: this version has no new f
 - **The tooltip of the small gold tracker is about twice as high** with auction prices.
 - **The word is longer than the old one.** So the gold tracker is a little wider at large Text Sizes. Above a single separate bag both prices in the row can be about 1% smaller. In a few cases the signs of the row take one more line, and the row may then stand beside the bags.
 - **With the largest letters** the tooltip can lie over a part of the list of loot, if there is no room beside it.
-- **While a switch is gray,** the reason stands beside it, and only its tooltip says where the prices come from.
+- **While a switch is gray,** only its tooltip says where the prices come from. Beside it stands the reason, or nothing while the gold tracker is off.
 - **The row at the top of the page "Price Row"** does not answer when you point at "Auction".
 
 ## v0.0.15-alpha

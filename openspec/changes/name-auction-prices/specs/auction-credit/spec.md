@@ -31,7 +31,7 @@ In each of these places the addon SHALL say "Pricing data from TradeSkillMaster"
 | Session with a second value in the gold history | The player points at it while the second value is on | Its other lines, then the same sentence |
 | Both switches "Auction prices" | The player points at one, also at a gray one | The explanation of the switch |
 
-In a tooltip of these windows each of the two lines of the credit SHALL stay in one line. Beside each of the two switches SHALL stand "Pricing data from TradeSkillMaster (tradeskillmaster.com)", in one line, while the switch can be used. While TSM gives no prices, only the tooltips of the two switches SHALL give the credit. The game cannot open the address, so nothing SHALL look as if a click opened it.
+In a tooltip of these windows each of the two lines of the credit SHALL stay in one line. Beside each of the two switches SHALL stand "Pricing data from TradeSkillMaster (tradeskillmaster.com)", in one line, while the switch can be used. Where no such price is shown, none of these places but the two switches SHALL give the credit, and a gray switch only in its tooltip. The game cannot open the address, so nothing SHALL look as if a click opened it.
 
 #### Scenario: In the price row
 - **WHEN** the bags are open with two prices and the player keeps the mouse on "Auction"
@@ -93,7 +93,7 @@ In the price row the strip SHALL come at once, the tooltip only when the mouse h
 - **THEN** the 0.3 seconds begin anew
 
 ### Requirement: Where the tooltip about Auction hangs
-In the price row beside open bags the tooltip SHALL hang above the row in its middle, where that has no room on the left of the row with the upper edges in line, and where that has none either below the row. In the list of loot it SHALL hang on the right of the window with the upper edges in line, or on its left where the right has no room. In the gold tracker `tracker-windows` says where. The tooltip SHALL NOT cover what the player points at as long as one of these places has room. The history and the switches SHALL keep their places.
+In the price row beside open bags the tooltip SHALL hang above the row in its middle, where that has no room on the left of the row with the upper edges in line, and where that has none either below the row. In the list of loot it SHALL hang on the right of the window with the upper edges in line, or on its left where the right has no room. In the gold tracker `tracker-windows` says where. The tooltip SHALL NOT cover what the player points at as long as one of these places has room. While the game hides the size of its tooltip from addons, as it may in a fight, it SHALL hang at the first of its places. The history and the switches SHALL keep their places.
 
 #### Scenario: Bags as high as the screen
 - **WHEN** the row stands so high that the tooltip has no room above it, and the player points at "Auction"
@@ -106,6 +106,11 @@ In the price row beside open bags the tooltip SHALL hang above the row in its mi
 #### Scenario: No room at all
 - **WHEN** the list has its widest form in the middle of the screen with the largest text, and neither side has room for the tooltip
 - **THEN** the tooltip is completely on the screen, lies over a part of the list, and is gone when the mouse leaves
+
+#### Scenario: Hidden size
+- **WHEN** the game hides the size of its tooltip, because that has shown an enemy in a fight, and the player points at "Auction" in the price row and in the list
+- **THEN** the tooltip hangs above the row and on the right of the list, whatever room is there, without an error
+- **AND** it is gone when the mouse leaves and at a drag
 
 ### Requirement: Pointing never gets in the way
 What answers to pointing SHALL take no clicks. A drag that begins on "Auction" in the gold tracker or in the list SHALL move the window as from any other place, and SHALL end the tooltip. In the price row a click or a right-click on the line SHALL do what it did before: nothing, and it SHALL NOT reach what lies behind the row. Without an open bag window the row SHALL still be dragged and reset by its middle. The addon SHALL never hide a tooltip that belongs to something else. All of it SHALL work in a fight, with no blocked action.

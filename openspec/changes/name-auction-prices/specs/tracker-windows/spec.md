@@ -106,7 +106,7 @@ Where a requirement says that a tracker shows an amount or says something in its
 ## ADDED Requirements
 
 ### Requirement: Where a tooltip of a tracker hangs
-What a tracker tells about its small form, its play button, the list button and the word "Auction" SHALL hang below the window, or above it while the window stands in the lower half of the screen. Where the whole tooltip has no room there, it SHALL hang on the other of the two sides, then on the right of the window, then on its left, with the upper edges in line. Only if it has room at none of the four, it MAY lie over a part of the window. That SHALL hold for both trackers, with every text size of the game, and also when the tooltip gets longer while the player points.
+What a tracker tells about its small form, its play button, the list button and the word "Auction" SHALL hang below the window, or above it while the window stands in the lower half of the screen. Where the whole tooltip has no room there, it SHALL hang on the other of the two sides, then on the right of the window, then on its left, with the upper edges in line. Only if it has room at none of the four, it MAY lie over a part of the window. While the game hides the size of its tooltip from addons, as it may in a fight, it SHALL hang at the first of the four. That SHALL hold for both trackers, with every text size of the game, and also when the tooltip gets longer while the player points.
 
 #### Scenario: Large text, window in the middle
 - **WHEN** the text size of the game and ours are at 200%, the large gold tracker stands in the middle of the screen, and the player points at the row "Auction"
@@ -119,3 +119,7 @@ What a tracker tells about its small form, its play button, the list button and 
 #### Scenario: Longer while pointing
 - **WHEN** the player points at a small tracker and a note comes that makes the tooltip too high for its side
 - **THEN** the tooltip moves to a side with room, and the window stays where it is
+
+#### Scenario: Hidden size
+- **WHEN** the game hides the size of its tooltip, because that has shown an enemy in a fight, and the player points at a small tracker in the upper half of the screen
+- **THEN** the tooltip hangs below the window, whatever room is there, without an error, and is gone when the mouse leaves and at a drag

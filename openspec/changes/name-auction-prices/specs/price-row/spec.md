@@ -41,7 +41,7 @@ They SHALL grow and shrink with the size of the row, and the last three also wit
 - **THEN** it has smaller letters and coins, and nothing is nearer than its least distance
 
 ### Requirement: The row without a bag window of the game
-When no bag window of the game is open, the row SHALL be 430 wide and stand where the player has put it, or else in the middle of the width, below the middle of the height. The player SHALL be able to drag it by its middle. Pointing there SHALL show the cursor for moving and the hint "Drag to move", and once the player has put it somewhere also "<Right-click to reset>", which puts it back to the middle. While the row shows the line "Auction", the hint SHALL go on below a gap with what `auction-credit` says about it. The hint SHALL hang above the row, or below it without room above, and SHALL NOT cover the row. The place SHALL be kept for all characters, and the row SHALL always be completely on the screen. Beside open bags the row SHALL NOT be draggable.
+When no bag window of the game is open, the row SHALL be 430 wide and stand where the player has put it, or else in the middle of the width, below the middle of the height. The player SHALL be able to drag it by its middle. Pointing there SHALL show the cursor for moving and the hint "Drag to move", and once the player has put it somewhere also "<Right-click to reset>", which puts it back to the middle. While the row shows the line "Auction", the hint SHALL go on below a gap with what `auction-credit` says about it. The hint SHALL hang above the row, or below it without room above, and SHALL NOT cover the row. Only while the game hides the size of its tooltip from addons, as it may in a fight, it SHALL hang above whatever room is there. The place SHALL be kept for all characters, and the row SHALL always be completely on the screen. Beside open bags the row SHALL NOT be draggable.
 
 #### Scenario: Dragging it
 - **WHEN** the bags are closed, the player types `/baggregate`, drags the row to a corner, closes it, types `/reload` and opens it again
@@ -50,6 +50,10 @@ When no bag window of the game is open, the row SHALL be 430 wide and stand wher
 #### Scenario: Right-click
 - **WHEN** the player right-clicks the middle of a row that was dragged
 - **THEN** it stands in the middle of the screen again, and the hint offers no reset any more
+
+#### Scenario: Hidden size
+- **WHEN** no bag is open, the game hides the size of its tooltip, because that has shown an enemy in a fight, and the player points at the middle of the row
+- **THEN** the hint hangs above the row without an error, and is gone when the mouse leaves and at a drag
 
 #### Scenario: Beside the bags
 - **WHEN** the bags are open and the player points at the middle of the row

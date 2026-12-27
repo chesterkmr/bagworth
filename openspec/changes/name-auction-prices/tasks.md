@@ -70,11 +70,11 @@ Files: README.md, CHANGELOG.md, CLAUDE.md, `.claude/skills/`, `openspec/open-poi
   - its row in the table of open checks and the new sum, counted with `grep -c "^- \[ \]"` in each `tasks.md`
   - its 23 assumptions under "Defaults the owner has not confirmed", of which 1 to 16 are what the player loses or is not told, with the main ones 1, 2, 4 and 18
   - "Archiving": this change is the eighteenth and last, with the tables of replaced decisions and of older checks from `proposal.md`
-- [ ] 4.7 Verify `openspec validate --all --strict` passes, all checks pass, and `git diff` holds no local path and no name of a character
+- [x] 4.7 Verify `openspec validate <name> --strict` passes for every change that has specs, which the nine rough ideas of 2026-12-27 do not have by intent, all checks pass, and `git diff` holds no local path and no name of a character
 
 ## 5. Looks in the game by the owner
 
-5.1 to 5.9 are sheet, "To look at in the game". What to do if one fails stands under "Risks" in `design.md`. After the update `/reload` is enough. All of them need TSM with its prices.
+5.1 to 5.9 are sheet, "To look at in the game", and 5.11 is the scenario "In a fight". What to do if one fails stands under "Risks" in `design.md`. After the update `/reload` is enough. All of them need TSM with its prices.
 
 - [ ] 5.1 **Owner:** the price row above combined and above separate bags: keep the mouse on "Auction". A light strip comes at once, and a moment later the tooltip. Then go across all signs several times, from one side to the other: no tooltip comes on the way. Click and right-click the line: nothing happens
 - [ ] 5.2 **Owner:** open bags as high as your screen allows and point at "Auction": the tooltip hangs on the left of the row and does not cover it
@@ -86,3 +86,4 @@ Files: README.md, CHANGELOG.md, CLAUDE.md, `.claude/skills/`, `openspec/open-poi
 - [ ] 5.8 **Owner:** both pages of the options: beside "Auction prices" stands "Pricing data from TradeSkillMaster (tradeskillmaster.com)" in one line. Switch it off and on: the credit stays, and row and tracker follow
 - [ ] 5.9 **Owner:** is the tooltip of the small tracker too long for a glance? If so, say it, and the credit can wait there as in the price row
 - [ ] 5.10 **Owner:** send screenshots of the tooltip in the row, in the large and the small tracker, in the list and at a saved session, and of both pages. The designer compares them with `mockup.html` and the sheet, apart from the points in `design.md`, "Where this makes the sheet exact", and each difference is fixed or accepted by the owner
+- [ ] 5.11 **Owner:** type `/console scriptErrors 1` and `/console taintLog 1`, and then `/reload`. In a fight, best in a dungeon, point at an enemy, so that the game shows its tooltip. Right after that point at a small tracker, and at "Auction" in the price row, in the large tracker and in the list, and use an item from the bags at once: no error comes up, no "action blocked", and each tooltip goes when the mouse leaves. Afterwards type `/console scriptErrors 0` and `/console taintLog 0`

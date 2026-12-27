@@ -50,7 +50,7 @@ What there is today: the label "TSM" stands in the code twice, as `ns.TSM` in `U
 | `ns.addAuctionNote()` | The sentence for the small tracker and the history, then the credit. The gap in front belongs to who calls it |
 | `ns.explainAuction(area, hang, sentences, delay)` | Makes the area take the mouse without clicks, gives it the strip of our lists, which it shows while the mouse is there, and with `ns.addTooltip` the tooltip of `ns.addAuctionLines` |
 
-- The strip shows and hides with `OnEnter`, `OnLeave` and `OnHide` of the area, never with the tooltip. So a drag ends the tooltip, as today through the field `hinted` in `ns.makeMovable`, and leaves the strip while the mouse is still there.
+- The strip shows and hides with `OnEnter`, `OnLeave` and `OnHide` of the area, never with the tooltip. So a drag ends the tooltip, as today through the field `hinted` in `ns.makeMovable`, and leaves the strip while the mouse is still there. Until the drag ends, `ns.addTooltip` shows no other one: at the edge of the screen the mouse goes on without the window and can come to something with a tooltip. `ns.isDragging` says so, set by `ns.makeMovable` and by the price row.
 - *Rejected:* one tooltip for the whole window that finds out what is under the mouse. It needs a look at every move of the mouse.
 
 **3. Where it hangs.** A place is `{ point, relativePoint, x, y }`, as `SetPoint` takes it. The first that has room counts, and if none has, the first:
@@ -64,6 +64,7 @@ What there is today: the label "TSM" stands in the code twice, as `ns.TSM` in `U
 
 - Beside a window the upper edges are in line. Beside goes by the width of the tooltip, above and below by its height, and above keeps the 25 free that the client holds there (UI/`Blizzard_SharedXML/SharedTooltipTemplates.lua:14`). The edges of the other frame come from `ns.measureFrame`, because the price row has a scale of its own. What sticks out at a side above or below a window the client pushes in, and it covers nothing then.
 - **The size of the tooltip is known only after `Show()`.** So it hangs at its first place from the start, and moves in the same run of the code, before anything is drawn. The client measures its own tooltips right after showing them (UI/`Blizzard_SharedXMLGame/Tooltip/TooltipComparisonManager.lua:53-85`, `Blizzard_GameTooltip/Mainline/GameTooltip.lua:764-772`) and hangs one anew on the other side of a window without room (UI/`Blizzard_UIPanels_Game/Mainline/QuestMapFrame.lua:2217-2226`).
+- **While the client hides that size from addons, the tooltip stays at its first place** (see "Risks"). Its width and height are read once, and nothing counts with them before `issecretvalue` was asked.
 - It is worked out anew at each update, every 0.2 seconds, so a tooltip that gets longer finds its place too.
 - *Rejected:* a fixed height to go by, like `HINT_ROOM` in `PriceRow.lua`. The tooltip is 128 to 294 high, and nobody knows where the client breaks its lines.
 
@@ -97,7 +98,7 @@ What there is today: the label "TSM" stands in the code twice, as `ns.TSM` in `U
 - *Rejected:* only that one test. It would check the states that somebody has thought of.
 - *Rejected:* a search in the files of the addon. It cannot tell a text from a name in the code.
 
-**10. The stand-in of the tooltip** in `tests/own_frames.lua` learns a size, `ClearAllPoints` and a second place after that. Unless a test sets it, it is 200 wide and as high as its lines, 14 each and 20 more, with the 25 at the top of the screen. Expected places come from decision 3, worked out by hand.
+**10. The stand-in of the tooltip** in `tests/own_frames.lua` learns a size, `ClearAllPoints` and a second place after that. Unless a test sets it, it is 200 wide and as high as its lines, 14 each and 20 more, with the 25 at the top of the screen. It can also hide width, height or both, as values that raise an error at every sum and comparison. Expected places come from decision 3, worked out by hand.
 
 **11. Both tests for distances** get the new word. Tried on 2026-12-27 with the four words changed in a copy: 280,656 cases of the row and 18,558 of the windows, and nothing was too near. Only the expected width of the gold tracker at 200% with the second value changes, from 401 to 422 in both forms. `tests/spacing_test.lua` loads `PriceRow.lua` without `UI.lua`, so it needs the words and `ns.explainAuction` as stand-ins.
 
@@ -133,6 +134,7 @@ Apart from the last row, nothing in the sheet contradicts itself, and all of it 
 ## Risks / Trade-offs
 
 - **The client tells another height than it draws,** or an old one. → Then the tooltip hangs as today, and the client pushes it onto the window. Look 5.6. The order of the places is one table.
+- **The client hides the size of its tooltip from addons.** By its docs it may, once that has shown something hidden, such as an enemy in a fight, and then every sum with it raises an error. Found by `bughunter` on 2026-12-27, not seen in the game. → The tooltip stays at its first place, whatever room that has, and the client pushes it onto the screen, if need be over the window. For the trackers that is where it hung in v0.0.15-alpha. Look 5.11.
 - **A frame that takes only the mouse's motion still keeps clicks or drags from the window.** → The rows of the list do the same since v0.0.15-alpha, whose check 10.3 is open. Looks 5.1 and 5.4. If so, the area hands the drag on as `takeClicks` in `HistoryWindow.lua` does.
 - **0.3 seconds are too short or too long.** → One number in `PriceRow.lua`. Look 5.1.
 - **The tooltip of the small tracker is too long for a glance.** → Look 5.9. The credit can then wait as in the price row.
@@ -144,5 +146,6 @@ Apart from the last row, nothing in the sheet contradicts itself, and all of it 
 | Name | Source |
 |---|---|
 | `GameTooltip:ClearAllPoints()` and a second `SetPoint` while it is shown | UI/`Blizzard_UIPanels_Game/Mainline/QuestMapFrame.lua:2217-2226` |
-| `GameTooltip:GetWidth()`, `GetHeight()` right after `Show()` | UI/`Blizzard_SharedXMLGame/Tooltip/TooltipComparisonManager.lua:53-85`, `Blizzard_GameTooltip/Mainline/GameTooltip.lua:764-772`. That the height already counts broken lines is concluded, not tried in the game |
+| `GameTooltip:GetWidth()`, `GetHeight()` right after `Show()` | UI/`Blizzard_SharedXMLGame/Tooltip/TooltipComparisonManager.lua:53-85`, `Blizzard_GameTooltip/Mainline/GameTooltip.lua:764-772`. That the height already counts broken lines is concluded, not tried in the game. **Both can be hidden:** `SecretWhenAnchoringSecret` in UI/`Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:161-163, 323-325` |
+| `issecretvalue(value)`, as in `Tracker.lua` | `FrameScriptDocumentation.lua:287` in the same folder |
 | `GameTooltip_AddHighlightLine(tooltip, text, wrap)`: false for one line, breaks if left out | UI/`Blizzard_SharedXML/SharedTooltipTemplates.lua:150, 166-172` |
