@@ -51,6 +51,26 @@ Last brought up to date: 2026-12-27. Whoever settles or finds a point changes it
 
 Without a place in this order: publishing on CurseForge or Wago. Never decided. What it needs is in `release.md` of the skill `wow-addon-development`.
 
+## Ideas, planned roughly
+
+Nine ideas that the owner picked on 2026-12-27 from a list of 18, each worked out in its change as a `proposal.md` and a `research.md`. None of them is designed, planned in full or ordered to be built, and each proposal ends with what is still to be decided.
+
+1. `sum-loot-per-item`: one line per item in the list of loot. Depends on nothing and needs nothing new from the game.
+2. `show-cheapest-items`: the sign "Make room" for the three cheapest stacks. Takes the last free place for a sign on the page "Price Row".
+3. `explain-materials`: a line in the tooltip that says which profession uses a material. Takes the last free row on the page "Baggregate".
+4. `mark-unwearable-gear`: a mark for "not for your class". Shares the place in the tooltip with number 3, and needs no setting.
+5. `show-repair-costs`: repairs beside Total. Brings the file for the vendor, and needs no setting.
+6. `signal-valuable-loot`: the tracker lights up for a good find. Uses the moment of the price that number 1 brings, and **waits for a new order of the options pages,** because it needs two rows and they are full by then.
+7. `remind-of-sold-items`: "still under Buyback". Needs the file from number 5 and one more row of the options pages.
+8. `count-dungeon-runs`: runs one by one, and as a second step the entries of the last hour. Waits for the look in a dungeon below.
+9. `count-kills-since-drop`: bodies looted since the last drop. Waits for the same look, and is the largest to check.
+
+Three looks in the game settle most of what is open. The lines for the chat are in `research.md` of each change:
+
+- **One visit to a smith,** with a green item, some trash and Blinding Powder: how long sales stay under Buyback, whether the button for all junk fills it, what a repair tells, and whether a price that no vendor pays is in our sum. That is for 2, 5 and 7.
+- **One evening in a dungeon with a group,** in which somebody else resets: whether the others are told, how the five entries are counted, whether the place is old after a loading screen, and what a body tells there. That is for 8 and 9, and the place matters for both histories today.
+- **Two lines right after a login,** with an item "of the ..." in the first slot: the names of the professions, and how the game writes such an item. That is for 1 and 3.
+
 ## Known small bugs, accepted
 
 Read in the code on 2026-12-25. What concerns the price row was read on 2026-12-26. "Noted" marks what was not checked again. "Since" is the first version with it.
