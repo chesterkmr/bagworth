@@ -1,7 +1,8 @@
 -- The tracker window: the gold per hour of a farming session that the player starts, pauses and resets.
 -- Keeps and draws the session of this character and listens to the loot messages. Earnings.lua reads them and counts
 -- time and gold and writes a line for each income, and the parts that look as in the other windows come from UI.lua.
--- Reset saves the session to the history. Also decides when looted items get a second price from TSM.lua.
+-- Reset saves the session to the history. Also decides when looted items get a second price from TSM.lua, and shows the
+-- second value that comes of it in a line below the number and a row below Total.
 -- In this order: the amounts, then the second value and the lines, then the drawing. So an error in a line costs what
 -- stands behind it, and never an amount.
 
@@ -16,6 +17,7 @@ local USUAL_GOLD = 88888 -- there is always room for this. A wider amount makes 
 local COINS = "Coins"
 local INCOMPLETE = "Some loot could not be counted."
 local ONLY_COINS = "Not counted in this language"
+local SECOND_MISSED = "TSM was off for some of the loot."
 local GROUP_SHARE = "Coins: your share, whoever loots."
 local TOO_LITTLE = "Not saved: under 1 copper per hour." -- the others are in ns.AFTER_RESET
 
@@ -24,6 +26,8 @@ local reader = ns.createReader(_G) -- the client keeps its texts there under the
 local tracker = ns.createSessionWindow("BaggregateTracker", ns.GOLD_PER_HOUR)
 local number, barBox, note = tracker.number, tracker.barBox, tracker.note
 local mainButton, resetButton = tracker.mainButton, tracker.resetButton
+local secondLine = ns.createSecondLine(tracker)
+tracker.secondLine = secondLine
 
 -- One of the two parts of Total: its row and its piece of the bar.
 local function createPart(name, icon, color, level)
@@ -49,23 +53,37 @@ itemsNote:SetPoint("TOPLEFT", items.row.name, "BOTTOMLEFT", 0, -GAP_ABOVE_ITEMS_
 
 local totalRow = ns.createRow(tracker, TOTAL)
 totalRow.border:Hide()
+local secondRow = ns.createRow(tracker, ns.TSM)
+secondRow.border:Hide()
 
 local historyButton = ns.createSwitch(tracker, HISTORY)
 historyButton:SetPoint("BOTTOMRIGHT", tracker.content, "BOTTOMRIGHT", 0, 0)
 
 local dimmedWhileLoading = {
   number, items.row.gold, items.row.silver, items.row.copper, totalRow.gold, totalRow.silver, totalRow.copper,
+  secondLine.sum, secondRow.gold, secondRow.silver, secondRow.copper,
 }
 
 -- Nil without a session. A saved one is put here only after ns.reopenSession, because until then its time is
 -- measured with the clock of the last login.
 local session
 
--- Returns coins, items and Total of the session, nil for each that is "--".
+-- Whether line and row of the second value are there. Only measureAndDraw changes it, because they need room.
+local showsSecond = false
+local measureInPlace -- from ns.connectWindow, for when they come or go
+
+-- Returns coins, items, Total and the second value of the session, nil for each that is "--".
 local function getAmounts()
   if not session then return end
-  local itemsAmount = not reader.onlyCoins and session.items or nil
-  return session.coins, itemsAmount, session.coins + (itemsAmount or 0)
+  local coinsAmount, itemsAmount = session.coins, session.items
+  if reader.onlyCoins then return coinsAmount, nil, coinsAmount, coinsAmount end
+  return coinsAmount, itemsAmount, coinsAmount + itemsAmount, ns.getSecondSum(session)
+end
+
+-- Returns the second value per hour, nil for "--".
+local function getSecondPerHour(now)
+  local sum = session and ns.getSecondSum(session)
+  return sum and ns.getRate(sum, ns.getSeconds(session, now))
 end
 
 -- Measuring
@@ -73,17 +91,31 @@ end
 local goldRoom -- how wide the gold column is
 
 -- Returns how wide the gold column has to be for the usual amount and for what the rows show now. Total has at least as
--- many digits as the other two.
+-- many digits as Coins and Items.
 local function measureGold()
-  local _, _, total = getAmounts()
+  local _, _, total, second = getAmounts()
   return ns.measureSums(totalRow.gold, ns.scale(sizes.ROW_TEXT), {
-    ns.goldText(USUAL_GOLD * COPPER_PER_GOLD), ns.goldText(total or 0),
+    ns.goldText(USUAL_GOLD * COPPER_PER_GOLD), ns.goldText(total or 0), ns.goldText(showsSecond and second or 0),
   })
 end
 
 -- Measures every text the window can show, whether shown or not, so that no state changes its size. Only a session of
--- 100 hours or more and an amount above the usual one make it wider.
+-- 100 hours or more and an amount above the usual one make it wider, and only the second value makes it higher.
 local function layOut()
+  local names = { COINS, ITEMS, TOTAL }
+  local notes = {
+    ns.FIRST_MINUTE, INCOMPLETE, GROUP_SHARE,
+    ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing, TOO_LITTLE,
+  }
+  local plainRows = { totalRow }
+  if showsSecond then
+    table.insert(names, ns.TSM)
+    table.insert(notes, SECOND_MISSED)
+    table.insert(plainRows, secondRow)
+  end
+  secondLine:SetShown(showsSecond)
+  secondRow:SetShown(showsSecond)
+
   ns.fitTexts(tracker)
   pausedText:SetFontHeight(ns.getTitleHeight())
   ns.fitButton(mainButton)
@@ -91,7 +123,7 @@ local function layOut()
   ns.fitButton(historyButton)
 
   local widths = ns.measureColumns(coins.row)
-  widths.name = ns.measureWidest(coins.row.name, { COINS, ITEMS, TOTAL })
+  widths.name = ns.measureWidest(coins.row.name, names)
   goldRoom = measureGold()
   widths.gold = goldRoom
   widths.content = math.max(
@@ -99,10 +131,7 @@ local function layOut()
     ns.getRowWidth(coins.row, widths),
     mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + resetButton:GetWidth()
       + sizes.GAP_BEFORE_HISTORY + historyButton:GetWidth(),
-    ns.measureWidest(note, {
-      ns.FIRST_MINUTE, INCOMPLETE, GROUP_SHARE,
-      ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing, TOO_LITTLE,
-    }),
+    ns.measureWidest(note, notes),
     sizes.ICON_SIZE + sizes.GAP_BEFORE_NAME
       + ns.measureWidest(itemsNote, { SELL_PRICE, RETRIEVING_ITEM_INFO, ONLY_COINS })
   )
@@ -114,7 +143,7 @@ local function layOut()
   ns.placeRow(items.row, widths, top, rowHeight)
   -- The line under Items begins within the row, because it hangs from the name in the middle of it.
   top = top + (rowHeight + items.row.name:GetStringHeight()) / 2 + GAP_ABOVE_ITEMS_NOTE + ns.getNoteHeight()
-  ns.layOutBottom(tracker, totalRow, widths, top)
+  ns.layOutBottom(tracker, plainRows, widths, top)
 end
 
 -- Drawing
@@ -135,6 +164,9 @@ local function getNotes(perHour)
   if not perHour then
     table.insert(notes, ns.FIRST_MINUTE)
   end
+  if showsSecond and session.secondMissed then
+    table.insert(notes, SECOND_MISSED)
+  end
   if session.hasShare then
     table.insert(notes, GROUP_SHARE)
   end
@@ -149,12 +181,18 @@ end
 -- Draws all that follows from the amounts at once, so that Total never lags behind. Goes by showsLoading.
 -- The bars glide to a new value. Whoever wants them to stand still ends that afterwards.
 local function drawAmounts(now)
-  if measureGold() > goldRoom and not tracker.isBeingDragged then -- as in ns.drawClock
-    layOut()
+  if not tracker.isBeingDragged then -- as in ns.drawClock
+    if ns.hasSecondValue() ~= showsSecond then
+      measureInPlace() -- also draws everything, and so comes here once more
+      return
+    end
+    if measureGold() > goldRoom then
+      layOut()
+    end
   end
   local perHour = session and ns.getPerHour(session, now)
   ns.fitNumber(tracker, perHour and GetMoneyString(perHour, true) or ns.NO_VALUE, tracker.numberRoom)
-  local coinsAmount, itemsAmount, total = getAmounts()
+  local coinsAmount, itemsAmount, total, second = getAmounts()
   ns.setAmount(coins.row, coinsAmount)
   ns.setAmount(items.row, itemsAmount)
   ns.setAmount(totalRow, total)
@@ -174,6 +212,12 @@ local function drawAmounts(now)
     noteText = getNotes(perHour)[1]
   end
   note:SetText(noteText or "")
+
+  if showsSecond then
+    local secondPerHour = getSecondPerHour(now)
+    ns.fillSecondLine(secondLine, secondPerHour and GetMoneyString(secondPerHour, true) or ns.NO_VALUE)
+    ns.setAmount(secondRow, second)
+  end
 end
 
 -- Runs every second.
@@ -229,7 +273,8 @@ function ns.hasSecondValue()
   return hasWorked or canAskTSM()
 end
 
--- The only place that writes the choice. Whether TSM is there does not matter for it.
+-- The only place that writes the choice. Whether TSM is there does not matter for it. An open tracker follows at once,
+-- a closed one when it opens.
 function ns.switchTrackerTSM(isOn)
   if isOn then
     BaggregateCharacterDB.trackerTSM = nil
@@ -237,6 +282,9 @@ function ns.switchTrackerTSM(isOn)
     BaggregateCharacterDB.trackerTSM = false
   end
   hasWorked = false
+  if tracker:IsVisible() then
+    measureInPlace()
+  end
 end
 
 -- For ns.countWaiting, which calls it once all vendor amounts are counted. So not even the question whether TSM is
@@ -266,13 +314,14 @@ end
 -- Counts every waiting item that has a price by now.
 local function countWaiting()
   listen() -- before the prices are asked for, because one may arrive inside the call
-  local hasGrown = ns.countWaiting(session, ns.getVendorPrice, getSecondPrice)
+  local hasGrown, changed = ns.countWaiting(session, ns.getVendorPrice, getSecondPrice)
   listen()
   if not tracker:IsVisible() then return end
 
   -- The loading note can go here. Only drawTime lets it come, so that a short wait does not flicker.
   local isLoading = showsLoading and next(session.waiting) ~= nil
-  if hasGrown or isLoading ~= showsLoading then
+  -- An item that no vendor buys changes only its line, and with it the second value.
+  if hasGrown or changed or isLoading ~= showsLoading then
     showsLoading = isLoading
     drawAmounts(GetTime())
   end
@@ -414,8 +463,11 @@ local function writeDetails()
     return
   end
 
-  local coinsAmount, itemsAmount, total = getAmounts()
+  local coinsAmount, itemsAmount, total, second = getAmounts()
   addMoney(TOTAL, total, true)
+  if showsSecond then
+    addMoney(ns.TSM, second)
+  end
   addMoney(COINS, coinsAmount)
   addMoney(ITEMS, itemsAmount)
   local notes = getNotes(ns.getPerHour(session, GetTime()))
@@ -427,12 +479,13 @@ end
 
 local function measureAndDraw()
   if tracker:IsVisible() then
+    showsSecond = ns.hasSecondValue()
     layOut()
     draw()
   end
 end
 
-ns.toggleTracker, ns.switchTracker = ns.connectWindow(tracker, measureAndDraw, writeDetails, stop)
+ns.toggleTracker, ns.switchTracker, measureInPlace = ns.connectWindow(tracker, measureAndDraw, writeDetails, stop)
 CVarCallbackRegistry:RegisterCallback("colorblindMode", measureAndDraw, tracker)
 
 -- For the line in the chat after a login, the entry at the minimap, the menu of the price row and the options page.

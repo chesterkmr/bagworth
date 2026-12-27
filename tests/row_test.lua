@@ -4880,9 +4880,10 @@ do
   end
 
   -- "The rest of the addon": a session with loot, its history and the tooltip of an item, all beside the open row. With
-  -- two prices in the row they say the same as with one.
-  local function playSession(newOne, prices)
+  -- two prices in the row they say the same as with one, while TSM is switched off for the gold tracker.
+  local function playSession(newOne, prices, isOffInTracker)
     local opened = newOne({ bags = { [0] = "fu--" }, leftover = true }, { f = 5000, u = 250, s = 55000 })
+    if isOffInTracker then opened.ns.switchTrackerTSM(false) end
     opened.pass(6)
     opened.openBags(ALL_BAGS)
     local gold, seen = opened.BaggregateTracker, {}
@@ -4911,8 +4912,18 @@ do
   for _, text in ipairs({ "Items\n4()\n10[]", "Best Gold per Hour\n123() 90[]\nWestfall", "Left over from" }) do
     assert(session:find(text, 1, true), "the session does not say " .. text)
   end
-  expectEqual("a session beside two prices",
-    playSession(marketGame, "Sell Price | Vendor | 4() 11[] | TSM | 6() 12[] 50<>"), session)
+  local TWO_PRICES = "Sell Price | Vendor | 4() 11[] | TSM | 6() 12[] 50<>"
+  expectEqual("a session beside two prices", playSession(marketGame, TWO_PRICES, true), session)
+  -- With that switch on, the tracker says more, and nothing else changes. The sword has its TSM price, 5 gold and 50
+  -- silver. The game does not tell how the potions bind, so they count at a vendor's 10 silver. With 3 silver in coins
+  -- this is 5 gold 63 silver in two minutes. After Reset both are "--".
+  local more = playSession(marketGame, TWO_PRICES)
+  for _, text in ipairs({ "\nTSM\n168() 90[]", "\nTSM\n5()\n63[]", "\nTSM\n--", "\nTSM\n--" }) do
+    local first, last = more:find(text, 1, true)
+    assert(first, "the gold tracker does not say " .. text)
+    more = more:sub(1, first - 1) .. more:sub(last + 1)
+  end
+  expectEqual("a session with TSM in the tracker too", more, session)
 
   -- The first price does not depend on TSM. The same bags with everything that it can answer, at rest and at every
   -- sign, while two items are loading and afterwards

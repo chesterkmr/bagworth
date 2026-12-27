@@ -98,7 +98,7 @@ The lines of an entry are not checked at the login. Who shows them takes only wh
 | `ns.startSession(...)` | as today, with `lines = {}` and `listed = 0` |
 | `ns.addCoins(session, copper, isShare, time)` | new, takes over the sums from `countCoins` in `Tracker.lua`. Returns the line |
 | `ns.addItem(session, link, count, time)` | as today, then the line with `?`. Returns the line |
-| `ns.countWaiting(session, getPrice, getSecondPrice)` | as today, then decision 6. `getPrice` returns price, quality and how the item binds. `getSecondPrice(link, quality, bindType)`: nil while the second value is not on. Returns whether items grew, and `{ [old line] = new line }`, nil if none changed |
+| `ns.countWaiting(session, getPrice, getSecondPrice)` | as today, then decision 6. `getPrice` returns price, quality and how the item binds. `getSecondPrice(link, quality, bindType)` returns the second price of one item, nil for none, and as its second value whether the second value is off. nil in place of the function also means off. It is called only after all vendor amounts are counted. Returns whether items grew, and `{ [old line] = new line }`, nil if none changed |
 | `ns.reopenLines(session)` | decision 5 |
 | `ns.readLine(text)` | Returns `{ time, copper, second, count, item, isShare, isWaiting, isLost }`, or nil for whatever it does not understand, also for what is no text |
 | `ns.getSecondSum(amounts)` | decision 3 |
@@ -119,7 +119,7 @@ The lines of an entry are not checked at the login. Who shows them takes only wh
 **10. When the second value is on** is decided in `Tracker.lua`:
 - `ns.isTrackerTSMOn()` reads the switch, `ns.switchTrackerTSM(isOn)` writes it, nil or `false`, forgets the yes below and draws tracker, list and options anew. The box and Defaults call it, and nothing else.
 - `ns.hasSecondValue()` returns whether it is shown: the switch is on, and `ns.getTSMState()` has been `"works"` once since the login or the last click on the switch. A yes stays, a no is asked again at every measuring, at every drawing of the amounts and by the history before a tooltip. When a no becomes a yes while the tracker is visible, it is measured and drawn anew.
-- **Whether an item is counted with TSM is asked anew each time:** the switch is on and the state is `"works"` now. After five errors it is not, so `ns.countWaiting` gets no `getSecondPrice` and sets `secondMissed`, while the line stays in sight.
+- **Whether an item is counted with TSM is asked anew each time:** the switch is on and the state is `"works"` now. `Tracker.lua` always hands `ns.countWaiting` the same function, and that asks this for each item. While the answer is no, it returns nil and true for "off", and `ns.countWaiting` sets `secondMissed`. So even the question whether TSM has prices comes after all vendor amounts, and an item behind the fifth error of a batch is marked at once, while the line stays in sight.
 - TSM has its prices from `PLAYER_LOGIN` on (`forever-api.md`, "Functions of TradeSkillMaster"), and the tracker opens at `PLAYER_ENTERING_WORLD`, which comes later. So the first look after a login already gets a yes.
 
 ### Windows

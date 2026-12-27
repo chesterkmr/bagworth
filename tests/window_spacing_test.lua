@@ -16,6 +16,7 @@ local MIDDLE_TOLERANCE = 0.5 -- of the time, because its box is rounded up
 -- The least distances. By the kinds of two parts, wherever they stand:
 local NEAR = {
   ["number play"] = 8, ["play time"] = 12, ["paused time"] = 8,
+  ["play secondWord"] = 8, ["play secondSum"] = 8, -- the line "TSM" stands beside the button too, as the number does
   ["main reset"] = 8, ["history reset"] = 16, ["history main"] = 16,
   ["icon icon"] = 4,
   ["X amount"] = 1.9, ["X bar"] = 2, ["X fact"] = 10,
@@ -23,6 +24,9 @@ local NEAR = {
 }
 -- by their kinds, if both stand in one line:
 local BESIDE = { ["amount name"] = 16, ["amount zoneSign"] = 16, ["amount amount"] = 8, ["icon name"] = 8 }
+-- the same, but times the Text Size: from the word "TSM" to its sum in the line below the number
+local BESIDE_TIMES_SIZE = { ["secondSum secondWord"] = 6 }
+local SCALES = { small = 0.8571, medium = 1, large = 1.1429, extraLarge = 1.4286, huge = 1.7143, gigantic = 2 }
 -- and in two lines, one above the other:
 local LINE_TO_LINE = 3
 -- from a text or a sum to a picture that does not stand in its line: the sign of a dungeon with its dark rim, the
@@ -130,6 +134,8 @@ local LANGUAGES = {
 --   getLineHeight(text), getLines(text): how high its letters are, and how many lines it has and how wide they are
 --   character: level, xp, xpMax and rested, for a test to change
 --   setSize(word), setColorblind(isColorblind)
+--   switchTSM(isOn): what the options page will do with the switch of the gold tracker for TradeSkillMaster, TSM for
+--     short. It runs and has prices, but is switched off here until a test changes that.
 --   playSessions(gold, xp): both trackers take over these saved sessions and draw them, nil for the one before
 --   playHistories(gold, xp): both histories open with these entries
 -- } and in the fields tracker, xp, history and xpHistory the four windows.
@@ -222,6 +228,8 @@ local function newGame(language)
   local function doNothing() end
   local gold = { r = 1, g = 0.8, b = 0 }
   local xpGlobals, character = standIns.newXPGlobals()
+  local tsmGlobals, tsm = standIns.newTSMGlobals()
+  tsm.run()
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
     UIParent = uiParent, UISpecialFrames = {}, SlashCmdList = {},
@@ -260,7 +268,8 @@ local function newGame(language)
   for _, more in ipairs({
     (standIns.newHistoryGlobals(createFrame, game)), standIns.newOptionsGlobals(game, createFrame, uiParent),
     (standIns.newRowGlobals(game, createFrame, uiParent)), standIns.newButtonGlobals(game),
-    (standIns.newSignGlobals()), xpGlobals, (standIns.newTooltip(gold)), standIns.texts.English, language.texts,
+    (standIns.newSignGlobals()), xpGlobals, (standIns.newTooltip(gold)), tsmGlobals, standIns.texts.English,
+    language.texts,
   }) do
     for name, value in pairs(more) do globals[name] = value end
   end
@@ -296,7 +305,7 @@ local function newGame(language)
 
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
   globals.BaggregateDB = {}
-  local saved = { trackerWindow = { isOpen = true }, xpWindow = { isOpen = true } }
+  local saved = { trackerWindow = { isOpen = true }, xpWindow = { isOpen = true }, trackerTSM = false }
   globals.BaggregateCharacterDB = saved
   fire("ADDON_LOADED", "Baggregate")
   fire("PLAYER_ENTERING_WORLD", true, false)
@@ -313,6 +322,7 @@ local function newGame(language)
     ns.applyTextSize()
   end
   function game.setColorblind(isColorblind) game.isColorblind = isColorblind end
+  game.switchTSM = ns.switchTrackerTSM
   function game.playSessions(goldSession, xpSession)
     saved.session, saved.xpSession = goldSession, xpSession
     fire("PLAYER_ENTERING_WORLD", false, true) -- a reload, after which a running session goes on
@@ -335,6 +345,7 @@ end
 -- The parts of a window: { object, kind, what, line }, and in some fields more.
 --   kind: for the least distances. what: for the message. line: two parts with the same one stand in one line
 --   isCentered, isAtEnd: whether it belongs in the middle of the window, and at the end of the content
+--   startsAt: the part with which it stands in the middle together, and which begins further left
 --   margin, sideMargin: how much smaller the picture is than its frame, above and below, and at the sides
 -- parts.known: [object] = true, also for what is measured nowhere, such as backgrounds.
 
@@ -378,6 +389,12 @@ local function describeTracker(game, window)
     sideMargin = CORNER_MARGIN })
   parts.add(window.sizeButton, "corner", "the red arrow", nil, { margin = CORNER_MARGIN, sideMargin = CORNER_MARGIN })
   parts.add(window.number, "number", "the number", nil, { isCentered = true })
+  local second = rawget(window, "secondLine")
+  if second then
+    parts.add(second.name, "secondWord", '"TSM" below the number', second)
+    parts.add(second.sum, "secondSum", "the sum below the number", second,
+      { isCentered = true, startsAt = parts[#parts] })
+  end
   parts.add(window.clock, "time", "the time", nil, { isCentered = true, tolerance = MIDDLE_TOLERANCE })
   parts.add(window.playButton, "play", "the button of the small form")
   parts.add(window.pausedWord, "paused", '"Paused" beside the time')
@@ -497,7 +514,7 @@ end
 -- Measuring
 
 local caseCount = 0
-local case -- what is played at the moment: { language, size, isColorblind, what }
+local case -- what is played at the moment: { language, size, isColorblind, what, hasTSM }
 local faults = {} -- [the two parts] = { distance, least, gap, case, count }, all but the last of the worst case
 local faultNames = {}
 
@@ -576,6 +593,7 @@ local function look(game, window, part)
       middle = middle + SHIFT / SUM_TEXT * sum.coins * height
       part.middle, part.finish = middle, middle + sum.width * height / 2
       part.left = middle - sum.width * height / 2
+      if part.startsAt then part.middle = (part.startsAt.left + part.finish) / 2 end
       part.right = part.finish - (sum.coins > 0 and COIN_MARGIN / SUM_TEXT * height or 0)
       part.top, part.bottom = center - reach, center + reach
     else
@@ -616,6 +634,7 @@ end
 local function getLeast(one, other)
   local pair = getPairName(one.kind, other.kind)
   if NEAR[pair] then return NEAR[pair] end
+  if BESIDE_TIMES_SIZE[pair] then return BESIDE_TIMES_SIZE[pair] * SCALES[case.size] end
   if one.line == other.line then return BESIDE[pair] or 0 end
   if one.isText and other.isText then return LINE_TO_LINE end
   return (one.isText and TEXT_TO[other.kind] or other.isText and TEXT_TO[one.kind]) or 0
@@ -703,11 +722,25 @@ local XP_AMOUNTS = { 1, 2500, 12345, 888888, 8888888 } -- so that the next level
 local TIMES = { 59 * 60, 100 * 3600 - 1, 100 * 3600 }
 local SIZES = { "small", "medium", "large", "extraLarge", "huge", "gigantic" }
 local FORMS = { "large", "small" }
+-- Of the gold tracker without a session, in English and with coins: large and small, without TSM and with it. From the
+-- sheet, but at 200% the row with the usual amount is wider than the buttons, see design.md. Its parts: 24 + 8 for the
+-- icon, 69 for "Coins", 16, 112 for the gold, 8, 62 for the silver, 8 and 62 for the copper, and 32 for the edges. With
+-- TSM nothing is wider: its note needs 329, its name less than "Coins".
+local WINDOW_SIZES = {
+  medium = { { "269 254", "269 84" }, { "269 294", "269 100" } },
+  gigantic = { { "401 352", "401 122" }, { "401 418", "401 152" } },
+}
 
 local function newSession(seconds, isRunning, fields)
   local session = { activeSeconds = seconds, runningSince = isRunning and 1000 or nil, waiting = {}, coins = 0,
     items = 0, isIncomplete = false }
   for key, value in pairs(fields or {}) do session[key] = value end
+  return session
+end
+-- With TSM. second: its sum by the prices of TSM, amount: by those of a vendor. More in fields as for newSession
+local function newSecondSession(seconds, isRunning, amount, second, fields)
+  local session = newSession(seconds, isRunning, fields)
+  session.items, session.secondMore, session.lines, session.listed = amount, second - amount, {}, amount
   return session
 end
 local function newXPSession(seconds, isRunning, fields)
@@ -724,11 +757,23 @@ local function playTrackers(game)
   }
   local function measureForms(what)
     for index, form in ipairs(FORMS) do
-      case.what = what
-      for _, window in ipairs(windows) do
+      case.what = what .. (case.hasTSM and ", with TSM" or "")
+      for place = 1, case.hasTSM and 1 or 2 do -- the XP tracker has nothing of TSM
+        local window = windows[place]
         measure(game, window[1], window[2], ("the %s %s"):format(form, window[3]))
         standIns.clickArrow(window[1], index == 1 and "Minimize" or "Maximize")
       end
+    end
+  end
+  local function expectSizes()
+    local sizes = WINDOW_SIZES[case.size]
+    if not sizes or case.language ~= "English" or case.isColorblind then return end
+    for index, form in ipairs(FORMS) do
+      local size = game.tracker.width .. " " .. game.tracker.height
+      local expected = sizes[case.hasTSM and 2 or 1][index]
+      assert(size == expected, ("the %s gold tracker%s at %s: %s instead of %s"):format(form,
+        case.hasTSM and " with TSM" or "", case.size, size, expected))
+      standIns.clickArrow(game.tracker, index == 1 and "Minimize" or "Maximize")
     end
   end
   local function play(what, goldSession, xpSession)
@@ -761,7 +806,43 @@ local function playTrackers(game)
   for _, window in ipairs(windows) do game.press(window[1].resetButton) end
   game.playSessions()
   measureForms("no session after Reset")
+  expectSizes()
+
+  -- With TSM: the line below the number and the row below Total, each amount once beside the same one and once beside
+  -- the one from the other end of the list, and every note.
+  case.hasTSM = true
+  game.switchTSM(true)
+  measureForms("switched on without a session")
+  expectSizes()
+  for index, amount in ipairs(AMOUNTS) do
+    for _, other in ipairs({ index, #AMOUNTS + 1 - index }) do
+      local second = AMOUNTS[other]
+      local of = ("%s, and %s by TSM"):format(AMOUNTS_IN_WORDS[index], AMOUNTS_IN_WORDS[other])
+      for _, seconds in ipairs(TIMES) do
+        local what = ("%s, in %d seconds"):format(of, seconds)
+        play(what .. ", running", newSecondSession(seconds, true, amount, second, { secondMissed = true }))
+        play(what .. ", paused and loading",
+          newSecondSession(seconds, false, amount, second, { waiting = { link = 1 } }))
+      end
+      play(of .. ", in the first minute", newSecondSession(30, true, amount, second))
+      play(of .. ", in the first full minute", newSecondSession(60, true, amount, second, { hasShare = true }))
+    end
+  end
+  -- The highest sum there can be, 100,000,000 gold, in the shortest time that has a value per hour, and one too high
+  play("the highest sum", newSecondSession(60, true, 1, 1e12))
+  play("a sum too high", newSecondSession(3600, false, 1, 1e12, { coins = 1, isIncomplete = true }))
+  for what, session in pairs({
+    ["saved"] = newSecondSession(3600, false, AMOUNTS[2], AMOUNTS[3]), ["too short"] = newSession(59),
+    ["nothing"] = newSession(3600), ["too little"] = newSession(3600 * 24, false, { coins = 1 }),
+  }) do
+    game.playSessions(session)
+    game.press(game.tracker.resetButton)
+    measureForms("no session after Reset, " .. what)
+  end
   for _, window in ipairs(windows) do expectAllKnown(game, window[1], window[2]) end
+  game.playSessions()
+  game.switchTSM(false)
+  case.hasTSM = nil
   game.hasPlayed = true
 end
 

@@ -34,6 +34,7 @@ local GAP_BETWEEN_WINDOWS = 8
 
 -- Of the windows with a session
 local GAP_ABOVE_NUMBER, GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 8, 4, 12
+local GAP_IN_SECOND_LINE_TEXT = 6 -- between "TSM" and its sum
 local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
 local MIN_PLAIN_ROW_HEIGHT = 24 -- of a row without an icon
 local GAP_BETWEEN_BUTTONS = 8
@@ -59,6 +60,7 @@ ns.sizes = {
   GAP_BEFORE_HISTORY = 16, -- only the trackers have that button, so this needs no local
 }
 ns.NO_VALUE = "--" -- what our windows show for an amount they do not have
+ns.TSM = "TSM" -- in front of the second value, short for the addon TradeSkillMaster
 ns.FIRST_MINUTE = "Shown after one minute."
 ns.NO_SESSION = "No session"
 ns.GOLD_PER_HOUR, ns.XP_PER_HOUR = "Gold per Hour", "XP per Hour" -- the titles of the trackers
@@ -499,6 +501,27 @@ function ns.fitNumber(window, text, room)
   ns.hangSum(number, height, "CENTER", window.content, "TOP", 0, -GAP_ABOVE_NUMBER - ns.getNumberHeight() / 2)
 end
 
+-- Returns the line for the second value below the number, with its parts in the fields name and sum. A window with a
+-- session that has it in the field secondLine gets it placed by ns.layOutTop, as long as it is shown.
+function ns.createSecondLine(window)
+  local line = CreateFrame("Frame", nil, window.content)
+  line.name = line:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
+  line.name:SetPoint("LEFT", line, "LEFT", 0, 0)
+  line.name:SetText(ns.TSM)
+  line.sum = line:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
+  return line
+end
+
+-- Writes the sum into that line and makes it as wide as word and sum are drawn, so that both together stand in its
+-- middle.
+function ns.fillSecondLine(line, text)
+  local height = ns.scale(ROW_TEXT)
+  line:SetWidth(ns.measureWidest(line.name, { ns.TSM }) + ns.scale(GAP_IN_SECOND_LINE_TEXT)
+    + ns.measureSums(line.sum, height, { text }))
+  line.sum:SetText(text)
+  ns.hangSum(line.sum, height, "RIGHT", line, "RIGHT", 0, 0)
+end
+
 -- Returns how much room the widest of the texts needs in the font of fontString, without writing any of them.
 function ns.measureWidest(fontString, texts)
   local width = 0
@@ -603,13 +626,20 @@ local function getClockHeight()
   return ns.scale(ROW_TEXT) + NUMBER_PADDING
 end
 
+-- Returns the height of the second line, which is that of the time, or 0 while the window shows none.
+local function getSecondLineHeight(window)
+  local line = window.secondLine
+  return line and line:IsShown() and getClockHeight() or 0
+end
+
 -- Returns the text that gives the time its room: from 100 hours on it has a digit more, from 1,000 on another one.
 local function getClockModel(session, now)
   local text = session and ns.formatClock(ns.getSeconds(session, now)):gsub("%d", "0") or USUAL_CLOCK
   return #text > #USUAL_CLOCK and text or USUAL_CLOCK
 end
 
--- Shows the parts of the present form and places everything from the title bar down to the note line, for both forms.
+-- Shows the parts of the present form and places everything from the title bar down to the note line, for both forms,
+-- between number and time also the second line if there is one.
 -- Widens the content if the small form needs more, so that both are equally wide.
 -- Sets the field numberRoom, how wide the number may be, and clockModel, a text as wide as the room for the time.
 -- session: nil without one. now: as Earnings.lua takes it
@@ -632,13 +662,19 @@ function ns.layOutTop(window, widths, session, now)
   -- The button is only in the small form, but like this the number keeps its height when the form changes.
   window.numberRoom = widths.content - 2 * (PLAY_SIZE - PLAY_OVERHANG + GAP_BESIDE_NUMBER)
 
-  local numberHeight, clockHeight = ns.getNumberHeight(), getClockHeight()
+  local numberHeight, secondHeight, clockHeight = ns.getNumberHeight(), getSecondLineHeight(window), getClockHeight()
+  local height = numberHeight + secondHeight + clockHeight
   local top = GAP_ABOVE_NUMBER
-  window.playButton:SetPoint("LEFT", content, "TOPLEFT", -PLAY_OVERHANG, -top - (numberHeight + clockHeight) / 2)
-  window.light:SetSize(widths.content, numberHeight + clockHeight + 2 * LIGHT_OVERHANG)
+  window.playButton:SetPoint("LEFT", content, "TOPLEFT", -PLAY_OVERHANG, -top - height / 2)
+  window.light:SetSize(widths.content, height + 2 * LIGHT_OVERHANG)
   window.light:SetPoint("TOP", content, "TOP", 0, LIGHT_OVERHANG - top)
   ns.fitNumber(window, window.number:GetText() or "", window.numberRoom)
   top = top + numberHeight
+  if secondHeight > 0 then
+    window.secondLine:SetHeight(secondHeight)
+    window.secondLine:SetPoint("TOP", content, "TOP", 0, -top)
+    top = top + secondHeight
+  end
   window.clockBox:SetSize(clockWidth, clockHeight)
   window.clockBox:SetPoint("TOP", content, "TOP", 0, -top)
   top = top + clockHeight
@@ -650,21 +686,25 @@ end
 
 -- Places everything from the divider down to the buttons and gives the window the size of its present form. Its top
 -- left corner stays. The field fullHeight keeps the height of the large form.
+-- rows: those below the divider, all without an icon.
 -- top: where the rows above end, from the upper edge of the content.
-function ns.layOutBottom(window, totalRow, widths, top)
+function ns.layOutBottom(window, rows, widths, top)
   local content = window.content
   top = top + GAP_ABOVE_DIVIDER
   window.divider:SetSize(widths.content, DIVIDER_HEIGHT)
   window.divider:SetPoint("TOP", content, "TOP", 0, -top)
   top = top + DIVIDER_HEIGHT + GAP_ABOVE_TOTAL
-  local totalHeight = ns.getRowHeight(MIN_PLAIN_ROW_HEIGHT)
-  ns.placeRow(totalRow, widths, top, totalHeight)
-  top = top + totalHeight + GAP_ABOVE_BUTTONS + ns.getButtonHeight()
+  local rowHeight = ns.getRowHeight(MIN_PLAIN_ROW_HEIGHT)
+  for _, row in ipairs(rows) do
+    ns.placeRow(row, widths, top, rowHeight)
+    top = top + rowHeight
+  end
+  top = top + GAP_ABOVE_BUTTONS + ns.getButtonHeight()
 
   window.fullHeight = TITLE_BAR_HEIGHT + top + PADDING_BOTTOM
   if window.state.isSmall then
     top = math.max(
-      GAP_ABOVE_NUMBER + ns.getNumberHeight() + getClockHeight(),
+      GAP_ABOVE_NUMBER + ns.getNumberHeight() + getSecondLineHeight(window) + getClockHeight(),
       MIN_SMALL_HEIGHT - TITLE_BAR_HEIGHT - PADDING_BOTTOM
     )
   end
@@ -741,8 +781,9 @@ end
 -- writeDetails: writes the tooltip of the small form. Must not change the session.
 -- stop: runs when the tracker is switched off. Pauses a running session and makes no sound.
 -- Returns the function that opens and closes the window, for the command, the minimap and the menu of the price row,
--- and the one that switches the tracker off or on. The first takes isSilent: true for a caller that makes a sound of
--- its own.
+-- the one that switches the tracker off or on, and the one for when lines or rows have come or gone, which measures
+-- and draws the open window anew in its place. The first takes isSilent: true for a caller that makes a sound of its
+-- own.
 -- window.state: what ns.openAsLeft brings back after a login or a reload.
 function ns.connectWindow(window, measureAndDraw, writeDetails, stop)
   window.state = {} -- until the saved one is there
@@ -837,7 +878,7 @@ function ns.connectWindow(window, measureAndDraw, writeDetails, stop)
 
   -- The owner is the window, not ns: an owner has one callback per event, and both trackers need this one.
   EventRegistry:RegisterCallback("Baggregate.TextSize", function() measureInPlace() end, window)
-  return toggle, switch
+  return toggle, switch, function() measureInPlace(true) end
 end
 
 -- For a login or a reload, after the session was taken over: opens the window if the player had left it open, with or

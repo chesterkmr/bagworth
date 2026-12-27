@@ -170,7 +170,7 @@ local function layOut()
     ns.placeRow(source.row, widths, top, sourceHeight)
     top = top + sourceHeight
   end
-  ns.layOutBottom(window, totalRow, widths, top)
+  ns.layOutBottom(window, { totalRow }, widths, top)
 end
 
 -- Drawing. Only while the window is visible.

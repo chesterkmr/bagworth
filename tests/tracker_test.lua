@@ -2,8 +2,8 @@
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, plays logging in
 -- and out, the clock, the loot, the way through several zones, the mouse and the settings, and looks at what the
 -- tracker window shows and what Reset saves. What the TOC lets the game save is copied from one login to the next. The
--- stand-ins stop the test at any global name they do not have. The second value of a session, which nothing shows yet,
--- is checked by what is saved.
+-- stand-ins stop the test at any global name they do not have. The second value of a session is checked twice: by what
+-- is saved, and by what the window shows.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -23,6 +23,7 @@ local FONT_HEIGHTS = {
 }
 
 local FIRST_MINUTE, INCOMPLETE = "Shown after one minute.", "Some loot could not be counted."
+local SECOND_MISSED = "TSM was off for some of the loot."
 local GROUP_SHARE = "Coins: your share, whoever loots."
 local SAVED, TOO_SHORT = "Saved to the history.", "Not saved: under one minute."
 local NOTHING_COUNTED, TOO_LITTLE = "Not saved: nothing was counted.", "Not saved: under 1 copper per hour."
@@ -438,6 +439,15 @@ local function newGame(saved, now, arrival, texts, prices)
     if not button.isDisabled then button.scripts.OnEnter(button, true) end
   end
   function game.pointAway() window.resetButton.scripts.OnLeave(window.resetButton, true) end
+  -- The mouse on our entry in the game's list of addons at the minimap
+  function game.pointAtEntry()
+    environment[toc.entry.enter]("Baggregate", standIns.strict("line of the list", {
+      IsVisible = function() return true end, UpdateTooltip = false,
+      GetLeft = function() return 1150 end, GetRight = function() return 1300 end,
+      GetTop = function() return 600 end, GetBottom = function() return 580 end,
+      GetEffectiveScale = function() return 1 end,
+    }))
+  end
   local moveMouse = standIns.newMouse()
   -- part: "window", "X", "play" or, as standIns.clickArrow has it, the word of the arrow. Nothing: away from all.
   function game.pointAt(part)
@@ -521,6 +531,7 @@ local function newGame(saved, now, arrival, texts, prices)
     end)
   end
   local coins, items, total = rowOf("Coins"), rowOf(globals.ITEMS), rowOf(globals.TOTAL)
+  local secondLine, secondRow = window.secondLine, rowOf("TSM")
   local clock = find("clock", function(object)
     return object.font == "BaggregateFontNumber" and object.parent.parent == window.content
       and not object.parent.copper
@@ -539,6 +550,40 @@ local function newGame(saved, now, arrival, texts, prices)
       if row[coin].text ~= "" then table.insert(parts, row[coin].text) end
     end
     return table.concat(parts, " ")
+  end
+
+  -- What the window shows of the second value: the sum in its line, and in the large form also that in its row. "none"
+  -- if there is nothing of it.
+  function game.shown()
+    if not secondLine:IsVisible() then
+      assert(not secondRow:IsVisible(), "the row of the second value without its line")
+      return "none"
+    end
+    expectEqual("the word in the line", secondLine.name.text, "TSM")
+    expectEqual("alpha of the line", secondLine.sum.alpha, window.number.alpha)
+    expectEqual("the row in the large form only", secondRow:IsVisible(), window.body:IsVisible())
+    if not secondRow:IsVisible() then return secondLine.sum.text end
+    for _, coin in ipairs({ "gold", "silver", "copper" }) do
+      expectEqual("alpha of the row", secondRow[coin].alpha, window.number.alpha)
+    end
+    return secondLine.sum.text .. " | " .. amountOf(secondRow)
+  end
+  -- The upper edge from that of the window and the height, of the line and of the last two rows
+  function game.secondPlaces()
+    local places = {}
+    for index, object in ipairs({ secondLine, total, secondRow }) do
+      local _, _, top, bottom = edgesOf(object)
+      places[index] = ("%g %g"):format(window:GetTop() - top, top - bottom)
+    end
+    return table.concat(places, ", ")
+  end
+  -- Whether one of our windows says something about TSM, seen or not. A hidden part says nothing.
+  function game.saysTSM(frame)
+    local function isIn(object) return object ~= nil and (object == frame or isIn(object.parent)) end
+    for _, object in ipairs(created) do
+      if object.text and object.text:find("TSM") and object:IsVisible() and isIn(object) then return true end
+    end
+    return false
   end
 
   function game.total() return amountOf(total) end
@@ -610,12 +655,13 @@ local function newGame(saved, now, arrival, texts, prices)
   function game.smallLayout() return standIns.measureSmall(window, edgesOf) end
 
   -- Where the player sees a part of the window, from its left edge: a sum, or any other text, with its left and right
-  -- end and how high its letters are. what: "number", "clock", "paused", or a name and a coin such as "Total gold"
+  -- end and how high its letters are. what: "number", "clock", "paused", or a name and a coin such as "Total gold", or
+  -- "word" or "sum" of the line for the second value
   function game.see(what)
-    local rows = { Coins = coins, Items = items, Total = total }
+    local rows = { Coins = coins, Items = items, Total = total, TSM = secondRow }
     local name, coin = what:match("^(%S+) ?(%S*)$")
     local text = rows[name] and rows[name][coin] or ({ number = window.number, clock = clock,
-      paused = window.pausedWord })[what]
+      paused = window.pausedWord, word = secondLine.name, sum = secondLine.sum })[what]
     local left, right, height = standIns.seeSum(text, edgesOf, getLineHeight)
     return left - window:GetLeft(), right - window:GetLeft(), height
   end
@@ -2437,9 +2483,16 @@ for _, isClosed in ipairs({ false, true }) do
   expectEqual("after five errors, items" .. at, game.session().items, 800)
   expectEqual("after five errors, whether there is a second value" .. at, game.hasSecondValue(), true)
   expectEqual("after five errors, errors" .. at, game.tsm.errors, 5)
+  if not isClosed then -- 8 items for 1 silver, of which the first cloth has 1 gold by TSM
+    game.wait(60)
+    expect("after five errors", game, "4g 80s | 00:01:00 | 0c | 8s | 8s", SECOND_MISSED .. " | Sell Price | Pause",
+      "light")
+    expectEqual("after five errors, line and row", game.shown(), "64g 20s | 1g 7s")
+  end
   game.switchTSM(false)
   game.switchTSM(true)
   expectEqual("after five errors and a click" .. at, game.hasSecondValue(), false)
+  if not isClosed then expectEqual("after five errors and a click, line and row", game.shown(), "none") end
 
   local saved = game.leave()
   saved.market = sellAll
@@ -2479,7 +2532,8 @@ do -- The first question to TSM, which only asks whether it has prices, comes af
   game = newMarket({ market = function(tsm)
     sellAll(tsm)
     tsm.prices["i:2589"] = function()
-      seen = game.session().items .. " " .. tostring(next(game.session().waiting))
+      if not game then return nil end -- no price while the tracker opens
+      seen = seen or game.session().items .. " " .. tostring(next(game.session().waiting))
       return 22
     end
   end })
@@ -2501,6 +2555,7 @@ for name, case in pairs({
     game.lootItem(CLOTH)
     expectEqual("the second value" .. at, game.second(), case[2] and "9900" or "nil, some missed")
     expectEqual("whether there is one" .. at, game.hasSecondValue(), case[2])
+    expectEqual("whether it is shown" .. at, game.shown(), case[2] and "-- | 1g" or "none")
     local isOn, isOnInRow = game.isTSMOn()
     expectEqual("on in the tracker" .. at, isOn, case[2])
     expectEqual("on in the price row" .. at, isOnInRow, isRowOn)
@@ -2582,7 +2637,7 @@ do -- v0.0.14-alpha takes a session with everything new in it for a good one. Th
   expectEqual("after v0.0.14-alpha, the second value", game.second(), "9900, some missed")
 end
 
--- "The same session three times", and with odd answers and the switch off: the vendor amounts, everything that the
+-- "The same session three times", and with odd answers and the switch off: the vendor amounts, everything else that the
 -- window shows and the saved entry are the same, apart from the second value.
 do
   local MARKETS = {
@@ -2611,6 +2666,12 @@ do
     ["with a TSM that fails for one item"] = "99000", ["with odd answers"] = "0",
     ["with one odd price"] = "72000048700", -- 8 times 8,999,999,900, and 5 times 9,900
   }
+  -- What the window shows of it before Reset, after 101 seconds: 3s 8c + 2s in coins, 13 items for 1 silver each, and
+  -- that much more. That is 18s 8c, and 6g 44s in an hour.
+  local SHOWN = {
+    ["with TSM"] = "465g 17s | 13g 5s 8c", ["with a TSM that fails for one item"] = "359g 31s | 10g 8s 8c",
+    ["with odd answers"] = "6g 44s | 18s 8c", ["with one odd price"] = "256,633,843g 39s | 7,200,005g 5s 8c",
+  }
   for _, form in ipairs({ "large", "small", "closed" }) do
     local expected
     for _, name in ipairs({ "without TSM", "with TSM", "with a TSM that fails at every question",
@@ -2625,10 +2686,12 @@ do
         local function look()
           local session = game.session()
           table.insert(seen, ("%s %s"):format(session.coins, session.items))
-          if form ~= "closed" then
-            table.insert(seen, form == "small" and game.small() or game.values() .. game.words() .. game.signs()
-              .. game.bar() .. game.size())
-          end
+          if form == "closed" then return end
+          expectEqual("whether there is a second value " .. at, game.shown() ~= "none", isOn and SHOWN[name] ~= nil)
+          expectEqual("the width " .. at, game.BaggregateTracker.width, 252)
+          -- Its note takes the place of the one about the share.
+          table.insert(seen, form == "small" and game.small():gsub(" | TSM | [^|]+ |", " |")
+            or game.values() .. game.words():gsub(SECOND_MISSED, GROUP_SHARE) .. game.signs() .. game.bar())
         end
         game.lootCoins(3, 8)
         game.lootItem(CLOTH, 5)
@@ -2654,6 +2717,7 @@ do
         look()
         if form == "closed" then game.type("tracker") end
         if form == "small" then game.clickArrow("Maximize") end
+        expectEqual("what is shown of it " .. at, game.shown(), isOn and SHOWN[name] or "none")
         game.press("Reset")
         table.insert(seen, game.history() .. " " .. game.values() .. " " .. game.words())
         local entry = game.entry(1)
@@ -2670,6 +2734,433 @@ do
       end
     end
   end
+end
+
+-- The second value in the window: the line "TSM" below the number, and in the large form the row "TSM" below Total. The
+-- heights are from the build sheet. The widths are those without TSM: its note has 33 letters, the longest one 35.
+
+local SIZE_WITH_TSM, SMALL_SIZE_WITH_TSM = "252 294", "252 100"
+local SIZE_WITH_TSM_AT_200, SMALL_SIZE_WITH_TSM_AT_200 = 32 + 350 .. " 418", 32 + 350 .. " 152"
+
+-- A session of half an hour that runs, with TSM, and with the window dragged to 500 600. fields: of the session.
+-- saved, texts, prices: more for newGame
+local function newHalfHour(fields, saved, texts, prices)
+  local character = savedSession({ activeSeconds = 1800, runningSince = 7, lines = {} }).character
+  for key, value in pairs(fields or {}) do character.session[key] = value end
+  character.session.listed = character.session.coins + character.session.items
+  saved = saved or {}
+  saved.character, saved.market = character, saved.market or sellAll
+  local game = newGame(saved, 1000, "reload", texts, prices or newPrices())
+  game.drag(500, 600)
+  return game
+end
+
+do -- "Half an hour"
+  local game = newHalfHour({ coins = 5000 })
+  game.tsm.prices["i:" .. CLOTH] = 1000
+  game.lootItem(CLOTH)
+  expect("half an hour", game, "1g 2s | 00:30:00 | 50s | 1s | 51s", " | Sell Price | Pause", "light")
+  expectEqual("half an hour, the second value", game.shown(), "1g 20s | 60s")
+  game.clickArrow("Minimize")
+  expectEqual("half an hour, small", game.small(), "1g 2s | 00:30:00 | TSM | 1g 20s | pause | light")
+end
+
+do -- "First minute", and pale while a price is missing. game.shown compares line and row with the number.
+  local game = newGame({ market = sellAll }, 1000, "login", nil, newPrices())
+  game.type("tracker")
+  expectEqual("no session", game.shown(), "-- | --")
+  game.press("Start")
+  expectEqual("start", game.shown(), "-- | 0c")
+  game.wait(40)
+  game.lootCoins(3, 0)
+  game.lootItem(CLOTH)
+  expectEqual("first minute, values", game.values(), "-- | 00:00:40 | 3s | 1s | 4s")
+  expectEqual("first minute", game.shown(), "-- | 1g 3s")
+  game.wait(20)
+  expectEqual("the minute is full, values", game.values(), "2g 40s | 00:01:00 | 3s | 1s | 4s")
+  expectEqual("the minute is full", game.shown(), "61g 80s | 1g 3s")
+  game.wait(9)
+  expectEqual("between two tens", game.shown(), "61g 80s | 1g 3s")
+  game.wait(1)
+  expectEqual("70 seconds", game.shown(), "52g 97s | 1g 3s")
+
+  game.prices[SWORD] = nil
+  game.lootItem(SWORD)
+  expectEqual("a price is missing, before the next second", game.signs(), "light")
+  game.wait(1)
+  expectEqual("a price is missing", game.signs(), "light, dimmed")
+  expectEqual("a price is missing, the second value", game.shown(), "52g 22s | 1g 3s")
+  game.clickArrow("Minimize")
+  expectEqual("a price is missing, small", game.BaggregateTracker.number.alpha, 0.65)
+  expectEqual("a price is missing, the second value, small", game.shown(), "52g 22s")
+  game.arrive(SWORD, 100)
+  game.nextFrame()
+  expectEqual("the price is there", game.BaggregateTracker.number.alpha, 1)
+  expectEqual("the price is there, small", game.shown(), "102g 92s") -- 2g 3s in 71 seconds
+  game.clickArrow("Maximize")
+  game.press("Reset")
+  expectEqual("after Reset", game.shown(), "-- | --")
+end
+
+-- Sizes and places in every state. lines: upper edge and height of the line, of Total and of the row below it. places:
+-- as in the test of the small form, with the time 16 or 30 lower, and the play button half of that.
+for _, case in ipairs({
+  { scale = 1, large = SIZE_WITH_TSM, small = SMALL_SIZE_WITH_TSM, corner = "16 597", lines = "54 16, 198 24, 222 24",
+    places = "58 1 142 0, 196 -3 28 28, 224 -3 28 28, 100 70 56 16, 164 72 36 12, 12 41 32 32" },
+  { scale = 2, large = SIZE_WITH_TSM_AT_200, small = SMALL_SIZE_WITH_TSM_AT_200, corner = "16 659",
+    lines = "78 30, 288 36, 324 36",
+    places = "58 1 272 0, 326 -3 28 28, 354 -3 28 28, 137 108 112 30, 257 114 54 18, 12 67 32 32" },
+}) do
+  local game = newGame({ scale = case.scale, market = sellAll }, 1000, "login", nil, newPrices())
+  game.type("tracker")
+  local buttons
+  local function expectPlaces(name)
+    local at = (", %s, Text Size %d"):format(name, case.scale)
+    for _, form in ipairs({ "large", "small" }) do
+      expectEqual("size with TSM, " .. form .. at, game.size(), case[form])
+      expectEqual("corner with TSM, " .. form .. at, game.corner(), case.corner)
+      expectEqual("places with TSM, " .. form .. at, game.smallLayout(), case.places)
+      if form == "large" then
+        expectEqual("line, Total and row" .. at, game.secondPlaces(), case.lines)
+        buttons = buttons or game.layout()
+        expectEqual("buttons with TSM" .. at, game.layout(), buttons)
+      end
+      game.clickArrow(form == "large" and "Minimize" or "Maximize")
+    end
+  end
+  expectPlaces("no session")
+  game.press("Start")
+  expectPlaces("start")
+  game.wait(60)
+  game.lootItem(CLOTH, 99)
+  expectPlaces("loot")
+  game.switchTSM(false)
+  game.lootItem(CLOTH)
+  game.shareCoins(2)
+  game.switchTSM(true)
+  expectEqual("the note", game.words(), SECOND_MISSED .. " | Sell Price | Pause")
+  expectPlaces("the note")
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  game.lootItem("another item")
+  game.wait(1)
+  expectPlaces("incomplete and loading")
+  game.press("Pause")
+  expectPlaces("paused")
+  game.press("Reset")
+  expectPlaces("after Reset")
+end
+
+-- Word and sum stand in the middle of the window together, as the player sees them, with 6 times the Text Size between
+-- them and at most 2 more, because widths are rounded up. The last coins of the row end where those of Total end.
+for _, scale in ipairs({ 1, 2 }) do
+  for _, isColorblind in ipairs({ false, true }) do
+    local at = (", Text Size %d, %s"):format(scale, isColorblind and "letters" or "coins")
+    local game = newHalfHour({ coins = 5001 }, { scale = scale, hasCoins = true })
+    game.set("isColorblind", isColorblind)
+    local function look(name)
+      local width = game.BaggregateTracker.width
+      local wordLeft, wordRight = game.see("word")
+      local left, right = game.see("sum")
+      expectNear("middle of the line" .. name .. at, (wordLeft + right) / 2, (18 + width - 14) / 2)
+      local gap = left - wordRight
+      assert(gap > 6 * scale - 1e-6 and gap < 6 * scale + 2, "between word and sum" .. name .. at .. ": " .. gap)
+      local _, rowRight = game.see("TSM copper")
+      expectNear("end of the row" .. name .. at, rowRight, width - 14)
+    end
+    look(", one coin")
+    game.lootItem(CLOTH, 3)
+    look(", two coins")
+    game.press("Reset")
+    look(", no session")
+  end
+end
+
+do -- "More than 88,888 gold", by the second value alone. The sizes are those of the same amount in Total, see above.
+  local game = newHalfHour({ coins = 2, activeSeconds = 7200 }, { scale = 2, hasCoins = true })
+  game.tsm.prices["i:" .. CLOTH] = 12345670000 / 5
+  expectEqual("before a large second value, size", game.size(), SIZE_WITH_TSM_AT_200)
+  game.lootItem(CLOTH, 5)
+  expectEqual("a large second value, values", standIns.dropCoins(game.values()), "2s 51c | 02:00:00 | 2c | 5s | 5s 2c")
+  expectEqual("a large second value", standIns.dropCoins(game.shown()), "617,283g 50s | 1,234,567g 2c")
+  expectEqual("a large second value, size", game.size(), 32 + 357 .. " 418")
+  expectEqual("a large second value, corner", game.corner(), "500 600")
+  assert(game.see("TSM gold") >= 18 + 24 + 8 + 60 + 16, "a name lies on the gold of the second value")
+  local _, right = game.see("TSM copper")
+  expectNear("end of a large second value", right, 32 + 357 - 14)
+  game.clickArrow("Minimize")
+  expectEqual("a large second value, size when small", game.size(), 32 + 357 .. " 152")
+  game.switchTSM(false)
+  expectEqual("without the large second value, size", game.size(), SMALL_SIZE_AT_200)
+end
+
+-- 100,000,000 gold is the most. Coins that come afterwards may lift the sum above it, and then there is none.
+for _, form in ipairs({ "large", "small" }) do
+  local game = newHalfHour()
+  if form == "small" then game.clickArrow("Minimize") end
+  game.tsm.prices["i:" .. CLOTH] = 1e12 - 200
+  game.lootItem(CLOTH)
+  expectEqual("just below the highest, " .. form, game.shown(),
+    form == "small" and "199,999,999g 96s" or "199,999,999g 96s | 99,999,999g 98s")
+  game.lootCoins(3, 8)
+  expectEqual("above the highest, " .. form, game.shown(), form == "small" and "--" or "-- | --")
+  game.wait(10)
+  if form == "small" then game.clickArrow("Maximize") end
+  expect("above the highest, " .. form, game, "8s 11c | 00:30:10 | 3s 8c | 1s | 4s 8c", " | Sell Price | Pause",
+    "light")
+  game.press("Reset")
+  expectEqual("above the highest, saved, " .. form, game.entry(1).copper, 408)
+end
+
+do -- An item that no vendor buys changes the second value at once, and nothing lights up for it in Items.
+  local game = newHalfHour({ coins = 100 })
+  game.prices[SWORD], game.tsm.prices["i:" .. SWORD] = 0, 3000
+  game.lootItem(SWORD)
+  expectEqual("only a TSM price, values", game.values(), "2s | 00:30:00 | 1s | 0c | 1s")
+  expectEqual("only a TSM price", game.shown(), "62s | 31s")
+  expectEqual("only a TSM price, motion", game.motion(), "")
+  game.prices[HERB], game.tsm.prices["i:" .. HERB] = 800, 500
+  game.lootItem(HERB)
+  expectEqual("below the vendor price, values", game.values(), "18s | 00:30:00 | 1s | 8s | 9s")
+  expectEqual("below the vendor price", game.shown(), "72s | 36s")
+  game.prices[CLOTH], game.tsm.prices["i:" .. CLOTH] = 0, nil
+  game.lootItem(CLOTH)
+  expectEqual("no price at all", game.shown(), "72s | 36s")
+end
+
+do -- Where only coins count, the row has them alone too, as Total. The line follows the number, which counts all.
+  local game = newHalfHour({ coins = 5000, items = 300, secondMore = 9700 }, nil, KOREAN)
+  expectEqual("only coins count, values", game.values(), "1g 6s | 00:30:00 | 50s | -- | 50s")
+  expectEqual("only coins count", game.shown(), "3g | 50s")
+end
+
+do -- "Switched on in the middle" and "Switched off in the middle", as the window shows them
+  local game = newHalfHour()
+  game.switchTSM(false)
+  expectEqual("switched off, size", game.size(), SIZE)
+  game.lootItem(CLOTH, 100)
+  expect("counted while it was off", game, "2g | 00:30:00 | 0c | 1g | 1g", " | Sell Price | Pause", "light")
+  game.switchTSM(true)
+  expectEqual("switched on, at once", game.shown(), "2g | 1g")
+  expectEqual("switched on, note", game.words(), SECOND_MISSED .. " | Sell Price | Pause")
+  expectEqual("switched on, size", game.size(), SIZE_WITH_TSM)
+  expectEqual("switched on, corner", game.corner(), "500 600")
+  game.lootItem(SWORD)
+  expectEqual("loot after switching on, values", game.values(), "2g 2s | 00:30:00 | 0c | 1g 1s | 1g 1s")
+  expectEqual("loot after switching on", game.shown(), "4g | 2g")
+  game.switchTSM(false)
+  expectEqual("switched off again", game.shown(), "none")
+  expectEqual("switched off again, size", game.size(), SIZE)
+  expectEqual("switched off again, corner", game.corner(), "500 600")
+  expect("switched off again", game, "2g 2s | 00:30:00 | 0c | 1g 1s | 1g 1s", " | Sell Price | Pause", "light")
+  game.switchTSM(true)
+  expectEqual("switched on again", game.shown(), "4g | 2g")
+
+  -- The same while the window is closed or the interface hidden: the next look at it is right.
+  for name, act in pairs({
+    ["the window was closed"] = function(isOn)
+      game.close()
+      local texts = game.texts
+      game.switchTSM(isOn)
+      expectEqual("texts written while closed", game.texts, texts)
+      game.type("tracker")
+    end,
+    ["the interface was hidden"] = function(isOn)
+      game.showInterface(false)
+      game.switchTSM(isOn)
+      game.showInterface(true)
+    end,
+  }) do
+    act(false)
+    expectEqual("switched off while " .. name, game.shown() .. ", " .. game.size(), "none, " .. SIZE)
+    act(true)
+    expectEqual("switched on while " .. name, game.shown() .. ", " .. game.size(), "4g | 2g, " .. SIZE_WITH_TSM)
+    expectEqual("corner after " .. name, game.corner(), "500 600")
+  end
+end
+
+do -- "Only coins without TSM"
+  local game = newHalfHour({ coins = 5000 })
+  game.switchTSM(false)
+  game.lootCoins(3, 0)
+  game.switchTSM(true)
+  expectEqual("only coins, switched on in the middle", game.shown(), "1g 6s | 53s")
+  expectEqual("only coins, no note", game.words(), " | Sell Price | Pause")
+end
+
+-- TSM gets its prices while the window is open. No is asked again whenever amounts are drawn, and at each measuring.
+-- Then the yes stays, and nothing is asked any more.
+for name, act in pairs({
+  ["ten seconds"] = function(game) game.wait(10) end,
+  ["coins"] = function(game) game.lootCoins(1, 0) end,
+  ["an item"] = function(game) game.lootItem(SWORD) end,
+  ["Pause"] = function(game, form)
+    if form == "small" then game.clickPlay() else game.press("Pause") end
+  end,
+  ["the next opening"] = function(game)
+    game.close()
+    game.type("tracker")
+  end,
+  ["another form"] = function(game)
+    local isSmall = game.BaggregateTracker.smallBody:IsVisible()
+    game.clickArrow(isSmall and "Maximize" or "Minimize")
+    game.clickArrow(isSmall and "Minimize" or "Maximize")
+  end,
+}) do
+  for _, form in ipairs({ "large", "small" }) do
+    local at = (" with %s, %s"):format(name, form)
+    local game = newHalfHour(nil, { market = function() end })
+    if form == "small" then game.clickArrow("Minimize") end
+    game.lootItem(CLOTH)
+    expectEqual("before TSM comes" .. at, game.shown(), "none")
+    expectEqual("size before TSM comes" .. at, game.size(), form == "small" and SMALL_SIZE or SIZE)
+    sellAll(game.tsm)
+    expectEqual("nobody has asked yet" .. at, game.shown(), "none")
+    act(game, form)
+    assert(game.shown() ~= "none", "TSM has not come" .. at)
+    expectEqual("size when TSM has come" .. at, game.size(), form == "small" and SMALL_SIZE_WITH_TSM or SIZE_WITH_TSM)
+    expectEqual("corner when TSM has come" .. at, game.corner(), "500 600")
+    if form == "large" then
+      expectEqual("note when TSM has come" .. at, game.words(),
+        ("%s | Sell Price | %s"):format(SECOND_MISSED, name == "Pause" and "Resume" or "Pause"))
+    end
+    game.tsm.takeCounts()
+    game.wait(20)
+    game.lootCoins(1, 0)
+    expectEqual("what is asked after a yes" .. at, game.tsm.takeCounts(), "")
+  end
+end
+
+do -- In the middle of a drag it waits for the next drawing.
+  local game = newHalfHour(nil, { market = function() end })
+  sellAll(game.tsm)
+  game.startDrag(500, 600)
+  game.lootCoins(1, 0)
+  expectEqual("TSM comes while the window is dragged", game.shown() .. ", " .. game.size(), "none, " .. SIZE)
+  game.BaggregateTracker.scripts.OnDragStop(game.BaggregateTracker)
+  game.wait(10)
+  expectEqual("TSM has come while the window was dragged", game.shown() .. ", " .. game.size(),
+    "1s 98c | 1s, " .. SIZE_WITH_TSM) -- 100 in 1,810 seconds are 198 in an hour
+end
+
+-- "Small with TSM", at the lower edge of the screen, and the large form there. The window goes up as far as it must,
+-- and comes back when there is room again.
+for name, come in pairs({
+  ["with a click"] = function(game) game.switchTSM(true) end,
+  ["by itself"] = function(game)
+    sellAll(game.tsm)
+    game.lootCoins(1, 0)
+  end,
+}) do
+  local function start()
+    local game = newHalfHour(nil, { market = name == "by itself" and function() end or nil })
+    if name == "with a click" then game.switchTSM(false) end
+    return game
+  end
+  local game
+  local function expectPlace(what, size, corner, saved)
+    expectEqual(("%s, %s, size"):format(what, name), game.size(), size)
+    expectEqual(("%s, %s, corner"):format(what, name), game.corner(), corner)
+    expectEqual(("%s, %s, saved"):format(what, name), game.savedWindow(), "isOpen true" .. saved)
+  end
+
+  game = start()
+  game.clickArrow("Minimize")
+  game.drag(300, 500)
+  come(game)
+  expectPlace("small with room", SMALL_SIZE_WITH_TSM, "300 500", ", isSmall true")
+
+  game = start()
+  game.clickArrow("Minimize")
+  game.drag(300, 84)
+  come(game)
+  expectPlace("small at the edge", SMALL_SIZE_WITH_TSM, "300 100", ", isSmall true, top 84")
+  game.clickArrow("Maximize")
+  expectPlace("small at the edge, Maximize", SIZE_WITH_TSM, "300 294", ", isSmall false, top 84")
+  game.clickArrow("Minimize")
+  expectPlace("small at the edge, Minimize", SMALL_SIZE_WITH_TSM, "300 100", ", isSmall true, top 84")
+  game.switchTSM(false)
+  expectPlace("small at the edge, switched off", SMALL_SIZE, "300 84", ", isSmall true")
+
+  game = start()
+  game.drag(300, 254)
+  come(game)
+  expectPlace("large at the edge", SIZE_WITH_TSM, "300 294", ", top 254")
+  game.clickArrow("Minimize")
+  expectPlace("large at the edge, Minimize", SMALL_SIZE_WITH_TSM, "300 254", ", isSmall true")
+  game.clickArrow("Maximize")
+  expectPlace("large at the edge, Maximize", SIZE_WITH_TSM, "300 294", ", isSmall false, top 254")
+  game.switchTSM(false)
+  expectPlace("large at the edge, switched off", SIZE, "300 254", ", isSmall false")
+end
+
+-- The first look after a login has the second value, without anything else happening.
+for _, arrival in ipairs({ "login", "reload" }) do
+  for _, form in ipairs({ "large", "small" }) do
+    local game = newHalfHour({ coins = 5000 })
+    if form == "small" then game.clickArrow("Minimize") end
+    local saved = game.leave()
+    saved.market = sellAll
+    game = newGame(saved, 1000, arrival)
+    expectEqual(("first look after a %s, %s"):format(arrival, form), game.shown() .. ", " .. game.size(),
+      form == "small" and "1g, " .. SMALL_SIZE_WITH_TSM or "1g | 50s, " .. SIZE_WITH_TSM)
+  end
+end
+
+-- "Without TSM": for whatever reason there is no second value, the tracker looks as it did before there was one.
+for name, market in pairs({
+  ["not installed"] = function() end,
+  ["switched off in the list"] = function(tsm) tsm.isInstalled = true end,
+  ["not loaded"] = function(tsm) tsm.isInstalled, tsm.isSwitchedOn = true, true end,
+  ["without its desktop app"] = function(tsm)
+    sellAll(tsm)
+    tsm.prices["i:2589"] = nil
+  end,
+  ["fails at every question"] = function(tsm)
+    sellAll(tsm)
+    tsm.isBroken = true
+  end,
+  ["the switch is off"] = sellAll,
+}) do
+  local saved = { scale = 1, market = market, character = { trackerWindow = { isOpen = true } } }
+  if name == "the switch is off" then saved.character.trackerTSM = false end
+  expectEqual("no session, " .. name, measureForms(newGame(saved, 1000, "login")), AT_100)
+  saved.scale = 2
+  expectEqual("no session at 200%, " .. name, measureForms(newGame(saved, 1000, "login")), AT_200)
+
+  local game = newHalfHour({ coins = 5000 }, { market = market })
+  if name == "the switch is off" then game.switchTSM(false) end
+  game.lootItem(CLOTH)
+  game.wait(10)
+  expect("a session, " .. name, game, "1g 1s | 00:30:10 | 50s | 1s | 51s", " | Sell Price | Pause", "light")
+  expectEqual("a session, size, " .. name, game.size(), SIZE)
+  expectEqual("a session, a word about TSM, " .. name, game.saysTSM(game.BaggregateTracker), false)
+  game.clickArrow("Minimize")
+  expectEqual("a session, small, " .. name, game.small(), "1g 1s | 00:30:10 | pause | light")
+  expectEqual("a session, small, size, " .. name, game.size(), SMALL_SIZE)
+end
+
+-- "Where TSM does not appear": the entry at the minimap, the line in the chat after a login and the XP tracker say the
+-- same with TSM as without it.
+for _, isClosed in ipairs({ false, true }) do
+  local seen = {}
+  for index, market in ipairs({ function() end, sellAll }) do
+    local saved = farmed({ isIncomplete = true, waiting = { [SWORD] = 1 } })
+    saved.character.trackerWindow, saved.market = { isOpen = not isClosed }, market
+    local game = newGame(saved, 1000, "login")
+    game.wait(5)
+    game.pointAtEntry()
+    seen[index] = table.concat(game.chat, "\n") .. "\n" .. game.tooltip()
+    assert(seen[index]:find("Gold per Hour: 4g 82s", 1, true), "the entry has no gold per hour")
+    expectEqual("lines in the chat", #game.chat, isClosed and 1 or 0)
+    assert(not seen[index]:find("TSM"), "TSM in the chat or at the minimap")
+
+    if isClosed then game.type("tracker") end
+    game.type("xp")
+    expectEqual("TSM in the gold tracker", game.saysTSM(game.BaggregateTracker), index == 2)
+    expectEqual("TSM in the XP tracker", game.saysTSM(game.BaggregateXP), false)
+    expectEqual("a second line in the XP tracker", rawget(game.BaggregateXP, "secondLine"), nil)
+  end
+  expectEqual("chat and minimap with TSM", seen[2], seen[1])
 end
 
 -- Switched off and on
@@ -3459,6 +3950,46 @@ for mix = 0, 15 do
     expectEqual(name .. ", large", game.words(), ("%s | %s | %s"):format(first,
       itemsNote == "" and "Sell Price" or itemsNote, has(8) and "Pause" or "Resume"))
   end
+end
+
+-- With TSM its row stands below Total, and its note between the first two and the share. "Share and TSM" is one mix.
+for mix = 0, 31 do
+  local function has(bit) return math.floor(mix / bit) % 2 == 1 end
+  local notes = {}
+  if has(1) then table.insert(notes, INCOMPLETE) end
+  if has(2) then table.insert(notes, FIRST_MINUTE) end
+  if has(4) then table.insert(notes, SECOND_MISSED) end
+  if has(8) then table.insert(notes, GROUP_SHARE) end
+  local first = notes[1] or ""
+  if has(16) then table.insert(notes, LOADING) end
+  local name = "notes with TSM: " .. table.concat(notes, " ")
+
+  local saved = farmed({
+    isIncomplete = has(1), activeSeconds = has(2) and 59 or 60, secondMissed = has(4) or nil, hasShare = has(8) or nil,
+    waiting = has(16) and { [SWORD] = 1 } or {}, lines = {}, listed = 34015, secondMore = 10000,
+  })
+  saved.market = sellAll
+  local game = pointAtSmall(saved, 1000, "login")
+  expectEqual(name, game.tooltip(), BELOW .. "Total: 3g 40s 15c\nTSM: 4g 40s 15c (gold)\nCoins: 1g 22s 35c (gold)\n"
+    .. "Items: 2g 17s 80c (gold)" .. (#notes > 0 and "\n" .. white(unpack(notes)) or ""))
+  game.clickArrow("Maximize")
+  expectEqual(name .. ", large", game.words(), ("%s | %s | Resume"):format(first, has(16) and LOADING or "Sell Price"))
+end
+
+do -- The second value comes and goes while the player points at the window, and is "--" where the window says so.
+  local game = newHalfHour({ coins = 5000 })
+  game.clickArrow("Minimize")
+  game.pointAt("window")
+  local plain = BELOW .. "Total: 50s\nCoins: 50s (gold)\nItems: 0c (gold)"
+  expectTooltip("with TSM", game, BELOW .. "Total: 50s\nTSM: 50s (gold)\nCoins: 50s (gold)\nItems: 0c (gold)")
+  game.switchTSM(false)
+  expectTooltip("switched off while pointing", game, plain)
+  game.switchTSM(true)
+  game.tsm.prices["i:" .. CLOTH] = 1e12 - 5000
+  game.lootItem(CLOTH)
+  game.lootCoins(1, 0)
+  expectTooltip("a second value that is too high", game,
+    BELOW .. "Total: 52s\nTSM: -- (gold)\nCoins: 51s (gold)\nItems: 1s (gold)")
 end
 
 -- What happens while the player points at it

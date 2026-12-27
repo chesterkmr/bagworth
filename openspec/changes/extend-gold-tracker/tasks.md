@@ -48,9 +48,9 @@ Files: `TSM.lua`, `Bags.lua`, `Earnings.lua`, `Tracker.lua`, `tests/tsm_test.lua
 
 Files: `UI.lua`, `Tracker.lua`, `tests/tracker_test.lua`, `tests/window_spacing_test.lua`, `tests/xp_test.lua` only if a place moves (none should).
 
-- [ ] 4.1 The line "TSM" in both forms and the row "TSM" below Total (sheet, "Tracker"; decisions 10 and 11). Verify the sizes of the sheet with and without TSM at 100% and 200%, "Half an hour", "First minute", pale while loading, "--" without a session, and that the XP tracker has none of it
-- [ ] 4.2 Coming and going: a no is asked again and a yes stays (decision 10), the note "TSM was off for some of the loot." in its place, and the tooltip of the small form with "TSM" below Total. Verify "TSM comes or goes during a session" with all scenarios, "Share and TSM", "Small with TSM" also at the lower edge of the screen with Minimize afterwards, that the first look after a login has the line without anything else happening, and "Without TSM" and "Where TSM does not appear" for tracker, minimap and chat
-- [ ] 4.3 `tests/window_spacing_test.lua` with TSM: amounts of 1 copper and of 1,234,567 gold in either line, and all notes. Verify it still takes less than 20 seconds and fails if the space between "TSM" and its sum or the height of the new line is 4 smaller (throwaway copy). Verify all checks pass
+- [x] 4.1 The line "TSM" in both forms and the row "TSM" below Total (sheet, "Tracker"; decisions 10 and 11). Verify the sizes of the sheet with and without TSM at 100% and 200%, "Half an hour", "First minute", pale while loading, "--" without a session, and that the XP tracker has none of it
+- [x] 4.2 Coming and going: a no is asked again and a yes stays (decision 10), the note "TSM was off for some of the loot." in its place, and the tooltip of the small form with "TSM" below Total. Verify "TSM comes or goes during a session" with all scenarios, "Share and TSM", "Small with TSM" also at the lower edge of the screen with Minimize afterwards, that the first look after a login has the line without anything else happening, and "Without TSM" and "Where TSM does not appear" for tracker, minimap and chat
+- [x] 4.3 `tests/window_spacing_test.lua` with TSM: amounts of 1 copper and of 1,234,567 gold in either line, and all notes. Verify it still takes less than 20 seconds and fails if the space between "TSM" and its sum or the height of the new line is 4 smaller (throwaway copy). Verify all checks pass
 
 ## 5. The page "Baggregate"
 
