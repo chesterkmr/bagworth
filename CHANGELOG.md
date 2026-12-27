@@ -1,3 +1,58 @@
+## v0.0.15-alpha (unreleased)
+
+For WoW Forever. **The gold tracker now lists every coin and item that you loot, each with its time.** If you have the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short, it also shows what your loot is worth at the auction house. And in both trackers and both histories nothing touches any more.
+
+After the update, restart the game completely: this version has a new file, and `/reload` may not load it.
+
+### The list of loot
+
+- **Click the small button in front of "Total"** in the large gold tracker. The window "Loot of This Session" opens: time, item, how many, and what they are worth, the newest on top.
+- **Click a session in the gold history** to see its loot. Click it again to close the list.
+- **Nothing moves while you read.** New loot waits, and "3 new" above the list says so.
+- **Point at an item** to see its tooltip.
+
+### The second value from TSM
+
+- **You need TSM and its desktop app.** If you have both, the second value is there after the update, without a click.
+- **It is what your loot brings** if you sell everything that has a price from TSM at the auction house, and the rest to a vendor. Soulbound and gray items count at their vendor price.
+- **It stands in a line of its own** in the gold tracker, in the list of loot and in the tooltip of a saved session. The large number, Total, the best session and the bars go by the vendor price as before.
+- **To switch it off,** type `/baggregate options` and click "TradeSkillMaster (TSM)" below "Gold tracker". This counts only for the character you are playing. The price row has a switch of its own.
+
+### Room in the windows
+
+- **Coins, times, buttons and the red X keep clear of each other** in both trackers and both histories, with large letters and large sums too.
+- **The number at the top stands in the middle,** and the last coins end where the bar ends.
+- **The red X in the histories is a little smaller.** It is as easy to click as before.
+
+### What you should know about the list
+
+- **A session keeps only its last 1,000 lines.** Older ones are gone for good. The window tells you only afterwards. The sums still count everything.
+- **Only the last 20 sessions keep their list,** all your characters together. When you save another one, the lowest of the others in the history loses its list for good. The one you have just saved always keeps it. Deleting a session brings no list back.
+- **If Reset does not save the session,** for example because it is under one minute, its list is lost too.
+- **Sessions from before the update have no list.** A session that is paused while you update goes on with its time and amounts, but what you looted before is not listed. The same goes for what you loot with an older version, if you install one in between.
+- **Gold from quests, sales, the mail, trades and auctions** is not in the list, and nothing in the list says so. It does not count in the gold tracker either.
+- **Loot that could not be counted is not listed.** Only the tracker and the word "Incomplete" at the saved session tell you about it.
+- **Where only coins count, as in Korean,** the list has only coins. The tracker says why, the list does not.
+- **An item whose price was still loading at Reset** has "--" in place of its amounts and is in no sum. The session then says "Incomplete".
+- **The times are those of your computer's clock,** which can differ from the clock at the minimap.
+- **Your saved data gets larger,** by up to 1.2 MB for all your characters together and by up to 60 KB more for each of them. If the game crashes, the lines since your last login or `/reload` are lost, as the session is.
+
+### What you should know about the second value
+
+- **Prices stay as they were when you looted.** While TSM is off or has no prices, your loot counts at its vendor price in the second value, and that stays so. The tracker then says "TSM was off for some of the loot."
+- **While the switch is off,** saved values from TSM are out of sight. They are back when you switch it on again.
+- **One odd price from TSM can make the sum huge.** It sets no record. A price that would lift the sum of a session above 100,000,000 gold does not count, and nothing says so.
+- **If TSM fails five times,** neither the gold tracker nor the price row asks it again until you log in or type `/reload`. Loot counts for these five times too, so the second price in the price row can go because of it.
+- **Older sessions have no value from TSM,** and nothing says why.
+- **With it the gold tracker is higher** and covers more of what is below it.
+
+### What else has changed
+
+- **The page "Baggregate" has a new order.** Text Size and Reset Position are at the top now, then come the bags and the trackers.
+- **Defaults on that page** also switches TSM in the gold tracker on again.
+- **The gold tracker can get wider while it is open,** with more than 88,888 gold and from 100 hours on.
+- **Every session in the gold history has a tooltip now.** Its last line says what a click does.
+
 ## v0.0.14-alpha
 
 For WoW Forever. **Nothing in the price row touches any more.** Coins, words, signs, rings and the gear have clear room around them, with one price and with two, above combined and above separate bags. In v0.0.13-alpha coins could lie over the rings, and signs could stick out of the row.

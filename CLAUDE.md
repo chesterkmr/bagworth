@@ -41,41 +41,44 @@ The loop:
 - `Baggregate.toc`: addon metadata and load order
 - `Summary.lua`: adds up what a list of items is worth, by the vendor price and by the second price, all together and for each sign of the price row, and shares out the bar of the gold tracker; no WoW API, so it can be tested
 - `Bags.lua`: the only file that reads what is in the slots of the bags, and that asks the game for prices; hands each scan first to `TSM.lua` for the second price, and then to everyone who watches the bags
-- `TSM.lua`: the only file that asks the addon TradeSkillMaster, and that asks the game about it: whether it has prices, or why not, the second price of the items of a scan, and which items get none; also the switch for it in `BaggregateDB`
-- `Earnings.lua`: time and gold of a farming session, time and XP of an XP session, how much of that time was spent in which zone or dungeon, what both histories keep of them and which session is the best, and the reading of loot and kill messages; no WoW API, so it can be tested
+- `TSM.lua`: the only file that asks the addon TradeSkillMaster, and that asks the game about it: whether it has prices, or why not, the second price of the items of a scan and of looted ones, and which items get none; also the switch for the price row in `BaggregateDB`
+- `Earnings.lua`: time and gold of a farming session, the line that it notes for each income, its second value, time and XP of an XP session, how much of that time was spent in which zone or dungeon, what both histories keep of them, their limits and which session is the best, and the reading of loot and kill messages; no WoW API, so it can be tested
 - `Zones.lua`: the only file that asks the game where the player is: the name, and whether it is an open zone, a dungeon, a raid or a battleground
 - `ItemTypes.lua`: which of ten types an item has; no WoW API, so it can be tested
 - `GuardList.lua`: the numbers of the items that never count as left over from a quest, and where they come from
 - `RowLayout.lua`: the least distances in the price row and around it, its two rules, where everything in it stands and where it stands beside the bags, and what the coins add to the width of a sum; no WoW API, so it can be tested
 - `Fonts.xml`: the five fonts of our windows, which take their size from `UI.lua` and not from the game
-- `UI.lua`: what our windows share: their parts, the Text Size, and the places of the trackers and histories; also the list of the game's bag windows, the saved tables, the line in the chat after a login, the entry in the game's addon list at the minimap, and the `/baggregate` command
+- `UI.lua`: what our windows share: their parts, the frame of a window with a list, how wide a sum with coins is and where it hangs, the Text Size, and the places of the trackers, the histories and the list of loot; also the list of the game's bag windows, the saved tables, the line in the chat after a login, the entry in the game's addon list at the minimap, and the `/baggregate` command
 - `Highlight.lua`: what lies over the slots of the open bags while the player points at a sign of the price row, and the look of it that the player has chosen
 - `Leftovers.lua`: finds quest items that a finished quest has left in the bags; the only file that asks the game about quests, apart from the XP of a finished one in `XP.lua`, and what it notes in `BaggregateCharacterDB`
 - `Signs.lua`: the round signs on the items in the game's open bags, the switch for them, the list of what they mean, and the reason in the tooltip of an item that is left over; also says which sign and which mark an item has, for the price row too
 - `PriceRow.lua`: the price row above the bags: the plate behind it, its signs and their names, the price or both prices, pointing at a sign, the gear with its menu, its place, when it opens and closes, and its settings in `BaggregateDB`
 - `BagButton.lua`: the button with the coin in the title bar of the game's bag windows, which opens and closes the price row
-- `Tracker.lua`: the tracker window, the loot events, and the saved session in `BaggregateCharacterDB`
-- `HistoryWindow.lua`: the window that both histories share: the best session, the list, pointing at a row, and deleting
-- `History.lua`: the gold history: what is its own in that window, and the list of `BaggregateDB.history`
+- `Tracker.lua`: the tracker window with its button for the list of loot, the loot events, the saved session in `BaggregateCharacterDB`, when there is a second value, and the switch for it, also saved there
+- `HistoryWindow.lua`: the window that both histories share: the best session, the list, pointing at a row, a click on it if the history has one, and deleting; also how a place, a day and the other facts of a session look, for the list of loot too
+- `History.lua`: the gold history: what is its own in that window, such as the click that opens the loot of a session and the second value in the tooltip, and the list of `BaggregateDB.history`
 - `XP.lua`: the XP window, the XP events, and the saved XP session in `BaggregateCharacterDB`
 - `XPHistory.lua`: the XP history: what is its own in that window, which levels it compares, and the list of `BaggregateDB.xpHistory`
-- `Options.lua`: our two pages in the game's options, Baggregate and Price Row, with the settings, their previews and the notes beside them, such as why the switch for TradeSkillMaster is gray, the questions of Reset Position and of both Defaults, and the functions that open the pages
+- `LootWindow.lua`: the list of loot, a window with a line for each income of the running session or of a saved one: its rows, what waits while the player reads, and the names and prices that come later; only reads sessions and entries
+- `Options.lua`: our two pages in the game's options, Baggregate and Price Row, with the settings, their previews and the notes beside them, such as why a switch for TradeSkillMaster is gray, the questions of Reset Position and of both Defaults, and the functions that open the pages
 - `tests/toc_test.lua`: checks that the TOC and the files match, and that the Lua files compile
 - `tests/summary_test.lua`: checks the sums and the shares of `Summary.lua`, with one price and with two
 - `tests/bags_test.lua`: checks `Bags.lua` with stand-ins for the game's functions, also with more than one watcher
-- `tests/tsm_test.lua`: checks `TSM.lua`: when there is a second price, which items get one, odd answers, errors, how often TradeSkillMaster is asked, and that the vendor sums stay the same, with the stand-ins of `tests/own_frames.lua`
+- `tests/tsm_test.lua`: checks `TSM.lua`: when there is a second price, which items get one, in the bags and looted ones, odd answers, errors, how often TradeSkillMaster is asked, and that the vendor sums stay the same, with the stand-ins of `tests/own_frames.lua`
 - `tests/row_layout_test.lua`: checks both rules of `RowLayout.lua`, and what the coins add to a sum
 - `tests/highlight_test.lua`: checks `Highlight.lua` with stand-ins for the game's frames: what lies over the slots while the player points at a sign
 - `tests/row_test.lua`: checks the price row: its signs and texts, one price and two, its settings, pointing, where it stands, when it opens and closes, dragging it, and the menu of the gear, with every file of the TOC loaded
 - `tests/spacing_test.lua`: checks that nothing in the price row touches: draws it in about 280,000 cases, measures each two parts as the player sees them, and compares them with least distances of its own, with the stand-ins of `tests/own_frames.lua`
+- `tests/window_spacing_test.lua`: checks that nothing touches in the trackers, the histories and the list of loot: draws them in about 18,500 cases and measures each two parts as `tests/spacing_test.lua` does
 - `tests/button_test.lua`: checks the button with the coin: its look, place, clicks and tooltip, also while the game closes and reopens the bags, with the stand-ins of `tests/own_frames.lua`
 - `tests/leftovers_test.lua`: checks what `Leftovers.lua` counts as left over from a quest, above all what must not count, and the numbers of `GuardList.lua`, with the stand-ins of `tests/own_frames.lua`
 - `tests/signs_test.lua`: checks the signs on the items: their look, place and work, and the line in the tooltip, with every file of the TOC loaded
-- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the counting and splitting of XP, the time in each zone, what both histories keep and compare, and the reading of loot and kill messages in `Earnings.lua`
+- `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the lines of a session with their limits and what an older version leaves of them, the second value, the counting and splitting of XP, the time in each zone, what both histories keep and compare, and the reading of loot and kill messages in `Earnings.lua`
 - `tests/zones_test.lua`: checks `Zones.lua` with stand-ins for the game's functions
 - `tests/item_types_test.lua`: checks which type `ItemTypes.lua` gives to which item
-- `tests/tracker_test.lua`: checks what the tracker window shows, counts and saves, with stand-ins it shares with other tests in `tests/own_frames.lua`
-- `tests/history_test.lua`: checks what the gold history shows, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
+- `tests/tracker_test.lua`: checks what the tracker window shows, counts and saves, also with TradeSkillMaster, with stand-ins it shares with other tests in `tests/own_frames.lua`
+- `tests/history_test.lua`: checks what the gold history shows, where it opens, clicking and dragging its rows, and deleting, with the stand-ins of `tests/own_frames.lua`
+- `tests/loot_test.lua`: checks the list of loot: what its lines show, new ones while the player reads, saved sessions, where it opens, what it costs, and that the vendor amounts stay the same whatever happens to the lines, with the stand-ins of `tests/own_frames.lua`
 - `tests/xp_test.lua`: checks what the XP window shows, counts and saves, and where it opens, with the stand-ins of `tests/own_frames.lua`
 - `tests/xp_history_test.lua`: checks what the XP history shows and compares, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
 - `tests/options_test.lua`: checks what our two pages in the options show, save and ask, and the ways to them, with the stand-ins of `tests/own_frames.lua`

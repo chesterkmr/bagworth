@@ -36,3 +36,10 @@ Add an entry after every report from the game that our checks should have caught
 - **What it was (measured in both screenshots):** the client draws a sum with three coins up to 8 further right than it tells. The plate was art of the game whose clear margins change with its height, so the lower signs stuck out of it by 4 to 5. And the art of the gear stands 3 above the middle of its frame.
 - **Why it got through:** the distances were planned with estimated widths. The test asked only whether the frames overlap, not what is drawn, and its money had no coins. The checks of `add-highlight-row` and `add-tsm-prices` in the game were still open at the release.
 - **Rule:** measure art and coins in a screenshot before anything is lined up with them, and let a test measure every pair of neighbours as the player sees it, with numbers of its own. See "Chosen direction" and "Screenshot review" in `wow-addon-design`, and "Window" and "Tests" in `wow-addon-coding`.
+
+## 2026-12-27: coins in our other windows
+
+- **Reported:** by nobody. Found by calculating with the widths that were measured for the price row, when the owner asked for a design in which nothing collides.
+- **What it was (worked out and reproduced with `tests/window_spacing_test.lua`, not seen in the game):** seven faults in the trackers and histories. The large number stood 5.7 too far right and at 200% 11.4, and the last coins stood out over the end of their row by 1.7. Names and digits met from about 1,000,000 gold on, the number and the time could reach the button and the word beside them in the small form, the red X lay on the amount above it, and two sentences stood 9 left of the middle.
+- **Why it was left out before:** `space-price-row` measured how the client draws coins, but used it for the price row only, because "nobody has reported a fault there". The windows had the same coins and the same mistake.
+- **Rule:** when a cause is found, look for every other place that has it, reported or not, and fix it there too or write down why not. See "Window" in `wow-addon-coding`.

@@ -60,7 +60,7 @@ Seven more hold settings of the options pages.
 - `highlight`: `"strong"`, `"frame"`, `"dark"` or `"off"`. Missing means Glow. `Options.lua` writes it, and `ns.getHighlight()` in `Highlight.lua` returns it.
 - `textSize`: `"small"`, `"medium"`, `"large"`, `"extraLarge"`, `"huge"` or `"gigantic"`. Missing means the game's. `Options.lua` writes it, and `ns.getTextSize()` in `UI.lua` returns it. Call `ns.applyTextSize()` after a change.
 - `itemSigns`: `false` while the signs on the items are off. Anything else means on. Only `ns.areSignsOn()` reads it, and only `ns.switchSigns(isOn)` writes it, which also draws at once. The box on the page and `page.OnDefault` call that one. v0.0.8-alpha does not know it and leaves it as it is.
-- `tsmPrices`: `false` while the second price from TradeSkillMaster is off. Anything else means on. Only `ns.isTSMOn()` reads it, and only `ns.switchTSM(isOn)` writes it, both in `TSM.lua`. The second one also scans the bags at once, so that row and preview follow. The box on the page and `ns.resetRowSettings()` call it, and nothing else may: the choice stays as it is while TradeSkillMaster is missing. v0.0.12-alpha does not know it and leaves it as it is.
+- `tsmPrices`: `false` while the second price from TradeSkillMaster in the price row is off. The gold tracker has a switch of its own, `trackerTSM` below. Anything else means on. Only `ns.isTSMOn()` reads it, and only `ns.switchTSM(isOn)` writes it, both in `TSM.lua`. The second one also scans the bags at once, so that row and preview follow. The box on the page and `ns.resetRowSettings()` call it, and nothing else may: the choice stays as it is while TradeSkillMaster is missing. v0.0.12-alpha does not know it and leaves it as it is.
 
 The functions that write `rowSize`, `rowSigns` and everything on the page Price Row at once (`ns.resetRowSettings()`) stand in `PriceRow.lua` and bring an open row up to date at once. v0.0.10-alpha does not know the first two and leaves them as they are.
 
@@ -70,7 +70,11 @@ One more field holds where the player has put the price row while no bag window 
 
 **Two fields of v0.0.10-alpha and older are only left alone:** `hiddenQualities` and `panelSide`. Nothing reads, writes or deletes them, so that an older version finds them again. Never use these two names for something else.
 
-`BaggregateCharacterDB` is saved for each character. It holds `session`, the session of the gold tracker, and `xpSession`, that of the XP tracker. Each is missing without a session. `Earnings.lua` says what they hold. `Tracker.lua` takes over the first after a login or a reload, `XP.lua` the second, and a damaged one counts as none.
+`BaggregateCharacterDB` is saved for each character. It holds one setting of the options pages:
+
+- `trackerTSM`: `false` while the second value of the gold tracker from TradeSkillMaster is off for this character. Anything else means on. Only `ns.isTrackerTSMOn()` reads it, and only `ns.switchTrackerTSM(isOn)` writes it, both in `Tracker.lua`. The second one also draws tracker, list of loot and page anew. The box on the page and `page.OnDefault` call it, and nothing else may: the choice stays as it is while TradeSkillMaster is missing. v0.0.14-alpha does not know it and leaves it as it is.
+
+It also holds `session`, the session of the gold tracker, and `xpSession`, that of the XP tracker. Each is missing without a session. `Earnings.lua` says what they hold. `Tracker.lua` takes over the first after a login or a reload, `XP.lua` the second, and a damaged one counts as none.
 
 `startedAt`, `zone` and `startLevel` of `xpSession` are missing in a session that was started with v0.0.7-alpha or older, and `zone` also where the game named none. `isUsable` in `XP.lua` must not ask for them: the session would count as damaged, and the update would throw it away.
 
@@ -82,13 +86,31 @@ Three more fields of both sessions hold where the time was spent. All three are 
 
 An entry of `history` and `xpHistory` also has `zones`, one to three of them, the longest first. Without it the history shows no sign and no places: the entry is from an older version, from a session without the three fields, or the game never told a name. `zone` holds the name of the first, so that v0.0.7-alpha shows the right one in the gold history.
 
-Two more fields hold how the player has left the two windows: `trackerWindow` and `xpWindow`, each `{ isOpen = boolean, isSmall = boolean, top = number, isOff = true }`. `UI.lua` reads and writes them.
+Six more fields of `session` are for the list of loot and the second value, since `extend-gold-tracker`. The head of `Earnings.lua` says what a line looks like. All of them can be missing: `isUsable` in `Tracker.lua` must not ask for them. v0.0.14-alpha knows none of them. It leaves them as they are and goes on counting `coins` and `items`, so `ns.reopenLines` puts them right after the next login with this version.
+
+- `lines`: one text for each income, the oldest first, at most 1,000. A damaged list counts as empty, and a line that `ns.readLine` does not understand is dropped.
+- `isCut`: true once a line went because there were more than 1,000.
+- `isUnlisted`: true if there is loot without a line, because an older version has counted some.
+- `listed`: `coins + items` when this version last changed one of them. If they differ after a login, an older version has counted in between.
+- `secondMore`: how much more the counted items bring by their prices from TradeSkillMaster than at a vendor, below 0 if less. A damaged one counts as missing.
+- `secondMissed`: true once an item was counted without asking for such a price.
+
+An entry of `history` can have six more too. An older version shows its history as always and leaves them as they are. When it deletes an entry, they go with it.
+
+- `lines`, `isCut` and `isUnlisted`: as in the session. `lines` is missing without a line. Only the last 20 entries that were saved with a list keep theirs, of all characters together: `ns.limitLists` sees to that at each Reset.
+- `isDropped`: true if `lines` went because of that limit.
+- `secondMore`: as in the session, but 0 if the second value was on and no item had such a price. Missing means that the entry has no second value.
+- `secondMissed`: as in the session, only beside `secondMore`.
+
+All lists together take at most 1.2 MB in the file of the account, and that of the running session 60 KB in the file of the character.
+
+Two more fields of `BaggregateCharacterDB` hold how the player has left the two windows: `trackerWindow` and `xpWindow`, each `{ isOpen = boolean, isSmall = boolean, top = number, isOff = true }`. `UI.lua` reads and writes them.
 
 - `top` is where the upper edge of the window belongs. It is there only while the window had to move up from there, because its large form had no room at the lower edge of the screen.
 - `isOff` is there only while the player has switched this tracker off for the character. Anything else than `true` means on. The other fields stay as they are, so that the window comes back as it was. v0.0.5-alpha does not know it and may leave the session running, so it is paused again at the login.
 - Without a table there, the window is large, and open if there is a session. So it is at the first login of a character, and once after an update from v0.0.4-alpha or older. The table is then saved at once.
 
-Two more fields hold what quests have left. `Leftovers.lua` reads and writes them, also while the signs are off. Each is missing until there is something to note. A damaged table counts as empty, and a damaged entry is dropped. v0.0.8-alpha knows neither and leaves them as they are.
+The list of loot has no such field: it is closed after every login and `/reload`. Two more fields hold what quests have left. `Leftovers.lua` reads and writes them, also while the signs are off. Each is missing until there is something to note. A damaged table counts as empty, and a damaged entry is dropped. v0.0.8-alpha knows neither and leaves them as they are.
 
 - `leftovers`: `[itemID] = { quest = number, title = text, left = number, isHandedOut = true }`. `left` is how many there were at the last count, with the bank. More of them, or none, and the entry goes. `isHandedOut` is there only for what came for the quest. The entry is made when a quest leaves the log whose window for handing in was open before, also if it was abandoned: only the game's flag for a finished quest makes a check of it.
 - `handedOut`: `[itemID] = questID`, from one second after a quest was accepted until it leaves the log. 0 instead of a quest means that two quests have handed the item out. That stays for good, and the item never has a check.
@@ -97,12 +119,12 @@ For another setting in `BaggregateDB`:
 
 1. Read and write it only after `ADDON_LOADED` with our own addon name. Saved data is not there before that.
 2. Write no default. Ask for the value the way `ns.getHighlight()` does, so that everything unknown counts as the default. `x = x or true` turns a saved `false` back on. Only a table that has to be there, such as `history`, is created in `UI.lua`, behind its own `== nil` check.
-3. Give it a row on an options page, and set it back in the Defaults of that page: the last value that `createPage` in `Options.lua` gets. Both pages are full, the page Price Row since `add-tsm-prices`, so `designer` has to find a place first. See "Options page" in `ui-templates.md` of the skill `wow-addon-design`.
+3. Give it a row on an options page, and set it back in the Defaults of that page: the last value that `createPage` in `Options.lua` gets. The page Baggregate has room for one more row, and the page Price Row has none. `designer` finds the place first. See "Options page" in `ui-templates.md` of the skill `wow-addon-design`.
 4. Add no version field and no migration code until the shape of the table changes for the first time.
 
 The price row is the only one of our frames whose place we save ourselves, apart from `top` above. For the windows, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them. Reset Position on the options page calls `ns.resetPlaces()`, which uses `SetUserPlaced(false)` to let the client forget its places too. That is not confirmed either, see check 5.5 of `add-options-page`.
 
-Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every opening: for both trackers at the left edge of the screen, for each history beside its own tracker, which `ns.resetPlaces` knows from the field `tracker` of its window. It goes past our other windows, with the upper edges in line, and past the price row and the bags. A small tracker is placed as if it were large, so that it has room to grow. Without a free place it lies over our other windows. An open window never moves because another one opens, except after a login or a reload: when a dragged tracker comes back, the one that was never dragged looks for its place once more. The others make room for a new window only if it calls `ns.makeMovable`.
+Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every opening: for both trackers at the left edge of the screen, for each history beside its own tracker, and for the list of loot beside the window that it was opened from. `ns.resetPlaces` knows that window from the field `opener` of both, and places the list last. It goes past our other windows, with the upper edges in line, and past the price row and the bags. A small tracker is placed as if it were large, so that it has room to grow. Without a free place it lies over our other windows. An open window never moves because another one opens, except after a login or a reload: when a dragged tracker comes back, the one that was never dragged looks for its place once more. The others make room for a new window only if it calls `ns.makeMovable`.
 
 ## Work loop
 
@@ -142,10 +164,13 @@ You cannot see the game. Give the user the steps that match the change, wait for
 - [ ] Log in with a paused session whose window is closed: one line in the chat after about three seconds, none after `/reload`
 - [ ] In the game's addon list at the minimap, point at Baggregate, click and right-click: a tooltip, the gold tracker, the page Baggregate. With gold switched off a click opens the XP tracker, with both off the price row
 - [ ] Open the page Baggregate with `/baggregate options`, at the minimap and in the game's own menu, and the page Price Row with the gear and with the button on the first page. Choose another highlight, text size and size of the row, and take a sign out: previews, bags, row and windows follow, and `/reload` keeps them. In a fight only a line in the chat comes for all but the game's own menu
+- [ ] Start a session, open the list of loot with the button in front of Total and loot coins and items: each has its line on top, and the lines add up to the sum. Loot with the mouse on a line: the line and its tooltip stay, "1 new" stands above, and the line comes in once the mouse is away. `/reload`, open it again: all lines are there. Press Reset with it open: it shows the saved session
+- [ ] In the gold history click a row: its loot opens beside the history, the row stays lit, and the tooltips of the rows hang on the other side. Click it again: closed. Drag the history by a row: it moves, and no list opens. Delete the session: the question names the list
+- [ ] With TradeSkillMaster and its desktop app: the gold tracker has the line and the row "TSM", and the list two columns. Switch "TradeSkillMaster (TSM)" below "Gold tracker" off, loot, and switch it on again: Total stays, the note "TSM was off for some of the loot." is there, and the price row does not change
 - [ ] Switch a tracker off with a running session, then loot or gain XP, and log out and in: no window, no entry in the menu of the gear, no line in the chat. Switch it on again: paused, with the old amounts, open if it was open
 - [ ] Reset an XP session of more than ten minutes with the XP history open: its row lights up and shows the numbers of the tracker, and its tooltip the four amounts. Log in with a character far apart in level: the row has no bar, and its tooltip says why. Delete it: only this one is gone
 - [ ] Start both trackers outside a dungeon and stay there for more than a minute. Go in and stay longer, with loot and XP, and type `/reload` in there. Leave and press Reset in both: both rows have the sign and the name of the dungeon, and their tooltips the time in both places. With more time outside, a row has the name of the zone, a plus and the sign
-- [ ] Drag every window, use Reset Position and type `/reload`: no old place comes back
+- [ ] Drag every window, the list of loot too, use Reset Position and type `/reload`: no old place comes back
 - [ ] Close the bags, type `/baggregate` and drag the price row by its middle to a corner. `/reload`: it opens there again. A right-click on its middle puts it back. Open the bags in the middle of a drag: it goes above them, and the cursor is normal
 - [ ] With the price row open: loot, split, move, destroy and sell an item, and swap a bag. Point at a sign meanwhile: price and glow follow
 - [ ] Move the mouse across the types of the row, and then across the rarities: within each of the two the bags go from one group to the next and never blink. A click on a sign does nothing. Click the gear, open both trackers there and close them: one sound each, and the menu stays

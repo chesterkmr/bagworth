@@ -92,30 +92,30 @@ Files: `HistoryWindow.lua`, `History.lua`, `LootWindow.lua`, `tests/history_test
 
 Files: README.md, CHANGELOG.md, CLAUDE.md, `.claude/skills/`, `openspec/open-points.md`. **README and CHANGELOG say nothing about what was or was not tried in the game,** and name no reporter.
 
-- [ ] 9.1 README.md. Verify it is right about each of these, in player language:
+- [x] 9.1 README.md. Verify it is right about each of these, in player language:
   - "The gold tracker": the list of loot with its button, what a line is and what has none, the times, "3 new", the last 1,000; the second value with what counts and what not, and the note about TSM; when the window gets wider
   - "The gold history": the click on a row, the tooltip of every row, lists only for the last 20 sessions and which one goes, what an older session says
   - "The second price": the sentence that TSM is used only in the price row goes, and the five errors count for both
   - "The page Baggregate": the parts in their new order and the new switch. "Reset Position and Defaults" and "Switching a tracker off" with the list
   - every assumption from 1 to 18 of `proposal.md` that a player can notice, above all 1, 2, 4, 9 and 10
   - "Install": one `.lua` file more. "Testing in the game": one step with the list, one with TSM in the tracker
-- [ ] 9.2 CHANGELOG.md: a new section at the top, `## v0.0.15-alpha (unreleased)`, or the next number that is free, for players, in short sentences: the list, the second value and where to switch it off, the room in the windows, what they lose or have to know (assumptions 1 to 18 of `proposal.md`), and that the game has to be restarted completely, because there is a new file, `LootWindow.lua`. Verify the released sections are unchanged
-- [ ] 9.3 CLAUDE.md, "Files": `LootWindow.lua`, `tests/window_spacing_test.lua`, `tests/loot_test.lua`, and what `Earnings.lua`, `TSM.lua`, `UI.lua`, `Tracker.lua`, `HistoryWindow.lua`, `History.lua` and `Options.lua` do now. Verify every `.lua` file of the repo is in the list
-- [ ] 9.4 `wow-addon-design`. Verify:
+- [x] 9.2 CHANGELOG.md: a new section at the top, `## v0.0.15-alpha (unreleased)`, or the next number that is free, for players, in short sentences: the list, the second value and where to switch it off, the room in the windows, what they lose or have to know (assumptions 1 to 18 of `proposal.md`), and that the game has to be restarted completely, because there is a new file, `LootWindow.lua`. Verify the released sections are unchanged
+- [x] 9.3 CLAUDE.md, "Files": `LootWindow.lua`, `tests/window_spacing_test.lua`, `tests/loot_test.lua`, and what `Earnings.lua`, `TSM.lua`, `UI.lua`, `Tracker.lua`, `HistoryWindow.lua`, `History.lua` and `Options.lua` do now. Verify every `.lua` file of the repo is in the list
+- [x] 9.4 `wow-addon-design`. Verify:
   - "Chosen direction" has the list of loot, the second value in tracker and history, the list button, and that rows of the gold history take a click. "Quality color" names item names in the list as its one exception, with the reason, and white while pointed at. "Windows that stand alone" says that sums hang where they are drawn and in what cases a tracker gets wider
   - "Pick the surface" and the accessibility check name the list among the windows that Escape closes. The least distances of all windows stand there once, or a link to the sheet
   - `ui-templates.md`, "Options page": the order of the first page, that it ends at 565 of 601, that one more row fits, up to 600, and then it is full, and the smaller label of a switch that belongs to another one
   - `visual-means.md`: the arrow of the small scroll bar and the red X at 12, both with "clear margin not measured"
-- [ ] 9.5 `wow-addon-coding`. Verify:
+- [x] 9.5 `wow-addon-coding`. Verify:
   - "New names of the game" from `design.md` are in `forever-api.md` with their sources, and under "Not confirmed" tasks 10.2 and 10.11 to 10.14
   - `SKILL.md`: `LootWindow.lua` in the list of what creates something visible and of who hears item events; that it never writes a session or an entry; amounts first, then lines, then drawing, then the list (decision 4); a sum never comes from the lines; a line is written and read only in `Earnings.lua`; the second value is a difference; `ns.hangSum` for every sum in a window; list elements are tables and why; `ns.getSecondPrice` and that the five errors are shared; rows with click and drag; both new tests; the number of locals of `UI.lua`, `Tracker.lua` and `Options.lua`, measured anew
-- [ ] 9.6 `wow-addon-development`. Verify "Saved settings" has `trackerTSM`, every new field of session and entry with what an older version does with it, and where a next setting has room; the smoke test has a line for the list, one for TSM in the tracker and one for the click on a row; `lessons.md` has an entry about coins in our other windows: found by measuring, not reported, and why it was left out before
-- [ ] 9.7 `openspec/open-points.md`. Verify:
+- [x] 9.6 `wow-addon-development`. Verify "Saved settings" has `trackerTSM`, every new field of session and entry with what an older version does with it, and where a next setting has room; the smoke test has a line for the list, one for TSM in the tracker and one for the click on a row; `lessons.md` has an entry about coins in our other windows: found by measuring, not reported, and why it was left out before
+- [x] 9.7 `openspec/open-points.md`. Verify:
   - "What comes next" has a point 10 for this change: the owner's words, what it does in short, that it is built and waits for a word about the release, and its looks 10.1 to 10.17. Point 8 says that TSM's prices are now in the gold tracker too and are saved there, which makes task 6.1 there more important
   - its row in the table of open checks and the new sum, counted with `grep -c "^- \[ \]"` in each `tasks.md`
   - its 30 assumptions under "Defaults the owner has not confirmed", of which 1 to 20 are what the player loses or is not told, with the main ones 1, 2, 4, 9 and 10
   - "Archiving": this change is the seventeenth and last, with the tables of replaced decisions and of older checks from `proposal.md`
-- [ ] 9.8 Verify `openspec validate --all --strict` passes, all checks pass, and `git diff` holds no local path and no name of a character
+- [x] 9.8 Verify `openspec validate --all --strict` passes, all checks pass, and `git diff` holds no local path and no name of a character
 
 ## 10. Looks in the game by the owner
 
