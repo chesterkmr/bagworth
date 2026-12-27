@@ -1,4 +1,4 @@
-## v0.0.16-alpha (unreleased)
+## v0.0.16-alpha
 
 For WoW Forever. **"TSM" is now called "Auction".** It is the same price as before: the market value from the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short. Point at "Auction", and a tooltip says what this price is and where it comes from.
 
@@ -39,6 +39,18 @@ If you update from v0.0.15-alpha, `/reload` is enough: this version has no new f
 - **If the game hides the size of its tooltip from addons,** which it may do in fights and dungeons, the tooltip hangs at its usual place without looking for room, and can lie over a part of the window or of the price row.
 - **While a switch is gray,** only its tooltip says where the prices come from. Beside it stands the reason, or nothing while the gold tracker is off.
 - **The row at the top of the page "Price Row"** does not answer when you point at "Auction".
+
+### Install
+
+1. Download `Baggregate-v0.0.16-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one. If you come from v0.0.15-alpha, type `/reload`. If you come from an older version, restart the game completely, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept, and if you come from v0.0.15-alpha, the lists of loot too, within the limits that its section names. Only if you come from v0.0.10-alpha or older, what you chose in Filter and the side of the bag panel no longer count. After `/reload` a running session goes on, after a restart it is paused until you press Resume. If you come from v0.0.4-alpha or older, the tracker of a session opens once.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an amount in the list of loot looks wrong, add a screenshot of the list with that line, and one of the line in the chat. If the value "Auction" in the gold tracker looks wrong, add a screenshot of the list with the line of the item, and one of the item's tooltip. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says. If a price in the line "Auction" of the price row looks wrong, report the name of the item and what TSM's own tooltip says, and add a screenshot. If a tooltip about "Auction" covers something, or an error comes up while you point at it, add a screenshot or the text of the Lua error. If parts of the price row touch each other or stick out of it, add a screenshot, and say which "Size" and "Text Size" you have chosen in the game's options.
 
 ## v0.0.15-alpha
 
@@ -94,18 +106,6 @@ After the update, restart the game completely: this version has new files, and `
 - **Defaults on that page** also switches TSM in the gold tracker on again.
 - **The gold tracker can get wider while it is open,** with more than 88,888 gold and from 100 hours on.
 - **Every session in the gold history has a tooltip now.** Its last line says what a click does.
-
-### Install
-
-1. Download `Baggregate-v0.0.15-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, whatever version you come from, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept, and from this version on the lists of loot too, within the limits above. Only if you come from v0.0.10-alpha or older, what you chose in Filter and the side of the bag panel no longer count. A session is paused after the restart until you press Resume. If you come from v0.0.4-alpha or older, the tracker of a session opens once.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an amount in the list of loot looks wrong, add a screenshot of the list with that line, and one of the line in the chat. If the value from TSM in the gold tracker looks wrong, add a screenshot of the list with the line of the item, and one of the item's tooltip. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says. If a price in the line "TSM" of the price row looks wrong, report the name of the item and what TSM's own tooltip says, and add a screenshot. If parts of the price row touch each other or stick out of it, add a screenshot, and say which "Size" and "Text Size" you have chosen in the game's options.
 
 ## v0.0.14-alpha
 
@@ -352,29 +352,3 @@ For WoW Forever. **A right-click at the minimap now opens the options, and no lo
 - **Reset Position** moves the bag panel back to where it stood at first for all your characters, and the trackers and the history for the one you are playing. The places you chose are lost. It asks first.
 - **Defaults** sets everything on the page back, the tracker switches only for the character you are playing. Filter, window places, sessions and the history stay. It asks first.
 - **"All Settings"** in the question of the game's own Defaults button resets this page too, without naming Baggregate.
-
-## v0.0.5-alpha
-
-For WoW Forever. This version lets you make both trackers small, brings them back after login as you left them, adds an entry at the minimap, and lets you drag the bag panel to another side of your bags.
-
-### Trackers
-
-- **The red arrow** beside the X makes a tracker small, and large again. Small, it shows the number, the time and a button to start and pause. A click on that button by accident pauses the session, and what you loot or gain in XP from then on does not count.
-- **Point at a small tracker** to see the rest: the amounts and every note. The small window itself does not show that there is a note, such as "Some loot could not be counted."
-- **The X** closes the window, and the session goes on. Nothing on the screen then shows that a session is running. Pointing at the X tells you how to open the window again.
-- **After login and `/reload`** each tracker comes back as you left it: open or closed, small or large. After this update, one with a session opens once more, even if you had closed it.
-- **A line in the chat** after login tells you about a paused session whose window is closed. There is none after `/reload`, and none for an XP session that has stopped at level 60.
-- **At the minimap**, the game's addon list has an entry for Baggregate. Click it for the gold tracker, right-click it for the XP tracker. Point at it to see both numbers.
-- **A new small number at the minimap** appears if you have no other addon in that list. Baggregate has no option to hide it.
-- **Windows you have never dragged** now stand with their upper edges in line. So the XP tracker beside the gold tracker, and the history, open lower than before.
-- **The history** opens only from the large gold tracker. One that is already open stays open when you make the tracker small.
-
-### Bag panel
-
-- **Drag the bag panel** by any spot except its three buttons. A blue place shows where it will land: at the nearest side of your bags where it fits. It opens there from then on, for all your characters. Right-click its title to put it back on the left.
-- **The game's own bags** leave room only on the left and above. Right and below need an addon that moves the bags.
-- **When its side has no room**, for example because the bank is open, the panel steps aside and goes back later. Only the tooltip of its title says why. If you drop it where it has only stepped aside to, that is not remembered, and nothing tells you. To keep it there, drag it there while its own side has room.
-- **While none of the game's bags is open**, you can drag the panel anywhere on the screen, and `/baggregate` opens it there the next time. Right-click its title to put it back in the middle.
-- **If you never drag the panel**, it opens beside the game's own bags where it did before. If another addon has moved your bags, it may stand somewhere else now: right of them or below them instead of over them, or above them in line with their left edge instead of their right one.
-- **What the panel can cover:** another window of this addon, if the panel lands on it, until you drag one of the two. And above the bags on a low screen, a fifth or sixth item quality can push it over their top edge until you open them again, as before.
-- **The history** may now open to the right of a gold tracker in the right half of the screen, instead of over the bag panel or a bag. If there is no room on either side, it covers the tracker.

@@ -30,6 +30,8 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 `v0.0.15-alpha` goes out on the owner's order of 2026-12-27 with the list of loot, the value from TradeSkillMaster in the gold tracker and the room in the windows (looks 10.1 to 10.17 of `extend-gold-tracker`), and what is open from the earlier versions, not yet confirmed in the game.
 
+`v0.0.16-alpha` goes out on the owner's order of 2026-12-27 with "Auction" in place of "TSM" and the source of the prices (looks 5.1 to 5.11 of `name-auction-prices`), and what is open from the earlier versions, not yet confirmed in the game.
+
 ## Blockers before the first release
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), write it in the section "The XP tracker" of README.md.

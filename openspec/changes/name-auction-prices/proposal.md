@@ -4,7 +4,7 @@
 
 ## What Changes
 
-**Planned and built on 2026-12-27, groups 1 to 4 of [tasks.md](tasks.md).** The owner's looks in the game, group 5, come after a release. The main session has looked at [mockup.html](mockup.html) as a picture and takes every recommendation of [build-sheet.md](build-sheet.md) as it stands. What the page `/public-data` says is in [research.md](research.md).
+**Planned and built on 2026-12-27, groups 1 to 4 of [tasks.md](tasks.md). It goes out as v0.0.16-alpha on the same day, on the owner's order.** The owner's looks in the game (group 5) are still to come. The main session has looked at [mockup.html](mockup.html) as a picture and takes every recommendation of [build-sheet.md](build-sheet.md) as it stands. What the page `/public-data` says is in [research.md](research.md).
 
 - **"Auction" in place of "TSM"** in the price row, both forms of the gold tracker, the list of loot, its notes and the tooltip of a saved session. Both switches are called "Auction prices".
 - **A tooltip on pointing at "Auction"** says what the price is, that it is no promise, what is left out or counted at its vendor price, and then "Pricing data from TradeSkillMaster" and "tradeskillmaster.com". A light strip answers at once. In the price row the tooltip waits 0.3 seconds, because the mouse crosses that line on its way from sign to sign.
@@ -18,7 +18,7 @@ Not part of this change:
 - The credit in the tooltip of an item in the list of loot.
 - A link that can be clicked in the game. The game cannot open one.
 - Reading the Terms of Service of TradeSkillMaster. Only the owner can (task 6.1 of `add-tsm-prices`).
-- The release. It waits for the owner's word.
+- The release. The owner ordered it on 2026-12-27.
 
 **Builds on** `extend-gold-tracker` and everything before it, all built and released, none archived.
 
