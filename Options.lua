@@ -187,12 +187,14 @@ local function addHeading(page, text)
 end
 
 -- Returns a row that has only its label, in the field label.
-local function addRow(page, name, height, font, labelLeft)
+-- isChild: true if it belongs to the row above. Then its label is smaller and stands further to the right, as on the
+-- pages of the game.
+local function addRow(page, name, height, isChild)
   local row = CreateFrame("Frame", nil, page)
   row:SetSize(ROW_WIDTH, height)
   row:SetPoint("TOPLEFT", page, "TOPLEFT", ROW_LEFT, -takeRoom(page, height))
-  local label = row:CreateFontString(nil, "OVERLAY", font)
-  label:SetPoint("LEFT", row, "LEFT", labelLeft, 0)
+  local label = row:CreateFontString(nil, "OVERLAY", isChild and "GameFontNormalSmall" or "GameFontNormal")
+  label:SetPoint("LEFT", row, "LEFT", isChild and LABEL_LEFT + INDENT or LABEL_LEFT, 0)
   label:SetPoint("RIGHT", row, "CENTER", LABEL_RIGHT, 0)
   label:SetJustifyH("LEFT")
   label:SetWordWrap(false)
@@ -219,9 +221,9 @@ local function addTooltip(row, part)
 end
 
 -- Returns the row of a setting, with its left half, which takes the mouse, in the field half.
--- explanation: for the tooltip, a text or a function that returns it.
-local function addSetting(page, name, explanation)
-  local row = addRow(page, name, ROW_HEIGHT, "GameFontNormal", LABEL_LEFT)
+-- explanation: for the tooltip, a text or a function that returns it. isChild: as for addRow
+local function addSetting(page, name, explanation, isChild)
+  local row = addRow(page, name, ROW_HEIGHT, isChild)
   row.strip = row:CreateTexture(nil, "BACKGROUND")
   row.strip:SetColorTexture(1, 1, 1, STRIP_ALPHA)
   row.strip:SetPoint("TOPLEFT", row, "TOPLEFT", STRIP_LEFT, 0)
@@ -254,9 +256,9 @@ end
 
 -- A setting with a box.
 -- read: returns whether it is on, the note beside the box, nil for none, and true if the player cannot switch it now.
--- Then the row is gray, but the tick still shows whether it is on. write: as for createBox.
-local function addSwitch(page, name, explanation, read, write)
-  local row = addSetting(page, name, explanation)
+-- Then the row is gray, but the tick still shows whether it is on. write: as for createBox. isChild: as for addRow
+local function addSwitch(page, name, explanation, read, write, isChild)
+  local row = addSetting(page, name, explanation, isChild)
   local box = createBox(row, write)
   box:SetPoint("LEFT", row, "CENTER", BOX_LEFT, 0)
   -- The template lights the row up and shows the tooltip by itself, also while the box is disabled.
@@ -329,7 +331,7 @@ end
 
 -- Returns the box for the preview of the setting above.
 local function addPreview(page)
-  local row = addRow(page, PREVIEW, PREVIEW_HEIGHT, "GameFontNormalSmall", LABEL_LEFT + INDENT)
+  local row = addRow(page, PREVIEW, PREVIEW_HEIGHT, true)
   local box = CreateFrame("Frame", nil, row, "TooltipBackdropTemplate")
   box:SetSize(PREVIEW_WIDTH, PREVIEW_HEIGHT)
   box:SetPoint("TOPLEFT", row, "TOPLEFT", PREVIEW_LEFT, 0)
@@ -389,6 +391,26 @@ local function addSample(page)
   end)
 end
 
+-- What the switches for the addon TradeSkillMaster, TSM for short, have in common. Each page has one, with a choice of
+-- its own.
+
+local TSM_SWITCH = "TradeSkillMaster (TSM)"
+
+-- Why there are no prices from it now, by what ns.getTSMState returns
+local TSM_NOTES = {
+  notInstalled = "TradeSkillMaster is not installed.",
+  switchedOff = "TradeSkillMaster is switched off in the game's addon list.",
+  notLoaded = "The game has not loaded TradeSkillMaster. Its addon list says why.",
+  noPrices = "TradeSkillMaster has no prices. They come from its desktop app.",
+  failed = "TradeSkillMaster keeps failing. Type /reload to try again.",
+}
+
+-- isOn: what the player has chosen. Returns all that addSwitch wants from its read.
+local function readTSMSwitch(isOn)
+  local note = TSM_NOTES[ns.getTSMState()] -- nil while it has prices
+  return isOn, note, note ~= nil
+end
+
 -- The page Baggregate from top to bottom
 
 local mainPage = createPage(addonName, "BAGGREGATE_DEFAULTS",
@@ -397,9 +419,45 @@ local mainPage = createPage(addonName, "BAGGREGATE_DEFAULTS",
     BaggregateDB.highlight, BaggregateDB.textSize = nil, nil
     ns.applyTextSize()
     ns.switchSigns(true)
+    ns.switchTrackerTSM(true) -- before the tracker, so that one that opens has its size at once
     ns.switchTracker(true)
     ns.switchXP(true)
   end)
+
+addList(mainPage, HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE,
+  ("For the letters in the price row, the trackers, both histories and the list of loot. The game's own setting is %s "
+    .. "under %s."):format(ACCESSIBILITY_FONT_SIZE_LABEL, ACCESSIBILITY_LABEL),
+  TEXT_SIZES, ns.getTextSize,
+  function(word)
+    BaggregateDB.textSize = word
+    ns.applyTextSize()
+  end)
+addSample(mainPage)
+
+addQuestion(RESET_QUESTION,
+  "Reset the window positions?\n\nThe places you chose for the price row, the trackers, both histories and the list of "
+    .. "loot are lost.",
+  function()
+    ns.resetPlaces()
+    ns.drawOptions()
+  end)
+local places, resetButton = addButton(mainPage, "Window positions",
+  function()
+    return ns.hasMovedWindow()
+      and "Moves the price row and this character's trackers, histories and list of loot back to where they stood at "
+        .. "first."
+      or "You have not moved any window."
+  end,
+  RESET_POSITION, function() ask(RESET_QUESTION) end)
+resetButton:SetMotionScriptsWhileDisabled(true) -- so that its tooltip can say why it is gray
+
+local function drawResetButton()
+  resetButton:SetEnabled(ns.hasMovedWindow())
+end
+table.insert(mainPage.drawers, drawResetButton)
+-- The player can drag a window while the page is open, and nothing tells the page.
+places.half:HookScript("OnEnter", drawResetButton)
+resetButton:HookScript("OnEnter", drawResetButton)
 
 addHeading(mainPage, "Bags")
 addButton(mainPage, "Price row",
@@ -428,12 +486,26 @@ end
 addHeading(mainPage, "Trackers of This Character")
 addSwitch(mainPage, "Gold tracker",
   "Counts the gold you farm. When this is off, nothing is counted, and its entry in the menu of the gear, its window, "
-    .. "its history and its part of the minimap entry are gone. A running session is paused and kept.",
+    .. "its history, its list of loot and its part of the minimap entry are gone. A running session is paused and "
+    .. "kept.",
   function()
     local status = ns.getGoldStatus()
     return not status.isOff, getNote(status)
   end,
   ns.switchTracker)
+addSwitch(mainPage, TSM_SWITCH,
+  "Adds a second value to the gold tracker, its history and the list of loot: what your loot brings if you sell at the "
+    .. "auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.\n\n"
+    .. "Soulbound items, gray items and items without such a price count at their vendor price. The auction house cut "
+    .. "is not taken off.\n\n"
+    .. "Each price is kept as it was when you looted the item. The best session always goes by the vendor price.",
+  function()
+    if ns.getGoldStatus().isOff then
+      return ns.isTrackerTSMOn(), nil, true -- without a note, because the row above says why
+    end
+    return readTSMSwitch(ns.isTrackerTSMOn())
+  end,
+  ns.switchTrackerTSM, true)
 addSwitch(mainPage, "XP tracker",
   "Counts the XP you gain. When this is off, nothing is counted, and its entry in the menu of the gear, its window, "
     .. "its history and its part of the minimap entry are gone. A running session is paused and kept.",
@@ -442,40 +514,6 @@ addSwitch(mainPage, "XP tracker",
     return not status.isOff, getNote(status)
   end,
   ns.switchXP)
-
-addHeading(mainPage, "All Windows")
-addList(mainPage, HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE,
-  ("For the letters in the price row, the trackers and both histories. The game's own setting is %s under %s."):format(
-    ACCESSIBILITY_FONT_SIZE_LABEL, ACCESSIBILITY_LABEL),
-  TEXT_SIZES, ns.getTextSize,
-  function(word)
-    BaggregateDB.textSize = word
-    ns.applyTextSize()
-  end)
-addSample(mainPage)
-
-addQuestion(RESET_QUESTION,
-  "Reset the window positions?\n\nThe places you chose for the price row, the trackers and both histories are lost.",
-  function()
-    ns.resetPlaces()
-    ns.drawOptions()
-  end)
-local places, resetButton = addButton(mainPage, "Window positions",
-  function()
-    return ns.hasMovedWindow()
-      and "Moves the price row and this character's trackers and histories back to where they stood at first."
-      or "You have not moved any window."
-  end,
-  RESET_POSITION, function() ask(RESET_QUESTION) end)
-resetButton:SetMotionScriptsWhileDisabled(true) -- so that its tooltip can say why it is gray
-
-local function drawResetButton()
-  resetButton:SetEnabled(ns.hasMovedWindow())
-end
-table.insert(mainPage.drawers, drawResetButton)
--- The player can drag a window while the page is open, and nothing tells the page.
-places.half:HookScript("OnEnter", drawResetButton)
-resetButton:HookScript("OnEnter", drawResetButton)
 
 mainPage:SetScript("OnEvent", ns.drawOptions)
 mainPage:HookScript("OnShow", function()
@@ -562,25 +600,13 @@ addList(rowPage, HUD_EDIT_MODE_SETTING_MINIMAP_SIZE,
     .. "alone, use %s."):format(HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE),
   ROW_SIZES, ns.getRowSize, ns.setRowSize)
 
--- Why there can be no second price now, by what ns.getTSMState returns
-local TSM_NOTES = {
-  notInstalled = "TradeSkillMaster is not installed.",
-  switchedOff = "TradeSkillMaster is switched off in the game's addon list.",
-  notLoaded = "The game has not loaded TradeSkillMaster. Its addon list says why.",
-  noPrices = "TradeSkillMaster has no prices. They come from its desktop app.",
-  failed = "TradeSkillMaster keeps failing. Type /reload to try again.",
-}
-
 addHeading(rowPage, "Prices in the Row")
-addSwitch(rowPage, "TradeSkillMaster (TSM)",
+addSwitch(rowPage, TSM_SWITCH,
   "Adds a second line to the price row: the market value of your items, from the addon TradeSkillMaster.\n\n"
     .. "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken "
     .. "off.\n\n"
     .. "The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload.",
-  function()
-    local note = TSM_NOTES[ns.getTSMState()] -- nil while it has prices
-    return ns.isTSMOn(), note, note ~= nil
-  end,
+  function() return readTSMSwitch(ns.isTSMOn()) end,
   ns.switchTSM)
 
 addHeading(rowPage, "Signs in the Row")

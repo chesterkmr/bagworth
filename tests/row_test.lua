@@ -1167,7 +1167,8 @@ local function newGame(case)
   function game.clickSwitch(label)
     for _, box in ipairs(created) do
       local text = box.template == "SettingsCheckboxTemplate" and box.parent.label
-      if text and text.text == label then return box:Click() end
+      -- The other page has a switch with the same label.
+      if text and text.text == label and box.parent.parent == game.options.rowPage then return box:Click() end
     end
     error("there is no switch " .. label)
   end

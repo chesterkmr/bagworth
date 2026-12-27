@@ -22,7 +22,8 @@ local WINDOWS = { "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "Ba
 -- The glows of new items: Blizzard_Colors/Mainline/ColorConstants.lua:52-61
 local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "bags-glow-blue" }
 local SLOT_SIZE = 37
-local TSM = "TradeSkillMaster (TSM)" -- the label of its switch
+local TSM = "TradeSkillMaster (TSM)" -- the label of its switch on the page of the price row
+local TRACKER_TSM = "Gold tracker, " .. TSM -- the one on the first page, which has the same label
 -- The signs of the first preview, by their picture
 local SIGNS = {
   ["bags-junkcoin"] = "coin", QuestNormal = "!", ["Warfronts-BaseMapIcons-Empty-Armory"] = "shield",
@@ -433,6 +434,11 @@ local function newGame(saved, arrival, fields, texts)
     end
     return table.concat(places, ", ")
   end
+  -- Gold per hour in the gold tracker, and behind a slash the second value if it is there
+  function game.readTracker()
+    local window = game.BaggregateTracker
+    return window.number.text .. (window.secondLine:IsVisible() and " / " .. window.secondLine.sum.text or "")
+  end
   -- How high the title of the gold tracker, the name in the price row and a text in one of our fonts are
   function game.textHeights()
     local text = uiParent:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
@@ -461,9 +467,11 @@ local function newGame(saved, arrival, fields, texts)
     local above = label:match("^Preview (.+)")
     local function isLabel(object, text)
       local page = object.font ~= nil and object.parent ~= nil and object.parent.parent
-      return object.text == text and (page == mainPage or page == rowPage)
+      return object.text == text and (page == mainPage and label ~= TSM or page == rowPage and label ~= TRACKER_TSM)
     end
-    local row = find("row " .. label, function(object) return isLabel(object, above or label) end).parent
+    local row = find("row " .. label, function(object)
+      return isLabel(object, above or label == TRACKER_TSM and TSM or label)
+    end).parent
     if not above then return row end
     return find(label, function(object)
       return isLabel(object, "Preview") and row:GetTop() - object.parent:GetTop() == 35
@@ -473,6 +481,7 @@ local function newGame(saved, arrival, fields, texts)
     local row = rowOf(label)
     return find(what .. " of " .. label, function(object) return object.parent == row and accepts(object) end)
   end
+  function game.label(label) return rowOf(label).label end
   function game.box(label)
     return partOf(label, "box", function(object) return object.template == "SettingsCheckboxTemplate" end)
   end
@@ -505,21 +514,23 @@ local function newGame(saved, arrival, fields, texts)
   end
   function game.pressPage(word, page) clickButton(game.button(word, page), word) end
 
-  -- What the pages show, from top to bottom, also what they showed last when they are closed
+  -- What the pages show, also what they showed last when they are closed
 
   local function readBox(label) -- a note stands in brackets
     local note = game.note(label)
     return (game.box(label).isChecked and "on" or "off") .. (note ~= "" and " (" .. note .. ")" or "")
   end
-  -- The same for the switch of the second price, with "gray" before it while the player cannot use it. Stops if only a
-  -- part of it is gray.
-  function game.readTSM()
-    local box = game.box(TSM)
+  -- The same for a switch for TradeSkillMaster, with "gray" before it while the player cannot use it. Stops if only a
+  -- part of it is gray. label: TRACKER_TSM, or TSM if left out
+  function game.readTSM(label)
+    label = label or TSM
+    local box = game.box(label)
     local isGray = box.isDisabled
-    expectEqual("color of the label", game.textIn(TSM, rowPage).textColor, isGray and "0.5 0.5 0.5" or "1 0.8 0")
+    expectEqual("color of the label", game.label(label).textColor, isGray and "0.5 0.5 0.5" or "1 0.8 0")
     expectEqual("how much color the box has lost", box.desaturation, isGray and 1 or 0)
-    return (isGray and "gray, " or "") .. readBox(TSM)
+    return (isGray and "gray, " or "") .. readBox(label)
   end
+  -- The first page without its switch for TradeSkillMaster
   function game.read()
     return table.concat({
       readBox("Item signs"), game.list("Item highlight").read(), readBox("Gold tracker"), readBox("XP tracker"),
@@ -806,8 +817,8 @@ local GLOWING = "no border *, 0.66 ., 0.66 *, 0.2 *, no border ., 0.3 *"
 local SIGNED = "coin 0, ! 0.07 ., check 0.07, shield 0.2 BoE, coin 0 ., sword 0.3 lock"
 local UNSIGNED = "none, none, none, none, none, none"
 
--- The places, all from the build sheets of add-options-page, mark-item-types, add-highlight-row and space-price-row.
--- The third one moves the rows of the first page up. Its design.md, decision 23, leaves them where they are.
+-- The places. Those of the first page are from the build sheet of extend-gold-tracker, how a row looks from that of
+-- add-options-page, and the other page from those of add-highlight-row and space-price-row.
 
 -- What both pages have alike. page: the page. name: what stands above it
 local function expectHead(game, page, name)
@@ -830,9 +841,13 @@ end
 -- rows, boxes, lists: [label] = upper edge of the row, for all rows, for those with a box and for those with a list
 local function expectRows(game, page, rows, boxes, lists)
   for label, top in pairs(rows) do
-    local text = game.textIn(label, page)
-    expectEqual("font of " .. label, text.font, "GameFontNormal")
-    expectEqual("place of " .. label, game.measure(text), ("47 %g 195.5 12"):format(top + 7))
+    local text = game.label(label)
+    -- The one that belongs to the row above it is smaller and stands 15 further to the right.
+    local isChild = label == TRACKER_TSM
+    expectEqual("page of " .. label, text.parent.parent, page)
+    expectEqual("font of " .. label, text.font, isChild and "GameFontNormalSmall" or "GameFontNormal")
+    expectEqual("place of " .. label, game.measure(text),
+      isChild and ("62 %g 180.5 10"):format(top + 8) or ("47 %g 195.5 12"):format(top + 7))
     expectEqual(label .. " wraps", text.wraps, false)
     local half = game.half(label)
     expectEqual("row " .. label, game.measure(half.parent), ("10 %g 635 26"):format(top))
@@ -860,18 +875,23 @@ do
   expectEqual("name of the page", game.options.name, "Baggregate")
   expectEqual("the page at first", game.read(), AT_FIRST)
   expectHead(game, page, "Baggregate")
-  expectHeading(game, page, "Bags", 78)
-  expectHeading(game, page, "Trackers of This Character", 299)
-  expectHeading(game, page, "All Windows", 423)
+  -- Each heading stands 16 below the 194 and 415 where its part of the page begins.
+  expectHeading(game, page, "Bags", 210)
+  expectHeading(game, page, "Trackers of This Character", 431)
+  local headings = 0
+  for _, object in ipairs(game.created) do
+    if object.font == "GameFontHighlightLarge" and object.parent == page then headings = headings + 1 end
+  end
+  expectEqual("headings of the first page, so none for all windows", headings, 2)
   expectRows(game, page, {
-    ["Price row"] = 116, ["Item signs"] = 151, ["Item highlight"] = 186, ["Gold tracker"] = 337, ["XP tracker"] = 372,
-    ["Text Size"] = 461, ["Window positions"] = 558,
-  }, { ["Item signs"] = 151, ["Gold tracker"] = 337, ["XP tracker"] = 372 },
-    { ["Item highlight"] = 186, ["Text Size"] = 461 })
-  expectEqual("the button Options", game.measure(game.button("Options")), "287.5 118 200 22")
-  expectEqual("Reset Position", game.measure(game.button("Reset Position")), "287.5 560 200 22")
+    ["Text Size"] = 62, ["Window positions"] = 159, ["Price row"] = 248, ["Item signs"] = 283,
+    ["Item highlight"] = 318, ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539,
+  }, { ["Item signs"] = 283, ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539 },
+    { ["Text Size"] = 62, ["Item highlight"] = 318 })
+  expectEqual("the button Options", game.measure(game.button("Options")), "287.5 250 200 22")
+  expectEqual("Reset Position", game.measure(game.button("Reset Position")), "287.5 161 200 22")
 
-  for label, top in pairs({ ["Preview Item highlight"] = 221, ["Preview Text Size"] = 496 }) do
+  for label, top in pairs({ ["Preview Text Size"] = 97, ["Preview Item highlight"] = 353 }) do
     local texts = game.childrenOf(label, function(object) return object.text == "Preview" end)
     expectEqual("font of " .. label, texts[1].font, "GameFontNormalSmall")
     expectEqual("label of " .. label, game.measure(texts[1]), ("62 %g 180.5 10"):format(top + 21.5))
@@ -880,8 +900,11 @@ do
     expectEqual("box of " .. label, game.measure(boxes[1]), ("250 %g 281 53"):format(top))
   end
 
+  -- "In sight": the page is 601 high. The last row ends at 539 + 26 = 565, and its box is 29 high, so it reaches 1.5
+  -- further down.
+  expectEqual("the end of the last row", page:GetTop() - game.half("XP tracker").parent:GetBottom(), 565)
   local _, lowest = game.measureAll()
-  expectEqual("the lowest edge", lowest, 584)
+  expectEqual("the lowest edge", lowest, 566.5)
 end
 
 -- The names of the signs on the page of the price row, column by column. The sheet: from 368 on, 29 from line to line
@@ -939,7 +962,7 @@ end
 
 do -- a note stands beside its box and ends with the row
   local game = openPage({ character = { session = newGoldSession(), xpSession = newXPSession() } })
-  for label, top in pairs({ ["Gold tracker"] = 337, ["XP tracker"] = 372 }) do
+  for label, top in pairs({ ["Gold tracker"] = 469, ["XP tracker"] = 539 }) do
     local notes = game.childrenOf(label, function(object) return object.text == PAUSED end)
     expectEqual("font of the note of " .. label, notes[1].font, "GameFontHighlightSmall")
     expectEqual("note of " .. label, game.measure(notes[1]), ("286 %g 359 10"):format(top + 8))
@@ -1335,7 +1358,8 @@ end
 
 -- The tooltips and the light strip
 
-local MOVES = "Moves the price row and this character's trackers and histories back to where they stood at first."
+local MOVES = "Moves the price row and this character's trackers, histories and list of loot back to where they stood "
+  .. "at first."
 local NOTHING_MOVED = "You have not moved any window."
 local SIGNS_EXPLAINED = "Shows in your bags what each item is. The ring has the color of its quality."
 local function white(text) return " |cffffffff" .. text .. "|r" end
@@ -1367,16 +1391,25 @@ local EXPLANATIONS = {
   }, "\n"),
   ["Item highlight"] = "How items stand out in your bags while you point at a sign of the price row.",
   ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its entry in the menu of "
-    .. "the gear, its window, its history and its part of the minimap entry are gone. A running session is paused and "
-    .. "kept.",
+    .. "the gear, its window, its history, its list of loot and its part of the minimap entry are gone. A running "
+    .. "session is paused and kept.",
+  [TRACKER_TSM] = "Adds a second value to the gold tracker, its history and the list of loot: what your loot brings if "
+    .. "you sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.\n\n"
+    .. "Soulbound items, gray items and items without such a price count at their vendor price. The auction house cut "
+    .. "is not taken off.\n\nEach price is kept as it was when you looted the item. The best session always goes by "
+    .. "the vendor price.",
   ["XP tracker"] = "Counts the XP you gain. When this is off, nothing is counted, and its entry in the menu of the "
     .. "gear, its window, its history and its part of the minimap entry are gone. A running session is paused and "
     .. "kept.",
-  ["Text Size"] = "For the letters in the price row, the trackers and both histories. The game's own setting is Text "
-    .. "Scale under Accessibility.",
+  ["Text Size"] = "For the letters in the price row, the trackers, both histories and the list of loot. The game's own "
+    .. "setting is Text Scale under Accessibility.",
   ["Window positions"] = NOTHING_MOVED,
 }
-for label, explanation in pairs(EXPLANATIONS) do
+-- What the tooltip of a row says. Both switches for TradeSkillMaster have the same name.
+local function explain(label)
+  return (label == TRACKER_TSM and TSM or label) .. " (white)\n" .. EXPLANATIONS[label] .. " (gold)"
+end
+for label in pairs(EXPLANATIONS) do
   for _, way in ipairs({ "leaving", "closing the options", "choosing another page" }) do
     local game = openPage()
     local half = game.half(label)
@@ -1392,7 +1425,7 @@ for label, explanation in pairs(EXPLANATIONS) do
       expectEqual("strip before, " .. at, strip:IsVisible(), false)
       game.pointAt(part)
       local text, place, owner = game.options.readTooltip()
-      expectEqual("tooltip, " .. at, text, label .. " (white)\n" .. explanation .. " (gold)")
+      expectEqual("tooltip, " .. at, text, explain(label))
       expectEqual("place of the tooltip, " .. at, place, "ANCHOR_RIGHT -10 0")
       expectEqual("owner of the tooltip, " .. at, owner, half)
       expectEqual("strip, " .. at, strip:IsVisible(), true)
@@ -1408,6 +1441,24 @@ for label, explanation in pairs(EXPLANATIONS) do
       expectEqual("the tooltip of the game, " .. at, game.tooltip(), "")
     end
   end
+end
+-- No tooltip of the first page is cut off or pushed over its own row. It stands on the upper edge of its row, and the
+-- page begins 98 below the upper edge of the screen. Heights as in decision 6 of mark-boe-gear: 10 above and below, 14
+-- for the title, 2 below it, and 12 for a line. The game breaks the lines, here at 230 wide, less than it takes.
+for label, top in pairs({
+  ["Text Size"] = 62, ["Window positions"] = 159, ["Price row"] = 248, ["Item highlight"] = 318,
+  ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539,
+}) do
+  local lines = 0
+  for part in ((label == "Window positions" and MOVES or EXPLANATIONS[label]) .. "\n"):gmatch("(.-)\n") do
+    local width = 0
+    lines = lines + 1
+    for word in part:gmatch("%S+") do
+      if width > 0 and width + (1 + #word) * 12 * LETTER_WIDTH > 230 then lines, width = lines + 1, 0 end
+      width = width + (1 + #word) * 12 * LETTER_WIDTH
+    end
+  end
+  assert(36 + lines * 12 <= 98 + top, "no room for the tooltip of " .. label)
 end
 for _, open in ipairs({ openPage, openRowPage }) do
   local game = open()
@@ -1472,8 +1523,8 @@ do -- the words come from the client, ours stay English
     "Same as the game, Klein, Mittel, Gross, Sehr gross, Riesig, Gigantisch")
   game.pointAt(game.half("Schrift"))
   expectEqual("the tooltip in another language", game.options.readTooltip(), "Schrift (white)\n"
-    .. "For the letters in the price row, the trackers and both histories. The game's own setting is Skala under "
-    .. "Zugang. (gold)")
+    .. "For the letters in the price row, the trackers, both histories and the list of loot. The game's own setting is "
+    .. "Skala under Zugang. (gold)")
   for _, text in ipairs({ "Standard", "Position", "Vorschau", "Gegenstände" }) do game.textIn(text) end
   game.pointAt(game.half("Item signs"))
   expectEqual("the list of signs in another language", game.options.readTooltip(), table.concat({
@@ -1518,8 +1569,8 @@ do
   end
   expectEqual("the icons", table.concat(icons, " "), "INV_Misc_Bone_Skull_02 INV_Misc_Note_02 INV_Scroll_04 "
     .. "INV_Helmet_08 INV_Misc_Coin_02 INV_Sword_27")
-  expectEqual("the places of the slots", table.concat(lefts, ", "), "267 229 37 37, 309 229 37 37, 351 229 37 37, "
-    .. "393 229 37 37, 435 229 37 37, 477 229 37 37")
+  expectEqual("the places of the slots", table.concat(lefts, ", "), "267 361 37 37, 309 361 37 37, 351 361 37 37, "
+    .. "393 361 37 37, 435 361 37 37, 477 361 37 37")
 
   -- "Another look", from each to each
   local looks = {
@@ -1542,7 +1593,7 @@ do
   local places = game.measureAll()
   local row = game.childrenOf("Preview Text Size", function(object) return object.amount end)[1]
   expectEqual("icon of the sample", row.icon.file, "Interface\\Icons\\Inv_misc_bag_08")
-  expectEqual("place of the icon", game.measure(row.icon), "264 510.5 24 24")
+  expectEqual("place of the icon", game.measure(row.icon), "264 111.5 24 24")
   expectEqual("fonts of the sample", row.name.font .. " " .. row.amount.font,
     "BaggregateFontNormal BaggregateFontNumber")
   for index, size in ipairs({ 1, 0.8571, 1, 1.1429, 1.4286, 1.7143, 2 }) do
@@ -1896,44 +1947,62 @@ local function readPrices(game) return game.readPreview():match(": (.-): ") end 
 -- choice: "on" or "off"
 local function choose(choice) return choice == "off" and { tsmPrices = false } or {} end
 
+-- The page of the switch
+local function pageWith(game, label) return label == TRACKER_TSM and game.options.page or game.options.rowPage end
+-- What the field of a switch holds. choice: "on", which saves nothing, or "off"
+local function savedAs(choice)
+  if choice == "off" then return false end
+end
+-- The saved tables with this choice in this switch, and nothing else
+local function saveChoice(label, choice)
+  if label == TRACKER_TSM then return { character = { trackerTSM = savedAs(choice) } } end
+  return { account = { tsmPrices = savedAs(choice) } }
+end
+
 -- "Not installed", "Switched off in the addon list", "Out of date", "No prices" and "Keeps failing", each with the tick
--- and without it
-for state, case in pairs(TSM_GONE) do
-  assert(#case[2] * 10 * LETTER_WIDTH <= 359, "this note does not fit: " .. case[2])
-  for _, choice in ipairs({ "on", "off" }) do
-    local name = ("%s, switch %s"):format(state, choice)
-    local game = openTSMPage(state, { account = choose(choice) })
-    expectEqual(name, game.readTSM(), grayWith(choice, state))
-    expectEqual(name .. ", preview", readPrices(game), ONE_PRICE)
-    local notes = game.childrenOf(TSM, function(object) return object.text == case[2] end)
-    expectEqual("font of the note, " .. name, notes[1].font, "GameFontHighlightSmall")
-    expectEqual("place of the note, " .. name, game.measure(notes[1]), "286 287 359 10")
+-- and without it, for both switches. place: of the note
+for label, place in pairs({ [TSM] = "286 287 359 10", [TRACKER_TSM] = "286 512 359 10" }) do
+  for state, case in pairs(TSM_GONE) do
+    assert(#case[2] * 10 * LETTER_WIDTH <= 359, "this note does not fit: " .. case[2])
+    for _, choice in ipairs({ "on", "off" }) do
+      local name = ("%s, %s, switch %s"):format(label, state, choice)
+      local game = openTSMPage(state, saveChoice(label, choice))
+      expectEqual(name .. ", preview", readPrices(game), ONE_PRICE)
+      game.options.show(pageWith(game, label))
+      expectEqual(name, game.readTSM(label), grayWith(choice, state))
+      local notes = game.childrenOf(label, function(object) return object.text == case[2] end)
+      expectEqual("font of the note, " .. name, notes[1].font, "GameFontHighlightSmall")
+      expectEqual("place of the note, " .. name, game.measure(notes[1]), place)
 
-    local before = copy(game.account())
-    game.takeSounds()
-    for _, act in ipairs({ "click", "clickLabel", "click", "clickLabel" }) do
-      game[act](TSM)
-      expectEqual(("%s after %s"):format(name, act), game.readTSM(), grayWith(choice, state))
+      local account, character = copy(game.account()), copy(game.character())
+      game.takeSounds()
+      for _, act in ipairs({ "click", "clickLabel", "click", "clickLabel" }) do
+        game[act](label)
+        expectEqual(("%s after %s"):format(name, act), game.readTSM(label), grayWith(choice, state))
+      end
+      expectEqual(name .. ", sounds of the clicks", game.takeSounds(), "")
+      expectSameTable(name .. ", the account after the clicks", account, game.account())
+      expectSameTable(name .. ", the character after the clicks", character, game.character())
+
+      for part, frame in pairs({ box = game.box(label), label = game.half(label) }) do
+        local strip = rawget(frame, "HoverBackground") or frame.parent.strip
+        game.pointAt(frame)
+        expectEqual(("%s, tooltip at the %s"):format(name, part), game.options.readTooltip(), explain(label))
+        expectEqual(("%s, strip at the %s"):format(name, part), strip:IsVisible(), true)
+        game.pointAt(nil)
+        expectEqual(("%s, tooltip after the %s"):format(name, part), game.options.readTooltip(), "")
+        expectEqual(("%s, strip after the %s"):format(name, part), strip:IsVisible(), false)
+      end
+
+      -- "Usable again", and "TSM is gone and comes back"
+      local back = openTSMPage("works", game.leave())
+      expectEqual(name .. ", then it is back, preview", readPrices(back),
+        label == TSM and choice == "off" and ONE_PRICE or TWO_PRICES)
+      back.options.show(pageWith(back, label))
+      expectEqual(name .. ", then it is back", back.readTSM(label), choice)
+      expectSameTable(name .. ", the account with TSM back", account, back.account())
+      expectSameTable(name .. ", the character with TSM back", character, back.character())
     end
-    expectEqual(name .. ", sounds of the clicks", game.takeSounds(), "")
-    expectSameTable(name .. ", the account after the clicks", before, game.account())
-
-    for part, frame in pairs({ box = game.box(TSM), label = game.half(TSM) }) do
-      local strip = rawget(frame, "HoverBackground") or frame.parent.strip
-      game.pointAt(frame)
-      expectEqual(("%s, tooltip at the %s"):format(name, part), game.options.readTooltip(),
-        TSM .. " (white)\n" .. EXPLANATIONS[TSM] .. " (gold)")
-      expectEqual(("%s, strip at the %s"):format(name, part), strip:IsVisible(), true)
-      game.pointAt(nil)
-      expectEqual(("%s, tooltip after the %s"):format(name, part), game.options.readTooltip(), "")
-      expectEqual(("%s, strip after the %s"):format(name, part), strip:IsVisible(), false)
-    end
-
-    -- "Usable again", and "TSM is gone and comes back"
-    local back = openTSMPage("works", game.leave())
-    expectEqual(name .. ", then it is back", back.readTSM(), choice)
-    expectEqual(name .. ", then it is back, preview", readPrices(back), choice == "on" and TWO_PRICES or ONE_PRICE)
-    expectSameTable(name .. ", the account with TSM back", before, back.account())
   end
 end
 
@@ -2073,6 +2142,166 @@ do -- in a fight, beside open bags
   expectEqual("the chat after the fight", #game.chat, 0)
 end
 
+-- The switch for the gold tracker. A paused session of half an hour with 1 gold 60 silver, which TSM values at 90
+-- silver more: 3 gold 20 silver an hour, and 5 gold.
+
+local VENDOR_ONLY, WITH_TSM = "3g 20s", "3g 20s / 5g"
+-- Logs in with TSM, opens bags and gold tracker, and then the first page.
+-- inRow, inTracker: what is chosen, "on" or "off". arrival: as for newGame
+local function openWithTracker(inRow, inTracker, arrival)
+  local game = openTSMPage("works", {
+    account = { tsmPrices = savedAs(inRow) },
+    character = {
+      session = newGoldSession({ items = 1000, lines = {}, listed = 16000, secondMore = 9000 }),
+      trackerWindow = { isOpen = false }, trackerTSM = savedAs(inTracker),
+    },
+  }, arrival)
+  game.openBag(true)
+  game.type("tracker")
+  game.options.show()
+  game.takeSounds()
+  return game
+end
+
+-- "Only in the tracker", "Only in the price row", both and none, and then a click on each switch in turn, by box and
+-- by label. Tracker and row follow their own switch at once, and neither switch writes the field of the other.
+for _, inRow in ipairs({ "on", "off" }) do
+  for _, inTracker in ipairs({ "on", "off" }) do
+    local game = openWithTracker(inRow, inTracker)
+    local choices = { [TSM] = inRow, [TRACKER_TSM] = inTracker }
+    local account, character = copy(game.account()), copy(game.character())
+    local function expectAll(at)
+      at = ("%s, at first %s in the row and %s in the tracker"):format(at, inRow, inTracker)
+      account.tsmPrices, character.trackerTSM = savedAs(choices[TSM]), savedAs(choices[TRACKER_TSM])
+      expectSameTable("the account " .. at, account, game.account())
+      expectSameTable("the character " .. at, character, game.character())
+      expectEqual("the row " .. at, game.readRealRow(), choices[TSM] == "on" and TWO_PRICES or ONE_PRICE)
+      expectEqual("the tracker " .. at, game.readTracker(), choices[TRACKER_TSM] == "on" and WITH_TSM or VENDOR_ONLY)
+      for _, label in ipairs({ TSM, TRACKER_TSM }) do
+        game.options.show(pageWith(game, label))
+        expectEqual(label .. " " .. at, game.readTSM(label), choices[label])
+      end
+    end
+    expectAll("before the clicks")
+    for index, step in ipairs({
+      { TRACKER_TSM, "click" }, { TSM, "click" }, { TRACKER_TSM, "clickLabel" }, { TSM, "clickLabel" },
+      { TRACKER_TSM, "clickLabel" }, { TRACKER_TSM, "click" },
+    }) do
+      local label, act = unpack(step)
+      game.options.show(pageWith(game, label))
+      choices[label] = choices[label] == "on" and "off" or "on"
+      game[act](label)
+      expectEqual("the sound of click " .. index, game.takeSounds(), choices[label])
+      expectAll("after click " .. index)
+    end
+  end
+end
+
+do -- the same click while the tracker is closed: it follows when it opens
+  local game = openWithTracker("on", "on")
+  game.type("tracker")
+  game.click(TRACKER_TSM)
+  expectEqual("windows after a click beside a closed tracker", game.openWindows(), "PriceRow")
+  game.type("tracker")
+  expectEqual("the tracker that was closed", game.readTracker(), VENDOR_ONLY)
+end
+
+-- Kept after a login and a reload, but only for this character: "Another character"
+for _, arrival in ipairs({ "login", "reload" }) do
+  local game = openWithTracker("on", "on")
+  game.click(TRACKER_TSM)
+  game.click("Gold tracker")
+  local saved = game.leave()
+  local back = openTSMPage("works", saved, arrival)
+  back.options.show()
+  back.click("Gold tracker")
+  expectEqual("the switch after a " .. arrival, back.readTSM(TRACKER_TSM), "off")
+  expectEqual("the tracker after a " .. arrival, back.readTracker(), VENDOR_ONLY)
+  local other = openTSMPage("works", { account = saved.account }, arrival)
+  other.options.show()
+  expectEqual("the switch of another character", other.box("Gold tracker").isChecked, true)
+  expectEqual("the switch below it of another character", other.readTSM(TRACKER_TSM), "on")
+end
+
+-- What is saved. Anything but false counts as on, and looking changes nothing.
+for _, value in ipairs({ true, 0, "no", {}, false }) do
+  local game = openTSMPage("works", { character = { trackerTSM = value } })
+  game.options.show()
+  expectEqual("the switch of the tracker with " .. tostring(value), game.readTSM(TRACKER_TSM),
+    value == false and "off" or "on")
+  game.options.close()
+  expectSameTable("saved in the tracker after looking at " .. tostring(value), value,
+    game.leave().character.trackerTSM)
+end
+
+-- "Gold tracker off" and "Gold tracker off and TSM missing": gray at once and without a note, whatever TSM does
+for _, state in ipairs({ "works", "not installed", "switched off", "not loaded", "without prices", "failing" }) do
+  for _, choice in ipairs({ "on", "off" }) do
+    local name = ("gold off, TSM %s, switch %s"):format(state, choice)
+    local game = openTSMPage(state, saveChoice(TRACKER_TSM, choice))
+    game.options.show()
+    local shown = state == "works" and choice or grayWith(choice, state)
+    expectEqual("before " .. name, game.readTSM(TRACKER_TSM), shown)
+    game.click("Gold tracker")
+    expectEqual(name, game.readTSM(TRACKER_TSM), "gray, " .. choice)
+
+    local account, character = copy(game.account()), copy(game.character())
+    game.takeSounds()
+    game.tsm.takeCounts()
+    for _, act in ipairs({ "click", "clickLabel" }) do game[act](TRACKER_TSM) end
+    game.setColorblind(true) -- draws the page
+    expectEqual(name .. ", after the clicks", game.readTSM(TRACKER_TSM), "gray, " .. choice)
+    expectEqual(name .. ", sounds of the clicks", game.takeSounds(), "")
+    expectEqual(name .. ", questions to TSM", game.tsm.takeCounts(), "")
+    expectSameTable(name .. ", the account after the clicks", account, game.account())
+    expectSameTable(name .. ", the character after the clicks", character, game.character())
+    game.pointAt(game.box(TRACKER_TSM))
+    expectEqual(name .. ", tooltip", game.options.readTooltip(), explain(TRACKER_TSM))
+    game.pointAt(nil)
+    game.options.show(game.options.rowPage)
+    expectEqual(name .. ", the switch of the row", game.readTSM(), state == "works" and "on" or grayWith("on", state))
+
+    game.options.show()
+    game.click("Gold tracker")
+    expectEqual("after " .. name, game.readTSM(TRACKER_TSM), shown)
+  end
+end
+
+-- TSM gets its prices while the page is open: the tracker finds out and then draws the page too.
+do
+  local game = openTSMPage("without prices", { character = {
+    session = newGoldSession({ runningSince = 7 }), trackerWindow = { isOpen = true },
+  } }, "reload")
+  game.options.show()
+  expectEqual("the switch before the prices", game.readTSM(TRACKER_TSM), grayWith("on", "without prices"))
+  game.tsm.run()
+  game.pass(10)
+  expectEqual("the switch after the prices", game.readTSM(TRACKER_TSM), "on")
+end
+
+-- "After the update": the second value is there without a click. The items from before count at their vendor price.
+do
+  local game = openTSMPage("works", { character = {
+    session = newGoldSession({ items = 1000 }), trackerWindow = { isOpen = false },
+  } })
+  game.type("tracker")
+  expectEqual("the tracker after the update", game.readTracker(), VENDOR_ONLY .. " / " .. VENDOR_ONLY)
+end
+
+do -- in a fight
+  local game = openWithTracker("on", "on")
+  game.options.isInFight = true
+  game.fire("PLAYER_REGEN_DISABLED")
+  for index, act in ipairs({ "click", "clickLabel", "clickLabel", "click" }) do
+    game[act](TRACKER_TSM)
+    expectEqual("the switch of the tracker in a fight, click " .. index, game.readTSM(TRACKER_TSM),
+      index % 2 == 0 and "on" or "off")
+    expectEqual("the tracker in a fight, click " .. index, game.readTracker(),
+      index % 2 == 0 and WITH_TSM or VENDOR_ONLY)
+  end
+  expectEqual("the chat after the clicks in a fight", #game.chat, 0)
+end
+
 -- "Two prices in the preview". The widest word is 65 wide, so names and sums need 30 + 8 + 65 = 103. One line of 12
 -- signs leaves 129.8 at 90%, from 100% on it takes two, and at 150% three. In one line the row is 56 high, with more it
 -- is as high as with one price. So at 150% it gets 80 / 86 there too.
@@ -2121,8 +2350,8 @@ end
 
 -- The questions
 
-local RESET_TEXT = "Reset the window positions?\n\nThe places you chose for the price row, the trackers and both "
-  .. "histories are lost."
+local RESET_TEXT = "Reset the window positions?\n\nThe places you chose for the price row, the trackers, both "
+  .. "histories and the list of loot are lost."
 local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker switches are reset for this character only. "
   .. "Window positions, sessions and both histories stay."
 local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\nPrices, signs, size and opening with the bags go back "
@@ -2160,6 +2389,7 @@ local function openChanged(isGoldOpen)
     },
     character = {
       session = newGoldSession(), trackerWindow = { isOpen = isGoldOpen, isSmall = true, isOff = true },
+      trackerTSM = false,
       xpSession = newXPSession(), xpWindow = { isOpen = false, isOff = true },
     },
   })
@@ -2296,6 +2526,7 @@ for name, act in pairs({
     if not isBoth then opensWithBags = false end
     expectEqual("opensWithBags after " .. at, account.opensWithBags, opensWithBags)
     expectEqual("tsmPrices after " .. at, account.tsmPrices, opensWithBags) -- goes back together with it
+    expectEqual("trackerTSM after " .. at, character.trackerTSM, nil)
     expectEqual("panelSide after " .. at, account.panelSide, "above")
     for field, value in pairs(kept) do
       local now = account[field]
@@ -2369,6 +2600,34 @@ for _, state in ipairs({ "works", "not installed", "switched off", "not loaded",
   local back = openTSMPage("works", saved)
   expectEqual("the switch once TSM is back, before " .. state, back.readTSM() .. ", " .. readPrices(back),
     "on, " .. TWO_PRICES)
+end
+
+-- "TSM in the gold tracker": Defaults of the first page and "All Settings" switch it on, with the tracker open and with
+-- it switched off. Defaults of the other page leave it alone.
+for name, act in pairs({
+  Defaults = function(game)
+    askFor(game, "Defaults")
+    game.boxes.BAGGREGATE_DEFAULTS.press("Reset")
+  end,
+  ["All Settings"] = function(game) game.options.resetAll() end,
+}) do
+  for _, isOff in ipairs({ false, true }) do
+    local at = ("after %s, gold tracker %s"):format(name, isOff and "off" or "on")
+    local game = openWithTracker("off", "off")
+    if isOff then game.click("Gold tracker") end
+    game.takeSounds()
+    askFor(game, "Defaults of the row")
+    game.boxes.BAGGREGATE_ROW_DEFAULTS.press("Reset")
+    expectEqual("the choice after Defaults of the row", game.character().trackerTSM, false)
+    game.options.show()
+    act(game)
+    expectEqual("the choice " .. at, game.character().trackerTSM, nil)
+    expectEqual("the switch " .. at, game.readTSM(TRACKER_TSM), "on")
+    expectEqual("the tracker " .. at, game.readTracker(), WITH_TSM)
+    expectEqual("the height of the tracker " .. at, game.BaggregateTracker:GetHeight(),
+      openWithTracker("on", "on").BaggregateTracker:GetHeight())
+    expectEqual("sounds " .. at, game.takeSounds(), "")
+  end
 end
 
 -- "All Settings" with the page closed, beside an open row
@@ -2576,7 +2835,9 @@ for _, arrival in ipairs({ "login", "reload" }) do
   game.signBox("Bags").box:Click()
   local ROW_CHOSEN = "off, < 150%, Weapons/Armor/Consumables/Reagents/Recipes/Quest Items/Bags/" .. RARITIES
   expectEqual("choices for the row before the earlier version", game.readRow(), ROW_CHOSEN)
+  game.tsm.run()
   game.options.show()
+  game.click(TRACKER_TSM)
   game.click("Item signs")
   game.list("Item highlight").choose("Off")
   game.list("Text Size").step(1)
@@ -2593,6 +2854,8 @@ for _, arrival in ipairs({ "login", "reload" }) do
   game.options.show()
   expectEqual("choices after the earlier version", game.read(), (CHOSEN:gsub("on, on", "on (" .. PAUSED .. "), on")))
   expectEqual("the preview after the earlier version", game.signs(), UNSIGNED)
+  expectEqual("TSM in the tracker after the earlier version", game.readTSM(TRACKER_TSM),
+    grayWith("off", "not installed"))
   game.options.show(game.options.rowPage)
   expectEqual("choices for the row after the earlier version", game.readRow(), ROW_CHOSEN)
 end
@@ -2635,7 +2898,7 @@ for name, change in pairs({
     game.openBag(false)
     game.options.show()
     for _, label in ipairs({
-      "Price row", "Item signs", "Item highlight", "XP tracker", "Window positions",
+      "Price row", "Item signs", "Item highlight", TRACKER_TSM, "XP tracker", "Window positions",
     }) do
       game.pointAt(game.half(label))
     end
