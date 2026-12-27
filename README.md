@@ -206,7 +206,7 @@ The tracker reads the game's loot messages. In Korean, looted and bought items h
 - **The X** closes the window, and the session goes on. Nothing on the screen then shows that a session is running. Point at the X to see how to open the window again.
 - **After logging in and after `/reload`** the window is as you left it: open or closed, small or large. If the session is paused and the window is closed, one line in the chat says so a few seconds after each login. After `/reload` there is no such line.
 
-The tooltip of the small window hangs below or above it, and beside it where there is no room for that. The tooltip of "Auction" in the large window does the same, and so does that of the small XP tracker.
+The tooltip of the small window hangs below or above it, and beside it where there is no room for that. The tooltip of "Auction" in the large window does the same, and so does that of the small XP tracker. If the game hides the size of its tooltip from addons, which it may do in fights and dungeons, these tooltips and those of "Auction" in the list of loot and in the price row hang at their usual place without looking for room, and can lie over a part of the window or of the price row.
 
 You can drag the window. Windows that you have never dragged open side by side with their upper edges in line, as long as there is room. A small window that gets large keeps its upper left corner and may cover what is below it. At the lower edge of the screen it moves up as far as it must, and back when you make it small again.
 

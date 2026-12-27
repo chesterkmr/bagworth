@@ -92,13 +92,14 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 14. **At a gray switch the credit stands only in the tooltip,** because the reason takes the place beside it, or nothing does while the gold tracker is off.
 15. **The preview on the page "Price Row" does not answer to pointing.** The credit for its prices stands beside the switch on the same page.
 16. **v0.0.13-alpha to v0.0.15-alpha stay without the credit.** Whoever does not update never sees it. Their sections in CHANGELOG keep the word "TSM", because they describe those versions.
+17. **If the game hides the size of its tooltip from addons,** which it may do in fights and dungeons, the tooltip hangs at its usual place without looking for room, and can lie over a part of the window or of the price row. Nothing in the game says so. That the size can be hidden was read in the client's docs on 2026-12-27, and nobody has seen it in the game.
 
 **How it works**
 
-17. Settled by the main session: "Auction" where "TSM" stood, as the counterpart of "Vendor", from the client if a text fits, else English. "TradeSkillMaster" stays as source and cause, "TSM" goes from the game. Credit on pointing in every place, with one or two sentences before it that differ. Both switches have it too. Nothing else changes, saved names neither. (Sheet 10)
-18. The terms are followed by our reading. They are written for files that we do not use, the Terms of Service are unread, and three versions went out without the credit. (Sheet 11) **That a credit on pointing is enough is part of that reading.** The main session took the designer's answer: it is enough for now.
-19. **The row without an open bag tells of "Auction" only while that line is there,** so not with empty bags.
-20. **Where the tooltip in the price row has room neither above nor on the left, it hangs below the row,** which the sheet leaves open. Above separate bags it then lies over them until the mouse leaves.
-21. **Where a tooltip of a tracker fits neither below nor above, both are tried before the sides,** and only if none of the four has room, it hangs as today and the game pushes it onto the screen, over the window.
-22. **After a drag the tooltip comes with the next pointing,** not by itself. The strip stays as long as the mouse does.
-23. **The tooltip that says why nothing lights up without the game's bags stays as it is,** with its own rule for its place.
+18. Settled by the main session: "Auction" where "TSM" stood, as the counterpart of "Vendor", from the client if a text fits, else English. "TradeSkillMaster" stays as source and cause, "TSM" goes from the game. Credit on pointing in every place, with one or two sentences before it that differ. Both switches have it too. Nothing else changes, saved names neither. (Sheet 10)
+19. The terms are followed by our reading. They are written for files that we do not use, the Terms of Service are unread, and three versions went out without the credit. (Sheet 11) **That a credit on pointing is enough is part of that reading.** The main session took the designer's answer: it is enough for now.
+20. **The row without an open bag tells of "Auction" only while that line is there,** so not with empty bags.
+21. **Where the tooltip in the price row has room neither above nor on the left, it hangs below the row,** which the sheet leaves open. Above separate bags it then lies over them until the mouse leaves.
+22. **Where a tooltip of a tracker fits neither below nor above, both are tried before the sides,** and only if none of the four has room, it hangs as today and the game pushes it onto the screen, over the window.
+23. **After a drag the tooltip comes with the next pointing,** not by itself. The strip stays as long as the mouse does.
+24. **The tooltip that says why nothing lights up without the game's bags stays as it is,** with its own rule for its place.

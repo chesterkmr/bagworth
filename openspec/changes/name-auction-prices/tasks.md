@@ -68,7 +68,7 @@ Files: README.md, CHANGELOG.md, CLAUDE.md, `.claude/skills/`, `openspec/open-poi
   - point 8, "Not taken after the look of task 1.1": the line that the terms may ask for needs no room on the page any more, so that reason against the higher box is gone. It is still not ordered
   - "Known small bugs" calls the switch "Auction prices"
   - its row in the table of open checks and the new sum, counted with `grep -c "^- \[ \]"` in each `tasks.md`
-  - its 23 assumptions under "Defaults the owner has not confirmed", of which 1 to 16 are what the player loses or is not told, with the main ones 1, 2, 4 and 18
+  - its 24 assumptions under "Defaults the owner has not confirmed", of which 1 to 17 are what the player loses or is not told, with the main ones 1, 2, 4 and 19
   - "Archiving": this change is the eighteenth and last, with the tables of replaced decisions and of older checks from `proposal.md`
 - [x] 4.7 Verify `openspec validate <name> --strict` passes for every change that has specs, which the nine rough ideas of 2026-12-27 do not have by intent, all checks pass, and `git diff` holds no local path and no name of a character
 
