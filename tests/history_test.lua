@@ -24,7 +24,7 @@ local LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
 local CLICK, HIDE = "<Click for its loot> (green)", "<Click to hide> (green)"
 local ON_LEFT = "ANCHOR_LEFT " -- in front of them if the tooltip hangs there, see game.tooltip
 local WHY_INCOMPLETE = "Incomplete: some loot was not counted. (white)"
-local SECOND_MISSED = "TSM was off for some of the loot. (white)"
+local SECOND_MISSED = "Auction prices were off for some loot. (white)"
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
@@ -1693,15 +1693,15 @@ end
 -- Each case: what the tooltip says between the places and the last line, with TSM and without it, and the entry of 30
 -- minutes with 1 gold.
 for name, case in pairs({
-  ["pointing at a session"] = { "TSM per Hour: 10g (gold)\n\n", "", { secondMore = 40000 } },
-  ["the same value"] = { "TSM per Hour: 2g (gold)\n\n", "", { secondMore = 0 } },
-  ["less than at a vendor"] = { "TSM per Hour: 20s (gold)\n\n", "", { secondMore = -9000 } },
-  ["rounded as the number"] = { "TSM per Hour: 2g 46s (gold)\n\n", "", { secondMore = 2345 } },
-  ["TSM was off for a part"] = { "TSM per Hour: 10g (gold)\n\n" .. SECOND_MISSED .. "\n\n", "",
+  ["pointing at a session"] = { "Auction Value per Hour: 10g (gold)\n\n", "", { secondMore = 40000 } },
+  ["the same value"] = { "Auction Value per Hour: 2g (gold)\n\n", "", { secondMore = 0 } },
+  ["less than at a vendor"] = { "Auction Value per Hour: 20s (gold)\n\n", "", { secondMore = -9000 } },
+  ["rounded as the number"] = { "Auction Value per Hour: 2g 46s (gold)\n\n", "", { secondMore = 2345 } },
+  ["TSM was off for a part"] = { "Auction Value per Hour: 10g (gold)\n\n" .. SECOND_MISSED .. "\n\n", "",
     { secondMore = 40000, secondMissed = true } },
-  ["incomplete"] = { "TSM per Hour: 10g (gold)\n\n" .. WHY_INCOMPLETE .. "\n\n", WHY_INCOMPLETE .. "\n\n",
+  ["incomplete"] = { "Auction Value per Hour: 10g (gold)\n\n" .. WHY_INCOMPLETE .. "\n\n", WHY_INCOMPLETE .. "\n\n",
     { secondMore = 40000, isIncomplete = true } },
-  ["both notes"] = { "TSM per Hour: 10g (gold)\n\n" .. WHY_INCOMPLETE .. "\n" .. SECOND_MISSED .. "\n\n",
+  ["both notes"] = { "Auction Value per Hour: 10g (gold)\n\n" .. WHY_INCOMPLETE .. "\n" .. SECOND_MISSED .. "\n\n",
     WHY_INCOMPLETE .. "\n\n", { secondMore = 40000, secondMissed = true, isIncomplete = true } },
   ["from before the update"] = { "", "", {} },
   ["damaged"] = { "", "", { secondMore = "text", secondMissed = true } },
@@ -1733,7 +1733,7 @@ do -- "Not the best", and TradeSkillMaster gets its prices late: the history ask
   expectEqual("the bars by the vendor price", game.rows(),
     "Felwood | 2g |  | 12/22/26 01:00:00 Anna | gold 100%\nTanaris | 1g |  | 12/21/26 01:00:00 Anna | gray 50%")
   game.point(2)
-  expectEqual("more by TSM", game.tooltip(), "TSM per Hour: 100g (gold)\n\n" .. CLICK)
+  expectEqual("more by TSM", game.tooltip(), "Auction Value per Hour: 100g (gold)\n\n" .. CLICK)
 
   game = newGame(entries)
   game.press("History")
@@ -1745,7 +1745,7 @@ do -- "Not the best", and TradeSkillMaster gets its prices late: the history ask
   game.tsm.prices = prices
   game.point(1)
   game.point(2)
-  expectEqual("TSM has them now", game.tooltip(), "TSM per Hour: 100g (gold)\n\n" .. CLICK)
+  expectEqual("TSM has them now", game.tooltip(), "Auction Value per Hour: 100g (gold)\n\n" .. CLICK)
 end
 
 -- Clicking a row: "Loot of a saved session". The number on top of the other window tells whose loot it shows.

@@ -22,7 +22,7 @@ local WINDOWS = { "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "Ba
 -- The glows of new items: Blizzard_Colors/Mainline/ColorConstants.lua:52-61
 local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "bags-glow-blue" }
 local SLOT_SIZE = 37
-local TSM = "TradeSkillMaster (TSM)" -- the label of its switch on the page of the price row
+local TSM = "Auction prices" -- the label of its switch on the page of the price row
 local TRACKER_TSM = "Gold tracker, " .. TSM -- the one on the first page, which has the same label
 -- The signs of the first preview, by their picture
 local SIGNS = {
@@ -1389,7 +1389,8 @@ local EXPLANATIONS = {
   Size = "Makes the whole price row larger or smaller, signs and letters. It never gets wider than your bags, so the "
     .. "signs may stand in more lines. Where there is no room above the bags, it is smaller than this. For the letters "
     .. "alone, use Text Size.",
-  [TSM] = "Adds a second line to the price row: the market value of your items, from the addon TradeSkillMaster.\n\n"
+  [TSM] = 'Adds a second line, "Auction", to the price row: the market value of your items, from the addon '
+    .. "TradeSkillMaster.\n\n"
     .. "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken "
     .. "off.\n\nThe prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload.",
   ["Price row"] = "Its signs, its prices, its size and whether it opens with the bags are on a page of their own.",
@@ -1413,8 +1414,9 @@ local EXPLANATIONS = {
   ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its entry in the menu of "
     .. "the gear, its window, its history, its list of loot and its part of the minimap entry are gone. A running "
     .. "session is paused and kept.",
-  [TRACKER_TSM] = "Adds a second value to the gold tracker, its history and the list of loot: what your loot brings if "
-    .. "you sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.\n\n"
+  [TRACKER_TSM] = 'Adds a second value, "Auction", to the gold tracker, its history and the list of loot: what your '
+    .. "loot brings if you sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a "
+    .. "vendor.\n\n"
     .. "Soulbound items, gray items and items without such a price count at their vendor price. The auction house cut "
     .. "is not taken off.\n\nEach price is kept as it was when you looted the item. The best session always goes by "
     .. "the vendor price.",
@@ -1920,8 +1922,8 @@ do -- it does not take the mouse, and its gear is a picture
   assert(count > 100, "the preview of the price row is empty")
 end
 
--- The switch for TradeSkillMaster, "TSM" in the row and in here. The bags hold the sword, which is bound, and 20 cloth.
--- To a vendor they are worth 42 silver and 2 silver 60 copper, and TSM has 22 copper for one cloth.
+-- The switch for TradeSkillMaster, "Auction prices" on the page and TSM in here. The bags hold the sword, which is
+-- bound, and 20 cloth. To a vendor they are worth 42 silver and 2 silver 60 copper. TSM has 22 copper for one cloth.
 
 local SWORD_AND_CLOTH = {
   { bag = 0, slot = 1, itemID = 1, link = "sword", quality = 2, count = 1, isBound = true, classID = 2, price = 4200 },
@@ -1929,10 +1931,10 @@ local SWORD_AND_CLOTH = {
     bag = 0, slot = 2, itemID = 2, link = "cloth", quality = 1, count = 20, isBound = false, classID = 7, price = 13,
   },
 }
-local ONE_PRICE, TWO_PRICES = "Sell Price 44s 60c", "Sell Price Vendor 44s 60c TSM 4s 40c"
+local ONE_PRICE, TWO_PRICES = "Sell Price 44s 60c", "Sell Price Vendor 44s 60c Auction 4s 40c"
 -- How the game has TSM while it cannot give prices, and the note for it
 local TSM_GONE = {
-  ["not installed"] = { {}, "TradeSkillMaster is not installed." },
+  ["not installed"] = { {}, "Needs the addon TradeSkillMaster, which is not installed." },
   ["switched off"] = { { isInstalled = true }, "TradeSkillMaster is switched off in the game's addon list." },
   ["not loaded"] = {
     { isInstalled = true, isSwitchedOn = true },

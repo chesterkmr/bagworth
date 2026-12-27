@@ -36,7 +36,7 @@ local function writeTooltip(entry, isBelowPlaces)
   local second = ns.hasSecondValue() and ns.getSecondSum(entry)
   if second then
     beginPart()
-    ns.addAmount("TSM per Hour", formatRate(ns.getRate(second, entry.seconds)))
+    ns.addAmount("Auction Value per Hour", formatRate(ns.getRate(second, entry.seconds)))
     if entry.secondMissed then
       table.insert(notes, ns.SECOND_MISSED)
     end

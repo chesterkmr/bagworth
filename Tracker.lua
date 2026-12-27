@@ -68,7 +68,7 @@ itemsNote:SetPoint("TOPLEFT", items.row.name, "BOTTOMLEFT", 0, -GAP_ABOVE_ITEMS_
 
 local totalRow = ns.createRow(tracker, TOTAL)
 totalRow.border:Hide()
-local secondRow = ns.createRow(tracker, ns.TSM)
+local secondRow = ns.createRow(tracker, ns.AUCTION)
 secondRow.border:Hide()
 
 local historyButton = ns.createSwitch(tracker, HISTORY)
@@ -213,7 +213,7 @@ local function layOut()
   }
   local plainRows = { totalRow }
   if showsSecond then
-    table.insert(names, ns.TSM)
+    table.insert(names, ns.AUCTION)
     table.insert(notes, ns.SECOND_MISSED)
     table.insert(plainRows, secondRow)
   end
@@ -584,7 +584,7 @@ local function writeDetails()
   local coinsAmount, itemsAmount, total, second = getAmounts()
   addMoney(TOTAL, total, true)
   if showsSecond then
-    addMoney(ns.TSM, second)
+    addMoney(ns.AUCTION, second)
   end
   addMoney(COINS, coinsAmount)
   addMoney(ITEMS, itemsAmount)

@@ -40,7 +40,7 @@ local GAP_BETWEEN_WINDOWS = 8
 
 -- Of the windows with a session
 local GAP_ABOVE_NUMBER, GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 8, 4, 12
-local GAP_IN_SECOND_LINE_TEXT = 6 -- between "TSM" and its sum
+local GAP_IN_SECOND_LINE_TEXT = 6 -- between the word and its sum
 local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
 local MIN_PLAIN_ROW_HEIGHT = 24 -- of a row without an icon
 local GAP_BETWEEN_BUTTONS = 8
@@ -74,8 +74,9 @@ ns.sizes = {
   CONTENT_TO_MIDDLE = INTO_MARGIN / 2, -- the same from the middle of the content
 }
 ns.NO_VALUE = "--" -- what our windows show for an amount they do not have
-ns.TSM = "TSM" -- in front of the second value, short for the addon TradeSkillMaster
-ns.SECOND_MISSED = "TSM was off for some of the loot."
+ns.AUCTION = "Auction" -- the counterpart of "Vendor", in front of all that comes from the addon TradeSkillMaster
+ns.NO_PRICE = "No price" -- ours, because ITEM_UNSELLABLE means "not for sale" in some languages
+ns.SECOND_MISSED = "Auction prices were off for some loot."
 ns.LOOT_TITLE = "Loot of This Session" -- of the list of loot
 ns.FIRST_MINUTE = "Shown after one minute."
 ns.NO_SESSION = "No session"
@@ -530,7 +531,7 @@ function ns.createSecondLine(window)
   local line = CreateFrame("Frame", nil, window.content)
   line.name = line:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
   line.name:SetPoint("LEFT", line, "LEFT", 0, 0)
-  line.name:SetText(ns.TSM)
+  line.name:SetText(ns.AUCTION)
   line.sum = line:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
   return line
 end
@@ -540,7 +541,7 @@ end
 function ns.fillSecondLine(line, text)
   local height = ns.scale(ROW_TEXT)
   if line.textHeight ~= height then -- once for each Text Size, because this runs with every loot
-    line.textHeight, line.nameWidth = height, ns.measureWidest(line.name, { ns.TSM })
+    line.textHeight, line.nameWidth = height, ns.measureWidest(line.name, { ns.AUCTION })
   end
   line:SetWidth(line.nameWidth + ns.scale(GAP_IN_SECOND_LINE_TEXT) + ns.measureSums(line.sum, height, { text }))
   line.sum:SetText(text)

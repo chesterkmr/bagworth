@@ -5,6 +5,7 @@
 -- list, only the XP window or only the options page needs, the quests of the character, the mouse on the rows of a
 -- history, the names in them with their signs, where the player sees a sum with coins and how the client cuts a name,
 -- the way of the character from zone to zone, the client's texts about loot and kills, and the addon TradeSkillMaster.
+-- Also looks at every text that the addon draws, see checkText.
 -- Not a test of its own.
 
 local standIns = {}
@@ -27,6 +28,39 @@ function standIns.strict(label, members, writable)
       members[name] = value
     end,
   })
+end
+
+-- The only lines of the addon that may name TradeSkillMaster: where its prices come from, why there are none, and what
+-- the two switches do. Written out from the build-sheet.md of name-auction-prices and never read from the addon.
+local NAMES_TRADESKILLMASTER = {}
+for _, line in ipairs({
+  "Pricing data from TradeSkillMaster",
+  "Pricing data from TradeSkillMaster (tradeskillmaster.com)", -- beside a switch
+  "Needs the addon TradeSkillMaster, which is not installed.",
+  "TradeSkillMaster is switched off in the game's addon list.",
+  "The game has not loaded TradeSkillMaster. Its addon list says why.",
+  "TradeSkillMaster has no prices. They come from its desktop app.",
+  "TradeSkillMaster keeps failing. Type /reload to try again.",
+  'Adds a second line, "Auction", to the price row: the market value of your items, from the addon TradeSkillMaster.',
+  'Adds a second value, "Auction", to the gold tracker, its history and the list of loot: what your loot brings if you '
+    .. "sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.",
+  "The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload.",
+}) do
+  NAMES_TRADESKILLMASTER[line] = true
+end
+
+-- Every text that the addon draws comes through here: those of frames, buttons and the menu of the gear by SetText, and
+-- those of a list in the options, of both tooltips and of the boxes for questions from their stand-ins. Stops the test
+-- at one that says "TSM", or that names TradeSkillMaster in a line that is not in the list above.
+function standIns.checkText(text)
+  if type(text) ~= "string" then return end -- a frame can also get a number, or nil for no text
+  if text:find("TSM", 1, true) then error('the player reads "TSM": ' .. text, 2) end
+  if not text:find("TradeSkillMaster", 1, true) then return end
+  for line in text:gmatch("[^\n]+") do
+    if line:find("TradeSkillMaster", 1, true) and not NAMES_TRADESKILLMASTER[line] then
+      error("the player reads the name TradeSkillMaster: " .. line, 2)
+    end
+  end
 end
 
 -- What Baggregate.toc tells the game. Returns { files, account, character, entry }: the Lua files in their order,
@@ -116,7 +150,10 @@ function standIns.newFrames(named)
   function Own:UnregisterEvent(event) self.events[event] = nil end
   function Own:EnableMouse() self.takesMouse = true end
   function Own:EnableMouseMotion() self.takesMouse = true end
-  function Own:SetText(text) self.text = text end
+  function Own:SetText(text)
+    standIns.checkText(text)
+    self.text = text
+  end
   function Own:GetText() return self.text end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
   function Own:IsEnabled() return not self.isDisabled end
@@ -330,6 +367,7 @@ function standIns.newFrames(named)
         if not fill then return end
         entries = {}
         fill(list, { CreateHighlightRadio = function(_, text, isChosen, choose, data)
+          standIns.checkText(text)
           table.insert(entries, { text = text, isChosen = isChosen, choose = choose, data = data })
         end })
         list.SignalUpdate()
@@ -1203,6 +1241,7 @@ function standIns.newTooltip(gold)
 
   local function addLine(text, mark)
     assert(tooltip.owner ~= "someone else", "a line in the tooltip of someone else")
+    standIns.checkText(text)
     tooltip.text = (tooltip.text and tooltip.text .. "\n" or "") .. text .. mark
   end
 
@@ -1748,6 +1787,7 @@ local function newQuestions()
     if box.isOpen then box.cancel() end
     box.question, box.data, box.isOpen, box.count = questions[which], data, true, box.count + 1
     box.text = box.question.text:format(firstText, secondText)
+    standIns.checkText(box.text)
   end
   local function closeBox(which)
     assert(boxes[which], "the addon closes a question of the game").isOpen = false
@@ -2228,6 +2268,8 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
   local function initTooltip(name, text)
     assert(tooltip.owner, "a tooltip that belongs to nothing")
     if type(text) == "function" then text = text() end
+    standIns.checkText(name)
+    standIns.checkText(text)
     tooltip.text = name .. " (white)\n" .. text .. " (gold)"
   end
   return {

@@ -23,8 +23,7 @@ local SENTENCE_WIDTH = 240 -- at most. Grows with the Text Size.
 local COIN_ICON = "Interface\\Icons\\inv_misc_coin_01"
 local ARROW = "minimal-scrollbar-small-arrow-top" -- at rest
 local COINS, COINS_SHARE = "Coins", "Coins, your share"
-local NO_PRICE = "No price" -- by TSM and at a vendor
-local NO_SECOND_PRICE = "No TSM price: counted at its vendor price."
+local NO_SECOND_PRICE = "No auction price: counted at its vendor price."
 local RUNNING, STARTED = "Running", "Started %s, %s" -- day and time
 local NEW = "%d new"
 
@@ -55,7 +54,7 @@ local started = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighligh
 
 local vendorHead = content:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
 local secondHead = content:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
-secondHead:SetText(ns.TSM)
+secondHead:SetText(ns.AUCTION)
 local sentence = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight")
 sentence:SetPoint("CENTER", list, "CENTER", sizes.LIST_TO_MIDDLE, 0)
 local note = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
@@ -211,7 +210,7 @@ local function measure()
     + widths.vendor
   if hasSecond then
     widths.second = math.max(widths.second or 0,
-      measureColumn(secondHead, { NO_PRICE, SEARCH_LOADING_TEXT }, widestValues.second))
+      measureColumn(secondHead, { ns.NO_PRICE, SEARCH_LOADING_TEXT }, widestValues.second))
     columns = columns + GAP_BEFORE_SECOND + widths.second
   end
 
@@ -367,7 +366,7 @@ local function drawValue(row, value, copper, word, right)
 end
 
 local function drawValues(row, line)
-  local vendorWord, secondWord = ITEM_UNSELLABLE, NO_PRICE
+  local vendorWord, secondWord = ITEM_UNSELLABLE, ns.NO_PRICE
   if not line.copper then -- in a saved session nothing loads any more
     vendorWord = line.isWaiting and not shown and SEARCH_LOADING_TEXT or ns.NO_VALUE
     secondWord = vendorWord

@@ -26,8 +26,8 @@ local SAVED_WITHOUT = "No list for this session. It was saved before Baggregate 
 local DROPPED = "No list any more. Only the last 20 sessions keep theirs. The sum stays."
 local CUT = "Only the last 1,000 are listed. The sum counts all."
 local UNLISTED = "Loot before the update is not listed. The sum counts it."
-local SECOND_MISSED = "TSM was off for some of the loot."
-local NO_SECOND_PRICE = "No TSM price: counted at its vendor price."
+local SECOND_MISSED = "Auction prices were off for some loot."
+local NO_SECOND_PRICE = "No auction price: counted at its vendor price."
 
 local NOON = 1797854400 -- 21 December 2026, 12:00:00, in seconds since 1970
 local DAY = 24 * 3600
@@ -458,8 +458,8 @@ local function newGame(options)
     return of.secondLine:IsVisible() and of.secondLine.name.text .. " " .. of.secondLine.sum.text or ""
   end
 
-  -- The number, the line "TSM", then what stands in the two lines below, and last whether the sums are pale and whether
-  -- there is no light.
+  -- The number, the line "Auction", then what stands in the two lines below, and last whether the sums are pale and
+  -- whether there is no light.
   function game.top()
     expectEqual("the title", window.title.text, TITLE)
     local parts = { window.number.text }
@@ -634,7 +634,7 @@ local function newGame(options)
     return false
   end
 
-  -- The tracker: number, the line "TSM", Coins, Items, Total, the note, then "pale" if they are
+  -- The tracker: number, the line "Auction", Coins, Items, Total, the note, then "pale" if they are
   function game.readTracker()
     local parts = { tracker.number.text, readSecondLine(tracker) }
     for _, object in ipairs(created) do
@@ -685,7 +685,7 @@ local function newGame(options)
     local left, right, top, bottom = edgesOf(object)
     return ("%g %g %g %g"):format(left - window:GetLeft() - 18, window:GetTop() - top, right - left, top - bottom)
   end
-  -- Light, number, line "TSM", zone, facts or start, both heads, upper line, list, scroll bar, lower line, note
+  -- Light, number, line "Auction", zone, facts or start, both heads, upper line, list, scroll bar, lower line, note
   function game.layout()
     local parts = {}
     for _, object in ipairs({
@@ -846,7 +846,7 @@ for _, hasTSM in ipairs({ false, true }) do
   expectEqual("size" .. at, game.size(), WIDTH + extra .. " " .. height)
   if hasTSM then
     expectEqual("places at the top" .. at, game.layout(),
-      "0 25 426 82, 147 29 132 24, 162.5 54 101 16, 192 76 42 12, 148 92 130 10, 285 116 30 10, 393 116 15 10, "
+      "0 25 426 82, 147 29 132 24, 150.5 54 125 16, 192 76 42 12, 148 92 130 10, 285 116 30 10, 373 116 35 10, "
       .. "0 130 426 8, -6 138 420 240, 418 138 0 240, 0 378 426 8, 213 388 0 10")
     expectEqual("places in a line" .. at, game.rowLayout(1),
       "0 145 40 10, 50 140 20 20, 76 144 60 12, 140 144 12 12, 315, 408")
@@ -938,8 +938,8 @@ do
     "12:00:00 Keeper's Blade | 63s | 63s", -- binds when picked up
     "12:00:00 Gladius | 1g | 24g", "12:00:00 Silk Cloth x3 | 4s 50c | 8s 55c", "12:00:00 Coins | 2s 14c | 2s 14c",
   }, "\n"))
-  expectEqual("the heads of both columns", game.heads(), "Vendor | TSM")
-  expectEqual("both sums on top", game.top(), "1g 84s 64c | TSM 25g 15s 69c | Running | Started 12/21/26, 12:00:00")
+  expectEqual("the heads of both columns", game.heads(), "Vendor | Auction")
+  expectEqual("both sums on top", game.top(), "1g 84s 64c | Auction 25g 15s 69c | Running | Started 12/21/26, 12:00:00")
   expectEqual("the first column adds up", addUp(game, 1), 18464)
   expectEqual("the second column adds up", addUp(game, 2), 251569)
   game.expectFit("both columns")
@@ -1020,14 +1020,14 @@ do
     .. "12:00:01 Loading... x2 | Loading... | Loading...\n12:00:00 Loading... | Loading... | Loading...\n"
     .. "12:00:00 Coins | 1s | 1s")
   expectEqual("the look of a line that waits", game.look(1), "icon 4306, gray, white")
-  expectEqual("the sums meanwhile", game.top(), "1s | TSM 1s | Running | Started 12/21/26, 12:00:00 | pale")
+  expectEqual("the sums meanwhile", game.top(), "1s | Auction 1s | Running | Started 12/21/26, 12:00:00 | pale")
   game.point(2)
   expectEqual("the tooltip of an item that waits", game.tooltip(), "<" .. partOf(SILK) .. ">")
   game.expectFit("three lines wait")
   game.arrive(SILK)
   expectEqual("the price has come", game.rows(), "12:00:01 Silk Cloth | 1s 50c | 2s 85c\n"
     .. "12:00:01 Silk Cloth x2 | 3s | 5s 70c\n12:00:00 Silk Cloth | 1s 50c | 2s 85c\n12:00:00 Coins | 1s | 1s")
-  expectEqual("the sums with it", game.top(), "7s | TSM 12s 40c | Running | Started 12/21/26, 12:00:00")
+  expectEqual("the sums with it", game.top(), "7s | Auction 12s 40c | Running | Started 12/21/26, 12:00:00")
 end
 
 -- "A new level in between": the same item has another link.
@@ -1066,7 +1066,7 @@ do
   game.press("Reset")
   expectEqual("reset before the price", game.rows(), "12:00:00 Loading... | -- | --\n12:00:00 Coins | 3s | 3s")
   expectEqual("reset before the price, the top", game.top(),
-    "3s | TSM 3s | Westfall | 12/21/26 00:10:00 Anna Incomplete")
+    "3s | Auction 3s | Westfall | 12/21/26 00:10:00 Anna Incomplete")
   game.point(1)
   expectEqual("reset before the price, the tooltip", game.tooltip(), "<" .. partOf(SILK) .. ">")
   game.arrive(SILK)
@@ -1408,7 +1408,7 @@ local function expectState(name, game, top, sentenceText, noteText, rows)
   expectEqual(name .. ", the note", game.note(), noteText)
   if rows then expectEqual(name .. ", the lines", game.rows(), rows) end
   expectEqual(name .. ", the heads", game.heads() ~= "", game.countRows() > 0)
-  local hasSecond = top:find("TSM", 1, true) ~= nil
+  local hasSecond = top:find("Auction", 1, true) ~= nil
   expectEqual(name .. ", the size", game.size(),
     WIDTH + (hasSecond and SECOND_COLUMN or 0) .. " " .. HEIGHT + (hasSecond and SECOND_LINE or 0))
   game.expectFit(name)
@@ -1416,7 +1416,9 @@ end
 
 for _, hasTSM in ipairs({ false, true }) do
   local at = hasTSM and " with TSM" or ""
-  local function sums(vendor, second) return vendor .. (hasTSM and " | TSM " .. (second or vendor) or "") .. " | " end
+  local function sums(vendor, second)
+    return vendor .. (hasTSM and " | Auction " .. (second or vendor) or "") .. " | "
+  end
   local game = newGame({ hasTSM = hasTSM })
   game.clickList()
   expectState("no session" .. at, game, sums("--") .. " |  | no light", NO_SESSION, "")
@@ -1538,7 +1540,7 @@ for name, case in pairs({
     -- Without TSM nothing says a word about it, and there is one column.
     local rows = case.rows and (second and case.rows or case.rows:gsub("%-%- | %-%-", "--"))
     expectState(name .. (hasTSM and ", with TSM" or ""), game,
-      "10s | " .. (second and "TSM " .. second .. " | " or "") .. "Duskwood | 12/21/26 00:30:00 Berta", case[2],
+      "10s | " .. (second and "Auction " .. second .. " | " or "") .. "Duskwood | 12/21/26 00:30:00 Berta", case[2],
       (second or case[3] ~= SECOND_MISSED) and case[3] or "", rows or nil)
   end
 end
@@ -1552,7 +1554,7 @@ do
     "10s | Duskwood | 12/21/26 00:30:00 Berta, Sell Price, 11:00:00 Coins | 10s")
   game.switchTSM(true)
   expectEqual("the switch beside a saved session", game.top() .. ", " .. game.heads() .. ", " .. game.rows(),
-    "10s | TSM 15s | Duskwood | 12/21/26 00:30:00 Berta, Vendor | TSM, 11:00:00 Coins | 10s | 10s")
+    "10s | Auction 15s | Duskwood | 12/21/26 00:30:00 Berta, Vendor | Auction, 11:00:00 Coins | 10s | 10s")
 end
 
 -- TSM comes or goes while the list is open: both columns, the sums and the size follow at once.
@@ -1563,17 +1565,17 @@ do
     "12:00:00 Gladius | 1g")
   local tracker = game.readTracker()
   game.switchTSM(true)
-  expectState("switched on in the middle", game, "1g | TSM 1g | Running | Started 12/21/26, 12:00:00", "",
+  expectState("switched on in the middle", game, "1g | Auction 1g | Running | Started 12/21/26, 12:00:00", "",
     SECOND_MISSED, "12:00:00 Gladius | 1g | 1g")
   game.loot(SWORD)
-  expectState("an item after it", game, "2g | TSM 25g | Running | Started 12/21/26, 12:00:00", "", SECOND_MISSED,
+  expectState("an item after it", game, "2g | Auction 25g | Running | Started 12/21/26, 12:00:00", "", SECOND_MISSED,
     "12:00:00 Gladius | 1g | 24g\n12:00:00 Gladius | 1g | 1g")
   game.type("tracker") -- also without the tracker
   game.switchTSM(false)
   expectEqual("switched off in the middle", game.top() .. ", " .. game.rows(),
     "2g | Running | Started 12/21/26, 12:00:00, 12:00:00 Gladius | 1g\n12:00:00 Gladius | 1g")
-  expectEqual("no word about TSM", game.note() .. game.heads(), "Sell Price")
-  assert(not tracker:find("TSM", 1, true), "the tracker says something about TSM")
+  expectEqual("no word about auction prices", game.note() .. game.heads(), "Sell Price")
+  assert(not tracker:find("Auction", 1, true), "the tracker says something about auction prices")
 end
 
 do -- TSM gets its prices later, and the tracker finds out first
@@ -1585,7 +1587,7 @@ do -- TSM gets its prices later, and the tracker finds out first
   game.givePrices()
   game.pass(10)
   expectEqual("after the prices", game.heads() .. ", " .. game.rows(),
-    "Vendor | TSM, 12:00:00 Silk Cloth | 1s 50c | 1s 50c")
+    "Vendor | Auction, 12:00:00 Silk Cloth | 1s 50c | 1s 50c")
 end
 
 do -- "TSM keeps failing": the column stays, and what comes then has its vendor price in both
@@ -1608,8 +1610,8 @@ for name, options in pairs({
   playSome(game)
   expectEqual("without TSM, " .. name, game.heads() .. " " .. game.size(), "Sell Price " .. WIDTH .. " " .. HEIGHT)
   game.point(1)
-  assert(not (game.top() .. game.rows() .. game.note() .. game.tooltip() .. game.readTracker()):find("TSM", 1, true),
-    "a word about TSM, " .. name)
+  assert(not (game.top() .. game.rows() .. game.note() .. game.tooltip() .. game.readTracker()):lower()
+    :find("auction", 1, true), "a word about auction prices, " .. name)
   expectEqual("the tracker without TSM, " .. name, game.place(game.BaggregateTracker), "16 to 268, 257 to 511")
 end
 
@@ -1858,7 +1860,7 @@ do
   expectEqual("the first of the same", game.row(1), "12:00:00 Silk Cloth | 1s 50c | 2s 85c")
   game.scroll(1)
   expectEqual("the last of the same", game.row(10), "12:00:00 Silk Cloth | 1s 50c | 2s 85c")
-  expectEqual("the sum of the same", game.top():match("^[^|]+| [^|]+"), "3s 45c | TSM 6s 15c ")
+  expectEqual("the sum of the same", game.top():match("^[^|]+| [^|]+"), "3s 45c | Auction 6s 15c ")
 end
 do -- The price is there when the second one is looted, before the game has reported it: both are counted at once.
   local game = open({ unloaded = { SILK } })
@@ -2144,7 +2146,8 @@ do -- TSM comes while the mouse is on an empty list: the second column does not 
   game.point("list")
   game.givePrices()
   game.pass(10)
-  expectState("TSM comes to an empty list", game, "0c | TSM 0c | Running | Started 12/21/26, 12:00:00", NOTHING_YET, "")
+  expectState("TSM comes to an empty list", game, "0c | Auction 0c | Running | Started 12/21/26, 12:00:00",
+    NOTHING_YET, "")
 end
 
 -- "No column SHALL get narrower", and a wider one waits too: a new line and a price that needs it. 123,456g 78s 90c has
@@ -2223,7 +2226,7 @@ for _, isSaved in ipairs({ false, true }) do
   game.scroll(-3)
   game.pointAway()
   game.nextTimers()
-  expectEqual("the second column" .. at, game.heads() .. "\n" .. game.row(1), "Vendor | TSM\n"
+  expectEqual("the second column" .. at, game.heads() .. "\n" .. game.row(1), "Vendor | Auction\n"
     .. (isSaved and "11:00:15 Coins | 15c | 15c" or "12:00:10 Coins | 16c | 16c"))
   expectEqual("what lights up with it" .. at, game.flashes(), isSaved and "" or "1")
   game.takeWork()

@@ -132,8 +132,9 @@ for name, value in pairs(standIns.newMenus(game, createFrame, uiParent)) do glob
 local environment = standIns.strict("_G", globals)
 globals._G = environment
 
--- What the three files take from others of the addon. The third function works as that of UI.lua.
+-- What the three files take from others of the addon. Both words and the third function are as in UI.lua.
 local ns = {
+  AUCTION = "Auction", NO_PRICE = "No price",
   signNames = {
     weapon = "Weapons", armor = "Armor", usable = "Consumables", material = "Reagents", recipe = "Recipes",
     quest = "Quest Items", key = "Key", bag = "Bags", junk = "Other gray items", other = "Everything else",

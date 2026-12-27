@@ -42,7 +42,6 @@ local BRIGHTNESS = { rest = 1, pointed = 1, other = 0.38 } -- other: while anoth
 local FAINT_BRIGHTNESS = { rest = 0.28, pointed = 0.6, other = 0.16 }
 
 local BAGS_ARE_EMPTY, NONE_IN_BAGS = "Bags are empty", "None in your bags"
-local NO_TSM_PRICE = "No price" -- ours, because ITEM_UNSELLABLE means "not for sale" in some languages
 -- No larger sum is written. Beyond it a number has no exact copper left, and the game's text could raise an error for
 -- the rest. Only a wrong price from TSM gets there.
 local MAX_SUM = 2 ^ 53
@@ -290,7 +289,7 @@ end
 
 -- What stands in front of two prices, in the order of row.prices
 local function getPriceNames()
-  return { BATTLE_PET_SOURCE_3, "TSM" }
+  return { BATTLE_PET_SOURCE_3, ns.AUCTION }
 end
 
 local function getMoneyText(amount)
@@ -321,7 +320,7 @@ function ns.measurePriceRow(row, summary)
   local texts = { SELL_PRICE, BAGS_ARE_EMPTY, NONE_IN_BAGS }
   local words, sums = { SEARCH_LOADING_TEXT, ITEM_UNSELLABLE }, { getMoneyText(summary.total) }
   if hasTSM then
-    table.insert(words, NO_TSM_PRICE)
+    table.insert(words, ns.NO_PRICE)
     table.insert(sums, getMoneyText(summary.tsmTotal))
   end
   for _, sign in ipairs(SIGNS) do
@@ -507,7 +506,7 @@ function ns.fillPriceRow(row, summary, pointed)
       table.insert(sums, price.sum)
       table.insert(extras, (countCoins(price.money, PRICE_TEXT * letters, count)))
     elseif isShown then
-      price.word:SetText(isLoading and SEARCH_LOADING_TEXT or index == 1 and ITEM_UNSELLABLE or NO_TSM_PRICE)
+      price.word:SetText(isLoading and SEARCH_LOADING_TEXT or index == 1 and ITEM_UNSELLABLE or ns.NO_PRICE)
       fitLetters({ price.word }, WORD_TEXT * letters, NAME_TEXT * letters, room)
     end
   end

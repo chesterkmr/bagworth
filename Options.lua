@@ -394,11 +394,11 @@ end
 -- What the switches for the addon TradeSkillMaster, TSM for short, have in common. Each page has one, with a choice of
 -- its own.
 
-local TSM_SWITCH = "TradeSkillMaster (TSM)"
+local TSM_SWITCH = "Auction prices"
 
 -- Why there are no prices from it now, by what ns.getTSMState returns
 local TSM_NOTES = {
-  notInstalled = "TradeSkillMaster is not installed.",
+  notInstalled = "Needs the addon TradeSkillMaster, which is not installed.",
   switchedOff = "TradeSkillMaster is switched off in the game's addon list.",
   notLoaded = "The game has not loaded TradeSkillMaster. Its addon list says why.",
   noPrices = "TradeSkillMaster has no prices. They come from its desktop app.",
@@ -495,8 +495,8 @@ addSwitch(mainPage, "Gold tracker",
   end,
   ns.switchTracker)
 addSwitch(mainPage, TSM_SWITCH,
-  "Adds a second value to the gold tracker, its history and the list of loot: what your loot brings if you sell at the "
-    .. "auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.\n\n"
+  'Adds a second value, "Auction", to the gold tracker, its history and the list of loot: what your loot brings if you '
+    .. "sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.\n\n"
     .. "Soulbound items, gray items and items without such a price count at their vendor price. The auction house cut "
     .. "is not taken off.\n\n"
     .. "Each price is kept as it was when you looted the item. The best session always goes by the vendor price.",
@@ -603,7 +603,8 @@ addList(rowPage, HUD_EDIT_MODE_SETTING_MINIMAP_SIZE,
 
 addHeading(rowPage, "Prices in the Row")
 addSwitch(rowPage, TSM_SWITCH,
-  "Adds a second line to the price row: the market value of your items, from the addon TradeSkillMaster.\n\n"
+  'Adds a second line, "Auction", to the price row: the market value of your items, from the addon '
+    .. "TradeSkillMaster.\n\n"
     .. "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken "
     .. "off.\n\n"
     .. "The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload.",

@@ -17,7 +17,7 @@ local MIDDLE_TOLERANCE = 0.5 -- of the time, because its box is rounded up
 -- The least distances. By the kinds of two parts, wherever they stand:
 local NEAR = {
   ["number play"] = 8, ["play time"] = 12, ["paused time"] = 8,
-  ["play secondWord"] = 8, ["play secondSum"] = 8, -- the line "TSM" stands beside the button too, as the number does
+  ["play secondWord"] = 8, ["play secondSum"] = 8, -- the line "Auction" is beside the button too
   ["main reset"] = 8, ["history reset"] = 16, ["history main"] = 16,
   ["icon icon"] = 4, ["listIcon listIcon"] = 4,
   ["X amount"] = 1.9, ["X bar"] = 2, ["X fact"] = 10,
@@ -27,14 +27,14 @@ local NEAR = {
 local BESIDE = {
   ["amount name"] = 16, ["amount zoneSign"] = 16, ["amount amount"] = 8, ["icon name"] = 8,
   -- In the list of loot: from the time to the icon, to the name, from name and count to the value, and between the
-  -- columns "Vendor" and "TSM" with their heads
+  -- columns "Vendor" and "Auction" with their heads
   ["listIcon lootTime"] = 10, ["listIcon listName"] = 6, ["listName value"] = 12, ["count value"] = 12,
   ["value value"] = 16, ["head head"] = 16,
   -- "3 new" above the list: from its arrow to its text, and to the first head as from a name to its value
   ["arrow newWord"] = 5, ["head newWord"] = 12,
 }
--- the same, but times the Text Size: from the word "TSM" to its sum in the line below the number, and in the list of
--- loot from a name to its count
+-- the same, but times the Text Size: from the word "Auction" to its sum in the line below the number, and in the list
+-- of loot from a name to its count
 local BESIDE_TIMES_SIZE = { ["secondSum secondWord"] = 6, ["count listName"] = 4 }
 local SCALES = { small = 0.8571, medium = 1, large = 1.1429, extraLarge = 1.4286, huge = 1.7143, gigantic = 2 }
 -- and in two lines, one above the other:
@@ -429,7 +429,7 @@ local function describeTracker(game, window)
   parts.add(window.number, "number", "the number", nil, { isCentered = true })
   local second = rawget(window, "secondLine")
   if second then
-    parts.add(second.name, "secondWord", '"TSM" below the number', second)
+    parts.add(second.name, "secondWord", '"Auction" below the number', second)
     parts.add(second.sum, "secondSum", "the sum below the number", second,
       { isCentered = true, startsAt = parts[#parts] })
   end
@@ -554,7 +554,7 @@ local function describeLoot(game, window)
   parts.add(window.number, "number", "the number", nil, { isCentered = true })
   parts.known[window.light] = true
   local second = window.secondLine
-  parts.add(second.name, "secondWord", '"TSM" below the number', second)
+  parts.add(second.name, "secondWord", '"Auction" below the number', second)
   parts.add(second.sum, "secondSum", "the sum below the number", second,
     { isCentered = true, startsAt = parts[#parts] })
   parts.add(window.upperLine, "thinLine", "the upper thin line")
@@ -828,10 +828,10 @@ local FORMS = { "large", "small" }
 -- Of the gold tracker without a session, in English and with coins: large and small, without TSM and with it. From the
 -- sheet, but at 200% the row with the usual amount is wider than the buttons, see design.md. Its parts: 24 + 8 for the
 -- icon, 69 for "Coins", 16, 112 for the gold, 8, 62 for the silver, 8 and 62 for the copper, and 32 for the edges. With
--- TSM nothing is wider: its note needs 329, its name less than "Coins".
+-- TSM the widest name is "Auction" with 90, which makes 422, as in the build-sheet.md of name-auction-prices.
 local WINDOW_SIZES = {
   medium = { { "269 254", "269 84" }, { "269 294", "269 100" } },
-  gigantic = { { "401 352", "401 122" }, { "401 418", "401 152" } },
+  gigantic = { { "401 352", "401 122" }, { "422 418", "422 152" } },
 }
 
 local function newSession(seconds, isRunning, fields)
