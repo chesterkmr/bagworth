@@ -151,6 +151,7 @@ function standIns.newFrames(named)
   -- opens, and not for a window that is closed while the whole interface is hidden.
   function Own:SetShown(shown)
     assert(type(shown) == "boolean", "SetShown needs true or false")
+    if self.shown == shown then return end
     local script, wasVisible = shown and "OnShow" or "OnHide", {}
     for _, object in ipairs(created) do
       if object.scripts[script] then wasVisible[object] = object:IsVisible() end
@@ -1155,15 +1156,17 @@ function standIns.openPlain(ns, width, height, tracker)
 end
 
 -- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take, read, update and
--- showItem. It stops the test when the addon writes a field of it, or hides it while it belongs to someone else.
+-- showItem, with takenCount, how often a part of the addon has taken it. It stops the test when the addon writes a
+-- field of it, or hides it while it belongs to someone else.
 -- gold: what the test has as NORMAL_FONT_COLOR.
 function standIns.newTooltip(gold)
   -- WrapTextInColorCode: Blizzard_SharedXMLBase/Color.lua:68
-  local tooltip, white = {}, {
+  local tooltip, white = { takenCount = 0 }, {
     r = 1, g = 1, b = 1, WrapTextInColorCode = function(_, text) return "|cffffffff" .. text .. "|r" end,
   }
   local methods = {}
   function methods.SetOwner(_, owner, anchor)
+    tooltip.takenCount = tooltip.takenCount + 1
     tooltip.owner, tooltip.anchor, tooltip.place, tooltip.text, tooltip.isShown = owner, anchor, nil, nil, false
   end
   function methods.IsOwned(_, owner) return tooltip.owner == owner end
@@ -1273,8 +1276,9 @@ function standIns.newMouse()
   end
 end
 
--- The mouse of a test on the rows of a history and on their X, by its place on the screen. It rests above the screen
--- until a test moves it. game gets nextFrame, point, pointAtX, pointAway, cover and askToDelete.
+-- The mouse of a test on the rows of a list and on their X, by its place on the screen. It rests above the screen until
+-- a test moves it. The list itself has it where no row is, if it hears that the mouse leaves. game gets nextFrame,
+-- point, pointAtX, pointAway, cover and askToDelete.
 -- created, Own: from newFrames. edgesOf: from addPlaces, which comes first. uiParent: as for addPlaces.
 -- getRow: returns the row that a test means with the first argument of point, pointAtX and askToDelete.
 function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
@@ -1284,6 +1288,7 @@ function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
 
   local function isMouseIn(object, left, right, top, bottom) -- numbers: how much the area is smaller than the object
     local leftEdge, rightEdge, topEdge, bottomEdge = edgesOf(object)
+    if not leftEdge then return false end -- without a place, as after an error of the addon
     return mouse.x >= leftEdge + left and mouse.x <= rightEdge - right
       and mouse.y <= topEdge - top and mouse.y >= bottomEdge + bottom
   end
@@ -1300,11 +1305,12 @@ function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
   end
   -- A row gets the mouse only within its list, which cuts it off.
   local function getsMouse(object)
-    if not object.scripts.OnEnter or not object:IsVisible() then return false end
+    if not object.scripts.OnEnter and not object.scripts.OnLeave or not object:IsVisible() then return false end
     local list, insets = listOf(object), object.insets or { 0, 0, 0, 0 }
     return list ~= nil and list:IsMouseOver() and isMouseIn(object, unpack(insets))
   end
-  -- Gives the mouse to what lies under it by now, as the game does in the next frame. An X lies above its row.
+  -- Gives the mouse to what lies under it by now, as the game does in the next frame. An X lies above its row, and that
+  -- above its list.
   function game.nextFrame()
     local before, focus = mouse.focus, nil
     for index = 1, mouse.isCovered and 0 or #created do
@@ -1313,7 +1319,7 @@ function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
     if focus == before then return end
     mouse.focus = focus
     if before then before.scripts.OnLeave(before) end
-    if focus then
+    if focus and focus.scripts.OnEnter then
       focus.scripts.OnEnter(focus)
       game.nextFrame() -- the X that has just appeared may lie under the mouse
     end
@@ -1713,21 +1719,29 @@ function standIns.newHistoryGlobals(createFrame, game)
   -- calls the initializer for each row that gets another entry. Like the real one it knows its place as a share of the
   -- way to the end, keeps the distance in units when it gets other entries, and draws at once when its size changes.
   -- Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:154-203, 389-397, 703, 855 and ScrollBoxStride.lua:77
+  -- With another provider all rows are taken back first. If only some of its entries come or go, a row stays with its
+  -- entry, wherever that stands now: ScrollBoxListView.lua:692-768 in the same folder.
   -- For the tests it has scroll and getRows.
   local function initList(list, scrollBar, view)
     local visibleRows = list.parent.parent == game.BaggregateLoot and 10 or 5
     list.scrollBar = scrollBar
-    local entries, share = {}, 0
+    local provider, share = { entries = {} }, 0
     local fullHeight = 0 -- of all rows, worked out only when the list gets other entries
     local rowByEntry, freeRows = {}, {}
+    local inSight = {} -- the entries that have a row, from the top down
+    local callbacks = {} -- [owner] = function for OnScroll
+    local isUpdating = false
 
+    -- The game hides such a row and takes its anchors: Blizzard_SharedXMLBase/Pools.lua:519-522, 661
     local function release(isKept)
-      for index = #entries, 1, -1 do -- from the end, so that the rows come back in the same order
-        local entry = entries[index]
-        local row = rowByEntry[entry]
-        if row and not isKept[entry] then
+      for index = #inSight, 1, -1 do -- from the end, so that the rows come back in the same order
+        local entry = inSight[index]
+        if not isKept[entry] then
+          local row = rowByEntry[entry]
           rowByEntry[entry] = nil
+          table.remove(inSight, index)
           row:Hide()
+          row:ClearAllPoints()
           table.insert(freeRows, row)
         end
       end
@@ -1736,8 +1750,13 @@ function standIns.newHistoryGlobals(createFrame, game)
     local function getRange() return math.max(0, fullHeight - (list.height or 0)) end
     local function getDistance() return math.floor(getRange() * share + 0.5) end
 
-    local function update()
-      if #entries == 0 then return end
+    -- Returns the rows that are new, each with its entry.
+    local function layOut()
+      local entries, isVisible, new = provider.entries, {}, {}
+      if #entries == 0 then
+        release({})
+        return new
+      end
       assert(list.height == visibleRows * view.rowHeight, "the list is not five rows high, or ten for the loot")
       assert(view.step == view.rowHeight, "the mouse wheel goes by another row height")
       local distance = getDistance()
@@ -1745,21 +1764,38 @@ function standIns.newHistoryGlobals(createFrame, game)
       local last = math.min(#entries, math.ceil((distance + list.height) / view.rowHeight))
       assert(first <= last, "the list stands beyond its last row")
 
-      local isVisible = {}
       for index = first, last do isVisible[entries[index]] = true end
       release(isVisible)
+      inSight = {}
       for index = first, last do
         local entry = entries[index]
+        inSight[index - first + 1] = entry
         local row = rowByEntry[entry]
-        local isNew = not row
-        row = row or table.remove(freeRows) or createFrame("Frame", nil, list)
-        rowByEntry[entry] = row
+        if not row then
+          row = table.remove(freeRows) or createFrame("Frame", nil, list)
+          rowByEntry[entry] = row
+          table.insert(new, { row, entry })
+        end
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, distance - (index - 1) * view.rowHeight)
         row:SetSize(list.width, view.rowHeight)
         row:Show()
-        if isNew then view.initialize(row, entry) end
       end
+      return new
+    end
+    -- ScrollBox.lua:762-798. Whatever changes the list meanwhile, such as a handler of a row that is taken back, or one
+    -- of OnScroll, would not be drawn by the client before the next change. Here it stops the test. OnScroll comes with
+    -- every update, also if the list has not moved, and before the new rows are drawn: 264-277, 786-790.
+    local function update()
+      assert(not isUpdating, "the list is changed while it draws itself")
+      isUpdating = true
+      local isWithoutError, message = pcall(function()
+        local new = layOut()
+        for owner, func in pairs(callbacks) do func(owner, share) end
+        for _, row in ipairs(new) do view.initialize(unpack(row)) end
+      end)
+      isUpdating = false -- as in the client, which goes on after an error in a row
+      if not isWithoutError then error(message, 0) end
     end
 
     local function standAt(distance)
@@ -1767,12 +1803,18 @@ function standIns.newHistoryGlobals(createFrame, game)
       share = range > 0 and math.max(0, math.min(distance / range, 1)) or 0
       update()
     end
-    local function setEntries(newEntries)
-      release({})
-      entries = newEntries
-      local distance = getDistance()
-      fullHeight = #entries * (view.rowHeight or 0)
+    -- ScrollBox.lua:154-194: the entries may be others, but the distance from the top stays, so the top stays the top.
+    local function updateEntries()
+      local distance = getRange() * share
+      fullHeight = #provider.entries * (view.rowHeight or 0)
       standAt(distance)
+    end
+    local function setProvider(newProvider)
+      release({})
+      provider.onChange = nil
+      provider = newProvider
+      provider.onChange = updateEntries
+      updateEntries()
     end
 
     local setSize = list.SetSize
@@ -1780,13 +1822,25 @@ function standIns.newHistoryGlobals(createFrame, game)
       setSize(...)
       update()
     end
-    function list.RemoveDataProvider() setEntries({}) end
-    function list.SetDataProvider(_, provider, keepsPlace)
-      setEntries(provider.entries)
+    function list.RemoveDataProvider() setProvider({ entries = {} }) end
+    function list.SetDataProvider(_, newProvider, keepsPlace)
+      setProvider(newProvider)
       if not keepsPlace then standAt(0) end
     end
+    -- ScrollController.lua:160 and Blizzard_SharedXMLBase/MathUtil.lua:4, 91. True also if there is nothing to scroll.
+    function list.IsAtBegin() return math.abs(share) < 0.000001 end
+    -- ScrollBox.lua:296-318. Without the second value it may glide, which the template forbids: ScrollBox.xml:24
+    function list.ScrollToBegin(_, isAtOnce)
+      assert(isAtOnce == true, "the list may glide")
+      if not list.IsAtBegin() then standAt(0) end
+    end
+    -- Blizzard_SharedXMLBase/CallbackRegistry.lua:112-142. An owner has one callback for each event.
+    function list.RegisterCallback(_, event, func, owner)
+      assert(event == "OnScroll" and type(func) == "function" and type(owner) == "table", "a callback of the list")
+      callbacks[owner] = func
+    end
     function list.ScrollToElementData(_, wanted)
-      for index, entry in ipairs(entries) do
+      for index, entry in ipairs(provider.entries) do
         if entry == wanted then -- in the middle, if possible
           standAt((index - 1) * view.rowHeight - (list.height - view.rowHeight) / 2)
         end
@@ -1795,18 +1849,40 @@ function standIns.newHistoryGlobals(createFrame, game)
     function list.FindFrame(_, entry) return rowByEntry[entry] end
     -- As in ScrollBoxListView.lua:155, it ends when the function answers.
     function list.ForEachFrame(_, func)
-      for _, entry in ipairs(entries) do
-        local row = rowByEntry[entry]
-        if row and func(row, entry) then return end
+      for _, entry in ipairs(inSight) do
+        if func(rowByEntry[entry], entry) then return end
       end
     end
 
     function list.scroll(rows) standAt(getDistance() + rows * view.rowHeight) end
     function list.getRows() -- from the top down
       local rows = {}
-      for _, entry in ipairs(entries) do table.insert(rows, rowByEntry[entry]) end
+      for index, entry in ipairs(inSight) do rows[index] = rowByEntry[entry] end
       return rows
     end
+  end
+
+  -- What a list shows. It copies the list it gets, but not the entries. Whoever puts one in or takes one out changes
+  -- the list on the screen at once: Blizzard_SharedXML/DataProvider.lua:14-107, 166-186, ScrollBoxListView.lua:333-351.
+  local function newProvider(entries)
+    local provider = { entries = { unpack(entries) } }
+    local function tell()
+      if provider.onChange then provider.onChange() end
+    end
+    function provider:GetSize() return #self.entries end
+    function provider:Find(index) return self.entries[index] end
+    function provider:InsertAtIndex(entry, index)
+      assert(type(entry) == "table", "the list would draw all of its rows anew") -- ScrollBoxListView.lua:711-719
+      assert(index >= 1 and index <= #self.entries + 1, "an entry beyond the end of the list")
+      table.insert(self.entries, index, entry)
+      tell()
+    end
+    function provider:RemoveIndex(index)
+      assert(self.entries[index], "there is no such entry")
+      table.remove(self.entries, index)
+      tell()
+    end
+    return provider
   end
 
   local questionGlobals, boxes = newQuestions()
@@ -1815,9 +1891,10 @@ function standIns.newHistoryGlobals(createFrame, game)
     CreateScrollBoxListLinearView = newView,
     ScrollUtil = { InitScrollBoxListWithScrollBar = initList },
     ScrollBoxConstants = standIns.strict("ScrollBoxConstants", {
-      RetainScrollPosition = true, DiscardScrollPosition = false,
+      RetainScrollPosition = true, DiscardScrollPosition = false, NoScrollInterpolation = true,
     }),
-    CreateDataProvider = function(entries) return { entries = { unpack(entries) } } end, -- copies only the list
+    BaseScrollBoxEvents = standIns.strict("BaseScrollBoxEvents", { OnScroll = "OnScroll" }),
+    CreateDataProvider = newProvider,
     date = function(format, seconds)
       assert(format == "*t", "date is asked for something else")
       return os.date("!*t", seconds) -- in UTC, so that a test sees the same day everywhere

@@ -234,6 +234,7 @@ All but the first return at once while the window is closed. `LootWindow.lua` ca
 | Gold tracker 395 wide at 200% | 401 | The room for the coins makes the row wider than the buttons. 395 is the width of before |
 | From 100 hours on the box of the time is as wide as "000:00:00" | From 1,000 hours on it gets the room of one more digit again | Else the time would meet "Paused" once more |
 | No fault found in neighbouring coin columns | They were 7.45 apart instead of 8 at 200% | The same cause as D2, and gone with it |
+| List 361, 380, 447 and 466 wide, at 200% 590, 704 and 743 | That is with letters, in colorblind mode. With coins 391, with 12 hours 410, with TSM 507 and 526, at 200% 609, 648, 824 and 863 | "88 88 88" with coins needs 99.35 instead of 70 at 100%. The heights stay, and the test checks both |
 
 ## Risks / Trade-offs
 

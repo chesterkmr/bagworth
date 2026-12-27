@@ -1,6 +1,7 @@
 -- The window with the list of loot: every coin and item of the running session or of a saved one, the newest first,
 -- each with its time, its count and what it is worth. While the second value is on, that stands beside it. If lines
--- are missing in the list, the window says so.
+-- are missing in the list, the window says so. While the player reads in the list, nothing in it moves: what is looted
+-- then waits, and "3 new" above the list says so.
 -- Only reads sessions and entries and never writes one. The sums on top are those of the session and never come from
 -- the lines. Earnings.lua says what a line holds and reads it, Tracker.lua has the running session and calls this file
 -- last, so that an error in here costs no amount. The parts that look as in the other windows come from UI.lua, and
@@ -16,13 +17,16 @@ local NAME_WIDTH = 150 -- at most, with the count. Grows half as fast as the tex
 local GAP_BEFORE_COUNT = 4 -- grows with the Text Size
 local GAP_BEFORE_VENDOR, GAP_BEFORE_SECOND = 12, 16
 local GAP_BELOW_SECOND_LINE, HEADS_PADDING, GAP_ABOVE_NOTE = 4, 8, 2
+local ARROW_WIDTH, ARROW_HEIGHT, GAP_AFTER_ARROW, MIN_CLICK_HEIGHT = 17, 11, 5, 24 -- of "3 new"
 local SENTENCE_WIDTH = 240 -- at most. Grows with the Text Size.
 
 local COIN_ICON = "Interface\\Icons\\inv_misc_coin_01"
+local ARROW = "minimal-scrollbar-small-arrow-top" -- at rest
 local COINS, COINS_SHARE = "Coins", "Coins, your share"
 local NO_PRICE = "No price" -- by TSM and at a vendor
 local NO_SECOND_PRICE = "No TSM price: counted at its vendor price."
 local RUNNING, STARTED = "Running", "Started %s, %s" -- day and time
+local NEW = "%d new"
 
 -- In the middle of a list without lines
 local NOTHING_YET = "Nothing looted yet."
@@ -54,6 +58,17 @@ local sentence = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlig
 sentence:SetPoint("CENTER", list, "CENTER", sizes.LIST_TO_MIDDLE, 0)
 local note = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
 
+-- "3 new", in the line of the heads
+local newButton = CreateFrame("Button", nil, content)
+newButton:Hide()
+newButton.arrow = newButton:CreateTexture(nil, "ARTWORK")
+newButton.arrow:SetSize(ARROW_WIDTH, ARROW_HEIGHT)
+newButton.arrow:SetPoint("LEFT", newButton, "LEFT", sizes.ROW_OVERHANG, 0)
+newButton.label = newButton:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
+newButton.label:SetPoint("LEFT", newButton.arrow, "RIGHT", GAP_AFTER_ARROW, 0)
+newButton.strip = ns.createStripFrame(newButton)
+newButton.strip:SetAlpha(sizes.STRIP_ALPHA)
+
 -- Never shows anything. The values are measured with it, because at that time there may be no row yet.
 local ruler = content:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
 
@@ -61,6 +76,15 @@ local shown -- the entry of the history whose loot the window shows, nil for the
 -- What the last drawing went by: that entry or the session, nil without one, whether there is a second value, and
 -- whether the list has no line.
 local amounts, hasSecond, isEmpty
+
+-- What is in the list: elements in the provider, the newest first. { line = text } and, only if the lines are of
+-- several days, { day = text } above those of each day. Tables and not the texts alone, because the game keeps a row in
+-- its place only for those.
+local provider
+local dayCount, newestDay -- how many of the elements are days, and the day of the newest line, nil without a line
+local loading -- list of the elements whose price was still missing when they came in
+local listedCount = 0 -- how many lines the tracker had written when the newest one came in, see ns.getGoldSession
+local isOutdated = false -- whether the list has to be drawn anew as soon as it may move
 
 -- The clock of the player's computer, with 24 hours or with AM and PM as the player has set that of the game.
 local function formatTime(seconds)
@@ -76,41 +100,56 @@ local function toEights(count)
   return count > 0 and tonumber(((count .. ""):gsub("%d", "8"))) or 0
 end
 
--- Keeps of a value what its width depends on. All digits are equally wide in the font of a sum, so of all values with
--- as many digits of silver and copper only the one with the most gold counts.
--- widest: [silver and copper, all digits 8] = that gold
-local function addValue(widest, copper)
-  local gold = math.floor(copper / COPPER_PER_GOLD)
-  if gold < 100 then return end -- there is room for it anyway, see USUAL_SUM
+-- Of all values in the list what their width depends on. All digits are equally wide in the font of a sum, so of those
+-- with as many digits of silver and copper only the one with the most gold counts.
+-- For each column: [silver and copper, all digits 8] = that gold, all digits 8 too
+local widestValues = { vendor = {}, second = {} }
+
+-- Returns silver and copper of a value, then its gold, with all digits 8. Nothing if there is room for it anyway, see
+-- USUAL_SUM. copper: nil for none
+local function getForm(copper)
+  local gold = math.floor((copper or 0) / COPPER_PER_GOLD)
+  if gold < 100 then return end
   local silver = math.floor(copper / COPPER_PER_SILVER) % 100
-  local rest = toEights(silver) * COPPER_PER_SILVER + toEights(copper % COPPER_PER_SILVER)
-  widest[rest] = math.max(widest[rest] or 0, gold)
+  return toEights(silver) * COPPER_PER_SILVER + toEights(copper % COPPER_PER_SILVER), toEights(gold)
 end
 
--- Returns the elements of the list, the newest first: { line = text } and, only if the lines are of several days,
--- { day = text } above those of each day. Then for the two columns what addValue has kept.
--- Tables and not the texts alone, because the game keeps a row in its place only for those.
+local function addValue(column, copper)
+  local rest, gold = getForm(copper)
+  if rest then
+    column[rest] = math.max(column[rest] or 0, gold)
+  end
+end
+
+-- Reads all lines into a new provider, and sets all that belongs to it.
 local function readLines()
-  local elements, vendor, second, day, hasDays = {}, {}, {}, nil, false
-  local lines = amounts and amounts.lines
+  local elements = {}
+  dayCount, newestDay, loading, widestValues = 0, nil, {}, { vendor = {}, second = {} }
+  local lines, day = amounts and amounts.lines, nil
   for place = type(lines) == "table" and #lines or 0, 1, -1 do -- those of an entry may be damaged
     local line = ns.readLine(lines[place])
     if line then
       local ownDay = ns.formatDay(line.time)
+      newestDay = newestDay or ownDay
       if day and ownDay ~= day then
-        if not hasDays then
+        if dayCount == 0 then
           table.insert(elements, 1, { day = day })
-          hasDays = true
+          dayCount = 1
         end
         table.insert(elements, { day = ownDay })
+        dayCount = dayCount + 1
       end
       day = ownDay
-      table.insert(elements, { line = lines[place] })
-      addValue(vendor, line.copper or 0)
-      addValue(second, line.second or line.copper or 0)
+      local element = { line = lines[place] }
+      table.insert(elements, element)
+      if line.isWaiting then
+        table.insert(loading, element)
+      end
+      addValue(widestValues.vendor, line.copper)
+      addValue(widestValues.second, line.second or line.copper)
     end
   end
-  return elements, vendor, second
+  provider = CreateDataProvider(elements)
 end
 
 -- Measuring
@@ -133,26 +172,44 @@ local function measureTime()
   return ns.measureWidest(note, { morning, evening })
 end
 
--- head: the text above the column. words: all that can stand in place of a value. widest: from readLines
-local function measureColumn(head, words, widest)
+-- head: the text above the column. words: all that can stand in place of a value. column: its part of widestValues
+local function measureColumn(head, words, column)
   local sums = { GetMoneyString(USUAL_SUM) }
-  for rest, gold in pairs(widest) do
-    table.insert(sums, GetMoneyString(toEights(gold) * COPPER_PER_GOLD + rest, true))
+  for rest, gold in pairs(column) do
+    table.insert(sums, GetMoneyString(gold * COPPER_PER_GOLD + rest, true))
   end
   return math.max(ns.measureSums(ruler, ns.scale(sizes.ROW_TEXT), sums), ns.measureWidest(note, words),
     ns.measureWidest(head, { head:GetText() }))
 end
 
--- vendor, second: from readLines
-local function measure(vendor, second)
+-- Whether a column has room for the value of a new line. Asks for a width only if the list has no value with as many
+-- digits yet. column: its part of widestValues. width: that of the column
+local function hasRoomFor(copper, column, width)
+  local rest, gold = getForm(copper)
+  if not rest or gold <= (column[rest] or 0) then return true end
+  local sum = GetMoneyString(gold * COPPER_PER_GOLD + rest, true)
+  if ns.measureSums(ruler, ns.scale(sizes.ROW_TEXT), { sum }) > width then return false end
+  column[rest] = gold
+  return true
+end
+
+-- text: a line of the session
+local function hasRoom(text)
+  local line = ns.readLine(text)
+  return hasRoomFor(line.copper, widestValues.vendor, widths.vendor)
+    and (not hasSecond or hasRoomFor(line.second or line.copper, widestValues.second, widths.second))
+end
+
+local function measure()
   widths.time = measureTime()
   widths.name = math.ceil(ns.scale(NAME_WIDTH, 0.5))
   widths.vendor = math.max(widths.vendor or 0,
-    measureColumn(vendorHead, { ITEM_UNSELLABLE, SEARCH_LOADING_TEXT }, vendor))
+    measureColumn(vendorHead, { ITEM_UNSELLABLE, SEARCH_LOADING_TEXT }, widestValues.vendor))
   local columns = widths.time + GAP_BEFORE_ICON + ICON_SIZE + GAP_BEFORE_NAME + widths.name + GAP_BEFORE_VENDOR
     + widths.vendor
   if hasSecond then
-    widths.second = math.max(widths.second or 0, measureColumn(secondHead, { NO_PRICE, SEARCH_LOADING_TEXT }, second))
+    widths.second = math.max(widths.second or 0,
+      measureColumn(secondHead, { NO_PRICE, SEARCH_LOADING_TEXT }, widestValues.second))
     columns = columns + GAP_BEFORE_SECOND + widths.second
   end
 
@@ -196,6 +253,10 @@ local function layOut()
   local headsHeight = noteHeight + HEADS_PADDING
   vendorHead:SetPoint("RIGHT", content, "TOPLEFT", rowWidth - getVendorEnd(), -top - headsHeight / 2)
   secondHead:SetPoint("RIGHT", content, "TOPLEFT", rowWidth, -top - headsHeight / 2)
+  local clickOverhang = math.max(0, (MIN_CLICK_HEIGHT - headsHeight) / 2)
+  newButton:SetHeight(headsHeight)
+  newButton:SetHitRectInsets(0, 0, -clickOverhang, -clickOverhang)
+  newButton:SetPoint("LEFT", content, "TOPLEFT", -sizes.ROW_OVERHANG, -top - headsHeight / 2)
   -- Rounded up, because the list rounds its own height. With a fraction, ten lines could get a scroll bar.
   local rowHeight = math.ceil(ns.getRowHeight(sizes.MIN_PLAIN_ROW_HEIGHT))
   top = ns.layOutList(window, rowWidth, rowHeight, VISIBLE_ROWS, top + headsHeight) + GAP_ABOVE_NOTE
@@ -207,6 +268,7 @@ end
 -- Pointing at a line
 
 local pointed -- the row that shows its strip, nil for none
+local queueUpdate -- lets in what waits once the mouse has left the list, see below
 
 -- The color of the quality is hard to read on the strip.
 local function colorName(row)
@@ -276,6 +338,7 @@ local function createRowParts(row)
   row.strip = ns.createStripFrame(row)
   row.strip:SetAlpha(sizes.STRIP_ALPHA)
   row.strip:Hide()
+  row.flash = ns.createFade(ns.createStripFrame(row), sizes.STRIP_ALPHA) -- for a new line
 
   row:EnableMouseMotion(true) -- no clicks, so that the window can be dragged by its rows
   row:SetScript("OnEnter", function()
@@ -285,6 +348,7 @@ local function createRowParts(row)
     if row == pointed then
       pointAt(nil)
     end
+    queueUpdate()
   end)
   ns.addTooltip(row, "ANCHOR_RIGHT", function() writeTooltip(row.line) end, function()
     return row.line and row.line.item
@@ -320,8 +384,11 @@ local function drawRow(row, element)
   if not row.parts then
     createRowParts(row)
   end
-  if row == pointed and row.element ~= element then
-    pointAt(nil)
+  if row.element ~= element then
+    if row == pointed then
+      pointAt(nil)
+    end
+    row.flash:Stop()
   end
   row.element, row.line, row.missingID = element, element.line and ns.readLine(element.line), nil
   row.day:SetText(element.day or "")
@@ -376,11 +443,16 @@ local function getTexts()
   return not shown and NOTHING_YET or shown.isDropped and DROPPED or SAVED_WITHOUT, missed
 end
 
--- Draws everything but the list and its heads. Goes by what draw has set and measured.
-local function drawAround()
-  local session = not shown and amounts
+-- Returns how many lines the running session has got that are not in the list yet, 0 while a saved one is shown.
+local function countNew()
+  local _, lineCount = ns.getGoldSession()
+  return shown and 0 or lineCount - listedCount
+end
+
+-- Draws what can change with each loot, apart from the lines: the sums, "3 new", the heads, the sentence and the note.
+local function drawSums()
   local sum = amounts and (amounts.copper or amounts.coins + amounts.items)
-  local alpha = session and next(session.waiting) and sizes.LOADING_ALPHA or 1
+  local alpha = not shown and amounts and next(amounts.waiting) and sizes.LOADING_ALPHA or 1
   ns.fitNumber(window, sum and GetMoneyString(sum, true) or ns.NO_VALUE, rowWidth, sizes.CONTENT_TO_MIDDLE)
   number:SetAlpha(alpha)
   if hasSecond then
@@ -388,8 +460,29 @@ local function drawAround()
     ns.fillSecondLine(secondLine, second and GetMoneyString(second, true) or ns.NO_VALUE)
     secondLine.sum:SetAlpha(alpha)
   end
+
+  local newCount = countNew()
+  newButton:SetShown(newCount > 0)
+  if newCount > 0 then
+    local text = NEW:format(newCount)
+    newButton.label:SetText(text)
+    newButton:SetWidth(2 * sizes.ROW_OVERHANG + ARROW_WIDTH + GAP_AFTER_ARROW
+      + ns.measureWidest(newButton.label, { text }))
+  end
+  isEmpty = provider:GetSize() == 0
+  vendorHead:SetShown(not isEmpty)
+  secondHead:SetShown(hasSecond and not isEmpty)
+  local sentenceText, noteText = getTexts()
+  sentence:SetText(sentenceText)
+  note:SetText(noteText)
+end
+
+-- Draws everything but the list. Goes by what draw has set and measured.
+local function drawAround()
+  drawSums()
   light:SetShown(amounts ~= nil)
 
+  local session = not shown and amounts
   local place = shown or session and { zone = session.runningSince and RUNNING or QUEUED_STATUS_SUSPENDED }
   local middle = (rowWidth + sizes.ROOM_AFTER_ROW) / 2
   ns.drawZone(zone, place, content, middle - (place and ns.getZoneWidth(zone, place) or 0) / 2, zoneMiddle)
@@ -399,15 +492,16 @@ local function drawAround()
   end
   local startedAt = session and session.startedAt -- a session from v0.0.1-alpha has none
   started:SetText(startedAt and STARTED:format(ns.formatDay(startedAt), formatTime(startedAt)) or "")
-
-  local sentenceText, noteText = getTexts()
-  sentence:SetText(sentenceText)
-  note:SetText(noteText)
 end
 
 -- Whether the loot that is shown has a second value to show. An entry of the history may have none.
 local function findSecond()
   return ns.hasSecondValue() and (not shown or ns.getSecondSum(shown) ~= nil)
+end
+
+-- Whether the last drawing still fits: the same loot, with a second value or without one
+local function isCurrent()
+  return amounts == (shown or ns.getGoldSession()) and hasSecond == findSecond()
 end
 
 -- Measures and draws everything anew, with the list at its top. Does nothing while the window is closed.
@@ -416,19 +510,19 @@ local function draw()
   pointAt(nil)
   -- Emptied before the row height changes, as in the histories: the old place can lie beyond the last of the new rows.
   list:RemoveDataProvider()
-  amounts, hasSecond = shown or ns.getGoldSession(), findSecond()
-  local elements, vendor, second = readLines()
-  isEmpty = #elements == 0
+  local session, lineCount = ns.getGoldSession()
+  amounts, hasSecond = shown or session, findSecond()
+  isOutdated, listedCount = false, lineCount
+  readLines()
 
   secondLine:SetShown(hasSecond)
   vendorHead:SetText(hasSecond and BATTLE_PET_SOURCE_3 or SELL_PRICE)
-  vendorHead:SetShown(not isEmpty)
-  secondHead:SetShown(hasSecond and not isEmpty)
   ns.fitTexts(window)
   vendorHead:SetFontHeight(ns.getNoteHeight())
   secondHead:SetFontHeight(ns.getNoteHeight())
+  newButton.label:SetFontHeight(ns.getNoteHeight())
 
-  measure(vendor, second)
+  measure()
   layOut()
   -- What the client does with new anchors while it moves the window is not known. The end of a drag sets them.
   if not window.isBeingDragged then
@@ -436,7 +530,149 @@ local function draw()
   end
   drawAround()
   eventFrame:UnregisterEvent("GET_ITEM_INFO_RECEIVED") -- the new rows ask anew
-  list:SetDataProvider(CreateDataProvider(elements))
+  list:SetDataProvider(provider)
+end
+
+-- New lines, and prices that come later
+
+-- Puts a new line on top of the others. The first one of a day gets the day above it, and if all before were of one
+-- day, they get theirs too.
+local function insertLine(text)
+  local line = ns.readLine(text)
+  local day = ns.formatDay(line.time)
+  local function addDay(ownDay)
+    provider:InsertAtIndex({ day = ownDay }, 1)
+    dayCount = dayCount + 1
+  end
+  if newestDay and day ~= newestDay then
+    if dayCount == 0 then
+      addDay(newestDay)
+    end
+    addDay(day)
+  end
+  newestDay = day
+  local element = { line = text }
+  if line.isWaiting then
+    table.insert(loading, element)
+  end
+  provider:InsertAtIndex(element, dayCount > 0 and 2 or 1)
+end
+
+-- Takes out the oldest line, and with the last one of a day that day. If then all are of one day, that goes too.
+local function removeOldest()
+  provider:RemoveIndex(provider:GetSize())
+  if provider:Find(provider:GetSize()).day then
+    provider:RemoveIndex(provider:GetSize())
+    dayCount = dayCount - 1
+    if dayCount == 1 then
+      provider:RemoveIndex(1)
+      dayCount = 0
+    end
+  end
+end
+
+-- Lets everything in that waits, the new lines on top. They light up. Also draws what stands around them.
+-- Only while the list is at its top.
+local function letIn()
+  local count, lines = countNew(), amounts and amounts.lines
+  local isRoomMissing = isOutdated or count > VISIBLE_ROWS
+  if not isRoomMissing then
+    for place = #lines - count + 1, #lines do
+      isRoomMissing = isRoomMissing or not hasRoom(lines[place])
+    end
+  end
+  if isRoomMissing then
+    draw()
+  else
+    listedCount = listedCount + count
+    for place = #lines - count + 1, #lines do
+      insertLine(lines[place])
+    end
+    while provider:GetSize() - dayCount > #lines do -- the session keeps only the last 1,000
+      removeOldest()
+    end
+    drawSums()
+  end
+
+  list:ForEachFrame(function(row) -- from the top down, until this returns true
+    if count > 0 and row.line then
+      row.flash:Restart()
+      count = count - 1
+    end
+    return count == 0
+  end)
+end
+
+-- Whether the player is reading in the list. Then nothing in it may move, and what is new waits.
+local function isReading()
+  return not list:IsAtBegin() or list:IsMouseOver()
+end
+
+local function hasWaiting()
+  return window:IsVisible() and (isOutdated or countNew() > 0)
+end
+
+local isUpdateQueued = false
+
+-- Lets in what waits if the player has stopped reading. Only on the next frame: a row can lose the mouse while the list
+-- takes it back, and the list reports a scroll before it has drawn its rows. It would not draw new lines in between.
+function queueUpdate()
+  if isUpdateQueued or not hasWaiting() then return end
+  isUpdateQueued = true
+  C_Timer.After(0, function()
+    isUpdateQueued = false
+    if hasWaiting() and not isReading() then
+      letIn()
+    end
+  end)
+end
+list:EnableMouseMotion(true) -- for the empty part below the last line. No clicks, as in the rows.
+list:SetScript("OnLeave", queueUpdate)
+list:RegisterCallback(BaseScrollBoxEvents.OnScroll, queueUpdate, window)
+
+-- Gives the lines whose price has come their values. One that needs a wider column waits until the list may move.
+-- changed: [old line] = new line. Lines with the same text have the same new one.
+local function showPrices(changed)
+  for place = #loading, 1, -1 do
+    local element = loading[place]
+    local text = changed[element.line]
+    if text and hasRoom(text) then
+      element.line = text
+      table.remove(loading, place)
+      local row = list:FindFrame(element)
+      if row then
+        drawRow(row, element)
+      end
+    elseif text then
+      isOutdated = true
+    end
+  end
+end
+
+do -- "3 new", so that the names in here are not in the way of the rest of the file
+  local isPointed = false
+  -- isHeld: true while the mouse is pressed on it, left out otherwise
+  local function drawButton(isHeld)
+    newButton.arrow:SetAtlas(ARROW .. (isHeld and "-down" or isPointed and "-over" or ""))
+    newButton.strip:SetShown(isPointed)
+    local color = isPointed and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
+    newButton.label:SetTextColor(color.r, color.g, color.b)
+  end
+  local function point(isNowPointed)
+    isPointed = isNowPointed
+    drawButton()
+  end
+  drawButton()
+  newButton:SetScript("OnEnter", function() point(true) end)
+  newButton:SetScript("OnLeave", function() point(false) end)
+  newButton:SetScript("OnHide", function() point(false) end)
+  newButton:SetScript("OnMouseDown", function(_, mouseButton) drawButton(mouseButton == "LeftButton") end)
+  newButton:SetScript("OnMouseUp", function() drawButton() end)
+  newButton:SetScript("OnClick", function()
+    list:ScrollToBegin(ScrollBoxConstants.NoScrollInterpolation)
+    letIn()
+    PlaySound(SOUNDKIT.U_CHAT_SCROLL_BUTTON)
+  end)
 end
 
 -- The names that come later. An item that did not arrive is not asked for again until its row is drawn anew.
@@ -516,19 +752,31 @@ function ns.closeLoot(entry)
   end
 end
 
--- After loot and prices in the running session. Draws all of it anew.
-function ns.followLoot()
-  if not shown then
-    draw()
+-- After each loot in the running session and each price that comes later. Which lines are new, the window finds out by
+-- itself, because it may have been drawn anew since they were written.
+-- changed: [old line] = new line for those that got their value, nil if none did
+function ns.followLoot(changed)
+  if shown or not window:IsVisible() then return end
+  isOutdated = isOutdated or not isCurrent()
+  if changed then
+    showPrices(changed)
+  end
+  if isReading() then
+    drawSums()
+  else
+    letIn()
   end
 end
 
 -- After Start, Pause and Resume and whenever the second value may have come or gone. Leaves the list as it is if that
 -- changes nothing in it.
-function ns.drawLoot()
+-- mayWait: true if the player has clicked nothing. Then what changes in the list waits while the player reads.
+function ns.drawLoot(mayWait)
   if not window:IsVisible() then return end
-  if amounts == (shown or ns.getGoldSession()) and hasSecond == findSecond() then
+  if isCurrent() then
     drawAround()
+  elseif mayWait and isReading() then
+    isOutdated = true
   else
     draw()
   end

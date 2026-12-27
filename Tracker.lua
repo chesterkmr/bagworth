@@ -163,14 +163,17 @@ local dimmedWhileLoading = {
 -- Nil without a session. A saved one is put here only after ns.reopenSession, because until then its time is
 -- measured with the clock of the last login.
 local session
+-- How many lines were written since the login, of all sessions together. Never goes back, so the list of loot can tell
+-- which of them it does not show yet.
+local lineCount = 0
 
 -- Whether line and row of the second value are there. Only measureAndDraw changes it, because they need room.
 local showsSecond = false
 local measureInPlace -- from ns.connectWindow, for when they come or go
 
--- For the list of loot, which only reads it. Nil without a session.
+-- For the list of loot, which only reads it. Nil without a session. Then lineCount.
 function ns.getGoldSession()
-  return session
+  return session, lineCount
 end
 
 -- Returns coins, items, Total and the second value of the session, nil for each that is "--".
@@ -285,7 +288,7 @@ local function drawAmounts(now)
   if not tracker.isBeingDragged then -- as in ns.drawClock
     if ns.hasSecondValue() ~= showsSecond then
       measureInPlace() -- also draws everything, and so comes here once more
-      ns.drawLoot()
+      ns.drawLoot(true)
       return
     end
     if measureGold() > goldRoom then
@@ -436,7 +439,7 @@ local function countWaiting()
   if tracker:IsVisible() then
     drawItems(hasGrown, changed)
   end
-  ns.followLoot()
+  ns.followLoot(changed)
 end
 
 local countQueued = false
@@ -456,6 +459,7 @@ end
 
 local function countCoins(copper, isShare)
   ns.addCoins(session, copper, isShare, GetServerTime())
+  lineCount = lineCount + 1
   if tracker:IsVisible() then
     drawAmounts(GetTime())
     coins.flash:Restart()
@@ -479,6 +483,7 @@ local function onLootMessage(event, text)
     local link, count = reader.readItem(text)
     if link then
       ns.addItem(session, link, count, GetServerTime())
+      lineCount = lineCount + 1
       countWaiting()
     end
   else

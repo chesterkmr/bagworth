@@ -2,7 +2,8 @@
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, loots coins and items in
 -- whole sessions, opens the list of loot from the tracker and from the history, points, scrolls, drags, changes the
 -- settings, logs in and out, and looks at what the window "Loot of This Session" shows, how large it is, where it
--- stands and how much work it does. The stand-ins stop the test at any global name they do not have.
+-- stands, what moves in it while the player reads, and how much work it does. The stand-ins stop the test at any global
+-- name they do not have.
 -- The rules of a line are in tests/earnings_test.lua, the way from a message to the amounts in tests/tracker_test.lua,
 -- and the distances with real letters in tests/window_spacing_test.lua.
 
@@ -113,12 +114,17 @@ local function newGame(options)
   function Own:SetBlendMode(mode) self.blendMode = mode end
   local setText = Own.SetText
   function Own:SetText(text)
-    self.writes = (self.writes or 0) + 1
+    self.writes, game.writes = (self.writes or 0) + 1, (game.writes or 0) + 1
     setText(self, text)
   end
+  function Own:Restart() self.restarts = (self.restarts or 0) + 1 end
+  function Own:Stop() self.restarts = 0 end
 
+  -- For point: the number of a line in sight, or "list" for the list itself, whose empty part is below the last line
   local list
-  standIns.addRowMouse(game, created, Own, edgesOf, uiParent, function(index) return list.getRows()[index] end)
+  standIns.addRowMouse(game, created, Own, edgesOf, uiParent, function(index)
+    return index == "list" and list or list.getRows()[index]
+  end)
 
   -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
   local function getMoneyString(copper, separatesThousands)
@@ -188,6 +194,7 @@ local function newGame(options)
     PlaySound = function(sound) table.insert(game.sounds, sound) end,
     SOUNDKIT = strict("SOUNDKIT", {
       IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off", IG_MAINMENU_QUIT = "quit",
+      U_CHAT_SCROLL_BUTTON = "scroll",
     }),
     GetMoneyString = getMoneyString, HOURS_MINUTES_SECONDS = "%.2d:%.2d:%.2d",
     TextSizeManager = strict("TextSizeManager", { GetScale = function() return game.scale end }),
@@ -252,6 +259,11 @@ local function newGame(options)
     if not game.unloaded[id] then return item.price, item.quality, item.bind end
   end
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
+  local readLine = ns.readLine
+  function ns.readLine(text)
+    game.reads = (game.reads or 0) + 1
+    return readLine(text)
+  end
   if options.broken then
     assert(ns[options.broken], "there is no function " .. options.broken)
     ns[options.broken] = function() error("broken by the test") end
@@ -336,6 +348,9 @@ local function newGame(options)
   local listButton = find("list button", function(object)
     return object.frameType == "Button" and object.width == 20 and object.parent.parent == tracker.body
   end)
+  local newButton = find('"3 new"', function(object)
+    return object.frameType == "Button" and object.parent == window.content
+  end)
 
   local function click(button, isClickFirst)
     assert(button:IsVisible() and not button.isDisabled, "the button cannot be pressed")
@@ -356,6 +371,13 @@ local function newGame(options)
   end
   local moveMouse = standIns.newMouse()
   function game.pointAtList(isPointed) moveMouse(isPointed and listButton or nil) end
+  -- "3 new" above the list. Before the mouse is on it, it has left the list.
+  function game.pointAtNew(isPointed)
+    if isPointed then game.pointAway() end
+    moveMouse(isPointed and newButton or nil)
+  end
+  function game.holdNew(isHeld) newButton.scripts[isHeld and "OnMouseDown" or "OnMouseUp"](newButton, "LeftButton") end
+  function game.clickNew() click(newButton) end
   -- What a click on a row of the gold history will do. place: in the saved list. Call openHistory before.
   function game.openSaved(place) ns.toggleLoot(history, game.entry(place)) end
   function game.openHistory() ns.toggleHistory(tracker) end
@@ -402,6 +424,7 @@ local function newGame(options)
     triggerEvent(nil, "ColorManager.OnColorDataUpdated")
   end
   game.scroll, game.takeTooltip, game.updateTooltip = list.scroll, tooltip.take, tooltip.update
+  function game.countTooltips() return tooltip.takenCount end
   function game.tooltip() return (tooltip.read():gsub("^ANCHOR_RIGHT ", "")) end
 
   -- What the windows show
@@ -512,6 +535,73 @@ local function newGame(options)
     return result, widths
   end
   function game.countObjects() return #created end
+
+  -- What "3 new" says, "" without it
+  function game.new() return newButton:IsVisible() and newButton.label.text or "" end
+  -- Its arrow, the color of its text and whether it has a strip
+  function game.newLook()
+    local strip = newButton.strip
+    if strip.shown then expectEqual("brightness of the strip", strip.alpha, 0.2) end
+    local color = ({ ["1 0.8 0"] = "gold", ["1 1 1"] = "white" })[newButton.label.textColor]
+    return ("%s, %s%s"):format(newButton.arrow.atlas, color, strip.shown and ", strip" or "")
+  end
+  -- The lines that have lit up since the last time: their numbers from the top down. Each only once
+  function game.flashes()
+    local flashes = {}
+    for index, row in ipairs(list.getRows()) do
+      local restarts = row.flash.restarts or 0
+      row.flash.restarts = 0
+      if restarts > 0 then
+        assert(row.line, "a day lights up")
+        table.insert(flashes, restarts == 1 and index or index .. " again")
+      end
+    end
+    return table.concat(flashes, " ")
+  end
+  -- Of "3 new", its arrow and its text: left, top, width and height from the upper left corner of the content in the
+  -- window, and how high it is to click
+  function game.newPlace()
+    local places = {}
+    for index, object in ipairs({ newButton, newButton.arrow, newButton.label }) do
+      local left, right, top, bottom = edgesOf(object)
+      places[index] = ("%g %g %g %g"):format(left - window:GetLeft() - 18, window:GetTop() - top, right - left,
+        top - bottom)
+    end
+    local insets = newButton.insets
+    expectEqual("what of its width takes no click", insets[1] + insets[2], 0)
+    return ("%s, arrow %s, text %s, click %g"):format(places[1], places[2], places[3],
+      newButton.height - insets[3] - insets[4])
+  end
+  function game.isAtTop() return list.IsAtBegin() end
+  function game.clickLoot() ns.toggleLoot(tracker) end -- as the list button, also while the tracker is closed
+  -- The lines in sight as they are now: [element] = { its row, how often its texts were written, where it stands }
+  function game.lines()
+    local lines = {}
+    for _, row in ipairs(list.getRows()) do
+      local writes = row.day.writes
+      for _, text in ipairs({ row.time, row.name, row.count, row.vendor, row.second }) do
+        writes = writes + (text.writes or 0)
+      end
+      lines[row.element] = { row = row, writes = writes, top = row:GetTop() }
+    end
+    return lines
+  end
+  -- before: from game.lines. Returns how many of the lines that are in sight now and were there before have the same
+  -- frame and were not drawn, and how far they have moved down. Each other one stops the test. mayChange: the number
+  -- of a line that may have been drawn meanwhile, nil for none
+  function game.countKept(before, mayChange)
+    local count, moved = 0, nil
+    for index, row in ipairs(list.getRows()) do
+      local was, is = before[row.element], game.lines()[row.element]
+      if was and index ~= mayChange then
+        expectEqual("the frame of line " .. index, is.row, was.row)
+        expectEqual("how often line " .. index .. " was drawn", is.writes, was.writes)
+        expectEqual("how far line " .. index .. " has moved", was.top - is.top, moved or was.top - is.top)
+        count, moved = count + 1, was.top - is.top
+      end
+    end
+    return count .. " moved by " .. (moved or 0)
+  end
   -- Whether the addon waits for items at this moment
   function game.listensToItems()
     for _, frame in ipairs(created) do
@@ -1520,6 +1610,7 @@ do -- "Over midnight" and "Midnight with the list open"
   expectEqual("a day is not lit", game.lit() .. game.tooltip(), "")
   game.point(2)
   expectEqual("a line below a day", game.lit(), "Coins")
+  game.pointAway()
   game.pass(DAY)
   game.lootCoins(40)
   expectEqual("the third day", game.rows(), "12/23/26\n00:01:00 Coins | 40c\n" .. rows)
@@ -1610,6 +1701,9 @@ do
   expectEqual("the oldest of 1,000", game.row(game.countRows()), "12:00:00 Coins | 1c")
   game.lootCoins(1001)
   expectState("one more", game, "50g 15s 1c | Running | Started 12/21/26, 12:00:00", "", CUT)
+  expectEqual("the oldest stays while the player reads", game.row(game.countRows()), "12:00:00 Coins | 1c")
+  game.scroll(-2000)
+  game.nextTimers()
   expectEqual("the newest", game.row(1), "12:00:00 Coins | 10s 1c")
   game.scroll(2000)
   expectEqual("the oldest of 1,001", game.row(game.countRows()), "12:00:00 Coins | 2c")
@@ -1617,6 +1711,597 @@ do
   game.pass(60)
   game.press("Reset")
   expectState("two notes, still said in the history", game, "50g 15s 1c | Westfall | 12/21/26 00:01:00 Anna", "", CUT)
+end
+
+-- New loot while the list is open: "Newest first, and nothing moves while reading"
+
+-- Reads a line of the session as the player sees it. Written out here and not taken from the addon.
+local function describe(game, text)
+  local time, vendor, _, count, id = text:match("^(%d+) (%S+) (%S+) (%d+) item:(%d+)")
+  local name = "Coins"
+  if id then
+    id = tonumber(id)
+    name = (game.unloaded[id] and "Loading..." or ITEMS[id].name) .. (count == "1" and "" or " x" .. count)
+  else
+    time, vendor = text:match("^(%d+) (%d+)")
+  end
+  local value = vendor == "?" and "Loading..." or vendor == "0" and "No sell price"
+  if not value then
+    local parts = {}
+    for _, unit in ipairs({ { 10000, "g", 1e9 }, { 100, "s", 100 }, { 1, "c", 100 } }) do
+      local coins = math.floor(vendor / unit[1]) % unit[3]
+      if coins > 999 then coins = ("%d,%03d"):format(math.floor(coins / 1000), coins % 1000) end
+      if coins ~= 0 then table.insert(parts, coins .. unit[2]) end
+    end
+    value = table.concat(parts, " ")
+  end
+  return ("%s %s | %s"):format(os.date("!%H:%M:%S", time), name, value), os.date("!%m/%d/%y", time)
+end
+-- What the top of the list has to show for the session, with the days
+local function describeTop(game)
+  local rows, lines = {}, game.session().lines
+  local _, first = describe(game, lines[1])
+  local hasDays, dayBefore = false, nil
+  for _, text in ipairs(lines) do
+    local _, day = describe(game, text)
+    hasDays = hasDays or day ~= first
+  end
+  for place = #lines, 1, -1 do
+    local row, day = describe(game, lines[place])
+    if hasDays and day ~= dayBefore then table.insert(rows, day) end
+    dayBefore = day
+    table.insert(rows, row)
+    if #rows >= 10 then break end
+  end
+  return table.concat(rows, "\n", 1, math.min(#rows, 10))
+end
+
+-- One by one at the top, each lights up once, and no other line is drawn or gets another frame.
+do
+  local game = open()
+  for index = 1, 12 do
+    game.takeWork()
+    local before = game.lines()
+    game.lootCoins(index)
+    expectEqual("rows drawn for line " .. index, (game.takeWork()), 1)
+    expectEqual("the others for line " .. index, game.countKept(before),
+      ("%d moved by %d"):format(math.min(index - 1, 9), index > 1 and 24 or 0))
+    expectEqual("what lights up for line " .. index, game.flashes(), "1")
+    expectEqual("nothing waits after line " .. index, game.new(), "")
+  end
+  expectEqual("the lines that came one by one", game.rows(), describeTop(game))
+  local before = game.lines()
+  game.loot(SILK, 2)
+  expectEqual("an item whose price is there", game.row(1), "12:00:00 Silk Cloth x2 | 3s")
+  expectEqual("the others for that item", game.countKept(before), "9 moved by 24")
+  expectEqual("what lights up for that item", game.flashes(), "1")
+  game.pass(1)
+  game.press("Pause")
+  game.press("Resume")
+  expectEqual("nothing lights up again", game.flashes(), "")
+  game.expectFit("lines that came one by one")
+end
+
+-- "Three lines wait for one item" with the list open: the price changes only their own rows and the sums, also of a
+-- line that is out of sight.
+for _, isReading in ipairs({ false, true }) do
+  local at = isReading and ", while the player reads" or ""
+  local game = open({ unloaded = { SILK } })
+  game.loot(SILK, 4)
+  for index = 1, 7 do game.lootCoins(index) end
+  game.loot(SILK, 1)
+  game.pass(1)
+  game.loot(SWORD)
+  game.loot(SILK, 2)
+  if isReading then game.point(2) end
+  local before, tooltip, tooltips = game.lines(), game.tooltip(), game.countTooltips()
+  game.takeWork()
+  game.flashes()
+  game.arrive(SILK)
+  expectEqual("rows drawn for the price" .. at, (game.takeWork()), 2)
+  expectEqual("the lines after the price" .. at, game.rows(), describeTop(game))
+  expectEqual("the newest after the price" .. at, game.rows(1, 3),
+    "12:00:01 Silk Cloth x2 | 3s\n12:00:01 Gladius | 1g\n12:00:00 Silk Cloth | 1s 50c")
+  for element, line in pairs(before) do -- the two that were drawn have their old frame too
+    expectEqual("the frame of a line" .. at, game.lines()[element].row, line.row)
+    line.writes = game.lines()[element].writes
+  end
+  expectEqual("the places after the price" .. at, game.countKept(before), "10 moved by 0")
+  expectEqual("the price lights nothing up" .. at, game.flashes(), "")
+  expectEqual("the tooltip after the price" .. at, game.tooltip(), tooltip)
+  expectEqual("the tooltip was not made anew" .. at, game.countTooltips(), tooltips)
+  expectEqual("the sum after the price" .. at, game.top():match("^[^|]+"), "1g 10s 78c ")
+  game.scroll(1)
+  expectEqual("the line that was out of sight" .. at, game.row(10), "12:00:00 Silk Cloth x4 | 6s")
+end
+
+-- Two lines with the same text, here one in sight and one below it. Both get their value, each its own.
+do
+  local game = open({ unloaded = { SILK }, hasTSM = true })
+  game.loot(SILK)
+  for index = 1, 9 do game.lootCoins(index) end
+  game.loot(SILK)
+  local lines = game.session().lines
+  expectEqual("the same text", lines[1], lines[11])
+  game.arrive(SILK)
+  expectEqual("the first of the same", game.row(1), "12:00:00 Silk Cloth | 1s 50c | 2s 85c")
+  game.scroll(1)
+  expectEqual("the last of the same", game.row(10), "12:00:00 Silk Cloth | 1s 50c | 2s 85c")
+  expectEqual("the sum of the same", game.top():match("^[^|]+| [^|]+"), "3s 45c | TSM 6s 15c ")
+end
+do -- The price is there when the second one is looted, before the game has reported it: both are counted at once.
+  local game = open({ unloaded = { SILK } })
+  game.loot(SILK)
+  game.unloaded[SILK] = nil
+  game.takeWork()
+  game.loot(SILK)
+  expectEqual("counted at once", game.rows(), "12:00:00 Silk Cloth | 1s 50c\n12:00:00 Silk Cloth | 1s 50c")
+  expectEqual("rows drawn for both", (game.takeWork()), 2)
+  game.arrive(SILK)
+  expectEqual("nothing is left to draw", (game.takeWork()), 0)
+end
+
+-- "Midnight with the list open": the new line, the new day and, the first time, the old day. The others stay.
+do
+  local game = open()
+  game.pass(12 * 3600 - 5)
+  for index = 1, 5 do game.lootCoins(index) end
+  game.pass(10)
+  local before = game.lines()
+  game.takeWork()
+  game.flashes()
+  game.lootCoins(6)
+  expectEqual("the first midnight", game.rows(1, 4),
+    "12/22/26\n00:00:05 Coins | 6c\n12/21/26\n23:59:55 Coins | 5c")
+  expectEqual("the lines of the first midnight", game.rows(), describeTop(game))
+  expectEqual("rows drawn at the first midnight", (game.takeWork()), 3)
+  expectEqual("the others at the first midnight", game.countKept(before), "5 moved by 72")
+  expectEqual("what lights up at midnight", game.flashes(), "2")
+  before = game.lines()
+  game.lootCoins(7)
+  expectEqual("the next one of that day", game.rows(1, 3), "12/22/26\n00:00:05 Coins | 7c\n00:00:05 Coins | 6c")
+  expectEqual("rows drawn for the next one", (game.takeWork()), 1)
+  expectEqual("the day stands still", game.lines()[next(before)] ~= nil, true)
+  expectEqual("what lights up below a day", game.flashes(), "2")
+  game.pass(DAY)
+  game.takeWork()
+  game.lootCoins(8)
+  expectEqual("rows drawn at the second midnight", (game.takeWork()), 2)
+  expectEqual("the lines of the second midnight", game.rows(), describeTop(game))
+end
+
+-- The oldest line goes, with its day if it was the last one of that. If then all are of one day, no day is named.
+do
+  local game = open()
+  game.lootCoins(1)
+  game.pass(DAY)
+  game.lootCoins(2)
+  game.pass(DAY)
+  for index = 3, 1000 do game.lootCoins(index) end
+  expectEqual("three days", game.row(1), "12/23/26")
+  game.lootCoins(1001)
+  game.scroll(2000)
+  expectEqual("two days are left", game.rows(game.countRows() - 2),
+    "12:00:00 Coins | 3c\n12/22/26\n12:00:00 Coins | 2c")
+  game.scroll(-2000)
+  local before = game.lines()
+  game.takeWork()
+  game.lootCoins(1002)
+  expectEqual("one day is left", game.rows(1, 2), "12:00:00 Coins | 10s 2c\n12:00:00 Coins | 10s 1c")
+  -- With the day a place gets free, so one more line comes into sight.
+  expectEqual("rows drawn without the day", (game.takeWork()), 2)
+  expectEqual("the others without the day", game.countKept(before, 10), "8 moved by 0")
+  game.scroll(2000)
+  expectEqual("the oldest of one day", game.rows(game.countRows()), "12:00:00 Coins | 3c")
+end
+
+-- "Reading a tooltip": line, tooltip and strip stay, also when the game builds the tooltip anew, and the sums go on.
+-- Then the lines come in, in each of the ways, once and in their order.
+
+local NEW_ITEMS = "12:00:09 Gladius | 1g\n12:00:09 Coins | 2s"
+for name, way in pairs({
+  ["the mouse leaves a line"] = { row = 3, leave = function(game) game.pointAway() end },
+  ["the mouse leaves the empty part"] = { row = "list", down = 100, count = 4,
+    leave = function(game) game.pointAway() end },
+  ["the wheel goes to the top, and the mouse leaves"] = { row = 3, scroll = 4, leave = function(game)
+    game.scroll(-4)
+    game.nextFrame()
+    game.nextTimers()
+    expectEqual("at the top with the mouse on it", game.new(), "2 new")
+    game.pointAway()
+  end },
+  ["the scroll bar goes to the top"] = { scroll = 4, leave = function(game) game.scroll(-4) end },
+  ["a click"] = { scroll = 4, isAtOnce = true, leave = function(game)
+    game.pointAtNew(true)
+    game.takeSounds()
+    game.clickNew()
+    expectEqual("the sound of the click", game.takeSounds(), "scroll")
+  end },
+}) do
+  for _, leavesAtOnce in ipairs({ false, true }) do
+    local at = ", " .. name .. (leavesAtOnce and ", heard at once" or "")
+    local game = open({ hasTSM = true })
+    game.leavesAtOnce = leavesAtOnce
+    for index = 1, way.count or 15 do game.loot(index % 2 == 0 and SWORD or SILK) end
+    game.pass(9)
+    if way.scroll then game.scroll(way.scroll) end
+    if way.row then game.point(way.row, 0, way.down) end
+    local before, rows, lit = game.lines(), game.rows(), game.lit()
+    local tooltip, tooltips, top = game.tooltip(), game.countTooltips(), game.top()
+    expectEqual("the tooltip before" .. at, tooltip ~= "", type(way.row) == "number")
+    game.takeWork()
+    game.flashes()
+    game.lootCoins(200)
+    expectEqual("one waits" .. at, game.new(), "1 new")
+    game.loot(SWORD)
+    game.nextFrame()
+    game.nextTimers()
+    expectEqual("two wait" .. at, game.new(), "2 new")
+    expectEqual("the lines while they wait" .. at, game.rows(), rows)
+    expectEqual("rows drawn while they wait" .. at, (game.takeWork()), 0)
+    expectEqual("the frames while they wait" .. at, game.countKept(before),
+      ("%d moved by 0"):format(way.count or 10))
+    expectEqual("the strip while they wait" .. at, game.lit(), lit)
+    expectEqual("the tooltip while they wait" .. at, game.tooltip(), tooltip)
+    expectEqual("the tooltip is not made anew" .. at, game.countTooltips(), tooltips)
+    game.updateTooltip()
+    expectEqual("the tooltip built anew by the game" .. at, game.tooltip(), tooltip)
+    assert(game.top() ~= top, "the sums stand still" .. at)
+    expectEqual("the sums" .. at, game.top():match("^[^|]+"), way.count and "3g 5s " or "8g 14s ")
+    expectEqual("nothing lights up yet" .. at, game.flashes(), "")
+
+    way.leave(game)
+    if not way.isAtOnce then
+      expectEqual("not before the next frame" .. at, game.new(), "2 new")
+      game.nextTimers()
+    end
+    expectEqual("nothing waits any more" .. at, game.new(), "")
+    expectEqual("the lines have come in" .. at, (game.rows(1, 2):gsub(" | [^|\n]+%f[\n%z]", "")), NEW_ITEMS)
+    expectEqual("what lights up" .. at, game.flashes(), "1 2")
+    game.scroll(100)
+    expectEqual("the last line" .. at, game.row(game.countRows()), "12:00:00 Silk Cloth | 1s 50c | 2s 85c")
+    expectEqual("how many lines there are" .. at, #game.session().lines, (way.count or 15) + 2)
+    game.scroll(-100)
+    game.pointAway()
+    game.nextTimers()
+    expectEqual("they came in once" .. at, game.rows(3, 3), "12:00:00 "
+      .. (way.count and "Gladius | 1g | 24g" or "Silk Cloth | 1s 50c | 2s 85c"))
+    expectEqual("nothing lights up again" .. at, game.flashes(), "")
+    expectEqual("no timer goes on" .. at, game.nextTimers(), 0)
+  end
+end
+
+-- "Scrolled down", how "3 new" looks and where it stands: 17 for the arrow, 5, and 5 letters of 5, 6 more on each side
+-- for the strip. In the line of the heads, which begins at 20 + 8 + 26 + 16 + 14 + 8 and is 18 high, and 24 to click.
+-- At 200% it begins at 20 + 8 + 50 + 28 + 24 + 8 and is 28 high.
+do
+  local game = open()
+  for index = 1, 30 do game.lootCoins(index) end
+  game.scroll(7)
+  local rows = game.rows()
+  for index = 31, 33 do game.lootCoins(index) end
+  expectEqual("scrolled down", game.new() .. "\n" .. game.rows(), "3 new\n" .. rows)
+  expectEqual("at rest", game.newLook(), "minimal-scrollbar-small-arrow-top, gold")
+  game.pointAtNew(true)
+  expectEqual("pointed at", game.newLook(), "minimal-scrollbar-small-arrow-top-over, white, strip")
+  game.nextTimers()
+  game.holdNew(true)
+  expectEqual("held", game.newLook(), "minimal-scrollbar-small-arrow-top-down, white, strip")
+  game.holdNew(false)
+  expectEqual("let go", game.newLook(), "minimal-scrollbar-small-arrow-top-over, white, strip")
+  expectEqual("the place", game.newPlace(), "-6 92 59 18, arrow 0 95.5 17 11, text 22 96 25 10, click 24")
+  game.set("scale", 2)
+  expectEqual("the Text Size lets them in", game.new() .. "\n" .. game.rows(), "\n" .. describeTop(game))
+  game.scroll(7)
+  for index = 34, 36 do game.lootCoins(index) end
+  expectEqual("the place at 200%", game.newPlace(), "-6 138 84 28, arrow 0 146.5 17 11, text 22 142 50 20, click 28")
+  game.pointAtNew(true)
+  game.clickNew()
+  expectEqual("the top after the click", game.rows(), describeTop(game))
+  expectEqual("three light up", game.flashes(), "1 2 3")
+  game.scroll(7)
+  game.pointAtNew(false)
+  game.lootCoins(37)
+  expectEqual("at rest when it comes again", game.newLook(), "minimal-scrollbar-small-arrow-top, gold")
+end
+
+-- "Reset while lines wait", and closed and opened while they wait
+do
+  local game = open()
+  for index = 1, 12 do game.lootCoins(index) end
+  game.pass(60)
+  game.scroll(2)
+  for index = 13, 15 do game.lootCoins(index) end
+  local expected = describeTop(game)
+  game.clickList()
+  game.clickList()
+  expectEqual("opened again", game.new() .. "\n" .. game.rows(), "\n" .. expected)
+  game.scroll(2)
+  for index = 16, 18 do game.lootCoins(index) end
+  expectEqual("three wait before Reset", game.new(), "3 new")
+  expected = describeTop(game)
+  game.press("Reset")
+  expectEqual("Reset lets them in", game.new() .. "\n" .. game.rows(), "\n" .. expected)
+  expectEqual("the saved session has them", #game.entry(1).lines, 18)
+  -- The next session begins from nothing, and a saved one shows no "new".
+  game.press("Start")
+  game.scroll(2)
+  game.lootCoins(5)
+  expectEqual("beside a saved session", game.new() .. "\n" .. game.top():match("^[^|]+"), "\n1s 71c ")
+  game.clickList()
+  expectEqual("the next session", game.new() .. "\n" .. game.rows(), "\n12:01:00 Coins | 5c")
+end
+
+-- Pause and Resume let nothing in, and the list stays where it is.
+do
+  local game = open()
+  for index = 1, 12 do game.lootCoins(index) end
+  game.scroll(2)
+  game.lootCoins(13)
+  local rows = game.rows()
+  game.press("Pause")
+  expectEqual("paused while one waits", game.new() .. "\n" .. game.rows(), "1 new\n" .. rows)
+  game.press("Resume")
+  game.lootCoins(14)
+  expectEqual("resumed while one waits", game.new() .. "\n" .. game.rows(), "2 new\n" .. rows)
+  game.scroll(-2)
+  game.nextTimers()
+  expectEqual("both have come in", game.rows(), describeTop(game))
+end
+
+-- More than ten and more than 1,000 that wait: everything is drawn anew, and what is in sight of them lights up.
+for count, flashes in pairs({
+  [10] = "1 2 3 4 5 6 7 8 9 10", [11] = "1 2 3 4 5 6 7 8 9 10", [1005] = "1 2 3 4 5 6 7 8 9 10",
+}) do
+  local game = open()
+  game.lootCoins(77)
+  game.lootCoins(88)
+  game.point(1)
+  local before = game.lines()
+  for index = 1, count do game.lootCoins(index) end
+  expectEqual(count .. " wait", game.new(), count .. " new")
+  expectEqual("the lines while they wait, " .. count, game.countKept(before), "2 moved by 0")
+  game.flashes()
+  game.takeWork()
+  game.pointAway()
+  game.nextTimers()
+  expectEqual(count .. " have come in", game.rows(), describeTop(game))
+  expectEqual("what lights up of them, " .. count, game.flashes(), flashes)
+  expectEqual("rows drawn for them, " .. count, (game.takeWork()), 10)
+  expectEqual("the note, " .. count, game.note(), count > 1000 and CUT or "")
+  game.scroll(2000)
+  expectEqual("the oldest, " .. count, game.row(10), count > 1000 and "12:00:00 Coins | 6c" or "12:00:00 Coins | 77c")
+end
+
+-- The first line of a session, with the mouse on the empty list: it waits too.
+do
+  local game = open()
+  game.point("list")
+  game.lootCoins(5)
+  expectState("the first one waits", game, "5c | Running | Started 12/21/26, 12:00:00", NOTHING_YET, "")
+  expectEqual("the first one is new", game.new(), "1 new")
+  game.pointAway()
+  game.nextTimers()
+  expectState("the first one", game, "5c | Running | Started 12/21/26, 12:00:00", "", "", "12:00:00 Coins | 5c")
+  expectEqual("the first one lights up", game.flashes(), "1")
+end
+
+-- "No column SHALL get narrower", and a wider one waits too: a new line and a price that needs it. 123,456g 78s 90c has
+-- 16 letters of 7, five more than there is room for.
+do
+  ITEMS[11] = { name = "Shadowfang", quality = 4, price = 1234567890, bind = NONE }
+  local wider = WIDTH + 5 * 7 .. " " .. HEIGHT
+  local game = open()
+  game.lootCoins(5)
+  game.point(1)
+  game.loot(11)
+  expectEqual("a wide line waits", game.size() .. " " .. game.new(), WIDTH .. " " .. HEIGHT .. " 1 new")
+  game.pointAway()
+  game.nextTimers()
+  expectEqual("the column gets wider with it", game.size() .. " " .. game.row(1),
+    wider .. " 12:00:00 Shadowfang | 123,456g 78s 90c")
+  expectEqual("the wide line lights up", game.flashes(), "1")
+  game.expectFit("a wider column")
+  for index = 1, 1000 do game.lootCoins(index) end
+  assert(not table.concat(game.session().lines, "\n"):find("item:11", 1, true), "the wide line is still there")
+  expectEqual("the column stays", game.size(), wider)
+  game.takeWork()
+  game.loot(11)
+  expectEqual("the next one has room", (game.takeWork()), 1)
+
+  game = open({ unloaded = { 11, SILK } })
+  game.loot(SILK)
+  game.loot(11)
+  game.lootCoins(5)
+  game.point(3)
+  local before = game.lines()
+  game.takeWork()
+  game.arrive(11)
+  expectEqual("a price without room waits", game.size() .. "\n" .. game.rows(), WIDTH .. " " .. HEIGHT
+    .. "\n12:00:00 Coins | 5c\n12:00:00 Shadowfang | Loading...\n12:00:00 Loading... | Loading...")
+  expectEqual("the lines around it", game.countKept(before, 2), "2 moved by 0")
+  game.arrive(SILK)
+  expectEqual("another price comes meanwhile", game.row(3), "12:00:00 Silk Cloth | 1s 50c")
+  expectEqual("nothing is new", game.new(), "")
+  game.pointAway()
+  game.nextTimers()
+  expectEqual("its value with the wider column", game.size() .. "\n" .. game.rows(), wider .. "\n" .. describeTop(game))
+  expectEqual("nothing is new, so nothing lights up", game.flashes(), "")
+  game.takeWork()
+  game.lootCoins(6)
+  expectEqual("the next line is one row again", (game.takeWork()), 1)
+
+  -- At its top and without the mouse the column gets wider at once.
+  game = open({ unloaded = { 11 } })
+  game.loot(11)
+  game.arrive(11)
+  expectEqual("at once", game.size() .. " " .. game.row(1), wider .. " 12:00:00 Shadowfang | 123,456g 78s 90c")
+  ITEMS[11] = nil
+end
+
+-- TSM gets its prices while the player reads: the second column waits as well. Nobody has clicked. A saved session too
+for _, isSaved in ipairs({ false, true }) do
+  local at = isSaved and ", a saved session" or ""
+  local lines = {}
+  for index = 1, 15 do lines[index] = HOUR_AGO + index .. " " .. index end
+  local game = openHistoryWith({ newEntry({ lines = lines, secondMore = 0 }) }, { hasTSM = "without prices" })
+  game.press("Start")
+  for index = 1, 15 do game.lootCoins(index) end
+  if isSaved then game.openSaved(1) else game.clickList() end
+  game.scroll(3)
+  game.point(2)
+  local before = game.lines()
+  game.takeWork()
+  game.givePrices()
+  game.pass(10)
+  game.lootCoins(16)
+  expectEqual("the lines when TSM comes" .. at, game.countKept(before), "10 moved by 0")
+  expectEqual("rows drawn when TSM comes" .. at, (game.takeWork()), 0)
+  expectEqual("the head when TSM comes" .. at, game.heads(), "Sell Price")
+  expectEqual("what waits when TSM comes" .. at, game.new(), isSaved and "" or "1 new")
+  game.scroll(-3)
+  game.pointAway()
+  game.nextTimers()
+  expectEqual("the second column" .. at, game.heads() .. "\n" .. game.row(1), "Vendor | TSM\n"
+    .. (isSaved and "11:00:15 Coins | 15c | 15c" or "12:00:10 Coins | 16c | 16c"))
+  expectEqual("what lights up with it" .. at, game.flashes(), isSaved and "" or "1")
+  game.takeWork()
+  game.lootCoins(17)
+  expectEqual("the next line after TSM came" .. at, (game.takeWork()), isSaved and 0 or 1)
+end
+
+-- TSM is found in the middle of a loot message, which draws the list anew: the line comes in once.
+for _, isTrackerOpen in ipairs({ true, false }) do
+  for _, loot in ipairs({ "lootCoins", "loot" }) do
+    local game = open({ hasTSM = "without prices" })
+    game.lootCoins(3)
+    if not isTrackerOpen then game.type("tracker") end
+    game.givePrices()
+    game[loot](loot == "loot" and SILK or 5)
+    expectEqual("TSM comes with a line, " .. loot .. (isTrackerOpen and "" or ", without the tracker"), game.rows(),
+      (loot == "loot" and "12:00:00 Silk Cloth | 1s 50c | 2s 85c" or "12:00:00 Coins | 5c | 5c")
+        .. "\n12:00:00 Coins | 3c | 3c")
+    game.lootCoins(7)
+    expectEqual("the next line, " .. loot, game.row(1) .. game.countRows(), "12:00:00 Coins | 7c | 7c3")
+  end
+end
+
+-- The switch for TSM while lines wait: the columns change at once, and the list starts at its top.
+do
+  local game = open({ hasTSM = true })
+  for index = 1, 12 do game.lootCoins(index) end
+  game.scroll(2)
+  game.lootCoins(13)
+  game.switchTSM(false)
+  expectEqual("the switch lets them in", game.new() .. "\n" .. game.rows(), "\n" .. describeTop(game))
+  game.lootCoins(14)
+  expectEqual("the one after the switch", game.rows(), describeTop(game))
+end
+
+-- A line that is no longer kept while the player reads at the end of the list. It goes when the others come in.
+do
+  local game = open({ unloaded = { SILK } })
+  game.loot(SILK)
+  for index = 2, 1000 do game.lootCoins(index) end
+  game.scroll(2000)
+  game.lootCoins(1001)
+  game.arrive(SILK)
+  expectEqual("cut while the player reads", game.row(10), "12:00:00 Silk Cloth | Loading...")
+  expectEqual("the sum has it", game.session().items, 150)
+  game.clickNew()
+  game.scroll(2000)
+  expectEqual("gone with the next one", game.row(10), "12:00:00 Coins | 2c")
+end
+
+-- A whole evening at random: loot of every kind, prices that come late, pauses, midnights, the mouse on the lines, on
+-- the empty part and away, the wheel, the scroll bar and the click. While the player reads, nothing moves. As soon as
+-- they stop, the list shows what the session has, each line once and with its value.
+do
+  local seed = 20261227
+  local function random(count) -- the same everywhere, unlike math.random
+    seed = (seed * 16807) % 2147483647
+    return seed % count + 1
+  end
+  local readCount, letInCount = 0, 0
+  for evening = 1, 30 do
+    local game = open({ unloaded = { SILK, SWORD, DUST, EAR, SKULL } })
+    game.leavesAtOnce = evening % 2 == 0
+    if evening % 3 == 0 then game.type("tracker") end
+    local isPaused, onList, expectedNew = false, false, 0
+    for step = 1, 120 do
+      local at = ("evening %d, step %d"):format(evening, step)
+      local before, tooltips = game.lines(), game.countTooltips()
+      local isReading, linesBefore = onList or not game.isAtTop(), #game.session().lines
+      local action, mayMove = random(16), false
+      if action <= 4 then
+        game.lootCoins(random(20000))
+      elseif action <= 7 then
+        game.loot(({ SILK, SWORD, DUST, EAR, SKULL })[random(5)], random(3))
+      elseif action == 8 then
+        if random(3) == 1 then game.arrive(({ SILK, SWORD, DUST, EAR, SKULL })[random(5)]) end
+      elseif action == 9 then
+        game.pass(random(3) == 1 and 7 * 3600 or 1)
+      elseif action == 10 and evening % 3 > 0 then
+        game.press(isPaused and "Resume" or "Pause")
+        isPaused = not isPaused
+      elseif action <= 12 then
+        if game.countRows() > 0 then
+          game.point(random(game.countRows()))
+          onList = true
+        end
+        tooltips = game.countTooltips()
+      elseif action == 13 then
+        game.scroll(random(12) - 6)
+        mayMove = true
+      elseif action == 14 and game.new() ~= "" then
+        game.pointAtNew(true)
+        game.nextTimers()
+        if game.new() ~= "" then game.clickNew() end
+        game.pointAtNew(false)
+        onList, mayMove = false, true
+      else
+        game.pointAway()
+        onList, mayMove = false, true
+      end
+
+      expectedNew = expectedNew + #game.session().lines - linesBefore
+      if isReading and not mayMove then
+        for element, line in pairs(before) do -- a price or a name may have been written into its own line
+          local is = game.lines()[element]
+          assert(is and is.row == line.row and is.top == line.top, at .. ": a line has moved")
+        end
+        if onList and action <= 10 then expectEqual(at .. ", the tooltip", game.countTooltips(), tooltips) end
+        readCount = readCount + 1
+      end
+      game.nextFrame()
+      game.nextTimers()
+      if onList or not game.isAtTop() then
+        expectEqual(at .. ", what waits", game.new(), expectedNew > 0 and expectedNew .. " new" or "")
+      else
+        if expectedNew > 0 then letInCount = letInCount + 1 end
+        expectedNew = 0
+        expectEqual(at .. ", nothing waits", game.new(), "")
+        if #game.session().lines > 0 then expectEqual(at .. ", the lines", game.rows(), describeTop(game)) end
+      end
+    end
+
+    -- At the end all of it, down to the last line, is as a window that opens shows it.
+    game.pointAway()
+    game.scroll(-1000)
+    game.nextTimers()
+    local pages = {}
+    for page = 0, 12 do
+      pages[page] = game.rows()
+      game.scroll(10)
+    end
+    game.closeWithX()
+    game.clickLoot()
+    for page = 0, 12 do
+      expectEqual(("evening %d, page %d"):format(evening, page), pages[page], game.rows())
+      game.scroll(10)
+    end
+  end
+  assert(readCount > 500 and letInCount > 100, ("too little was played: %d, %d"):format(readCount, letInCount))
 end
 
 -- "Lists of the last 20 sessions". The first entry stands on top.
@@ -1713,7 +2398,7 @@ do
 end
 
 -- What it costs to open a list of 1,000 lines with values of every length: at most 12 rows drawn and 100 widths asked
--- for. And while the window is closed, loot costs nothing in here.
+-- for.
 for _, hasTSM in ipairs({ false, true }) do
   local at = hasTSM and " with TSM" or ""
   local lines, copper = {}, 1
@@ -1737,28 +2422,92 @@ for _, hasTSM in ipairs({ false, true }) do
   for _ = 1, 100 do game.scroll(10) end
   game.expectFit("the end of 1,000 lines" .. at)
   expectEqual("the last of 1,000 lines" .. at, game.row(10):match("^%S+"), "11:00:01")
-
-  game.press("Start")
-  for _ = 1, 20 do game.loot(SILK) end
-  game.closeWithX()
-  game.type("tracker") -- whose own widths would be counted too
-  game.takeWork()
-  objects = game.countObjects()
-  game.loot(SILK)
-  game.lootCoins(5)
-  drawn, widths = game.takeWork()
-  expectEqual("the work for loot while the window is closed" .. at, drawn .. " " .. widths, "0 0")
-  expectEqual("new frames and texts while it is closed" .. at, game.countObjects(), objects)
 end
 
--- "The amounts come first". The same evening with the window closed, open, and with an error in each function of the
--- window that the tracker calls, or in what the window needs of others: amounts, lines and tracker are the same.
+-- What each message costs in this window: the same with a list of 1 line, of 12 and of 1,000, where one goes for each
+-- that comes. The tracker is closed, because its own work would be counted too.
+-- Asked for are the widths of the number, of the sum below it, of the name and of the count, or of "3 new". Only a
+-- value of 100 gold or more, with more digits than any in the list, needs one more for each column.
 do
-  local function playEvening(options, isClosed)
+  local printed = {}
+  for _, hasTSM in ipairs({ false, true }) do
+    local more = hasTSM and 1 or 0 -- widths for the sum by TSM
+    for _, count in ipairs({ 1, 12, 1000 }) do
+      local at = (", %d lines%s"):format(count, hasTSM and " with TSM" or "")
+      local lines = {}
+      for index = 1, count do lines[index] = NOON - 1 .. " " .. index end
+      local saved = updated({ coins = count * (count + 1) / 2, listed = count * (count + 1) / 2, lines = lines,
+        runningSince = 1, startedAt = NOON - 1 })
+      saved.character.trackerWindow.isOpen = false
+      local game = newGame({ saved = saved, arrival = "reload", hasTSM = hasTSM, unloaded = { DUST, EAR } })
+      expectEqual("the tracker is closed" .. at, game.BaggregateTracker:IsShown(), false)
+
+      -- drawn, widths: what the messages may cost at most. Every one of them reads as many lines, however many there
+      -- are, and makes no new frame once there are 12.
+      local function expectWork(what, act, drawn, widths, reads)
+        game.takeWork()
+        game.reads, game.writes = 0, 0
+        local objects = game.countObjects()
+        act()
+        local ownDrawn, ownWidths = game.takeWork()
+        expectEqual("rows drawn, " .. what .. at, ownDrawn, drawn)
+        expectEqual("widths, " .. what .. at, ownWidths, widths)
+        expectEqual("lines read, " .. what .. at, game.reads, reads)
+        if count > 1 then expectEqual("new frames, " .. what .. at, game.countObjects(), objects) end
+        if hasTSM and count == 1000 then
+          table.insert(printed, ("%s: %d rows drawn, %d widths, %d lines read"):format(what, ownDrawn, ownWidths,
+            game.reads))
+        end
+      end
+      local function lootCoins() game.lootCoins(500) end
+      local function lootItem() game.loot(SILK, 3) end
+
+      expectWork("coins, window closed", lootCoins, 0, 0, 0)
+      expectWork("an item, window closed", lootItem, 0, 0, 0)
+      expectEqual("texts written while it is closed" .. at, game.writes, 0)
+      game.clickLoot()
+      for _ = 1, 3 do game.loot(CLOTH, 2) end -- so that the rows are there
+      -- A line is read when it is asked whether its value has room, when it is put in, and when its row is drawn.
+      expectWork("coins", lootCoins, 1, 2 + more, 3)
+      expectWork("an item", lootItem, 1, 3 + more, 3)
+      expectWork("an item without its price", function() game.loot(DUST, 2) end, 1, 3 + more, 3)
+      game.loot(DUST, 5)
+      expectWork("its price, two lines", function() game.arrive(DUST) end, 2, 5 + more, 4)
+      game.pass(13 * 3600)
+      expectWork("the first midnight", lootItem, 3, 3 + more, 3)
+      expectWork("the next one of that day", lootItem, 1, 3 + more, 3)
+      game.pass(DAY)
+      expectWork("another midnight", lootItem, 2, 3 + more, 3)
+      game.lootCoins(8888888888)
+      expectWork("many digits for the first time", function() game.lootCoins(12340000) end, 1, 3 + 2 * more, 3)
+      expectWork("many digits once more", function() game.lootCoins(56780000) end, 1, 2 + more, 3)
+
+      game.loot(EAR, 2)
+      game.point(3)
+      expectWork("coins, while the player reads", lootCoins, 0, 2 + more, 0)
+      expectWork("an item, while the player reads", lootItem, 0, 2 + more, 0)
+      expectWork("a price, while the player reads", function() game.arrive(EAR) end, 1, 4 + more, 2)
+      expectWork("both come in", function()
+        game.pointAway()
+        game.nextTimers()
+      end, 2, 4 + more, 6)
+      expectEqual("the lines after all of it" .. at, game.rows():gsub(" | [^|\n]+%f[\n%z]", hasTSM and "" or "%0"),
+        describeTop(game))
+    end
+  end
+  print("Each with 1,000 lines and TSM. " .. table.concat(printed, "; "))
+end
+
+-- "The amounts come first". The same evening with the window closed, open, while the player reads in it, and with an
+-- error in each function of the window that the tracker calls, or in what the window needs of others: amounts, lines
+-- and tracker are the same.
+do
+  local function playEvening(options, isClosed, isReading)
     options.hasTSM, options.unloaded = true, { SILK }
     local game = newGame(options)
     game.press("Start")
     if not isClosed then game.clickList() end
+    if isReading then game.point("list") end
     game.pass(30)
     game.lootCoins(12345)
     game.loot(SILK, 2)
@@ -1784,6 +2533,7 @@ do
   -- 12345 + 77 in coins, 300 + 10000 + 2100 in items
   assert(expected:find("\n24822 ", 1, true), "the evening was not played: " .. expected)
   expectEqual("the evening with the list open", (playEvening({})), expected)
+  expectEqual("the evening while the player reads", (playEvening({}, false, true)), expected)
   for _, broken in ipairs({ "followLoot", "drawLoot", "followReset", "formatDay", "drawZone", "layOutList" }) do
     local result, errors = playEvening({ broken = broken })
     expectEqual("the evening with an error in " .. broken, result, expected)

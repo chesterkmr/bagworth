@@ -539,8 +539,10 @@ end
 -- middle.
 function ns.fillSecondLine(line, text)
   local height = ns.scale(ROW_TEXT)
-  line:SetWidth(ns.measureWidest(line.name, { ns.TSM }) + ns.scale(GAP_IN_SECOND_LINE_TEXT)
-    + ns.measureSums(line.sum, height, { text }))
+  if line.textHeight ~= height then -- once for each Text Size, because this runs with every loot
+    line.textHeight, line.nameWidth = height, ns.measureWidest(line.name, { ns.TSM })
+  end
+  line:SetWidth(line.nameWidth + ns.scale(GAP_IN_SECOND_LINE_TEXT) + ns.measureSums(line.sum, height, { text }))
   line.sum:SetText(text)
   ns.hangSum(line.sum, height, "RIGHT", line, "RIGHT", 0, 0)
 end

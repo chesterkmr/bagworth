@@ -30,6 +30,8 @@ local BESIDE = {
   -- columns "Vendor" and "TSM" with their heads
   ["listIcon lootTime"] = 10, ["listIcon listName"] = 6, ["listName value"] = 12, ["count value"] = 12,
   ["value value"] = 16, ["head head"] = 16,
+  -- "3 new" above the list: from its arrow to its text, and to the first head as from a name to its value
+  ["arrow newWord"] = 5, ["head newWord"] = 12,
 }
 -- the same, but times the Text Size: from the word "TSM" to its sum in the line below the number, and in the list of
 -- loot from a name to its count
@@ -153,6 +155,7 @@ local LANGUAGES = {
 --   playSessions(gold, xp): both trackers take over these saved sessions and draw them, nil for the one before
 --   playHistories(gold, xp): both histories open with these entries
 --   openLoot(entry): the list of loot opens anew with this entry, nil for the session of the gold tracker
+--   lootCoins(): the running session gets 5 copper
 --   has24Hours: how the clock of the game is set, for a test to change before openLoot
 -- } and in the fields tracker, xp, history, xpHistory and loot the five windows.
 local function newGame(language)
@@ -372,6 +375,7 @@ local function newGame(language)
     ns.toggleLoot(game.tracker, entry)
   end
   game.closeLoot = ns.closeLoot
+  function game.lootCoins() fire("CHAT_MSG_MONEY", "You loot 5 Copper") end
   function game.press(button) button.scripts.OnClick(button, "LeftButton", false) end
   return game
 end
@@ -563,6 +567,13 @@ local function describeLoot(game, window)
   addZone(parts, zone, "the session")
   parts.add(vendorHead, "head", "the head of the first values", "heads")
   parts.add(secondHead, "head", "the head of the second values", "heads")
+  local newButton = findAll(game, function(object)
+    return object.frameType == "Button" and object.parent == content
+  end)[1]
+  parts.known[newButton] = true
+  parts.add(newButton.arrow, "arrow", 'the arrow of "3 new"', "heads")
+  parts.add(newButton.label, "newWord", '"3 new"', "heads")
+  parts.newWord = newButton.label
   local allFacts = findAll(game, function(object) return object.parent == content and rawget(object, "day") end)
   addFacts(parts, allFacts[1], "the session")
   local started, note = unpack(textsIn("BaggregateFontHighlightSmall"))
@@ -1112,6 +1123,18 @@ local function playLoot(game, language)
         game.playSessions(newLoot(true, { items = amount, secondMore = 1234567 }))
         game.openLoot()
         measureList("a sum of " .. amount)
+      end
+      -- What waits while the player reads. Four digits only once for each language, because each one is looted here.
+      local isLongest = case.size == "gigantic" and hasTSM and has24Hours
+      game.playSessions(newLoot(true, { items = gold(88888, 88, 88), lines = { unpack(lines) } }))
+      game.openLoot()
+      window.list.scroll(5)
+      for index = 1, isLongest and 1000 or 3 do
+        game.lootCoins()
+        if index <= 3 or index == 1000 then
+          measureList(index .. " new", #lines)
+          assert(parts.newWord:IsVisible() and parts.newWord.text == index .. " new", "nothing waits")
+        end
       end
       game.playSessions(newSession(30))
       game.press(game.tracker.resetButton)

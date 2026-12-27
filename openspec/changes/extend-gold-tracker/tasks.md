@@ -75,8 +75,8 @@ Files: `LootWindow.lua` (new), `Baggregate.toc`, `UI.lua`, `HistoryWindow.lua`, 
 
 Files: `LootWindow.lua`, `Tracker.lua`, `tests/loot_test.lua`, `tests/own_frames.lua`, `tests/window_spacing_test.lua` ("3 new").
 
-- [ ] 7.1 New lines come in one by one at the top, light up once, and what is above 1,000 goes (decision 13). Prices that arrive change only their own rows and the sums. Verify every other row is the same frame as before and was not drawn, "Three lines wait for one item" with the list open, two lines with the same text, and "Midnight with the list open"
-- [ ] 7.2 Waiting and "3 new" (sheet, "New lines"). Verify every scenario of "Newest first, and nothing moves while reading", that the tooltip is not closed and not made anew by loot, each of the four ways in which waiting lines come in, a list too short to scroll with the mouse in its empty part, more than ten that wait, more than 1,000 that wait, and that no column gets narrower
+- [x] 7.1 New lines come in one by one at the top, light up once, and what is above 1,000 goes (decision 13). Prices that arrive change only their own rows and the sums. Verify every other row is the same frame as before and was not drawn, "Three lines wait for one item" with the list open, two lines with the same text, and "Midnight with the list open"
+- [x] 7.2 Waiting and "3 new" (sheet, "New lines"). Verify every scenario of "Newest first, and nothing moves while reading", that the tooltip is not closed and not made anew by loot, each of the four ways in which waiting lines come in, a list too short to scroll with the mouse in its empty part, more than ten that wait, more than 1,000 that wait, and that no column gets narrower
 - [ ] 7.3 Verify every number of the table in decision 14 by counting in `tests/loot_test.lua`, with the window closed and open, and that `tests/loot_test.lua` takes less than 10 seconds here. Verify all checks pass
 
 ## 8. The gold history
