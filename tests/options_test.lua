@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit tests/options_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, opens the two pages of
 -- the addon in the game's options, clicks and points at what is on them, answers their questions, and looks at what
--- they show and save and at what becomes of the other windows. Also at the ways to the pages. What the TOC lets the
+-- they show and save and at what becomes of the other windows. Also at the ways to the pages, and in all windows and on
+-- both pages at whether each place with a price from TradeSkillMaster says where that comes from. What the TOC lets the
 -- game save is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
@@ -24,6 +25,9 @@ local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "
 local SLOT_SIZE = 37
 local TSM = "Auction prices" -- the label of its switch on the page of the price row
 local TRACKER_TSM = "Gold tracker, " .. TSM -- the one on the first page, which has the same label
+-- Where its prices come from: beside a switch that can be used, and at the end of both explanations
+local CREDIT = "Pricing data from TradeSkillMaster (tradeskillmaster.com)"
+local CREDIT_BELOW = "\n\nPricing data from TradeSkillMaster\ntradeskillmaster.com"
 -- The signs of the first preview, by their picture
 local SIGNS = {
   ["bags-junkcoin"] = "coin", QuestNormal = "!", ["Warfronts-BaseMapIcons-Empty-Armory"] = "shield",
@@ -358,6 +362,7 @@ local function newGame(saved, arrival, fields, texts)
   end
   function Own:IsMouseOver() return self == pointed end
   function Own:IsMouseMotionFocus() return self == pointed end
+  game.pointer = standIns.newPointer(created, edgesOf, game.pointAt) -- by its place, where nothing overlaps
   function game.type(text) slashCommands.BAGGREGATE(text) end
   -- What the sounds since the last call were
   function game.takeSounds()
@@ -541,14 +546,17 @@ local function newGame(saved, arrival, fields, texts)
     return (game.box(label).isChecked and "on" or "off") .. (note ~= "" and " (" .. note .. ")" or "")
   end
   -- The same for a switch for TradeSkillMaster, with "gray" before it while the player cannot use it. Stops if only a
-  -- part of it is gray. label: TRACKER_TSM, or TSM if left out
+  -- part of it is gray, and if the note beside one that can be used does not say where the prices come from.
+  -- label: TRACKER_TSM, or TSM if left out
   function game.readTSM(label)
     label = label or TSM
     local box = game.box(label)
     local isGray = box.isDisabled
     expectEqual("color of the label", game.label(label).textColor, isGray and "0.5 0.5 0.5" or "1 0.8 0")
     expectEqual("how much color the box has lost", box.desaturation, isGray and 1 or 0)
-    return (isGray and "gray, " or "") .. readBox(label)
+    if isGray then return "gray, " .. readBox(label) end
+    expectEqual("the note beside the switch " .. label, game.note(label), CREDIT)
+    return box.isChecked and "on" or "off"
   end
   -- The first page without its switch for TradeSkillMaster
   function game.read()
@@ -1392,7 +1400,8 @@ local EXPLANATIONS = {
   [TSM] = 'Adds a second line, "Auction", to the price row: the market value of your items, from the addon '
     .. "TradeSkillMaster.\n\n"
     .. "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken "
-    .. "off.\n\nThe prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload.",
+    .. "off.\n\nThe prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload."
+    .. CREDIT_BELOW,
   ["Price row"] = "Its signs, its prices, its size and whether it opens with the bags are on a page of their own.",
   ["Item signs"] = table.concat({
     SIGNS_EXPLAINED,
@@ -1419,7 +1428,7 @@ local EXPLANATIONS = {
     .. "vendor.\n\n"
     .. "Soulbound items, gray items and items without such a price count at their vendor price. The auction house cut "
     .. "is not taken off.\n\nEach price is kept as it was when you looted the item. The best session always goes by "
-    .. "the vendor price.",
+    .. "the vendor price." .. CREDIT_BELOW,
   ["XP tracker"] = "Counts the XP you gain. When this is off, nothing is counted, and its entry in the menu of the "
     .. "gear, its window, its history and its part of the minimap entry are gone. A running session is paused and "
     .. "kept.",
@@ -1464,12 +1473,12 @@ for label in pairs(EXPLANATIONS) do
     end
   end
 end
--- No tooltip of the first page is cut off or pushed over its own row. It stands on the upper edge of its row, and the
+-- None of these tooltips is cut off or pushed over its own row. It stands on the upper edge of its row, and the
 -- page begins 98 below the upper edge of the screen. Heights as in decision 6 of mark-boe-gear: 10 above and below, 14
 -- for the title, 2 below it, and 12 for a line. The game breaks the lines, here at 230 wide, less than it takes.
 for label, top in pairs({
   ["Text Size"] = 62, ["Window positions"] = 159, ["Price row"] = 248, ["Item highlight"] = 318,
-  ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539,
+  ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539, [TSM] = 279, -- the last one on the other page
 }) do
   local lines = 0
   for part in ((label == "Window positions" and MOVES or EXPLANATIONS[label]) .. "\n"):gmatch("(.-)\n") do
@@ -1982,7 +1991,8 @@ local function saveChoice(label, choice)
 end
 
 -- "Not installed", "Switched off in the addon list", "Out of date", "No prices" and "Keeps failing", each with the tick
--- and without it, for both switches. place: of the note
+-- and without it, for both switches, and then "Both pages" with TSM back. place: of the reason and of the credit
+assert(#CREDIT * 10 * LETTER_WIDTH <= 359, "the credit does not fit into one line")
 for label, place in pairs({ [TSM] = "286 287 359 10", [TRACKER_TSM] = "286 512 359 10" }) do
   for state, case in pairs(TSM_GONE) do
     assert(#case[2] * 10 * LETTER_WIDTH <= 359, "this note does not fit: " .. case[2])
@@ -2022,6 +2032,9 @@ for label, place in pairs({ [TSM] = "286 287 359 10", [TRACKER_TSM] = "286 512 3
         label == TSM and choice == "off" and ONE_PRICE or TWO_PRICES)
       back.options.show(pageWith(back, label))
       expectEqual(name .. ", then it is back", back.readTSM(label), choice)
+      notes = back.childrenOf(label, function(object) return object.text == CREDIT end)
+      expectEqual("font of the credit, " .. name, notes[1].font, "GameFontHighlightSmall")
+      expectEqual("place of the credit, " .. name, back.measure(notes[1]), place)
       expectSameTable(name .. ", the account with TSM back", account, back.account())
       expectSameTable(name .. ", the character with TSM back", character, back.character())
     end
@@ -2454,6 +2467,205 @@ for _, signs in ipairs({ false, ALL_SIGNS, NO_SIGNS }) do
         local at = ("two prices, %s, %s, %d, %d%%"):format(tostring(signs), textSize, price, size)
         expectEqual("the number of prices, " .. at, game.previewRow().plan.prices, 2)
         expectInBox(game, at)
+      end
+    end
+  end
+end
+
+-- "The credit for the prices", in one test over everything: each place that shows a price from TradeSkillMaster says on
+-- pointing what that is and where it comes from, and where there is no such price, nothing says a word about it. If one
+-- of them loses its credit, the message names it.
+
+local PRICE_OF_BAGS = "The market value of your items at the auction house, not a promise. (gold)\n"
+  .. "Soulbound, gray and unpriced items are left out. (gold)\n\n"
+local PRICE_OF_LOOT = "The market value of your loot at the auction house, not a promise. (gold)\n"
+  .. "Soulbound, gray and unpriced items count at their vendor price. (gold)\n\n"
+local PRICE_IN_SHORT = "\n\nAuction is a market value, not a promise. Loot without one counts at its vendor price. "
+  .. "(gold)\n"
+local IN_TOOLTIP = "Pricing data from TradeSkillMaster (white)\ntradeskillmaster.com (white)"
+
+local function isIn(object, window) -- rawget: a frame can lie in a window of the game, where the walk ends
+  return object ~= nil and (object == window or isIn(rawget(object, "parent"), window))
+end
+-- The texts in sight in this window that say "Auction"
+local function findAuctions(game, window)
+  local texts = {}
+  for _, object in ipairs(game.created) do
+    if object.text == "Auction" and object:IsVisible() and isIn(object, window) then table.insert(texts, object) end
+  end
+  return texts
+end
+local function openWindow(window, open)
+  if not window:IsVisible() then open() end
+  return window
+end
+-- Every place of the table in that requirement but the two switches, in the order in which the player goes there.
+--   value: which price it shows, "row" or "tracker", which have a switch each
+--   says: what stands in its tooltip, with the credit
+--   go: does what brings the place into sight. Returns what the player points at, or nil without a second price
+local PLACES = {
+  { name = "the price row above the bags", value = "row", says = "Auction\n" .. PRICE_OF_BAGS .. IN_TOOLTIP,
+    go = function(game)
+      game.openBag(true)
+      return findAuctions(game, game.BaggregatePriceRow)[1]
+    end },
+  { name = "the price row without a bag", value = "row",
+    says = "Drag to move\n\nAuction (white)\n" .. PRICE_OF_BAGS .. IN_TOOLTIP,
+    go = function(game)
+      game.openBag(false)
+      return openWindow(game.BaggregatePriceRow, function() game.type("") end).middle
+    end },
+  { name = "the line of the gold tracker", value = "tracker", says = "Auction\n" .. PRICE_OF_LOOT .. IN_TOOLTIP,
+    go = function(game)
+      game.pointer.leave()
+      game.type("") -- closes the price row, so that no window has to open over another one
+      return findAuctions(game, game.BaggregateTracker.secondLine)[1]
+    end },
+  { name = "the row of the gold tracker", value = "tracker", says = "Auction\n" .. PRICE_OF_LOOT .. IN_TOOLTIP,
+    go = function(game) return findAuctions(game, game.BaggregateTracker.body)[1] end },
+  { name = "the line of the list of loot", value = "tracker", says = "Auction\n" .. PRICE_OF_LOOT .. IN_TOOLTIP,
+    go = function(game)
+      return findAuctions(game, openWindow(game.BaggregateLoot, game.clickList).secondLine)[1]
+    end },
+  { name = "the heading of the list of loot", value = "tracker", says = "Auction\n" .. PRICE_OF_LOOT .. IN_TOOLTIP,
+    go = function(game)
+      for _, text in ipairs(findAuctions(game, game.BaggregateLoot)) do
+        if text.parent ~= game.BaggregateLoot.secondLine then return text end
+      end
+    end },
+  { name = "a session of the gold history", value = "tracker",
+    says = PRICE_IN_SHORT .. IN_TOOLTIP .. "\n\n<Click for its loot> (green)",
+    go = function(game)
+      return openWindow(game.BaggregateHistory, function() game.press("History", game.BaggregateTracker) end)
+        .list.getRows()[1]
+    end },
+  { name = "the small gold tracker", value = "tracker", says = PRICE_IN_SHORT .. IN_TOOLTIP,
+    go = function(game)
+      game.clickArrow(game.BaggregateTracker, "Minimize")
+      return game.BaggregateTracker.number
+    end },
+}
+-- What the tooltip says when the mouse has stayed there for a while
+local function readAt(game, object)
+  game.pointer.move(object)
+  game.pass(0.31)
+  return game.tooltip()
+end
+-- Everything that all these windows say, in sight and on pointing at each part that takes the mouse
+local function readEverything(game)
+  local texts = {}
+  for _, name in ipairs(WINDOWS) do
+    for index = 1, #game.created do
+      local object = game.created[index]
+      if object:IsVisible() and isIn(object, game[name]) then
+        if object.text then table.insert(texts, object.text) end
+        if object.takesMouse then
+          game.pointAt(object)
+          game.pass(0.31)
+          table.insert(texts, game.tooltip())
+          game.pointAt(nil) -- because some parts are there only while the mouse is on another one
+        end
+      end
+    end
+  end
+  return table.concat(texts, "\n")
+end
+local function expectSilence(name, text)
+  local lower = text:lower()
+  local first = lower:find("auction", 1, true) or lower:find("tradeskillmaster", 1, true)
+  assert(not first, ("%s says a word about auction prices: %s"):format(name, text:sub(math.max(1, (first or 1) - 40))))
+end
+
+do
+  -- One session with a second value in the history, and a new one
+  local game = openTSMPage("works", { character = { session = newGoldSession({
+    items = 1000, lines = { "1797854400 16000" }, listed = 16000, secondMore = 9000,
+  }), trackerWindow = { isOpen = true } } })
+  game.press("Reset", game.BaggregateTracker)
+  game.press("Start", game.BaggregateTracker)
+  game.lootSilver(50)
+  game.pass(120)
+  game.press("Pause", game.BaggregateTracker)
+  game.type("tracker") -- closed, so that TSM is there before it opens
+  local saved = game.leave()
+  expectEqual("the saved session has a second value", saved.account.history[1].secondMore, 9000)
+
+  -- inRow, inTracker: whether they show a second price
+  for state, case in pairs({
+    works = { inRow = true, inTracker = true }, ["both switched off"] = {},
+    ["the row switched off"] = { inTracker = true }, ["the tracker switched off"] = { inRow = true },
+    ["five errors"] = { inTracker = true, reason = "failing" }, -- beside open windows, of which only the row loses it
+    ["not installed"] = { reason = "not installed" }, ["switched off"] = { reason = "switched off" },
+    ["not loaded"] = { reason = "not loaded" }, ["without prices"] = { reason = "without prices" },
+    failing = { reason = "failing" },
+  }) do
+    local isRunning = not case.reason or state == "five errors"
+    saved.account.tsmPrices = savedAs((case.inRow or case.reason) and "on" or "off")
+    saved.character.trackerTSM = savedAs((case.inTracker or case.reason) and "on" or "off")
+    game = openTSMPage(isRunning and "works" or state, copy(saved))
+    game.options.close()
+    game.type("tracker")
+    if state == "five errors" then
+      local broken = {}
+      for index = 1, 5 do
+        broken[index] = {
+          bag = 0, slot = index, itemID = index, link = "broken " .. index, quality = 1, count = 1, isBound = false,
+          classID = 7, price = 100,
+        }
+        game.tsm.prices["i:broken " .. index] = fail
+      end
+      game.openBag(true)
+      expectEqual("the row before five errors", #findAuctions(game, game.BaggregatePriceRow), 1)
+      game.changeBags(broken)
+      expectEqual("errors of TSM", game.tsm.errors, 5)
+    end
+
+    for _, place in ipairs(PLACES) do
+      local name = ("%s, TSM: %s"):format(place.name, state)
+      local isThere = place.value == "row" and case.inRow or place.value == "tracker" and case.inTracker
+      local object = place.go(game)
+      if isThere then
+        local text = readAt(game, assert(object, "there is no second price at " .. name))
+        assert(text:find(place.says, 1, true), ("the credit is missing or wrong at %s: %s"):format(name, text))
+      elseif object then
+        expectSilence(name, readAt(game, object))
+      end
+    end
+    game.clickArrow(game.BaggregateTracker, "Maximize")
+    game.openBag(true)
+    -- Whatever else says "Auction" in one of the windows, for example in a later version, has the credit too.
+    local count = 0
+    for _, window in ipairs(WINDOWS) do
+      for _, text in ipairs(findAuctions(game, game[window])) do
+        count = count + 1
+        assert(readAt(game, text):find(IN_TOOLTIP, 1, true),
+          ('there is an "Auction" without the credit in %s, TSM: %s'):format(window, state))
+      end
+    end
+    expectEqual('how often the windows say "Auction", TSM: ' .. state, count,
+      (case.inRow and 1 or 0) + (case.inTracker and 4 or 0))
+    game.pointer.leave()
+    if not case.inTracker then
+      for _, isBagOpen in ipairs(case.inRow and {} or { true, false }) do
+        game.openBag(isBagOpen)
+        if not isBagOpen then game.type("") end
+        expectEqual("the windows, TSM: " .. state, game.openWindows(), "PriceRow Tracker History Loot")
+        expectSilence("one of the windows, TSM: " .. state, readEverything(game))
+      end
+    end
+    game.pointer.leave()
+
+    -- Both switches, also a gray one: the credit in the tooltip, and beside it the credit or the reason
+    for _, label in ipairs({ TSM, TRACKER_TSM }) do
+      local name = ("the switch %s, TSM: %s"):format(label, state)
+      game.options.show(pageWith(game, label))
+      expectEqual("the note beside " .. name, game.note(label), case.reason and TSM_GONE[case.reason][2] or CREDIT)
+      for part, frame in pairs({ box = game.box(label), label = game.half(label) }) do
+        game.pointAt(frame)
+        local text = game.options.readTooltip()
+        assert(text:find(CREDIT_BELOW .. " (gold)", 1, true),
+          ("the credit is missing or wrong at the %s of %s: %s"):format(part, name, text))
+        game.pointAt(nil)
       end
     end
   end

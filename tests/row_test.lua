@@ -4,11 +4,13 @@
 -- bags and looks at the real row: where it stands, what lies over the slots while the mouse is on a sign, what follows
 -- a change in the bags, and when the row opens, closes and comes to the front. It also drags the row while no bag is
 -- open, and clicks the gear and what is in its menu. At the end it opens the page of the row in the game's options
--- beside it. After that everything about two prices, with the addon TradeSkillMaster. Up to there it is not installed.
+-- beside it. After that everything about two prices, with the addon TradeSkillMaster, which up to there is installed
+-- only for the hint of a row without bags. At the very end the mouse points at the second price.
 -- Signs, words, letters and pointing are those of build-sheet.md, research.md and design.md of the changes
--- add-highlight-row and add-tsm-prices. Places, heights and the plate are those of the same files of the change
--- space-price-row, or worked out from them by hand. The stand-ins stop the test at any global name they do not have,
--- and when the addon writes to a window or a slot of the game, hooks one or creates something in it.
+-- add-highlight-row and add-tsm-prices, and for the second price of name-auction-prices. Places, heights and the plate
+-- are those of the same files of the change space-price-row, or worked out from them by hand. The stand-ins stop the
+-- test at any global name they do not have, and when the addon writes to a window or a slot of the game, hooks one or
+-- creates something in it.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -847,6 +849,11 @@ local function newGame(case)
     end
   end
 
+  function game.wait(seconds) -- also a part of a second, and then one frame
+    now = now + seconds
+    game.nextFrame()
+  end
+
   -- x, y: on the screen. The next frame has not begun afterwards. A dragged row goes with the mouse.
   function game.moveMouse(x, y)
     local row = game.row
@@ -949,6 +956,80 @@ local function newGame(case)
     return saved and join(saved.left, saved.bottom)
   end
   game.readTooltip, game.updateTooltip = tooltip.read, tooltip.update
+  function game.countTooltips() return tooltip.takenCount end -- how often the addon has taken it
+  -- How large the client makes the tooltips from now on, by its own fonts and line breaks
+  function game.sizeTooltip(width, height) tooltip.width, tooltip.height = width, height end
+  -- Whether the tooltip lies "over" the row with its plate or "beside" it, with the interface at 100%. Stops if a part
+  -- of it is not on the screen.
+  function game.lookAtTooltip()
+    local left, right, top, bottom = tooltip.see(game.edgesOf, uiParent)
+    assert(left >= 0 and bottom >= 0 and right <= uiParent.width and top <= uiParent.height - 25,
+      "a part of the tooltip is not on the screen")
+    local rowLeft, rowRight, rowTop, rowBottom = game.plateEdges()
+    return left < rowRight and right > rowLeft and bottom < rowTop and top > rowBottom and "over" or "beside"
+  end
+
+  -- Pointing at the second price. The part of the real row that answers to it beside open bags, by what it takes: the
+  -- mouse, but no clicks. Only a sign does that too.
+  local auctionArea
+  function game.auctionArea()
+    if auctionArea then return auctionArea end
+    for _, object in ipairs(created) do
+      if object.parent == ns.priceRow and object.takesMouse and not (object.takesClicks or object.rim) then
+        assert(not auctionArea, "two parts of the row answer to pointing at the second price")
+        auctionArea = object
+      end
+    end
+    return assert(auctionArea, "nothing answers to pointing at the second price")
+  end
+  -- The light strip behind that line, nil while it is not in sight. Stops unless it lies below its letters and above
+  -- the plate.
+  local function findStrip()
+    local strip
+    for _, object in ipairs(created) do
+      if object.parent == game.auctionArea() and object:IsVisible() then strip = object end
+    end
+    if not strip then return end
+    expectEqual("brightness of the strip", strip.alpha, 0.2)
+    assert(strip:GetFrameLevel() > ns.priceRow:GetFrameLevel(), "the plate can hide the strip")
+    assert(strip:GetFrameLevel() < ns.priceRow.middle:GetFrameLevel(), "the strip can hide the letters")
+    return strip
+  end
+  -- Its place as game.place says it, "" while it is not in sight
+  function game.strip()
+    local strip = findStrip()
+    return strip and game.place(strip) or ""
+  end
+  -- How much is free around the strip in units of the row: to the ring of the nearest sign, "-" without any, and to the
+  -- line of the plate beside it and below it
+  function game.stripRoom()
+    local function measure(part)
+      local size = ns.priceRow:GetEffectiveScale()
+      local rowLeft, _, rowTop = game.edgesOf(ns.priceRow)
+      local partLeft, partRight, partTop, partBottom = game.edgesOf(part)
+      return (partLeft - rowLeft) / size, (rowTop - partTop) / size, (partRight - partLeft) / size,
+        (partTop - partBottom) / size
+    end
+    local left, top, width, height = measure(assert(findStrip(), "there is no strip"))
+    local nearest = math.huge
+    for _, entry in ipairs(game.getSigns()) do
+      local signLeft, signTop, signSize = measure(entry.sign)
+      local x, y = signLeft + signSize / 2, signTop + signSize / 2
+      local across, down = math.max(left - x, x - left - width, 0), math.max(top - y, y - top - height, 0)
+      nearest = math.min(nearest, math.sqrt(across * across + down * down) - 10) -- the ring is 20 wide
+    end
+    return (nearest == math.huge and "-" or join(nearest)) .. ", "
+      .. join(math.min(left, ns.priceRow:GetWidth() - left - width), ns.priceRow:GetHeight() - top - height)
+  end
+  -- To the middle of the line with the second price. right, up: how far from there, in units of the row
+  function game.pointAtAuction(right, up)
+    local price = game.row.prices[2]
+    assert(price.name:IsVisible(), "there is no second price")
+    local left, rightEdge = game.edgesOf(game.row.middle)
+    local _, _, top, bottom = game.edgesOf(price.name)
+    local scale = game.row:GetEffectiveScale()
+    game.moveMouse((left + rightEdge) / 2 + (right or 0) * scale, (top + bottom) / 2 + (up or 0) * scale)
+  end
 
   -- The player and the bags
 
@@ -2915,16 +2996,23 @@ end
 -- "The row without a bag window of the game": its place, the drag, the hint, the right-click, and the cursor
 
 local IN_THE_MIDDLE = { 467.67, 328, 430, 58 } -- 1365.33 / 2 - 215, and 768 - 440
-local TO_MOVE, RESET = "ANCHOR_TOP Drag to move", "\n<Right-click to reset> (green)"
+local TO_MOVE, RESET = "BOTTOM at TOP 0 6 Drag to move", "\n<Right-click to reset> (green)"
+-- What the second price is and where it comes from, with the first line as a title or below other lines
+local AUCTION_LINES = "\nThe market value of your items at the auction house, not a promise. (gold)\n"
+  .. "Soulbound, gray and unpriced items are left out. (gold)\n\nPricing data from TradeSkillMaster (white)\n"
+  .. "tradeskillmaster.com (white)"
+local AUCTION_HINT, AUCTION_BELOW = "Auction" .. AUCTION_LINES, "\n\nAuction (white)" .. AUCTION_LINES
 local MOVE_CURSOR = "UI_MOVE_CURSOR"
 local WIDE_SUM = "g" -- needs a second line for 11 signs, see "The signs make room for the price"
 local function savedAt(left, bottom, size)
   return { panelPlace = { left = left, bottom = bottom }, rowSize = size }
 end
 -- Opens the row by command. That is also how it is with an addon that replaces the game's bags.
-local function commandGame(fields)
+-- hasTSM: whether there is a second price
+local function commandGame(fields, hasTSM)
   fields.bags = fields.bags or { [0] = "s-" }
   local game = newRow(fields)
+  if hasTSM then game.tsm.run() end
   game.typeCommand()
   return game
 end
@@ -3087,49 +3175,52 @@ for name, open in pairs({
   expectEqual(name .. ", sounds", #game.sounds, 0)
 end
 
--- The hint, the cursor and "Right-click"
-for _, order in ipairs(ORDERS) do
-  local game = commandGame(withOrder(order, {}))
-  local middle = game.row.middle
-  expectEqual("cursor before", game.cursor, nil)
+-- The hint, the cursor and "Right-click", also with a second price, about which the hint then says more
+for index = 1, 2 * #ORDERS do
+  local hasTSM = index > #ORDERS
+  local game = commandGame(withOrder(ORDERS[(index - 1) % #ORDERS + 1], {}), hasTSM)
+  local middle, about, at = game.row.middle, hasTSM and AUCTION_BELOW or "", hasTSM and ", two prices" or ""
+  expectEqual("prices" .. at, game.row.plan.prices, hasTSM and 2 or 1)
+  expectEqual("cursor before" .. at, game.cursor, nil)
   game.moveTo(middle)
-  expectEqual("never dragged, hint", game.readTooltip(), TO_MOVE)
-  expectEqual("never dragged, cursor", game.cursor, MOVE_CURSOR)
-  expectEqual("never dragged, a click", game.click("LeftButton"), "grip")
-  expectEqual("never dragged, a right-click", game.click("RightButton"), "grip")
-  expectPlace("nothing to reset", game, IN_THE_MIDDLE, nil)
-  expectEqual("nothing to reset, sounds", #game.sounds, 0)
-  expectEqual("nothing to reset, hint", game.readTooltip(), TO_MOVE)
+  expectEqual("never dragged, hint" .. at, game.readTooltip(), TO_MOVE .. about)
+  expectEqual("never dragged, cursor" .. at, game.cursor, MOVE_CURSOR)
+  expectEqual("never dragged, a click" .. at, game.click("LeftButton"), "grip")
+  expectEqual("never dragged, a right-click" .. at, game.click("RightButton"), "grip")
+  expectPlace("nothing to reset" .. at, game, IN_THE_MIDDLE, nil)
+  expectEqual("nothing to reset, sounds" .. at, #game.sounds, 0)
+  expectEqual("nothing to reset, hint" .. at, game.readTooltip(), TO_MOVE .. about)
   game.pointAway()
-  expectEqual("the mouse leaves, hint", game.readTooltip(), "")
-  expectEqual("the mouse leaves, cursor", game.cursor, nil)
+  expectEqual("the mouse leaves, hint" .. at, game.readTooltip(), "")
+  expectEqual("the mouse leaves, cursor" .. at, game.cursor, nil)
 
   game.moveTo(middle)
   game.pickUp()
-  expectEqual("during a drag, hint", game.readTooltip(), "")
-  expectEqual("during a drag, cursor", game.cursor, MOVE_CURSOR)
+  expectEqual("during a drag, hint" .. at, game.readTooltip(), "")
+  expectEqual("during a drag, cursor" .. at, game.cursor, MOVE_CURSOR)
   game.carry(300, 200)
   game.updateTooltip()
-  game.nextFrame()
-  expectEqual("carried, hint", game.readTooltip(), "")
-  expectEqual("carried, cursor", game.cursor, MOVE_CURSOR)
+  game.wait(1)
+  expectEqual("carried, hint" .. at, game.readTooltip(), "")
+  expectEqual("carried, cursor" .. at, game.cursor, MOVE_CURSOR)
   game.letGo()
-  expectEqual("let go on the middle, cursor", game.cursor, MOVE_CURSOR) -- it still says that the row can be dragged
+  expectEqual("let go on the middle, cursor" .. at, game.cursor, MOVE_CURSOR) -- it still says that it can be dragged
+  expectEqual("let go on the middle, hint" .. at, game.readTooltip(), "") -- it comes with the next pointing
   game.pointAway()
-  expectEqual("let go, cursor afterwards", game.cursor, nil)
+  expectEqual("let go, cursor afterwards" .. at, game.cursor, nil)
 
   game.moveTo(middle)
-  expectEqual("dragged, hint", game.readTooltip(), TO_MOVE .. RESET)
+  expectEqual("dragged, hint" .. at, game.readTooltip(), TO_MOVE .. RESET .. about)
   game.click("RightButton")
-  expectPlace("a right-click", game, IN_THE_MIDDLE, nil)
-  expectEqual("a right-click, hint", game.readTooltip(), "")
-  expectEqual("a right-click, sounds", table.concat(game.sounds, " "), "off")
+  expectPlace("a right-click" .. at, game, IN_THE_MIDDLE, nil)
+  expectEqual("a right-click, hint" .. at, game.readTooltip(), "")
+  expectEqual("a right-click, sounds" .. at, table.concat(game.sounds, " "), "off")
   game.nextFrame() -- the row has gone from under the mouse
-  expectEqual("a right-click, cursor", game.cursor, nil)
+  expectEqual("a right-click, cursor" .. at, game.cursor, nil)
   game.moveTo(middle)
-  expectEqual("after a right-click, hint", game.readTooltip(), TO_MOVE)
+  expectEqual("after a right-click, hint" .. at, game.readTooltip(), TO_MOVE .. about)
   game.click("RightButton")
-  expectEqual("a second right-click, sounds", table.concat(game.sounds, " "), "off")
+  expectEqual("a second right-click, sounds" .. at, table.concat(game.sounds, " "), "off")
 
   -- A right-click during a drag
   game.pickUp()
@@ -3138,10 +3229,58 @@ for _, order in ipairs(ORDERS) do
   game.pickUp()
   game.carry(500, 100)
   game.grip().scripts.OnClick(game.grip(), "RightButton", false)
-  expectEqual("a right-click during a drag, saved", game.savedPlace(), "300 200")
+  expectEqual("a right-click during a drag, saved" .. at, game.savedPlace(), "300 200")
   game.letGo()
-  expectPlace("a right-click during a drag, let go", game, { 500, 100, 430, 58 }, "500 100")
-  expectEqual("a right-click during a drag, sounds", table.concat(game.sounds, " "), "off")
+  expectPlace("a right-click during a drag, let go" .. at, game, { 500, 100, 430, 58 }, "500 100")
+  expectEqual("a right-click during a drag, sounds" .. at, table.concat(game.sounds, " "), "off")
+end
+
+-- Where the hint hangs: 6 above the row in its middle, or 6 below it, and never on it. The client keeps 25 free at the
+-- top of the screen, which is 768 high. height: of the tooltip. bottom: of the row, which is 58 high, and 123 at 150%.
+for name, case in pairs({
+  ["with one price, just enough room"] = { 34, 768 - 25 - 34 - 6 - 58, "BOTTOM at TOP 0 6" },
+  ["with one price, just too little"] = { 34, 768 - 25 - 34 - 6 - 58 + 1, "TOP at BOTTOM 0 -6" },
+  ["with one price, at the top"] = { 34, 768 - 58, "TOP at BOTTOM 0 -6" },
+  ["just enough room"] = { 200, 768 - 25 - 200 - 6 - 58, "BOTTOM at TOP 0 6", hasTSM = true },
+  ["just too little"] = { 200, 768 - 25 - 200 - 6 - 58 + 1, "TOP at BOTTOM 0 -6", hasTSM = true },
+  ["at the top"] = { 200, 768 - 58, "TOP at BOTTOM 0 -6", hasTSM = true },
+  ["at the bottom"] = { 200, 0, "BOTTOM at TOP 0 6", hasTSM = true },
+  ["just enough room, size 150%"] = { 200, 768 - 25 - 200 - 6 - 123, "BOTTOM at TOP 0 6", hasTSM = true, size = 150 },
+  ["just too little, size 150%"] = { 200, 768 - 25 - 200 - 6 - 122, "TOP at BOTTOM 0 -6", hasTSM = true, size = 150 },
+}) do
+  local height, bottom, place = unpack(case)
+  local game = commandGame({ saved = savedAt(450, bottom, case.size) }, case.hasTSM)
+  game.sizeTooltip(300, height)
+  game.moveTo(game.row.middle)
+  expectEqual("the hint " .. name, game.readTooltip(),
+    place .. " Drag to move" .. RESET .. (case.hasTSM and AUCTION_BELOW or ""))
+  expectEqual("what the hint covers " .. name, game.lookAtTooltip(), "beside")
+  game.updateTooltip() -- it is hung anew each time
+  expectEqual("the hint a moment later " .. name, game.readTooltip():sub(1, #place), place)
+end
+
+-- "Drag to move" about the second price only while the row shows it: not with empty bags, but with every word in its
+-- place. What changes meanwhile comes with the next update, and a longer hint finds its place anew.
+do
+  local game = commandGame({ bags = { [0] = "---" }, saved = savedAt(450, 768 - 25 - 60 - 6 - 58) }, true)
+  game.moveTo(game.row.middle)
+  expectEqual("the hint with empty bags", game.readTooltip(), TO_MOVE .. RESET)
+  game.setBags({ [0] = "q--" })
+  expectEqual("a first item", game.read(), "Sell Price | Vendor | No sell price | Auction | No price")
+  game.updateTooltip()
+  expectEqual("the hint with a first item", game.readTooltip(),
+    "TOP at BOTTOM 0 -6 Drag to move" .. RESET .. AUCTION_BELOW)
+  expectEqual("what the longer hint covers", game.lookAtTooltip(), "beside")
+  game.forget("c")
+  game.setBags({ [0] = "c--" })
+  expectEqual("the price is loading", game.read():match("Auction.*"), "Auction | Loading... at 0.65")
+  game.updateTooltip()
+  expectEqual("the hint while loading", game.readTooltip(),
+    "TOP at BOTTOM 0 -6 Drag to move" .. RESET .. AUCTION_BELOW)
+  game.ns.switchTSM(false)
+  game.updateTooltip()
+  expectEqual("the hint without a second price", game.readTooltip(), TO_MOVE .. RESET)
+  expectEqual("the strip under the hint", game.strip(), "")
 end
 
 -- At the edge of the screen the mouse goes on without the row, here from the middle onto the signs of the types. The
@@ -5103,6 +5242,471 @@ do
   game.changeColor(2, 0.2, 0.4, 0.6)
   game.openBags(REAGENT_BAG)
   expectEqual("questions without a scan", game.tsm.takeCounts(), "")
+
+  -- Pointing at the second price, from here to the end. Beside open bags its line has the light strip at once, and
+  -- after 0.3 seconds a tooltip. The strip is as wide as names and sums and 4 more on both sides, and 18 high times
+  -- the letters.
+
+  local ON_TOP, ON_THE_LEFT, BELOW_IT = "BOTTOM at TOP 0 6 ", "TOPRIGHT at TOPLEFT -6 0 ", "TOP at BOTTOM 0 -6 "
+  -- Worth "10[]" and "12[] 50<>", which is 68 + 5.4 wide. So the block of names and sums is 116.4 wide.
+  local function potions() return { [0] = "u---" } end
+  local ON_POTIONS = "137.8 35 124.4 18" -- around 200, and the line is 44 below the upper edge of the row
+
+  -- What there is of it: the strip and the tooltip, "" for nothing
+  local function readAuction(opened) return opened.strip() .. "|" .. opened.readTooltip() end
+  -- The mouse has just come to the line.
+  local function expectComes(name, opened, strip)
+    local count = opened.countTooltips()
+    expectEqual(name .. ", at once", readAuction(opened), strip .. "|")
+    opened.wait(0.2)
+    opened.wait(0.09)
+    expectEqual(name .. ", after 0.29 seconds", readAuction(opened), strip .. "|")
+    opened.wait(0.02)
+    expectEqual(name .. ", after 0.31 seconds", readAuction(opened), strip .. "|" .. ON_TOP .. AUCTION_HINT)
+    expectEqual(name .. ", how often it comes", opened.countTooltips(), count + 1)
+  end
+  -- There is nothing of it, and nothing comes later.
+  local function expectNothing(name, opened, tooltipOfOthers)
+    for _, at in ipairs({ "", ", later" }) do
+      expectEqual(name .. at, readAuction(opened), "|" .. (tooltipOfOthers or ""))
+      opened.updateTooltip()
+      opened.wait(1)
+    end
+  end
+  -- window: the bag window that opens, the combined one if left out
+  local function openMarket(fields, market, window)
+    return marketGame(fields, market or MARKET).openBags(window or ALL_BAGS)
+  end
+
+  -- "In the price row", and the whole line answers, up to its edges. room: from the strip to the nearest ring, and to
+  -- the line of the plate beside it and below it. The rings of the types end at 75 in two lines of signs and at 51 in
+  -- three. Below the price they begin 12 below the digits, of which the strip takes 3 times the letters.
+  for name, case in pairs({
+    ["combined bags"] = { ALL_BAGS, {}, nil, ON_POTIONS, "62.8, 137.8 5" },
+    ["combined bags, large sums"] = { ALL_BAGS, { bags = { [0] = "g" } }, { g = HUGE }, "98.95 35 202.1 18",
+      "23.95, 98.95 5" }, -- 194.1 for the block
+    -- 24 letters for the longer name and 13 for the sum fill the middle: 120 + 8 + 98 = 226. So 12 - 4 are free.
+    ["combined bags, no room left"] = { ALL_BAGS, {
+      isColorblind = true, texts = { BATTLE_PET_SOURCE_3 = ("x"):rep(24) },
+    }, { u = 2469121 }, "83 35 234 18", "8, 83 5" },
+    ["a separate bag"] = { 1, {}, nil, "26.8 34 124.4 18", "9, 26.8 64" },
+    -- The block fills the 164 of the middle. So 7 - 4 are free beside it.
+    ["a separate bag, no room left"] = { 1, { bags = { [0] = "g" } }, { g = HUGE }, "3 34 172 18", "9, 3 64" },
+    -- 286.67 wide and 82 high, the middle from 63 to 193.67, and the 48 of the texts from 17 on
+    ["size 150%"] = { ALL_BAGS, { saved = { rowSize = 150 } }, nil, "66.13 47 124.4 18", "15.13, 66.13 17" },
+    -- 70 + 16 + 135 + 10.8 = 231.8 for the block, beside three lines of signs, and 98 for the row. The strip reaches 3
+    -- beyond the digits above and below, times the letters. So of the 7 from them to the line of the plate 1 is left.
+    ["text 200%"] = { ALL_BAGS, { textSize = 2 }, nil, "80.1 61 239.8 36", "29.1, 80.1 1" },
+    -- Letters of 2 x 164 / 231.8 = 1.415. 7 + 60 + 10 + 52 + 5 = 134 for the row, and the line 36 letters below the 7
+    ["text 200%, a separate bag"] = { 1, { textSize = 2 }, nil, "3 45.21 172 25.47", "8.324, 3 63.32" },
+    -- 30 + 8 x .8571 + 58 + 5.4 x .8571 = 99.485, and the line at 41.8565
+    ["small text"] = { ALL_BAGS, { textSize = 0.8571 }, nil, "146.3 34.14 107.5 15.43", "71.26, 146.3 8.43" },
+  }) do
+    local window, fields, market, strip, room = unpack(case, 1, 5)
+    fields.bags = fields.bags or potions()
+    game = openMarket(fields, market or { u = 250 }, window)
+    expectNothing("before pointing at the line, " .. name, game)
+    game.pointAtAuction()
+    expectComes("pointing at the line, " .. name, game, strip)
+    expectEqual("room around the strip, " .. name, game.stripRoom(), room)
+    expectEqual("what the tooltip covers, " .. name, game.lookAtTooltip(), "beside")
+    game.texts() -- stops if the letters of both prices overlap
+    local size = game.row:GetEffectiveScale()
+    local left, right, top, bottom = game.edgesOf(game.auctionArea())
+    local acrossHalf, downHalf = (right - left) / size / 2, (top - bottom) / size / 2
+    for at, corner in pairs({
+      left = { -1, 0 }, right = { 1, 0 }, above = { 0, 1 }, below = { 0, -1 }, ["in a corner"] = { 1, -1 },
+    }) do
+      game.pointAway()
+      game.pointAtAuction(corner[1] * (acrossHalf - 0.1), corner[2] * (downHalf - 0.1))
+      expectEqual(("just inside, %s, %s"):format(at, name), readAuction(game), strip .. "|")
+      game.pointAtAuction(corner[1] * (acrossHalf + 0.1), corner[2] * (downHalf + 0.1))
+      expectNothing(("just outside, %s, %s"):format(at, name), game)
+    end
+    for part, text in pairs({ name = game.row.prices[2].name, sum = game.row.prices[2].sum }) do -- "On the number"
+      game.moveTo(text)
+      expectEqual(("on the %s, %s"):format(part, name), game.strip(), strip)
+    end
+    game.moveTo(game.row.prices[1].sum) -- the vendor's
+    expectNothing("on the first price, " .. name, game)
+    expectEqual("sounds of pointing, " .. name, #game.sounds, 0)
+  end
+
+  -- "Still loading", and with a word in place of the sum. Where there is no line, nothing answers.
+  game = marketGame({ bags = { [0] = "c" } }, {})
+  game.forget("c")
+  game.openBags(ALL_BAGS)
+  expectEqual("still loading", game.read(),
+    "Sell Price | Vendor | Loading... at 0.65 | Auction | Loading... at 0.65")
+  game.pointAtAuction()
+  expectComes("still loading", game, "142 35 116 18") -- the widest word is 65 wide, so 108 for the block
+  local taken = game.countTooltips()
+  game.load("c", true)
+  expectEqual("no price", game.read(), "Sell Price | Vendor | 60[] | Auction | No price")
+  expectEqual("no price, strip and tooltip stay", readAuction(game), "142 35 116 18|" .. ON_TOP .. AUCTION_HINT)
+  expectEqual("no price, the tooltip was not taken anew", game.countTooltips(), taken)
+  local function moveToLine(opened) -- where the line is above combined bags, also while it is not there
+    local left, _, top = opened.edgesOf(opened.row)
+    opened.moveMouse(left + 200, top - 44)
+  end
+  for name, opened in pairs({
+    ["empty bags"] = openMarket({ bags = { [0] = "---" } }),
+    ["without TSM"] = newRow({ bags = potions() }).openBags(ALL_BAGS),
+    ["switched off"] = openMarket({ bags = potions(), saved = { tsmPrices = false } }),
+  }) do
+    moveToLine(opened)
+    expectNothing(name, opened)
+  end
+  game = openMarket({ bags = potions() })
+  game.pointAt("recipe")
+  expectEqual("a sign without items", game.read(), "Recipes | None in your bags")
+  expectNothing("a sign without items", game)
+  moveToLine(game)
+  game.nextFrame() -- the line comes back only when the mouse has left the sign
+  expectComes("from a sign without items to the line", game, ON_POTIONS)
+  game.pointAt("usable")
+  expectPointed("from the line to a sign", game, "usable", "Consumables | Vendor | 10[] | Auction | 12[] 50<>",
+    "0:u...")
+  expectNothing("from the line to a sign", game)
+
+  -- "Where the tooltip about Auction hangs", with the size that the client gives it. The row above combined bags is
+  -- from 447 to 505 and begins at 925.33. The client keeps 25 free at the top of the 768.
+  local function expectPlaceOfTooltip(name, opened, width, height, place, covers)
+    opened.pointAway()
+    opened.sizeTooltip(width, height)
+    opened.pointAtAuction()
+    opened.wait(0.31)
+    for _, at in ipairs({ "", ", a moment later" }) do
+      expectEqual(name .. at, opened.readTooltip(), place .. AUCTION_HINT)
+      if covers then expectEqual(name .. at .. ", what it covers", opened.lookAtTooltip(), covers) end
+      opened.updateTooltip()
+    end
+  end
+  game = openMarket({ bags = potions() })
+  expectPlaceOfTooltip("the usual size", game, 260, 128, ON_TOP, "beside")
+  expectPlaceOfTooltip("just room above", game, 260, 768 - 25 - 6 - 505, ON_TOP, "beside")
+  expectPlaceOfTooltip("just none above", game, 260, 233, ON_THE_LEFT, "beside")
+  expectPlaceOfTooltip("just room on the left", game, 919, 233, ON_THE_LEFT, "beside")
+  expectPlaceOfTooltip("just none on the left", game, 920, 233, BELOW_IT, "beside")
+  expectPlaceOfTooltip("just room below", game, 920, 447 - 6, BELOW_IT, "beside")
+  expectPlaceOfTooltip("room nowhere", game, 920, 442, ON_TOP, "over")
+  game.pointAway()
+  expectNothing("room nowhere, then the mouse leaves", game)
+  -- It gets longer while it is there, for example with another text size of the game.
+  game.sizeTooltip(260, 128)
+  game.pointAtAuction()
+  game.wait(0.31)
+  game.sizeTooltip(432, 238)
+  game.updateTooltip()
+  expectEqual("a longer tooltip", game.readTooltip(), ON_THE_LEFT .. AUCTION_HINT)
+  -- The row has a scale of its own: 82 x 1.5 = 123 high at 150%, up to 570.
+  game = openMarket({ bags = potions(), saved = { rowSize = 150 } })
+  expectPlaceOfTooltip("size 150%, just room above", game, 260, 768 - 25 - 6 - 570, ON_TOP, "beside")
+  expectPlaceOfTooltip("size 150%, just none above", game, 260, 168, ON_THE_LEFT, "beside")
+  game = openMarket({ bags = potions(), interface = 1.15 }) -- 667.83 high
+  expectPlaceOfTooltip("interface 115%, just room above", game, 260, 131, ON_TOP)
+  expectPlaceOfTooltip("interface 115%, just none above", game, 260, 132, ON_THE_LEFT)
+  -- "Bags as high as the screen": with 96 slots the row is above them, up to 615 + 58, with 128 on their left.
+  for name, height in pairs({ ["96 slots"] = HEIGHT_96, ["128 slots"] = HEIGHT_128 }) do
+    game = marketGame({ bags = potions() }, { u = 250 })
+    game.windowHeights[ALL_BAGS] = height
+    game.openBags(ALL_BAGS)
+    expectPlaceOfTooltip(name, game, 260, 128, ON_THE_LEFT, "beside")
+  end
+  -- Another addon has moved the bags to the upper left corner, so there is only room below the row.
+  game = marketGame({ bags = potions() }, { u = 250 })
+  function game.otherAddon() game.move(ALL_BAGS, 100, 300) end
+  game.openBags(ALL_BAGS)
+  game.layOut()
+  expectWhere("bags in the upper left corner", game, 100, 662, 430, 58)
+  expectPlaceOfTooltip("bags in the upper left corner", game, 260, 128, BELOW_IT, "beside")
+
+  -- "The mouse on its way across the price row". It goes from the first type over the line to a rarity, and at each
+  -- step the same items light up as in a row in which the line does not answer. pixels, seconds: of one step.
+  -- Returns what there was at each step and a frame later, and at how many the line and the tooltip were there.
+  local function cross(opened, pixels, seconds)
+    local steps, onLine, tooltips = {}, 0, 0
+    local function look()
+      table.insert(steps, ("%s %s %s"):format(tostring(opened.pointed()), opened.look(), opened.read()))
+      if opened.strip() ~= "" then onLine = onLine + 1 end
+      if opened.readTooltip() ~= "" then
+        tooltips = tooltips + 1
+        assert(not opened.pointed() and opened.strip() ~= "", "the tooltip stays when the mouse has left the line")
+      end
+    end
+    local function middleOf(part)
+      local left, right, top, bottom = opened.edgesOf(part)
+      return (left + right) / 2, (top + bottom) / 2
+    end
+    local signs = opened.row.signs
+    local fromX, fromY = middleOf(signs.weapon)
+    for _, target in ipairs({ opened.auctionArea(), signs[4] }) do
+      local toX, toY = middleOf(target)
+      local count = math.ceil(math.sqrt((toX - fromX) ^ 2 + (toY - fromY) ^ 2) / pixels)
+      for step = 1, count do
+        opened.moveMouse(fromX + (toX - fromX) * step / count, fromY + (toY - fromY) * step / count)
+        look()
+        opened.wait(seconds)
+        look()
+      end
+      fromX, fromY = toX, toY
+    end
+    return table.concat(steps, "\n"), onLine, tooltips
+  end
+  for name, window in pairs({ ["combined bags"] = ALL_BAGS, ["a separate bag"] = 1 }) do
+    for _, order in ipairs(ORDERS) do
+      for pace, way in pairs({ slowly = { 3, 0.03 }, fast = { 29, 0.016 }, ["in one go"] = { 1000, 0.29 } }) do
+        local at = ("%s, %s"):format(name, pace)
+        local function open() return openMarket(withOrder(order, { bags = { [0] = "wsbaucrqpg" } }), nil, window) end
+        local inert = open()
+        inert.auctionArea().takesMouse = nil
+        local expected, never = cross(inert, unpack(way))
+        expectEqual("a line that does not answer, " .. at, never, 0)
+        game = open()
+        local steps, onLine, tooltips = cross(game, unpack(way))
+        expectEqual("what lights up on the way over the line, " .. at, steps, expected)
+        assert(onLine > 0, "the mouse has not crossed the line, " .. at)
+        expectEqual("a tooltip on the way, " .. at, tooltips > 0, pace == "slowly")
+        expectNothing("after the way over the line, " .. at, game)
+        expectEqual("the sign after the way, " .. at, game.pointed(), 4)
+      end
+    end
+  end
+  -- "Several times" and "Off and on again"
+  for _, order in ipairs(ORDERS) do
+    game = openMarket(withOrder(order, { bags = potions() }))
+    for time = 1, 5 do
+      game.pointAtAuction()
+      expectEqual("several times, on the line, time " .. time, readAuction(game), ON_POTIONS .. "|")
+      game.wait(0.1)
+      game.pointAt(time % 2 == 1 and 1 or "usable")
+      expectEqual("several times, on a sign, time " .. time, readAuction(game), "|")
+      game.wait(0.1)
+    end
+    expectNothing("several times", game)
+    expectEqual("several times, the sign at the end", game.lit(), "u")
+    expectEqual("several times, how often the tooltip was taken", game.countTooltips(), 0)
+
+    game.pointAtAuction()
+    game.wait(0.2)
+    game.pointAt("usable")
+    game.pointAtAuction()
+    expectComes("off and on again", game, ON_POTIONS)
+  end
+
+  -- "Loot while pointing": the row makes room for a longer sum at once, because no sign is pointed at. The strip goes
+  -- along, and neither strip nor tooltip goes away in between or is made anew. With ten signs the row gets another
+  -- form.
+  for _, order in ipairs(ORDERS) do
+    for _, isThere in ipairs({ true, false }) do
+      local at = isThere and ", with the tooltip" or ", before the tooltip"
+      game = openMarket(withOrder(order, { bags = { [0] = "c---" }, saved = { rowSigns = withTenSigns() } }))
+      game.pointAtAuction()
+      game.wait(isThere and 0.31 or 0.1)
+      local hint, hidden = isThere and ON_TOP .. AUCTION_HINT or "", 0
+      game.auctionArea():HookScript("OnHide", function() hidden = hidden + 1 end)
+      local function expectStays(name, letters, sums, strip)
+        local tooltips = game.countTooltips()
+        game.setBags({ [0] = letters })
+        expectEqual(name .. at, game.read(), sums)
+        expectEqual(name .. ", strip and tooltip" .. at, readAuction(game), strip .. "|" .. hint)
+        expectEqual(name .. ", how often the tooltip was taken" .. at, game.countTooltips(), tooltips)
+        expectEqual(name .. ", how often the line was hidden" .. at, hidden, 0)
+        game.updateTooltip()
+        expectEqual(name .. ", a moment later" .. at, game.readTooltip(), hint)
+      end
+      -- In one line of signs the middle begins at 159 and is 130 wide, and the row is 56 high.
+      expectEqual("the strip before the loot" .. at, game.strip(), "166 34 116 18")
+      -- "1() 40[]" is 60 + 5.4 wide, a little more than the widest word.
+      expectStays("loot while pointing", "cc--", "Sell Price | Vendor | 1() 20[] | Auction | 1() 40[]",
+        "165.8 34 116.4 18")
+      expectStays("a longer sum while pointing", "cu--", "Sell Price | Vendor | 70[] | Auction | 82[] 50<>",
+        "161.8 34 124.4 18")
+      -- 35 + 8 + 128 + 8.1 = 179.1 for the block around 212
+      expectStays("richer while pointing at the line", "cl--",
+        "Sell Price | Vendor | 60[] 5<> | Auction | 1,235() 26[] 78<>", "118.5 35 187.1 18")
+      game.wait(0.21) -- 0.31 seconds since the mouse has come: loot does not begin them anew
+      expectEqual("loot while pointing, the tooltip in the end" .. at, readAuction(game),
+        "118.5 35 187.1 18|" .. ON_TOP .. AUCTION_HINT)
+    end
+  end
+
+  -- "Things change while the player points": when the line goes, strip and tooltip go at the same moment, and a tooltip
+  -- that has not come yet does not come. "Someone else's tooltip" stays each time. seconds: since the mouse has come
+  local function failFive(opened)
+    setMarket(opened, { s = fail, w = fail, r = fail, n = fail, l = fail })
+    opened.setBags({ [0] = "uswrnl" })
+  end
+  for _, order in ipairs(ORDERS) do
+    for name, act in pairs({
+      ["the mouse leaves"] = function(opened) opened.pointAway() end,
+      ["the mouse goes to a sign"] = function(opened) opened.pointAt("usable") end,
+      ["the command hides the row"] = function(opened) opened.typeCommand() end,
+      ["Escape"] = function(opened) opened.escape() end,
+      ["the last bag closes"] = function(opened) opened.closeBags(ALL_BAGS) end,
+      ["the interface is hidden"] = function(opened) opened.showInterface(false, true) end,
+      ["a window covers the row"] = function(opened) opened.cover(true) end,
+      ["the switch"] = function(opened) opened.ns.switchTSM(false) end,
+      ["the fifth error"] = failFive,
+      ["the bags get empty"] = function(opened) opened.setBags({ [0] = "------" }) end,
+    }) do
+      for _, seconds in ipairs({ 0.1, 0.31 }) do
+        for _, isTaken in ipairs({ false, true }) do
+          local at = ("%s after %g seconds%s"):format(name, seconds, isTaken and ", tooltip taken" or "")
+          game = openMarket(withOrder(order, { bags = { [0] = "u-----" } }), { u = 250 })
+          game.pointAtAuction()
+          game.wait(seconds)
+          expectEqual("before " .. at, readAuction(game),
+            ON_POTIONS .. "|" .. (seconds > 0.3 and ON_TOP .. AUCTION_HINT or ""))
+          if isTaken and seconds > 0.3 then game.takeTooltip() end
+          act(game)
+          if isTaken and seconds < 0.3 then game.takeTooltip() end
+          expectNothing(at, game, isTaken and "Hearthstone")
+          if name == "the fifth error" then
+            expectEqual(at .. ", errors", game.tsm.errors, 5)
+            expectEqual(at .. ", prices", game.row.plan.prices, 1)
+          end
+        end
+      end
+    end
+    -- After the mouse has left, the tooltip of a bag item stays whatever is looted meanwhile.
+    game = openMarket(withOrder(order, { bags = potions() }))
+    game.pointAtAuction()
+    game.wait(0.31)
+    game.pointAway()
+    game.takeTooltip()
+    for _, letters in ipairs({ "uc--", "ucl-", "----" }) do game.setBags({ [0] = letters }) end
+    expectNothing("the tooltip of a bag item", game, "Hearthstone")
+
+    -- "When the line comes back, pointing SHALL work again", also without a move of the mouse.
+    game = openMarket(withOrder(order, { bags = potions() }))
+    game.pointAtAuction()
+    game.wait(0.31)
+    for name, act in pairs({
+      ["the switch"] = function()
+        game.ns.switchTSM(false)
+        game.nextFrame()
+        game.ns.switchTSM(true)
+      end,
+      ["the last bag closes, the first one opens"] = function()
+        game.closeBags(ALL_BAGS)
+        game.reopen({}, { ALL_BAGS })
+      end,
+      ["the interface"] = function()
+        game.showInterface(false)
+        game.showInterface(true, true)
+      end,
+      ["the bags are full again"] = function()
+        game.setBags({ [0] = "----" })
+        game.setBags({ [0] = "u---" }, true)
+        game.nextFrame()
+      end,
+    }) do
+      act()
+      game.nextFrame()
+      expectComes("the line comes back, " .. name, game, ON_POTIONS)
+    end
+    -- A bag is swapped in one frame, so the row closes and opens at once.
+    game.reopen({ ALL_BAGS }, { ALL_BAGS }, true)
+    game.nextFrame()
+    game.wait(0.31)
+    expectEqual("a bag is swapped under the mouse", readAuction(game), ON_POTIONS .. "|" .. ON_TOP .. AUCTION_HINT)
+  end
+
+  -- "In the price row a click or a right-click on the line": nothing happens, nothing falls through, and nothing can be
+  -- dragged, before and after the tooltip has come.
+  for _, window in ipairs({ ALL_BAGS, 1 }) do
+    game = openMarket({ bags = potions() }, nil, window)
+    local where = game.where()
+    game.pointAtAuction()
+    local function getState() return describe(game) .. game.look() .. readAuction(game) end
+    for _, at in ipairs({ ", before the tooltip", ", with the tooltip" }) do
+      local before = getState()
+      for _, button in ipairs({ "LeftButton", "RightButton" }) do
+        expectEqual(button .. " on the line, what takes it" .. at, game.click(button), "row")
+        expectEqual(button .. " on the line, afterwards" .. at, getState(), before)
+        game.nextFrame()
+        expectEqual(button .. " on the line, a frame later" .. at, getState(), before)
+      end
+      expectEqual("dragged by the line" .. at, game.pickUp(), false)
+      game.release("LeftButton")
+      game.wait(0.31)
+    end
+    expectPlace("after the clicks on the line", game, where, nil)
+    expectEqual("sounds of the clicks on the line", #game.sounds, 0)
+    expectEqual("cursor on the line", game.cursor, nil)
+  end
+
+  -- Bags open and close under the mouse: either the line answers or the part by which the row is dragged, never both.
+  -- The row stands without bags where it does above them.
+  for _, order in ipairs(ORDERS) do
+    game = marketGame(withOrder(order, { bags = potions(), saved = savedAt(925.33, 447) }), { u = 250 })
+    game.typeCommand()
+    game.pointAtAuction()
+    game.wait(1)
+    expectEqual("the row without a bag", readAuction(game), "|" .. TO_MOVE .. RESET .. AUCTION_BELOW)
+    expectEqual("the row without a bag, cursor", game.cursor, MOVE_CURSOR)
+    game.reopen({}, { ALL_BAGS })
+    expectEqual("the first bag opens under the mouse", game.readTooltip() .. tostring(game.cursor), "nil")
+    game.nextFrame()
+    expectWhere("the first bag opens under the mouse", game, 925.33, 447, 430, 58)
+    expectComes("the first bag opens under the mouse", game, ON_POTIONS)
+    game.reopen({ ALL_BAGS }, {})
+    expectNothing("the last bag closes under the mouse", game)
+
+    -- "See to it that no tooltip comes during a drag": the 0.3 seconds of the line are over in the middle of one.
+    game.openBags(ALL_BAGS)
+    game.pointAtAuction()
+    game.wait(0.1)
+    game.reopen({ ALL_BAGS }, {})
+    game.typeCommand()
+    game.nextFrame()
+    expectEqual("picked up right after the line has gone", game.pickUp(), true)
+    game.carry(600, 300)
+    expectNothing("a drag right after the line has gone", game)
+    game.carry(925.33, 447)
+    game.reopen({}, { ALL_BAGS }) -- which ends the drag
+    game.nextFrame()
+    expectComes("the bags end the drag", game, ON_POTIONS)
+    game.letGo()
+    expectEqual("let go late", readAuction(game), ON_POTIONS .. "|" .. ON_TOP .. AUCTION_HINT)
+
+    -- The keyring opens and closes no row, but counts as a window. With the six types alone the middle of the free row
+    -- begins at 1092 and ends at 1328, from 300 to 356. Above the keyring the row is 88 high from 275 on, and the line
+    -- at 320 and 1266.
+    local types = {}
+    for quality = 0, 5 do types[quality] = false end
+    game = marketGame(withOrder(order, { bags = potions(), saved = {
+      rowSigns = types, panelPlace = { left = 933, bottom = 300 },
+    } }), { u = 250 })
+    game.typeCommand()
+    game.moveMouse(1266, 320)
+    for time = 1, 2 do
+      local at = ", time " .. time
+      expectEqual("before the keyring opens" .. at, readAuction(game), "|" .. TO_MOVE .. RESET .. AUCTION_BELOW)
+      expectEqual("before the keyring opens, a click" .. at, game.click("LeftButton"), "grip")
+      game.openBags(KEYRING)
+      expectWhere("above the keyring" .. at, game, 1177.33, 275, 178, 88)
+      game.nextFrame()
+      expectComes("the keyring opens under the mouse" .. at, game, "26.8 34 124.4 18")
+      expectEqual("the keyring opens, a click" .. at, game.click("LeftButton"), "row")
+      expectEqual("the keyring opens, cursor" .. at, game.cursor, nil)
+      game.closeBags(KEYRING)
+      game.nextFrame()
+    end
+  end
+
+  -- The preview of the page beside it does not answer, with two prices too, and neither does it follow the row.
+  game = openBoth({ bags = potions() }, { u = 250 })
+  game.pointAtAuction()
+  expectComes("beside the open page", game, ON_POTIONS)
+  game.inPreview(function()
+    expectEqual("two prices in the preview", game.row.plan.prices, 2)
+    for _, part in ipairs(game.getOwn()) do
+      assert(not part.takesMouse and not next(part.scripts) and part.alpha ~= 0.2,
+        "a part of the preview takes the mouse")
+    end
+  end)
 end
 
 print("row_test: ok")

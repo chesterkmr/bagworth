@@ -404,11 +404,14 @@ local TSM_NOTES = {
   noPrices = "TradeSkillMaster has no prices. They come from its desktop app.",
   failed = "TradeSkillMaster keeps failing. Type /reload to try again.",
 }
+-- Where the prices come from: beside the switch while it can be used, and always at the end of its explanation
+local CREDIT_NOTE = ("%s (%s)"):format(ns.CREDIT[1], ns.CREDIT[2])
+local CREDIT_BELOW = "\n\n" .. table.concat(ns.CREDIT, "\n")
 
 -- isOn: what the player has chosen. Returns all that addSwitch wants from its read.
 local function readTSMSwitch(isOn)
-  local note = TSM_NOTES[ns.getTSMState()] -- nil while it has prices
-  return isOn, note, note ~= nil
+  local reason = TSM_NOTES[ns.getTSMState()] -- nil while it has prices
+  return isOn, reason or CREDIT_NOTE, reason ~= nil
 end
 
 -- The page Baggregate from top to bottom
@@ -499,7 +502,8 @@ addSwitch(mainPage, TSM_SWITCH,
     .. "sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.\n\n"
     .. "Soulbound items, gray items and items without such a price count at their vendor price. The auction house cut "
     .. "is not taken off.\n\n"
-    .. "Each price is kept as it was when you looted the item. The best session always goes by the vendor price.",
+    .. "Each price is kept as it was when you looted the item. The best session always goes by the vendor price."
+    .. CREDIT_BELOW,
   function()
     if ns.getGoldStatus().isOff then
       return ns.isTrackerTSMOn(), nil, true -- without a note, because the row above says why
@@ -607,7 +611,8 @@ addSwitch(rowPage, TSM_SWITCH,
     .. "TradeSkillMaster.\n\n"
     .. "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken "
     .. "off.\n\n"
-    .. "The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload.",
+    .. "The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload."
+    .. CREDIT_BELOW,
   function() return readTSMSwitch(ns.isTSMOn()) end,
   ns.switchTSM)
 

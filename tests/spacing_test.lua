@@ -140,7 +140,8 @@ local ns = {
     quest = "Quest Items", key = "Key", bag = "Bags", junk = "Other gray items", other = "Everything else",
   },
   scale = function(value) return value * state.textSize end,
-  addTooltip = function() end, drawPicture = function() end, sizes = { LOADING_ALPHA = 0.5 },
+  addTooltip = function() end, explainAuction = function() end, drawPicture = function() end,
+  sizes = { LOADING_ALPHA = 0.5 },
 }
 function ns.measureWidest(fontString, texts)
   local width = 0

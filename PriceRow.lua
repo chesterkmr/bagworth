@@ -1,7 +1,8 @@
 -- The price row: round signs for the types of items on the left, the price in the middle, the rarities on the right,
 -- and a gear at the end. Its signs and their names, its two settings, how it looks, where it stands at the bags and
 -- where without them, what happens while the player points at a sign or drags it, the menu of the gear, and when the
--- row opens and closes. With the addon TradeSkillMaster, TSM for short, a second price stands below the vendor's.
+-- row opens and closes. With the addon TradeSkillMaster, TSM for short, a second price stands below the vendor's, and
+-- pointing at that says what it is and where it comes from.
 -- Shows what ns.sumUp in Summary.lua returns, with every part where ns.layOutPriceRow in RowLayout.lua says, at the
 -- place that ns.findPriceRowSpot there finds, and with the least distances of ns.ROW_GAPS. Does not read bags or add up
 -- prices.
@@ -45,6 +46,10 @@ local BAGS_ARE_EMPTY, NONE_IN_BAGS = "Bags are empty", "None in your bags"
 -- No larger sum is written. Beyond it a number has no exact copper left, and the game's text could raise an error for
 -- the rest. Only a wrong price from TSM gets there.
 local MAX_SUM = 2 ^ 53
+local AUCTION_OF_BAGS = { -- what the price from TSM is, for ns.explainAuction
+  "The market value of your items at the auction house, not a promise.",
+  "Soulbound, gray and unpriced items are left out.",
+}
 local GEAR_ART = "common-dropdown-a-button-settings-%sshadowless" -- %s: how it is used at the moment, "" at rest
 
 -- The signs, in the order in which they stand in the row.
@@ -545,6 +550,8 @@ local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand
 local PLACE_WITHOUT_BAGS = 440 -- from the top of the screen to the lower edge
 local HINT_GAP = 6 -- between the row and its tooltip, which so does not touch the plate
 local HINT_ROOM = 100 -- above the row, enough for the tooltip in large letters and the 25 that the client keeps free
+local AUCTION_SECONDS = 0.3 -- until its tooltip comes, because the mouse crosses that line between types and rarities
+local AUCTION_OVERHANG = 4 -- how far that line reaches beyond names and sums on both sides
 local MENU_ABOVE = 4 -- from the upper edge of the row to the menu
 local ENTRY_TEXT, ENTRY_PADDING, MIN_ENTRY_HEIGHT = 12, 8, 20 -- of the menu. The second is added to the first.
 
@@ -568,6 +575,19 @@ local grip = CreateFrame("Button", nil, priceRow, "PanelDragBarTemplate")
 grip:SetAllPoints(priceRow.middle)
 grip:RegisterForClicks("RightButtonUp")
 grip.showCursorOnHover = true
+
+-- Where a tooltip can hang on the row, for ns.hangTooltip
+local ABOVE, BELOW = { "BOTTOM", "TOP", 0, HINT_GAP }, { "TOP", "BOTTOM", 0, -HINT_GAP }
+local BESIDE = { "TOPRIGHT", "TOPLEFT", -HINT_GAP, 0 } -- on the left, with the upper edges in line
+
+-- What answers to pointing at the price from TSM beside open bags: the whole line with its name and its sum. It takes
+-- no clicks, so they fall on the row. Without a bag window the grip lies there and says the same.
+local auctionArea = CreateFrame("Frame", nil, priceRow)
+auctionArea:Hide()
+priceRow.middle:SetFrameLevel(priceRow.middle:GetFrameLevel() + 1) -- its letters lie above the strip of the area
+auctionArea:SetFrameLevel(priceRow.middle:GetFrameLevel())
+ns.explainAuction(auctionArea, function() return ns.hangTooltip(auctionArea, priceRow, { ABOVE, BESIDE, BELOW }) end,
+  AUCTION_OF_BAGS, AUCTION_SECONDS)
 
 local items -- the last list from the bags, for redraws without a scan
 local summary -- what they add up to, nil until the first drawing
@@ -641,6 +661,8 @@ local function pointAt(key)
   end
   pointed = key
   ns.fillPriceRow(priceRow, summary, key)
+  -- Once in each drawing, because all of them end here. If it was hidden and shown again, its tooltip would blink.
+  auctionArea:SetShown(priceRow.prices[2].name:IsShown() and not grip:IsShown())
 
   local group = key and summary.groups[key]
   -- A hidden row does not hide what lies over the slots, so nothing may appear while it is hidden. Without items
@@ -719,6 +741,10 @@ local function arrange()
 
   priceRow:SetScale(spot.scale)
   ns.arrangePriceRow(priceRow, spot.plan)
+  if spot.plan.prices == 2 then -- as wide as the columns, so that a longer sum does not take the mouse from it
+    auctionArea:SetSize(2 * (priceRow.sumRight + AUCTION_OVERHANG), PRICE_HEIGHT * spot.plan.letters)
+    auctionArea:SetPoint("CENTER", priceRow.middle, "CENTER", 0, priceRow.prices[2].y)
+  end
   if isDragged then return end
   priceRow:ClearAllPoints()
   -- Offsets count in units of the row. Where it would stick out at the top of the screen, the client pushes it down.
@@ -846,10 +872,13 @@ grip:HookScript("OnHide", function()
     SetCursor(nil)
   end
 end)
-ns.addTooltip(grip, "ANCHOR_TOP", function()
+ns.addTooltip(grip, function() return ns.hangTooltip(grip, priceRow, { ABOVE, BELOW }) end, function()
   GameTooltip_SetTitle(GameTooltip, "Drag to move")
   if ns.getRowPlace() then
     GameTooltip_AddInstructionLine(GameTooltip, "<Right-click to reset>")
+  end
+  if priceRow.prices[2].name:IsShown() then
+    ns.addAuctionLines(AUCTION_OF_BAGS, true)
   end
 end, function() return not isDragged end)
 
