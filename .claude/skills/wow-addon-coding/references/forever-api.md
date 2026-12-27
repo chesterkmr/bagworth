@@ -1,6 +1,6 @@
 # WoW API confirmed for Forever
 
-Read in Blizzard's UI source for build 1.60.1 (71542) between 2026-12-22 and 2026-12-26, unless a row says otherwise. Build 71619 differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`. Nothing here was run in game, except the readings under "Where the character is". What was seen in a screenshot says so in its own entry.
+Read in Blizzard's UI source for build 1.60.1 (71542) between 2026-12-22 and 2026-12-26, unless a row says otherwise. Build 71619 differs only in `version.txt` and `Blizzard_SettingsDefinitions_Shared/Network.lua`. Nothing here was run in game, except the readings under "Where the character is" and the answer under "Functions of TradeSkillMaster". What was seen in a screenshot says so in its own entry.
 
 Paths are below `https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/`. `Docs/` stands for `Blizzard_APIDocumentationGenerated/`. Line numbers move with new builds: search for the name.
 
@@ -196,7 +196,7 @@ Not the game's. Read in the addon, v4.15.15. Numbers without a file are lines of
 | Name | Facts | Source |
 |---|---|---|
 | `TSM_API.ToItemString(link)` | The name that TSM gives to an item, such as `"i:2589"`, or nil if it cannot read the link. Raises an error for anything but a text | `:323` |
-| `TSM_API.GetCustomPriceValue(priceString, itemString)` | Whole copper for one item, or nil and a text, never 0. Raises an error for what is no item name of TSM, nil too, and before TSM has loaded | `:279, 535-544`; `LibTSMTypes/Source/CustomString/Internal/Object.lua:168-170, 187-188` |
+| `TSM_API.GetCustomPriceValue(priceString, itemString)` | Whole copper for one item, or nil and a text, never 0. Raises an error for what is no item name of TSM, nil too, and before TSM has loaded. **Confirmed in the game for a TSM item name** by the owner on 2026-12-27: 22 for `"i:2589"`, with `"DBMarket"` and with the price string of `TSM.lua` | `:279, 535-544`; `LibTSMTypes/Source/CustomString/Internal/Object.lua:168-170, 187-188` |
 
 - **An error inside `GetCustomPriceValue` harms TSM itself:** it counts how deep its price strings are nested, and the count stays one too high. At 100 it gives no price any more, also not in its own windows, and writes a line into the chat. `pcall` does not help against that (`Object.lua:172-182` in the same folder, `LibTSMApp/Source/Price/CustomPrice.lua:212-217`). So `TSM.lua` stops after five errors.
 - The market prices come only from the desktop app of TSM, and TSM reads them only at a login or `/reload`.
@@ -437,7 +437,7 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That a piece that binds when equipped reads `isBound` true after it was worn. The lock on such a piece depends on it. **Before wearing it reads `isBound` false and bind type 2:** seen in the game with v0.0.10-alpha on 2026-12-26, through the mark and not through the line in the chat. A screenshot shows "BoE", which `Signs.lua` writes only for these two values. See check 3.1 of `mark-boe-gear`.
 - That enchanting such a piece in the bag sends `BAG_UPDATE`. If not, it keeps its "BoE" until something else changes in the bags. See check 3.3 of `mark-boe-gear`.
 - That fresh boss loot, which the group can still get for some hours, reads as bound. See check 3.3 of `mark-boe-gear`.
-- That TradeSkillMaster answers on this client. Everything about it was read in its program files, and the tests use a stand-in made from them. The real one has never answered us. See task 1.2 of `add-tsm-prices`, two lines for the chat.
+- That TradeSkillMaster also gives Baggregate its prices in the game. It has only answered one line in the chat so far, see "Functions of TradeSkillMaster". Everything else about it was read in its program files, and the tests use a stand-in made from them. See check 6.2 of `add-tsm-prices`.
 - That `TSM_API.ToItemString` can read the link of an item with a random suffix, "of the ...". See task 6.3 of `add-tsm-prices`.
 
 The client dump is `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`, folder `Resources/`, build 1.60.1 (71139), slightly older than the source above.

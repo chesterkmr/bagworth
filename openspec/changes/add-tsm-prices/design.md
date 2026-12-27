@@ -4,7 +4,7 @@ The price row was built for this. Its middle is a list of prices with one entry 
 
 **How the row and the page look and what they say is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html).** The numbers of the sheet win. This file does not repeat them. What is known about TSM is in [research.md](research.md) ("R").
 
-**Sources.** T/ = the folder of TradeSkillMaster v4.15.15 as it is installed in the game. Its program files were read again for this plan, not its saved data, and nothing of them is copied here. UI/ = `Interface/AddOns/` of the client's source, branch `forever`, build 1.60.1.71619. Docs/ = `Blizzard_APIDocumentationGenerated/` in there. **Nothing was run in the game.**
+**Sources.** T/ = the folder of TradeSkillMaster v4.15.15 as it is installed in the game. Its program files were read again for this plan, not its saved data, and nothing of them is copied here. UI/ = `Interface/AddOns/` of the client's source, branch `forever`, build 1.60.1.71619. Docs/ = `Blizzard_APIDocumentationGenerated/` in there. **Nothing was run in the game, except the line of task 1.2,** see "What was checked in TSM, and what was not".
 
 **Words.** The *row*, its *signs*, *groups* and *middle* are those of `add-highlight-row`. The *first price* is the vendor's, the *second* TSM's. The *columns* are the names "Vendor" and "TSM" on the left and the sums on the right, together the *block*.
 
@@ -207,11 +207,12 @@ The build sheet of `add-highlight-row` says that a row with two prices is 4 high
 | **Read:** the result is a whole number, never 0 | `Object.lua:187-188`, `CustomString.lua:236-239` |
 | **Read:** every answer is kept until the data is read anew, "none" too | `Sources.lua:88-95` in the folder of `Object.lua` |
 | **Not checked:** the file with the prices from the app | It is data and not program. That all four test items are in it is taken from the sheet |
-| **Not checked:** any answer in the game | Task 1.2 |
+| **Seen in the game** on 2026-12-27: a whole number for one item | Task 1.2, asked in the chat and not by Baggregate: 22 for `"i:2589"`, with `DBMarket` and with our price string |
+| **Not checked:** any other answer in the game | Tasks 6.2 and 6.3: the name that TSM gives to a link, items "of the ...", and the prices in our row |
 
 ## Risks / Trade-offs
 
-- **TSM answers nothing on this client.** → Task 1.2 asks. Until then nothing is lost: every way to fail ends in the row of today. What changes in the plan stands in that task.
+- **TSM answers something else than what was read.** → In the game it has answered as read for one item so far (task 1.2). Tasks 6.2 and 6.3 show more. Until then nothing is lost: every way to fail ends in the row of today.
 - **TSM changes its `TSM_API`.** → Decision 6. The row then has one price. Only `TSM.lua` has to change.
 - **More work in a scan.** The first scan asks TSM for up to 128 links, later ones only for new links. A redraw measures up to about 70 texts, today 25. → Check 6.7. If it is too long, the sums of the signs are measured only when they have more characters than the widest one so far.
 - **The row covers more of the screen for everyone with TSM.** → Assumption 13. The switch, a smaller size, or the coin.

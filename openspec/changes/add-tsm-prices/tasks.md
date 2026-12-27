@@ -15,19 +15,17 @@
 
 Not for `coder`, and no group waits for them. Groups 3 and 4 are built from the numbers of the sheet, which win anyway where the mockup differs.
 
-- [ ] 1.1 **`designer`, once the game is closed, before the release:** the mockup was never looked at as a picture, because the game was running. Render `mockup.html` in a hidden browser, look at every section, and correct it, and the sheet where a number is wrong. Verify: pictures of both prices at rest and while pointing, of every state, of 80% and 150%, of Text Size 200%, of one separate bag with the largest sums, and of the page in all seven states, also that after five errors, which the mockup does not have yet, show nothing that overlaps, is cut off or cannot be read. The heights are those of the table in decision 8, and `design.md`, "Where this makes the sheet exact", still holds. If a place, a size or a text changes, `planner` or `designer` corrects the documents first, and then `coder` gets what was found as a list of fixes
-- [ ] 1.2 **Owner, whenever it suits, with any version of Baggregate:** log in with TSM and its desktop app in use, and paste these two lines into the chat, one after the other. Send what they write. They hold no names
+- [ ] 1.1 **`designer`, once the game is closed, before the release. Half done.** On 2026-12-26 all seven sections of the rendered `mockup.html` were looked at, and faults that were only in the mockup were corrected. **Left:** render it once more in a hidden browser after these corrections, and look in full at the four new pictures of one separate bag, of which only the upper parts were seen. Correct the mockup, and the sheet where a number is wrong. Verify: pictures of both prices at rest and while pointing, of every state, of 80% and 150%, of Text Size 200%, of one separate bag with the largest sums, and of the page in all seven states, also that after five errors, show nothing that overlaps, is cut off or cannot be read. The heights are those of the table in decision 8, and `design.md`, "Where this makes the sheet exact", still holds. If a place, a size or a text changes, `planner` or `designer` corrects the documents first, and then `coder` gets what was found as a list of fixes
+- [x] 1.2 **Owner, whenever it suits, with any version of Baggregate:** log in with TSM and its desktop app in use, and paste this line into the chat. Send what it writes. It holds no names. **Done on 2026-12-27: TSM answered 22 both times**
 
-  `/dump TSM_API.GetCustomPriceValue("DBMarket","i:2589")`
+  `/dump TSM_API.GetCustomPriceValue("DBMarket","i:2589"), (TSM_API.GetCustomPriceValue("first(DBMarket, DBRegionMarketAvg)","i:2589"))`
 
-  `/dump TSM_API.GetCustomPriceValue("first(DBMarket, DBRegionMarketAvg)","i:2589")`
-
-  Expected: a number each time, near 22, the copper for one Linen Cloth. What another answer changes:
+  Expected: two numbers, near 22, the copper for one Linen Cloth. What another answer changes:
 
   | Answer | What it means for the plan |
   |---|---|
-  | First nil and a text, then a number | TSM has no price for your realm, only for the region. Nothing changes, the second line is there for this |
-  | Both nil and a text | TSM has no prices here. The building goes on, and the row stays as it is today, with note 4 on the page. Before the release somebody has to find out why, or nobody ever sees the second price |
+  | First nil, then a number | TSM has no price for your realm, only for the region. Nothing changes, the second question is there for this |
+  | Both nil | TSM has no prices here. The building goes on, and the row stays as it is today, with note 4 on the page. Before the release somebody has to find out why, or nobody ever sees the second price |
   | An error, or `TSM_API` is nil | This TSM has other functions than the one that was read. Only `TSM.lua` and its test change (decisions 5 and 6). `planner` corrects them. The release waits for it |
 
 ## 2. Prices from TSM, not shown yet
