@@ -255,6 +255,7 @@ end
 -- area: takes no clicks, so that a drag that begins on it still moves its window. The strip lies one level below it, so
 -- the letters that belong to it need at least the level of the area.
 -- hang: the anchor for ns.addTooltip, which also says what delay is. sentences: as for ns.addAuctionLines
+-- Returns the strip, which is as large as the area, for whoever needs it smaller.
 function ns.explainAuction(area, hang, sentences, delay)
   area:EnableMouseMotion(true)
   local strip = ns.createStripFrame(area)
@@ -267,6 +268,7 @@ function ns.explainAuction(area, hang, sentences, delay)
   area:SetScript("OnLeave", hideStrip)
   area:SetScript("OnHide", hideStrip)
   ns.addTooltip(area, hang, function() ns.addAuctionLines(sentences) end, nil, delay)
+  return strip
 end
 
 local movableWindows = {} -- those that ns.placeWindow keeps apart

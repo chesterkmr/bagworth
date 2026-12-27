@@ -437,7 +437,7 @@ function standIns.addPlaces(game, Own, uiParent)
   -- Whether new anchors take the mark "placed by the player" away is not known. Here they do, unless a test sets
   -- game.keepsPlacedMark.
   function Own:ClearAllPoints()
-    self.points, self.isPlaced = nil, game.keepsPlacedMark and self.isPlaced or false
+    self.points, self.covers, self.isPlaced = nil, nil, game.keepsPlacedMark and self.isPlaced or false
   end
   function Own:SetPoint(point, relativeTo, relativePoint, x, y)
     self.points, self.isPlaced = self.points or {}, game.keepsPlacedMark and self.isPlaced or false

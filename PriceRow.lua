@@ -12,6 +12,7 @@ local _, ns = ...
 -- Sizes in units of the row. Those named TEXT are heights of letters at the normal Text Size.
 local NAME_TEXT, WORD_TEXT, PRICE_TEXT = 10, 12, 15
 local NAME_HEIGHT, PRICE_HEIGHT = 12, 18 -- of the lines they stand in, as RowLayout.lua counts them
+local PRICE_LETTERS = 12 -- how much of its line the letters of a price take, in the middle of it. Counted there too.
 local TOLERANCE = 0.01 -- a text may be wider than its room by a rounding error
 
 -- The plate behind the row, from below: a dark edge for bright ground, a thin line, and the ground. overhang: how far
@@ -551,7 +552,8 @@ local PLACE_WITHOUT_BAGS = 440 -- from the top of the screen to the lower edge
 local HINT_GAP = 6 -- between the row and its tooltip, which so does not touch the plate
 local HINT_ROOM = 100 -- above the row, enough for the tooltip in large letters and the 25 that the client keeps free
 local AUCTION_SECONDS = 0.3 -- until its tooltip comes, because the mouse crosses that line between types and rarities
-local AUCTION_OVERHANG = 4 -- how far that line reaches beyond names and sums on both sides
+local AUCTION_OVERHANG = 4 -- how far that line reaches beyond names and sums on both sides, and its strip at most above
+-- and below them
 local MENU_ABOVE = 4 -- from the upper edge of the row to the menu
 local ENTRY_TEXT, ENTRY_PADDING, MIN_ENTRY_HEIGHT = 12, 8, 20 -- of the menu. The second is added to the first.
 
@@ -586,8 +588,11 @@ local auctionArea = CreateFrame("Frame", nil, priceRow)
 auctionArea:Hide()
 priceRow.middle:SetFrameLevel(priceRow.middle:GetFrameLevel() + 1) -- its letters lie above the strip of the area
 auctionArea:SetFrameLevel(priceRow.middle:GetFrameLevel())
-ns.explainAuction(auctionArea, function() return ns.hangTooltip(auctionArea, priceRow, { ABOVE, BESIDE, BELOW }) end,
-  AUCTION_OF_BAGS, AUCTION_SECONDS)
+local auctionStrip = ns.explainAuction(auctionArea, function()
+  return ns.hangTooltip(auctionArea, priceRow, { ABOVE, BESIDE, BELOW })
+end, AUCTION_OF_BAGS, AUCTION_SECONDS)
+auctionStrip:ClearAllPoints() -- arrange gives it a height of its own
+auctionStrip:SetPoint("CENTER", auctionArea, "CENTER", 0, 0)
 
 local items -- the last list from the bags, for redraws without a scan
 local summary -- what they add up to, nil until the first drawing
@@ -742,8 +747,12 @@ local function arrange()
   priceRow:SetScale(spot.scale)
   ns.arrangePriceRow(priceRow, spot.plan)
   if spot.plan.prices == 2 then -- as wide as the columns, so that a longer sum does not take the mouse from it
-    auctionArea:SetSize(2 * (priceRow.sumRight + AUCTION_OVERHANG), PRICE_HEIGHT * spot.plan.letters)
+    local width, letters = 2 * (priceRow.sumRight + AUCTION_OVERHANG), spot.plan.letters
+    auctionArea:SetSize(width, PRICE_HEIGHT * letters)
     auctionArea:SetPoint("CENTER", priceRow.middle, "CENTER", 0, priceRow.prices[2].y)
+    -- With large letters the strip is lower than the line, or it would come too near to the signs below it and to the
+    -- line of the plate.
+    auctionStrip:SetSize(width, math.min(PRICE_HEIGHT * letters, PRICE_LETTERS * letters + 2 * AUCTION_OVERHANG))
   end
   if isDragged then return end
   priceRow:ClearAllPoints()

@@ -5244,8 +5244,8 @@ do
   expectEqual("questions without a scan", game.tsm.takeCounts(), "")
 
   -- Pointing at the second price, from here to the end. Beside open bags its line has the light strip at once, and
-  -- after 0.3 seconds a tooltip. The strip is as wide as names and sums and 4 more on both sides, and 18 high times
-  -- the letters.
+  -- after 0.3 seconds a tooltip. The line is as wide as names and sums and 4 more on both sides, and 18 high times the
+  -- letters. The strip is as large, but with letters above 4 / 3 only 12 high times the letters, and 8 more.
 
   local ON_TOP, ON_THE_LEFT, BELOW_IT = "BOTTOM at TOP 0 6 ", "TOPRIGHT at TOPLEFT -6 0 ", "TOP at BOTTOM 0 -6 "
   -- Worth "10[]" and "12[] 50<>", which is 68 + 5.4 wide. So the block of names and sums is 116.4 wide.
@@ -5278,9 +5278,10 @@ do
     return marketGame(fields, market or MARKET).openBags(window or ALL_BAGS)
   end
 
-  -- "In the price row", and the whole line answers, up to its edges. room: from the strip to the nearest ring, and to
-  -- the line of the plate beside it and below it. The rings of the types end at 75 in two lines of signs and at 51 in
-  -- three. Below the price they begin 12 below the digits, of which the strip takes 3 times the letters.
+  -- "In the price row", and the whole line answers, up to its edges, also where the strip is lower. room: from the
+  -- strip to the nearest ring, at least 8, and to the line of the plate beside it and below it, at least 3. The rings
+  -- of the types end at 75 in two lines of signs and at 51 in three. Below the price they begin 12 below the digits, of
+  -- which the strip takes 3 times the letters, but no more than 4.
   for name, case in pairs({
     ["combined bags"] = { ALL_BAGS, {}, nil, ON_POTIONS, "62.8, 137.8 5" },
     ["combined bags, large sums"] = { ALL_BAGS, { bags = { [0] = "g" } }, { g = HUGE }, "98.95 35 202.1 18",
@@ -5294,11 +5295,12 @@ do
     ["a separate bag, no room left"] = { 1, { bags = { [0] = "g" } }, { g = HUGE }, "3 34 172 18", "9, 3 64" },
     -- 286.67 wide and 82 high, the middle from 63 to 193.67, and the 48 of the texts from 17 on
     ["size 150%"] = { ALL_BAGS, { saved = { rowSize = 150 } }, nil, "66.13 47 124.4 18", "15.13, 66.13 17" },
-    -- 70 + 16 + 135 + 10.8 = 231.8 for the block, beside three lines of signs, and 98 for the row. The strip reaches 3
-    -- beyond the digits above and below, times the letters. So of the 7 from them to the line of the plate 1 is left.
-    ["text 200%"] = { ALL_BAGS, { textSize = 2 }, nil, "80.1 61 239.8 36", "29.1, 80.1 1" },
-    -- Letters of 2 x 164 / 231.8 = 1.415. 7 + 60 + 10 + 52 + 5 = 134 for the row, and the line 36 letters below the 7
-    ["text 200%, a separate bag"] = { 1, { textSize = 2 }, nil, "3 45.21 172 25.47", "8.324, 3 63.32" },
+    -- 70 + 16 + 135 + 10.8 = 231.8 for the block, beside three lines of signs, and 98 for the row. The middle of the
+    -- line is at 79, and the strip 24 + 8 high.
+    ["text 200%"] = { ALL_BAGS, { textSize = 2 }, nil, "80.1 63 239.8 32", "29.1, 80.1 3" },
+    -- Letters of 2 x 164 / 231.8 = 1.415. 7 + 60 + 10 + 52 + 5 = 134 for the row, and the middle of the line 36 letters
+    -- below the 7, at 57.94. The strip is 16.98 + 8 high, and the rings begin at 79.
+    ["text 200%, a separate bag"] = { 1, { textSize = 2 }, nil, "3 45.45 172 24.98", "8.569, 3 63.57" },
     -- 30 + 8 x .8571 + 58 + 5.4 x .8571 = 99.485, and the line at 41.8565
     ["small text"] = { ALL_BAGS, { textSize = 0.8571 }, nil, "146.3 34.14 107.5 15.43", "71.26, 146.3 8.43" },
   }) do

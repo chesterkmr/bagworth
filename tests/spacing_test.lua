@@ -1,11 +1,12 @@
 -- Run from the repo root: luajit tests/spacing_test.lua
 -- Keeps what the owner asked for on 2026-12-27: nothing in the price row touches. Loads Summary.lua, RowLayout.lua and
--- PriceRow.lua, and has one row measured, laid out, arranged and filled by the functions of the addon, for many sums,
--- numbers of signs, sizes, Text Sizes and languages. Then it takes the edges of everything that the player sees there,
--- and compares each two parts with the least distance between them. All numbers are written out here from the
--- build-sheet.md of the change space-price-row, "Least distances" and "Measured", and its mockup. Never take one of
--- them from the addon: a wrong number there has to be found here. That the thin line of the plate runs along the edge
--- of the row is checked in tests/row_test.lua.
+-- PriceRow.lua, and has the price row drawn above a bag with room for it, for many sums, numbers of signs, sizes, Text
+-- Sizes and languages. Then it takes the edges of everything that the player sees there, and compares each two parts
+-- with the least distance between them, and with two prices also the light strip behind the second one. All numbers are
+-- written out here from the build-sheet.md of the change space-price-row, "Least distances" and "Measured", and its
+-- mockup, those of the strip from that of name-auction-prices. Never take one of them from the addon: a wrong number
+-- there has to be found here. That the thin line of the plate runs along the edge of the row is checked in
+-- tests/row_test.lua.
 
 local standIns = dofile("tests/own_frames.lua")
 
@@ -14,6 +15,7 @@ local TEXT_TO_SIGN, TEXT_TO_GEAR, TO_LINE = 12, 12, 7
 local SIGN_TO_SIGN, TYPES_TO_RARITIES = 4, 8
 local SIGN_TO_GEAR_BESIDE, SIGN_TO_GEAR_BELOW = 12, 6 -- with the signs beside the price, and below it
 local NAME_TO_PRICE, PRICE_TO_PRICE, NAME_TO_SUM = 4, 5, 8
+local STRIP_TO_SIGN, STRIP_TO_LINE = 8, 3 -- of the light strip behind the second price, the first also to the gear
 local TOLERANCE = 0.05 -- because the client tells rounded widths
 
 -- What the player sees. RADIUS: of the circle in the middle of a sign.
@@ -74,7 +76,7 @@ standIns.addPlaces(game, Own, {})
 
 -- Simpler than in the other tests, because everything here is done many thousand times. An anchor is kept in the part
 -- itself. A text that hangs by two points stops the test.
-function Own:ClearAllPoints() self.point = nil end
+function Own:ClearAllPoints() self.point, self.covers = nil, nil end
 function Own:SetPoint(point, relativeTo, relativePoint, x, y)
   assert(not self.isText or not self.point or self.point == point, "a text hangs by two points")
   self.point, self.relativeTo, self.relativePoint, self.x, self.y = point, relativeTo, relativePoint, x, y
@@ -113,6 +115,7 @@ local function getMoneyString(copper)
 end
 
 local uiParent = createFrame("Frame")
+uiParent.width, uiParent.height = 5000, 5000 -- so that there is room above every bag
 local globals = {
   ipairs = ipairs, pairs = pairs, next = next, type = type, table = table, math = math,
   UIParent = uiParent, UISpecialFrames = {}, GetMoneyString = getMoneyString, BaggregateDB = {},
@@ -123,6 +126,7 @@ local globals = {
   },
   ColorManager = { GetColorDataForItemQuality = function() return { r = 1, g = 1, b = 1 } end },
   C_Item = { GetItemClassInfo = function() end },
+  BankFrame = false, EditModeUtil = { GetRightActionBarWidth = function() return 0 end },
   ITEM_BIND_ON_EQUIP = "Binds when equipped", ITEM_SOULBOUND = "Soulbound",
   ITEM_UNSELLABLE = "No sell price", SEARCH_LOADING_TEXT = "Loading...",
   ITEM_QUALITY0_DESC = "Poor", ITEM_QUALITY1_DESC = "Common", ITEM_QUALITY2_DESC = "Uncommon",
@@ -132,7 +136,11 @@ for name, value in pairs(standIns.newMenus(game, createFrame, uiParent)) do glob
 local environment = standIns.strict("_G", globals)
 globals._G = environment
 
--- What the three files take from others of the addon. Both words and the third function are as in UI.lua.
+local bag -- the edges of the one that is open
+local items -- what lies in it
+local area, strip -- what answers to pointing at the second price, and the light behind it
+
+-- What the three files take from others of the addon. Both words and the function for widths are as in UI.lua.
 local ns = {
   AUCTION = "Auction", NO_PRICE = "No price",
   signNames = {
@@ -140,9 +148,17 @@ local ns = {
     quest = "Quest Items", key = "Key", bag = "Bags", junk = "Other gray items", other = "Everything else",
   },
   scale = function(value) return value * state.textSize end,
-  addTooltip = function() end, explainAuction = function() end, drawPicture = function() end,
+  addTooltip = function() end, drawPicture = function() end, clearHighlight = function() end,
   sizes = { LOADING_ALPHA = 0.5 },
+  bagWindows = { true }, measureFrame = function(window) return window and bag end,
+  startBagWatch = function(_, callback) callback(items) end,
+  getSign = function(item) return item.kind end, getMark = function() end,
 }
+function ns.explainAuction(newArea) -- as in UI.lua the strip is as large as the area until PriceRow.lua changes that
+  area, strip = newArea, createFrame("Frame", nil, newArea)
+  strip:SetAllPoints(newArea)
+  return strip
+end
 function ns.measureWidest(fontString, texts)
   local width = 0
   for _, text in ipairs(texts) do
@@ -160,18 +176,21 @@ standIns.loadFiles(game, { files = { "Summary.lua", "RowLayout.lua", "PriceRow.l
 local TYPES = {
   "weapon", "armor", "usable", "material", "recipe", "quest", "leftover", "key", "bag", "junk", "other", "boe", "bound",
 }
-local row = ns.createPriceRow(uiParent)
+local row = ns.priceRow
 
 -- Each text and each frame of the row is known here, so none that is added later stays unmeasured. Its pictures, which
 -- are those of the plate, are in tests/row_test.lua.
 do
-  local isKnown = { [row.middle] = true, [row.gear] = true, [row.name] = true, [row.sentence] = true }
+  local isKnown = {
+    [row.middle] = true, [row.gear] = true, [row.name] = true, [row.sentence] = true, [area] = true,
+  }
   for _, sign in pairs(row.signs) do isKnown[sign] = true end
   for _, price in ipairs(row.prices) do
     isKnown[price.name], isKnown[price.sum], isKnown[price.word] = true, true, true
   end
   for _, object in ipairs(created) do
-    local isInRow = object.parent == row or object.parent == row.middle
+    local isInRow = (object.parent == row or object.parent == row.middle)
+      and object.template ~= "PanelDragBarTemplate" -- which nobody sees
     assert(not isInRow or isKnown[object] or not (object.isText or object.frameType),
       "a part of the row is not measured here")
   end
@@ -309,6 +328,33 @@ local function measureRow(keys, typeCount)
   end
 end
 
+-- The same for the light strip behind the second price, after measureRow. The letters of that price have to lie in it.
+local light = { what = "the light strip" }
+local function measureStrip()
+  assert(area.shown and area.point == "CENTER" and area.relativeTo == row.middle and area.relativePoint == "CENTER",
+    "what answers to pointing hangs on something else")
+  assert(strip.covers or strip.point == "CENTER" and strip.relativeTo == area and strip.relativePoint == "CENTER"
+    and strip.x == 0 and strip.y == 0, "the strip is not in the middle of what answers")
+  local left, top = getCorner(row.middle)
+  local x, y = left + row.middle.width / 2 + area.x, top + row.middle.height / 2 - area.y
+  local size = strip.covers or strip
+  light.left, light.right = x - size.width / 2, x + size.width / 2
+  light.top, light.bottom = y - size.height / 2, y + size.height / 2
+  expectFree(light, "the line of the plate",
+    math.min(light.left, row.width - light.right, light.top, row.height - light.bottom), STRIP_TO_LINE)
+  for index = 1, signCount do
+    expectFree(light, signs[index], getCircleDistance(signs[index], light), STRIP_TO_SIGN)
+  end
+  expectFree(light, gear, getBoxDistance(light, gear), STRIP_TO_SIGN)
+  for index = 1, textCount do
+    local text = texts[index]
+    if text.line == 2 then
+      expectFree(text, "the edge of the light strip", math.min(text.left - light.left, light.right - text.right,
+        text.top - light.top, light.bottom - text.bottom), 0)
+    end
+  end
+end
+
 -- The words of the row as the mockup has them. In German and Russian the quest items are pointed at if their sign is in
 -- the row, because they have the longest name. In English each sum is played without a sign that is pointed at, and
 -- then with the one that has the widest name, Quest Items left out.
@@ -329,22 +375,24 @@ local SUMS = { -- a vendor's and that of TSM. The first two are those of the own
 local NO_SUMS = 6 -- the pair without any. The middle is narrowest then.
 
 -- sums: of one item, nil for none. key: of the sign that it belongs to, left out for Quest Items. isLoading: whether
--- there is another item whose price the game has not told yet
+-- there is another item whose price the game has not told yet. Returns what they add up to, and the items.
 local function newSummary(prices, sums, key, isLoading)
-  local items = { hasTSM = prices == 2 or nil }
+  local list = { hasTSM = prices == 2 or nil }
   if sums then
     local isRarity = type(key) == "number"
-    items[1] = {
+    list[1] = {
       quality = isRarity and key or 1, kind = not isRarity and key or "quest", count = 1,
       price = sums[1], tsmPrice = sums[2],
     }
   end
-  if isLoading then table.insert(items, { quality = 1, kind = "quest", count = 1 }) end
-  return ns.sumUp(items)
+  if isLoading then table.insert(list, { quality = 1, kind = "quest", count = 1 }) end
+  return ns.sumUp(list), list
 end
-local summaries, noItems, someLoad, allLoad = { {}, {} }, {}, {}, {}
+local summaries, lists, noItems, someLoad, allLoad = { {}, {} }, { {}, {} }, {}, {}, {}
 for prices = 1, 2 do
-  for index, sums in ipairs(SUMS) do summaries[prices][index] = newSummary(prices, sums) end
+  for index, sums in ipairs(SUMS) do
+    summaries[prices][index], lists[prices][index] = newSummary(prices, sums)
+  end
   noItems[prices] = newSummary(prices)
   someLoad[prices], allLoad[prices] = newSummary(prices, SUMS[1], nil, true), newSummary(prices, nil, nil, true)
 end
@@ -355,22 +403,19 @@ local caseCount = 0
 local function playSums(now, keys, prices)
   local pointed = now.language.pointed
   if pointed and not ns.isInRow(pointed) then pointed = nil end
-  local input = {
-    width = now.bags / now.size, left = now.types, right = now.rarities, textSize = state.textSize, size = now.size,
-    prices = prices,
-  }
+  globals.BaggregateDB.rowSize = math.floor(now.size * 100 + 0.5)
+  bag = { window = true, scale = 1, left = 0, right = now.bags, top = 1000, bottom = 500 }
   local function look(what, summary, key) -- key: of the sign that is pointed at
     now.what = what
     ns.fillPriceRow(row, summary, key)
     measureRow(keys, now.types)
+    if row.prices[2].name.shown then measureStrip() end
     caseCount = caseCount + 1
   end
   for index, summary in ipairs(summaries[prices]) do
-    local need = ns.measurePriceRow(row, summary)
-    input.widest = need.widest
-    local plan = ns.layOutPriceRow(input)
-    plan.prices, plan.nameWidth, plan.sumWidth = need.prices, need.nameWidth, need.sumWidth
-    ns.arrangePriceRow(row, plan)
+    items = lists[prices][index]
+    row:GetScript("OnShow")(row) -- has it drawn anew, with as much room as these sums need
+    assert(math.abs(row.width * now.size - now.bags) < TOLERANCE, "the row has another size or stands somewhere else")
     look("sums " .. index, summary, pointed)
     if index == 1 then
       look("too wide a sum", summaries[prices][2], pointed) -- as while the player points at a sign

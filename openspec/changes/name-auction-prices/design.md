@@ -126,8 +126,9 @@ What there is today: the label "TSM" stands in the code twice, as `ns.TSM` in `U
 | "Middle of the row, no bag open": the lines of the price row | Only while the line "Auction" is shown | "Without auction prices nothing says a word about them", and with empty bags there is no line |
 | "The two lines of the credit never wrap" | Not in the tooltips of the two switches | Their text is one, and the page's own function breaks it (UI/`Blizzard_Settings_Shared/Blizzard_Settings.lua:289-298`) |
 | "It goes" at a drag | The tooltip. The strip stays while the mouse is there | As at the rows of the list |
+| Price row: the strip is as high as its line, 18 x letters, and stays 8 from the rings and 3 from the line of the plate | It is 12 x letters + 8 high where that is less, so with letters above 133%: 32 instead of 36 at 200%. It stays in the middle of the line. What takes the mouse keeps 18 x letters | With large letters both cannot hold. The strip came as near as 6 to the rings below the price and 1 to the line of the plate. Now it ends 4 from the letters above and below, as on both sides, so no letter sticks out in any case. `tests/spacing_test.lua` measures it |
 
-Nothing in the sheet contradicts itself or cannot be built.
+Apart from the last row, nothing in the sheet contradicts itself, and all of it can be built.
 
 ## Risks / Trade-offs
 
