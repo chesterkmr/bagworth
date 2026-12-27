@@ -3,8 +3,8 @@
 -- for questions, the functions of the game that the addon hooks, the menu of a button without a template, the parts of
 -- the game that only the button in the title bar of the bags, only the signs on the items, only the two histories, only
 -- the XP window or only the options page needs, the quests of the character, the mouse on the rows of a history, the
--- names in them with their signs, the way of the character from zone to zone, the client's texts about loot and kills,
--- and the addon TradeSkillMaster.
+-- names in them with their signs, where the player sees a sum with coins, the way of the character from zone to zone,
+-- the client's texts about loot and kills, and the addon TradeSkillMaster.
 -- Not a test of its own.
 
 local standIns = {}
@@ -554,6 +554,23 @@ function standIns.addLetters(Own, getLineHeight, letterWidth)
     return lines * getLineHeight(self)
   end
   function Own:GetUnboundedStringWidthForText(text) return #text * getLineHeight(self) * letterWidth end
+end
+
+-- The coins of a sum, for a test that wants them. They stand behind its letters and have no width of their own, so the
+-- client only has to be told how it draws them.
+standIns.COINS = { "g|TGold|t", "s|TSilver|t", "c|TCopper|t" }
+function standIns.dropCoins(text) return (text:gsub("|T.-|t", "")) end
+
+-- Where the player sees a sum: the left and the right edge on the screen, and how high its letters are. For each coin
+-- the client draws it 1.4 wider and its middle 2 further right than it tells, with letters of 15: "Measured" in the
+-- build-sheet.md of space-price-row.
+-- edgesOf: from addPlaces. getLineHeight: from addFonts
+function standIns.seeSum(text, edgesOf, getLineHeight)
+  local left, right = edgesOf(text)
+  local height = getLineHeight(text)
+  local _, coins = text.text:gsub("|T", "")
+  local factor = coins * height / 15
+  return left + 2 * factor - 0.7 * factor, right + 2 * factor + 0.7 * factor, height
 end
 
 -- For EventRegistry.TriggerEvent. callbacks: [event][owner] = function, as the test has kept them.

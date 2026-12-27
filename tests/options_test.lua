@@ -96,7 +96,8 @@ local function newGame(saved, arrival, fields, texts)
   standIns.addLetters(Own, getLineHeight, LETTER_WIDTH)
   local getTextWidth = Own.GetUnboundedStringWidthForText
   function Own:GetUnboundedStringWidthForText(text)
-    return getTextWidth(self, (text:gsub("|4(.-):.-;", "%1"))) -- of the words in a grammar code only one is shown
+    -- Of the words in a grammar code only one is shown.
+    return getTextWidth(self, standIns.dropCoins(text:gsub("|4(.-):.-;", "%1")))
   end
   function Own:GetUnboundedStringWidth() return self:GetUnboundedStringWidthForText(self.text) end
   function Own:SetAtlas(atlas) self.atlas = atlas end
@@ -133,7 +134,8 @@ local function newGame(saved, arrival, fields, texts)
   end
 
   local function getMoneyString(copper)
-    local units = game.isColorblind and { " gold", " silver", " copper" } or { "g", "s", "c" }
+    local units = game.isColorblind and { " gold", " silver", " copper" } or game.hasCoins and standIns.COINS
+      or { "g", "s", "c" }
     local parts = {}
     for index, amount in ipairs({ math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100 }) do
       if amount > 0 or index == 3 and #parts == 0 then table.insert(parts, amount .. units[index]) end
@@ -313,13 +315,13 @@ local function newGame(saved, arrival, fields, texts)
     colors[quality], bagColors[quality] = color, color
     triggerEvent(nil, "ColorManager.OnColorDataUpdated")
   end
-  -- Whether this page listens to the changes of the two settings of the game that it shows. The page of the price row
-  -- also listens to our Text Size and watches the bags, for its preview.
+  -- Whether this page listens to the changes of the two settings of the game that it shows, and to our Text Size. The
+  -- page of the price row also watches the bags, for its preview.
   function game.isPageListening(page)
     local function hears(event) return callbacks[event] ~= nil and callbacks[event][page] ~= nil end
     local isListening, hasRow = hears("ColorManager.OnColorDataUpdated"), page == game.options.rowPage
-    expectEqual("the page listens to both or to none", hears("colorblindMode"), isListening)
-    expectEqual("the page listens to our Text Size", hears("Baggregate.TextSize"), hasRow and isListening)
+    expectEqual("the page listens to all or to none", hears("colorblindMode"), isListening)
+    expectEqual("the page listens to our Text Size", hears("Baggregate.TextSize"), isListening)
     expectEqual("the page watches the bags", watchers[page] ~= nil, hasRow and isListening)
     return isListening
   end
@@ -742,6 +744,13 @@ local function newGame(saved, arrival, fields, texts)
     local row = game.childrenOf("Preview Text Size", function(object) return object.amount end)[1]
     return ("%s, %s, %s, %g %g"):format(row.name.text, row.amount.text, row.border.tint:match("^%S+"),
       (getLineHeight(row.name)), (getLineHeight(row.amount)))
+  end
+
+  -- Where the player sees the right end of that amount, from the left edge of the page
+  function game.sampleEnd()
+    local row = game.childrenOf("Preview Text Size", function(object) return object.amount end)[1]
+    local _, right = standIns.seeSum(row.amount, edgesOf, getLineHeight)
+    return ("%.3f"):format(right - game.options.page:GetLeft())
   end
 
   -- The two slots of the bag. The first one has the Uncommon item.
@@ -1550,6 +1559,17 @@ do
   game.setScale(2)
   expectEqual("the sample with the game at 200%", game.sample(), "Items, 4g 20s, 0.7, 24 28")
   expectEqual("the page with the game at 200%", game.measureAll(), places)
+
+  -- With coins, which the client draws further right: they end where the sum ends without them.
+  game.hasCoins = true
+  game.setColorblind(false) -- draws the page
+  expectEqual("right end of the coins at 200%", game.sampleEnd(), "517.000")
+  game.setScale(1)
+  expectEqual("right end of the coins after another text size of the game", game.sampleEnd(), "517.000")
+  game.list("Text Size").choose("Huge")
+  expectEqual("right end of the coins at Huge", game.sampleEnd(), "517.000")
+  game.setColorblind(true)
+  expectEqual("right end of the letters", game.sampleEnd(), "517.000")
 end
 
 do -- slots that had another size when the page was first drawn: game.slots() looks at the size of what lies over them

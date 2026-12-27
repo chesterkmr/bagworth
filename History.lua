@@ -13,6 +13,8 @@ local function splitRate(rate)
   return ns.coinText(rate - rate % larger), ns.coinText(rate % larger)
 end
 
+local function getAmountHeight() return ns.scale(sizes.ROW_TEXT) end -- of its letters
+
 -- HistoryWindow.lua says what each field is for.
 local history = ns.createHistory({
   name = "BaggregateHistory",
@@ -24,7 +26,7 @@ local history = ns.createHistory({
   setButton = ns.setHistoryButton,
   getEntries = function() return BaggregateDB.history end,
   startDrawing = function(entries, ruler)
-    smallerCoinWidth = ns.measureWidest(ruler, {
+    smallerCoinWidth = ns.measureSums(ruler, getAmountHeight(), {
       GetMoneyString(sizes.WIDEST_TWO_DIGITS * COPPER_PER_SILVER), GetMoneyString(sizes.WIDEST_TWO_DIGITS),
     })
     return "Best Gold per Hour", ns.getBest(entries)
@@ -38,14 +40,14 @@ local history = ns.createHistory({
   end,
   getAmountWidth = function(rate, ruler)
     local largerCoin = splitRate(rate)
-    return ns.measureWidest(ruler, { largerCoin }) + sizes.GAP_BETWEEN_COINS + smallerCoinWidth
+    return ns.measureSums(ruler, getAmountHeight(), { largerCoin }) + sizes.GAP_BETWEEN_COINS + smallerCoinWidth
   end,
   drawAmount = function(row, rate, middle)
     local largerCoin, smallerCoin = splitRate(rate)
     row.smallerCoin:SetText(smallerCoin)
-    row.smallerCoin:SetPoint("RIGHT", row, "TOPRIGHT", -sizes.ROW_OVERHANG, -middle)
+    ns.hangSum(row.smallerCoin, getAmountHeight(), "RIGHT", row, "TOPRIGHT", -sizes.ROW_OVERHANG, -middle)
     row.largerCoin:SetText(largerCoin)
-    row.largerCoin:SetPoint("RIGHT", row, "TOPRIGHT",
+    ns.hangSum(row.largerCoin, getAmountHeight(), "RIGHT", row, "TOPRIGHT",
       -sizes.ROW_OVERHANG - smallerCoinWidth - sizes.GAP_BETWEEN_COINS, -middle)
   end,
   needsTooltip = function(entry) return entry.isIncomplete end,

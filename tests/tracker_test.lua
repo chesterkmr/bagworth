@@ -57,15 +57,15 @@ local function savedSession(fields)
   return { character = { session = session } }
 end
 
--- saved: { character, account }, the two saved tables, scale, the game's Text Size, 1 if left out, and zone and
--- instance, where the character is, Duskwood if left out.
+-- saved: { character, account }, the two saved tables, scale, the game's Text Size, 1 if left out, zone and instance,
+-- where the character is, Duskwood if left out, and hasCoins, true for a test that wants coins and not only letters.
 -- now: what GetTime starts at.
 -- arrival: "login", "reload", or "loading" for a game that is still behind its first loading screen.
 -- texts: texts of the client to use instead of the usual ones.
 -- prices: [link] = copper for what the client knows at once. More can arrive later.
 local function newGame(saved, now, arrival, texts, prices)
   local game = { sounds = {}, chat = {}, isColorblind = false, prices = prices or {}, asked = 0, texts = 0 }
-  game.scale = saved and saved.scale or 1
+  game.scale, game.hasCoins = saved and saved.scale or 1, saved and saved.hasCoins
   game.player, game.serverTime = "Anna", TUESDAY -- a test can change them at any time, and where the character is
   game.zone, game.instance = saved and saved.zone or "Duskwood", saved and saved.instance
   local tickers, callbacks = {}, {}
@@ -81,7 +81,9 @@ local function newGame(saved, now, arrival, texts, prices)
 
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
   function Own:GetStringHeight() return (getLineHeight(self)) end
-  function Own:GetUnboundedStringWidthForText(text) return #text * self:GetStringHeight() * LETTER_WIDTH end
+  function Own:GetUnboundedStringWidthForText(text)
+    return #standIns.dropCoins(text) * self:GetStringHeight() * LETTER_WIDTH
+  end
 
   function Own:SetAlpha(alpha) self.alpha = alpha end
   function Own:SetEnabled(enabled) self.isDisabled = not enabled end
@@ -107,12 +109,13 @@ local function newGame(saved, now, arrival, texts, prices)
 
   -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
   local function getMoneyString(copper, separatesThousands)
-    local units = game.isColorblind and { " gold", " silver", " copper" } or { "g", "s", "c" }
+    local units = game.isColorblind and { " gold", " silver", " copper" } or game.hasCoins and standIns.COINS
+      or { "g", "s", "c" }
     local gold, silver, rest = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
     local parts = {}
     if gold > 0 then
       local digits = tostring(gold)
-      if separatesThousands then digits = digits:gsub("^(%d+)(%d%d%d)$", "%1,%2") end
+      if separatesThousands then digits = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "") end
       table.insert(parts, digits .. units[1])
     end
     if silver > 0 then table.insert(parts, silver .. units[2]) end
@@ -395,6 +398,8 @@ local function newGame(saved, now, arrival, texts, prices)
   game.takeTooltip, game.tooltip, game.updateTooltip = tooltip.take, tooltip.read, tooltip.update
 
   function game.openPlain(...) return standIns.openPlain(ns, ...) end
+  function game.hang(...) ns.hangSum(...) end
+  function game.seeText(text) return standIns.seeSum(text, edgesOf, getLineHeight) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
   function game.clickMinimap() environment[toc.entry.click]("Baggregate", "LeftButton") end
   function game.toggleSilently() ns.toggleTracker(true) end -- as the menu of the price row does
@@ -554,6 +559,17 @@ local function newGame(saved, now, arrival, texts, prices)
   -- See standIns.readSmall and standIns.measureSmall.
   function game.small() return standIns.readSmall(window, created) end
   function game.smallLayout() return standIns.measureSmall(window, edgesOf) end
+
+  -- Where the player sees a part of the window, from its left edge: a sum, or any other text, with its left and right
+  -- end and how high its letters are. what: "number", "clock", "paused", or a name and a coin such as "Total gold"
+  function game.see(what)
+    local rows = { Coins = coins, Items = items, Total = total }
+    local name, coin = what:match("^(%S+) ?(%S*)$")
+    local text = rows[name] and rows[name][coin] or ({ number = window.number, clock = clock,
+      paused = window.pausedWord })[what]
+    local left, right, height = standIns.seeSum(text, edgesOf, getLineHeight)
+    return left - window:GetLeft(), right - window:GetLeft(), height
+  end
 
   function game.size() return window.width .. " " .. window.height end
   -- The left and the upper edge of a window that hangs on one point of the screen. frame: the tracker if left out.
@@ -1037,6 +1053,177 @@ do
   expectEqual("size and places with large amounts and both notes", game.layout(), layout)
   game.press("Reset")
   expectEqual("size and places after Reset", game.layout(), layout)
+end
+
+-- Sums with coins, which the client draws wider and further right than it tells. All numbers from the sheet of
+-- extend-gold-tracker. The content begins 18 from the left edge of the window and ends 14 before the right one.
+local function expectNear(name, actual, expected)
+  assert(math.abs(actual - expected) < 1e-6, ("%s: expected %g, got %g"):format(name, expected, actual))
+end
+
+-- "The middle of the window" and "Coins at the end of a row"
+for _, scale in ipairs({ 1, 2 }) do
+  for _, isColorblind in ipairs({ false, true }) do
+    local at = (", Text Size %d, %s"):format(scale, isColorblind and "letters" or "coins")
+    local saved = farmed()
+    saved.scale, saved.hasCoins = scale, true
+    local game = newGame(saved, 1000, "login")
+    game.set("isColorblind", isColorblind)
+    local function look(name)
+      local width = game.BaggregateTracker.width
+      local left, right = game.see("number")
+      expectNear("middle of the number" .. name .. at, (left + right) / 2, (18 + width - 14) / 2)
+      for _, row in ipairs({ "Coins", "Items", "Total" }) do
+        local lastLeft, lastRight = game.see(row .. " copper")
+        expectNear("end of " .. row .. name .. at, lastRight, width - 14)
+        local _, silverRight = game.see(row .. " silver")
+        assert(lastLeft - silverRight >= 8, "the coins of " .. row .. name .. at)
+      end
+    end
+    look(", three columns")
+    game.press("Resume")
+    game.lootCoins(77, 65) -- so that Coins has two coins, and copper is empty: 1g 22s 35c and 77s 65c are 2g
+    expectEqual("full gold" .. at, standIns.dropCoins(game.values()):match("| ([^|]+) | [^|]+ | [^|]+$"),
+      isColorblind and "2 gold" or "2g")
+    game.press("Reset")
+    look(", no session") -- "--", which has no coin
+  end
+end
+
+-- One text gets another number of coins, and hangs anew each time.
+do
+  local game = newGame({ hasCoins = true }, 1000, "login")
+  local frame = game.openPlain(200, 100)
+  local text = frame.number
+  text:SetFontHeight(30) -- so each coin counts 4 further right and 2.8 wider
+  for point, edge in pairs({ LEFT = 0, CENTER = 100, RIGHT = 200 }) do
+    for _, money in ipairs({
+      "1g|TGold|t 2s|TSilver|t 3c|TCopper|t", "5g|TGold|t", "--", "4s|TSilver|t 5c|TCopper|t",
+    }) do
+      text:ClearAllPoints()
+      text:SetText(money)
+      game.hang(text, 30, point, frame, point, 0, 0)
+      local left, right = game.seeText(text)
+      local seen = ({ LEFT = left, CENTER = (left + right) / 2, RIGHT = right })[point] - frame:GetLeft()
+      expectNear(money .. " by its " .. point, seen, edge)
+    end
+  end
+end
+
+-- "More than 88,888 gold". A letter of a sum is 14 wide at 200%, and a coin column needs 1.4 x 28 / 15 more. So with
+-- "1,234,567g" the row is 24 + 8 + 60 + 16 + 143 + 8 + 45 + 8 + 45 = 357 wide. With "88,888g" the longest note, 350.
+do
+  local FIFTH = 12345670000 / 5
+  local saved = savedSession({ activeSeconds = 7200, coins = 2, runningSince = 7 })
+  saved.scale, saved.hasCoins = 2, true
+  local function start()
+    local game = newGame(saved, 1000, "reload", nil, { [CLOTH] = FIFTH })
+    game.drag(500, 600)
+    expectEqual("size before", game.size(), SIZE_AT_200)
+    return game
+  end
+  local WIDE = 32 + 357 .. " 352"
+  local function expectWide(name, game)
+    expectEqual(name .. ", size", game.size(), WIDE)
+    expectEqual(name .. ", corner", game.corner(), "500 600")
+    expectEqual(name .. ", Total", standIns.dropCoins(game.values()):match("[^|]+$"), " 1,234,567g 2c")
+    for _, row in ipairs({ "Items", "Total" }) do -- the names are "Items" and "Total", 60 wide behind the icon
+      assert(game.see(row .. " gold") >= 18 + 24 + 8 + 60 + 16, name .. ": the name lies on the gold of " .. row)
+    end
+    local _, right = game.see("Total copper")
+    expectNear(name .. ", end of Total", right, 32 + 357 - 14)
+  end
+
+  local game = start()
+  game.lootItem(CLOTH, 5)
+  expectWide("loot in the large form", game)
+  game.press("Reset")
+  expectEqual("after Reset, size", game.size(), WIDE)
+  game.press("Start")
+  expectEqual("after Start, size", game.size(), WIDE)
+  game.close()
+  game.type("tracker")
+  expectEqual("opened again, size", game.size(), SIZE_AT_200)
+  expectEqual("opened again, corner", game.corner(), "500 600")
+
+  game = start()
+  game.clickArrow("Minimize")
+  game.lootItem(CLOTH, 5)
+  expectEqual("loot in the small form, size", game.size(), 32 + 357 .. " 122")
+  game.clickArrow("Maximize")
+  expectWide("loot in the small form", game)
+
+  game = start()
+  game.close()
+  game.lootItem(CLOTH, 5)
+  game.type("tracker")
+  expectWide("loot behind the closed window", game)
+
+  -- In the middle of a drag it waits for the next drawing.
+  game = start()
+  game.startDrag(500, 600)
+  game.lootItem(CLOTH, 5)
+  expectEqual("loot while the window is dragged, size", game.size(), SIZE_AT_200)
+  game.BaggregateTracker.scripts.OnDragStop(game.BaggregateTracker)
+  game.wait(10)
+  expectWide("loot while the window was dragged", game)
+end
+
+-- "Large number in the small form". The button ends 26 behind the beginning of the content, and 8 have to stay free on
+-- both sides. "1,234,567g 88s" would be 14 x 24 + 2 x 1.4 x 48 / 15 = 345 wide, and the same amount in Total makes the
+-- content 357 wide, see above. So there is room for 357 - 2 x 34 = 289.
+do
+  local saved = savedSession({ activeSeconds = 3600, coins = 12345678800 })
+  saved.scale, saved.hasCoins = 2, true
+  local game = newGame(saved, 1000, "login")
+  local heights = {}
+  for index, word in ipairs({ "Minimize", "Maximize" }) do
+    game.clickArrow(word)
+    local left, right, height = game.see("number")
+    heights[index] = height
+    local width = game.BaggregateTracker.width
+    assert(left >= 18 + 26 + 8 - 1e-6, "the number reaches the button, after " .. word .. ": " .. left)
+    expectNear("middle of the large number, after " .. word, (left + right) / 2, (18 + width - 14) / 2)
+    expectNear("height of the large number, after " .. word, height, 48 * 289 / 345)
+    expectEqual("size with a large number, after " .. word, game.size(),
+      32 + 357 .. (word == "Minimize" and " 122" or " 352"))
+  end
+  expectEqual("height of the number in both forms", heights[1], heights[2])
+  game.press("Reset")
+  local _, _, height = game.see("number")
+  expectEqual("height of the number after Reset", height, 48)
+end
+
+-- "100 hours", in the moment when they are full. A digit is 14 wide at 200%, and "Paused" is so long here, 14 letters
+-- of 9, that time and word decide the width: 8 x 14 + 2 x (8 + 126) = 380 before and 14 more afterwards.
+for _, isSmall in ipairs({ false, true }) do
+  local at = isSmall and ", small" or ", large"
+  local height = isSmall and " 122" or " 352"
+  local texts = { QUEUED_STATUS_SUSPENDED = "Pausiert jetzt" }
+  local saved = savedSession({ activeSeconds = 359998, coins = 10000, runningSince = 7 })
+  saved.scale, saved.hasCoins = 2, true
+  local game = newGame(saved, 1000, "reload", texts)
+  game.drag(500, 600)
+  if isSmall then game.clickArrow("Minimize") end
+  game.wait(1)
+  expectEqual("99:59:59, size" .. at, game.size(), 32 + 380 .. height)
+  game.startDrag(500, 600)
+  game.wait(1)
+  expectEqual("100 hours while the window is dragged, size" .. at, game.size(), 32 + 380 .. height)
+  game.BaggregateTracker.scripts.OnDragStop(game.BaggregateTracker)
+  game.wait(1)
+  expectEqual("100 hours, size" .. at, game.size(), 32 + 394 .. height)
+  expectEqual("100 hours, corner" .. at, game.corner(), "500 600")
+  if not isSmall then game.clickArrow("Minimize") end
+  game.clickPlay()
+  expectEqual("100 hours, paused" .. at, standIns.dropCoins(game.small()),
+    "99c | 100:00:01 | Pausiert jetzt | play")
+  local _, timeRight = game.see("clock")
+  assert(game.see("paused") - timeRight >= 8, "the time reaches Paused" .. at)
+  local _, pausedRight = game.see("paused")
+  assert(pausedRight <= 18 + 394, "Paused stands out over the end" .. at)
+  game = newGame({ character = game.leave().character, scale = 2, hasCoins = true }, 1000, "login", texts)
+  expectEqual("100 hours, size after a login" .. at, game.size(), 32 + 394 .. " 122")
 end
 
 -- In Chinese the small font is 15 high instead of 10. The window has two lines of it.

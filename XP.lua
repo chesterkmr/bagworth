@@ -121,9 +121,14 @@ function ns.formatMinutes(minutes)
   return formatHoursAndMinutes(hours, rest)
 end
 
+-- Nil without a session. A saved one is put here only after ns.reopenSession, because until then its time is measured
+-- with the clock of the last login.
+local session
+
 -- Measuring
 
--- Measures every text the window can show, whether shown or not, so that no state and no amount changes its size.
+-- Measures every text the window can show, whether shown or not, so that no state and no amount changes its size. Only
+-- a session of 100 hours or more makes it wider.
 local function layOut()
   ns.fitTexts(window)
   word:SetFontHeight(ns.getTitleHeight())
@@ -152,7 +157,7 @@ local function layOut()
     ns.measureWidest(word, { QUEUED_STATUS_SUSPENDED, GUILD_RECRUITMENT_MAXLEVEL }) + WORD_PADDING
   )
 
-  local top = ns.layOutTop(window, widths)
+  local top = ns.layOutTop(window, widths, session, GetTime())
   local tenth = (barBox:GetWidth() - 2 * sizes.BAR_INSET) / (#lines + 1)
   for index, line in ipairs(lines) do
     line:SetPoint("CENTER", barBox, "LEFT", sizes.BAR_INSET + index * tenth, 0)
@@ -169,10 +174,6 @@ local function layOut()
 end
 
 -- Drawing. Only while the window is visible.
-
--- Nil without a session. A saved one is put here only after ns.reopenSession, because until then its time is measured
--- with the clock of the last login.
-local session
 
 -- The note about what became of the last session, nil once the player presses Start. In no saved table, so it is gone
 -- after a reload.
@@ -203,7 +204,7 @@ local function drawAmounts(now)
   if session then
     perHour, exact = ns.getXPPerHour(session, now)
   end
-  window.number:SetText(formatXP(perHour))
+  ns.fitNumber(window, formatXP(perHour), window.numberRoom)
   local noteText = afterReset
   if session then
     noteText = not perHour and not isHighest() and ns.FIRST_MINUTE
@@ -271,7 +272,7 @@ end
 local function drawTime()
   local now = GetTime()
   ns.settleXP(session, now)
-  local tens = ns.drawClock(window, session, now)
+  local tens = ns.drawClock(window, session, now, layOut)
   if tens ~= shownTens or hasGrown() then
     shownTens = tens
     drawAmounts(now)
@@ -288,7 +289,7 @@ local function drawState()
   window.pausedWord:SetShown(canStart and isPaused())
   window.clock:SetShown(canStart or not window.state.isSmall)
   word:SetText(isHighest() and GUILD_RECRUITMENT_MAXLEVEL or isPaused() and QUEUED_STATUS_SUSPENDED or "")
-  shownTens = ns.drawClock(window, session, GetTime())
+  shownTens = ns.drawClock(window, session, GetTime(), layOut)
 end
 
 -- Sets everything, so that nothing is left over from the state before, no motion either.

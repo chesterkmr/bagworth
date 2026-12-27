@@ -9,7 +9,7 @@ local sizes = ns.sizes
 -- Sizes in UI units. Only what the other windows do not have; the rest is in UI.lua.
 local GAP_ABOVE_ITEMS_NOTE = 3 -- from the lower edge of the name
 
-local WIDEST_GOLD = 88888 -- the widest amount there is room for
+local USUAL_GOLD = 88888 -- there is always room for this. A wider amount makes the window wider.
 
 local COINS = "Coins"
 local INCOMPLETE = "Some loot could not be counted."
@@ -55,9 +55,32 @@ local dimmedWhileLoading = {
   number, items.row.gold, items.row.silver, items.row.copper, totalRow.gold, totalRow.silver, totalRow.copper,
 }
 
+-- Nil without a session. A saved one is put here only after ns.reopenSession, because until then its time is
+-- measured with the clock of the last login.
+local session
+
+-- Returns coins, items and Total of the session, nil for each that is "--".
+local function getAmounts()
+  if not session then return end
+  local itemsAmount = not reader.onlyCoins and session.items or nil
+  return session.coins, itemsAmount, session.coins + (itemsAmount or 0)
+end
+
 -- Measuring
 
--- Measures every text the window can show, whether shown or not, so that no state and no amount changes its size.
+local goldRoom -- how wide the gold column is
+
+-- Returns how wide the gold column has to be for the usual amount and for what the rows show now. Total has at least as
+-- many digits as the other two.
+local function measureGold()
+  local _, _, total = getAmounts()
+  return ns.measureSums(totalRow.gold, ns.scale(sizes.ROW_TEXT), {
+    ns.goldText(USUAL_GOLD * COPPER_PER_GOLD), ns.goldText(total or 0),
+  })
+end
+
+-- Measures every text the window can show, whether shown or not, so that no state changes its size. Only a session of
+-- 100 hours or more and an amount above the usual one make it wider.
 local function layOut()
   ns.fitTexts(tracker)
   pausedText:SetFontHeight(ns.getTitleHeight())
@@ -67,7 +90,8 @@ local function layOut()
 
   local widths = ns.measureColumns(coins.row)
   widths.name = ns.measureWidest(coins.row.name, { COINS, ITEMS, TOTAL })
-  widths.gold = ns.measureWidest(coins.row.gold, { GetMoneyString(WIDEST_GOLD * COPPER_PER_GOLD, true) })
+  goldRoom = measureGold()
+  widths.gold = goldRoom
   widths.content = math.max(
     widths.content,
     ns.getRowWidth(coins.row, widths),
@@ -81,7 +105,7 @@ local function layOut()
       + ns.measureWidest(itemsNote, { SELL_PRICE, RETRIEVING_ITEM_INFO, ONLY_COINS })
   )
 
-  local top = ns.layOutTop(tracker, widths)
+  local top = ns.layOutTop(tracker, widths, session, GetTime())
   local rowHeight = ns.getRowHeight(sizes.MIN_ROW_HEIGHT)
   ns.placeRow(coins.row, widths, top, rowHeight)
   top = top + rowHeight
@@ -93,22 +117,11 @@ end
 
 -- Drawing
 
--- Nil without a session. A saved one is put here only after ns.reopenSession, because until then its time is
--- measured with the clock of the last login.
-local session
-
 -- The note about what became of the last session, nil once the player presses Start. In no saved table, so it is gone
 -- after a reload.
 local afterReset
 
 local shownTens, showsLoading -- what the last drawing went by: the tens of the counted seconds, the loading note
-
--- Returns coins, items and Total of the session, nil for each that is "--".
-local function getAmounts()
-  if not session then return end
-  local itemsAmount = not reader.onlyCoins and session.items or nil
-  return session.coins, itemsAmount, session.coins + (itemsAmount or 0)
-end
 
 -- Returns every note about the session that applies now. The large form has room for the first one only.
 -- perHour: nil in the first minute
@@ -131,26 +144,18 @@ local function getItemsNote(isLoading)
   return reader.onlyCoins and ONLY_COINS or isLoading and RETRIEVING_ITEM_INFO or nil
 end
 
--- copper: nil for "--".
-local function setAmount(row, copper)
-  if copper then
-    ns.setAmount(row, copper)
-  else
-    row.gold:SetText("")
-    row.silver:SetText("")
-    row.copper:SetText(ns.NO_VALUE)
-  end
-end
-
 -- Draws all that follows from the amounts at once, so that Total never lags behind. Goes by showsLoading.
 -- The bars glide to a new value. Whoever wants them to stand still ends that afterwards.
 local function drawAmounts(now)
+  if measureGold() > goldRoom and not tracker.isBeingDragged then -- as in ns.drawClock
+    layOut()
+  end
   local perHour = session and ns.getPerHour(session, now)
-  number:SetText(perHour and GetMoneyString(perHour, true) or ns.NO_VALUE)
+  ns.fitNumber(tracker, perHour and GetMoneyString(perHour, true) or ns.NO_VALUE, tracker.numberRoom)
   local coinsAmount, itemsAmount, total = getAmounts()
-  setAmount(coins.row, coinsAmount)
-  setAmount(items.row, itemsAmount)
-  setAmount(totalRow, total)
+  ns.setAmount(coins.row, coinsAmount)
+  ns.setAmount(items.row, itemsAmount)
+  ns.setAmount(totalRow, total)
 
   local shares = ns.getShares({ coinsAmount or 0, itemsAmount or 0 })
   coins.bar:SetValue(shares[1], Enum.StatusBarInterpolation.ExponentialEaseOut)
@@ -172,7 +177,7 @@ end
 -- Runs every second.
 local function drawTime()
   local now = GetTime()
-  local tens, isLoading = ns.drawClock(tracker, session, now), next(session.waiting) ~= nil
+  local tens, isLoading = ns.drawClock(tracker, session, now, layOut), next(session.waiting) ~= nil
   if tens ~= shownTens or isLoading ~= showsLoading then
     shownTens, showsLoading = tens, isLoading
     drawAmounts(now)

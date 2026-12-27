@@ -438,7 +438,8 @@ local function newGame(entries, options)
   function game.rowPlaces(index)
     local row = list.getRows()[index]
     local function middleOf(object) return row:GetTop() - (object:GetTop() + object:GetBottom()) / 2 end
-    expectEqual("size of the X", row.delete.width .. " " .. row.delete.height, "14 14")
+    expectEqual("size of the X", row.delete.width .. " " .. row.delete.height, "12 12")
+    expectEqual("what of it takes a click", table.concat(row.delete.insets, " "), "-6 -6 -6 -6") -- 24 by 24
     return ("%g %g %g %g"):format(middleOf(row.zone), middleOf(row.amount), row:GetTop() - row.facts:GetTop(),
       row:GetTop() - row.delete:GetTop()),
       ("%g %g %g %g"):format(row.zone:GetLeft() - row:GetLeft(), row.amount:GetRight() - row:GetLeft(),
@@ -470,6 +471,11 @@ local function newGame(entries, options)
     local zoneOnTop = standIns.readZone(bestZone, created)
     expectOrder("best zone", innerLeft, zoneOnTop.left, zoneOnTop.right, innerRight)
     if bestFacts:IsVisible() then expectFacts("best facts", bestFacts, innerLeft, innerRight) end
+    for what, text in pairs({ sentence = sentence, ["what is left out"] = leftOut }) do
+      if text:IsVisible() then
+        expectEqual(("%s, middle of %s"):format(name, what), text:GetLeft() + text:GetRight(), innerLeft + innerRight)
+      end
+    end
     local rows = list.getRows()
     if leftOut:IsVisible() then
       expectOrder("what is left out", innerLeft, leftOut:GetLeft(), leftOut:GetRight(), innerRight)
@@ -627,10 +633,11 @@ do
   assert(game.tooltip():find("Total: 1,234,567", 1, true), "the tooltip rounds")
 end
 
--- The places in a row, with a bar and without one: 7 lower, at every Text Size
+-- The places in a row, with a bar and without one: 7 lower, at every Text Size. The X is 12 high, and its middle is .5
+-- below that of the facts.
 -- [Text Size] = as game.rowPlaces says it, with a bar
 for scale, vertical in pairs({
-  [1] = { 12, 12, 21, 19 }, [1.1] = { 12.7, 12.7, 22.4, 20.9 }, [2] = { 19, 19, 35, 38 },
+  [1] = { 12, 12, 21, 20.5 }, [1.1] = { 12.7, 12.7, 22.4, 22.4 }, [2] = { 19, 19, 35, 39.5 },
 }) do
   local at = ", Text Size " .. scale
   local entries = {}
@@ -658,7 +665,7 @@ for scale, vertical in pairs({
       local vertically, horizontally = game.rowPlaces(index)
       expectEqual("places from the top" .. name, vertically, places[hasBar])
       local right = game.BaggregateXPHistory.width - EDGES + 6
-      expectEqual("places from the left" .. name, horizontally, ("6 %g 6 %g"):format(right, right - 14))
+      expectEqual("places from the left" .. name, horizontally, ("6 %g 6 %g"):format(right, right - 12))
       local row = game.getRow(index)
       if shown[row] == not hasBar then changes[hasBar] = changes[hasBar] + 1 end
       shown[row] = hasBar

@@ -577,6 +577,14 @@ local function newGame(saved, arrival, fields, texts)
     end)
   end
 
+  -- Of the number, the time or "Paused": the left and the right end, from the left edge of the window, and how high its
+  -- letters are
+  function game.see(name)
+    local left, right, height = standIns.seeSum(
+      ({ number = window.number, clock = window.clock, paused = window.pausedWord })[name], edgesOf, getLineHeight)
+    return left - window:GetLeft(), right - window:GetLeft(), height
+  end
+
   function game.size() return window.width .. " " .. window.height end
   -- The left and the upper edge. frame: the XP window if left out.
   function game.corner(frame)
@@ -2851,6 +2859,50 @@ for letters, width in pairs({ [11] = SIZE_AT_200:match("%d+"), [20] = 32 + 112 +
   expectEqual(letters .. " letters for Paused, large", game.size(), width .. " 451")
   game.clickArrow("Minimize")
   expectEqual(letters .. " letters for Paused, small", game.size(), width .. " 122")
+end
+
+-- "Large number in the small form", at 200%. A digit of the number is 24 wide, so "1,230,000,000" would take 312, and
+-- the content is 340 wide. The button ends 26 behind its beginning, and 8 stay free on both sides: 340 - 2 x 34 = 272.
+do
+  local game = resume({ kills = 1230000000, quests = 0, other = 0 }, "login")
+  game.setScale(2)
+  local size = game.size()
+  expectEqual("size with a large number", size, SIZE_AT_200)
+  for _, word in ipairs({ "Minimize", "Maximize" }) do
+    game.clickArrow(word)
+    local left, right, height = game.see("number")
+    assert(math.abs(left - (18 + 26 + 8)) < 1e-6, "left end of a large number, after " .. word .. ": " .. left)
+    assert(math.abs((left + right) / 2 - (18 + 340 / 2)) < 1e-6, "middle of a large number, after " .. word)
+    assert(math.abs(height - 48 * 272 / 312) < 1e-6, "height of a large number, after " .. word .. ": " .. height)
+  end
+  expectEqual("size with a large number, large again", game.size(), size)
+  game.press("Reset")
+  expectEqual("height of the number after Reset", select(3, game.see("number")), 48)
+end
+
+-- "100 hours", in the moment when they are full, at 200%. The numbers are in tests/tracker_test.lua, at the same place.
+for _, isSmall in ipairs({ false, true }) do
+  local at = isSmall and ", small" or ", large"
+  local height = isSmall and " 122" or " 451"
+  local texts = { QUEUED_STATUS_SUSPENDED = "Pausiert jetzt" }
+  local game = newGame({ character = { xpSession = newSession({ activeSeconds = 359998, runningSince = 7 }) } },
+    "reload", nil, texts)
+  game.setScale(2)
+  game.drag(300, 600)
+  local corner = game.corner()
+  if isSmall then game.clickArrow("Minimize") end
+  game.wait(1)
+  expectEqual("99:59:59, size" .. at, game.size(), 32 + 380 .. height)
+  game.wait(1)
+  expectEqual("100 hours, size" .. at, game.size(), 32 + 394 .. height)
+  expectEqual("100 hours, corner" .. at, game.corner(), corner)
+  if not isSmall then game.clickArrow("Minimize") end
+  game.clickPlay()
+  expectEqual("100 hours, paused" .. at, game.small(), "60 | 100:00:00 | Pausiert jetzt | play")
+  local _, timeRight = game.see("clock")
+  local pausedLeft, pausedRight = game.see("paused")
+  assert(pausedLeft - timeRight >= 8, "the time reaches Paused" .. at)
+  assert(pausedRight <= 18 + 394, "Paused stands out over the end" .. at)
 end
 
 -- Counting goes on as in the large form, but nothing lights up.

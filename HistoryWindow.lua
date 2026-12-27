@@ -17,17 +17,20 @@ local VISIBLE_ROWS = 5
 local ROW_MARGIN, GAP_ABOVE_FACTS, GAP_ABOVE_BAR = 5, 2, 6
 local GAP_BETWEEN_FACTS, ROOM_AFTER_FACTS = 8, 24
 local SIGN_SIZE, GAP_AFTER_SIGN = 12, 3
+local SIGN_LOWER = 1.5 -- than the middle of its line, so that a "g" or the sign of a dungeon above it does not touch it
 local ZONE_SIGN_SIZE, GAP_BESIDE_ZONE_SIGN = 18, 3 -- both grow with the Text Size
 local TOOLTIP_SIGN_SIZE = 16
 local BAR_HEIGHT, BAR_ART_OVERHANG, MIN_SHARE = 8, 2, 0.03
 local LOWER_WITHOUT_BAR = (GAP_ABOVE_BAR + BAR_HEIGHT) / 2 -- puts the lines of a row without a bar in its middle
-local DELETE_SIZE, DELETE_CLICK_OVERHANG, DELETE_ALPHA = 14, 5, 0.5
+local DELETE_SIZE, DELETE_CLICK_OVERHANG, DELETE_ALPHA = 12, 6, 0.5
+local DELETE_LOWER = 0.5 -- than the middle of the facts, away from the amount above it
 local SENTENCE_WIDTH = 200
 local LEFT_OUT_WIDTH, GAP_BELOW_LEFT_OUT = 200, 12 -- the width grows with the Text Size
 
 local GAP_BEFORE_SCROLL_BAR, SCROLL_BAR_WIDTH = 4, 8
 local ROOM_AFTER_ROW = sizes.ROW_OVERHANG + GAP_BEFORE_SCROLL_BAR + SCROLL_BAR_WIDTH
 local INTO_MARGIN = 2 -- how far scroll bar and lines reach beyond the content that ns.fitWindow knows
+local LIST_TO_MIDDLE = ROOM_AFTER_ROW / 2 -- from the middle of the list to that of the window
 local ROOM_BESIDE_TITLE = 6 -- how much less room the frame leaves for the title than for what stands in a row
 
 local OTHER_COLOR = { r = 0.7, g = 0.7, b = 0.7 } -- of the bars that are not the best
@@ -199,7 +202,7 @@ function ns.createHistory(kind)
       facts.sign:SetSize(SIGN_SIZE, SIGN_SIZE)
       addText("word")
       facts.word:SetText(INCOMPLETE)
-      facts.word:SetPoint("LEFT", facts.sign, "RIGHT", GAP_AFTER_SIGN, 0)
+      facts.word:SetPoint("LEFT", facts.sign, "RIGHT", GAP_AFTER_SIGN, SIGN_LOWER)
     end
     return facts
   end
@@ -222,12 +225,12 @@ function ns.createHistory(kind)
 
   local sentence = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight")
   sentence:SetWidth(SENTENCE_WIDTH)
-  sentence:SetPoint("CENTER", list, "CENTER", 0, 0)
+  sentence:SetPoint("CENTER", list, "CENTER", LIST_TO_MIDDLE, 0)
   sentence:SetText(kind.nothingSaved)
 
   -- In the empty place of the last row. It grows upwards.
   local leftOut = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
-  leftOut:SetPoint("BOTTOM", list, "BOTTOM", 0, GAP_BELOW_LEFT_OUT)
+  leftOut:SetPoint("BOTTOM", list, "BOTTOM", LIST_TO_MIDDLE, GAP_BELOW_LEFT_OUT)
   leftOut:SetText(ns.LEFT_OUT)
 
   -- In the places of zone and facts on top, while entries are saved but none is compared.
@@ -269,7 +272,7 @@ function ns.createHistory(kind)
     widths.row = math.max(
       MIN_ROW_WIDTH,
       widthOf(window.title, title) + ROOM_BESIDE_TITLE,
-      bestRate and widthOf(number, kind.formatRate(bestRate)) or 0,
+      bestRate and ns.measureSums(number, ns.scale(sizes.NUMBER_TEXT), { kind.formatRate(bestRate) }) or 0,
       widthOf(upperNote, upperText),
       widthOf(lowerNote, lowerText)
     )
@@ -372,7 +375,7 @@ function ns.createHistory(kind)
     facts.character:SetText(entry.character)
     facts.character:SetPoint("LEFT", facts, "LEFT", left, 0)
     if kind.marksIncomplete then
-      facts.sign:SetPoint("LEFT", facts.character, "RIGHT", widths.gap, 0)
+      facts.sign:SetPoint("LEFT", facts.character, "RIGHT", widths.gap, -SIGN_LOWER)
       facts.sign:SetShown(entry.isIncomplete)
       facts.word:SetShown(entry.isIncomplete)
     end
@@ -438,7 +441,7 @@ function ns.createHistory(kind)
     setFacts(row.facts, entry)
     local factsTop = top + heights.zone + GAP_ABOVE_FACTS
     row.facts:SetPoint("TOPLEFT", row, "TOPLEFT", sizes.ROW_OVERHANG, -factsTop)
-    row.delete:SetPoint("RIGHT", row, "TOPRIGHT", -sizes.ROW_OVERHANG, -factsTop - heights.facts / 2)
+    row.delete:SetPoint("RIGHT", row, "TOPRIGHT", -sizes.ROW_OVERHANG, -factsTop - heights.facts / 2 - DELETE_LOWER)
 
     row.bar:SetShown(isCompared)
     if isCompared then
@@ -453,7 +456,7 @@ function ns.createHistory(kind)
   view:SetElementInitializer("Frame", drawRow)
   ScrollUtil.InitScrollBoxListWithScrollBar(list, scrollBar, view)
 
-  -- Stacks everything from the title bar down and gives the window its size.
+  -- Stacks everything from the title bar down and gives the window its size. The number has its text by then.
   -- Returns where the middle of the zone on top belongs, from the left and from the top of the content. Where the zone
   -- begins depends on the best entry.
   local function layOut()
@@ -465,7 +468,7 @@ function ns.createHistory(kind)
     local top = GAP_ABOVE_NUMBER
     light:SetSize(width, numberHeight + zoneHeight + factsHeight + 2 * sizes.LIGHT_OVERHANG)
     light:SetPoint("TOPLEFT", content, "TOPLEFT", 0, sizes.LIGHT_OVERHANG - top)
-    number:SetPoint("CENTER", content, "TOPLEFT", width / 2, -top - numberHeight / 2)
+    ns.hangSum(number, ns.scale(sizes.NUMBER_TEXT), "CENTER", content, "TOPLEFT", width / 2, -top - numberHeight / 2)
     top = top + numberHeight
     local zoneMiddle = top + zoneHeight / 2
     upperNote:SetPoint("CENTER", content, "TOPLEFT", width / 2, -zoneMiddle)
@@ -516,6 +519,7 @@ function ns.createHistory(kind)
     end
     ns.fitTexts(window)
     measure(entries, title, upperText, lowerText)
+    number:SetText(best and kind.formatRate(bestRate) or ns.NO_VALUE)
     local zoneCenter, zoneMiddle = layOut()
     -- What the client does with new anchors while it moves the window is not known. The end of a drag sets them.
     if not window.isBeingDragged then
@@ -524,7 +528,6 @@ function ns.createHistory(kind)
 
     window:SetTitle(title)
     light:SetShown(best ~= nil)
-    number:SetText(best and kind.formatRate(bestRate) or ns.NO_VALUE)
     drawZone(bestZone, best, content, zoneCenter - (best and getZoneWidth(bestZone, best) or 0) / 2, zoneMiddle)
     bestFacts:SetShown(best ~= nil)
     if best then

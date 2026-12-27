@@ -162,10 +162,12 @@ local function createPage(name, question, text, reset)
   page:HookScript("OnShow", function()
     EventRegistry:RegisterCallback("ColorManager.OnColorDataUpdated", ns.drawOptions, page)
     CVarCallbackRegistry:RegisterCallback("colorblindMode", ns.drawOptions, page)
+    EventRegistry:RegisterCallback("Baggregate.TextSize", ns.drawOptions, page)
   end)
   page:HookScript("OnHide", function()
     EventRegistry:UnregisterCallback("ColorManager.OnColorDataUpdated", page)
     CVarCallbackRegistry:UnregisterCallback("colorblindMode", page)
+    EventRegistry:UnregisterCallback("Baggregate.TextSize", page)
     hideQuestions()
   end)
   return page
@@ -371,7 +373,8 @@ local function addSlots(page)
   end
 end
 
--- The row "Items" of the gold tracker, made as in Tracker.lua. It has our fonts, so it follows the Text Size by itself.
+-- The row "Items" of the gold tracker, made as in Tracker.lua. It has our fonts, so its letters follow the Text Size by
+-- themselves.
 local function addSample(page)
   local box = addPreview(page)
   local row = ns.createRow({ content = box }, ITEMS, { "amount" })
@@ -382,6 +385,7 @@ local function addSample(page)
   row.border:SetVertexColor(ns.GRAY.r, ns.GRAY.g, ns.GRAY.b)
   table.insert(page.drawers, function()
     row.amount:SetText(GetMoneyString(SAMPLE_AMOUNT, true)) -- letters in colorblind mode
+    ns.hangSum(row.amount, ns.scale(ns.sizes.ROW_TEXT), "RIGHT", row, "RIGHT", -ns.sizes.ROW_OVERHANG, 0)
   end)
 end
 
@@ -583,14 +587,12 @@ addHeading(rowPage, "Signs in the Row")
 addSignBoxes()
 
 rowPage:HookScript("OnShow", function()
-  EventRegistry:RegisterCallback("Baggregate.TextSize", ns.drawOptions, rowPage)
   ns.startBagWatch(rowPage, function(items) -- runs at once too, so this also draws the page that has just opened
     bagItems = items
     ns.drawOptions()
   end)
 end)
 rowPage:HookScript("OnHide", function()
-  EventRegistry:UnregisterCallback("Baggregate.TextSize", rowPage)
   ns.stopBagWatch(rowPage)
 end)
 

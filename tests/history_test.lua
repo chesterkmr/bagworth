@@ -73,6 +73,8 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
 
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
   standIns.addLetters(Own, getLineHeight, LETTER_WIDTH)
+  local getTextWidth = Own.GetUnboundedStringWidthForText
+  function Own:GetUnboundedStringWidthForText(text) return getTextWidth(self, standIns.dropCoins(text)) end
 
   function Own:SetAtlas(atlas, usesArtSize) self.atlas, self.usesArtSize = atlas, usesArtSize end
   function Own:SetValue(value, interpolation)
@@ -90,7 +92,8 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
 
   -- Money looks like "3g 40s 15c", in colorblind mode like "3 gold 40 silver 15 copper".
   local function getMoneyString(copper, separatesThousands)
-    local units = game.isColorblind and { " gold", " silver", " copper" } or { "g", "s", "c" }
+    local units = game.isColorblind and { " gold", " silver", " copper" } or game.hasCoins and standIns.COINS
+      or { "g", "s", "c" }
     local gold, silver, rest = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
     local parts = {}
     if gold > 0 then
@@ -436,6 +439,17 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     }, ", ")
   end
 
+  -- Where the player sees the sums: how far the middle of the number is from that of the window, and in the first row
+  -- how far the smaller coins end before the bar does, and how much is free between the larger ones and them
+  function game.sums()
+    local row = list.getRows()[1]
+    local left, right = standIns.seeSum(window.number, edgesOf, getLineHeight)
+    local _, largerRight = standIns.seeSum(row.largerCoin, edgesOf, getLineHeight)
+    local smallerLeft, smallerRight = standIns.seeSum(row.smallerCoin, edgesOf, getLineHeight)
+    return ("%.3f %.3f %.3f"):format((left + right) / 2 - (window:GetLeft() + 18 + window:GetRight() - 12) / 2,
+      row.bar:GetRight() - smallerRight, smallerLeft - largerRight)
+  end
+
   -- How high the zone and both amounts in the first row are
   function game.textHeights()
     local row = list.getRows()[1]
@@ -466,6 +480,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
       if facts.word:IsShown() then
         expectOrder(what, lastRight, facts.sign:GetLeft() - gap)
         expectOrder(what, facts.sign:GetRight(), facts.word:GetLeft() - 3)
+        expectEqual(name .. ", height of the word in " .. what, facts.word:GetTop(), facts.character:GetTop())
         lastRight = facts.word:GetRight()
       end
       expectOrder(what, lastRight, right)
@@ -476,6 +491,11 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     local zoneOnTop = standIns.readZone(bestZone, created)
     expectOrder("best zone", innerLeft, zoneOnTop.left, zoneOnTop.right, innerRight)
     if bestFacts:IsVisible() then expectFacts("best facts", bestFacts, innerLeft, innerRight) end
+    for what, text in pairs({ sentence = sentence, ["what is left out"] = leftOut }) do
+      if text:IsVisible() then
+        expectEqual(("%s, middle of %s"):format(name, what), text:GetLeft() + text:GetRight(), innerLeft + innerRight)
+      end
+    end
     if leftOut:IsVisible() then
       expectOrder("what is left out", innerLeft, leftOut:GetLeft(), leftOut:GetRight(), innerRight)
       assert(tonumber(game.leftOutPlace():match("%S+$")) >= 0, "what is left out covers what is above it")
@@ -524,9 +544,9 @@ do
   expectEqual("layout", game.layout(),
     "0 25 274 62, 113 29 48 24, 80 56 114 12, 64 72 146 10, 0 92 274 8, -6 100 268 250, 266 100 0 250, 0 350 274 8")
   -- Strip, bar, facts, right ends of the amounts, X
-  expectEqual("layout of a row", game.rowLayout(), "0 0 268 50, 6 37 256 8, 6 21 146 10, 233 262, 248 19 14 14")
+  expectEqual("layout of a row", game.rowLayout(), "0 0 268 50, 6 37 256 8, 6 21 146 10, 233 262, 250 20.5 12 12")
   local art = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
-  expectEqual("art of the X", game.deleteArt(), art .. ", " .. art .. ", 1 1 14 14")
+  expectEqual("art of the X", game.deleteArt(), art .. ", " .. art .. ", 1 1 12 12")
   game.expectFit("normal Text Size")
 
   game.set("scale", 2)
@@ -534,7 +554,7 @@ do
   -- The facts of Blackrock Depths are the widest part: day, length, character, sign and word, room for the X.
   local width = 80 + 16 + 90 + 16 + 100 + 16 + 12 + 3 + 100 + 24
   expectEqual("size of a row at 200%", game.rowLayout():match("^%S+ %S+ (%S+ %S+),"), 12 + width .. " 74")
-  expectEqual("the X at 200%", game.rowLayout():match("[^,]+$"), " " .. width - 8 .. " 38 14 14")
+  expectEqual("the X at 200%", game.rowLayout():match("[^,]+$"), " " .. width - 6 .. " 39.5 12 12")
   expectRows("rows at 200%", game, 1)
   game.expectFit("200%")
   game.set("scale", 1.1)
@@ -566,6 +586,26 @@ do
     .. "Westfall | 6 silver |  | 12/20/26 00:30:00 Anna | gray 3%")
   expectEqual("the number is the widest part", game.BaggregateHistory.width, 48 + 21 * 24)
   game.expectFit("large amounts")
+end
+
+-- With coins, which the client draws wider and further right than it tells: the number still stands in the middle, the
+-- last coins end with the bar, and 8 are free between both columns, which both have two digits here.
+do
+  local game = newGame({
+    newEntry(21, "Duskwood", 3600, "Anna", 888800), newEntry(20, "Westfall", 3600, "Anna", 8888),
+  })
+  game.hasCoins = true
+  game.press("History")
+  for _, scale in ipairs({ 1.1, 2, 1 }) do
+    game.set("scale", scale)
+    -- The client's widths are rounded up, so there can be a little more between the columns.
+    local middle, last, between = game.sums():match("(%S+) (%S+) (%S+)")
+    expectEqual("middle of the number at " .. scale, tonumber(middle), 0)
+    expectEqual("end of the last coins at " .. scale, tonumber(last), 0)
+    assert(tonumber(between) >= 8 and tonumber(between) < 9, "between the columns at " .. scale .. ": " .. between)
+  end
+  game.set("isColorblind", true)
+  expectEqual("the sums in colorblind mode", game.sums(), "0.000 0.000 8.000")
 end
 
 -- Every entry counts for the width, also one that is out of sight. 48: the edges of the window and what follows a row.

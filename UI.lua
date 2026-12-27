@@ -37,17 +37,19 @@ local GAP_ABOVE_NUMBER, GAP_ABOVE_ROWS, GAP_ABOVE_BUTTONS = 8, 4, 12
 local GAP_ABOVE_DIVIDER, DIVIDER_HEIGHT, GAP_ABOVE_TOTAL = 6, 1, 1
 local MIN_PLAIN_ROW_HEIGHT = 24 -- of a row without an icon
 local GAP_BETWEEN_BUTTONS = 8
-local WIDEST_CLOCK = "00:00:00" -- the widest time there is room for
+local USUAL_CLOCK = "00:00:00" -- there is always room for this. A longer time gets more, see ns.drawClock.
 local TITLE_LEFT, TITLE_RIGHT = 58, -52 -- room for two buttons, with the same middle as the template's 30 and -24
 local MIN_SMALL_HEIGHT = 80 -- of the window. The corners of the frame need that much.
 local GAP_BEFORE_PAUSED = 8
 local PLAY_SIZE, PLAY_OVERHANG, GAP_AFTER_PLAY = 32, 6, 12 -- its art leaves the overhang empty on the left
+local GAP_BESIDE_NUMBER = 8 -- to that button, and as much on the other side
 local NUMBER_SECONDS = 10 -- how long the number stays as it is while no amount changes
 local HINT_RIGHT, HINT_BELOW, HINT_ABOVE = 4, 4, 6 -- from a left corner of the small form to its tooltip
 
 -- What the other files of the addon need of these, so that no number is written in two of them.
 ns.sizes = {
-  ROW_TEXT = ROW_TEXT, MIN_ROW_HEIGHT = MIN_ROW_HEIGHT, MIN_PLAIN_ROW_HEIGHT = MIN_PLAIN_ROW_HEIGHT,
+  NUMBER_TEXT = NUMBER_TEXT, ROW_TEXT = ROW_TEXT,
+  MIN_ROW_HEIGHT = MIN_ROW_HEIGHT, MIN_PLAIN_ROW_HEIGHT = MIN_PLAIN_ROW_HEIGHT,
   LIGHT_OVERHANG = LIGHT_OVERHANG, LOADING_ALPHA = LOADING_ALPHA,
   BAR_HEIGHT = BAR_HEIGHT, BAR_INSET = BAR_INSET, BAR_DARKENED = BAR_DARKENED,
   ROW_OVERHANG = ROW_OVERHANG, STRIP_ALPHA = STRIP_ALPHA,
@@ -302,9 +304,40 @@ function ns.createRow(window, name, columns)
   row.name:SetText(name)
   for _, column in ipairs(row.columns) do
     row[column] = row:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
-    row[column]:SetPoint("RIGHT", row, "RIGHT", -ROW_OVERHANG, 0)
   end
   return row
+end
+
+-- The client draws a sum with coins wider and further right than it tells, so whatever shows one is measured and hung
+-- with the next two functions. Without a coin, as in colorblind mode, they do the same as measuring and SetPoint.
+-- height: of the letters of the sum
+
+-- Returns how much room the widest of these sums needs as drawn, without writing any of them.
+function ns.measureSums(fontString, height, texts)
+  local width = 0
+  for _, text in ipairs(texts) do -- each on its own, because the one with the widest text can have fewer coins
+    local _, growth = ns.getCoinRoom(text, height)
+    width = math.max(width, fontString:GetUnboundedStringWidthForText(text) + growth)
+  end
+  return math.ceil(width)
+end
+
+-- As SetPoint, but the player sees the sum there. point: "LEFT", "CENTER" or "RIGHT". Call this after every new text,
+-- because the place depends on the number of coins.
+function ns.hangSum(fontString, height, point, relativeTo, relativePoint, x, y)
+  -- Whether the client answers nil for an empty text is not confirmed.
+  local shift, growth = ns.getCoinRoom(fontString:GetText() or "", height)
+  if point == "LEFT" then
+    shift = shift - growth / 2
+  elseif point == "RIGHT" then
+    shift = shift + growth / 2
+  end
+  fontString:SetPoint(point, relativeTo, relativePoint, x - shift, y)
+end
+
+-- Hangs the text of a column at the right end of that column, as ns.placeRow has set it.
+local function hangColumn(row, column)
+  ns.hangSum(row[column], ns.scale(ROW_TEXT), "RIGHT", row, "RIGHT", -row.ends[column], 0)
 end
 
 -- copper: the amount of one kind of coin. GetMoneyString would write "0" for none.
@@ -313,11 +346,24 @@ function ns.coinText(copper)
   return GetMoneyString(copper, true)
 end
 
--- Writes the amount into the coin columns, 0 as "0" with the copper coin.
+-- Returns the text of the gold column, also for measuring it.
+function ns.goldText(copper)
+  return ns.coinText(copper - copper % COPPER_PER_GOLD)
+end
+
+-- Writes the amount into the coin columns, 0 as "0" with the copper coin. copper: nil for "--".
 function ns.setAmount(row, copper)
-  row.gold:SetText(ns.coinText(copper - copper % COPPER_PER_GOLD))
-  row.silver:SetText(ns.coinText(copper % COPPER_PER_GOLD - copper % COPPER_PER_SILVER))
-  row.copper:SetText(copper == 0 and GetMoneyString(0, true) or ns.coinText(copper % COPPER_PER_SILVER))
+  local gold, silver, rest = "", "", ns.NO_VALUE
+  if copper then
+    gold, silver = ns.goldText(copper), ns.coinText(copper % COPPER_PER_GOLD - copper % COPPER_PER_SILVER)
+    rest = copper == 0 and GetMoneyString(0, true) or ns.coinText(copper % COPPER_PER_SILVER)
+  end
+  row.gold:SetText(gold)
+  row.silver:SetText(silver)
+  row.copper:SetText(rest)
+  for _, column in ipairs(row.columns) do
+    hangColumn(row, column)
+  end
 end
 
 -- Not SecondsToClock: it leaves out whole days, so the clock would start again after 24 hours.
@@ -334,7 +380,7 @@ function ns.measureColumns(row)
   }
   local widths = { name = 0, content = MIN_CONTENT_WIDTH }
   for _, column in ipairs(row.columns) do
-    widths[column] = ns.measureWidest(row[column], { widest[column] })
+    widths[column] = ns.measureSums(row[column], ns.scale(ROW_TEXT), { widest[column] })
   end
   return widths
 end
@@ -352,10 +398,13 @@ end
 function ns.placeRow(row, widths, top, height)
   row:SetSize(widths.content + 2 * ROW_OVERHANG, height)
   row:SetPoint("TOP", row.content, "TOP", 0, -top)
+  row.ends = {} -- how far each column ends from the right end of the row
   local right = ROW_OVERHANG
-  for index = #row.columns - 1, 1, -1 do
-    right = right + widths[row.columns[index + 1]] + GAP_BETWEEN_COINS
-    row[row.columns[index]]:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+  for index = #row.columns, 1, -1 do
+    local column = row.columns[index]
+    row.ends[column] = right
+    hangColumn(row, column)
+    right = right + widths[column] + GAP_BETWEEN_COINS
   end
 end
 
@@ -434,6 +483,20 @@ end
 function ns.fitTexts(window)
   window.title:SetFontHeight(ns.getTitleHeight())
   window.number:SetFontHeight(ns.scale(NUMBER_TEXT))
+end
+
+-- Writes the number of a tracker into the middle of its line. Its letters get lower if it is wider than the room as
+-- drawn, so that it never reaches what stands beside it.
+function ns.fitNumber(window, text, room)
+  local number, height = window.number, ns.scale(NUMBER_TEXT)
+  number:SetFontHeight(height)
+  local width = ns.measureSums(number, height, { text })
+  if width > room then
+    height = height * room / width
+    number:SetFontHeight(height)
+  end
+  number:SetText(text)
+  ns.hangSum(number, height, "CENTER", window.content, "TOP", 0, -GAP_ABOVE_NUMBER - ns.getNumberHeight() / 2)
 end
 
 -- Returns how much room the widest of the texts needs in the font of fontString, without writing any of them.
@@ -540,16 +603,25 @@ local function getClockHeight()
   return ns.scale(ROW_TEXT) + NUMBER_PADDING
 end
 
+-- Returns the text that gives the time its room: from 100 hours on it has a digit more, from 1,000 on another one.
+local function getClockModel(session, now)
+  local text = session and ns.formatClock(ns.getSeconds(session, now)):gsub("%d", "0") or USUAL_CLOCK
+  return #text > #USUAL_CLOCK and text or USUAL_CLOCK
+end
+
 -- Shows the parts of the present form and places everything from the title bar down to the note line, for both forms.
 -- Widens the content if the small form needs more, so that both are equally wide.
+-- Sets the field numberRoom, how wide the number may be, and clockModel, a text as wide as the room for the time.
+-- session: nil without one. now: as Earnings.lua takes it
 -- Returns where the rows begin, from the upper edge of the content.
-function ns.layOutTop(window, widths)
+function ns.layOutTop(window, widths, session, now)
   local content = window.content
   local isLarge = not window.state.isSmall
   window.body:SetShown(isLarge)
   window.smallBody:SetShown(not isLarge)
 
-  local clockWidth = ns.measureWidest(window.clock, { WIDEST_CLOCK })
+  window.clockModel = getClockModel(session, now)
+  local clockWidth = ns.measureWidest(window.clock, { window.clockModel })
   window.pausedWord:SetFontHeight(ns.getTitleHeight())
   -- The time stays in the middle, so each side of it needs room for the wider of button and word.
   local sideWidth = math.max(
@@ -557,13 +629,15 @@ function ns.layOutTop(window, widths)
     GAP_BEFORE_PAUSED + ns.measureWidest(window.pausedWord, { QUEUED_STATUS_SUSPENDED })
   )
   widths.content = math.max(widths.content, clockWidth + 2 * sideWidth)
+  -- The button is only in the small form, but like this the number keeps its height when the form changes.
+  window.numberRoom = widths.content - 2 * (PLAY_SIZE - PLAY_OVERHANG + GAP_BESIDE_NUMBER)
 
   local numberHeight, clockHeight = ns.getNumberHeight(), getClockHeight()
   local top = GAP_ABOVE_NUMBER
   window.playButton:SetPoint("LEFT", content, "TOPLEFT", -PLAY_OVERHANG, -top - (numberHeight + clockHeight) / 2)
   window.light:SetSize(widths.content, numberHeight + clockHeight + 2 * LIGHT_OVERHANG)
   window.light:SetPoint("TOP", content, "TOP", 0, LIGHT_OVERHANG - top)
-  window.number:SetPoint("CENTER", content, "TOP", 0, -top - numberHeight / 2)
+  ns.fitNumber(window, window.number:GetText() or "", window.numberRoom)
   top = top + numberHeight
   window.clockBox:SetSize(clockWidth, clockHeight)
   window.clockBox:SetPoint("TOP", content, "TOP", 0, -top)
@@ -639,10 +713,16 @@ end
 
 -- Writes the counted time. Returns its tens, nil without a session: the number is worked out anew when they change.
 -- Whoever compares them does not miss one, as a late tick would miss a multiple of 10.
-function ns.drawClock(window, session, now)
+-- layOut: measures the window and places everything in it. Called first if the time has a digit more than there is room
+-- for. Not while the player drags the window: what the client does with new anchors then is not known, and the next
+-- second asks again.
+function ns.drawClock(window, session, now, layOut)
   if not session then
     window.clock:SetText(ns.NO_VALUE)
     return
+  end
+  if #getClockModel(session, now) > #window.clockModel and not window.isBeingDragged then
+    layOut()
   end
   local seconds = ns.getSeconds(session, now)
   window.clock:SetText(ns.formatClock(seconds))
