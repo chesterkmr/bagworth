@@ -3625,10 +3625,10 @@ end
 -- Open windows. Each stands where another one belongs, and the row where the gold tracker belongs. The row is from
 -- 467.5 to 897.5, so the XP tracker goes past it. Then the history, 304 wide, has no room and ends 8 before the row.
 for names, expected in pairs({
-  ["row gold xp history"] = "row 467.5 364, gold 16 511, xp 905.5 511, history 155.5 511",
+  ["row gold xp history"] = "row 467.5 386, gold 16 511, xp 905.5 511, history 155.5 511",
   ["gold xp history"] = "gold 16 511, xp 276 511, history 536 511",
   ["gold history"] = "gold 16 511, history 276 511", ["gold xp"] = "gold 16 511, xp 276 511",
-  ["row gold"] = "row 467.5 364, gold 16 511", ["gold"] = "gold 16 511", ["xp"] = "xp 16 550.5",
+  ["row gold"] = "row 467.5 386, gold 16 511", ["gold"] = "gold 16 511", ["xp"] = "xp 16 550.5",
   -- The history alone, and beside an XP tracker. The gold tracker, from which it was opened, is closed.
   ["history"] = "history 16 570", ["xp history"] = "xp 16 550.5, history 276 550.5",
 }) do
@@ -3665,7 +3665,7 @@ for names, expected in pairs({
       expectForgotten("after a " .. arrival .. at, game)
       openInOrder(game, (game.tracker:IsShown() and "" or "gold ") .. (game.isOpen() and "" or "xp ") .. "row")
       expectEqual("the row after a " .. arrival .. at, describeOpen(game):match("row [%d.]+ [%d.]+"),
-        "row 467.5 364")
+        "row 467.5 386")
       if game.corner(game.tracker) ~= "16 511" then -- the XP tracker was there first
         expectEqual("both trackers after a " .. arrival .. at, describeOpen(game):match("gold.*"),
           "gold 276 550.5, xp 16 550.5")

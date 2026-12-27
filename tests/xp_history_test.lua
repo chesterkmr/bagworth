@@ -1400,7 +1400,7 @@ end
 do -- all four and the price row: no room, so the last one lies over the other history and ends 8 before the row
   local game = newGame(savedEntries(), { hasGold = true })
   game.openRowAt(885, SCREEN_HEIGHT - 440)
-  expectEqual("no room, price row", game.place(game.BaggregatePriceRow), "885 to 1315, 404 to 440")
+  expectEqual("no room, price row", game.place(game.BaggregatePriceRow), "885 to 1315, 382 to 440")
   game.pressGold()
   game.press("History")
   expectEqual("no room, gold history", game.place(game.BaggregateHistory), THIRD)

@@ -973,10 +973,10 @@ end
 -- have other widths at 200%. The size of the bag is from the mockup.
 -- Each case lists the windows in the order in which they open: width, height, place. The third opens beside the first,
 -- as the history does. bag: its edges. row: where the price row stands, closed if left out. size: that of the row
-local BAG, ABOVE_BAG = { 1177, 1355, 425, 683 }, "1177 to 1355, 329 to 417"
--- 22 are free above these bags. So the row stands left of them, at 150% with four lines of signs: 136 x 1.5 = 204 high
-local LARGE_BAGS, LEFT_OF_BAGS = { 968, 1355, 30, 683 }, "779 to 957, 30 to 234"
-local ROW_IN_THE_MIDDLE = "467.5 to 897.5, 404 to 440" -- 440 from the upper edge of the screen to its lower edge
+local BAG, ABOVE_BAG = { 1177, 1355, 425, 683 }, "1177 to 1355, 315 to 413" -- 98 high, 12 above the bag
+-- 30 are free above these bags. So the row stands left of them, at 150% with four lines of signs: 146 x 1.5 = 219 high
+local LARGE_BAGS, LEFT_OF_BAGS = { 968, 1355, 30, 683 }, "779 to 957, 30 to 249"
+local ROW_IN_THE_MIDDLE = "467.5 to 897.5, 382 to 440" -- 440 from the upper edge of the screen to its lower edge
 for name, case in pairs({
   ["1365 by 768"] = {
     bag = BAG, row = ABOVE_BAG, { 252, 254, "16 to 268, 257 to 511" }, { 252, 333, "276 to 528, 257 to 590" },
@@ -984,7 +984,7 @@ for name, case in pairs({
   },
   ["XP tracker alone"] = { bag = BAG, row = ABOVE_BAG, { 252, 333, "16 to 268, 217.5 to 550.5" } },
   ["1920 by 1080"] = {
-    screen = { 1920, 1080 }, bag = { 1732, 1910, 737, 995 }, row = "1732 to 1910, 641 to 729",
+    screen = { 1920, 1080 }, bag = { 1732, 1910, 737, 995 }, row = "1732 to 1910, 627 to 725",
     { 252, 254, "16 to 268, 413 to 667" }, { 252, 333, "276 to 528, 413 to 746" },
     { 304, 372, "536 to 840, 413 to 785" },
   },
@@ -1008,7 +1008,7 @@ for name, case in pairs({
   },
   ["a bag at the left edge"] = { bag = { 10, 188, 425, 683 }, { 252, 254, "196 to 448, 257 to 511" } },
   ["the row at the left edge"] = { -- its bag is below the window
-    bag = { 10, 188, 560, 760 }, row = "10 to 188, 464 to 552", { 252, 254, "196 to 448, 257 to 511" },
+    bag = { 10, 188, 560, 760 }, row = "10 to 188, 450 to 548", { 252, 254, "196 to 448, 257 to 511" },
   },
 }) do
   local game = newGame({})
@@ -1099,11 +1099,11 @@ do -- only the trackers have a small form
 end
 
 -- The game shrinks its bags, so their edges come in other units, and the row has a scale of its own. Above these bags
--- is no room, so it stands left of them, 178 times their scale wide. At 150% it has four lines of signs, 136 high in
+-- is no room, so it stands left of them, 178 times their scale wide. At 150% it has four lines of signs, 146 high in
 -- its own units, and reaches down to where the history opens.
 for scale, case in pairs({
-  [1] = { "561 to 739, 10 to 214", "249 to 553, 100 to 472" },
-  [0.75] = { "605.5 to 739, 10 to 163", "293.5 to 597.5, 100 to 472" },
+  [1] = { "561 to 739, 10 to 229", "249 to 553, 100 to 472" },
+  [0.75] = { "605.5 to 739, 10 to 174.25", "293.5 to 597.5, 100 to 472" },
 }) do
   local at = ", bags at a scale of " .. scale
   local game = newGame(savedEntries())
@@ -1172,7 +1172,7 @@ do -- "The other side is free", with the price row on the left of the tracker
   local game = newGame(savedEntries())
   game.drag(game.BaggregateTracker, 700, 257)
   game.openRowAt(250, SCREEN_HEIGHT - 440)
-  expectEqual("the price row leaves no room on the left", game.place(game.BaggregatePriceRow), "250 to 680, 404 to 440")
+  expectEqual("the price row leaves no room on the left", game.place(game.BaggregatePriceRow), "250 to 680, 382 to 440")
   game.press("History")
   expectEqual("to the right of the tracker instead", game.place(), "960 to 1264, 257 to 629")
 end

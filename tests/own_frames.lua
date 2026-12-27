@@ -441,8 +441,9 @@ function standIns.addPlaces(game, Own, uiParent)
     if game.tellsHeldEdges and object.isClamped then
       width, height = right - left, top - bottom
       local screenWidth, screenHeight = getScreenSize()
-      left = math.max(0, math.min(left, screenWidth - width))
-      top = math.max(height, math.min(top, screenHeight))
+      local insets = object.clampInsets or { 0, 0, 0, 0 }
+      left = math.max(-insets[1] * scale, math.min(left, screenWidth - insets[2] * scale - width))
+      top = math.max(height - insets[4] * scale, math.min(top, screenHeight - insets[3] * scale))
       return left, left + width, top, top - height
     end
     return left, right, top, bottom
@@ -463,6 +464,9 @@ function standIns.addPlaces(game, Own, uiParent)
   end
   function Own:Raise() game.raised = self end
   function Own:SetClampedToScreen(isClamped) self.isClamped = isClamped end
+  -- What of the frame is held on the screen, counted from its edges: left, right, top and bottom, to the right and up.
+  -- As in Blizzard_PTRFeedback/Blizzard_PTRFeedback.lua:694. Taken to count in units of the frame, like its offsets.
+  function Own:SetClampRectInsets(...) self.clampInsets = { ... } end
   -- Blizzard_SharedXML/PortraitFrame.lua:25-28
   function Own:SetTitleOffsets(left, right)
     self.TitleContainer:SetPoint("TOPLEFT", self, "TOPLEFT", left, -1)

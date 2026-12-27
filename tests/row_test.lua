@@ -4,11 +4,11 @@
 -- bags and looks at the real row: where it stands, what lies over the slots while the mouse is on a sign, what follows
 -- a change in the bags, and when the row opens, closes and comes to the front. It also drags the row while no bag is
 -- open, and clicks the gear and what is in its menu. At the end it opens the page of the row in the game's options
--- beside it. All expected numbers are those of build-sheet.md, research.md and design.md of the change
--- add-highlight-row, or worked out from them by hand. After that everything about two prices, with the addon
--- TradeSkillMaster, by the same files of the change add-tsm-prices. Up to there it is not installed. The stand-ins stop
--- the test at any global name they do not have, and when the addon writes to a window or a slot of the game, hooks one
--- or creates something in it.
+-- beside it. After that everything about two prices, with the addon TradeSkillMaster. Up to there it is not installed.
+-- Signs, words, letters and pointing are those of build-sheet.md, research.md and design.md of the changes
+-- add-highlight-row and add-tsm-prices. Places, heights and the plate are those of the same files of the change
+-- space-price-row, or worked out from them by hand. The stand-ins stop the test at any global name they do not have,
+-- and when the addon writes to a window or a slot of the game, hooks one or creates something in it.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -93,6 +93,19 @@ local TYPES = {
 local AT_FIRST = "Weapons, Armor, Consumables, Reagents, Recipes, Quest Items, "
   .. "Poor, Common, Uncommon, Rare, Epic, Legendary"
 
+-- What the player has saved for a row of eleven signs. Above combined bags at 100% twelve stand in two lines. Eleven
+-- stand in one, with 430 - 60 - 24 x 11 = 106 for the middle, and so they get a second line for a sum that is wider.
+local function withoutPoor() return { [0] = false } end
+
+-- What is written for the first 12 signs from the left to the right, in the order in which they stand in two lines
+local function inTwoLines(list, separator)
+  local all, sorted = {}, {}
+  for text in list:gmatch(separator == ", " and "[^,%s][^,]*" or "%S+") do table.insert(all, text) end
+  for index, place in ipairs({ 1, 2, 3, 7, 8, 9, 4, 5, 6, 10, 11, 12 }) do sorted[index] = assert(all[place]) end
+  assert(#all == 12, "not 12 signs")
+  return table.concat(sorted, separator or " ")
+end
+
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
 end
@@ -102,6 +115,16 @@ local function join(...)
   for index, number in ipairs(numbers) do numbers[index] = ("%.4g"):format(number) end
   return table.concat(numbers, " ")
 end
+-- The same with two digits more, for the edges of texts, which need them since coins count
+local function joinExactly(...)
+  local numbers = { ... }
+  for index, number in ipairs(numbers) do numbers[index] = ("%.6g"):format(number) end
+  return table.concat(numbers, " ")
+end
+
+-- The coins that the client writes into a sum, and what this test says for them
+local COINS = { Gold = "()", Silver = "[]", Copper = "<>" }
+local function readCoins(text) return (text:gsub("|TInterface\\MoneyFrame\\UI%-(%a+)Icon:0:0:2:0|t", COINS)) end
 
 -- The look of each sign. Sheet, "Parts". The pictures are those of mark-item-types, each number times 1.32.
 local PLAIN = "circle 20, 0.29 0.26 0.22; circle 18.5, 0 0 0; "
@@ -196,7 +219,10 @@ local function newGame(case)
   end
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
   standIns.addLetters(Own, getLineHeight, LETTER_WIDTH)
+  local getWidth = Own.GetUnboundedStringWidthForText
+  function Own:GetUnboundedStringWidthForText(text) return getWidth(self, readCoins(text)) end -- a coin is two letters
   function Own:GetUnboundedStringWidth() return self:GetUnboundedStringWidthForText(self.text) end
+  function Own:SetRoundLayoutToNearestPixel(isRounded) self.isRounded = isRounded end
   function Own:UnregisterAllEvents() self.events = {} end
   function Own:EnableMouse() self.takesMouse, self.takesClicks = true, true end
   function Own:SetAlpha(alpha) self.alpha = alpha end
@@ -364,7 +390,8 @@ local function newGame(case)
     return count
   end
 
-  -- As Blizzard_SharedXML/FormattingUtil.lua:72 writes it, without the coins of which there are none. Here a coin is as
+  -- As Blizzard_SharedXML/FormattingUtil.lua:72 writes it, without the coins of which there are none. Each coin is a
+  -- picture in the text, by the strings of the client dump, GlobalStrings/enUS.lua:10330, 19325, 5245. Here it is as
   -- wide as two letters.
   local function getMoneyString(copper, separatesThousands)
     assert(not game.hasError, "an error of the game")
@@ -372,12 +399,13 @@ local function newGame(case)
     -- The game writes silver and copper with %d, and what is left of a larger number may be too large for that.
     assert(copper >= 0 and copper <= 2 ^ 53 and copper % 1 == 0, "a sum at which the game may raise an error")
     local parts = {}
-    for index, coin in ipairs({ { 10000, "g", "()" }, { 100, "s", "[]" }, { 1, "c", "<>" } }) do
+    for index, coin in ipairs({ { 10000, "g", "Gold" }, { 100, "s", "Silver" }, { 1, "c", "Copper" } }) do
       local count = math.floor(copper / coin[1])
       copper = copper % coin[1]
       if count > 0 or index == 3 and #parts == 0 then
         local digits = ("%d"):format(count):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
-        table.insert(parts, digits .. coin[game.isColorblind and 2 or 3])
+        table.insert(parts, digits .. (game.isColorblind and coin[2]
+          or "|TInterface\\MoneyFrame\\UI-" .. coin[3] .. "Icon:0:0:2:0|t"))
       end
     end
     return table.concat(parts, " ")
@@ -559,13 +587,23 @@ local function newGame(case)
     return parts
   end
 
+  -- The edges of a text as the player sees it: left, right, top and bottom on the screen. The client draws a sum
+  -- further right than it tells. By the sheet that is 2 for each coin at a height of 15, and the sum gets 1.4 wider,
+  -- half of it on each side.
+  local function drawnEdgesOf(text)
+    local left, right, top, bottom = game.edgesOf(text)
+    local _, coins = text.text:gsub("|T", "")
+    local factor = coins * getLineHeight(text) / 15 * text:GetEffectiveScale()
+    return left + 1.3 * factor, right + 2.7 * factor, top, bottom
+  end
+
   -- What stands in the middle: name and price, with the font of each if asked for, and its alpha if it has one
   function game.read(withFonts)
     local texts = {}
     for _, part in ipairs(getParts(game.row.middle)) do
       if part.text then
         local alpha = part.alpha and part.alpha ~= 1 and " at " .. part.alpha or ""
-        table.insert(texts, part.text .. (withFonts and " in " .. part.font or "") .. alpha)
+        table.insert(texts, readCoins(part.text) .. (withFonts and " in " .. part.font or "") .. alpha)
       end
     end
     return table.concat(texts, " | ")
@@ -579,7 +617,7 @@ local function newGame(case)
     local size = row:GetEffectiveScale()
     for _, part in ipairs(getParts(row.middle)) do
       if part.text then
-        local partLeft, partRight, partTop, partBottom = game.edgesOf(part)
+        local partLeft, partRight, partTop, partBottom = drawnEdgesOf(part)
         assert(math.abs(partLeft + partRight - left - right) < 1e-6, "a text is not in the middle: " .. part.text)
         assert(partLeft > left - 0.01 and partRight < right + 0.01, "a text reaches beyond the middle: " .. part.text)
         assert(partTop <= top and partBottom >= bottom, "a text is higher than the middle: " .. part.text)
@@ -588,9 +626,10 @@ local function newGame(case)
     end
     return table.concat(texts, ", ")
   end
-  -- Each text in the middle: what it says, how high its letters are, its left and right edge, the middle of its line,
-  -- and its alpha if it has one. From the upper left corner of the row and in its units. Stops if a text has a color
-  -- other than that of its font, hangs by more than one point or reaches beyond the middle, or if two of them overlap.
+  -- Each text in the middle: what it says, how high its letters are, its left and right edge as the player sees them,
+  -- the middle of its line, and its alpha if it has one. From the upper left corner of the row and in its units. Stops
+  -- if a text has a color other than that of its font, hangs by more than one point or reaches beyond the middle, or if
+  -- two of them overlap.
   function game.texts()
     local row, texts, places = game.row, {}, {}
     local rowLeft, _, rowTop = game.edgesOf(row)
@@ -598,7 +637,7 @@ local function newGame(case)
     local size = row:GetEffectiveScale()
     for _, part in ipairs(getParts(row.middle)) do
       if part.text then
-        local place = { game.edgesOf(part) }
+        local place = { drawnEdgesOf(part) }
         assert(not part.tint, "a text has a color of its own: " .. part.text)
         assert(not next(part.points, (next(part.points))), "a text hangs by two points: " .. part.text)
         assert(place[1] > left - 0.01 and place[2] < right + 0.01 and place[3] < top + 0.01
@@ -608,38 +647,68 @@ local function newGame(case)
             "two texts overlap: " .. part.text)
         end
         table.insert(places, place)
-        table.insert(texts, ("%s %s, %s to %s, line %s%s"):format(part.text, join((getLineHeight(part))),
-          join((place[1] - rowLeft) / size), join((place[2] - rowLeft) / size),
-          join((rowTop - (place[3] + place[4]) / 2) / size),
+        table.insert(texts, ("%s %s, %s to %s, line %s%s"):format(readCoins(part.text),
+          joinExactly((getLineHeight(part))),
+          joinExactly((place[1] - rowLeft) / size), joinExactly((place[2] - rowLeft) / size),
+          joinExactly((rowTop - (place[3] + place[4]) / 2) / size),
           part.alpha and part.alpha ~= 1 and ", at " .. part.alpha or ""))
       end
     end
     return table.concat(texts, " | ")
   end
-  -- Of two prices: first the left edge of their names and the right edge of what stands behind them, from the left edge
-  -- of the row and in its units. Then how high the letters of the names and of both sums are, "-" for a word. Nothing
-  -- without names. Stops if the two lines are not in line.
+  -- Of two prices: first the left edge of their names and the right edge of what stands behind them as the player sees
+  -- it, from the left edge of the row and in its units. Then how high the letters of the names and of both sums are,
+  -- "-" for a word. Nothing without names. Stops if the two lines are not in line.
   function game.columns()
     local row, columns, letters = game.row, nil, {}
     local rowLeft, size = game.edgesOf(row), row:GetEffectiveScale()
     for index, price in ipairs(row.prices) do
       if not price.name:IsVisible() then return end
       local text = price.sum:IsVisible() and price.sum or price.word
-      local left, _, right = game.edgesOf(price.name), game.edgesOf(text)
-      local line = join((left - rowLeft) / size, (right - rowLeft) / size)
+      local left, _, right = game.edgesOf(price.name), drawnEdgesOf(text)
+      local line = joinExactly((left - rowLeft) / size, (right - rowLeft) / size)
       expectEqual("the edges of the second line", line, columns or line)
-      expectEqual("the letters of the second name", join((getLineHeight(price.name))),
-        letters[1] or join((getLineHeight(price.name))))
-      columns, letters[1] = line, join((getLineHeight(price.name)))
-      letters[index + 1] = text == price.sum and join((getLineHeight(text))) or "-"
+      expectEqual("the letters of the second name", joinExactly((getLineHeight(price.name))),
+        letters[1] or joinExactly((getLineHeight(price.name))))
+      columns, letters[1] = line, joinExactly((getLineHeight(price.name)))
+      letters[index + 1] = text == price.sum and joinExactly((getLineHeight(text))) or "-"
     end
     return columns, table.concat(letters, " ")
   end
-  -- How much of the middle is free on each side of the price
+  -- How much of the middle is free on each side of the price as the player sees it
   function game.free()
     local parts = getParts(game.row.middle)
-    local price = parts[#parts]
-    return join((game.row.middle:GetWidth() - price:GetUnboundedStringWidth()) / 2)
+    local left, right = drawnEdgesOf(parts[#parts])
+    local free = (game.row.middle:GetWidth() - (right - left) / game.row:GetEffectiveScale()) / 2
+    return math.abs(free) < 1e-6 and "0" or join(free)
+  end
+
+  -- The plate: each of its pictures from the lowest up, with its level, its color, and its place from the upper left
+  -- corner of the row as left, top, width and height. Stops if one of them is not a flat one, or if anything lies
+  -- behind the price.
+  function game.plate()
+    local pictures = {}
+    for _, part in ipairs(getParts(game.row)) do
+      if part.layer == "BACKGROUND" then
+        assert(not (part.atlas or part.file or part.tint or part.alpha), "a picture of the plate is no flat one")
+        assert(part.isRounded, "a picture of the plate is not rounded to pixels")
+        table.insert(pictures, ("%d: %s: %s"):format(part.subLevel, part.color, game.place(part)))
+      end
+    end
+    for _, part in ipairs(getParts(game.row.middle)) do assert(part.text, "a picture lies behind the price") end
+    return table.concat(pictures, ", ")
+  end
+  -- The outermost edges of the plate on the screen, in units of the interface: left, right, top and bottom
+  function game.plateEdges()
+    local left, right, top, bottom = math.huge, -math.huge, -math.huge, math.huge
+    for _, part in ipairs(getParts(game.row)) do
+      if part.layer == "BACKGROUND" then
+        local partLeft, partRight, partTop, partBottom = game.edgesOf(part)
+        left, right = math.min(left, partLeft), math.max(right, partRight)
+        top, bottom = math.max(top, partTop), math.min(bottom, partBottom)
+      end
+    end
+    return left / interface, right / interface, top / interface, bottom / interface
   end
 
   -- Each visible part of a sign, from the lowest up. Stops at a part that is not in the sign.
@@ -1040,7 +1109,7 @@ local function newGame(case)
     local left, right, top, bottom = game.edgesOf(game.row)
     return { left / interface, bottom / interface, (right - left) / interface, (top - bottom) / interface }
   end
-  -- What the row hangs on, such as "BOTTOMLEFT of 0 at TOPLEFT 0 8"
+  -- What the row hangs on, such as "BOTTOMLEFT of 0 at TOPLEFT 0 12"
   function game.anchor()
     local point, anchor = next(game.row.points)
     assert(not next(game.row.points, point), "the row hangs on more than one point")
@@ -1143,7 +1212,7 @@ local function newGame(case)
     local texts = {}
     for _, object in ipairs(created) do
       if object.text and object.text ~= "" and object:IsVisible() and isIn(object) then
-        table.insert(texts, object.text)
+        table.insert(texts, readCoins(object.text))
       end
     end
     return table.concat(texts, "\n")
@@ -1223,7 +1292,7 @@ do
   local game = newGame()
   local ns = game.ns
   game.open({})
-  expectEqual("the signs at first", game.names(), AT_FIRST)
+  expectEqual("the signs at first", game.names(), inTwoLines(AT_FIRST, ", "))
 
   for _, key in ipairs(TYPES) do ns.putInRow(key, true) end
   game.open({}, { left = 13, width = 1000 })
@@ -1292,7 +1361,7 @@ do
   game.open({}, { left = 6, right = 5 })
   expectEqual("no gap", game.names(),
     "Weapons, Armor, Consumables, Reagents, Quest Items, BoE, Common, Uncommon, Rare, Epic, Legendary")
-  expectEqual("Quest Items stands where Recipes was", game.place(game.row.signs.quest), "100 0 24 36")
+  expectEqual("Quest Items stands where Recipes was", game.place(game.row.signs.quest), "101 7 24 24")
 
   -- Another character, or the same after a reload
   local again = newGame({ saved = db })
@@ -1315,7 +1384,7 @@ for _, broken in ipairs({ "recipe", 5, true, { recipe = "no", boe = 1 } }) do
   local before = listChoices(broken)
   local game = newGame({ saved = { rowSigns = broken } })
   game.open({})
-  expectEqual("signs with " .. before, game.names(), AT_FIRST)
+  expectEqual("signs with " .. before, game.names(), inTwoLines(AT_FIRST, ", "))
   expectEqual("signs with " .. before .. " are kept", listChoices(game.db.rowSigns), before)
   game.ns.putInRow("quest", false)
   expectEqual("a choice after " .. before, game.ns.isInRow("quest"), false)
@@ -1326,8 +1395,8 @@ do
   local game = newGame({ saved = { rowSigns = { recipe = false, key = true, pet = true } } })
   local ns = game.ns
   game.open({}, { left = 6 })
-  expectEqual("choices for the old signs", game.names(),
-    "Weapons, Armor, Consumables, Reagents, Quest Items, Key, Poor, Common, Uncommon, Rare, Epic, Legendary")
+  expectEqual("choices for the old signs", game.names(), inTwoLines(
+    "Weapons, Armor, Consumables, Reagents, Quest Items, Key, Poor, Common, Uncommon, Rare, Epic, Legendary", ", "))
   ns.putInRow("recipe", true)
   ns.putInRow("key", false)
   expectEqual("what a later version has saved", listChoices(game.db.rowSigns), "pet true")
@@ -1387,7 +1456,7 @@ do
   local function expect(name, items, pointed, middle, brightness)
     game.change(items, pointed)
     expectEqual(name .. ", middle", game.read(), middle)
-    expectEqual(name .. ", signs", game.brightness(), brightness)
+    expectEqual(name .. ", signs", game.brightness(), inTwoLines(brightness))
   end
   local row = game.open({})
   local ALL_FAINT = (".28 "):rep(12):gsub("%.", "0."):sub(1, -2)
@@ -1452,18 +1521,48 @@ do
   expectEqual("no color", game.describe(row.signs[3]), "circle 20, 0 0 0; circle 18.8, 1 1 1; circle 7, 0 0 0")
 end
 
--- Where everything stands and what it is made of. 430 - 32 - 6 x 24 = 254 is where the rarities begin.
+-- Where everything stands and what it is made of. 430 - 35 - 3 x 24 = 323 is where the rarities begin in two lines, and
+-- 440 - 35 - 6 x 24 = 261 in one. For that the row has to be a little wider than combined bags.
+
+-- The six pictures of the plate, by the sheet: of each layer the first is shorter by 1 at both ends, the second lower
+-- by 1. The line reaches 1 beyond the row on all sides, whatever its size.
+local function plateOf(width, height)
+  local pictures = {}
+  for index, picture in ipairs({
+    { "0 0 0 0.6", -1, -2, 2, 4 }, { "0 0 0 0.6", -2, -1, 4, 2 },
+    { "0.57 0.45 0.29 1", 0, -1, 0, 2 }, { "0.57 0.45 0.29 1", -1, 0, 2, 0 },
+    { "0.05 0.03 0.025 1", 1, 0, -2, 0 }, { "0.05 0.03 0.025 1", 0, 1, 0, -2 },
+  }) do
+    local color, left, top, wider, higher = unpack(picture)
+    pictures[index] = ("%d: %s: %d %d %d %d"):format(index - 1, color, left, top, width + wider, height + higher)
+  end
+  return table.concat(pictures, ", ")
+end
+
 do
   local game = newGame()
-  local row = game.open({ SWORD })
-  expectEqual("the row", game.place(row), "0 0 430 36")
-  expectEqual("the middle", game.place(row.middle), "148 0 106 36")
-  expectEqual("the gear", game.place(row.gear), "402 6 24 24")
-  local places = {}
-  for index, entry in ipairs(game.getSigns()) do places[index] = game.place(entry.sign) end
-  expectEqual("the signs", table.concat(places, ", "),
-    "4 0 24 36, 28 0 24 36, 52 0 24 36, 76 0 24 36, 100 0 24 36, 124 0 24 36, "
-    .. "254 0 24 36, 278 0 24 36, 302 0 24 36, 326 0 24 36, 350 0 24 36, 374 0 24 36")
+  local function listPlaces()
+    local places = {}
+    for index, entry in ipairs(game.getSigns()) do places[index] = game.place(entry.sign) end
+    return table.concat(places, ", ")
+  end
+  local row = game.open({ SWORD }, { width = 440 })
+  expectEqual("one line, the row", game.place(row), "0 0 440 38")
+  expectEqual("one line, the middle", game.place(row.middle), "159 0 92 38")
+  expectEqual("one line, the gear", game.place(row.gear), "412 10 24 24")
+  expectEqual("one line, the signs", listPlaces(),
+    "5 7 24 24, 29 7 24 24, 53 7 24 24, 77 7 24 24, 101 7 24 24, 125 7 24 24, "
+    .. "261 7 24 24, 285 7 24 24, 309 7 24 24, 333 7 24 24, 357 7 24 24, 381 7 24 24")
+  expectEqual("one line, the plate", game.plate(), plateOf(440, 38))
+
+  row = game.open({ SWORD })
+  expectEqual("the row", game.place(row), "0 0 430 58")
+  expectEqual("the middle", game.place(row.middle), "87 0 226 58")
+  expectEqual("the gear", game.place(row.gear), "402 20 24 24")
+  expectEqual("the signs", listPlaces(),
+    "5 5 24 24, 29 5 24 24, 53 5 24 24, 323 5 24 24, 347 5 24 24, 371 5 24 24, "
+    .. "5 29 24 24, 29 29 24 24, 53 29 24 24, 323 29 24 24, 347 29 24 24, 371 29 24 24")
+  expectEqual("the plate", game.plate(), plateOf(430, 58))
   expectEqual("fonts", game.read(true), "Sell Price in BaggregateFontNormal | 4() in NumberFontNormalLarge")
   game.point("recipe")
   expectEqual("font of a word", game.read(true),
@@ -1473,47 +1572,51 @@ do
   for _, part in ipairs(game.getOwn()) do
     if part.atlas and (part.parent == row or part.parent == row.middle) then
       assert(not (part.tint or part.usesArtSize or part.alpha), "a picture of the row has a look of its own")
-      art[part.atlas] = part
+      table.insert(art, part.atlas)
     end
   end
-  expectEqual("the plate", game.place(art["common-dropdown-bg"]), "-10 -3 450 42")
-  expectEqual("the light behind the price", game.place(art["UI-Character-Info-ItemLevel-Bounce"]), "148 0 106 36")
+  expectEqual("the only art of the game in the row itself, of the gear", table.concat(art, ", "),
+    "common-dropdown-a-button-settings-shadowless")
 
-  -- One separate bag: the price above the signs. 30 + 4 for the texts, below them two lines of 24
+  -- One separate bag: the price above the signs. 7 + 24 for the texts, 10, then two lines of 24 with 4 between them
   row = game.open({ SWORD }, { width = SEPARATE })
-  expectEqual("the narrow row", game.place(row), "0 0 178 88")
-  expectEqual("the narrow row, middle", game.place(row.middle), "4 2 170 34")
-  expectEqual("the narrow row, gear", game.place(row.gear), "150 36 24 24")
+  expectEqual("the narrow row", game.place(row), "0 0 178 98")
+  expectEqual("the narrow row, middle", game.place(row.middle), "7 4 164 30")
+  expectEqual("the narrow row, gear", game.place(row.gear), "150 44 24 24")
   expectEqual("the narrow row, first and last sign",
-    game.place(row.signs.weapon) .. ", " .. game.place(row.signs[5]), "4 36 24 24, 124 60 24 24")
+    game.place(row.signs.weapon) .. ", " .. game.place(row.signs[5]), "5 41 24 24, 125 69 24 24")
+  expectEqual("the narrow row, plate", game.plate(), plateOf(178, 98))
 end
 
 -- Letters and lines. Each: width, size, Text Size, sum in copper, then with coins and with letters: the widest text,
 -- the height of the row, and of name and sum how high the letters are and where the middle of the line is.
 -- The widest of the names and words is "None in your bags", 85 at 10. 14 signs of a sum are 105 at 15, 19 are 142.5.
--- Widths are rounded up.
+-- Widths are rounded up, and then a sum gets 1.4 wider for each coin, times the letters.
+-- With the signs beside them, the texts are in the middle of the height: that of the name 9 above it and that of the
+-- sum 6 below it. Above the signs the name stands 7 + 3 below the upper edge and the sum 7 + 18. All times the letters.
 do
   local SUM, HUGE = 123456, 1234567890 -- "12() 34[] 56<>" or "12g 34s 56c", "123,456() 78[] 90<>" or "123,456g 78s 90c"
   for _, case in ipairs({
-    { COMBINED, 1, 1, 100, { 85, 36, "10 9, 15 24" }, { 85, 36, "10 9, 15 24" } },
-    { COMBINED, 1, 1, SUM, { 105, 52, "10 17, 15 32" }, { 85, 36, "10 9, 15 24" } },
-    { COMBINED, 1, 1, HUGE, { 143, 52, "10 17, 15 32" }, { 120, 52, "10 17, 15 32" } },
-    -- Small: 8.571, 12.857. The block is 25.71 high, and 36 stays the least for the row.
-    { COMBINED, 1, 0.8571, SUM, { 90, 36, "8.571 10.29, 12.86 23.14" }, { 73, 36, "8.571 10.29, 12.86 23.14" } },
-    -- 200%: 60 + 6. Two lines have 250 for the middle, three 298.
-    { COMBINED, 1, 2, SUM, { 210, 66, "20 15, 30 45" }, { 170, 66, "20 15, 30 45" } },
-    { COMBINED, 1, 2, HUGE, { 285, 76, "20 20, 30 50" }, { 240, 66, "20 15, 30 45" } },
+    { COMBINED, 1, 1, 100, { 85, 58, "10 20, 15 35" }, { 85, 58, "10 20, 15 35" } },
+    { COMBINED, 1, 1, SUM, { 109.2, 58, "10 20, 15 35" }, { 85, 58, "10 20, 15 35" } },
+    { COMBINED, 1, 1, HUGE, { 147.2, 58, "10 20, 15 35" }, { 120, 58, "10 20, 15 35" } },
+    -- Small: 8.571, 12.857. With letters 73 is the widest, which fits beside one line of signs. 24 x .8571 + 14 = 34.57
+    { COMBINED, 1, 0.8571, SUM, { 93.6, 58, "8.571 21.29, 12.86 34.14" }, { 73, 35, "8.571 9.786, 12.86 22.64" } },
+    -- 200%: 24 x 2 + 14 = 62. Two lines have 226 for the middle, three 274, and above the signs there are 416.
+    { COMBINED, 1, 2, SUM, { 218.4, 62, "20 13, 30 43" }, { 170, 62, "20 13, 30 43" } },
+    { COMBINED, 1, 2, HUGE, { 293.4, 94, "20 13, 30 43" }, { 240, 82, "20 23, 30 53" } },
 
-    { SEPARATE, 1, 1, SUM, { 105, 88, "10 10, 15 25" }, { 85, 88, "10 10, 15 25" } },
-    { SEPARATE, 1, 1, HUGE, { 143, 88, "10 10, 15 25" }, { 120, 88, "10 10, 15 25" } },
-    -- 26 + 4 + 2 for the texts at Small, and the two lines
-    { SEPARATE, 1, 0.8571, HUGE, { 123, 84, "8.571 9.286, 12.86 22.14" }, { 103, 84, "8.571 9.286, 12.86 22.14" } },
-    -- As large as the width allows: 2 x 170 / 210 = 1.619, 2 x 170 / 170 = 2, 340 / 285 = 1.193, 340 / 240 = 1.417.
-    -- The heights are 48.57, 60, 35.79 and 42.5, rounded up, and 58. The block is in the middle of what is rounded up.
-    { SEPARATE, 1, 2, SUM, { 210, 107, "16.19 13.93, 24.29 38.21" }, { 170, 118, "20 16, 30 46" } },
-    { SEPARATE, 1, 2, HUGE, { 285, 94, "11.93 11.26, 17.89 29.16" }, { 240, 101, "14.17 12.75, 21.25 34" } },
-    -- A row at 150% above one bag is 118.67 wide, and its middle 110.67: 110.67 / 143 = .7739. 24 + 10 + 4 lines
-    { SEPARATE, 1.5, 1, HUGE, { 143, 130, "7.739 9.035, 11.61 20.64" }, { 120, 134, "9.222 9.7, 13.83 23.53" } },
+    { SEPARATE, 1, 1, SUM, { 109.2, 98, "10 10, 15 25" }, { 85, 98, "10 10, 15 25" } },
+    { SEPARATE, 1, 1, HUGE, { 147.2, 98, "10 10, 15 25" }, { 120, 98, "10 10, 15 25" } },
+    -- 7 + 20.57 for the texts at Small, so 28, then 10, two lines of 24, 4 between them and 5 below
+    { SEPARATE, 1, 0.8571, HUGE, { 126.6, 95, "8.571 9.571, 12.86 22.43" }, { 103, 95, "8.571 9.571, 12.86 22.43" } },
+    -- As large as the width allows: 2 x 164 / 218.4 = 1.502, 328 / 170 = 1.929, 328 / 293.4 = 1.118, 328 / 240 = 1.367.
+    -- 7 + 24 times that are 43.04, 53.31, 33.83 and 39.8, rounded up, and 67.
+    { SEPARATE, 1, 2, SUM, { 218.4, 111, "15.02 11.51, 22.53 34.03" }, { 170, 121, "19.29 12.79, 28.94 41.73" } },
+    { SEPARATE, 1, 2, HUGE, { 293.4, 101, "11.18 10.35, 16.77 27.12" }, { 240, 107, "13.67 11.1, 20.5 31.6" } },
+    -- A row at 150% above one bag is 118.67 wide, and its middle 104.67. 104.67 / 147.2 = .7111, 104.67 / 120 = .8722.
+    -- 25 and 28, then 10 + 4 x 24 + 4 + 5
+    { SEPARATE, 1.5, 1, HUGE, { 147.2, 140, "7.111 9.133, 10.67 19.8" }, { 120, 143, "8.722 9.617, 13.08 22.7" } },
   }) do
     local width, size, textSize, sum = unpack(case)
     for index, isColorblind in ipairs({ false, true }) do
@@ -1523,7 +1626,7 @@ do
       local game = newGame({ textSize = textSize, isColorblind = isColorblind })
       local hoard = { quality = 2, kind = "weapon", count = 1, price = sum }
       local row = game.open({ hoard }, { width = width, size = size })
-      expectEqual(name .. ", widest text", game.widest, expected[1])
+      expectEqual(name .. ", widest text", join(game.widest), join(expected[1]))
       expectEqual(name .. ", height", join(row:GetHeight()), join(expected[2]))
       expectEqual(name .. ", texts", game.heights(), expected[3])
       game.point("weapon")
@@ -1532,6 +1635,74 @@ do
       game.heights() -- stops if the word does not fit
     end
   end
+end
+
+-- Where a sum hangs, by the sheet, "Width of a sum as drawn": one price by its middle, 2 left of the middle for each
+-- coin at a height of 15, two by their right ends, 2.7 left of the edge of the block. So the player sees one in the
+-- middle, and both end at one edge, also beside a word: game.heights, game.texts and game.columns stop otherwise.
+do
+  local function getHoard(price, tsmPrice)
+    local items = { { quality = 2, kind = "weapon", count = 1, price = price, tsmPrice = tsmPrice } }
+    items.hasTSM = tsmPrice ~= nil
+    return items
+  end
+  -- How far a sum hangs from the middle of the middle, by the one point that it has
+  local function hangsAt(row, index, point)
+    local points = row.prices[index].sum.points
+    assert(points[point] and not next(points, next(points)), "a sum does not hang by " .. point .. " alone")
+    return join(points[point].x)
+  end
+  local SUMS = { 50000, 50600, 50607 } -- with one, two and three coins
+  for _, textSize in ipairs({ 1, 0.8571, 2 }) do
+    for _, isColorblind in ipairs({ false, true }) do
+      local game = newGame({ textSize = textSize, isColorblind = isColorblind })
+      local name = ("coins at %g%s, "):format(textSize, isColorblind and " with letters" or "")
+      local row = game.open(getHoard(123456))
+      for count, price in ipairs(SUMS) do
+        game.change(getHoard(price))
+        expectEqual(name .. "one price with " .. count, hangsAt(row, 1, "CENTER"),
+          join(isColorblind and 0 or -2 * count * textSize))
+        game.heights()
+      end
+      game.change(getHoard(0))
+      expectEqual(name .. "a word", game.read(), "Sell Price | No sell price")
+      game.heights()
+
+      row = game.open(getHoard(123456, 123456))
+      local columns = game.columns()
+      local left, right = columns:match("(%S+) (%S+)")
+      for count, price in ipairs(SUMS) do
+        for other, tsmPrice in ipairs(SUMS) do
+          game.change(getHoard(price, tsmPrice))
+          for index, coins in ipairs({ count, other }) do
+            expectEqual(("%stwo prices, %d in line %d"):format(name, coins, index), hangsAt(row, index, "RIGHT"),
+              join((right - left) / 2 - (isColorblind and 0 or 2.7 * coins * textSize)))
+          end
+          expectEqual(name .. "both end at the same edge", (game.columns()), columns)
+          game.texts()
+        end
+        game.change(getHoard(price, 0))
+        expectEqual(name .. "a word below a sum", (game.columns()), columns)
+        game.change(getHoard(0, price))
+        expectEqual(name .. "a word above a sum", (game.columns()), columns)
+      end
+    end
+  end
+
+  -- With smaller letters everything about the coins gets smaller too. 1,234 gold 56 silver 78 copper in 110 for one
+  -- price is 15 x 110 / 131.7 = 12.53 high, as above, so it hangs 6 x 12.53 / 15 left of the middle. In a column of
+  -- 65 it is 15 x 65 / 135.6 = 7.19 high, and the block ends 51.5 right of the middle: 51.5 - 8.1 x 7.19 / 15. The sum
+  -- above it has one coin: 51.5 - 2.7 x 7.19 / 15.
+  local game = newGame()
+  local row = game.open(getHoard(50000), { width = 458 })
+  game.change(getHoard(12345678), "weapon")
+  expectEqual("smaller letters, one price", game.heights(), "10 10, 12.53 25")
+  expectEqual("smaller letters, where it hangs", hangsAt(row, 1, "CENTER"), "-5.011")
+  row = game.open(getHoard(50000, 50000))
+  expectEqual("columns before the letters get smaller", (game.columns()), "148.5 251.5")
+  game.change(getHoard(50000, 12345678), "weapon")
+  expectEqual("columns with smaller letters", table.concat({ game.columns() }, ", "), "148.5 251.5, 10 7.19027 7.19027")
+  expectEqual("smaller letters, two prices", hangsAt(row, 1, "RIGHT") .. " " .. hangsAt(row, 2, "RIGHT"), "50.21 47.62")
 end
 
 -- "Very large sum": all of it is there, also while the player points at a sign that has all of it.
@@ -1568,29 +1739,31 @@ do
   end
 end
 
--- A sum that gets too wide while the player points at a sign: smaller letters, 3 free on each side, and no new place.
+-- A sum that gets too wide while the player points at a sign: smaller letters, just so that it fits, and no new place.
+-- The row has 458 - 348 = 110 for it in one line of signs.
 do
   local game = newGame()
-  local row = game.open({ SWORD })
+  local row = game.open({ SWORD }, { width = 458 })
   local before = game.place(row.signs[5])
   local function getHoard(price) return { { quality = 2, kind = "weapon", count = 1, price = price } } end
-  game.change(getHoard(12345678), "weapon") -- "1,234() 56[] 78<>", 127.5 wide. 15 x 100 / 127.5
+  game.change(getHoard(12345678), "weapon") -- "1,234() 56[] 78<>", 127.5 + 4.2 wide. 15 x 110 / 131.7
   expectEqual("too wide, sum", game.read(), "Weapons | 1,234() 56[] 78<>")
-  expectEqual("too wide, letters", game.heights(), "10 9, 11.76 24")
-  expectEqual("too wide, free on each side", game.free(), "3")
-  expectEqual("too wide, height of the row", row:GetHeight(), 36)
+  expectEqual("too wide, letters", game.heights(), "10 10, 12.53 25")
+  expectEqual("too wide, free on each side", game.free(), "0")
+  expectEqual("too wide, height of the row", row:GetHeight(), 38)
   expectEqual("too wide, last sign", game.place(row.signs[5]), before)
-  game.change(getHoard(123456), "weapon") -- 105 wide, and the middle is 106
-  expectEqual("just narrow enough, letters", game.heights(), "10 9, 15 24")
-  expectEqual("just narrow enough, free on each side", game.free(), "0.5")
+  game.change(getHoard(123456), "weapon") -- 105 + 4.2 wide
+  expectEqual("just narrow enough, letters", game.heights(), "10 10, 15 25")
+  expectEqual("just narrow enough, free on each side", game.free(), "0.4")
 end
 
--- A word starts at 12 and gets smaller, but never below 10.
+-- A word starts at 12 and gets smaller, but never below 10. In one line of signs the middle is 348 narrower than the
+-- row.
 for _, case in ipairs({
-  { "Kein Verkaufspreis", COMBINED, "10 9, 11.11 24", "3" }, -- 108 at 12, and 12 x 100 / 108
-  { "Nicht zu verkaufen", COMBINED, "10 9, 11.11 24", "3" },
-  { "No sell price", COMBINED, "10 9, 12 24", "14" }, -- 78 of 106
-  { ("x"):rep(20), COMBINED - 2, "10 9, 10 24", "2" }, -- 100 at 10. The middle is 104, and with 3 free it would be 9.8
+  { "Kein Verkaufspreis", 454, "10 10, 11.78 25", "0" }, -- 108 at 12, and 12 x 106 / 108
+  { "Nicht zu verkaufen", 454, "10 10, 11.78 25", "0" },
+  { "No sell price", 454, "10 10, 12 25", "14" }, -- 78 of 106
+  { ("x"):rep(20), 448, "10 10, 10 25", "0" }, -- 100 at 10, and the middle is 100
 }) do
   local word, width, heights, free = unpack(case)
   local game = newGame({ texts = { ITEM_UNSELLABLE = word } })
@@ -1624,7 +1797,7 @@ do
     if part.parent == row.gear then table.insert(pictures, part.atlas .. " " .. game.place(part)) end
   end
   expectEqual("pictures of the gear", table.concat(pictures, ", "),
-    "common-dropdown-a-button-settings-shadowless 402 6 24 24")
+    "common-dropdown-a-button-settings-shadowless 402 20 24 24")
   expectEqual("the real row looks like the preview",
     game.read() .. ", " .. game.brightness() .. ", " .. game.heights() .. ", " .. game.place(row.gear), preview)
 end
@@ -1673,6 +1846,7 @@ do
   expectEqual("strata", row.strata, "MEDIUM")
   expectEqual("raised by a click", row.isToplevel, true)
   expectEqual("held on the screen", row.isClamped, true)
+  expectEqual("held there with its plate", table.concat(row.clampInsets, " "), "-2 2 2 -2")
   expectEqual("takes clicks", row.takesClicks, true)
   expectEqual("the client saves its place", row.isNotSaved, true)
   expectEqual("closed by Escape", game.countEscapes(), 1)
@@ -1685,16 +1859,16 @@ end
 do
   local game = newRow({ bags = { [0] = "sa-u" } })
   game.openBags(ALL_BAGS)
-  expectWhere("combined bags", game, 925.33, 443, 430, 36)
-  expectEqual("combined bags, signs", game.names(), AT_FIRST)
-  expectEqual("combined bags, form", game.form(), "1 beside")
+  expectWhere("combined bags", game, 925.33, 447, 430, 58)
+  expectEqual("combined bags, signs", game.names(), inTwoLines(AT_FIRST, ", "))
+  expectEqual("combined bags, form", game.form(), "2 beside")
   expectEqual("combined bags, middle", game.read(), "Sell Price | 16() 10[]")
   expectEqual("combined bags, sounds", #game.sounds, 0)
 
   -- 263 for the backpack, 8, and 220 for the bag on it. The other three are in a column 189 further left.
   game = newRow({ bags = { [0] = "s", [1] = "a", [2] = "u", [3] = "w", [4] = "p" } })
   game.openBags(1, 2, 3, 4, 5)
-  expectWhere("separate bags", game, 1177.33, 584, 178, 88)
+  expectWhere("separate bags", game, 1177.33, 588, 178, 98)
   expectEqual("separate bags, form", game.form(), "2 below")
   expectEqual("separate bags, middle", game.read(), "Sell Price | 17() 10[] 50<>")
 end
@@ -1765,13 +1939,14 @@ do
   local game = newRow({ bags = { [0] = "wsb-a", [1] = "hu-" } })
   game.openBags(ALL_BAGS)
   local AT_REST, NORMAL = "Sell Price | 26() 10[]", "0:_____ 1:___"
-  local BRIGHTNESS = "1 1 1 0.28 0.28 0.28 0.28 1 1 1 1 0.28"
+  local BRIGHTNESS = inTwoLines("1 1 1 0.28 0.28 0.28 0.28 1 1 1 1 0.28")
   expectPointed("nothing is pointed at", game, nil, AT_REST, NORMAL)
   expectEqual("nothing is pointed at, signs", game.brightness(), BRIGHTNESS)
 
   game.pointAt("armor")
   expectPointed("Armor", game, "armor", "Armor | 12()", "0:....a 1:...")
-  expectEqual("Armor, signs", game.brightness(), "0.38 o1 0.38 0.16 0.16 0.16 0.16 0.38 0.38 0.38 0.38 0.16")
+  expectEqual("Armor, signs", game.brightness(),
+    inTwoLines("0.38 o1 0.38 0.16 0.16 0.16 0.16 0.38 0.38 0.38 0.38 0.16"))
   game.pointAt("weapon") -- white, green and blue, each in its own color
   expectPointed("Weapons", game, "weapon", "Weapons | 14()", "0:wsb.. 1:...")
   game.pointAt(1)
@@ -1782,7 +1957,7 @@ do
   game.pointAt("recipe")
   expectPointed("a faint sign", game, "recipe", "Recipes | None in your bags", NORMAL)
   expectEqual("a faint sign, signs", game.brightness(),
-    "0.38 0.38 0.38 0.16 o0.6 0.16 0.16 0.38 0.38 0.38 0.38 0.16")
+    inTwoLines("0.38 0.38 0.38 0.16 o0.6 0.16 0.16 0.38 0.38 0.38 0.38 0.16"))
 
   for name, part in pairs({ ["the sum"] = game.row.middle, ["the gear"] = game.row.gear }) do
     game.pointAt("weapon")
@@ -1800,8 +1975,44 @@ do
   game.pointAt("weapon")
   local _, _, _, rowBottom = game.edgesOf(game.row)
   local signLeft, signRight = game.edgesOf(game.row.signs.weapon)
-  for y = rowBottom + 5, rowBottom - 8, -1 do game.moveMouse((signLeft + signRight) / 2, y) end
+  for y = rowBottom + 5, rowBottom - 12, -1 do game.moveMouse((signLeft + signRight) / 2, y) end
   expectPointed("into the bags", game, nil, AT_REST, NORMAL)
+end
+
+-- What is free above, below and beside a group belongs to no sign, and neither do the 4 between the types and the
+-- rarities below the price. A click there still does not fall through. The places are 1 beyond the edge of a sign and 1
+-- before the next one, from the left and the upper edge of the row, by the places that are checked above.
+for index, places in pairs({
+  [ALL_BAGS] = { -- in two lines: the types from 5 to 77, the rarities from 323 to 395, from 5 to 53
+    { 17, 4 }, { 17, 1 }, { 17, 54 }, { 335, 57 }, { 4, 17 }, { 78, 17 }, { 86, 41 }, { 322, 17 }, { 396, 41 },
+  },
+  [1] = { -- the types from 41 to 65, and the rarities from 69 to 93
+    { 17, 40 }, { 17, 66 }, { 137, 67 }, { 77, 68 }, { 17, 94 }, { 4, 53 }, { 150, 81 },
+  },
+}) do
+  local game = newRow({ bags = { [0] = "wsb-aucrqpg" } })
+  game.openBags(index)
+  local left, _, top = game.edgesOf(game.row)
+  for _, place in ipairs(places) do
+    local name = ("beside the signs, window %d, at %d %d"):format(index, unpack(place))
+    game.pointAt("weapon")
+    game.moveMouse(left + place[1], top - place[2])
+    expectEqual(name, game.pointed(), nil)
+    expectEqual(name .. ", the bags", game.lit(), "")
+    expectEqual(name .. ", a click", game.click("LeftButton"), "row")
+  end
+  -- Two signs of a group touch, down as across.
+  local last
+  for step = 1, 47 do
+    local key = index == ALL_BAGS and (step < 24 and "weapon" or "material") or (step < 24 and "weapon" or "armor")
+    local x, y = 17, 5 + step
+    if index == 1 then x, y = 5 + step, 53 end
+    game.moveMouse(left + x, top - y)
+    assert(step == 24 or game.pointed() == key, "the signs of a group do not touch, step " .. step)
+    assert(game.pointed(), "between two signs of a group none is pointed at")
+    last = game.pointed()
+  end
+  assert(last ~= "weapon", "the mouse did not reach the next sign")
 end
 
 -- "Click on a sign" and "Click beside a sign": the row takes every click, and nothing happens.
@@ -1896,7 +2107,7 @@ for _, order in ipairs(ORDERS) do
   expectEqual("before the sale", game.read(), "Sell Price | 1() 31[] 50<>")
   game.setBags({ [0] = "cd--" })
   expectEqual("sold", game.read(), "Sell Price | 1() 31[]")
-  expectEqual("sold, the sign of its rarity", game.brightness():match("^%S+ %S+ %S+ %S+ %S+ %S+ (%S+)"), "0.28")
+  expectEqual("sold, the sign of its rarity", game.brightness():match("^%S+ %S+ %S+ (%S+)"), "0.28") -- Poor
 
   game.pointAt("material")
   expectPointed("Reagents", game, "material", "Reagents | 81[]", "0:cd.. 1:..")
@@ -1983,7 +2194,7 @@ do
   game.setBags({ [0] = "h-" })
   expectEqual("a hearthstone arrives", game.read(), "Sell Price | No sell price")
   expectEqual("a hearthstone arrives, signs", game.brightness(),
-    "0.28 0.28 0.28 0.28 0.28 0.28 0.28 1 0.28 0.28 0.28 0.28")
+    inTwoLines("0.28 0.28 0.28 0.28 0.28 0.28 0.28 1 0.28 0.28 0.28 0.28"))
   game.setBags({ [0] = "hq" })
   game.pointAt("quest")
   expectPointed("quest items", game, "quest", "Quest Items | No sell price", "0:.q")
@@ -2031,7 +2242,7 @@ do
   expectPointed("a bag opens", game, 1, "Common | 1() 20[]", "0:c 1:. 2:ch")
 
   -- "Replacement bag addon"
-  local ONLY_GAME_WINDOWS = "Highlighting works only in the game's own bag windows. (gold) | left above 2"
+  local ONLY_GAME_WINDOWS = "Highlighting works only in the game's own bag windows. (gold) | left above 6"
   game = newRow({ bags = { [0] = "c" } })
   game.typeCommand()
   game.pointAt("material")
@@ -2045,13 +2256,13 @@ end
 -- row where the client would push it down onto that.
 for name, case in pairs({
   ["in the middle"] = { nil, "above" },
-  ["with enough room above"] = { { 467.67, 632 }, "above" }, -- the row is 36 high and ends at 668, so 100 are free
-  ["with too little room above"] = { { 467.67, 633 }, "below" },
-  ["at the upper edge"] = { { 467.67, 732 }, "below" },
+  ["with enough room above"] = { { 467.67, 610 }, "above" }, -- the row is 58 high and ends at 668, so 100 are free
+  ["with too little room above"] = { { 467.67, 611 }, "below" },
+  ["at the upper edge"] = { { 467.67, 710 }, "below" },
   ["in the lower left corner"] = { { 0, 0 }, "above" },
-  ["in the upper right corner"] = { { 935.33, 732 }, "below" },
-  ["with the signs in two lines"] = { nil, "above", size = 150 },
-  ["with a larger interface"] = { { 400, 532 }, "below", interface = 1.15 }, -- of 667.83 there are 99.83 free
+  ["in the upper right corner"] = { { 935.33, 710 }, "below" },
+  ["with the signs in three lines"] = { nil, "above", size = 150 },
+  ["with a larger interface"] = { { 400, 510 }, "below", interface = 1.15 }, -- of 667.83 there are 99.83 free
 }) do
   local place = case[1] and { left = case[1][1], bottom = case[1][2] }
   local game = newRow({ bags = { [0] = "wb" }, interface = case.interface,
@@ -2060,7 +2271,7 @@ for name, case in pairs({
   for key, edge in pairs({ weapon = "left", [3] = "right" }) do
     game.pointAt(key)
     expectEqual(("tooltip %s, sign of %s"):format(name, key), game.hint(),
-      ("Highlighting works only in the game's own bag windows. (gold) | %s %s 2"):format(edge, case[2]))
+      ("Highlighting works only in the game's own bag windows. (gold) | %s %s 6"):format(edge, case[2]))
   end
   game.pointAt("armor")
   expectEqual("a sign without items, tooltip " .. name, game.hint(), "")
@@ -2069,7 +2280,8 @@ for name, case in pairs({
   expectEqual("a bag is open, tooltip " .. name, game.hint(), "")
 end
 
-local NARROW_BANK, WIDE_BANK = { 16, 619, 650, 200 }, { 16, 620, 650, 200 } -- the second leaves no room beside LARGE
+-- Beside LARGE the plate of the row begins at 617.25, so the second leaves no room there.
+local NARROW_BANK, WIDE_BANK = { 16, 617, 650, 200 }, { 16, 618, 650, 200 }
 local function newLarge(fields)
   fields = fields or {}
   fields.interface = 1.15
@@ -2181,34 +2393,36 @@ for name, act in pairs({
   expectEqual("overlays after an error: " .. name, game.countOverlays(), 0)
 end
 
--- "The signs make room for the price". A sum of 17 letters is 128 wide, and the middle has 106 in one line of signs.
+-- "The signs make room for the price". A sum of 17 letters with three coins is 128 + 4.2 wide.
 
 -- "A thousand gold" and "Very large sum"
 do
   local game = newRow({ bags = { [0] = "g" } })
   game.openBags(ALL_BAGS)
-  expectWhere("a thousand gold", game, 925.33, 443, 430, 52)
+  expectWhere("a thousand gold", game, 925.33, 447, 430, 58)
   expectEqual("a thousand gold, form", game.form(), "2 beside")
   expectEqual("a thousand gold, middle", game.read(), "Sell Price | 1,234() 56[] 78<>")
-  expectEqual("a thousand gold, letters", game.heights(), "10 17, 15 32")
+  expectEqual("a thousand gold, letters", game.heights(), "10 20, 15 35")
 end
 
--- "Largest text over one separate bag": 178 - 8 = 170 for the middle. The sum is 255 wide at 30, so its letters are
--- 30 x 170 / 255 = 20 high and fill the middle. 30 x 1.333 + 10 + 48 = 98 for the row. The texts begin 4 below its
--- upper edge, and the lines are 12 x 1.333 = 16 and 24 high.
+-- "Largest text over one separate bag": 178 - 14 = 164 for the middle. The sum is 255 + 8.4 wide at 30, so its letters
+-- are 30 x 164 / 263.4 = 18.68 high and fill the middle: 1.2453 times those of 15. 7 + 24 times that are 36.89, so the
+-- row is 37 + 10 + 52 + 5 high. The middle of the name is 7 + 3 x 1.2453 below its upper edge, that of the sum
+-- 7 + 18 x 1.2453.
 do
   local game = newRow({ bags = { [0] = "g" }, textSize = 2 })
   game.openBags(1)
-  expectWhere("largest text over one bag", game, 1177.33, 356, 178, 98)
+  expectWhere("largest text over one bag", game, 1177.33, 360, 178, 104)
   expectEqual("largest text over one bag, form", game.form(), "2 below")
-  expectEqual("largest text over one bag, letters", game.heights(), "13.33 12, 20 32")
+  expectEqual("largest text over one bag, letters", game.heights(), "12.45 10.74, 18.68 29.41")
   expectEqual("largest text over one bag, free on each side", math.abs(tonumber(game.free())) < 0.01, true)
 end
 
--- What gets too wide while the player points at a sign waits. ONE_LINE: signs of 24 by 36, TWO_LINES: 24 by 26
+-- What gets too wide while the player points at a sign waits. With 11 signs one line has 106 for the middle.
 local ONE_LINE, TWO_LINES = "1 beside", "2 beside"
 local function newWaiting(order, fields)
   fields = fields or {}
+  fields.saved = { rowSigns = withoutPoor() }
   fields.bags = fields.bags or { [0] = "sa--" }
   local game = newRow(withOrder(order, fields))
   game.openBags(ALL_BAGS)
@@ -2227,7 +2441,7 @@ for _, order in ipairs(ORDERS) do
     expectPointed("richer while pointing", game, "weapon", "Weapons | 4()", "0:s...")
     game.nextFrame()
   end
-  local SMALLER = "10 9, 11.76 24" -- the sum of 127.5 has to fit into 106 with 3 free on each side: 15 x 100 / 127.5
+  local SMALLER = "10 10, 12.07 25" -- the sum of 127.5 + 4.2 has to fit into 106: 15 x 106 / 131.7
   game.pointAt(5)
   expectEqual("richer while pointing, the sum of a sign", game.heights(), SMALLER)
   expectEqual("richer while pointing, places on another sign", game.places(), places)
@@ -2237,8 +2451,8 @@ for _, order in ipairs(ORDERS) do
   expectEqual("no sign any more, letters in the same frame", game.heights(), SMALLER)
   game.nextFrame()
   expectEqual("no sign any more, form", game.form(), TWO_LINES)
-  expectWhere("no sign any more", game, 925.33, 443, 430, 52)
-  expectEqual("no sign any more, letters", game.heights(), "10 17, 15 32")
+  expectWhere("no sign any more", game, 925.33, 447, 430, 58)
+  expectEqual("no sign any more, letters", game.heights(), "10 20, 15 35")
 end
 
 -- "From one sign to the next", with frames in between or none, and loot on the way
@@ -2304,16 +2518,16 @@ for _, order in ipairs(ORDERS) do
   game.pointAt("weapon")
   expectPointed("before a bag opens", game, "weapon", "Weapons | 12()", "0:s")
   game.reopen({}, { 2 })
-  expectWhere("a bag opens while pointing, in the same frame", game, 1177.33, 584, 178, 88)
+  expectWhere("a bag opens while pointing, in the same frame", game, 1177.33, 588, 178, 98)
   expectPointed("a bag opens while pointing, in the same frame", game, nil, "Sell Price | 12()", "0:_ 1:_")
   for _ = 1, 2 do
     game.nextFrame()
-    expectWhere("a bag opens while pointing", game, 1177.33, 584, 178, 88)
+    expectWhere("a bag opens while pointing", game, 1177.33, 588, 178, 98)
     expectPointed("a bag opens while pointing", game, nil, "Sell Price | 12()", "0:_ 1:_")
   end
 
-  -- A bag gets one line of slots more. The mouse, 2 below the upper edge of the first sign, is then 6 above the lower
-  -- edge of the one below it: 52 - 2 - 42 = 8 from the lower edge of the row, and that line begins 4 above it.
+  -- A bag gets one line of slots more. The mouse, 2 below the upper edge of the first sign, is then 8 above the lower
+  -- edge of the one below it: 57 - 2 - 42 = 13 from the lower edge of the row, and that line begins 5 above it.
   game = newRow(withOrder(order, { bags = { [0] = "sp" } }))
   game.openBags(1)
   game.pointAt("weapon", 0, 10)
@@ -2321,7 +2535,7 @@ for _, order in ipairs(ORDERS) do
   game.windowHeights[1] = game.windowHeights[1] + LINE_OF_SLOTS
   for _ = 1, 3 do
     game.layOut()
-    expectWhere("the bag grows", game, 1177.33, 398, 178, 88)
+    expectWhere("the bag grows", game, 1177.33, 402, 178, 98)
     expectPointed("the bag grows, and another sign is under the mouse", game, 0, "Poor | 50<>", "0:.p")
   end
 end
@@ -2334,14 +2548,16 @@ for _, order in ipairs(ORDERS) do
   expectEqual("richer, and no bag has opened yet", game.form(), ONE_LINE)
   game.reopen({}, { REAGENT_BAG })
   expectEqual("richer and another bag at once", game.form(), TWO_LINES)
-  expectWhere("richer and another bag at once", game, 925.33, 443, 430, 52)
+  expectWhere("richer and another bag at once", game, 925.33, 447, 430, 58)
   game.nextFrame()
   expectEqual("richer and another bag at once, a frame later", game.form(), TWO_LINES)
   local sign = game.row.signs[game.pointed()]
   assert(sign == nil or sign:IsMouseOver(), "a sign is pointed at that is not under the mouse")
 end
 
--- "Poorer again": two lines stay until the row opens anew, a bag opens or closes, or a setting changes.
+-- "Poorer again": two lines stay until the row opens anew, a bag opens or closes, or a setting changes. Defaults also
+-- bring the twelfth sign back, for which one line is never enough at 100%. So there the row begins at 150%, where the
+-- price needs 131.7 of 130.67 beside three lines of signs, and stands above them.
 for name, act in pairs({
   ["the row opens anew"] = function(game)
     game.typeCommand()
@@ -2358,23 +2574,26 @@ for name, act in pairs({
   ["a sign is taken out"] = function(game) game.ns.putInRow("recipe", false) end,
   ["the settings are reset"] = function(game) game.ns.resetRowSettings() end,
 }) do
-  local game = newRow({ bags = { [0] = "sg" } })
+  local isReset = name == "the settings are reset"
+  local before, after = isReset and "2 below" or TWO_LINES, isReset and TWO_LINES or ONE_LINE
+  local game = newRow({ bags = { [0] = "sg" }, saved = { rowSigns = withoutPoor(), rowSize = isReset and 150 or nil } })
   game.openBags(ALL_BAGS)
   game.setBags({ [0] = "s-" })
   expectEqual("poorer again, sum", game.read(), "Sell Price | 4()")
   game.ns.redrawPriceRow()
   game.nextFrame()
   game.meet() -- a vendor
-  expectEqual("poorer again", game.form(), TWO_LINES)
+  expectEqual("poorer again", game.form(), before)
   game.openBank(16, 400, 650, 200)
-  expectEqual("poorer again, and the bank opens", game.form(), TWO_LINES)
+  expectEqual("poorer again, and the bank opens", game.form(), before)
   act(game)
-  expectEqual("poorer again, until " .. name, game.form(), ONE_LINE)
+  expectEqual("poorer again, until " .. name, game.form(), after)
 end
 
--- "Colorblind mode" and Text Size beside an open row, at once. 105 with coins, 83 with letters
+-- "Colorblind mode" and Text Size beside an open row, at once. 105 + 4.2 with coins, 83 with letters, and 106 for the
+-- middle in one line
 do
-  local game = newRow({ bags = { [0] = "i" } })
+  local game = newRow({ bags = { [0] = "i" }, saved = { rowSigns = withoutPoor() } })
   game.openBags(ALL_BAGS)
   expectEqual("coins", game.read() .. ", " .. game.form(), "Sell Price | 12() 34[] 56<>, 2 beside")
   game.setColorblind(true)
@@ -2382,42 +2601,43 @@ do
   game.setColorblind(false)
   expectEqual("colorblind mode off", game.read() .. ", " .. game.form(), "Sell Price | 12() 34[] 56<>, 2 beside")
 
-  -- "Only the letters": "None in your bags" is 122 wide at 14.29. Two lines of signs are 52 high, the texts 42.86,
-  -- so they begin 4.57 below the upper edge. The middle of the name is 6 x 1.4286 further down, that of the sum 21 x.
-  game = newRow({ bags = { [0] = "s" } })
+  -- "Only the letters": "None in your bags" is 122 wide at 14.29. Two lines of signs are 58 high. The middle of the
+  -- name is 9 x 1.4286 above that of the row, and that of the sum 6 x 1.4286 below it.
+  game = newRow({ bags = { [0] = "s" }, saved = { rowSigns = withoutPoor() } })
   game.openBags(ALL_BAGS)
-  game.pointAt("weapon") -- 18 above the lower edge of the row. A setting does not wait
+  game.pointAt("weapon") -- 19 above the lower edge of the row. A setting does not wait
   game.setTextSize(1.4286)
   expectPointed("a larger text while pointing, the second line is there now", game, "material",
     "Reagents | None in your bags", "0:_")
   game.pointAway()
-  expectWhere("a larger text", game, 925.33, 443, 430, 52)
+  expectWhere("a larger text", game, 925.33, 447, 430, 58)
   expectEqual("a larger text, form", game.form(), TWO_LINES)
-  expectEqual("a larger text, letters", game.heights(), "14.29 13.14, 21.43 34.57")
-  expectEqual("a larger text, size of a sign", game.place(game.row.signs.weapon), "4 0 24 26")
+  expectEqual("a larger text, letters", game.heights(), "14.29 16.14, 21.43 37.57")
+  expectEqual("a larger text, size of a sign", game.place(game.row.signs.weapon), "5 5 24 24")
   expectEqual("a larger text, the circle of a sign", game.describe(game.row.signs.armor):match("^circle (%S+),"), "20")
 end
 
--- "Which signs are in the row", with a choice that changes beside the open row
+-- "Which signs are in the row", with a choice that changes beside the open row. The sum of 105 + 4.2 needs two lines of
+-- signs, also with 11 of them.
 
 do
-  local game = newRow({ bags = { [0] = "sru" } })
+  local game = newRow({ bags = { [0] = "srui" } })
   local ns = game.ns
   game.openBags(ALL_BAGS)
   local recipePlace = game.place(game.row.signs.recipe)
   ns.putInRow("recipe", false)
-  expectEqual("Recipes taken out", game.names(),
-    "Weapons, Armor, Consumables, Reagents, Quest Items, Poor, Common, Uncommon, Rare, Epic, Legendary")
+  expectEqual("Recipes taken out", game.names(), -- line by line
+    "Weapons, Armor, Consumables, Poor, Common, Uncommon, Reagents, Quest Items, Rare, Epic, Legendary")
   expectEqual("Quest Items stands where Recipes was", game.place(game.row.signs.quest), recipePlace)
-  expectEqual("the same sum", game.read(), "Sell Price | 4() 60[]")
-  expectEqual("the row stays above the bags", game.anchor(), "BOTTOMLEFT of 0 at TOPLEFT 0 8")
+  expectEqual("the same sum", game.read(), "Sell Price | 16() 94[] 56<>")
+  expectEqual("the row stays above the bags", game.anchor(), "BOTTOMLEFT of 0 at TOPLEFT 0 12")
 
   ns.putInRow("recipe", true)
   for _, key in ipairs(TYPES) do ns.putInRow(key, true) end
   expectEqual("all 19 signs", #game.getSigns(), 19)
-  expectWhere("all 19 signs", game, 925.33, 443, 430, 52) -- 7 and 3 columns
+  expectWhere("all 19 signs", game, 925.33, 447, 430, 58) -- 7 and 3 columns
   expectEqual("all 19 signs, form", game.form(), TWO_LINES)
-  expectEqual("all 19 signs, middle", game.place(game.row.middle), "172 0 154 52")
+  expectEqual("all 19 signs, middle", game.place(game.row.middle), "183 0 130 58")
   local own = game.getSigns()
   for index = 2, #own do
     local _, right, top = game.edgesOf(own[index - 1].sign)
@@ -2428,28 +2648,40 @@ do
   for _, key in ipairs(TYPES) do ns.putInRow(key, false) end
   for quality = 0, 5 do ns.putInRow(quality, false) end
   expectEqual("no sign", #game.getSigns(), 0)
-  expectWhere("no sign", game, 925.33, 443, 430, 36)
-  expectEqual("no sign, middle", game.read(), "Sell Price | 4() 60[]")
+  expectWhere("no sign", game, 925.33, 447, 430, 38)
+  expectEqual("no sign, middle", game.read(), "Sell Price | 16() 94[] 56<>")
   expectEqual("no sign, the gear", game.place(game.row.gear) .. " " .. tostring(game.row.gear:IsVisible()),
-    "402 6 24 24 true")
+    "402 10 24 24 true")
+
+  -- With a smaller sum the 11 signs that are left stand in one line, and the row gets lower.
+  game = newRow({ bags = { [0] = "sru" } })
+  game.openBags(ALL_BAGS)
+  expectWhere("before Recipes is taken out, a small sum", game, 925.33, 447, 430, 58)
+  game.ns.putInRow("recipe", false)
+  expectWhere("Recipes taken out, a small sum", game, 925.33, 447, 430, 38)
+  expectEqual("Recipes taken out, a small sum, signs", game.names(),
+    "Weapons, Armor, Consumables, Reagents, Quest Items, Poor, Common, Uncommon, Rare, Epic, Legendary")
+  expectEqual("Recipes taken out, a small sum, Quest Items", game.place(game.row.signs.quest), "101 7 24 24")
+  expectEqual("the same small sum", game.read(), "Sell Price | 4() 60[]")
 
   -- "A later version": it knows a sign more.
   game = newRow({ bags = { [0] = "s" }, saved = { rowSigns = { recipe = false, key = true, pet = true } } })
   game.openBags(ALL_BAGS)
-  expectEqual("choices for the old signs, in the game", game.names(),
-    "Weapons, Armor, Consumables, Reagents, Quest Items, Key, Poor, Common, Uncommon, Rare, Epic, Legendary")
+  expectEqual("choices for the old signs, in the game", game.names(), inTwoLines(
+    "Weapons, Armor, Consumables, Reagents, Quest Items, Key, Poor, Common, Uncommon, Rare, Epic, Legendary", ", "))
 end
 
--- A sign is taken out under the mouse. The one that takes its place counts as soon as the game says so.
+-- A sign is taken out under the mouse. The one that takes its place counts as soon as the game says so. The sum needs
+-- two lines of signs before and afterwards.
 for _, order in ipairs(ORDERS) do
-  local game = newRow(withOrder(order, { bags = { [0] = "srq" } }))
+  local game = newRow(withOrder(order, { bags = { [0] = "srqi" } }))
   game.openBags(ALL_BAGS)
   game.pointAt("recipe")
-  expectPointed("before a sign is taken out", game, "recipe", "Recipes | 50[]", "0:.r.")
+  expectPointed("before a sign is taken out", game, "recipe", "Recipes | 50[]", "0:.r..")
   game.ns.putInRow("recipe", false)
-  expectPointed("taken out under the mouse", game, nil, "Sell Price | 4() 50[]", "0:___")
+  expectPointed("taken out under the mouse", game, nil, "Sell Price | 16() 84[] 56<>", "0:____")
   game.nextFrame()
-  expectPointed("taken out under the mouse, a frame later", game, "quest", "Quest Items | No sell price", "0:..q")
+  expectPointed("taken out under the mouse, a frame later", game, "quest", "Quest Items | No sell price", "0:..q.")
 end
 
 -- A setting that changes while the row is closed counts when it opens.
@@ -2462,7 +2694,7 @@ do
   expectEqual("a setting opens nothing", game.row:IsShown(), false)
   game.openBags(ALL_BAGS)
   expectEqual("changed while closed", #game.getSigns(), 11)
-  expectWhere("changed while closed", game, 925.33, 443, 430, 28.8)
+  expectWhere("changed while closed", game, 925.33, 447, 430, 30.4)
 end
 
 -- Place and scale beside the bags. tests/row_layout_test.lua says how the edges of the bags come about: they begin 85
@@ -2476,46 +2708,49 @@ end
 for interface, left in pairs({ [0.64] = 2133.33 - 440, [1] = 925.33, [1.15] = 747.25 }) do
   local game = newRow({ bags = { [0] = "s" }, interface = interface })
   game.openBags(ALL_BAGS)
-  expectSpot("interface at " .. interface, game, "BOTTOMLEFT of 0 at TOPLEFT 0 8", left, 443, 430, 36)
+  expectSpot("interface at " .. interface, game, "BOTTOMLEFT of 0 at TOPLEFT 0 12", left, 447, 430, 58)
 end
 
--- "Another bag on top": 263 + 85, then 220 + 8 more. With another 136 + 8 only 40 are free. Without a second column the
+-- "Another bag on top": 263 + 85, then 220 + 8 more. With another 136 + 8 only 48 are free. Without a second column the
 -- row stands left of the bags, and above it as soon as there is one: 85 + 136 = 221
 do
   local game = newRow({ bags = { [0] = "s" } })
   game.windowHeights[3], game.windowHeights[4] = HEIGHT_8, HEIGHT_8
   game.openBags(1)
-  expectSpot("the backpack", game, "BOTTOMLEFT of 1 at TOPLEFT 0 8", 1177.33, 356, 178, 88)
+  expectSpot("the backpack", game, "BOTTOMLEFT of 1 at TOPLEFT 0 12", 1177.33, 360, 178, 98)
   game.openBags(2)
-  expectSpot("another bag on top", game, "BOTTOMLEFT of 2 at TOPLEFT 0 8", 1177.33, 584, 178, 88)
+  expectSpot("another bag on top", game, "BOTTOMLEFT of 2 at TOPLEFT 0 12", 1177.33, 588, 178, 98)
   game.openBags(3)
-  expectSpot("no room on top, and no other column", game, "TOPRIGHT of 3 at TOPLEFT -11 0", 988.33, 632, 178, 88)
+  expectSpot("no room on top, and no other column", game, "TOPRIGHT of 3 at TOPLEFT -11 0", 988.33, 622, 178, 98)
   game.openBags(4)
-  expectSpot("no room on top", game, "BOTTOMLEFT of 4 at TOPLEFT 0 8", 988.33, 229, 178, 88)
+  expectSpot("no room on top", game, "BOTTOMLEFT of 4 at TOPLEFT 0 12", 988.33, 233, 178, 98)
   game.closeBags(4)
   game.closeBags(3)
-  expectSpot("both closed again", game, "BOTTOMLEFT of 2 at TOPLEFT 0 8", 1177.33, 584, 178, 88)
+  expectSpot("both closed again", game, "BOTTOMLEFT of 2 at TOPLEFT 0 12", 1177.33, 588, 178, 98)
 
   -- "The first column is full": the backpack and three bags of 8 slots reach 780 of 768. Without the fourth one the row
-  -- would be higher than the screen beside them, so the client holds it at the edge: 768 - 88 = 680
+  -- would be higher than the screen beside them, so the client holds its plate at the edge: 768 - 2 - 98 = 668. This is
+  -- also "At the upper edge of the screen".
   game = newRow({ bags = { [0] = "s" } })
   for index = 2, 5 do game.windowHeights[index] = HEIGHT_8 end
   game.openBags(1, 2, 3, 4)
-  expectSpot("a column higher than the screen", game, "TOPRIGHT of 4 at TOPLEFT -11 0", 988.33, 680, 178, 88)
+  expectSpot("a column higher than the screen", game, "TOPRIGHT of 4 at TOPLEFT -11 0", 988.33, 668, 178, 98)
+  expectEqual("at the upper edge of the screen, the plate", join(game.plateEdges()), "986.3 1168 768 666")
   game.openBags(5)
-  expectSpot("the first column is full", game, "BOTTOMLEFT of 5 at TOPLEFT 0 8", 988.33, 229, 178, 88)
+  expectSpot("the first column is full", game, "BOTTOMLEFT of 5 at TOPLEFT 0 12", 988.33, 233, 178, 98)
 end
 
--- "Too large for the room": 85 + 518 = 603 of 667.83. 78 do not fit there, 36 do. With 56 slots there is enough room.
+-- "Too large for the room": 85 + 518 = 603 of 667.83. 12 + 58 + 2 do not fit there, 12 + 1.8 + 38 x .9 do. With 56
+-- slots there is enough room for the 82 x 1.5 of three lines of signs.
 do
   local game = newRow({ bags = { [0] = "s" }, interface = 1.15, saved = { rowSize = 150 } })
   game.windowHeights[ALL_BAGS] = HEIGHT_96
   game.openBags(ALL_BAGS)
-  expectSpot("too large for the room", game, "BOTTOMLEFT of 0 at TOPLEFT 0 8", 747.25, 611, 430, 36)
+  expectSpot("too large for the room", game, "BOTTOMLEFT of 0 at TOPLEFT 0 13.33", 747.25, 615, 430, 34.2)
   expectEqual("the choice stays", game.ns.getRowSize(), 150)
   game.windowHeights[ALL_BAGS] = HEIGHTS[ALL_BAGS]
   game.layOut()
-  expectSpot("enough room again", game, "BOTTOMLEFT of 0 at TOPLEFT 0 5.333", 747.25, 443, 430, 78)
+  expectSpot("enough room again", game, "BOTTOMLEFT of 0 at TOPLEFT 0 8", 747.25, 447, 430, 123)
 end
 
 -- "The game shrinks the bags": to 430 x .75 = 322.5 and 518 x .75 = 388.5
@@ -2523,13 +2758,13 @@ do
   local game = newRow({ bags = { [0] = "s" } })
   game.windowHeights[ALL_BAGS] = HEIGHT_96
   game.openBags(ALL_BAGS)
-  expectWhere("before the game shrinks the bags", game, 925.33, 611, 430, 36)
+  expectWhere("before the game shrinks the bags", game, 925.33, 615, 430, 58)
   game.bagScale = 0.75
   game.putBank(16, 700, 650, 200)
   game.layOut()
-  expectSpot("the game shrinks the bags", game, "BOTTOMLEFT of 0 at TOPLEFT 0 10.67", 1032.83, 481.5, 322.5, 27)
+  expectSpot("the game shrinks the bags", game, "BOTTOMLEFT of 0 at TOPLEFT 0 16", 1032.83, 485.5, 322.5, 43.5)
   game.ns.setRowSize(80)
-  expectWhere("never below 75% of the interface", game, 1032.83, 481.5, 322.5, 27)
+  expectWhere("never below 75% of the interface", game, 1032.83, 485.5, 322.5, 43.5)
 end
 
 -- "The minimap" has the strata LOW, and the row a higher one. 80 slots reach up to it.
@@ -2537,7 +2772,7 @@ do
   local game = newRow({ bags = { [0] = "s" } })
   game.windowHeights[ALL_BAGS] = HEIGHT_80
   game.openBags(ALL_BAGS)
-  expectWhere("up to the minimap", game, 925.33, 527, 430, 36)
+  expectWhere("up to the minimap", game, 925.33, 531, 430, 58)
   expectEqual("in front of the minimap", game.row.strata, "MEDIUM")
 end
 
@@ -2545,17 +2780,18 @@ end
 do
   local game = newRow({ bags = { [-1] = "k", [0] = "s" } })
   game.openBags(ALL_BAGS, KEYRING)
-  expectSpot("the keyring beside combined bags", game, "BOTTOMLEFT of 0 at TOPLEFT 0 8", 925.33, 443, 430, 36)
+  expectSpot("the keyring beside combined bags", game, "BOTTOMLEFT of 0 at TOPLEFT 0 12", 925.33, 447, 430, 58)
   game.closeBags(ALL_BAGS)
   game.typeCommand()
-  expectSpot("only the keyring", game, "BOTTOMLEFT of 7 at TOPLEFT 0 8", 1177.33, 271, 178, 88)
+  expectSpot("only the keyring", game, "BOTTOMLEFT of 7 at TOPLEFT 0 12", 1177.33, 275, 178, 98)
 end
 
 -- "No room above the bags": 128 slots at 115%, which the game shrinks to 90%: 387 by 579.6, up to 664.6. The row is
--- 160.2 wide and 88 x .9 = 79.2 high.
-local LEFT_OF_LARGE = { "TOPRIGHT of 0 at TOPLEFT -12.22 0", 619.05, 585.4, 160.2, 79.2 }
--- Over the bags at 75%: 160.2 / .75 = 213.6 wide and 88 high in its own units, so 66 high, at the edge of the screen
-local OVER_LARGE = { "BOTTOMLEFT of 0 at TOPLEFT 0 10.67", 790.25, 601.83, 160.2, 66 }
+-- 160.2 wide and 98 x .9 = 88.2 high.
+local LEFT_OF_LARGE = { "TOPRIGHT of 0 at TOPLEFT -12.22 0", 619.05, 576.4, 160.2, 88.2 }
+-- Over the bags at 75%: 160.2 / .75 = 213.6 wide and 98 high in its own units, so 73.5 high, with its plate at the edge
+-- of the screen: 667.83 - 1.5 - 73.5
+local OVER_LARGE = { "BOTTOMLEFT of 0 at TOPLEFT 0 16", 790.25, 592.83, 160.2, 73.5 }
 do
   local game = newLarge({ bags = { [0] = "s" } })
   game.openBags(ALL_BAGS)
@@ -2567,25 +2803,27 @@ do
   expectSpot("no room at any side", game, unpack(OVER_LARGE))
   local _, right = game.edgesOf(game.row)
   assert(right <= (game.edgesOf(game.findCoin(ALL_BAGS))), "the row covers the coin or the X, which is right of it")
-  game.openBank(16, 620, 500, 200)
+  game.openBank(16, 618, 500, 200)
   expectSpot("a bank that is lower than the row", game, unpack(OVER_LARGE))
   game.putBank(nil)
   game.layOut()
   expectSpot("the bank closes", game, unpack(LEFT_OF_LARGE))
 
-  -- "Room again": 667.83 - 576 leave 83.83 above two separate bags, which is enough for 90%.
+  -- "Room again": the backpack and another bag, which is 208 high here, up to 85 + 263 + 8 + 208 = 564. 667.83 - 564
+  -- leave 103.83 above them, which is enough for 90%: 12 + 1.8 + 88.2.
   game.bagScale = 1
+  game.windowHeights[2] = 208
   game.reopen({ ALL_BAGS }, { 1, 2 })
   game.nextFrame()
-  expectSpot("room again", game, "BOTTOMLEFT of 2 at TOPLEFT 0 8.889", 999.25, 584, 178, 79.2)
+  expectSpot("room again", game, "BOTTOMLEFT of 2 at TOPLEFT 0 13.33", 999.25, 576, 178, 88.2)
 end
 
 -- Bags that another addon has moved to the left, after the row has looked. From 420 to 807, so there is no room left of
--- them beside a bank that ends at 400, and right of them only up to the action bars: 818 + 160.2 = 978.2
+-- them beside a bank that ends at 400, and right of them only up to the action bars: 818 + 160.2 + 1.8 = 980
 for barWidth, spot in pairs({
-  [0] = { "TOPLEFT of 0 at TOPRIGHT 12.22 0", 818, 585.4, 160.2, 79.2 },
-  [209] = { "TOPLEFT of 0 at TOPRIGHT 12.22 0", 818, 585.4, 160.2, 79.2 }, -- they begin at 978.25
-  [210] = { "BOTTOMLEFT of 0 at TOPLEFT 0 10.67", 420, 601.83, 160.2, 66 },
+  [0] = { "TOPLEFT of 0 at TOPRIGHT 12.22 0", 818, 576.4, 160.2, 88.2 },
+  [207] = { "TOPLEFT of 0 at TOPRIGHT 12.22 0", 818, 576.4, 160.2, 88.2 }, -- they begin at 980.25
+  [208] = { "BOTTOMLEFT of 0 at TOPLEFT 0 16", 420, 592.83, 160.2, 73.5 },
 }) do
   local game = newLarge({ bags = { [0] = "s" } })
   game.barWidth = barWidth
@@ -2601,7 +2839,7 @@ do
   local looks = game.layOut()
   function game.otherAddon() game.move(1, 100, 500) end -- up to 763, and 189 are too many on the left
   expectEqual("looks after one layout as after three", game.layOut(), looks)
-  expectSpot("another addon moves the bag after us", game, "TOPLEFT of 1 at TOPRIGHT 11 0", 289, 675, 178, 88)
+  expectSpot("another addon moves the bag after us", game, "TOPLEFT of 1 at TOPRIGHT 11 0", 289, 665, 178, 98)
 end
 
 -- Places that only another addon gives the bags
@@ -2614,32 +2852,32 @@ do
   end
   game.openBags(1, 2)
   game.layOut()
-  expectSpot("the backpack on top", game, "TOPRIGHT of 1 at TOPLEFT -11 0", 988.33, 635, 178, 88)
+  expectSpot("the backpack on top", game, "TOPRIGHT of 1 at TOPLEFT -11 0", 988.33, 625, 178, 98)
 
-  -- The bank reaches 1 over the left edge of the bag, so the row has no room above it, and none on the left. 405 - 88
+  -- The bank reaches 1 over the left edge of the bag, so the row has no room above it, and none on the left. 405 - 98
   game = newRow({ bags = { [0] = "s" } })
   function game.otherAddon() game.move(1, 600, 142) end
   game.openBags(1)
   game.layOut()
-  expectSpot("a bag in the middle", game, "BOTTOMLEFT of 1 at TOPLEFT 0 8", 600, 413, 178, 88)
+  expectSpot("a bag in the middle", game, "BOTTOMLEFT of 1 at TOPLEFT 0 12", 600, 417, 178, 98)
   game.openBank(16, 601, 700, 407)
-  expectSpot("the bank is in the way above", game, "TOPLEFT of 1 at TOPRIGHT 11 0", 789, 317, 178, 88)
+  expectSpot("the bank is in the way above", game, "TOPLEFT of 1 at TOPRIGHT 11 0", 789, 307, 178, 98)
 end
 
--- "Size of the row", changed beside open bags, at once. Above combined bags: 430 / size wide in its own units, one line
--- of signs down to 390.9 for 110%, where 66.9 are too few for the 85 + 4 of the words. 36 and 52 high, times the size.
--- Above one bag: 178 / .8 = 222.5 has room for three lines beside the words: 222.5 - 36 - 96 = 90.5. They are 76 high.
--- From 90% on the price is above the signs, of which 6, 6, 5, 4 and 3 fit into a line: 2, 2, 4, 4 and 4 lines, which
--- makes 88 or 136.
+-- "Size of the row", changed beside open bags, at once. Above combined bags: 430 / size wide in its own units. The 85
+-- of the words fit beside one line of signs down to 477.8 for 90%, beside two down to 344 for 125%, and at 150% beside
+-- three: 286.67 - 60 - 96 = 130.67. These are 38, 58 and 82 high, times the size.
+-- Above one bag the price is always above the signs, of which 7, 6, 6, 5, 4 and 3 fit into a line: 2, 2, 2, 4, 4 and 4
+-- lines, which makes 31 + 10 + 48 or 96 + 4 + 5 = 98 or 146.
 for size, case in pairs({
-  [80] = { 28.8, "1 beside", 60.8, "3 beside" }, [90] = { 32.4, "1 beside", 79.2, "2 below" },
-  [100] = { 36, "1 beside", 88, "2 below" }, [110] = { 57.2, "2 beside", 149.6, "4 below" },
-  [125] = { 65, "2 beside", 170, "4 below" }, [150] = { 78, "2 beside", 204, "4 below" },
+  [80] = { 30.4, "1 beside", 78.4, "2 below" }, [90] = { 34.2, "1 beside", 88.2, "2 below" },
+  [100] = { 58, "2 beside", 98, "2 below" }, [110] = { 63.8, "2 beside", 160.6, "4 below" },
+  [125] = { 72.5, "2 beside", 182.5, "4 below" }, [150] = { 123, "3 beside", 219, "4 below" },
 }) do
-  for index, bag in pairs({ [ALL_BAGS] = { 925.33, 443, 430 }, [1] = { 1177.33, 356, 178 } }) do
+  for index, bag in pairs({ [ALL_BAGS] = { 925.33, 447, 430 }, [1] = { 1177.33, 360, 178 } }) do
     local name = ("size %d above window %d"):format(size, index)
     local isSeparate = index == 1
-    local anchor = ("BOTTOMLEFT of %d at TOPLEFT 0 %s"):format(index, join(8 / (size / 100)))
+    local anchor = ("BOTTOMLEFT of %d at TOPLEFT 0 %s"):format(index, join(12 / (size / 100)))
     local game = newRow({ bags = { [0] = "s" } })
     game.openBags(index)
     if size == 100 then game.ns.setRowSize(80) end
@@ -2662,20 +2900,20 @@ end
 
 -- Without a bag window, 430 wide at every size: in the middle of the width, its lower edge 440 below the upper one of
 -- the screen
-for size, height in pairs({ [100] = 36, [150] = 78 }) do
+for size, height in pairs({ [100] = 58, [150] = 123 }) do
   local game = newRow({ bags = { [0] = "s" }, saved = { rowSize = size } })
   game.typeCommand()
   expectWhere("without a bag window, size " .. size, game, 467.67, 328, 430, height)
   game.openBags(ALL_BAGS)
-  expectWhere("then the bags open, size " .. size, game, 925.33, 443, 430, height)
+  expectWhere("then the bags open, size " .. size, game, 925.33, 447, 430, height)
 end
 
 -- "The row without a bag window of the game": its place, the drag, the hint, the right-click, and the cursor
 
-local IN_THE_MIDDLE = { 467.67, 328, 430, 36 } -- 1365.33 / 2 - 215, and 768 - 440
+local IN_THE_MIDDLE = { 467.67, 328, 430, 58 } -- 1365.33 / 2 - 215, and 768 - 440
 local TO_MOVE, RESET = "ANCHOR_TOP Drag to move", "\n<Right-click to reset> (green)"
 local MOVE_CURSOR = "UI_MOVE_CURSOR"
-local WIDE_SUM = "g" -- needs a second line, see "The signs make room for the price"
+local WIDE_SUM = "g" -- needs a second line for 11 signs, see "The signs make room for the price"
 local function savedAt(left, bottom, size)
   return { panelPlace = { left = left, bottom = bottom }, rowSize = size }
 end
@@ -2694,16 +2932,19 @@ local function expectPlace(name, game, where, saved)
 end
 
 -- "Dragging it": to every corner, at every size. The row is as high as in the table at "Size of the row", and always
--- 430 wide. Beyond the screen the client holds it: 1365.33 - 430 = 935.33. The interface at 115% has 1187.25 by 667.83.
+-- 430 wide. Beyond the screen the client holds it with its plate, which reaches 2 beyond it, times the size:
+-- 1365.33 - 430 = 935.33 without that. The interface at 115% has 1187.25 by 667.83.
 for _, order in ipairs(ORDERS) do
-  for size, height in pairs({ [80] = 28.8, [100] = 36, [150] = 78 }) do
+  for size, height in pairs({ [80] = 30.4, [100] = 58, [150] = 123 }) do
+    local plate = 2 * size / 100
+    local right, top = 4096 / 3 - 430 - plate, 768 - height - plate
     for corner, case in pairs({
-      ["the lower left one"] = { -40, -30, 0, 0 }, ["the upper right one"] = { 2000, 2000, 935.33, 768 - height },
+      ["the lower left one"] = { -40, -30, plate, plate }, ["the upper right one"] = { 2000, 2000, right, top },
+      ["the upper left one"] = { -40, 2000, plate, top }, ["the lower right one"] = { 2000, -30, right, plate },
       ["none"] = { 300, 200, 300, 200 },
     }) do
       local name = ("dragged to a corner, %s, size %d"):format(corner, size)
-      local where, saved = { case[3], case[4], 430, height }, join(4096 / 3 - 430, 768 - height)
-      if case[3] < 900 then saved = join(case[3], case[4]) end
+      local where, saved = { case[3], case[4], 430, height }, join(case[3], case[4])
       local game = commandGame(withOrder(order, { saved = { rowSize = size } }))
       expectPlace(name .. ", before", game, { 467.67, 328, 430, height }, nil)
       game.moveTo(game.row.middle)
@@ -2714,6 +2955,9 @@ for _, order in ipairs(ORDERS) do
       game.carry(case[1], case[2])
       game.letGo()
       expectPlace(name, game, where, saved)
+      local plateLeft, plateRight, plateTop, plateBottom = game.plateEdges()
+      assert(plateLeft > -0.001 and plateRight < 4096 / 3 + 0.001 and plateTop < 768.001 and plateBottom > -0.001,
+        name .. ": the plate is not on the screen")
       game.nextFrame()
       expectPlace(name .. ", a frame later", game, where, saved)
       expectEqual(name .. ", sounds", #game.sounds, 0)
@@ -2725,7 +2969,7 @@ for _, order in ipairs(ORDERS) do
 
       -- "Keeps" it beside the bags too
       game.openBags(ALL_BAGS)
-      expectWhere(name .. ", above the bags", game, 925.33, 443, 430, height)
+      expectWhere(name .. ", above the bags", game, 925.33, 447, 430, height)
       game.closeBags(ALL_BAGS)
       game.typeCommand()
       expectPlace(name .. ", without the bags again", game, where, saved)
@@ -2735,38 +2979,43 @@ end
 do
   local game = commandGame({ interface = 1.15, saved = { rowSize = 150 } })
   game.drag(600, 100)
-  expectPlace("dragged at an interface scale of 115%", game, { 600, 100, 430, 78 }, "600 100")
+  expectPlace("dragged at an interface scale of 115%", game, { 600, 100, 430, 123 }, "600 100")
 end
 
 -- It grows upward, also in the corner and while it is carried. Saved is its lower left corner, whatever its size.
 do
-  local game = commandGame({})
+  local game = commandGame({ saved = { rowSigns = withoutPoor() } })
+  expectWhere("before a wide sum", game, 467.67, 328, 430, 38)
   game.drag(300, 200)
   game.setBags({ [0] = "sg" })
-  expectPlace("a wide sum after a drag", game, { 300, 200, 430, 52 }, "300 200")
-  game.ns.setRowSize(150) -- 128 + 4 for the sum need three lines: 286.67 - 36 - 96 = 154.67. They are 76 x 1.5 high.
-  expectPlace("another size after a drag", game, { 300, 200, 430, 114 }, "300 200")
+  expectPlace("a wide sum after a drag", game, { 300, 200, 430, 58 }, "300 200")
+  -- 128 + 4.2 for the sum are too many beside three lines of signs: 286.67 - 60 - 96 = 130.67. The price stands above
+  -- two lines, 98 x 1.5 high.
+  game.ns.setRowSize(150)
+  expectPlace("another size after a drag", game, { 300, 200, 430, 147 }, "300 200")
 
-  game = commandGame({})
+  game = commandGame({ saved = { rowSigns = withoutPoor() } })
   game.moveTo(game.row.middle)
   game.pickUp()
   game.carry(500, 400)
   game.setBags({ [0] = "sg" })
-  expectWhere("a wide sum during a drag", game, 500, 400, 430, 52)
+  expectWhere("a wide sum during a drag", game, 500, 400, 430, 58)
   expectEqual("a wide sum during a drag, middle", game.read(), "Sell Price | 1,238() 56[] 78<>")
   game.carry(200, 100)
   game.letGo()
-  expectPlace("a wide sum during a drag, dropped", game, { 200, 100, 430, 52 }, "200 100")
+  expectPlace("a wide sum during a drag, dropped", game, { 200, 100, 430, 58 }, "200 100")
 end
 
--- "A place from the old panel", which was narrower, or one from a larger screen: the client holds the row on this one,
--- and the place stays saved.
+-- "A place from the old panel", which was narrower, or one from a larger screen: the client holds the row with its
+-- plate on this one, and the place stays saved. So does one in the very corner, where the row stood before it had this
+-- plate.
 for name, case in pairs({
-  ["the panel at the right edge"] = { savedAt(1100, 20), { 935.33, 20, 430, 36 }, "1100 20" },
-  ["beyond the screen"] = { savedAt(2300, 1200), { 935.33, 732, 430, 36 }, "2300 1200" },
-  ["beyond the screen, size 80"] = { savedAt(2300, 1200, 80), { 935.33, 739.2, 430, 28.8 }, "2300 1200" },
-  ["beyond the screen, size 150"] = { savedAt(2300, 1200, 150), { 935.33, 690, 430, 78 }, "2300 1200" },
-  ["below the screen"] = { savedAt(-50, -60), { 0, 0, 430, 36 }, "-50 -60" },
+  ["the panel at the right edge"] = { savedAt(1100, 20), { 933.33, 20, 430, 58 }, "1100 20" },
+  ["beyond the screen"] = { savedAt(2300, 1200), { 933.33, 708, 430, 58 }, "2300 1200" },
+  ["beyond the screen, size 80"] = { savedAt(2300, 1200, 80), { 933.73, 736, 430, 30.4 }, "2300 1200" },
+  ["beyond the screen, size 150"] = { savedAt(2300, 1200, 150), { 932.33, 642, 430, 123 }, "2300 1200" },
+  ["below the screen"] = { savedAt(-50, -60), { 2, 2, 430, 58 }, "-50 -60" },
+  ["in the corner"] = { savedAt(0, 0), { 2, 2, 430, 58 }, "0 0" },
 }) do
   expectPlace(name, commandGame({ saved = case[1] }), case[2], case[3])
 end
@@ -2786,7 +3035,7 @@ for name, saved in pairs({
   expectEqual(name .. ", sounds", #game.sounds, 0)
   expectEqual(name .. ", still saved", game.db.panelPlace, saved)
   game.drag(300, 200)
-  expectPlace(name .. ", dragged", game, { 300, 200, 430, 36 }, "300 200")
+  expectPlace(name .. ", dragged", game, { 300, 200, 430, 58 }, "300 200")
 end
 
 -- The client has no place to tell for the carried row.
@@ -2798,7 +3047,7 @@ do
   game.row.GetLeft, game.row.GetBottom = function() end, function() end
   game.letGo()
   game.row.GetLeft, game.row.GetBottom = getLeft, getBottom
-  expectPlace("no place to tell", game, { 300, 200, 430, 36 }, "300 200")
+  expectPlace("no place to tell", game, { 300, 200, 430, 58 }, "300 200")
 end
 
 -- The grip covers the middle, whatever the form, and is the only part that the row can be dragged by.
@@ -2887,19 +3136,19 @@ for _, order in ipairs(ORDERS) do
   game.grip().scripts.OnClick(game.grip(), "RightButton", false)
   expectEqual("a right-click during a drag, saved", game.savedPlace(), "300 200")
   game.letGo()
-  expectPlace("a right-click during a drag, let go", game, { 500, 100, 430, 36 }, "500 100")
+  expectPlace("a right-click during a drag, let go", game, { 500, 100, 430, 58 }, "500 100")
   expectEqual("a right-click during a drag, sounds", table.concat(game.sounds, " "), "off")
 end
 
 -- At the edge of the screen the mouse goes on without the row, here from the middle onto the signs of the types. The
--- drag goes on, no sign is pointed at, and the cursor stays that for moving.
+-- drag goes on, no sign is pointed at, and the cursor stays that for moving. The client holds the row at 2.
 for _, order in ipairs(ORDERS) do
-  local game = commandGame(withOrder(order, { bags = { [0] = "w-" } }))
+  local game = commandGame(withOrder(order, { bags = { [0] = "w-" }, saved = { rowSigns = withoutPoor() } }))
   game.moveTo(game.row.middle)
   game.pickUp()
-  game.carry(-150, 300) -- from 201 of the row to 51, which is on the second sign, in one line as in two
+  game.carry(-150, 300) -- from 212 of the row to 60, which is on the third sign, in one line as in two
   for _, at in ipairs({ "", ", a frame later" }) do
-    expectWhere("the mouse goes on" .. at, game, 0, 300, 430, 36)
+    expectWhere("the mouse goes on" .. at, game, 2, 300, 430, 38)
     expectPointed("the mouse goes on" .. at, game, nil, "Sell Price | 1()", "")
     expectEqual("the mouse goes on, cursor" .. at, game.cursor, MOVE_CURSOR)
     game.nextFrame()
@@ -2909,10 +3158,10 @@ for _, order in ipairs(ORDERS) do
   expectEqual("the mouse is back on the middle, cursor", game.cursor, MOVE_CURSOR)
   game.carry(-150, 300)
   game.setBags({ [0] = "w" .. WIDE_SUM })
-  expectWhere("the mouse goes on, then a wide sum", game, 0, 300, 430, 52)
+  expectWhere("the mouse goes on, then a wide sum", game, 2, 300, 430, 58)
   expectEqual("the mouse goes on, then a wide sum, redraws in the next frame", game.nextFrame(), 0)
   game.letGo()
-  expectPlace("the mouse goes on, let go", game, { 0, 300, 430, 52 }, "0 300")
+  expectPlace("the mouse goes on, let go", game, { 2, 300, 430, 58 }, "2 300")
   expectEqual("the mouse goes on, let go, cursor", game.cursor, nil)
   game.nextFrame()
   expectEqual("let go on a sign", game.pointed() ~= nil, true)
@@ -2926,7 +3175,7 @@ for _, order in ipairs(ORDERS) do
     ["the command"] = function(game) game.typeCommand() end,
     ["the interface is hidden"] = function(game) game.showInterface(false, true) end,
   }) do
-    for size, height in pairs({ [80] = 28.8, [150] = 78 }) do
+    for size, height in pairs({ [80] = 30.4, [150] = 123 }) do
       for _, isDraggedNow in ipairs({ true, false }) do
         local at = ("%s %s, size %d"):format(name, isDraggedNow and "during a drag" or "while pointing", size)
         local game = commandGame(withOrder(order, { saved = savedAt(300, 200, size) }))
@@ -2960,12 +3209,12 @@ end
 -- "The bags open during a drag", with a key: the row goes above them at once. What it had reached is kept, in units of
 -- the interface, although the row has another scale beside the bags. opens: what "Open with the bags" says.
 -- The game has shrunk the bags to 75%: 322.5 wide, from 1355.33 - 322.5 on. 80% of that would be less than 75% of the
--- interface, which is the least, so the row is 322.5 / .75 = 430 wide in its own units and 36 x .75 high. With 150% it
--- is 322.5 / 1.125 = 286.67 wide and 52 x 1.125 high.
+-- interface, which is the least, so the row is 322.5 / .75 = 430 wide in its own units and 58 x .75 high. With 150% it
+-- is 322.5 / 1.125 = 286.67 wide and 82 x 1.125 high.
 -- By size: how high the row is above the bags and without them
 for _, order in ipairs(ORDERS) do
   for _, opens in ipairs({ true, false }) do
-    for size, heights in pairs({ [80] = { 27, 28.8 }, [150] = { 58.5, 78 } }) do
+    for size, heights in pairs({ [80] = { 43.5, 30.4 }, [150] = { 92.25, 123 } }) do
       for _, isDraggedNow in ipairs({ true, false }) do
         local at = ("the bags open %s, size %d, option %s"):format(
           isDraggedNow and "during a drag" or "while pointing", size, tostring(opens))
@@ -2982,7 +3231,7 @@ for _, order in ipairs(ORDERS) do
         end
         game.reopen({}, { ALL_BAGS })
         for _, when in ipairs({ "", ", a frame later", ", let go late" }) do
-          expectPlace(at .. when, game, { 1032.83, 443, 322.5, heights[1] }, saved)
+          expectPlace(at .. when, game, { 1032.83, 447, 322.5, heights[1] }, saved)
           expectEqual(at .. when .. ", cursor", game.cursor, nil)
           expectEqual(at .. when .. ", hint", game.readTooltip(), "")
           if when == "" then game.nextFrame() else game.letGo() end
@@ -3009,16 +3258,16 @@ do
   game.letGo()
   game.nextFrame()
   game.typeCommand()
-  expectPlace("the bags open and close during a drag", game, { 500, 420, 430, 36 }, "500 420")
+  expectPlace("the bags open and close during a drag", game, { 500, 420, 430, 58 }, "500 420")
 
   game.moveTo(game.row.middle)
   game.pickUp()
   game.carry(200, 100)
   game.openBags(KEYRING)
-  expectPlace("the keyring opens during a drag", game, { 1177.33, 271, 178, 88 }, "200 100")
+  expectPlace("the keyring opens during a drag", game, { 1177.33, 275, 178, 98 }, "200 100")
   game.letGo()
   game.closeBags(KEYRING)
-  expectPlace("the keyring closes again", game, { 200, 100, 430, 36 }, "200 100")
+  expectPlace("the keyring closes again", game, { 200, 100, 430, 58 }, "200 100")
 
   -- Another addon has hidden the bags and shows them again, which tells nobody. The end of the drag notices it.
   game = commandGame({})
@@ -3029,7 +3278,7 @@ do
   game.carry(500, 420)
   game.hasBagAddon = false
   game.letGo()
-  expectPlace("let go beside bags that nobody has told of", game, { 925.33, 443, 430, 36 }, "500 420")
+  expectPlace("let go beside bags that nobody has told of", game, { 925.33, 447, 430, 58 }, "500 420")
   expectEqual("let go beside bags that nobody has told of, cursor", game.cursor, nil)
 end
 
@@ -3085,9 +3334,9 @@ do
   expectEqual("switched off, a second bag opens", isShown(game), false)
   game.typeCommand()
   expectEqual("switched off, by command", game.read(), "Sell Price | 4() 50<>")
-  expectWhere("switched off, by command", game, 1177.33, 584, 178, 88)
+  expectWhere("switched off, by command", game, 1177.33, 588, 178, 98)
   game.closeBags(2)
-  expectWhere("switched off, one of two bags closes", game, 1177.33, 356, 178, 88)
+  expectWhere("switched off, one of two bags closes", game, 1177.33, 360, 178, 98)
   expectEqual("switched off, one of two bags closes, shown", isShown(game), true)
   game.closeBags(1)
   expectEqual("switched off, the last bag closes", isShown(game), false)
@@ -3099,7 +3348,7 @@ do
   game.typeCommand()
   game.openBags(1)
   expectEqual("switched off, open before the bags, shown", isShown(game), true)
-  expectWhere("switched off, open before the bags", game, 1177.33, 356, 178, 88)
+  expectWhere("switched off, open before the bags", game, 1177.33, 360, 178, 98)
   game.closeBags(1)
   expectEqual("switched off, open before the bags, which close", isShown(game), false)
 
@@ -3142,7 +3391,7 @@ do
   game.typeCommand()
   game.showInterface(true)
   expectEqual("shown while the interface was hidden", game.read(), "Sell Price | 4() 50<>")
-  expectWhere("shown while the interface was hidden", game, 1177.33, 271, 178, 88)
+  expectWhere("shown while the interface was hidden", game, 1177.33, 275, 178, 98)
 end
 
 -- The row stays as the player left it until the bags close
@@ -3187,20 +3436,20 @@ end
 
 for name, case in pairs({
   ["a bag is put on, combined"] = {
-    closed = { ALL_BAGS }, opened = { ALL_BAGS }, height = HEIGHT_80, where = { 925.33, 527, 430, 36 },
+    closed = { ALL_BAGS }, opened = { ALL_BAGS }, height = HEIGHT_80, where = { 925.33, 531, 430, 58 },
   },
   ["a bag is replaced, combined"] = {
-    closed = { ALL_BAGS }, opened = { ALL_BAGS }, height = HEIGHT_80, where = { 925.33, 527, 430, 36 },
+    closed = { ALL_BAGS }, opened = { ALL_BAGS }, height = HEIGHT_80, where = { 925.33, 531, 430, 58 },
     isByEvents = true,
   },
   ["a bag is replaced, a single separate one"] = {
-    closed = { 2 }, opened = { 2 }, height = 220 + LINE_OF_SLOTS, where = { 1177.33, 355, 178, 88 }, isByEvents = true,
+    closed = { 2 }, opened = { 2 }, height = 220 + LINE_OF_SLOTS, where = { 1177.33, 359, 178, 98 }, isByEvents = true,
   },
   ["from combined to separate bags"] = {
-    closed = { ALL_BAGS }, opened = { 1, 2, 3 }, where = { 1177.33, 584, 178, 88 },
+    closed = { ALL_BAGS }, opened = { 1, 2, 3 }, where = { 1177.33, 588, 178, 98 },
   },
   ["from separate to combined bags"] = {
-    closed = { 1, 2, 3 }, opened = { ALL_BAGS }, where = { 925.33, 443, 430, 36 },
+    closed = { 1, 2, 3 }, opened = { ALL_BAGS }, where = { 925.33, 447, 430, 58 },
   },
 }) do
   forEachWay(function(opens, isOpen, at)
@@ -3232,7 +3481,7 @@ forEachWay(function(opens, isOpen, at)
     local name = ("window %d is replaced beside another one"):format(swapped) .. at
     expectEqual(name, game.row:IsShown(), isOpen)
     expectEqual(name .. ", hidden in between", hides, 0)
-    if isOpen then expectWhere(name, game, 1177.33, 541, 178, 88) end -- 85 + 220 + 8 + 220 + 8
+    if isOpen then expectWhere(name, game, 1177.33, 545, 178, 98) end -- 85 + 220 + 8 + 220 + 12
     expectAnew(name, game, { 2, 3 }, opens)
   end
 end)
@@ -3240,8 +3489,8 @@ end)
 -- The whole interface is hidden with the bags open and comes back, as at a movie: Blizzard_FrameXML/MovieFrame.lua:62.
 -- The game's own key for it closes all bags first: Blizzard_FrameXML/Bindings_Camelot.xml:1310-1318.
 for kind, case in pairs({
-  combined = { windows = { ALL_BAGS }, where = { 925.33, 443, 430, 36 } },
-  separate = { windows = { 1, 2 }, where = { 1177.33, 584, 178, 88 } },
+  combined = { windows = { ALL_BAGS }, where = { 925.33, 447, 430, 58 } },
+  separate = { windows = { 1, 2 }, where = { 1177.33, 588, 178, 98 } },
 }) do
   local windows, where = case.windows, case.where
   for _, laysOutLate in ipairs({ false, true }) do
@@ -3298,7 +3547,7 @@ local CORNERS = {
   ["two separate bags"] = { windows = { 1, 2 }, heights = { 263, 377 }, atFirst = "bags row" },
   ["one separate bag"] = { windows = { 1 }, heights = { 640 }, atFirst = "row bags" },
 }
-local BANK = { 16, 846, 650, 200 } -- separate bags leave the row 845.85 on the left, combined ones 619.05
+local BANK = { 16, 845, 650, 200 } -- separate bags leave row and plate 844.05 on the left, combined ones 617.25
 
 local function putHeights(game, heights)
   for index, height in pairs(heights) do game.windowHeights[index] = height end
@@ -3318,9 +3567,9 @@ local function lookAgain(game)
 end
 -- The row lies over the bags. Whatever is clicked or opened from now on stays in front of it.
 local function expectInFront(name, game, windows, raises)
-  expectEqual(name .. ", over the bags", game.anchor():gsub("%d+", "*", 1), "BOTTOMLEFT of * at TOPLEFT 0 10.67")
+  expectEqual(name .. ", over the bags", game.anchor():gsub("%d+", "*", 1), "BOTTOMLEFT of * at TOPLEFT 0 16")
   local where = game.where()
-  assert(math.abs(where[2] + where[4] - 667.83) < 0.01, name .. ": the row is not at the edge of the screen")
+  assert(math.abs(where[2] + where[4] + 1.5 - 667.83) < 0.01, name .. ": the plate is not at the edge of the screen")
   expectStack(name, game, "row bags", raises)
   lookAgain(game)
   expectStack(name .. ", later", game, "row bags", raises)
@@ -3450,33 +3699,37 @@ do
   putHeights(game, { 263, 377, 640 })
   game.putBank(16, 700, 650, 200)
   game.openBags(1, 2)
-  expectWhere("before another bag takes the room", game, 845.85, 588.63, 160.2, 79.2) -- to the edge of the screen
+  expectWhere("before another bag takes the room", game, 845.85, 577.83, 160.2, 88.2) -- to 1.8 below the edge
   game.reopen({}, { 3 })
   expectStack("another bag takes the room, in the same frame", game, "bags row", 0)
   game.nextFrame()
   expectInFront("another bag takes the room", game, { 3 }, 1)
-  expectWhere("another bag takes the room", game, 846.95, 601.83, 160.2, 66)
+  expectWhere("another bag takes the room", game, 846.95, 592.83, 160.2, 73.5)
 
-  -- Loot opens nothing, so whatever lies in front stays there. At 80% the row is 60.8 high above one bag as long as the
-  -- words are the widest text, and 70.4 with the wide sum. 65 are free: 768 - 8 - 85 - 610
-  game = newRow({ bags = { [0] = "s-" }, saved = { rowSize = 80 } })
-  game.windowHeights[1] = 610
+  -- Loot opens nothing, so whatever lies in front stays there. At 80% and with only three rarities the words fit beside
+  -- three lines of signs above one bag, 222.5 - 60 - 72 = 90.5, and the row is 82 x .8 = 65.6 high. With the wide sum
+  -- the price stands above two lines of them, 98 x .8 = 78.4. 85 are free: 12 + 1.6 + 65.6 = 79.2, but not 92.
+  game = newRow({ bags = { [0] = "s-" }, saved = {
+    rowSize = 80, rowSigns = { [0] = false, [3] = false, [4] = false },
+  } })
+  game.windowHeights[1] = 768 - 85 - 85
   game.putBank(16, 989, 650, 200)
   game.openBags(1)
-  expectWhere("before a wide sum takes the room", game, 1177.33, 703, 178, 60.8)
+  expectWhere("before a wide sum takes the room", game, 1177.33, 695, 178, 65.6)
   game.clickBag(1)
   game.setBags({ [0] = "sg" })
-  expectWhere("a wide sum takes the room", game, 1177.33, 697.6, 178, 70.4)
+  expectWhere("a wide sum takes the room", game, 1177.33, 688, 178, 78.4)
   game.layOut()
   expectStack("a wide sum takes the room", game, "bags row", 0)
 
-  -- With the second line there is no room at 100%, but at 90% the sum fits between the signs in one line. 40 are free.
-  game = newRow({ bags = { [0] = "s-" } })
-  game.windowHeights[ALL_BAGS] = 768 - 85 - 8 - 40
+  -- With the second line of its 11 signs the row has no room at 100%, where it needs 72. At 90% the sum fits between
+  -- the signs in one line: 477.78 - 60 - 264 = 153.78. 60 are free.
+  game = newRow({ bags = { [0] = "s-" }, saved = { rowSigns = withoutPoor() } })
+  game.windowHeights[ALL_BAGS] = 768 - 85 - 60
   game.openBags(ALL_BAGS)
-  expectWhere("before the sum needs a second line", game, 925.33, 728, 430, 36)
+  expectWhere("before the sum needs a second line", game, 925.33, 720, 430, 38)
   game.setBags({ [0] = "sg" })
-  expectWhere("no room for a second line", game, 925.33, 728, 430, 32.4)
+  expectWhere("no room for a second line", game, 925.33, 720, 430, 34.2)
   expectEqual("no room for a second line, form", game.form(), ONE_LINE)
 end
 
@@ -3621,16 +3874,16 @@ end
 do
   local game = gearGame()
   clickGear(game)
-  expectMenuPlace("above the bags", game, 1355.33 - 108, 443 + 36 + 4, 108, 96)
+  expectMenuPlace("above the bags", game, 1355.33 - 108, 447 + 58 + 4, 108, 96)
   expectEqual("entries", game.menu.readFonts(), ("BaggregateFontHighlight 20, "):rep(2) .. "BaggregateFontHighlight 20")
 
-  -- "above" a separate bag, where the gear is below the price: 85 + 263 + 8 + 88
+  -- "above" a separate bag, where the gear is below the price: 85 + 263 + 12 + 98
   game = newRow({ bags = { [0] = "s" } }).openBags(1)
   clickGear(game)
-  expectMenuPlace("above a separate bag", game, 1355.33 - 108, 444 + 4, 108, 96)
+  expectMenuPlace("above a separate bag", game, 1355.33 - 108, 458 + 4, 108, 96)
 
-  -- 768 - 36 = 732 is as high as the row can be. 100 more are needed above it: at 632 there are, at 633 not.
-  for bottom, menuBottom in pairs({ [732] = 732 - 4 - 96, [633] = 633 - 4 - 96, [632] = 632 + 36 + 4 }) do
+  -- 768 - 58 - 2 = 708 is as high as the row can be. 100 more are needed above it: at 610 there are, at 611 not.
+  for bottom, menuBottom in pairs({ [708] = 708 - 4 - 96, [611] = 611 - 4 - 96, [610] = 610 + 58 + 4 }) do
     game = commandGame({ saved = savedAt(300, bottom) })
     clickGear(game)
     expectMenuPlace("lower edge at " .. bottom, game, 300 + 430 - 108, menuBottom, 108, 96)
@@ -3721,7 +3974,7 @@ end
 
 -- "Something is sold", and that row and preview are open at the same time with the same sum
 do
-  local game = pageGame({ bags = { [0] = "sarq--" } })
+  local game = pageGame({ bags = { [0] = "sarq--" }, saved = { rowSigns = withoutPoor() } })
   -- brightness: line by line. form: in how many lines the signs stand
   local function expectBoth(name, middle, brightness, form)
     expectEqual(name .. ", row", game.read(), middle)
@@ -3732,9 +3985,9 @@ do
     expectEqual(name .. ", form of the preview", game.inPreview(game.form), form)
     game.inPreview(game.heights) -- stops if a text does not fit
   end
-  expectBoth("the page opens", "Sell Price | 16() 50[]", "1 1 0.28 0.28 1 1 0.28 1 1 0.28 1 0.28", ONE_LINE)
-  game.setBags({ [0] = "sarq-g" }) -- 1,234 gold 56 silver 78 more, 16 letters of 7.5
-  expectBoth("loot", "Sell Price | 1,251() 6[] 78<>", "1 1 0.28 0.28 1 1 0.28 1 1 0.28 1 1", TWO_LINES)
+  expectBoth("the page opens", "Sell Price | 16() 50[]", "1 1 0.28 0.28 1 1 1 1 0.28 1 0.28", ONE_LINE)
+  game.setBags({ [0] = "sarq-g" }) -- 1,234 gold 56 silver 78 more, 16 letters of 7.5 and 4.2 for the coins
+  expectBoth("loot", "Sell Price | 1,251() 6[] 78<>", "1 1 0.28 1 1 0.28 0.28 1 1 1 1", TWO_LINES)
   game.setBags({ [0] = "s-----" })
   expectEqual("sold, preview", game.inPreview(game.read), "Sell Price | 4()")
   expectEqual("sold, form of the row, which keeps its lines", game.form(), TWO_LINES)
@@ -3774,22 +4027,23 @@ do
   expectEqual("the bags are watched after the page", game.isHeard("BAG_UPDATE"), false)
 end
 
--- "Beside open bags", each time at once. 52 high at 125%, so 65 on the screen
+-- "Beside open bags", each time at once. The 11 signs that are left stand in one line at first. 58 high at 125%, so
+-- 72.5 on the screen
 do
   local game = pageGame({ bags = { [0] = "sarq--" } })
   local function expectBoth(name, names, height)
     expectEqual(name .. ", signs of the row", game.names(), names)
     expectEqual(name .. ", signs of the preview", game.inPreview(game.names), names)
-    expectWhere(name .. ", row", game, 925.33, 443, 430, height)
+    expectWhere(name .. ", row", game, 925.33, 447, 430, height)
     local preview = game.inPreview(game.where)
     expectEqual(name .. ", size of the preview", join(preview[3], preview[4]), join(430, height))
   end
-  expectBoth("at first", AT_FIRST, 36)
+  expectBoth("at first", inTwoLines(AT_FIRST, ", "), 58)
   game.findBox("Recipes"):Click()
-  expectBoth("without Recipes", (AT_FIRST:gsub("Recipes, ", "")), 36)
+  expectBoth("without Recipes", (AT_FIRST:gsub("Recipes, ", "")), 38)
   game.chooseSize("125%")
   expectBoth("without Recipes at 125%", -- line by line
-    "Weapons, Armor, Consumables, Poor, Common, Uncommon, Reagents, Quest Items, Rare, Epic, Legendary", 65)
+    "Weapons, Armor, Consumables, Poor, Common, Uncommon, Reagents, Quest Items, Rare, Epic, Legendary", 72.5)
   expectEqual("the sum without Recipes", game.read(), "Sell Price | 16() 50[]")
 end
 
@@ -3839,7 +4093,7 @@ for name, case in pairs({
       expectEqual("saved after the reset" .. at, game.db.panelPlace, nil)
       expectEqual("the side after the reset" .. at, game.db.panelSide, case[3])
       if isClosed then game.typeCommand() end
-      expectWhere("after the reset" .. at, game, unpack(isAtBags and { 925.33, 443, 430, 36 } or IN_THE_MIDDLE))
+      expectWhere("after the reset" .. at, game, unpack(isAtBags and { 925.33, 447, 430, 58 } or IN_THE_MIDDLE))
       expectEqual("sounds of the reset" .. at, #game.sounds, 0)
       if isAtBags then
         game.closeBags(ALL_BAGS)
@@ -3975,7 +4229,7 @@ for name, case in pairs({
     game.clickEntry("LeftButton")
   end },
 }) do
-  for size, height in pairs({ [80] = 28.8, [150] = 78 }) do
+  for size, height in pairs({ [80] = 30.4, [150] = 123 }) do
     local at = (" %s, size %d"):format(name, size)
     local game = commandGame({ saved = { rowSize = size } })
     local window, act = game[case[1] ], case[2]
@@ -4010,8 +4264,8 @@ for name, case in pairs({
 end
 
 -- A Text Size of our own takes the place of the game's, also in the menu of the gear. By hand from the sheet: name 10
--- and sum 15 in lines of 12 and 18, an entry of the menu 12 in at least 20. At 200% the 170 of the words need two
--- lines of signs.
+-- and sum 15, an entry of the menu 12 in at least 20. The signs stand in two lines, and at 200% the texts are higher
+-- than these: 24 x 2 + 14 = 62.
 do
   local function openAt(textSize, ours) return gearGame({ textSize = textSize, saved = { textSize = ours } }) end
   local function measure(game)
@@ -4022,8 +4276,8 @@ do
     return text
   end
   local function listEntries(height) return ("BaggregateFontHighlight %d, "):format(height):rep(3):sub(1, -3) end
-  local AT_100 = "36 high, 10 9, 15 24, " .. listEntries(20)
-  local AT_200 = "66 high, 20 15, 30 45, " .. listEntries(32)
+  local AT_100 = "58 high, 10 20, 15 35, " .. listEntries(20)
+  local AT_200 = "62 high, 20 13, 30 43, " .. listEntries(32)
   for name, case in pairs({
     ["the game at 100%"] = { 1, nil, AT_100 }, ["the game at 200%"] = { 2, nil, AT_200 },
     ["the game at 200%, ours medium"] = { 2, "medium", AT_100 },
@@ -4114,7 +4368,7 @@ for _, isReload in ipairs({ false, true }) do
   expectEqual("\"Open with the bags\" is off" .. at, isShown(game), false)
   game.typeCommand()
   expectEqual("Poor was switched off" .. at, game.read(), "Sell Price | 4() 1[] 50<>")
-  expectEqual("the place of the row, not at the side" .. at, game.anchor(), "BOTTOMLEFT of 1 at TOPLEFT 0 8")
+  expectEqual("the place of the row, not at the side" .. at, game.anchor(), "BOTTOMLEFT of 1 at TOPLEFT 0 12")
   expectEqual("Text Size" .. at, game.heights():match("^%S+"), join(10 * 1.1429))
   expectEqual("Item highlight" .. at, game.ns.getHighlight(), "frame")
   expectEqual("Item signs" .. at, game.ns.areSignsOn(), false)
@@ -4133,9 +4387,9 @@ do -- a new player: nothing of the panel is written
   expectSame("account of a new player", { history = {}, xpHistory = {} }, game.db)
 end
 
--- Two prices, with the addon TradeSkillMaster. A name of 10 is 30 wide for "Vendor" and 15 for "TSM", with 6 behind the
--- wider one. The widest word at 10 is "No sell price", 65. So the block of names and sums is at least 101 wide, and one
--- line of 12 signs has room for 102.
+-- Two prices, with the addon TradeSkillMaster. A name of 10 is 30 wide for "Vendor" and 15 for "TSM", with 8 behind the
+-- wider one. The widest word at 10 is "No sell price", 65. So the block of names and sums is at least 103 wide. A sum
+-- counts 2.7 more for each of its coins, and is drawn 1.4 wider for each. One line of 11 signs has room for 106.
 
 do
   local MARKET = { l = 12345678, c = 350, u = 250, s = 55000 } -- by letter, copper for one
@@ -4173,75 +4427,77 @@ do
   local GREEN = { quality = 2, kind = "weapon", count = 1, price = 40000, tsmPrice = 55000 }
   local LOADING_CLOTH = { quality = 1, kind = "material", count = 20, tsmPrice = 22 }
 
-  -- "At rest", and every number of the sheet: fonts, letters, and both edges of the block. The 106 of the middle begin
-  -- at 148, so its middle is 201. In 54 the 48 of the texts begin at 3, and the lines are 12, 18 and 18 high.
+  -- "At rest", and every number of the sheet: fonts, letters, and both edges of the block. The 226 of the middle begin
+  -- at 87, so its middle is 200. In 58 the 48 of the texts begin at 5, and the lines are 12, 18 and 18 high. The sums
+  -- are 60 + 5.4 for the column, so the block is 103.4 wide, and they are drawn 62.8 wide.
   local game = newGame()
   local row = game.open(newItems(CLOTH))
-  expectEqual("two prices, the row", game.place(row), "0 0 430 54")
-  expectEqual("two prices, the middle", game.place(row.middle), "148 0 106 54")
-  expectEqual("two prices, widest text", game.widest, 101)
-  expectEqual("two prices, texts", game.texts(), "Sell Price 10, 176 to 226, line 9 | "
-    .. "Vendor 10, 150.5 to 180.5, line 24 | 2[] 60<> 15, 191.5 to 251.5, line 24 | "
-    .. "TSM 10, 150.5 to 165.5, line 42 | 4[] 40<> 15, 191.5 to 251.5, line 42")
+  expectEqual("two prices, the row", game.place(row), "0 0 430 58")
+  expectEqual("two prices, the middle", game.place(row.middle), "87 0 226 58")
+  expectEqual("two prices, the plate", game.plate(), plateOf(430, 58))
+  expectEqual("two prices, widest text", joinExactly(game.widest), "103.4")
+  expectEqual("two prices, texts", game.texts(), "Sell Price 10, 175 to 225, line 11 | "
+    .. "Vendor 10, 148.3 to 178.3, line 26 | 2[] 60<> 15, 188.9 to 251.7, line 26 | "
+    .. "TSM 10, 148.3 to 163.3, line 44 | 4[] 40<> 15, 188.9 to 251.7, line 44")
   expectEqual("two prices, fonts", game.read(true), "Sell Price in BaggregateFontNormal | "
     .. "Vendor in BaggregateFontNormal | 2[] 60<> in NumberFontNormalLarge | "
     .. "TSM in BaggregateFontNormal | 4[] 40<> in NumberFontNormalLarge")
-  game.point("recipe") -- 102 at 12. The middle of both lines is 3 + 12 + 18
+  game.point("recipe") -- 102 at 12. The middle of both lines is 5 + 12 + 18
   expectEqual("two prices, one sentence", game.texts(),
-    "Recipes 10, 183.5 to 218.5, line 9 | None in your bags 12, 150 to 252, line 33")
+    "Recipes 10, 182.5 to 217.5, line 11 | None in your bags 12, 149 to 251, line 35")
   expectEqual("two prices, font of the sentence", game.read(true),
     "Recipes in BaggregateFontNormal | None in your bags in BaggregateFontHighlight")
 
-  -- Words. The sums need 68 now, so the block is 104 wide and the signs stand in two lines.
+  -- Words. The sums need 68 + 5.4 now, so the block is 111.4 wide.
   row = game.open(newItems(CLOTH, TRASH, CLAW))
-  expectEqual("words, the middle", game.place(row.middle), "76 0 250 54")
-  game.point(0) -- "Pointing at Poor". 48 at 12
-  expectEqual("a word for one line", game.texts(), "Poor 10, 191 to 211, line 9 | "
-    .. "Vendor 10, 149 to 179, line 24 | 12[] 36<> 15, 185.5 to 253, line 24 | "
-    .. "TSM 10, 149 to 164, line 42 | No price 12, 205 to 253, line 42")
+  expectEqual("words, the middle", game.place(row.middle), "87 0 226 58")
+  game.point(0) -- "Pointing at Poor". 48 at 12. The word ends where the coins of the first line end.
+  expectEqual("a word for one line", game.texts(), "Poor 10, 190 to 210, line 11 | "
+    .. "Vendor 10, 144.3 to 174.3, line 26 | 12[] 36<> 15, 185.4 to 255.7, line 26 | "
+    .. "TSM 10, 144.3 to 159.3, line 44 | No price 12, 207.7 to 255.7, line 44")
   expectEqual("a word for one line, fonts", game.read(true):match("TSM.*"),
     "TSM in BaggregateFontNormal | No price in BaggregateFontHighlight")
-  game.point("quest") -- "Neither price". 78 at 12, so 12 x 68 / 78
-  expectEqual("a word that is too wide", game.texts(), "Quest Items 10, 173.5 to 228.5, line 9 | "
-    .. "Vendor 10, 149 to 179, line 24 | No sell price 10.46, 185 to 253, line 24 | "
-    .. "TSM 10, 149 to 164, line 42 | No price 12, 205 to 253, line 42")
+  game.point("quest") -- "Neither price". 78 at 12, so 12 x 73.4 / 78
+  expectEqual("a word that is too wide", game.texts(), "Quest Items 10, 172.5 to 227.5, line 11 | "
+    .. "Vendor 10, 144.3 to 174.3, line 26 | No sell price 11.2923, 182.3 to 255.7, line 26 | "
+    .. "TSM 10, 144.3 to 159.3, line 44 | No price 12, 207.7 to 255.7, line 44")
 
   -- Letters and places. Each: width, size, Text Size, copper for the vendor and for TSM, the widest text, the height of
   -- the row, the texts, then what is different in the game. The one item is a weapon.
-  local HUGE = 1234567890 -- 142.5 at 15, so the block is 30 + 6 + 143 = 179 wide
+  local HUGE = 1234567890 -- 142.5 at 15, so the block is 30 + 8 + 143 + 8.1 = 189.1 wide, and the sum is drawn 146.7
   for index, case in ipairs({
-    { COMBINED, 1, 1, HUGE, HUGE, 179, 54, "Sell Price 10, 176 to 226, line 9 | " -- 201 - 89.5
-      .. "Vendor 10, 111.5 to 141.5, line 24 | 123,456() 78[] 90<> 15, 148 to 290.5, line 24 | "
-      .. "TSM 10, 111.5 to 126.5, line 42 | 123,456() 78[] 90<> 15, 148 to 290.5, line 42" },
-    { COMBINED, 1, 1, HUGE, 250, 156, 54, "Sell Price 10, 176 to 226, line 9 | " -- 16 letters are 120
-      .. "Vendor 10, 123 to 153, line 24 | 123,456g 78s 90c 15, 159 to 279, line 24 | "
-      .. "TSM 10, 123 to 138, line 42 | 2s 50c 15, 234 to 279, line 42", { isColorblind = true } },
-    { COMBINED, 1, 1, 260, 440, 111, 54, "Sell Price 10, 176 to 226, line 9 | " -- 40 + 6 + 65
-      .. "Marchand 10, 145.5 to 185.5, line 24 | 2[] 60<> 15, 196.5 to 256.5, line 24 | "
-      .. "TSM 10, 145.5 to 160.5, line 42 | 4[] 40<> 15, 196.5 to 256.5, line 42",
+    { COMBINED, 1, 1, HUGE, HUGE, 189.1, 58, "Sell Price 10, 175 to 225, line 11 | " -- 200 - 94.55
+      .. "Vendor 10, 105.45 to 135.45, line 26 | 123,456() 78[] 90<> 15, 147.85 to 294.55, line 26 | "
+      .. "TSM 10, 105.45 to 120.45, line 44 | 123,456() 78[] 90<> 15, 147.85 to 294.55, line 44" },
+    { COMBINED, 1, 1, HUGE, 250, 158, 58, "Sell Price 10, 175 to 225, line 11 | " -- 16 letters are 120
+      .. "Vendor 10, 121 to 151, line 26 | 123,456g 78s 90c 15, 159 to 279, line 26 | "
+      .. "TSM 10, 121 to 136, line 44 | 2s 50c 15, 234 to 279, line 44", { isColorblind = true } },
+    { COMBINED, 1, 1, 260, 440, 113.4, 58, "Sell Price 10, 175 to 225, line 11 | " -- 40 + 8 + 65.4
+      .. "Marchand 10, 143.3 to 183.3, line 26 | 2[] 60<> 15, 193.9 to 256.7, line 26 | "
+      .. "TSM 10, 143.3 to 158.3, line 44 | 4[] 40<> 15, 193.9 to 256.7, line 44",
       { texts = { BATTLE_PET_SOURCE_3 = "Marchand" } } },
-    -- Small: 26 + 6 + 56, rounded up. 48 x .8571 + 6 = 47.14, rounded up. The middle of the row is 24.
-    { COMBINED, 1, 0.8571, 260, 440, 88, 48, "Sell Price 8.571, 179.6 to 222.4, line 8.572 | "
-      .. "Vendor 8.571, 157 to 182.7, line 21.43 | 2[] 60<> 12.86, 193.6 to 245, line 21.43 | "
-      .. "TSM 8.571, 157 to 169.9, line 36.86 | 4[] 40<> 12.86, 193.6 to 245, line 36.86" },
-    -- 200%: 60 + 6 + 130. 96 + 6 for the row
-    { COMBINED, 1, 2, 260, 440, 196, 102, "Sell Price 20, 151 to 251, line 15 | "
-      .. "Vendor 20, 103 to 163, line 45 | 2[] 60<> 30, 179 to 299, line 45 | "
-      .. "TSM 20, 103 to 133, line 81 | 4[] 40<> 30, 179 to 299, line 81" },
-    -- Above one bag at 200%: letters of 2 x 170 / 196 = 1.735, so the block fills the 170 from 4 on. The row is
-    -- 2 + 84 + 4 + 48 + 4 high.
-    { SEPARATE, 1, 2, 260, 440, 196, 142, "Sell Price 17.35, 45.63 to 132.4, line 14.78 | "
-      .. "Vendor 17.35, 4 to 56.04, line 40.8 | 2[] 60<> 26.02, 69.92 to 174, line 40.8 | "
-      .. "TSM 17.35, 4 to 30.02, line 72.02 | 4[] 40<> 26.02, 69.92 to 174, line 72.02" },
-    -- "One separate bag and very large sums": 179 have to fit into 170, so names and sums are smaller by 170 / 179. The
-    -- lines and the name above keep their height: 2 + 52 + 48 + 4 for the row.
-    { SEPARATE, 1, 1, HUGE, HUGE, 179, 106, "Sell Price 10, 64 to 114, line 10 | "
-      .. "Vendor 9.497, 4 to 32.49, line 25 | 123,456() 78[] 90<> 14.25, 38.66 to 174, line 25 | "
-      .. "TSM 9.497, 4 to 18.25, line 43 | 123,456() 78[] 90<> 14.25, 38.66 to 174, line 43" },
-    -- At 150% the row has 110.67 for them. Its letters are two thirds, those of the block 110.67 / 179 = .6182.
-    { SEPARATE, 1.5, 1, HUGE, HUGE, 179, 138, "Sell Price 6.667, 42.67 to 76, line 8 | "
-      .. "Vendor 6.182, 4 to 22.55, line 18 | 123,456() 78[] 90<> 9.274, 26.57 to 114.7, line 18 | "
-      .. "TSM 6.182, 4 to 13.27, line 30 | 123,456() 78[] 90<> 9.274, 26.57 to 114.7, line 30" },
+    -- Small: 26 + 8 x .8571 + 52 + 5.4 x .8571, where only 26 and 52 are rounded up. The middle of the row is 29.
+    { COMBINED, 1, 0.8571, 260, 440, 89.4851, 58, "Sell Price 8.571, 178.572 to 221.428, line 13.5722 | "
+      .. "Vendor 8.571, 155.257 to 180.97, line 26.4287 | 2[] 60<> 12.8565, 190.917 to 244.743, line 26.4287 | "
+      .. "TSM 8.571, 155.257 to 168.114, line 41.8565 | 4[] 40<> 12.8565, 190.917 to 244.743, line 41.8565" },
+    -- 200%: 60 + 16 + 120 + 10.8. 42 x 2 + 14 for the row
+    { COMBINED, 1, 2, 260, 440, 206.8, 98, "Sell Price 20, 150 to 250, line 13 | "
+      .. "Vendor 20, 96.6 to 156.6, line 43 | 2[] 60<> 30, 177.8 to 303.4, line 43 | "
+      .. "TSM 20, 96.6 to 126.6, line 79 | 4[] 40<> 30, 177.8 to 303.4, line 79" },
+    -- Above one bag at 200%: letters of 2 x 164 / 206.8 = 1.586, so the block fills the 164 from 7 on. The row is
+    -- 7 + 66.61, rounded up, and 10 + 52 + 5 high.
+    { SEPARATE, 1, 2, 260, 440, 206.8, 141, "Sell Price 15.8607, 49.3482 to 128.652, line 11.7582 | "
+      .. "Vendor 15.8607, 7 to 54.5822, line 35.5493 | 2[] 60<> 23.7911, 71.3946 to 171, line 35.5493 | "
+      .. "TSM 15.8607, 7 to 30.7911, line 64.0986 | 4[] 40<> 23.7911, 71.3946 to 171, line 64.0986" },
+    -- "One separate bag and very large sums": 189.1 have to fit into 164, so names and sums are smaller by
+    -- 164 / 189.1. The lines and the name above keep their height: 7 + 42 + 10 + 52 + 5 for the row.
+    { SEPARATE, 1, 1, HUGE, HUGE, 189.1, 116, "Sell Price 10, 64 to 114, line 10 | "
+      .. "Vendor 8.67266, 7 to 33.018, line 25 | 123,456() 78[] 90<> 13.009, 43.7721 to 171, line 25 | "
+      .. "TSM 8.67266, 7 to 20.009, line 43 | 123,456() 78[] 90<> 13.009, 43.7721 to 171, line 43" },
+    -- At 150% the row has 104.67 for them. Its letters are two thirds, those of the block 104.67 / 189.1 = .5535.
+    { SEPARATE, 1.5, 1, HUGE, HUGE, 189.1, 150, "Sell Price 6.66667, 42.6667 to 76, line 9 | "
+      .. "Vendor 5.53499, 7 to 23.605, line 19 | 123,456() 78[] 90<> 8.30249, 30.4684 to 111.667, line 19 | "
+      .. "TSM 5.53499, 7 to 15.3025, line 31 | 123,456() 78[] 90<> 8.30249, 30.4684 to 111.667, line 31" },
   }) do
     local width, size, textSize, vendor, market, widest, height, texts, fields = unpack(case)
     local name = "two prices, letters, row " .. index
@@ -4250,8 +4506,9 @@ do
     game = newGame(fields)
     row = game.open(newItems({ quality = 2, kind = "weapon", count = 1, price = vendor, tsmPrice = market }),
       { width = width, size = size })
-    expectEqual(name .. ", widest text", game.widest, widest)
+    expectEqual(name .. ", widest text", joinExactly(game.widest), joinExactly(widest))
     expectEqual(name .. ", height", row:GetHeight(), height)
+    if size == 1 then expectEqual(name .. ", plate", game.plate(), plateOf(width, height)) end
     expectEqual(name, game.texts(), texts)
     local columns, letters = game.columns()
     for _, key in ipairs(ALL_KEYS) do
@@ -4313,7 +4570,7 @@ do
 
   game = marketGame({ bags = { [0] = "pq", [1] = "u" } }, { p = 13, u = 250 }) -- 50, and 1000 in five potions
   game.openBags(ALL_BAGS)
-  expectWhere("two prices above the bags", game, 925.33, 443, 430, 54)
+  expectWhere("two prices above the bags", game, 925.33, 447, 430, 58)
   expectEqual("two prices above the bags", game.read(), "Sell Price | Vendor | 10[] 50<> | TSM | 12[] 50<>")
   local nameLine = game.texts():match("^[^|]+ (line %S+)")
   for key, case in pairs({
@@ -4330,7 +4587,7 @@ do
   game = marketGame({ bags = { [0] = "--" } })
   game.openBags(ALL_BAGS)
   expectEqual("two prices, empty bags", game.read(), "Sell Price | Bags are empty")
-  expectWhere("two prices, empty bags", game, 925.33, 443, 430, 54)
+  expectWhere("two prices, empty bags", game, 925.33, 447, 430, 58)
 
   -- "Just picked up", and what a vendor does not buy
   game = marketGame({ bags = { [0] = "u--" } }, { u = 250, n = 7000, f = 500 })
@@ -4360,11 +4617,11 @@ do
 
   -- "Switched on beside open bags" and back, at rest and while pointing, above the bags, left of them and without them.
   -- Nothing is left over: the row looks each time like one that has never been different. The bags are worth 16 gold 10
-  -- silver, and 5 gold 62 silver 50 copper by TSM: 98 for the sums, so two lines of signs.
+  -- silver, and 5 gold 62 silver 50 copper by TSM. With 12 signs above combined bags it is as high with one price.
   for name, case in pairs({
-    ["above combined bags"] = { windows = { ALL_BAGS }, where = { 925.33, 443, 430 }, heights = { 36, 54 } },
-    ["above a separate bag"] = { windows = { 1 }, where = { 1177.33, 356, 178 }, heights = { 88, 106 } },
-    ["without a bag window"] = { windows = {}, where = { 467.67, 328, 430 }, heights = { 36, 54 } },
+    ["above combined bags"] = { windows = { ALL_BAGS }, where = { 925.33, 447, 430 }, heights = { 58, 58 } },
+    ["above a separate bag"] = { windows = { 1 }, where = { 1177.33, 360, 178 }, heights = { 98, 116 } },
+    ["without a bag window"] = { windows = {}, where = { 467.67, 328, 430 }, heights = { 58, 58 } },
   }) do
     local left, bottom, width = unpack(case.where)
     local function open(saved, runs)
@@ -4403,7 +4660,7 @@ do
   -- When the row moves
 
   -- "Across all signs". The bags are worth 20 gold to a vendor, but the idol alone 12 gold 34 silver 56 copper, which
-  -- is 105 wide. By TSM it is 100 gold, and 65 gold 43 silver 21 copper. The mouse goes to each sign and back.
+  -- is 105 + 8.1 wide. By TSM it is 100 gold, and 65 gold 43 silver 21 copper. The mouse goes to each sign and back.
   for _, size in ipairs({ 80, 100, 150 }) do
     for _, index in ipairs({ ALL_BAGS, 1 }) do
       local name = ("two prices across all signs, size %d, window %d"):format(size, index)
@@ -4435,20 +4692,22 @@ do
     end
   end
 
-  -- "Richer while pointing", for a sum of the second line. The leather is 60 silver to a vendor, and the thread 1,234
-  -- gold by TSM, which is 127.5 wide. The column has 65 until then, so both sums are 15 x 65 / 127.5 = 7.647 high.
+  -- "Richer while pointing", for a sum of the second line, with 11 signs. The leather is 60 silver to a vendor, and the
+  -- thread 1,234 gold by TSM, which counts 127.5 + 8.1. The column has 65 until then, so both sums are
+  -- 15 x 65 / 135.6 = 7.19 high. The middle of the row is 159 + 53 = 212, and the block 103 wide.
   for _, order in ipairs(ORDERS) do
-    game = marketGame(withOrder(order, { bags = { [0] = "c-" } }))
+    game = marketGame(withOrder(order, { bags = { [0] = "c-" }, saved = { rowSigns = withoutPoor() } }))
     game.openBags(ALL_BAGS)
     expectEqual("richer by TSM, form at first", game.form(), ONE_LINE)
+    expectWhere("richer by TSM at first", game, 925.33, 447, 430, 56)
     game.pointAt("material")
-    local places, columns = game.places(), "150.5 251.5"
+    local places, columns = game.places(), "160.5 263.5"
     expectEqual("richer by TSM, columns at first", table.concat({ game.columns() }, ", "), columns .. ", 10 15 15")
     game.setBags({ [0] = "cl" })
     for _ = 1, 3 do
       expectPointed("richer by TSM while pointing", game, "material",
         "Reagents | Vendor | 60[] 5<> | TSM | 1,235() 26[] 78<>", "0:cl")
-      expectEqual("richer by TSM, columns", table.concat({ game.columns() }, ", "), columns .. ", 10 7.647 7.647")
+      expectEqual("richer by TSM, columns", table.concat({ game.columns() }, ", "), columns .. ", 10 7.19027 7.19027")
       expectEqual("richer by TSM, places", game.places(), places)
       game.nextFrame()
     end
@@ -4457,22 +4716,22 @@ do
     game.moveTo(game.row.middle)
     expectEqual("richer by TSM, places in the same frame", game.places(), places)
     expectEqual("richer by TSM, columns in the same frame", table.concat({ game.columns() }, ", "),
-      columns .. ", 10 7.647 7.647")
+      columns .. ", 10 7.19027 7.19027")
     game.nextFrame()
     expectEqual("richer by TSM, form afterwards", game.form(), TWO_LINES)
-    expectWhere("richer by TSM afterwards", game, 925.33, 443, 430, 54)
-    -- 30 + 6 + 128 around 201
-    expectEqual("richer by TSM, columns afterwards", table.concat({ game.columns() }, ", "), "119 283, 10 15 15")
+    expectWhere("richer by TSM afterwards", game, 925.33, 447, 430, 58)
+    -- 30 + 8 + 128 + 8.1 around 200
+    expectEqual("richer by TSM, columns afterwards", table.concat({ game.columns() }, ", "), "112.95 287.05, 10 15 15")
 
     -- They only get wider until the bags are opened anew.
     game.setBags({ [0] = "c-" })
-    expectEqual("poorer by TSM, columns", table.concat({ game.columns() }, ", "), "119 283, 10 15 15")
+    expectEqual("poorer by TSM, columns", table.concat({ game.columns() }, ", "), "112.95 287.05, 10 15 15")
     game.closeBags(ALL_BAGS)
     game.openBags(ALL_BAGS)
     expectEqual("poorer by TSM, opened anew", table.concat({ game.columns() }, ", "), columns .. ", 10 15 15")
   end
 
-  -- A name of 160 hides that only the column of the sums gets too narrow: 30 + 6 + 105 = 141.
+  -- A name of 160 hides that only the column of the sums gets too narrow: 30 + 8 + 105 + 8.1 = 151.1.
   for _, order in ipairs(ORDERS) do
     for _, isPointing in ipairs({ true, false }) do
       local name = "a long name, " .. (isPointing and "while pointing" or "at rest")
@@ -4480,17 +4739,17 @@ do
         bags = { [0] = "c-" }, texts = { ITEM_QUALITY5_DESC = ("x"):rep(32) },
       }))
       game.openBags(ALL_BAGS)
-      expectEqual(name .. ", columns at first", table.concat({ game.columns() }, ", "), "150.5 251.5, 10 15 15")
+      expectEqual(name .. ", columns at first", table.concat({ game.columns() }, ", "), "148.5 251.5, 10 15 15")
       if isPointing then game.pointAt("material") end
       local places = game.places()
       game.setBags({ [0] = "ci" })
       if isPointing then
-        expectEqual(name .. ", the columns wait", (game.columns()), "150.5 251.5")
+        expectEqual(name .. ", the columns wait", (game.columns()), "148.5 251.5")
         game.pointAway()
         game.nextFrame()
       end
       expectEqual(name .. ", sums", game.read(), "Sell Price | Vendor | 12() 94[] 56<> | TSM | 70[]")
-      expectEqual(name .. ", columns", table.concat({ game.columns() }, ", "), "130.5 271.5, 10 15 15")
+      expectEqual(name .. ", columns", table.concat({ game.columns() }, ", "), "124.45 275.55, 10 15 15")
       expectEqual(name .. ", the signs stay", game.places(), places)
     end
   end
@@ -4498,41 +4757,42 @@ do
   -- "Two prices", with the largest sums
   game = marketGame({ bags = { [0] = "g" } }, { g = HUGE })
   game.openBags(ALL_BAGS)
-  expectWhere("the largest sums", game, 925.33, 443, 430, 54)
+  expectWhere("the largest sums", game, 925.33, 447, 430, 58)
   expectEqual("the largest sums, form", game.form(), TWO_LINES)
   expectEqual("the largest sums, middle", game.read(),
     "Sell Price | Vendor | 1,234() 56[] 78<> | TSM | 123,456() 78[] 90<>")
   expectEqual("the largest sums, letters", select(2, game.columns()), "10 15 15")
 
-  -- "128 slots": 768 - 729 = 39 are free above them. 54 x .8 + 8 are too many, 36 x .8 + 8 are not.
+  -- "128 slots": 768 - 729 = 39 are free above them. 12 + 1.6 + 38 x .8 = 44 are too many, also with one price.
   game = marketGame({ bags = { [0] = "s" } })
   game.windowHeights[ALL_BAGS] = HEIGHT_128
   game.openBags(ALL_BAGS)
   for time = 1, 2 do
     local name = "128 slots, time " .. time
-    expectWhere(name .. ", two prices", game, 736.33, 623, 178, 106)
+    expectWhere(name .. ", two prices", game, 736.33, 613, 178, 116)
     expectEqual(name .. ", two prices, what it hangs on", game.anchor(), "TOPRIGHT of 0 at TOPLEFT -11 0")
     game.ns.switchTSM(false)
-    expectWhere(name .. ", one price", game, 925.33, 737, 430, 28.8)
+    expectWhere(name .. ", one price", game, 736.33, 631, 178, 98)
+    expectEqual(name .. ", one price, what it hangs on", game.anchor(), "TOPRIGHT of 0 at TOPLEFT -11 0")
     game.ns.switchTSM(true)
   end
 
-  -- "Few signs": two on the left and one on the right leave 430 - 4 - 48 - 24 - 32 = 322 from 52 on. The middle is 213.
+  -- "Few signs": two on the left and one on the right leave 430 - 60 - 72 = 298 from 63 on. The middle is 212.
   local few = {}
   for _, key in ipairs(ALL_KEYS) do few[key] = false end
   few.weapon, few.armor, few[4] = nil, nil, nil
   game = marketGame({ bags = { [0] = "c" }, saved = { rowSigns = few } })
   game.openBags(ALL_BAGS)
-  expectWhere("few signs", game, 925.33, 443, 430, 54)
+  expectWhere("few signs", game, 925.33, 447, 430, 56)
   expectEqual("few signs, form", game.form(), ONE_LINE)
-  expectEqual("few signs, the middle", game.place(game.row.middle), "52 0 322 54")
-  expectEqual("few signs, columns", (game.columns()), "162.5 263.5")
+  expectEqual("few signs, the middle", game.place(game.row.middle), "63 0 298 56")
+  expectEqual("few signs, columns", (game.columns()), "160.5 263.5")
 
   -- The fifth error while the player points: one price at once, although some items have got a second one in the same
   -- scan. The row then looks as if TradeSkillMaster had never been there, which is not asked again. What is under the
-  -- mouse then counts. With 10 silver for the potions the signs stand in one line, so the mouse is 27 above the lower
-  -- edge of the row and still on the sign. With 12 silver 50 copper they stand in two, the mouse is 40.5 above it,
-  -- and the row gets 36 high.
+  -- mouse then counts. With 10 silver for the potions the 11 signs stand in one line, so the mouse is 28 above the
+  -- lower edge of the row and still on the sign. With 12 silver 50 copper they stand in two, the mouse is 41 above it,
+  -- and the row gets 38 high.
   local function fail() error("a price that cannot be worked out") end
   for _, order in ipairs(ORDERS) do
     for price, case in pairs({
@@ -4540,7 +4800,8 @@ do
       [250] = { "12[] 50<>", TWO_LINES, nil, "Sell Price | 5() 85[] 5<>" },
     }) do
       local name = "the fifth error, potions at " .. price
-      game = marketGame(withOrder(order, { bags = { [0] = "u-----" } }), { u = price })
+      game = marketGame(withOrder(order, { bags = { [0] = "u-----" }, saved = { rowSigns = withoutPoor() } }),
+        { u = price })
       game.openBags(ALL_BAGS)
       game.pointAt("usable")
       expectEqual(name .. ", before", game.read(), "Consumables | Vendor | 10[] | TSM | " .. case[1])
@@ -4548,10 +4809,10 @@ do
       setMarket(game, { s = fail, w = fail, r = fail, n = fail, l = fail })
       game.setBags({ [0] = "uswrnl" })
       expectEqual(name .. ", errors", game.tsm.errors, 5)
-      expectWhere(name, game, 925.33, 443, 430, 36)
+      expectWhere(name, game, 925.33, 447, 430, 38)
       expectPointed(name, game, case[3], case[4], case[3] and "0:u....." or "0:______")
       game.pointAway()
-      local other = newRow({ bags = { [0] = "uswrnl" } })
+      local other = newRow({ bags = { [0] = "uswrnl" }, saved = { rowSigns = withoutPoor() } })
       other.openBags(ALL_BAGS)
       expectEqual(name .. ", then", describe(game), describe(other))
       game.tsm.takeCounts()
@@ -4567,13 +4828,13 @@ do
     game.tsm.isInstalled, game.tsm.isSwitchedOn, game.tsm.isLoading = true, true, true
     game.tsm.isLoaded = hasLoaded
     game.openBags(ALL_BAGS)
-    expectWhere(name, game, 925.33, 443, 430, 36)
+    expectWhere(name, game, 925.33, 447, 430, 58)
     expectEqual(name, game.read(), "Sell Price | 16() 10[]")
     game.tsm.run()
     setMarket(game, MARKET)
     game.fire("BAG_UPDATE", 0)
     game.nextFrame()
-    expectWhere(name .. ", then it has", game, 925.33, 443, 430, 54)
+    expectWhere(name .. ", then it has", game, 925.33, 447, 430, 58)
     expectEqual(name .. ", then it has", game.read(), "Sell Price | Vendor | 16() 10[] | TSM | 5() 62[] 50<>")
   end
 
@@ -4700,14 +4961,14 @@ do
     end
   end
 
-  -- An answer that is too large for the game. Both lines can still be read above one bag at 150%: 30 + 6 + 195 have to
-  -- fit into 110.67, so names are 10 x 110.67 / 231 = 4.791 high in the row, and 7.2 on the screen.
+  -- An answer that is too large for the game. Both lines can still be read above one bag at 150%: 30 + 8 + 195 + 8.1
+  -- have to fit into 104.67, so names are 10 x 104.67 / 241.1 = 4.341 high in the row, and 6.5 on the screen.
   for _, answer in ipairs({ 1e300, 1.7e308 }) do -- times 20 the second one is infinite
     game = marketGame({ bags = { [0] = "c" }, saved = { rowSize = 150 } }, { c = answer })
     game.openBags(1)
     expectEqual("a price that is too large", game.read(),
       "Sell Price | Vendor | 60[] | TSM | 900,719,925,474() 9[] 92<>")
-    expectEqual("a price that is too large, letters", select(2, game.columns()), "4.791 7.186 7.186")
+    expectEqual("a price that is too large, letters", select(2, game.columns()), "4.34121 6.51182 6.51182")
   end
 
   -- The page "Price Row" beside the open row
@@ -4734,7 +4995,7 @@ do
     opened.inPreview(opened.texts)
   end
   local function expectHeight(name, opened, height) -- of both at 100%
-    expectWhere(name .. ", row", opened, 925.33, 443, 430, height)
+    expectWhere(name .. ", row", opened, 925.33, 447, 430, height)
     local preview = opened.inPreview(opened.where)
     expectEqual(name .. ", size of the preview", join(preview[3], preview[4]), join(430, height))
   end
@@ -4746,10 +5007,10 @@ do
   for time = 1, 2 do
     local at = ", time " .. time
     expectBoth("the page with two prices" .. at, game, TWO_SUMS)
-    expectHeight("the page with two prices" .. at, game, 54)
+    expectHeight("the page with two prices" .. at, game, 58)
     game.clickSwitch("TradeSkillMaster (TSM)")
     expectBoth("switched off on the page" .. at, game, ONE_SUM)
-    expectHeight("switched off on the page" .. at, game, 36)
+    expectHeight("switched off on the page" .. at, game, 58)
     game.clickSwitch("TradeSkillMaster (TSM)")
     expectEqual("scans for two clicks" .. at, game.scans, 2 * time)
   end
@@ -4760,8 +5021,8 @@ do
   game.setBags({ [0] = "sau-" })
   expectEqual("scans after a change in the bags", game.scans, 5)
 
-  -- "Two prices in the preview": the same two sums in both at every size and Text Size, and the preview with its
-  -- background always in its box
+  -- "Two prices in the preview": the same two sums in both at every size and Text Size, and the preview with its plate
+  -- always in its box
   for letters, case in pairs({
     ["sa-u"] = { MARKET, TWO_SUMS },
     g = { { g = 1234567890 }, "Sell Price | Vendor | 1,234() 56[] 78<> | TSM | 123,456() 78[] 90<>" },
@@ -4774,10 +5035,9 @@ do
         local name = ("row and preview, bags %s, text %s, size %d"):format(letters, textSize, size)
         expectBoth(name, game, case[2])
         game.inPreview(function()
-          local overhang = game.ns.ROW_PLATE_OVERHANG * game.row:GetEffectiveScale()
-          local left, right, top, bottom = game.edgesOf(game.row)
+          local left, right, top, bottom = game.plateEdges()
           local boxLeft, boxRight, boxTop, boxBottom = game.edgesOf(game.row.parent)
-          assert(left >= boxLeft and right <= boxRight and top + overhang <= boxTop and bottom - overhang >= boxBottom,
+          assert(left >= boxLeft and right <= boxRight and top <= boxTop and bottom >= boxBottom,
             "the preview reaches beyond its box: " .. name)
         end)
       end
@@ -4796,7 +5056,7 @@ do
     expectEqual(name .. ", scans", game.scans, 1)
     if not isPageOpen then game.options.show(game.options.rowPage) end
     expectBoth(name, game, TWO_SUMS)
-    expectHeight(name, game, 54)
+    expectHeight(name, game, 58)
     expectEqual(name .. ", signs", game.names(), "Weapons, Armor, Consumables, Poor, Common, Uncommon, "
       .. "Reagents, Recipes, Quest Items, Rare, Epic, Legendary")
     expectEqual(name .. ", saved", game.db.tsmPrices, nil)

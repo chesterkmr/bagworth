@@ -606,11 +606,18 @@ local function newGame(saved, arrival, fields, texts)
       return rawget(object, "prices") and pageOf(object) == rowPage
     end)
   end
-  -- Its background, which reaches past it
-  function game.previewPlate()
-    return find("plate of the preview", function(object)
-      return object.atlas == "common-dropdown-bg" and object.parent == game.previewRow()
-    end)
+  -- Its plate, which reaches past it: left, top, width and height of its lowest layer, as game.measure says them. That
+  -- layer has two pictures, one higher and one wider.
+  function game.measurePlate()
+    local row, left, right, top, bottom = game.previewRow(), math.huge, -math.huge, -math.huge, math.huge
+    for _, object in ipairs(created) do
+      if object.parent == row and object.color == "0 0 0 0.6" then
+        local partLeft, partRight, partTop, partBottom = edgesOf(object)
+        left, right = math.min(left, partLeft), math.max(right, partRight)
+        top, bottom = math.max(top, partTop), math.min(bottom, partBottom)
+      end
+    end
+    return ("%g %g %g %g"):format(left - rowPage:GetLeft(), rowPage:GetTop() - top, right - left, top - bottom)
   end
   -- What the middle of a price row says
   local function readMiddle(row)
@@ -1114,13 +1121,15 @@ do
 
   expectEqual("texts at first", game.textHeights(), "12 10 12")
   game.list("Text Size").choose("Gigantic")
-  expectEqual("texts at Gigantic", game.textHeights(), "18 20 24") -- the title grows half as fast
+  -- The title grows half as fast. In the row above one bag "None in your bags" needs 170 at a height of 20 and has 164,
+  -- so there the name is 20 x 164 / 170 high.
+  expectEqual("texts at Gigantic", game.textHeights(), "18 19.2941 24")
   game.setScale(2)
-  expectEqual("texts at Gigantic, the game at 200%", game.textHeights(), "18 20 24")
+  expectEqual("texts at Gigantic, the game at 200%", game.textHeights(), "18 19.2941 24")
   game.list("Text Size").choose("Medium")
   expectEqual("texts at Medium, the game at 200%", game.textHeights(), "12 10 12")
   game.list("Text Size").choose("Same as the game")
-  expectEqual("texts as in the game, which is at 200%", game.textHeights(), "18 20 24")
+  expectEqual("texts as in the game, which is at 200%", game.textHeights(), "18 19.2941 24")
   game.setScale(1)
 
   for index, look in ipairs({ "* .", "+ .", "# .", "_ .", "_ _" }) do
@@ -1674,8 +1683,8 @@ do -- "Another language": a name that is too long for one line stands in two
 end
 
 -- "Preview of the price row". Its box begins at 17, 62 and is 630 by 84, so its middle is at 332, 104. The row is
--- 430 / size wide in its own units. "None in your bags" is the widest text, 17 letters of 5: with 4 more it needs 89.
--- One line of 12 signs leaves 430 / size - 324, which is 66.9 at 110%, and two lines leave 144 more.
+-- 430 / size wide in its own units. "None in your bags" is the widest text, 17 letters of 5, so 85. One line of 12
+-- signs leaves 430 / size - 348 for it, which is 82 at 100%, two lines leave 144 more, and three 48 more than that.
 local ALL_SIGNS = {
   leftover = true, key = true, bag = true, junk = true, other = true, boe = true, bound = true,
 }
@@ -1690,51 +1699,52 @@ do
 
   -- Bags closed. The sword is worth 42 silver.
   for size, place in pairs({
-    [80] = "117 89.6 430 28.8", [90] = "117 87.8 430 32.4", [100] = "117 86 430 36", [110] = "117 75.4 430 57.2",
-    -- 52 high with 3 of its plate above and below it, so 87 at 150%. That is too much for 80, and it gets 80 / 58.
-    [125] = "117 71.5 430 65", [150] = "134.299 68.1379 395.402 71.7241",
+    [80] = "117 88.8 430 30.4", [90] = "117 86.9 430 34.2", [100] = "117 75 430 58", [110] = "117 72.1 430 63.8",
+    -- 82 high at 150%, with 2 of its plate above and below it. That is too much for 80, so it gets 80 / 86.
+    [125] = "117 67.75 430 72.5", [150] = "198.667 65.8605 266.667 76.2791",
   }) do
     game.list("Size").choose(size .. "%")
     expectEqual(("the preview at %d%%"):format(size), game.readPreview(),
       ("%s: Sell Price 42s: %s"):format(place, SIGNS_AT_FIRST))
   end
 
-  -- "All signs": at 150% 13 and 6 stand under the price in 3 lines of up to 10, so 30 + 10 + 72 = 112 high. With its
-  -- plate that is 118, so it gets 80 / 118 as large, and its 286.67 are 194.35 wide then. The plate takes all the 80.
+  -- "All signs": at 150% 13 and 6 stand under the price in 3 lines of up to 10, so 31 + 10 + 48 + 4 + 24 + 5 = 122
+  -- high. With its plate that is 126, so it gets 80 / 126 as large, and its 286.67 are 182.01 wide then. The plate
+  -- takes all the 80.
   game.account().rowSigns = copy(ALL_SIGNS)
   game.list("Size").choose("150%")
   expectEqual("the preview with all signs at 150%", game.readPreview(),
-    "234.825 66.0339 194.35 75.9322: Sell Price 42s: " .. EVERY_SIGN)
-  expectEqual("the plate with all signs at 150%", game.measure(game.previewPlate()), "228.045 64 207.91 80")
+    "240.995 65.2698 182.011 77.4603: Sell Price 42s: " .. EVERY_SIGN)
+  expectEqual("the plate with all signs at 150%", game.measurePlate(), "239.725 64 184.55 80")
   game.list("Size").choose("100%")
-  expectEqual("the preview with all signs", game.readPreview(), "117 78 430 52: Sell Price 42s: " .. EVERY_SIGN)
+  expectEqual("the preview with all signs", game.readPreview(), "117 75 430 58: Sell Price 42s: " .. EVERY_SIGN)
 
-  -- Our Text Size and the game's: with letters twice as high 12 signs stand in two lines, 60 + 6 high.
+  -- Our Text Size and the game's: with letters twice as high the row is 24 x 2 + 14 high.
   game.account().rowSigns = nil
   game.options.show()
   game.list("Text Size").choose("Gigantic")
   game.options.show(game.options.rowPage)
-  expectEqual("the preview at Gigantic", game.readPreview(), "117 71 430 66: Sell Price 42s: " .. SIGNS_AT_FIRST)
+  expectEqual("the preview at Gigantic", game.readPreview(), "117 73 430 62: Sell Price 42s: " .. SIGNS_AT_FIRST)
   game.account().textSize = nil
   game.setScale(1)
   expectEqual("the preview after another text size of the game", game.readPreview(),
-    "117 86 430 36: Sell Price 42s: " .. SIGNS_AT_FIRST)
+    "117 75 430 58: Sell Price 42s: " .. SIGNS_AT_FIRST)
   game.setScale(2)
   expectEqual("the preview with the game at 200%", game.readPreview(),
-    "117 71 430 66: Sell Price 42s: " .. SIGNS_AT_FIRST)
+    "117 73 430 62: Sell Price 42s: " .. SIGNS_AT_FIRST)
   game.setScale(1)
 
-  -- A sign that is taken out and put in again, and none at all
+  -- A sign that is taken out and put in again, and none at all. 11 signs leave the 85 enough room in one line: 106.
   game.signBox("Recipes").box:Click()
   expectEqual("the preview without Recipes", game.readPreview(),
-    "117 86 430 36: Sell Price 42s: " .. SIGNS_AT_FIRST:gsub("Recipes/", ""))
+    "117 85 430 38: Sell Price 42s: " .. SIGNS_AT_FIRST:gsub("Recipes/", ""))
   game.signBox("Recipes").box:Click()
-  expectEqual("the preview with Recipes again", game.readPreview(), "117 86 430 36: Sell Price 42s: " .. SIGNS_AT_FIRST)
+  expectEqual("the preview with Recipes again", game.readPreview(), "117 75 430 58: Sell Price 42s: " .. SIGNS_AT_FIRST)
   for _, name in ipairs({ "Weapons", "Armor", "Consumables", "Reagents", "Recipes", "Quest Items", "Poor", "Common",
     "Uncommon", "Rare", "Epic", "Legendary" }) do
     game.signBox(name).box:Click()
   end
-  expectEqual("the preview without any sign", game.readPreview(), "117 86 430 36: Sell Price 42s: ")
+  expectEqual("the preview without any sign", game.readPreview(), "117 85 430 38: Sell Price 42s: ")
   game.pressPage("Defaults", game.options.rowPage)
   game.boxes.BAGGREGATE_ROW_DEFAULTS.press("Reset")
 
@@ -1744,19 +1754,19 @@ do
   other.slot = 2
   game.changeBags({ sword, other })
   expectEqual("the preview with a second sword", game.readPreview(),
-    "117 86 430 36: Sell Price 84s: " .. SIGNS_AT_FIRST)
+    "117 75 430 58: Sell Price 84s: " .. SIGNS_AT_FIRST)
   game.setColorblind(true)
   expectEqual("the preview in colorblind mode", game.readPreview(),
-    "117 86 430 36: Sell Price 84 silver: " .. SIGNS_AT_FIRST)
+    "117 75 430 58: Sell Price 84 silver: " .. SIGNS_AT_FIRST)
   game.setColorblind(false)
   game.changeBags({})
   expectEqual("the preview with empty bags", game.readPreview(),
-    "117 86 430 36: Sell Price Bags are empty: " .. SIGNS_AT_FIRST)
+    "117 75 430 58: Sell Price Bags are empty: " .. SIGNS_AT_FIRST)
   game.options.close()
   game.changeBags({ sword })
   game.options.show(game.options.rowPage)
   expectEqual("the preview after a sale behind the closed page", game.readPreview(),
-    "117 86 430 36: Sell Price 42s: " .. SIGNS_AT_FIRST)
+    "117 75 430 58: Sell Price 42s: " .. SIGNS_AT_FIRST)
 end
 
 -- The row is always in its box with its plate, in the middle, and never wider than 430: every size and text size, signs
@@ -1764,13 +1774,15 @@ end
 local function expectInBox(game, at)
   local left, top, width, height = game.measure(game.previewRow()):match("(%S+) (%S+) (%S+) (%S+)")
   assert(tonumber(width) <= 430.001, "too wide for its box: " .. at)
-  local plateHeight = game.measure(game.previewPlate()):match("(%S+)$")
+  local plateLeft, plateTop, plateWidth, plateHeight = game.measurePlate():match("(%S+) (%S+) (%S+) (%S+)")
   assert(tonumber(plateHeight) <= 80.001, "too high for its box: " .. at)
+  assert(tonumber(plateLeft) >= 17 and plateLeft + plateWidth <= 647 and tonumber(plateTop) >= 63.999
+    and plateTop + plateHeight <= 144.001, "the plate reaches out of the box: " .. at)
   assert(math.abs(left + width / 2 - 332) < 0.01 and math.abs(top + height / 2 - 104) < 0.01,
     "not in the middle of its box: " .. at)
 end
 for _, signs in ipairs({ false, ALL_SIGNS, NO_SIGNS }) do
-  for _, textSize in ipairs({ "small", "medium", "gigantic" }) do
+  for _, textSize in ipairs({ "small", "medium", "large", "extraLarge", "huge", "gigantic" }) do
     for _, price in ipairs({ 0, 4200, 1234567890 }) do
       local game = newGame({ account = { textSize = textSize, rowSigns = signs and copy(signs) or nil } })
       game.changeBags({
@@ -2026,27 +2038,28 @@ do -- in a fight, beside open bags
   expectEqual("the chat after the fight", #game.chat, 0)
 end
 
--- "Two prices in the preview". The widest word is 65 wide, so names and sums need 30 + 6 + 65, and with 4 more 105. One
--- line of 12 signs leaves 106 at 100%, and from 110% on it takes two lines. Both prices make the row 54 high, and its
--- plate is 6 higher. At 150% that is 90, so it gets 80 / 60, and is 54 x 1.3333 = 72 high.
+-- "Two prices in the preview". The widest word is 65 wide, so names and sums need 30 + 8 + 65 = 103. One line of 12
+-- signs leaves 129.8 at 90%, from 100% on it takes two, and at 150% three. In one line the row is 56 high, with more it
+-- is as high as with one price. So at 150% it gets 80 / 86 there too.
 do
   local game = openTSMPage("works")
   for size, place in pairs({
-    [80] = "117 82.4 430 43.2", [90] = "117 79.7 430 48.6", [100] = "117 77 430 54", [110] = "117 74.3 430 59.4",
-    [125] = "117 70.25 430 67.5", [150] = "140.889 68 382.222 72",
+    [80] = "117 81.6 430 44.8", [90] = "117 78.8 430 50.4", [100] = "117 75 430 58", [110] = "117 72.1 430 63.8",
+    [125] = "117 67.75 430 72.5", [150] = "198.667 65.8605 266.667 76.2791",
   }) do
     game.list("Size").choose(size .. "%")
     expectEqual(("two prices in the preview at %d%%"):format(size), game.readPreview(),
       ("%s: %s: %s"):format(place, TWO_PRICES, SIGNS_AT_FIRST))
   end
-  -- With letters twice as high 102, and 108 with the plate. So it gets 80 / 108: 75.56 high and 318.52 wide.
+  -- With letters twice as high 42 x 2 + 14 = 98, and 102 with the plate. So it gets 80 / 102: 76.86 high and 337.25
+  -- wide.
   game.list("Size").choose("100%")
   game.options.show()
   game.list("Text Size").choose("Gigantic")
   game.options.show(game.options.rowPage)
   expectEqual("two prices in the preview at Gigantic", game.readPreview(),
-    ("172.741 66.2222 318.519 75.5556: %s: %s"):format(TWO_PRICES, SIGNS_AT_FIRST))
-  expectEqual("the plate at Gigantic", game.measure(game.previewPlate()):match("%S+ (%S+ %S+ %S+)$"), "64 333.333 80")
+    ("163.373 65.5686 337.255 76.8627: %s: %s"):format(TWO_PRICES, SIGNS_AT_FIRST))
+  expectEqual("the plate at Gigantic", game.measurePlate():match("%S+ (%S+ %S+ %S+)$"), "64 340.392 80")
 end
 -- Always in its box, also with two prices: each size and text size, all signs, those at first and none, and no sums,
 -- small ones and very large ones. tests/row_test.lua looks at the texts in it.

@@ -3,18 +3,24 @@
 -- where without them, what happens while the player points at a sign or drags it, the menu of the gear, and when the
 -- row opens and closes. With the addon TradeSkillMaster, TSM for short, a second price stands below the vendor's.
 -- Shows what ns.sumUp in Summary.lua returns, with every part where ns.layOutPriceRow in RowLayout.lua says, at the
--- place that ns.findPriceRowSpot there finds. Does not read bags or add up prices.
+-- place that ns.findPriceRowSpot there finds, and with the least distances of ns.ROW_GAPS. Does not read bags or add up
+-- prices.
 
 local _, ns = ...
 
 -- Sizes in units of the row. Those named TEXT are heights of letters at the normal Text Size.
-local PLATE_OVERHANG_X, PLATE_OVERHANG_Y = 10, 3 -- as in the game's menus
-ns.ROW_PLATE_OVERHANG = PLATE_OVERHANG_Y -- above and below the row, for its preview, which has to fit into a box
 local NAME_TEXT, WORD_TEXT, PRICE_TEXT = 10, 12, 15
 local NAME_HEIGHT, PRICE_HEIGHT = 12, 18 -- of the lines they stand in, as RowLayout.lua counts them
-local TEXT_PADDING = 3 -- left and right of a text that had to get smaller to fit into the middle
-local COLUMN_GAP = 6 -- with two prices, between their names and their sums
 local TOLERANCE = 0.01 -- a text may be wider than its room by a rounding error
+
+-- The plate behind the row, from below: a dark edge for bright ground, a thin line, and the ground. overhang: how far
+-- each reaches beyond the row on all sides. Not the game's art, because its clear margins change with its height.
+local PLATE_OVERHANG = ns.ROW_PLATE_OVERHANG
+local PLATE = {
+  { overhang = PLATE_OVERHANG, r = 0, g = 0, b = 0, alpha = 0.6 },
+  { overhang = 1, r = 0.57, g = 0.45, b = 0.29, alpha = 1 },
+  { overhang = 0, r = 0.05, g = 0.03, b = 0.025, alpha = 1 },
+}
 
 local SIGN_SIZE = 24
 local LIGHT_SIZE, LIGHT_HOLE_SIZE = 23.6, 20.8 -- the ring around the sign that is pointed at
@@ -230,22 +236,34 @@ local function createPrice(middle)
   }
 end
 
+-- Two rectangles for each layer, one shorter by 1 at both ends and the other lower by 1, so that every corner lacks one
+-- unit. Each picture has a level of its own, or it would be open which of them covers the other.
+local function createPlate(row)
+  local level = 0
+  local function addRectangle(layer, x, y)
+    local rectangle = row:CreateTexture(nil, "BACKGROUND", nil, level)
+    level = level + 1
+    rectangle:SetRoundLayoutToNearestPixel(true) -- meant to keep the line equally thick on all sides
+    rectangle:SetColorTexture(layer.r, layer.g, layer.b, layer.alpha)
+    rectangle:SetPoint("TOPLEFT", row, "TOPLEFT", -x, y)
+    rectangle:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", x, -y)
+  end
+  for _, layer in ipairs(PLATE) do
+    addRectangle(layer, layer.overhang - 1, layer.overhang)
+    addRectangle(layer, layer.overhang, layer.overhang - 1)
+  end
+end
+
 -- Returns a row in which nothing has a place yet, with its parts in the fields middle, name, prices, sentence, gear and
 -- signs, by their keys.
 -- name: that of the frame, for the real row: the player can point at its signs and click its gear. Without one it is a
 -- preview, in which nothing takes the mouse. The functions below draw both and do not ask which it is.
 function ns.createPriceRow(parent, name)
   local row = CreateFrame("Frame", name, parent)
-  local plate = row:CreateTexture(nil, "BACKGROUND")
-  plate:SetAtlas("common-dropdown-bg")
-  plate:SetPoint("TOPLEFT", row, "TOPLEFT", -PLATE_OVERHANG_X, PLATE_OVERHANG_Y)
-  plate:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", PLATE_OVERHANG_X, -PLATE_OVERHANG_Y)
+  createPlate(row)
 
   -- The texts have no width of their own, so the client never cuts them off.
   row.middle = CreateFrame("Frame", nil, row)
-  local light = row.middle:CreateTexture(nil, "BACKGROUND")
-  light:SetAtlas("UI-Character-Info-ItemLevel-Bounce")
-  light:SetAllPoints(row.middle)
   row.name = row.middle:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
   row.prices = { createPrice(row.middle), createPrice(row.middle) } -- the vendor's, and below it that of TSM
   row.sentence = row.middle:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight") -- in place of all prices
@@ -279,10 +297,21 @@ local function getMoneyText(amount)
   return GetMoneyString(math.min(amount, MAX_SUM), true)
 end
 
+-- Returns how much wider a sum counts than the client tells, and how much further left it has to hang, so that the
+-- player sees it where it belongs. Both are 0 without coins.
+-- text: from getMoneyText. height: of its letters. prices: how many there are. One hangs by its middle, two by their
+-- right ends.
+local function countCoins(text, height, prices)
+  local shift, growth = ns.getCoinRoom(text, height)
+  if prices == 1 then return growth, shift end
+  local overhang = shift + growth / 2
+  return overhang, overhang
+end
+
 -- Returns the room that the middle needs at this moment. All widths are those at the present Text Size.
 --   prices: how many prices there are, 1 or 2
---   widest: the width of the widest text that can stand in the middle, for ns.layOutPriceRow. Two prices with their
---     names count as one text.
+--   widest: the width of the widest text that can stand in the middle, for ns.layOutPriceRow. Sums count with their
+--     coins as the client draws them, and two prices with their names count as one text.
 --   nameWidth, sumWidth: how wide the column of the names and that of the sums have to be for everything that can stand
 --     in them, so that they stay as they are from sign to sign. Both 0 with one price.
 -- Changes the letters of the row, which ns.fillPriceRow sets right again.
@@ -310,14 +339,18 @@ function ns.measurePriceRow(row, summary)
   row.name:SetFontHeight(ns.scale(NAME_TEXT)) -- also for the words, which count at their smallest
   sum:SetFontHeight(ns.scale(PRICE_TEXT))
   local widest = ns.measureWidest(row.name, texts)
-  local sumWidth = math.max(ns.measureWidest(row.name, words), ns.measureWidest(sum, sums))
+  local sumWidth = ns.measureWidest(row.name, words)
+  for _, text in ipairs(sums) do -- each on its own, because the one with the widest text can have fewer coins
+    local extra = countCoins(text, ns.scale(PRICE_TEXT), hasTSM and 2 or 1)
+    sumWidth = math.max(sumWidth, ns.measureWidest(sum, { text }) + extra)
+  end
   if not hasTSM then
     return { prices = 1, widest = math.max(widest, sumWidth), nameWidth = 0, sumWidth = 0 }
   end
   local nameWidth = ns.measureWidest(row.name, getPriceNames())
   return {
-    prices = 2, widest = math.max(widest, nameWidth + COLUMN_GAP + sumWidth), nameWidth = nameWidth,
-    sumWidth = sumWidth,
+    prices = 2, widest = math.max(widest, nameWidth + ns.scale(ns.ROW_GAPS.nameToSum) + sumWidth),
+    nameWidth = nameWidth, sumWidth = sumWidth,
   }
 end
 
@@ -377,7 +410,8 @@ function ns.arrangePriceRow(row, plan)
   if plan.prices == 2 then
     -- Two columns, the names on the left and the sums on the right, together in the middle of the middle. If they are
     -- wider than that, both get smaller. The lines keep their height, so that the name above does not move.
-    local width, textSize = plan.nameWidth + COLUMN_GAP + plan.sumWidth, ns.scale(1)
+    local textSize = ns.scale(1)
+    local width = plan.nameWidth + ns.ROW_GAPS.nameToSum * textSize + plan.sumWidth
     row.priceLetters = math.min(plan.letters, textSize * plan.middle.width / width)
     local factor = row.priceLetters / textSize
     row.sumRoom = plan.sumWidth * factor
@@ -391,32 +425,38 @@ function ns.arrangePriceRow(row, plan)
   -- All texts together are in the middle of the middle too. line: counted from the upper edge of the first one
   local textHeight = NAME_HEIGHT + PRICE_HEIGHT * plan.prices
   local function putText(text, line, point, x)
+    local y = (textHeight / 2 - line) * plan.letters
     text:ClearAllPoints() -- it may have hung by another point
-    text:SetPoint(point, row.middle, "CENTER", x, (textHeight / 2 - line) * plan.letters)
+    text:SetPoint(point, row.middle, "CENTER", x, y)
+    return y
   end
   putText(row.name, NAME_HEIGHT / 2, "CENTER", 0)
   putText(row.sentence, NAME_HEIGHT + PRICE_HEIGHT * plan.prices / 2, "CENTER", 0)
+  row.sumEdge, row.sumRight = edge, right -- ns.fillPriceRow hangs the sums, because that depends on their coins
   for index, price in ipairs(row.prices) do
     local line = NAME_HEIGHT + PRICE_HEIGHT * (index - 0.5)
     putText(price.name, line, "LEFT", -right)
-    putText(price.sum, line, edge, right)
-    putText(price.word, line, edge, right)
+    price.y = putText(price.word, line, edge, right)
   end
 end
 
--- Gives all these texts letters of one height. If one of them is wider than the room, all get smaller until it fits.
--- minHeight: the least that they shrink to. padding: how much of the room stays free then
-local function fitLetters(texts, height, minHeight, room, padding)
+-- Gives all these texts letters of one height and returns it. If one of them is wider than the room, all get smaller
+-- until it fits.
+-- minHeight: the least that they shrink to. extras: how much wider each of them counts at the first height than the
+-- client tells, left out for 0
+local function fitLetters(texts, height, minHeight, room, extras)
   local width = 0
-  for _, text in ipairs(texts) do
+  for index, text in ipairs(texts) do
     text:SetFontHeight(height)
-    width = math.max(width, text:GetUnboundedStringWidth())
+    width = math.max(width, text:GetUnboundedStringWidth() + (extras and extras[index] or 0))
   end
   if width > room + TOLERANCE then
+    height = math.max(height * room / width, minHeight)
     for _, text in ipairs(texts) do
-      text:SetFontHeight(math.max(height * (room - padding) / width, minHeight))
+      text:SetFontHeight(height)
     end
   end
+  return height
 end
 
 -- Writes the texts and sets the look of every sign. Sets everything each time. Call ns.arrangePriceRow before the first
@@ -436,7 +476,7 @@ function ns.fillPriceRow(row, summary, pointed)
   end
   local count, letters, room = row.plan.prices, row.plan.letters, row.plan.middle.width
   row.name:SetText(name)
-  fitLetters({ row.name }, NAME_TEXT * letters, 0, room, 2 * TEXT_PADDING)
+  fitLetters({ row.name }, NAME_TEXT * letters, 0, room)
 
   local sentence -- in place of all prices
   if pointed and not group then
@@ -447,12 +487,11 @@ function ns.fillPriceRow(row, summary, pointed)
   row.sentence:SetShown(sentence ~= nil)
   if sentence then
     row.sentence:SetText(sentence)
-    fitLetters({ row.sentence }, WORD_TEXT * letters, NAME_TEXT * letters, room, 2 * TEXT_PADDING)
+    fitLetters({ row.sentence }, WORD_TEXT * letters, NAME_TEXT * letters, room)
   end
 
   local amounts = group and { group.value, group.tsmValue } or { summary.total, summary.tsmTotal }
-  local sums = {} -- the texts of those that are shown
-  local padding = count == 1 and 2 * TEXT_PADDING or 0 -- a column has room enough around it
+  local sums, extras = {}, {} -- the texts of those that are shown, and how much wider they count than the client tells
   letters, room = row.priceLetters, row.sumRoom -- from here on those of the prices
   for index, price in ipairs(row.prices) do
     local isShown = index <= count and not sentence
@@ -463,14 +502,23 @@ function ns.fillPriceRow(row, summary, pointed)
     price.sum:SetAlpha(isLoading and ns.sizes.LOADING_ALPHA or 1)
     price.word:SetAlpha(isLoading and ns.sizes.LOADING_ALPHA or 1)
     if isShown and isSum then
-      price.sum:SetText(getMoneyText(amounts[index]))
+      price.money = getMoneyText(amounts[index])
+      price.sum:SetText(price.money)
       table.insert(sums, price.sum)
+      table.insert(extras, (countCoins(price.money, PRICE_TEXT * letters, count)))
     elseif isShown then
       price.word:SetText(isLoading and SEARCH_LOADING_TEXT or index == 1 and ITEM_UNSELLABLE or NO_TSM_PRICE)
-      fitLetters({ price.word }, WORD_TEXT * letters, NAME_TEXT * letters, room, padding)
+      fitLetters({ price.word }, WORD_TEXT * letters, NAME_TEXT * letters, room)
     end
   end
-  fitLetters(sums, PRICE_TEXT * letters, 0, room, padding) -- together, so that both keep the same size
+  local height = fitLetters(sums, PRICE_TEXT * letters, 0, room, extras) -- together, so that both keep the same size
+  for _, price in ipairs(row.prices) do
+    if price.sum:IsShown() then
+      local _, offset = countCoins(price.money, height, count)
+      price.sum:ClearAllPoints() -- it may have hung by another point
+      price.sum:SetPoint(row.sumEdge, row.middle, "CENTER", row.sumRight - offset, price.y)
+    end
+  end
 
   for key, sign in pairs(row.signs) do
     local isPointed = key == pointed
@@ -495,9 +543,8 @@ end
 -- The row in the game
 
 local SAME_COLUMN = 1 -- bag windows whose left edges are closer than this stand in one column
-local GAP_ABOVE_BAGS, GAP_BESIDE_BAGS = 8, 11 -- as RowLayout.lua looks for room
 local PLACE_WITHOUT_BAGS = 440 -- from the top of the screen to the lower edge
-local HINT_GAP = 2 -- between the row and its tooltip
+local HINT_GAP = 6 -- between the row and its tooltip, which so does not touch the plate
 local HINT_ROOM = 100 -- above the row, enough for the tooltip in large letters and the 25 that the client keeps free
 local MENU_ABOVE = 4 -- from the upper edge of the row to the menu
 local ENTRY_TEXT, ENTRY_PADDING, MIN_ENTRY_HEIGHT = 12, 8, 20 -- of the menu. The second is added to the first.
@@ -510,6 +557,7 @@ priceRow:SetFrameStrata("MEDIUM")
 priceRow:SetToplevel(true)
 priceRow:EnableMouse(true) -- so that no click falls through, also none on a sign
 priceRow:SetClampedToScreen(true)
+priceRow:SetClampRectInsets(-PLATE_OVERHANG, PLATE_OVERHANG, PLATE_OVERHANG, -PLATE_OVERHANG) -- the plate too
 priceRow:SetMovable(true)
 priceRow:SetDontSavePosition(true)
 table.insert(UISpecialFrames, "BaggregatePriceRow") -- Escape closes it
@@ -676,11 +724,11 @@ local function arrange()
   priceRow:ClearAllPoints()
   -- Offsets count in units of the row. Where it would stick out at the top of the screen, the client pushes it down.
   if side == "left" then
-    priceRow:SetPoint("TOPRIGHT", spot.window, "TOPLEFT", -GAP_BESIDE_BAGS / spot.scale, 0)
+    priceRow:SetPoint("TOPRIGHT", spot.window, "TOPLEFT", -ns.ROW_GAPS.besideBags / spot.scale, 0)
   elseif side == "right" then
-    priceRow:SetPoint("TOPLEFT", spot.window, "TOPRIGHT", GAP_BESIDE_BAGS / spot.scale, 0)
+    priceRow:SetPoint("TOPLEFT", spot.window, "TOPRIGHT", ns.ROW_GAPS.besideBags / spot.scale, 0)
   elseif side then
-    priceRow:SetPoint("BOTTOMLEFT", spot.window, "TOPLEFT", 0, GAP_ABOVE_BAGS / spot.scale)
+    priceRow:SetPoint("BOTTOMLEFT", spot.window, "TOPLEFT", 0, ns.ROW_GAPS.aboveBags / spot.scale)
   else
     local saved = ns.getRowPlace()
     if saved then
