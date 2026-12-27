@@ -59,6 +59,7 @@ The loop:
 - `History.lua`: the gold history: what is its own in that window, such as the click that opens the loot of a session and the second value in the tooltip, and the list of `BaggregateDB.history`
 - `XP.lua`: the XP window, the XP events, and the saved XP session in `BaggregateCharacterDB`
 - `XPHistory.lua`: the XP history: what is its own in that window, which levels it compares, and the list of `BaggregateDB.xpHistory`
+- `LootWindow.xml`: the template for a row of the list of loot, which is empty: the client remembers what it knows of a template, but not of a plain frame
 - `LootWindow.lua`: the list of loot, a window with a line for each income of the running session or of a saved one: its rows, what waits while the player reads, and the names and prices that come later; only reads sessions and entries
 - `Options.lua`: our two pages in the game's options, Baggregate and Price Row, with the settings, their previews and the notes beside them, such as why a switch for TradeSkillMaster is gray, the questions of Reset Position and of both Defaults, and the functions that open the pages
 - `tests/toc_test.lua`: checks that the TOC and the files match, and that the Lua files compile

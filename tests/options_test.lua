@@ -219,6 +219,7 @@ local function newGame(saved, arrival, fields, texts)
       BagIndex = { Backpack = 0, Keyring = -1 },
       ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
+      ItemBind = strict("Enum.ItemBind", { None = 0, OnEquip = 2, OnUse = 3 }),
     }),
     C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
     NineSliceUtil = { UpdateCornerCropping = doNothing },
@@ -256,7 +257,7 @@ local function newGame(saved, arrival, fields, texts)
     end,
     stopBagWatch = function(owner) watchers[owner] = nil end,
     scanBags = scan,
-    getVendorPrice = function() return 50 end,
+    getVendorPrice = function() return 50, 1, 0 end, -- Common, and it never binds
     readSlot = function(_, slot)
       return slot == 1 and { itemID = 1, quality = 2, count = 1, isBound = true, classID = 2 } or nil
     end,
@@ -2066,6 +2067,71 @@ do
   expectEqual("the choice after five errors", game.account().tsmPrices, nil)
   game.pointAt(nil)
   expectEqual("the tooltip afterwards", game.options.readTooltip(), "")
+end
+
+-- The fifth error comes while a page is open that nobody draws: its switch turns gray on the next frame, before that
+-- nothing changes, and from then on a click does nothing. page: "page" for Baggregate, "rowPage" for Price Row, nil for
+-- none of the two. bringErrors(index): brings one of the five errors. Returns once all have come.
+local function expectGrayAtFifth(name, game, page, bringErrors)
+  local label = page == "page" and TRACKER_TSM or TSM
+  if page then game.options.show(game.options[page]) else game.options.close() end
+  for index = 1, 5 do
+    if page then expectEqual(("%s, before error %d"):format(name, index), game.readTSM(label), "on") end
+    bringErrors(index)
+    expectEqual(name .. ", errors", game.tsm.errors, index)
+    if index < 5 then game.pass(0) end
+  end
+  if not page then return game.pass(0) end
+  expectEqual(name .. ", in the same frame", game.readTSM(label), "on")
+  game.pass(0)
+  expectEqual(name .. ", on the next frame", game.readTSM(label), grayWith("on", "failing"))
+  game.takeSounds()
+  game.click(label)
+  game.clickLabel(label)
+  expectEqual(name .. ", after the clicks", game.readTSM(label), grayWith("on", "failing"))
+  expectEqual(name .. ", sounds of the clicks", game.takeSounds(), "")
+end
+local function fail() error("a price that cannot be worked out") end
+
+-- "Five errors through the tracker": the loot, then the price row, then both pages
+for _, page in ipairs({ "page", "rowPage", "none" }) do
+  for _, isTrackerOpen in ipairs({ true, false }) do
+    local name = ("five errors through the tracker, %s, tracker %s"):format(page, isTrackerOpen and "open" or "closed")
+    local game = openTSMPage("works", { character = {
+      session = newGoldSession({ runningSince = 7, lines = {}, listed = 15000 }),
+      trackerWindow = { isOpen = isTrackerOpen },
+    } }, "reload")
+    expectGrayAtFifth(name, game, page ~= "none" and page or nil, function(index)
+      local link = ("|cnIQ1:|Hitem:%d::|h[Broken]|h|r"):format(index)
+      game.tsm.prices["i:" .. link] = fail
+      game.fire("CHAT_MSG_LOOT", "You receive loot: " .. link)
+    end)
+    expectEqual(name .. ", the vendor amounts", game.character().session.items, 250)
+    expectEqual(name .. ", the lines", #game.character().session.lines, 5)
+    expectEqual(name .. ", the second value stays", game.BaggregateTracker.secondLine:IsVisible(), isTrackerOpen)
+
+    game.options.close()
+    game.openBag(true)
+    expectEqual(name .. ", the price row", game.readRealRow(), ONE_PRICE)
+    for _, label in ipairs({ TRACKER_TSM, TSM }) do
+      game.options.show(pageWith(game, label))
+      expectEqual(("%s, then %s"):format(name, label), game.readTSM(label), grayWith("on", "failing"))
+    end
+    expectEqual(name .. ", the preview", readPrices(game), ONE_PRICE)
+    expectEqual(name .. ", what is saved", tostring(game.account().tsmPrices) .. tostring(game.character().trackerTSM),
+      "nilnil")
+  end
+end
+do -- the same through the bags, which draw only the page of the price row by themselves
+  local game = openTSMPage("works")
+  game.openBag(true)
+  expectGrayAtFifth("five errors through the bags", game, "page", function(index)
+    local link = "broken " .. index
+    game.tsm.prices["i:" .. link] = fail
+    game.changeBags({ {
+      bag = 0, slot = 1, itemID = index, link = link, quality = 1, count = 1, isBound = false, classID = 7, price = 100,
+    } })
+  end)
 end
 
 -- "TSM fails for everything", from the login on. With the switch on a scan has asked before the first drawing, so the

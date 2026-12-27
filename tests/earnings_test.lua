@@ -481,6 +481,8 @@ expectRead("1700000600 ? - 2 item:4306",
 expectRead("1700000600 x - 2 item:4306",
   "count 2, isLost true, isWaiting false, item item:4306, time 1700000600")
 
+expectRead("9999999999 214", "copper 214, isShare false, time 9999999999") -- in the year 2286
+
 expectEqual("reading nothing", ns.readLine(), nil)
 for _, damaged in ipairs({
   5, true, {}, print, "", " ", "text", "a text of five words",
@@ -491,6 +493,8 @@ for _, damaged in ipairs({
   "x 126 480 2 item:4306", "1700000600 y 480 2 item:4306", "1700000600 - 480 2 item:4306",
   "1700000600 126 x 2 item:4306", "1700000600 126 ? 2 item:4306", "1700000600 126 480 x item:4306",
   "1700000600 126 480 - item:4306", "1700000600 126  2 item:4306",
+  "10000000000 214", "999999999999 214", "99999999999999 214 s", -- a time for which there may be no date
+  "10000000000 126 480 2 item:4306", "99999999999999 ? - 2 item:4306",
 }) do
   expectEqual("reading what is no line: " .. tostring(damaged), ns.readLine(damaged), nil)
 end
@@ -671,6 +675,7 @@ for index, case in ipairs({
   { "lines", { LINES[1], size = LINES[2] }, { LINES[1] }, nil, true },
   { "lines", { "1700000600 ? - 2 item:1", "1700000600 200 x" }, { "1700000600 x - 2 item:1" }, nil, true },
   { "lines", manyLines, last1000, true },
+  { "lines", { "999999999999 200", LINES[1], LINES[2], "99999999999999 63 - 1 " .. CLOTH_PART, LINES[3] }, LINES },
   { "listed", nil, LINES, nil, true }, { "listed", "263", LINES, nil, true }, { "listed", {}, LINES, nil, true },
   { "listed", true, LINES, nil, true }, { "listed", -1, LINES, nil, true }, { "listed", 0 / 0, LINES, nil, true },
   { "isCut", 5, LINES }, { "isCut", "true", LINES }, { "isCut", {}, LINES }, { "isCut", false, LINES },
@@ -826,6 +831,7 @@ end
 local function newTSM(answer)
   local globals, tsm = standIns.newTSMGlobals()
   globals.type, globals.ipairs = type, ipairs
+  globals.C_Timer = { After = function() end } -- for the pages of the options, which are not here
   globals.Enum = standIns.strict("Enum", {
     AddOnEnableState = { None = 0 }, ItemQuality = { Poor = 0 }, ItemBind = { None = 0, OnEquip = 2, OnUse = 3 },
   })
@@ -960,6 +966,54 @@ for name, case in pairs({ -- the coins before, the vendor price, that of TSM, ho
   expectSecond(name .. ", the next one", session, vendorSum, hasSecond and secondSum or secondSum + 500, nil)
 end
 
+do -- "Usual loot at the limit": it lifts the sum above the limit, and nothing goes, also not with a reload in between
+  local session = ns.startSession(START, STARTED_AT)
+  ns.addItem(session, CLOTH, 10, 1700000600)
+  ns.countWaiting(session, function() return 100, 1, 0 end, newTSM(function() return 9999999 * GOLD + 9999 end))
+  expectSecond("ten of the odd price", session, 1000, MOST - 10, nil)
+
+  local vendor, second = 1000, MOST - 10
+  for index, copper in ipairs({ 9, 1, 1, 5 * SILVER, 1000 * GOLD }) do -- one below the limit, at it, and above it
+    ns.addCoins(session, copper, false, 1700000600 + index)
+    vendor, second = vendor + copper, second + copper
+    expectSecond("usual loot at the limit, " .. index, session, vendor, second, nil)
+    session = login("usual loot at the limit, reload " .. index, session)
+    expectSecond("usual loot at the limit, after reload " .. index, session, vendor, second, nil)
+  end
+
+  -- Above the limit no price of TSM counts any more, however small, and the vendor price does.
+  for index, market in ipairs({ 1, 50, 100, 1 * GOLD }) do
+    ns.addItem(session, SWORD, 1, 1700000700 + index)
+    ns.countWaiting(session, function() return 100, 1, 0 end, newTSM(function() return market end))
+    vendor, second = vendor + 100, second + 100
+    expectSecond("an item above the limit, " .. index, session, vendor, second, nil)
+    expectEqual("the line of an item above the limit, " .. index, session.lines[#session.lines],
+      1700000700 + index .. " 100 - 1 " .. SWORD_PART)
+  end
+  ns.resumeSession(session, 10)
+  local entry = ns.toEntry(session, 10 + HOUR, FINISHED_AT, "Anna", false, true)
+  expectEqual("an entry above the limit", ("%.0f"):format(ns.getSecondSum(entry)), ("%.0f"):format(second))
+end
+
+-- The other limit is twice as high. Only above it a saved sum is damaged, and up to it a rate per hour is exact.
+for name, case in pairs({
+  ["just below"] = { 2 * MOST - 1, true }, ["exactly as much"] = { 2 * MOST, true }, ["just above"] = { 2 * MOST + 1 },
+}) do
+  local sum, isRight = unpack(case)
+  local at = "the limit of what is saved, " .. name
+  local session = login(at, newListed(), function(saved) saved.secondMore = sum - 263 end)
+  expectSecond(at, session, 263, isRight and sum or 263, not isRight or nil)
+  expectEqual(at .. ", in an entry", ns.getSecondSum({ copper = 263, secondMore = sum - 263 }), isRight and sum or nil)
+end
+for copper = 2 * MOST - 1000, 2 * MOST do
+  for _, seconds in ipairs({ 60, 61, 371, HOUR, 7 * HOUR + 1 }) do
+    local exact = tonumber((0ULL + copper) * 3600ULL / (0ULL + seconds)) -- in whole numbers, rounded down
+    if ns.getRate(copper, seconds) ~= exact - exact % SILVER then
+      error(("%.0f in %d seconds: %.0f"):format(copper, seconds, ns.getRate(copper, seconds)))
+    end
+  end
+end
+
 -- An entry with and without the second value. Each case: secondMore and secondMissed of the session, whether the second
 -- value is on, and both in the entry
 for index, case in ipairs({
@@ -992,7 +1046,7 @@ end
 
 -- "Damaged second value"
 for index, damaged in ipairs({
-  "text", "400", {}, true, false, 1.5, math.huge, -math.huge, 0 / 0, 1e300, MOST, -264, -MOST,
+  "text", "400", {}, true, false, 1.5, math.huge, -math.huge, 0 / 0, 1e300, 2 * MOST, -264, -MOST,
 }) do
   local name = "a damaged second value, case " .. index
   local session = newListed()

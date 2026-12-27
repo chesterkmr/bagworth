@@ -1763,14 +1763,21 @@ end
 -- player has set the clock of the game to 24 hours.
 function standIns.newHistoryGlobals(createFrame, game)
 
+  local rowTemplates = {} -- [name] = the type of the frame, for those of the addon
+  for line in io.lines("LootWindow.xml") do
+    local frameType, name = line:match('<(%a+) name="(.-)" virtual="true"/>')
+    if name then rowTemplates[name] = frameType end
+  end
+
   local function newView()
     local view = {}
     function view:SetElementExtent(extent) self.rowHeight = extent end
     function view:SetPanExtent(extent) self.step = extent end
     -- ScrollBoxListView.lua:478-507 and Blizzard_SharedXMLBase/FrameFactory.lua:12-41: the type or a template
-    function view:SetElementInitializer(frameType, initialize)
-      assert(frameType == "Frame" or frameType == "Button", "a row should be a plain frame or a button")
-      self.frameType, self.initialize = frameType, initialize
+    function view:SetElementInitializer(typeOrTemplate, initialize)
+      self.template = rowTemplates[typeOrTemplate] and typeOrTemplate
+      self.frameType, self.initialize = rowTemplates[typeOrTemplate] or typeOrTemplate, initialize
+      assert(self.frameType == "Frame" or self.frameType == "Button", "a row should be a plain frame or a button")
     end
     return view
   end
@@ -1781,7 +1788,7 @@ function standIns.newHistoryGlobals(createFrame, game)
   -- Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:154-203, 389-397, 703, 855 and ScrollBoxStride.lua:77
   -- With another provider all rows are taken back first. If only some of its entries come or go, a row stays with its
   -- entry, wherever that stands now: ScrollBoxListView.lua:692-768 in the same folder.
-  -- For the tests it has scroll and getRows.
+  -- For the tests it has scroll, getRows and takeCost.
   local function initList(list, scrollBar, view)
     local visibleRows = list.parent.parent == game.BaggregateLoot and 10 or 5
     list.scrollBar = scrollBar
@@ -1791,6 +1798,24 @@ function standIns.newHistoryGlobals(createFrame, game)
     local inSight = {} -- the entries that have a row, from the top down
     local callbacks = {} -- [owner] = function for OnScroll
     local isUpdating = false
+
+    -- What the client does by itself whenever a list gets other entries, however few: it wants to know the template of
+    -- each entry, in sight or not. What it has learned of a template it remembers until the next time. Of a plain type
+    -- it learns nothing, so it asks anew for each entry, and for each row that it hands out. One question is two
+    -- SetAttribute and one C_XMLUtil.GetTemplateInfo. ScrollBox.lua:154-174, 724, ScrollBoxLinearView.lua:219-223,
+    -- ScrollBoxListView.lua:573-600, Blizzard_SharedXMLBase/TemplateInfoCache.lua:18-35, 46-52, FrameFactory.lua:12-26
+    local looked, asked = 0, 0
+    local function lookAtAll(count)
+      looked = looked + count
+      asked = asked + (view.template and math.min(count, 1) or count)
+    end
+    -- Returns how many entries the client has looked at since the last time, how many questions it has asked, and how
+    -- many entries the list has now.
+    function list.takeCost()
+      local lookedBefore, askedBefore = looked, asked
+      looked, asked = 0, 0
+      return lookedBefore, askedBefore, #provider.entries
+    end
 
     -- The game hides such a row and takes its anchors: Blizzard_SharedXMLBase/Pools.lua:519-522, 661
     local function release(isKept)
@@ -1832,7 +1857,9 @@ function standIns.newHistoryGlobals(createFrame, game)
         inSight[index - first + 1] = entry
         local row = rowByEntry[entry]
         if not row then
+          if not view.template then asked = asked + 1 end
           row = table.remove(freeRows) or createFrame(view.frameType, nil, list)
+          row.template = view.template -- not for createFrame, which would give it the parts of a template of the game
           if view.frameType == "Button" then row:EnableMouse() end -- as every button has it from the start
           rowByEntry[entry] = row
           table.insert(new, { row, entry })
@@ -1867,6 +1894,7 @@ function standIns.newHistoryGlobals(createFrame, game)
     -- ScrollBox.lua:154-194: the entries may be others, but the distance from the top stays, so the top stays the top.
     local function updateEntries()
       local distance = getRange() * share
+      lookAtAll(#provider.entries)
       fullHeight = #provider.entries * (view.rowHeight or 0)
       standAt(distance)
     end
@@ -1923,25 +1951,18 @@ function standIns.newHistoryGlobals(createFrame, game)
     end
   end
 
-  -- What a list shows. It copies the list it gets, but not the entries. Whoever puts one in or takes one out changes
-  -- the list on the screen at once: Blizzard_SharedXML/DataProvider.lua:14-107, 166-186, ScrollBoxListView.lua:333-351.
+  -- What a list shows. It copies the list it gets, but not the entries. Whoever puts one in with InsertAtIndex changes
+  -- the list on the screen at once: Blizzard_SharedXML/DataProvider.lua:14-107, ScrollBoxListView.lua:333-351. Of what
+  -- else changes in the table behind it, which GetCollection returns, the list hears nothing until then.
   local function newProvider(entries)
     local provider = { entries = { unpack(entries) } }
-    local function tell()
-      if provider.onChange then provider.onChange() end
-    end
     function provider:GetSize() return #self.entries end
-    function provider:Find(index) return self.entries[index] end
+    function provider:GetCollection() return self.entries end
     function provider:InsertAtIndex(entry, index)
       assert(type(entry) == "table", "the list would draw all of its rows anew") -- ScrollBoxListView.lua:711-719
       assert(index >= 1 and index <= #self.entries + 1, "an entry beyond the end of the list")
       table.insert(self.entries, index, entry)
-      tell()
-    end
-    function provider:RemoveIndex(index)
-      assert(self.entries[index], "there is no such entry")
-      table.remove(self.entries, index)
-      tell()
+      if self.onChange then self.onChange() end
     end
     return provider
   end
@@ -1958,6 +1979,7 @@ function standIns.newHistoryGlobals(createFrame, game)
     CreateDataProvider = newProvider,
     date = function(format, seconds)
       assert(format == "*t", "date is asked for something else")
+      if seconds >= 32536850400 then return nil end -- on Windows there is no date after the year 3000
       return os.date("!*t", seconds) -- in UTC, so that a test sees the same day everywhere
     end,
     FormatShortDate = function(day, month, year) return ("%d/%02d/%02d"):format(month, day, year) end,

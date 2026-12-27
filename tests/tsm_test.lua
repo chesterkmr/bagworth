@@ -74,6 +74,18 @@ local function newGame(saved)
   })
 
   function ns.scanBags() table.insert(game.scansBySwitch, ns.isTSMOn() and "on" or "off") end
+  local after, callBack = standIns.newAfter(function() return 0 end)
+  globals.C_Timer = strict("C_Timer", { After = after })
+  local drawn = 0
+  function ns.drawOptions() drawn = drawn + 1 end
+  -- Returns how often the pages of the options were drawn since the last time, on the next frame and before it.
+  function game.nextFrame()
+    local drawnBefore = drawn
+    callBack()
+    local result = ("%d then %d"):format(drawnBefore, drawn - drawnBefore)
+    drawn = 0
+    return result
+  end
   for _, file in ipairs({ "Summary.lua", "TSM.lua" }) do
     setfenv(assert(loadfile(file)), environment)("Baggregate", ns)
   end
@@ -316,10 +328,12 @@ for name, isInName in pairs({ ["in the price"] = false, ["in the name"] = true }
   -- Nothing is asked any more, not even whether TradeSkillMaster is there.
   local function expectEnd(title, game)
     expectEqual(title .. ", errors", game.tsm.errors, 5)
+    expectEqual(title .. ", the pages", game.nextFrame(), "0 then 1")
     game.tsm.takeCounts()
     expectEqual(title .. ", state", game.ns.getTSMState(), "failed")
     expectEqual(title .. ", next scan", game.scan({ item("good"), item("never seen") }), "nil: nil nil")
     expectEqual(title .. ", what is asked", game.tsm.takeCounts(), "")
+    expectEqual(title .. ", the pages later", game.nextFrame(), "0 then 0")
   end
 
   local game = newBroken()
@@ -332,6 +346,7 @@ for name, isInName in pairs({ ["in the price"] = false, ["in the name"] = true }
   game = newBroken()
   expectEqual("four errors " .. name, game.scan(badItems(1, 4)), "true: 5 nil nil nil nil 5")
   expectEqual("four errors, state, " .. name, game.ns.getTSMState(), "works")
+  expectEqual("four errors, the pages, " .. name, game.nextFrame(), "0 then 0")
   local fifth = badItems(5, 5)
   game.scan(fifth)
   expectEqual("the fifth error in a later scan, the mark, " .. name, fifth.hasTSM, nil)
@@ -375,6 +390,8 @@ do -- Everything fails, as with a new version of TradeSkillMaster.
   game.tsm.isBroken = true
   for question, state in ipairs({ "noPrices", "failed", "failed" }) do
     expectEqual("everything fails, state at question " .. question, game.ns.getTSMState(), state)
+    expectEqual("everything fails, the pages at question " .. question, game.nextFrame(),
+      question == 2 and "0 then 1" or "0 then 0")
   end
 end
 
@@ -554,10 +571,12 @@ for name, isInName in pairs({ ["in the price"] = false, ["in the name"] = true }
   expectEqual("four errors " .. name, game.tsm.errors, 4)
   expectEqual("four errors, state, " .. name, game.ns.getTSMState(), "works")
   expectEqual("four errors, the bags, " .. name, game.scan(badItems(1, 4)), "true: 5 nil nil nil nil 5")
+  expectEqual("four errors, bags and loot, the pages, " .. name, game.nextFrame(), "0 then 0")
 
   expectEqual("the fifth error comes with loot, " .. name, game.ns.getSecondPrice(BAD_LINKS[5], COMMON, NONE), nil)
   expectEqual("five errors " .. name, game.tsm.errors, 5)
   expectEqual("five errors, state, " .. name, game.ns.getTSMState(), "failed")
+  expectEqual("five errors, the pages, " .. name, game.nextFrame(), "0 then 1")
   game.tsm.takeCounts()
   expectEqual("five errors, the bags, " .. name, game.scan({ item("good") }), "nil: nil")
   expectEqual("five errors, new loot, " .. name, game.ns.getSecondPrice("never seen", COMMON, NONE), nil)

@@ -179,7 +179,7 @@ The gold tracker measures a farming session: what you loot, and how much gold pe
 
 - **Start** begins a session, **Pause** and **Resume** interrupt it, and **Reset** ends it: without asking, it saves the session to the [gold history](#the-gold-history) and clears the tracker. Pointing at Reset tells you so, and that sessions under one minute or with nothing counted are not saved. After the click, the line under the bar says "Saved to the history." or why the session was not saved, until you press Start, type `/reload` or log out. Only time and loot of a running session count.
 - **The number at the top** is coins and items divided by the counted time, as gold per hour. It appears after one minute. From 1 gold up it is rounded down to full silver.
-- **Coins** are the coins you loot, in a group only your own share, whoever loots the corpse. From the first share until Reset, the window says "Coins: your share, whoever loots." In the first minute, and when some loot could not be counted, the note about that stands there instead.
+- **Coins** are the coins you loot, in a group only your own share, whoever loots the corpse. From the first share until Reset, the window says "Coins: your share, whoever loots." Three notes go before it and then stand there instead: "Some loot could not be counted.", the one about the first minute, and, with the [second value](#the-second-value), "TSM was off for some of the loot."
 - **Items** is the vendor price of every item you loot, whatever its quality. No other prices count here, also not those of TradeSkillMaster, which have [a line of their own](#the-second-value). An item counts once, when you loot it. Selling, using or destroying it later changes nothing.
 - **Total** is both together. The small button in front of it opens [the list of loot](#the-list-of-loot).
 
@@ -258,7 +258,7 @@ The gold history keeps your finished farming sessions, so that you can compare p
 - **Incomplete** means that some loot was not counted: the tracker said so during the session, or the price of an item was still loading when you pressed Reset. Such an item has "--" in place of its amounts in the list of loot and is in no sum, and nothing says that "Incomplete" comes from it. In Korean, and in any other language where only coins count, every session is incomplete.
 - **To delete a session**, point at its row and click the red X. The game asks first. If the session has a list of loot, that is deleted too, and the question says so. A deleted session cannot be brought back.
 
-All your characters share one list, and nothing leaves it unless you delete it. In both histories, two characters with the same first name look alike.
+All your characters share one list, and no session leaves it unless you delete it. Only their lists of loot go by themselves, because the last 20 sessions alone keep theirs. In both histories, two characters with the same first name look alike.
 
 You can drag the window. It closes with its X, with Escape and when you lose control of your character, for example through fear. It stays open when you close the gold tracker or make it small. If the game crashes, the sessions saved since your last login, logout or `/reload` are lost.
 
@@ -364,7 +364,7 @@ When you close the game's options, the game also closes your bags, the price row
 
 If a later version of the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
-To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, `Fonts.xml` and the twenty-one `.lua` files beside them into that folder.
+To work on the addon, clone the repo instead, create the folder `Baggregate` in `AddOns`, and copy `Baggregate.toc`, the two `.xml` files and the twenty-one `.lua` files beside it into that folder.
 
 ## Development
 

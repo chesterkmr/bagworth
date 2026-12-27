@@ -4,7 +4,7 @@ The gold tracker says how much an hour brought in, but not what it was made of, 
 
 ## What Changes
 
-**Planned on 2026-12-27, not built yet.** The owner ordered the plan. The main session has looked at [mockup.html](mockup.html) as a picture and takes every recommendation of [build-sheet.md](build-sheet.md) as it stands.
+**Planned and built on 2026-12-27, groups 1 to 9.** Left are the looks in the game, group 10, after a release. The owner ordered the plan. The main session has looked at [mockup.html](mockup.html) as a picture and takes every recommendation of [build-sheet.md](build-sheet.md) as it stands.
 
 - **A list of every income.** A new window, "Loot of This Session", has one line for each coin and item that the game reports: time with seconds, icon, name, count and value, the newest on top. It opens with a small button in front of "Total" in the large gold tracker, and for a saved session with a click on its row in the gold history.
 - **Nothing in the list moves while the player reads.** New loot waits, and "3 new" says so.
@@ -32,7 +32,7 @@ Not part of this change:
 ### Modified Capabilities
 - `earnings-tracker`: when the gold tracker may get wider or higher, and a note that comes before the one about the group share
 - `session-history`: the question before deleting names the list
-- `session-places`: every session of the gold history has a tooltip
+- `session-places`: every session of the gold history has a tooltip, which hangs on the left while the list of loot is in its way
 - `tracker-windows`: the second value in the small form, and least distances in all our windows
 - `options-page`: a new order of the first page, the new switch, and the list of loot in Text Size, Reset Position, Defaults and switching off
 - `tsm-prices`: the gold tracker is no longer as it is without TSM
@@ -46,7 +46,7 @@ The order in the proposal of `space-price-row` stays, and **this change comes af
 | Change | Decided there | Now |
 |---|---|---|
 | `track-earnings` | "A price source such as TradeSkillMaster comes later. Until then only vendor prices count." The widest amount there is room for is 88,888 gold, and no amount changes the size of the window | The second value is there. Above 88,888 gold, and from 100 hours on, the window may get wider |
-| `keep-session-history` | Rows of the history take no clicks, so that the window can be dragged by them. The red X is 14 by 14 | Rows of the gold history take a click and still drag the window. The X is 12 by 12 in both histories, with the same 24 by 24 to click |
+| `keep-session-history` | Rows of the history take no clicks, so that the window can be dragged by them. The tooltip of a row hangs on its right. The red X is 14 by 14 | Rows of the gold history take a click and still drag the window. Their tooltip hangs on the left while the list of loot is in its way. The X is 12 by 12 in both histories, with the same 24 by 24 to click |
 | `minimize-trackers` | The small form has three things: title, number, time | With TSM a fourth line, 16 higher |
 | `add-options-page` | The order Bag Panel, Trackers, All Windows | Text Size, its preview and Window positions first and without a heading, then Bags, then Trackers |
 | `mark-dungeons` | A complete gold session in one open zone has no tooltip | Every row of the gold history has one |
@@ -69,8 +69,8 @@ The order in the proposal of `space-price-row` stays, and **this change comes af
 
 ## Impact
 
-- **One new file in the addon, `LootWindow.lua`,** so the game has to be restarted completely after the update. `Earnings.lua`, `TSM.lua`, `Bags.lua`, `UI.lua`, `Tracker.lua`, `HistoryWindow.lua`, `History.lua`, `XP.lua`, `Options.lua` and `Baggregate.toc` change. `XPHistory.lua`, `Summary.lua`, `RowLayout.lua`, `PriceRow.lua`, `Signs.lua`, `Highlight.lua` and `Leftovers.lua` do not.
-- Two new tests, `tests/window_spacing_test.lua` and `tests/loot_test.lua`. All tests together take 98 seconds on the owner's PC today, with the game running, and at most 45 seconds more afterwards.
+- **Two new files in the addon, `LootWindow.lua` and `LootWindow.xml`,** so the game has to be restarted completely after the update. `Earnings.lua`, `TSM.lua`, `Bags.lua`, `UI.lua`, `Tracker.lua`, `HistoryWindow.lua`, `History.lua`, `XP.lua`, `Options.lua` and `Baggregate.toc` change. `XPHistory.lua`, `Summary.lua`, `RowLayout.lua`, `PriceRow.lua`, `Signs.lua`, `Highlight.lua` and `Leftovers.lua` do not.
+- Two new tests, `tests/window_spacing_test.lua` and `tests/loot_test.lua`. All tests together took 98 seconds on the owner's PC before, with the game running. Now they take 108 to 125 seconds, depending on what else runs.
 - **More is saved:** the lines of the running session for each character, and those of 20 sessions for the account. A full list is about 58,000 characters, so all of them are at most 1.2 MB. Reading them in takes about 5 thousandths of a second (measured outside the game).
 - An older version of the addon leaves all of it alone, and this one notices if such a version has counted in between.
 - **TSM's terms for its price data are still unread** (task 6.1 of `add-tsm-prices`, only the owner can do it). This change shows values made from these prices in more places and keeps them in the saved file. If the terms forbid that, the switch, the second value and the saved values have to go again.
@@ -96,7 +96,7 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 12. **Loot that the game hides or that cannot be read has no line.** The tracker says so, and so does "Incomplete" at the saved session. The list of the running session does not.
 13. **Where only coins count, as in Korean, the list has only coins.** The tracker says why, the list does not.
 14. **The gold tracker can get wider while it is open:** with an amount above 88,888 gold and from 100 hours on. Until now nothing changed its size, and such an amount lay on the names.
-15. **A TSM price counts only up to 100,000,000 gold for the whole session.** One that would lift the sum above that counts as no price. Nothing says so.
+15. **A TSM price counts only up to 100,000,000 gold for the whole session.** One that would lift the sum above that counts as no price. Nothing says so. Loot without a TSM price still counts above it.
 16. **The price row and the gold tracker share the limit of five errors of TSM.** If looted items cause five, the second line of the price row is gone until the next login or `/reload` too. In the tracker the second value stays in sight, what is looted from then on counts at its vendor price, and the note about TSM comes.
 17. **An older session has no TSM value, and its tooltip does not say why.** The same goes for a session in which TSM was never there.
 18. **The saved file gets larger,** by at most 1.2 MB for the account and 60 KB for each character. If the game crashes, the lines since the last login or `/reload` are lost with the rest of the session, as today.
@@ -106,12 +106,12 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 **How it works**
 
 21. Settled by the main session: one line per message, no sums per item, no filter, no export; sums never come from the lines; `first(DBMarket, DBRegionMarketAvg)`, else the vendor price; price fixed at the loot; vendor price for best session and bars. (Sheet 9)
-22. Item names in the quality color are an exception to our rule. Blue and purple reach 4 to 1 on this ground instead of 4.5, as elsewhere in the game; border and tooltip repeat the quality. (Sheet 10)
+22. Item names in the quality color are an exception to our rule. Blue and purple reach 4 to 1 on this ground instead of 4.5, as elsewhere in the game; border and tooltip repeat the quality. (Sheet 10) The line does not have the name of the quality, as every other row of ours does: it has no room for it, and border and tooltip say it.
 23. **The price is fixed when the item is counted,** which is at the loot or, if the game still has to load the item, when its price arrives. The time in the line is always that of the message.
 24. **What counts for TSM is told by how an item binds:** never, when equipped or when used. Everything else, also what the game does not tell, is counted at its vendor price, and so is what is gray. A piece that binds when equipped counts with its TSM price, although the player may wear it later.
 25. **"TSM was off for some of the loot." goes by items only,** whatever they are worth, because coins have no TSM price. One exception: if an older version has counted in between, it also comes when that was only coins, as long as the session has any items.
 26. **With 12 hours the line "Started" has the 12-hour time too,** and "Coins, your share" is gold as "Coins". In both the mockup shows something else in one picture.
 27. **A running session that has only loot from before the update** shows the sentence about the update in place of "Nothing looted yet.", which would be wrong.
 28. **The row whose loot is open says "<Click to hide>"** in its tooltip instead of "<Click for its loot>", because that is what the click does.
-29. **Four texts of the page name the list as well,** which the sheet leaves open: the tooltips of "Text Size" and "Gold tracker" and both texts of Reset Position. Otherwise the player would not be told that its place is lost too.
+29. **Five texts of the page name the list as well,** which the sheet leaves open: the tooltips of "Text Size" and "Gold tracker", both texts of Reset Position, and the question of Defaults. Otherwise the player would not be told that its place is lost too, nor that Defaults leaves the lists alone.
 30. After Reset Position the list opens as the last of our windows, so the others get the better places.

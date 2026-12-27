@@ -2501,6 +2501,30 @@ for _, isClosed in ipairs({ false, true }) do
   expectEqual("after /reload" .. at, game.second(), "19800, some missed")
 end
 
+do -- "Usual loot at the limit": the line and the row keep their sums, also after /reload and in the history
+  local market = function(tsm)
+    sellAll(tsm)
+    tsm.prices["i:" .. CLOTH] = 99999999999 -- 9,999,999 gold 99 silver 99 copper
+  end
+  local game = newMarket({ market = market })
+  game.lootItem(CLOTH, 10)
+  expectEqual("just below the limit", game.shown(), "-- | 99,999,999g 99s 90c")
+  game.lootCoins(5, 0)
+  expectEqual("above the limit", game.shown(), "-- | 100,000,000g 4s 90c")
+  game.pass(60)
+  local saved = game.leave()
+  saved.market = market
+  game = newGame(saved, 1000, "reload", nil, newPrices())
+  -- 1,000,000,000,490 copper in one minute, rounded down to full silver
+  expectEqual("above the limit after /reload", game.shown(), "6,000,000,002g 94s | 100,000,000g 4s 90c")
+  expect("above the limit after /reload", game, "9g | 00:01:00 | 5s | 10s | 15s", " | Sell Price | Pause", "light")
+  game.lootItem(SWORD)
+  expectEqual("an item above the limit", game.shown(), "6,000,000,003g 54s | 100,000,000g 5s 90c")
+  game.press("Reset")
+  expectEqual("above the limit, history", game.history(), TUESDAY .. " Duskwood Anna 60 1600")
+  expectEqual("above the limit, the second value in the history", game.second(1), "999999998990")
+end
+
 do -- The fifth error in the middle of what one frame has brought: the item behind it counts as missed at once.
   local links, prices = {}, {}
   for index = 1, 6 do links[index] = SWORD:gsub("2488", index) end
@@ -2893,7 +2917,7 @@ do -- "More than 88,888 gold", by the second value alone. The sizes are those of
   expectEqual("without the large second value, size", game.size(), SMALL_SIZE_AT_200)
 end
 
--- 100,000,000 gold is the most. Coins that come afterwards may lift the sum above it, and then there is none.
+-- 100,000,000 gold is the most that a price of TSM may bring it to. Coins that come afterwards lift the sum above it.
 for _, form in ipairs({ "large", "small" }) do
   local game = newHalfHour()
   if form == "small" then game.clickArrow("Minimize") end
@@ -2902,7 +2926,8 @@ for _, form in ipairs({ "large", "small" }) do
   expectEqual("just below the highest, " .. form, game.shown(),
     form == "small" and "199,999,999g 96s" or "199,999,999g 96s | 99,999,999g 98s")
   game.lootCoins(3, 8)
-  expectEqual("above the highest, " .. form, game.shown(), form == "small" and "--" or "-- | --")
+  expectEqual("above the highest, " .. form, game.shown(),
+    form == "small" and "200,000,000g 2s" or "200,000,000g 2s | 100,000,000g 1s 8c")
   game.wait(10)
   if form == "small" then game.clickArrow("Maximize") end
   expect("above the highest, " .. form, game, "8s 11c | 00:30:10 | 3s 8c | 1s | 4s 8c", " | Sell Price | Pause",
@@ -3976,7 +4001,7 @@ for mix = 0, 31 do
   expectEqual(name .. ", large", game.words(), ("%s | %s | Resume"):format(first, has(16) and LOADING or "Sell Price"))
 end
 
-do -- The second value comes and goes while the player points at the window, and is "--" where the window says so.
+do -- The second value comes and goes while the player points at the window, and stays above 100,000,000 gold.
   local game = newHalfHour({ coins = 5000 })
   game.clickArrow("Minimize")
   game.pointAt("window")
@@ -3988,8 +4013,8 @@ do -- The second value comes and goes while the player points at the window, and
   game.tsm.prices["i:" .. CLOTH] = 1e12 - 5000
   game.lootItem(CLOTH)
   game.lootCoins(1, 0)
-  expectTooltip("a second value that is too high", game,
-    BELOW .. "Total: 52s\nTSM: -- (gold)\nCoins: 51s (gold)\nItems: 1s (gold)")
+  expectTooltip("a second value above the limit", game,
+    BELOW .. "Total: 52s\nTSM: 100,000,000g 1s (gold)\nCoins: 51s (gold)\nItems: 1s (gold)")
 end
 
 -- What happens while the player points at it

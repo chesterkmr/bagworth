@@ -71,7 +71,7 @@ As soon as TSM has prices and the switch is on, the second value SHALL be there,
 - **THEN** the line and the row stay, what is looted from then on counts at its vendor price in both, and the note appears
 
 ### Requirement: The vendor amounts do not depend on TSM
-Coins, Items, Total, gold per hour, what is saved, whether a session is saved, the best session and the bars SHALL be the same to the copper with TSM, without it, and whatever it answers. An answer of TSM that is no whole number above zero, or that would lift the second value of the session above 100,000,000 gold, SHALL count as no TSM price. No error of TSM SHALL be seen on the screen because of the gold tracker. Its errors SHALL count together with those from the price row: after five of them neither asks TSM again until the next login or `/reload`.
+Coins, Items, Total, gold per hour, what is saved, whether a session is saved, the best session and the bars SHALL be the same to the copper with TSM, without it, and whatever it answers. An answer of TSM that is no whole number above zero, or that would lift the second value of the session above 100,000,000 gold, SHALL count as no TSM price. Loot without a TSM price MAY lift the second value above that, and then the second value SHALL stay. No error of TSM SHALL be seen on the screen because of the gold tracker. Its errors SHALL count together with those from the price row: after five of them neither asks TSM again until the next login or `/reload`.
 
 #### Scenario: The same session three times
 - **WHEN** the same loot is counted without TSM, with it, and with a TSM that fails at every question
@@ -84,6 +84,10 @@ Coins, Items, Total, gold per hour, what is saved, whether a session is saved, t
 #### Scenario: A price beyond all bounds
 - **WHEN** TSM answers with a price of more than 100,000,000 gold
 - **THEN** the item counts at its vendor price in the second value
+
+#### Scenario: Usual loot at the limit
+- **WHEN** ten items that TSM values at 9,999,999 gold 99 silver 99 copper each are looted, then 5 silver, and the player types `/reload`
+- **THEN** the row "TSM" has all of it, 100,000,000 gold 4 silver 90 copper, before and after `/reload`, and so has the saved session
 
 #### Scenario: Five errors through the tracker
 - **WHEN** TSM fails for five looted items while the bags are closed, and the player then opens the bags

@@ -591,6 +591,12 @@ local function newGame(options)
       newButton.height - insets[3] - insets[4])
   end
   function game.isAtTop() return list.IsAtBegin() end
+  -- What the client itself has done since the last time because lines came in or went: how often it has gone over all
+  -- elements of the list, and how many questions about their templates it has asked
+  function game.takeClientWork()
+    local looked, asked, count = list.takeCost()
+    return count > 0 and looked / count or 0, asked
+  end
   function game.clickLoot() ns.toggleLoot(tracker) end -- as the list button, also while the tracker is closed
   -- The lines in sight as they are now: [element] = { its row, how often its texts were written, where it stands }
   function game.lines()
@@ -1508,6 +1514,10 @@ for name, case in pairs({
   ["no line that can be read"] = { { lines = { 1, true, {}, "", "1 2 3", "a b", " " } }, SAVED_WITHOUT, "" },
   ["some that can be read"] = { { lines = { "1", HOUR_AGO .. " 5", {}, HOUR_AGO + 1 .. " 6 s", "" } }, "", "",
     rows = "11:00:01 Coins, your share | 6c\n11:00:00 Coins | 5c" },
+  ["times without a date"] = { { lines = {
+    "999999999999 1", HOUR_AGO .. " 5", "99999999999999 2 s", lineOf(999999999999, 100, "-", 1, SILK), "99999999999 3",
+  } }, "", "", rows = "11:00:00 Coins | 5c" },
+  ["only times without a date"] = { { lines = { "999999999999 1", "99999999999999 2" } }, SAVED_WITHOUT, "" },
   ["a hole"] = { { lines = { HOUR_AGO .. " 5", [5] = HOUR_AGO + 2 .. " 6" } }, "", "",
     rows = "11:00:00 Coins | 5c" },
   ["a damaged second value"] = { { secondMore = "text", secondMissed = true, lines = { HOUR_AGO .. " 5" } }, "", "",
@@ -1909,9 +1919,9 @@ do
   game.takeWork()
   game.lootCoins(1002)
   expectEqual("one day is left", game.rows(1, 2), "12:00:00 Coins | 10s 2c\n12:00:00 Coins | 10s 1c")
-  -- With the day a place gets free, so one more line comes into sight.
-  expectEqual("rows drawn without the day", (game.takeWork()), 2)
-  expectEqual("the others without the day", game.countKept(before, 10), "8 moved by 0")
+  -- The new line gets the place of the day, so nothing else moves.
+  expectEqual("rows drawn without the day", (game.takeWork()), 1)
+  expectEqual("the others without the day", game.countKept(before), "9 moved by 0")
   game.scroll(2000)
   expectEqual("the oldest of one day", game.rows(game.countRows()), "12:00:00 Coins | 3c")
 end
@@ -2084,11 +2094,13 @@ for count, flashes in pairs({
   expectEqual("the lines while they wait, " .. count, game.countKept(before), "2 moved by 0")
   game.flashes()
   game.takeWork()
+  game.takeClientWork()
   game.pointAway()
   game.nextTimers()
   expectEqual(count .. " have come in", game.rows(), describeTop(game))
   expectEqual("what lights up of them, " .. count, game.flashes(), flashes)
   expectEqual("rows drawn for them, " .. count, (game.takeWork()), 10)
+  expectEqual("what the client does for them, " .. count, table.concat({ game.takeClientWork() }, " "), "1 1")
   expectEqual("the note, " .. count, game.note(), count > 1000 and CUT or "")
   game.scroll(2000)
   expectEqual("the oldest, " .. count, game.row(10), count > 1000 and "12:00:00 Coins | 6c" or "12:00:00 Coins | 77c")
@@ -2476,11 +2488,13 @@ for _, hasTSM in ipairs({ false, true }) do
   game.point(game.entry(1))
   local objects = game.countObjects()
   game.takeWork()
+  game.takeClientWork()
   local clock = os.clock()
   game.click()
   clock = os.clock() - clock
   local drawn, widths = game.takeWork()
   expectEqual("rows drawn for 1,000 lines" .. at, drawn, 10)
+  expectEqual("what the client does for 1,000 lines" .. at, table.concat({ game.takeClientWork() }, " "), "1 1")
   assert(widths <= 100, ("%d widths for 1,000 lines%s"):format(widths, at))
   print(("1,000 lines%s: %d rows drawn, %d widths, %d new frames and texts, %.1f ms"):format(at, drawn, widths,
     game.countObjects() - objects, clock * 1000))
@@ -2494,6 +2508,8 @@ end
 -- that comes. The tracker is closed, because its own work would be counted too.
 -- Asked for are the widths of the number, of the sum below it, of the name and of the count, or of "3 new". Only a
 -- value of 100 gold or more, with more digits than any in the list, needs one more for each column.
+-- The client goes over all elements once and asks one question for everything that a message brings in, also for new
+-- days and for the oldest line that goes, and does nothing if nothing comes in.
 do
   local printed = {}
   for _, hasTSM in ipairs({ false, true }) do
@@ -2509,9 +2525,10 @@ do
       expectEqual("the tracker is closed" .. at, game.BaggregateTracker:IsShown(), false)
 
       -- drawn, widths: what the messages may cost at most. Every one of them reads as many lines, however many there
-      -- are, and makes no new frame once there are 12.
-      local function expectWork(what, act, drawn, widths, reads)
+      -- are, and makes no new frame once there are 12. isInPlace: whether only lines are drawn that were there before
+      local function expectWork(what, act, drawn, widths, reads, isInPlace)
         game.takeWork()
+        game.takeClientWork()
         game.reads, game.writes = 0, 0
         local objects = game.countObjects()
         act()
@@ -2519,6 +2536,8 @@ do
         expectEqual("rows drawn, " .. what .. at, ownDrawn, drawn)
         expectEqual("widths, " .. what .. at, ownWidths, widths)
         expectEqual("lines read, " .. what .. at, game.reads, reads)
+        expectEqual("what the client does, " .. what .. at, table.concat({ game.takeClientWork() }, " "),
+          drawn > 0 and not isInPlace and "1 1" or "0 0")
         if count > 1 then expectEqual("new frames, " .. what .. at, game.countObjects(), objects) end
         if hasTSM and count == 1000 then
           table.insert(printed, ("%s: %d rows drawn, %d widths, %d lines read"):format(what, ownDrawn, ownWidths,
@@ -2538,7 +2557,7 @@ do
       expectWork("an item", lootItem, 1, 3 + more, 3)
       expectWork("an item without its price", function() game.loot(DUST, 2) end, 1, 3 + more, 3)
       game.loot(DUST, 5)
-      expectWork("its price, two lines", function() game.arrive(DUST) end, 2, 5 + more, 4)
+      expectWork("its price, two lines", function() game.arrive(DUST) end, 2, 5 + more, 4, true)
       game.pass(13 * 3600)
       expectWork("the first midnight", lootItem, 3, 3 + more, 3)
       expectWork("the next one of that day", lootItem, 1, 3 + more, 3)
@@ -2554,11 +2573,17 @@ do
       game.point(3)
       expectWork("coins, while the player reads", lootCoins, 0, 2 + more, 0)
       expectWork("an item, while the player reads", lootItem, 0, 2 + more, 0)
-      expectWork("a price, while the player reads", function() game.arrive(EAR) end, 1, 4 + more, 2)
+      expectWork("a price, while the player reads", function() game.arrive(EAR) end, 1, 4 + more, 2, true)
       expectWork("both come in", function()
         game.pointAway()
         game.nextTimers()
       end, 2, 4 + more, 6)
+      game.point(3)
+      for index = 1, 10 do game.lootCoins(index) end
+      expectWork("ten come in", function()
+        game.pointAway()
+        game.nextTimers()
+      end, 9, 10 + more, 29) -- the day on top takes one of the ten places
       expectEqual("the lines after all of it" .. at, game.rows():gsub(" | [^|\n]+%f[\n%z]", hasTSM and "" or "%0"),
         describeTop(game))
     end

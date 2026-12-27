@@ -1,0 +1,6 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+  <!-- A row in the list of LootWindow.lua, which gives it its parts and its height. It is empty and here only for its
+       name: whenever a line comes in, the client wants to know the template of every line in the list, up to 1,000.
+       What it knows of a template it remembers meanwhile, but about a plain "Frame" it asks anew for each line. -->
+  <Frame name="BaggregateLootRowTemplate" virtual="true"/>
+</Ui>

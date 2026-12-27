@@ -85,8 +85,12 @@ local MIN_COMPARED_SECONDS = 600 -- with less, one large quest would often be th
 local MAX_LISTED_ZONES, MIN_LISTED_SECONDS = 3, 60 -- which zones an entry keeps. The longest needs no minute.
 local MAX_LINES, MAX_LISTS = 1000, 20 -- of a session, and how many entries of the gold history keep their lines
 local MAX_DIGITS = 14 -- a longer number is not written in full by ".."
+local MAX_TIME_DIGITS = 10 -- of the time in a line, up to the year 2286. From the year 3000 on there may be no date.
 local WAITING, LOST, NO_SECOND = "?", "x", "-" -- in a line, in place of a price
-local MAX_SECOND_SUM = 1e12 -- 100,000,000 gold. A rate per hour is at most 60 times that, which still is exact.
+local MAX_PRICED_SUM = 1e12 -- 100,000,000 gold. A second price that would lift the sum above it counts as none.
+-- Usual loot may lift the sum further, and only one above this counts as damaged. No higher, because a rate per hour is
+-- exact only while 3,600 times the sum is below 2^53.
+local MAX_SECOND_SUM = 2e12
 
 -- zone, kind: where the player presses Start, as enterZone takes them.
 function ns.startSession(now, startedAt, zone, kind)
@@ -200,9 +204,12 @@ end
 -- The lines. Whoever counts something counts it first and writes its line afterwards, so that an error in here can cost
 -- lines and never an amount.
 
-local function readNumber(text)
-  if #text <= MAX_DIGITS and text:find("^%d+$") then return tonumber(text) end
+local function readNumber(text, maxDigits)
+  if #text <= maxDigits and text:find("^%d+$") then return tonumber(text) end
 end
+
+local function readTime(text) return readNumber(text, MAX_TIME_DIGITS) end
+local function readAmount(text) return readNumber(text, MAX_DIGITS) end
 
 -- Returns { time, copper, second, count, item, isShare, isWaiting, isLost }, or nil for whatever is no line, also for
 -- what is no text.
@@ -215,7 +222,7 @@ function ns.readLine(text)
   local time, copper, second, count, item = text:match("^(%S+) (%S+) (%S+) (%S+) (.+)$")
   if item then
     local line = {
-      time = readNumber(time), copper = readNumber(copper), second = readNumber(second), count = readNumber(count),
+      time = readTime(time), copper = readAmount(copper), second = readAmount(second), count = readAmount(count),
       item = item, isWaiting = copper == WAITING, isLost = copper == LOST,
     }
     local isPriceKnown = line.copper or line.isWaiting or line.isLost
@@ -226,7 +233,7 @@ function ns.readLine(text)
   local share = text:match("^(.+) s$")
   time, copper = (share or text):match("^(%S+) (%S+)$")
   if not copper then return end
-  local line = { time = readNumber(time), copper = readNumber(copper), isShare = share ~= nil }
+  local line = { time = readTime(time), copper = readAmount(copper), isShare = share ~= nil }
   return line.time and line.copper and line or nil
 end
 
@@ -359,7 +366,8 @@ local function countSecond(session, item, getSecondPrice)
 
   local before = session.secondMore
   session.secondMore = (before or 0) + (price - item.price) * item.count
-  if ns.getSecondSum(session) then return price end
+  local sum = ns.getSecondSum(session)
+  if sum and sum <= MAX_PRICED_SUM then return price end
   session.secondMore = before -- the price is beyond all bounds
 end
 

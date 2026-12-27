@@ -931,9 +931,9 @@ local function playTrackers(game)
       play(of .. ", in the first full minute", newSecondSession(60, true, amount, second, { hasShare = true }))
     end
   end
-  -- The highest sum there can be, 100,000,000 gold, in the shortest time that has a value per hour, and one too high
-  play("the highest sum", newSecondSession(60, true, 1, 1e12))
-  play("a sum too high", newSecondSession(3600, false, 1, 1e12, { coins = 1, isIncomplete = true }))
+  -- The highest sum there can be, 200,000,000 gold, in the shortest time that has a value per hour, and one too high
+  play("the highest sum", newSecondSession(60, true, 1, 2e12))
+  play("a sum too high", newSecondSession(3600, false, 1, 2e12, { coins = 1, isIncomplete = true }))
   for what, session in pairs({
     ["saved"] = newSecondSession(3600, false, AMOUNTS[2], AMOUNTS[3]), ["too short"] = newSession(59),
     ["nothing"] = newSession(3600), ["too little"] = newSession(3600 * 24, false, { coins = 1 }),

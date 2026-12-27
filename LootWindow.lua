@@ -40,6 +40,8 @@ local UNLISTED = "Loot before the update is not listed. The sum counts it."
 local MORNING, HALF_DAY = 1e9, 12 * 3600 -- any time, and as many seconds later it has the other one of AM and PM
 local USUAL_SUM = 888888 -- in copper. There is always room for 88 of each coin.
 
+local ROW_TEMPLATE = "BaggregateLootRowTemplate" -- from LootWindow.xml, which says why it is not "Frame"
+
 local window = ns.createListWindow("BaggregateLoot")
 local content, list, number, light = window.content, window.list, window.number, window.light
 window:SetTitle(ns.LOOT_TITLE)
@@ -428,7 +430,7 @@ local function drawRow(row, element)
   drawValues(row, line)
 end
 
-window.view:SetElementInitializer("Frame", drawRow)
+window.view:SetElementInitializer(ROW_TEMPLATE, drawRow)
 ScrollUtil.InitScrollBoxListWithScrollBar(list, window.scrollBar, window.view)
 
 -- Returns the sentence in the middle of the list and the note below it, empty for none. Never more than one note: the
@@ -537,11 +539,12 @@ end
 
 -- Puts a new line on top of the others. The first one of a day gets the day above it, and if all before were of one
 -- day, they get theirs too.
-local function insertLine(text)
+-- elements: those in the provider. The list does not hear of what changes in this table, see letIn.
+local function insertLine(elements, text)
   local line = ns.readLine(text)
   local day = ns.formatDay(line.time)
   local function addDay(ownDay)
-    provider:InsertAtIndex({ day = ownDay }, 1)
+    table.insert(elements, 1, { day = ownDay })
     dayCount = dayCount + 1
   end
   if newestDay and day ~= newestDay then
@@ -555,17 +558,18 @@ local function insertLine(text)
   if line.isWaiting then
     table.insert(loading, element)
   end
-  provider:InsertAtIndex(element, dayCount > 0 and 2 or 1)
+  table.insert(elements, dayCount > 0 and 2 or 1, element)
 end
 
 -- Takes out the oldest line, and with the last one of a day that day. If then all are of one day, that goes too.
-local function removeOldest()
-  provider:RemoveIndex(provider:GetSize())
-  if provider:Find(provider:GetSize()).day then
-    provider:RemoveIndex(provider:GetSize())
+-- elements: as for insertLine
+local function removeOldest(elements)
+  table.remove(elements)
+  if elements[#elements].day then
+    table.remove(elements)
     dayCount = dayCount - 1
     if dayCount == 1 then
-      provider:RemoveIndex(1)
+      table.remove(elements, 1)
       dayCount = 0
     end
   end
@@ -585,11 +589,17 @@ local function letIn()
     draw()
   else
     listedCount = listedCount + count
-    for place = #lines - count + 1, #lines do
-      insertLine(lines[place])
-    end
-    while provider:GetSize() - dayCount > #lines do -- the session keeps only the last 1,000
-      removeOldest()
+    if count > 0 then
+      -- Whenever the list hears of a change, the client goes over all elements, up to 1,000. So all of this is one
+      -- change: only the element on top goes in through the provider, and last.
+      local elements = provider:GetCollection()
+      for place = #lines - count + 1, #lines do
+        insertLine(elements, lines[place])
+      end
+      while #elements - dayCount > #lines do -- the session keeps only the last 1,000
+        removeOldest(elements)
+      end
+      provider:InsertAtIndex(table.remove(elements, 1), 1)
     end
     drawSums()
   end

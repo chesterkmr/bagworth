@@ -2,7 +2,7 @@
 
 For WoW Forever. **The gold tracker now lists every coin and item that you loot, each with its time.** If you have the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short, it also shows what your loot is worth at the auction house. And in both trackers and both histories nothing touches any more.
 
-After the update, restart the game completely: this version has a new file, and `/reload` may not load it.
+After the update, restart the game completely: this version has new files, and `/reload` may not load them.
 
 ### The list of loot
 
@@ -33,16 +33,16 @@ After the update, restart the game completely: this version has a new file, and 
 - **Gold from quests, sales, the mail, trades and auctions** is not in the list, and nothing in the list says so. It does not count in the gold tracker either.
 - **Loot that could not be counted is not listed.** Only the tracker and the word "Incomplete" at the saved session tell you about it.
 - **Where only coins count, as in Korean,** the list has only coins. The tracker says why, the list does not.
-- **An item whose price was still loading at Reset** has "--" in place of its amounts and is in no sum. The session then says "Incomplete".
+- **An item whose price was still loading at Reset** has "--" in place of its amounts and is in no sum. The session then says "Incomplete", and nothing tells you that this item is the reason.
 - **The times are those of your computer's clock,** which can differ from the clock at the minimap.
 - **Your saved data gets larger,** by up to 1.2 MB for all your characters together and by up to 60 KB more for each of them. If the game crashes, the lines since your last login or `/reload` are lost, as the session is.
 
 ### What you should know about the second value
 
-- **Prices stay as they were when you looted.** While TSM is off or has no prices, your loot counts at its vendor price in the second value, and that stays so. The tracker then says "TSM was off for some of the loot."
+- **Prices stay as they were when you looted.** While TSM is off or has no prices, your loot counts at its vendor price in the second value, and that stays so. The tracker then says "TSM was off for some of the loot.", and at once if you update in the middle of a session that has items already.
 - **While the switch is off,** saved values from TSM are out of sight. They are back when you switch it on again.
 - **One odd price from TSM can make the sum huge.** It sets no record. A price that would lift the sum of a session above 100,000,000 gold does not count, and nothing says so.
-- **If TSM fails five times,** neither the gold tracker nor the price row asks it again until you log in or type `/reload`. Loot counts for these five times too, so the second price in the price row can go because of it.
+- **If TSM fails five times,** neither the gold tracker nor the price row asks it again until you log in or type `/reload`. Loot counts for these five times too, so the second price in the price row can go because of it. The second value stays in the gold tracker, but what you loot from then on counts at its vendor price in it, and the note that TSM was off comes.
 - **Older sessions have no value from TSM,** and nothing says why.
 - **With it the gold tracker is higher** and covers more of what is below it.
 

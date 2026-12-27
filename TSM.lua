@@ -1,7 +1,8 @@
 -- Asks the addon TradeSkillMaster, TSM for short, what the items in the bags and looted ones are worth in the auction
 -- house, and says whether it has prices at all. The only file that asks TSM or asks the game about it. It draws nothing
 -- and listens to nothing: Bags.lua calls it in each scan, before it hands the items on, and Tracker.lua for each looted
--- item that it counts. Both share the prices that are known and the limit of errors.
+-- item that it counts. Both share the prices that are known and the limit of errors. When that is reached, it tells the
+-- pages of the options, because nobody else would.
 -- Nothing in here may reach the vendor price: every question to TSM goes through ask, which lets no error out.
 
 local _, ns = ...
@@ -30,6 +31,10 @@ local function ask(name, ...)
   local hasWorked, answer = pcall(func, ...)
   if hasWorked then return answer end
   errors = errors + 1
+  if errors == MAX_ERRORS then -- from now on both switches are gray
+    -- Not at once: a page may be asking right now, or looted items may be counted.
+    C_Timer.After(0, function() ns.drawOptions() end) -- from Options.lua, which loads later
+  end
   return nil, true
 end
 
