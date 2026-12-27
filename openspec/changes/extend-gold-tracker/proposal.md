@@ -4,7 +4,7 @@ The gold tracker says how much an hour brought in, but not what it was made of, 
 
 ## What Changes
 
-**Planned and built on 2026-12-27, groups 1 to 9.** Left are the looks in the game, group 10, after a release. The owner ordered the plan. The main session has looked at [mockup.html](mockup.html) as a picture and takes every recommendation of [build-sheet.md](build-sheet.md) as it stands.
+**Planned and built on 2026-12-27, groups 1 to 9. It goes out as v0.0.15-alpha on the same day, on the owner's order.** The owner's looks in the game (group 10) are still to come. The owner ordered the plan, and then: "Release it". The main session has looked at [mockup.html](mockup.html) as a picture and takes every recommendation of [build-sheet.md](build-sheet.md) as it stands.
 
 - **A list of every income.** A new window, "Loot of This Session", has one line for each coin and item that the game reports: time with seconds, icon, name, count and value, the newest on top. It opens with a small button in front of "Total" in the large gold tracker, and for a saved session with a click on its row in the gold history.
 - **Nothing in the list moves while the player reads.** New loot waits, and "3 new" says so.
@@ -19,7 +19,7 @@ Not part of this change:
 - Taking off the cut of the auction house, a choice of the TSM price, or reading prices anew for loot that is already counted.
 - A way to the list from the small form, the menu of the gear, the minimap or the chat.
 - A list or a second value for the XP tracker. It only gets the room.
-- The release. It waits for the owner's word.
+- The release. The owner ordered it on 2026-12-27.
 
 **Builds on** `space-price-row` and everything before it, all built and released, none archived.
 

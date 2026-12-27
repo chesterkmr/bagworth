@@ -1,4 +1,4 @@
-## v0.0.15-alpha (unreleased)
+## v0.0.15-alpha
 
 For WoW Forever. **The gold tracker now lists every coin and item that you loot, each with its time.** If you have the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short, it also shows what your loot is worth at the auction house. And in both trackers and both histories nothing touches any more.
 
@@ -53,6 +53,18 @@ After the update, restart the game completely: this version has new files, and `
 - **The gold tracker can get wider while it is open,** with more than 88,888 gold and from 100 hours on.
 - **Every session in the gold history has a tooltip now.** Its last line says what a click does.
 
+### Install
+
+1. Download `Baggregate-v0.0.15-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one and restart the game completely, whatever version you come from, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept, and from this version on the lists of loot too, within the limits above. Only if you come from v0.0.10-alpha or older, what you chose in Filter and the side of the bag panel no longer count. A session is paused after the restart until you press Resume. If you come from v0.0.4-alpha or older, the tracker of a session opens once.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an amount in the list of loot looks wrong, add a screenshot of the list with that line, and one of the line in the chat. If the value from TSM in the gold tracker looks wrong, add a screenshot of the list with the line of the item, and one of the item's tooltip. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says. If a price in the line "TSM" of the price row looks wrong, report the name of the item and what TSM's own tooltip says, and add a screenshot. If parts of the price row touch each other or stick out of it, add a screenshot, and say which "Size" and "Text Size" you have chosen in the game's options.
+
 ## v0.0.14-alpha
 
 For WoW Forever. **Nothing in the price row touches any more.** Coins, words, signs, rings and the gear have clear room around them, with one price and with two, above combined and above separate bags. In v0.0.13-alpha coins could lie over the rings, and signs could stick out of the row.
@@ -80,18 +92,6 @@ If you update from v0.0.13-alpha, `/reload` is enough: this version has no new f
 - **Above a separate bag the letters can be smaller than before,** at sizes from 110% on and at large Text Sizes. With two prices from about 100 gold on, neither of the two settings makes them larger there.
 - **Point at the sign itself.** The free strips above and below it no longer count as the sign.
 - **Above a separate bag there is a narrow gap** between the types and the rarities. When the mouse crosses it slowly, the bags look normal for a moment.
-
-### Install
-
-1. Download `Baggregate-v0.0.14-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one. If you come from v0.0.13-alpha, type `/reload`. If you come from an older version, restart the game completely, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept. Only if you come from v0.0.10-alpha or older, what you chose in Filter and the side of the bag panel no longer count. After `/reload` a running session goes on, after a restart it is paused until you press Resume. If you come from v0.0.4-alpha or older, the tracker of a session opens once.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says. If a price in the line "TSM" looks wrong, report the name of the item and what TSM's own tooltip says, and add a screenshot. If parts of the price row touch each other or stick out of it, add a screenshot, and say which "Size" and "Text Size" you have chosen in the game's options.
 
 ## v0.0.13-alpha
 
@@ -336,43 +336,3 @@ For WoW Forever. This version lets you make both trackers small, brings them bac
 - **If you never drag the panel**, it opens beside the game's own bags where it did before. If another addon has moved your bags, it may stand somewhere else now: right of them or below them instead of over them, or above them in line with their left edge instead of their right one.
 - **What the panel can cover:** another window of this addon, if the panel lands on it, until you drag one of the two. And above the bags on a low screen, a fifth or sixth item quality can push it over their top edge until you open them again, as before.
 - **The history** may now open to the right of a gold tracker in the right half of the screen, instead of over the bag panel or a bag. If there is no room on either side, it covers the tracker.
-
-## v0.0.4-alpha
-
-For WoW Forever. This version tells you what Reset saves and how coins count in a group.
-
-The two reports named under v0.0.3-alpha led to this version: that the gold tracker counted loot of another group member, and that a session was missing from the history. Neither is confirmed. What is counted and what is saved has not changed. The windows only say more about it.
-
-- **Reset in the gold tracker** says whether the session was saved to the history, and if not, why: it was under one minute, nothing was counted, or it made less than 1 copper per hour. The line stays until the next Start, `/reload` or logout. Pointing at Reset tells you beforehand about the first two reasons.
-- **The history** names the same two reasons, as long as it holds fewer than five sessions and there is room.
-- **Coins in a group:** from your first share of group coins until Reset, the gold tracker says "Coins: your share, whoever loots." The line comes after the first minute, and not while the window says that some loot could not be counted. As before, only your share is meant to count. A session you started with an older version says so only from the next share on.
-- **Reset in the XP tracker:** pointing at it says that XP sessions are not saved yet.
-
-## v0.0.3-alpha
-
-For WoW Forever. This version brings the XP tracker, and windows that open side by side.
-
-**Known problems of the gold tracker:** two were reported, and neither is confirmed: that it counted loot of another group member, and that a session was missing from the history. In a group, your share of the coins counts, whoever loots. A session under one minute or without counted loot is not saved, and Reset does not say so.
-
-- **XP tracker**, a new window that measures how fast you level. Open it with the new XP button on the bag panel or with `/baggregate xp`, and press Start. It shows your XP per hour, how long the next level will take, and how much rested XP you have left. Like the gold tracker, it opens by itself after login or `/reload` if it still has a session.
-- **Kills, Quests and Other** show where the XP came from: dead creatures, finished quests, and everything else. **Total** is meant to be exactly what your XP bar gains while the session runs. Discoveries have no row of their own and count as Other. The bonus for rested XP or a group might end up there too.
-- **Reset does not save an XP session yet.** It throws the session away without asking. Only gold sessions go to the history.
-- **Gold** is the new name of the Tracker button on the bag panel. `/baggregate tracker` still works. The panel is a little wider to fit both buttons.
-- **Windows open side by side** instead of on top of each other, as long as there is room. A window you have dragged should still open where you left it.
-
-## v0.0.2-alpha
-
-For WoW Forever. This version brings the history, and a colored glow for the items in your bags.
-
-- **Point at a row** and its items now glow in the color of their quality, gray and white ones white, to make them easier to see.
-- **History**, a new button in the tracker, opens a list of your finished farming sessions, with your best gold per hour on top. Reset now saves the session there instead of throwing it away. Sessions under a minute or without loot are left out. All your characters share the list. To delete a session, point at its row and click the red X; the game asks first.
-
-## v0.0.1-alpha
-
-The first alpha, for WoW Forever.
-
-- **A panel beside your bags** opens and closes with them. It shows the vendor price of what you carry: the total, and one row per item quality.
-- **Point at a row** and its items glow in the game's open bags, while the other slots go dark.
-- **Filter** leaves out the qualities you do not want to count. The choice is saved for all your characters.
-- **`/baggregate`** shows or hides the panel, also while the bags are closed.
-- **`/baggregate tracker`**, or the Tracker button on the panel, opens a window that measures a farming session: the coins and items you loot, at vendor prices, and your gold per hour. You start, pause and reset it, and each character has its own. In Korean it counts only coins.
