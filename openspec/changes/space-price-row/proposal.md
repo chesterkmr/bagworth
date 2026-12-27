@@ -15,7 +15,7 @@ Three things together caused it. The plate was the game's art, whose transparent
 - **The sum stands in the middle as the player sees it,** with its coins counted where they are drawn, and the gear stands in the middle of its line.
 - **The row stands 12 above the bags instead of 8** and is higher, 58 above combined bags with the 12 signs of the start, with one price as with two.
 - **The switch "TradeSkillMaster (TSM)" stands directly below "Size"** on the page "Price Row", no longer at its lower end. It does the same as before.
-- **A test keeps the distances.** It measures every pair of neighbours in about 200,000 cases, and fails if one of them is too near.
+- **A test keeps the distances.** It measures every pair of neighbours in about 280,000 cases, and fails if one of them is too near.
 
 Not part of this change:
 - An entry for TSM in the menu of the gear.
@@ -63,7 +63,7 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 
 **What the player loses or is not told**
 
-1. **The row is higher and stands 4 further up, so it covers more of the world, the minimap or other windows.** With one price and less than 10 gold it is 58 instead of 36. With little room above the bags it gets smaller or goes beside them sooner. Nothing says so (1).
+1. **The row is higher and stands 4 further up, so it covers more of the world, the minimap or other windows.** With one price and less than 10 gold it is 58 instead of 36. With little room above the bags it gets smaller or goes beside them sooner. Nothing says so (1). **With the bank open there can now be no free place where v0.0.13-alpha still found one, and the row then lies over the upper left corner of the bags.** `bughunter` found it on 2026-12-27 in 108 of 44,064 layouts, nearly all on 4:3 and 16:10 screens. On 16:9 it takes the interface at 115%, a wide bank and 112 to 120 slots.
 2. **With 121 to 130 slots in combined bags, at an interface scale of 100%, the row now stands left of the bags also with one price.** Until now it stood above them at 80%, and only the row with two prices stood beside them.
 3. **The row reaches the lower edge of the minimap from about 61 slots on,** at an interface scale of 100%, and no longer only from about 72.
 4. **Size 125% with two prices now takes three lines of signs, 103 instead of 68** (2). Size 150% with one price and less than 10 gold takes three lines too, 123 instead of 78.

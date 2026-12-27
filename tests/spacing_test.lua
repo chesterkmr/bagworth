@@ -139,7 +139,7 @@ local ns = {
     quest = "Quest Items", key = "Key", bag = "Bags", junk = "Other gray items", other = "Everything else",
   },
   scale = function(value) return value * state.textSize end,
-  addTooltip = function() end, drawPicture = function() end,
+  addTooltip = function() end, drawPicture = function() end, sizes = { LOADING_ALPHA = 0.5 },
 }
 function ns.measureWidest(fontString, texts)
   local width = 0
@@ -271,7 +271,8 @@ local function measureRow(keys, typeCount)
     local left, top = getCorner(frame)
     sign.what, sign.isType = "the sign of " .. keys[index], index <= typeCount
     sign.x, sign.y = left + frame.width / 2, top + frame.height / 2
-    isBelow = isBelow or sign.y - RADIUS > texts[textCount].bottom
+    -- Only the first one tells, because the third line of signs beside the price can begin below it too.
+    if index == 1 then isBelow = sign.y - RADIUS > texts[textCount].bottom end
     expectInLine(sign, sign.x - RADIUS, sign.x + RADIUS, sign.y - RADIUS, sign.y + RADIUS)
     for before = 1, index - 1 do
       local other = signs[before]
@@ -307,7 +308,8 @@ local function measureRow(keys, typeCount)
 end
 
 -- The words of the row as the mockup has them. In German and Russian the quest items are pointed at if their sign is in
--- the row, because they have the longest name.
+-- the row, because they have the longest name. In English each sum is played without a sign that is pointed at, and
+-- then with the one that has the widest name, Quest Items left out.
 local LANGUAGES = {
   { name = "English", sellPrice = "Sell Price", vendor = "Vendor", usable = "Consumables", quest = "Quest Items" },
   { name = "German", sellPrice = "Verkaufspreis", vendor = "Händler", usable = "Verbrauchbares",
@@ -322,15 +324,27 @@ local SUMS = { -- a vendor's and that of TSM. The first two are those of the own
   { HUGE, 0 }, { 0, 0 }, { gold(8), gold(20) }, { gold(8, 80), gold(20, 0, 5) },
 }
 
-local function newSummary(sums, prices)
+local NO_SUMS = 6 -- the pair without any. The middle is narrowest then.
+
+-- sums: of one item, nil for none. key: of the sign that it belongs to, left out for Quest Items. isLoading: whether
+-- there is another item whose price the game has not told yet
+local function newSummary(prices, sums, key, isLoading)
   local items = { hasTSM = prices == 2 or nil }
-  if sums then items[1] = { quality = 1, kind = "quest", count = 1, price = sums[1], tsmPrice = sums[2] } end
+  if sums then
+    local isRarity = type(key) == "number"
+    items[1] = {
+      quality = isRarity and key or 1, kind = not isRarity and key or "quest", count = 1,
+      price = sums[1], tsmPrice = sums[2],
+    }
+  end
+  if isLoading then table.insert(items, { quality = 1, kind = "quest", count = 1 }) end
   return ns.sumUp(items)
 end
-local summaries, noItems = { {}, {} }, {}
+local summaries, noItems, someLoad, allLoad = { {}, {} }, {}, {}, {}
 for prices = 1, 2 do
-  for index, sums in ipairs(SUMS) do summaries[prices][index] = newSummary(sums, prices) end
-  noItems[prices] = newSummary(nil, prices)
+  for index, sums in ipairs(SUMS) do summaries[prices][index] = newSummary(prices, sums) end
+  noItems[prices] = newSummary(prices)
+  someLoad[prices], allLoad[prices] = newSummary(prices, SUMS[1], nil, true), newSummary(prices, nil, nil, true)
 end
 
 local caseCount = 0
@@ -343,9 +357,9 @@ local function playSums(now, keys, prices)
     width = now.bags / now.size, left = now.types, right = now.rarities, textSize = state.textSize, size = now.size,
     prices = prices,
   }
-  local function look(summary, what)
+  local function look(what, summary, key) -- key: of the sign that is pointed at
     now.what = what
-    ns.fillPriceRow(row, summary, pointed)
+    ns.fillPriceRow(row, summary, key)
     measureRow(keys, now.types)
     caseCount = caseCount + 1
   end
@@ -355,10 +369,21 @@ local function playSums(now, keys, prices)
     local plan = ns.layOutPriceRow(input)
     plan.prices, plan.nameWidth, plan.sumWidth = need.prices, need.nameWidth, need.sumWidth
     ns.arrangePriceRow(row, plan)
-    look(summary, "sums " .. index)
+    look("sums " .. index, summary, pointed)
     if index == 1 then
-      look(summaries[prices][2], "too wide a sum") -- as while the player points at a sign
-      if not state.isColorblind then look(noItems[prices], "nothing in the bags") end -- a sentence, without coins
+      look("too wide a sum", summaries[prices][2], pointed) -- as while the player points at a sign
+    end
+    if now.other then
+      look("pointing at " .. now.other, newSummary(prices, SUMS[index], now.other), now.other)
+    end
+    if not state.isColorblind then -- these words look the same in colorblind mode
+      if index == 1 then
+        look("nothing in the bags", noItems[prices], pointed)
+        look("some of it loads", someLoad[prices])
+      elseif index == NO_SUMS then
+        look("all of it loads", allLoad[prices])
+        if keys[1] then look("none of this sign", summary, keys[1]) end -- Weapons or Poor, and no item is either
+      end
     end
   end
 end
@@ -374,6 +399,11 @@ for _, types in ipairs({ 0, 1, 3, 6, 7, 13 }) do
     for _, language in ipairs(LANGUAGES) do
       globals.SELL_PRICE, globals.BATTLE_PET_SOURCE_3 = language.sellPrice, language.vendor
       ns.signNames.usable, ns.signNames.quest = language.usable, language.quest
+      local other, widest = nil, 0
+      for _, key in ipairs(language.pointed and {} or keys) do
+        local width = getWordWidth(ns.getSignName(key))
+        if key ~= "quest" and width > widest then other, widest = key, width end
+      end
       for _, textSize in ipairs({ 6 / 7, 1, 8 / 7, 10 / 7, 12 / 7, 2 }) do
         state.textSize = textSize
         for _, isColorblind in ipairs({ false, true }) do
@@ -381,7 +411,9 @@ for _, types in ipairs({ 0, 1, 3, 6, 7, 13 }) do
           for _, bags in ipairs({ 430, 178 }) do
             for _, size in ipairs({ 0.8, 0.9, 1, 1.1, 1.25, 1.5 }) do
               for prices = 1, 2 do
-                local now = { bags = bags, size = size, types = types, rarities = rarities, language = language }
+                local now = {
+                  bags = bags, size = size, types = types, rarities = rarities, language = language, other = other,
+                }
                 function case()
                   return ("%d wide, size %d%%, Text Size %.2f, %d + %d signs, %d price%s, %s, %s, %s"):format(bags,
                     size * 100, textSize, types, rarities, prices, prices == 1 and "" or "s",

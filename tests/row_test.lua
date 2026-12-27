@@ -2555,9 +2555,10 @@ for _, order in ipairs(ORDERS) do
   assert(sign == nil or sign:IsMouseOver(), "a sign is pointed at that is not under the mouse")
 end
 
--- "Poorer again": two lines stay until the row opens anew, a bag opens or closes, or a setting changes. Defaults also
--- bring the twelfth sign back, for which one line is never enough at 100%. So there the row begins at 150%, where the
--- price needs 131.7 of 130.67 beside three lines of signs, and stands above them.
+-- "Poorer again": two lines stay until the row opens anew, a bag opens or closes, or a setting changes. Defaults
+-- would also bring the twelfth sign back, for which one line is never enough at 100%, or change the size. So there
+-- nothing is chosen, and only the room can change the lines: at a Text Size of 200% the sum is 255 + 8.4 wide, and
+-- beside two lines of signs the middle has 226, beside three 274.
 for name, act in pairs({
   ["the row opens anew"] = function(game)
     game.typeCommand()
@@ -2575,8 +2576,10 @@ for name, act in pairs({
   ["the settings are reset"] = function(game) game.ns.resetRowSettings() end,
 }) do
   local isReset = name == "the settings are reset"
-  local before, after = isReset and "2 below" or TWO_LINES, isReset and TWO_LINES or ONE_LINE
-  local game = newRow({ bags = { [0] = "sg" }, saved = { rowSigns = withoutPoor(), rowSize = isReset and 150 or nil } })
+  local before, after = isReset and "3 beside" or TWO_LINES, isReset and TWO_LINES or ONE_LINE
+  local game = newRow({
+    bags = { [0] = "sg" }, textSize = isReset and 2 or 1, saved = not isReset and { rowSigns = withoutPoor() } or nil,
+  })
   game.openBags(ALL_BAGS)
   game.setBags({ [0] = "s-" })
   expectEqual("poorer again, sum", game.read(), "Sell Price | 4()")

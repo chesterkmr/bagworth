@@ -481,6 +481,9 @@ for _, size in ipairs({ 100, 110, 125, 150 }) do
   expectSpot("too large for the room, " .. size, newBags(115, { { "bags", COMBINED, 603 } }, { size = size }),
     { "above", "bags", 0.9, 747.25, 615, 430, 34.2 })
 end
+-- "Too large for the room": 72 are free, which is just enough for 100%.
+expectSpot("size 150% with room for 100%", newBags(100, { { "bags", COMBINED, 696 } }, { size = 150 }),
+  { "above", "bags", 1, 925.33, 708, 430, 58 })
 expectSpot("never larger than chosen", newBags(100, { { "bags", COMBINED, 435 } }, { size = 80 }),
   { "above", "bags", 0.8, 925.33, 447, 430, 30.4 })
 

@@ -67,7 +67,7 @@ The loop:
 - `tests/row_layout_test.lua`: checks both rules of `RowLayout.lua`, and what the coins add to a sum
 - `tests/highlight_test.lua`: checks `Highlight.lua` with stand-ins for the game's frames: what lies over the slots while the player points at a sign
 - `tests/row_test.lua`: checks the price row: its signs and texts, one price and two, its settings, pointing, where it stands, when it opens and closes, dragging it, and the menu of the gear, with every file of the TOC loaded
-- `tests/spacing_test.lua`: checks that nothing in the price row touches: draws it in about 200,000 cases, measures each two parts as the player sees them, and compares them with least distances of its own, with the stand-ins of `tests/own_frames.lua`
+- `tests/spacing_test.lua`: checks that nothing in the price row touches: draws it in about 280,000 cases, measures each two parts as the player sees them, and compares them with least distances of its own, with the stand-ins of `tests/own_frames.lua`
 - `tests/button_test.lua`: checks the button with the coin: its look, place, clicks and tooltip, also while the game closes and reopens the bags, with the stand-ins of `tests/own_frames.lua`
 - `tests/leftovers_test.lua`: checks what `Leftovers.lua` counts as left over from a quest, above all what must not count, and the numbers of `GuardList.lua`, with the stand-ins of `tests/own_frames.lua`
 - `tests/signs_test.lua`: checks the signs on the items: their look, place and work, and the line in the tooltip, with every file of the TOC loaded

@@ -19,7 +19,7 @@ If you update from v0.0.13-alpha, `/reload` is enough: this version has no new f
 
 - **The row is higher and stands a little further above the bags,** so it covers more of what is there. At size 100% and with normal letters, the 12 signs that are in the row at first now stand in two lines above combined bags, with one price and with two. Before, they stood in one line with a small price. Nothing in the game says so.
 - **The row reaches the minimap sooner.** With the game's interface at 100% it covers the lower edge of the minimap from about 61 slots in combined bags on. Before, it was about 72.
-- **With 121 to 130 slots in combined bags** and the game's interface at 100%, the row now stands left of the bags with one price too, and not only with two. With little room above the bags it also gets smaller sooner.
+- **With 121 to 130 slots in combined bags** and the game's interface at 100%, the row now stands left of the bags with one price too, and not only with two. With little room above the bags it also gets smaller sooner, and while the bank is open it lies over the upper left corner of the bags in a few more cases, nearly all of them on narrow screens.
 - **Large sizes can have one more line of signs:** above combined bags 125% with two prices, and 150% with one small price.
 - **Above a separate bag,** three types and three rarities now stand in two lines and no longer in one.
 - **Above a separate bag the letters can be smaller than before,** at sizes from 110% on and at large Text Sizes. With two prices from about 100 gold on, neither of the two settings makes them larger there.
