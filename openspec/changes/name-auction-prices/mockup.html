@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: name-auction-prices, mockup to try</title>
+<style>
+/* One CSS pixel is one UI unit. */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 32px 48px; width: 1500px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 0 0 2px; } p { margin: 0 0 10px; max-width: 960px; }
+section { margin-top: 38px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.stage { background: linear-gradient(170deg, #5f7a63, #4a5a48 45%, #6e5e44); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px 26px; align-items: flex-end; }
+.stage + .stage { margin-top: 12px; }
+figure { margin: 0; }
+figcaption { font: 600 13px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-bottom: 10px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; }
+svg { display: block; overflow: visible; user-select: none; }
+svg text { white-space: pre; } svg * { pointer-events: none; } svg [data-act] { pointer-events: all; }
+.friz { font-family: "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif; font-weight: 600; }
+.num { font-family: "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", Arial, sans-serif; font-weight: 700; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 10px; align-items: center; font: 600 13px system-ui, sans-serif; }
+.controls span { display: inline-flex; gap: 4px; align-items: center; }
+.controls button { font: inherit; padding: 5px 10px; border: 1px solid #a79f92; background: #fff; color: #2a2520; border-radius: 4px; cursor: pointer; }
+.controls button[aria-pressed=true] { background: #2a4d63; border-color: #2a4d63; color: #fff; }
+button:focus-visible { outline: 3px solid #27bfff; }
+#live { cursor: default; }
+.slots { display: flex; gap: 5px; } .slots i { width: 37px; height: 37px; background: #131211; box-shadow: inset 0 0 0 1px #4b463f; }
+.paper { background: #fff; border-radius: 4px; padding: 10px 14px; } table { border-collapse: collapse; font-size: 13px; } th, td { text-align: left; vertical-align: top; padding: 5px 22px 5px 0; border-bottom: 1px solid #ddd5c8; } td:first-child { max-width: 430px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5a5854"/><stop offset=".6" stop-color="#34322f"/><stop offset="1" stop-color="#262422"/></linearGradient>
+  <linearGradient id="redUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3221a"/><stop offset=".45" stop-color="#7a130d"/><stop offset="1" stop-color="#4e0805"/></linearGradient>
+  <linearGradient id="redOver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d23b2d"/><stop offset=".45" stop-color="#9c1c14"/><stop offset="1" stop-color="#6b0d08"/></linearGradient>
+  <linearGradient id="redDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c0503"/><stop offset="1" stop-color="#651009"/></linearGradient>
+  <linearGradient id="grayUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5a5a"/><stop offset="1" stop-color="#2b2b2b"/></linearGradient>
+  <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".35" stop-color="#000" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".52"/></linearGradient>
+  <linearGradient id="lit" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".02" stop-color="#fff" stop-opacity=".2"/><stop offset=".98" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9a77c" stop-opacity="0"/><stop offset=".2" stop-color="#b9a77c"/><stop offset=".8" stop-color="#b9a77c"/><stop offset="1" stop-color="#b9a77c" stop-opacity="0"/></linearGradient>
+  <linearGradient id="thumb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f8a80"/><stop offset=".4" stop-color="#cfc9bb"/><stop offset="1" stop-color="#77726a"/></linearGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#ffdea0" stop-opacity=".42"/><stop offset=".6" stop-color="#d6be92" stop-opacity=".17"/><stop offset="1" stop-color="#d6be92" stop-opacity="0"/></radialGradient>
+  <linearGradient id="coing" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#f2b81f"/><stop offset="1" stop-color="#a96a08"/></linearGradient>
+  <linearGradient id="coins" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#b9c0c7"/><stop offset="1" stop-color="#6d757d"/></linearGradient>
+  <linearGradient id="coinc" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#ffcf9f"/><stop offset=".45" stop-color="#c9723a"/><stop offset="1" stop-color="#7a3a14"/></linearGradient>
+</defs></svg>
+
+<header>
+  <h1>Baggregate: "Auction" instead of "TSM"</h1>
+  <p>Change <code>name-auction-prices</code>. The second price gets a name that says what it is. Where it comes from, a tooltip says on pointing at it. No number, no place and no color changes. The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit.</p>
+  <p class="warn"><b>This is an approximation.</b> The game's frame, icons, pointer and fonts are not copied here. They are redrawn by hand, so fonts, art and colors differ in the game. Every text is squeezed or stretched to the width that was measured in the game or worked out from it. Where the game breaks the lines of a tooltip is not known, so tooltips can be a little wider or higher. Characters, items and prices are made up, and all sums add up.</p>
+</header>
+
+<section>
+  <h2>Try it</h2>
+  <p>Move the mouse onto everything that says "Auction". Something drops every four seconds: the sums grow, and no tooltip flickers. Then move across the signs of the price row, from one side to the other: no tooltip gets in the way. The arrow beside the X makes the tracker small, the button in front of "Total" opens and closes the list, and Pause stops the loot. The other buttons do nothing here. Text above 100% closes the list, because the picture has no room for it.</p>
+  <div class="controls" id="controls"></div>
+  <div class="stage" id="live"></div>
+</section>
+<main id="page"></main>
+<script>
+// ==== widths, as measured in the owner's two screenshots of v0.0.13-alpha (build sheet of space-price-row) ====
+// Money: height 15, Arial Narrow with an outline. Words: height 10, Friz Quadrata.
+const DIGIT = 7.5, BLANK = 4.1, COIN = 17.75, COIN_AT = 4.1, COIN_W = 12.8, COIN_H = 12, DIGIT_H = 10.8; // BLANK: also a comma, a colon, a dash
+const WIDER = 1.4, OVER = 2.7; // for each coin: its sum is drawn 1.4 wider than the client tells, and 2.7 beyond its right end
+const UNIT = { g: 7.5, s: 6.8, c: 6.8 };
+const LETTERS = { " ": 278, "\"": 355, "'": 191, "(": 333, ")": 333, ",": 278, "-": 333, ".": 278, ":": 278, "/": 278, A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611, c: 500, f: 278, i: 222, j: 222, k: 500, l: 222, m: 833, r: 333, s: 500, t: 278, v: 500, w: 722, x: 500, y: 500, z: 500 };
+const up = value => Math.ceil(value - .01);
+const friz = (text, size) => [...text].reduce((sum, sign) => sum + (LETTERS[sign] ?? 580), 0) / 1000 * size * (/^[A-Z]+$/.test(text) ? 1.03 : 1.1);
+const digits = (text, size) => [...text].reduce((sum, sign) => sum + (/\d/.test(sign) ? DIGIT : BLANK), 0) * size / 15;
+
+// A sum as the game writes it: its glyphs, how wide it is drawn, and how wide the client says it is.
+// only: "g", "s" or "c" for the part of one coin column, which is empty for none.
+const sumOf = (copper, height, cb, only) => {
+  let parts = [[Math.floor(copper / 10000), "g"], [Math.floor(copper / 100) % 100, "s"], [copper % 100, "c"]].filter(([value, unit]) => value || !copper && unit === "c");
+  if (only) parts = parts.filter(([, unit]) => unit === only);
+  const k = height / 15, glyphs = [];
+  let x = 0;
+  parts.forEach(([value, unit], index) => {
+    if (index) x += BLANK * k;
+    const written = value.toLocaleString("en-US");
+    glyphs.push({ s: written + (cb ? unit : ""), x, w: digits(written, height) + (cb ? UNIT[unit] * k : 0) }); x += glyphs[glyphs.length - 1].w;
+    if (!cb) { glyphs.push({ coin: unit, x: x + COIN_AT * k, w: COIN_W * k, h: COIN_H * k }); x += COIN * k; }
+  });
+  const coins = cb ? 0 : parts.length;
+  return { k, glyphs, coins, drawn: x, told: up(x - WIDER * k * coins) };
+};
+
+// ==== parts of a plan: everything a window draws, with its place in UI units from the upper left corner of the frame ====
+const GOLD = "#ffd100", WHITE = "#ffffff", OTHER = "#b3b3b3", OFF = "#808080", GREEN = "#1eff00";
+const QUALITY = ["#9d9d9d", "#ffffff", "#1eff00", "#0070dd", "#a335ee", "#ff8000"];
+const newPlan = (w, h) => ({ w, h, parts: [] });
+const put = (plan, part) => (plan.parts.push(part), part);
+let group = 0; // glyphs of one text or one sum belong together
+const word = (plan, s, x, y, size, o = {}) => { // y: the middle of its line. a: "l", "c" or "r"
+  const w = o.f === "num" ? digits(s, size) : friz(s, size);
+  return put(plan, { k: "t", s, x: o.a === "r" ? x - w : o.a === "c" ? x - w / 2 : x, y, w, size, c: o.c ?? WHITE, f: o.f ?? "friz", al: o.al ?? 1, id: o.id ?? s, g: ++group });
+};
+const money = (plan, copper, x, y, size, o = {}) => {
+  const m = sumOf(copper, size, o.cb, o.only), g = ++group;
+  const left = o.a === "c" ? x - m.drawn / 2 : o.a === "l" ? x : x - m.drawn;
+  for (const glyph of m.glyphs) {
+    if (glyph.coin) put(plan, { k: "coin", u: glyph.coin, x: left + glyph.x, y: y - glyph.h / 2, w: glyph.w, h: glyph.h, al: o.al ?? 1, id: o.id ?? "sum", g });
+    else put(plan, { k: "t", s: glyph.s, x: left + glyph.x, y, w: glyph.w, size, c: WHITE, f: "num", al: o.al ?? 1, id: o.id ?? "sum", g });
+  }
+  return left;
+};
+const rect = (plan, x, y, w, h, c, o = {}) => put(plan, { k: "r", x, y, w, h, c, ...o });
+const art = (plan, name, x, y, w, h, o = {}) => put(plan, { k: "art", name, x, y, w, h, ...o });
+const hit = (plan, x, y, w, h, act) => put(plan, { k: "hit", x, y, w, h, act });
+const strip = (plan, x, y, w, h, o = {}) => art(plan, "strip", x, y, w, h, o);
+const button = (plan, s, x, y, w, h, t, o = {}) => {
+  art(plan, "red", x, y, w, h, { look: o.look ?? "", id: `button ${s}`, solid: true });
+  const down = o.look === "down" || o.look === "open";
+  word(plan, s, x + w / 2 + (down ? 1 : 0), y + h / 2 + (down ? 1 : 0), 12 * t, { a: "c", c: o.look === "off" ? OFF : o.look === "over" ? WHITE : GOLD, id: "inside" });
+  if (o.act) hit(plan, x, y - 1, w, h + 2, o.act);
+};
+const titleSize = t => 12 * (1 + (t - 1) / 2);
+const windowFrame = (plan, title, t, o = {}) => {
+  plan.parts.unshift({ k: "art", name: "frame", x: 4, y: 0, w: plan.w - 4, h: plan.h });
+  word(plan, title, (plan.w + 6) / 2, 11, titleSize(t), { a: "c", c: GOLD, id: "title" });
+  art(plan, "close", plan.w - 28, -3, 28, 28, { look: o.over === "close" ? "over" : "" });
+  if (o.act) hit(plan, plan.w - 28, -3, 28, 28, `${o.act}-close`);
+  if (o.arrow) { art(plan, o.arrow, plan.w - 56, -3, 28, 28, { look: o.over === "arrow" ? "over" : "" }); if (o.act) hit(plan, plan.w - 56, -3, 28, 28, `${o.act}-form`); }
+};
+const wrap = (s, size, room) => s.split("\n").flatMap(line => line.split(" ").reduce((lines, next) => {
+  const last = lines[lines.length - 1];
+  if (last && friz(`${last} ${next}`, size) > room) lines.push(next); else lines[Math.max(lines.length - 1, 0)] = last ? `${last} ${next}` : next;
+  return lines;
+}, []));
+
+// ==== numbers of the windows ====
+const LEFT = 18, RIGHT = 14, BOTTOM = 14, TITLE = 20;
+const PLAY_ROOM = 26, FROM_PLAY = 8, FROM_PLAY_TO_CLOCK = 12;
+const NUMBER = 24, AMOUNT = 14, NAME = 12, NOTE = 10;
+const NAME_TO_SUM = 6; // from "Auction" to its sum in the line below the number, times the letters
+const LOADING = .65;
+const W = { // the client's words of this window, and ours
+  coins: "Coins", items: "Items", total: "Total", start: "Start", pause: "Pause", resume: "Resume", reset: "Reset", history: "History", sell: "Sell Price", loading: "Retrieving item information", paused: "Paused",
+  vendor: "Vendor", auction: "Auction", noSell: "No sell price", noPrice: "No price", wait: "Loading...", incomplete: "Incomplete", pm: "PM", unknown: "Unknown",
+};
+const SAY = {
+  minute: "Shown after one minute.", lost: "Some loot could not be counted.", share: "Coins: your share, whoever loots.", part: "Auction prices were off for some loot.",
+  saved: "Saved to the history.", short: "Not saved: under one minute.", none: "Not saved: nothing was counted.", little: "Not saved: under 1 copper per hour.", onlyCoins: "Not counted in this language",
+  first: "Only the last 1,000 are listed. The sum counts all.", update: "Loot before the update is not listed. The sum counts it.",
+  old: "No list for this session. It was saved before Baggregate kept one.", dropped: "No list any more. Only the last 20 sessions keep theirs. The sum stays.",
+  nothing: "Nothing looted yet.", noSession: "No session. Start in the gold tracker begins one.",
+};
+const clock = seconds => [seconds / 3600, seconds / 60 % 60, seconds % 60].map(part => String(Math.floor(part)).padStart(2, "0")).join(":");
+const perHour = (copper, seconds) => { if (seconds < 60) return null; const exact = Math.floor(copper * 3600 / seconds); return exact < 10000 ? exact : exact - exact % 100; };
+
+// ==== the gold tracker ====
+// o: { t, cb, tsm, small, now, words, session: null or { coins, items, tsmItems, seconds, isPaused, isLoading }, note, listOpen, historyOpen, over, act }
+// tsm: whether there are auction prices and the switch is on. point: "line" or "row", what the mouse is on. The plan keeps both places in areas
+const trackerPlan = o => {
+  const t = o.t ?? 1, s = o.session, w = { ...W, ...o.words }, cb = o.cb, wider = cb ? 0 : WIDER * AMOUNT * t / 15;
+  const names = [w.coins, w.items, w.total, ...(o.tsm ? [w.auction] : [])];
+  const col = { name: up(Math.max(...names.map(name => friz(name, NAME * t)))), g: Math.max(sumOf(888880000, AMOUNT * t, cb, "g").told, ...(!s ? [] : [s.coins + s.items, ...(o.tsm ? [s.coins + s.tsmItems] : [])]).map(sum => sumOf(sum, AMOUNT * t, cb, "g").told)) + wider, s: sumOf(8800, AMOUNT * t, cb, "s").told + wider, c: sumOf(88, AMOUNT * t, cb, "c").told + wider };
+  const red = words => up(Math.max(...words.map(each => friz(each, NAME * t)))) + 28, mainW = red([w.start, w.pause, w.resume]), resetW = red([w.reset]), historyW = red([w.history]);
+  const notes = [SAY.minute, SAY.lost, SAY.share, SAY.saved, SAY.short, SAY.none, SAY.little, ...(o.tsm ? [SAY.part] : [])];
+  const written = s ? clock(s.seconds) : "--", clockW = up(digits(s && s.seconds >= 360000 ? "000:00:00" : "00:00:00", AMOUNT * t));
+  const side = Math.max(PLAY_ROOM + FROM_PLAY_TO_CLOCK, 8 + friz(w.paused, titleSize(t)));
+  const content = Math.ceil(Math.max(220, 24 + 8 + col.name + 16 + col.g + 8 + col.s + 8 + col.c, mainW + 8 + resetW + 16 + historyW, ...notes.map(note => friz(note, NOTE * t)), 32 + Math.max(...[w.sell, w.loading, SAY.onlyCoins].map(note => friz(note, NOTE * t))), clockW + 2 * side));
+  const plan = newPlan(LEFT + content + RIGHT, 0), x0 = LEFT, xr = LEFT + content, middle = LEFT + content / 2, al = s?.isLoading ? LOADING : 1;
+  const running = s && !s.isPaused, rate = s ? perHour(s.coins + s.items, s.seconds) : null, tsmRate = s && o.tsm ? perHour(s.coins + s.tsmItems, s.seconds) : null;
+  const numberH = NUMBER * t + 2, lineH = AMOUNT * t + 2, topH = numberH + (o.tsm ? lineH : 0) + lineH;
+
+  plan.areas = {};
+  const point = (name, x, top, wide, high) => { plan.areas[name] = { x, y: top, w: wide, h: high }; if (o.point === name) strip(plan, x, top, wide, high); if (o.act) hit(plan, x, top, wide, high, `tracker:${name}`); };
+  let y = TITLE + 8;
+  if (running) art(plan, "light", x0, y - 3, content, topH + 6);
+  if (rate === null) word(plan, "--", middle, y + numberH / 2, NUMBER * t, { f: "num", a: "c", id: "number" });
+  else { // smaller only where it would come nearer than 8 to the button of the small form
+    const room = content - 2 * (PLAY_ROOM + FROM_PLAY), size = Math.min(NUMBER * t, NUMBER * t * room / sumOf(rate, NUMBER * t, cb).drawn);
+    money(plan, rate, middle, y + numberH / 2, size, { a: "c", cb, al, id: "number" });
+  }
+  y += numberH;
+  if (o.tsm) {
+    const size = AMOUNT * t, name = friz(w.auction, NAME * t), sum = tsmRate === null ? digits("--", size) : sumOf(tsmRate, size, cb).drawn, left = middle - (name + NAME_TO_SUM * t + sum) / 2;
+    if (!o.small) point("line", x0 - 6, y, content + 12, lineH);
+    word(plan, w.auction, left, y + lineH / 2, NAME * t, { c: GOLD, id: "Auction beside" });
+    if (tsmRate === null) word(plan, "--", left + name + NAME_TO_SUM * t, y + lineH / 2, size, { f: "num", id: "Auction sum" }); else money(plan, tsmRate, left + name + NAME_TO_SUM * t, y + lineH / 2, size, { a: "l", cb, al, id: "Auction sum" });
+    y += lineH;
+  }
+  word(plan, written, s ? middle - clockW / 2 : middle, y + lineH / 2, AMOUNT * t, { f: "num", a: s ? "l" : "c", id: "clock" });
+  y += lineH;
+
+  if (o.small) {
+    art(plan, running ? "pause" : "play", x0 - 6, TITLE + 8 + topH / 2 - 16, 32, 32, { look: o.over === "main" ? "over" : "", id: "play button", solid: true });
+    if (o.act) hit(plan, x0 - 6, TITLE + 8 + topH / 2 - 16, 32, 32, "main");
+    if (s?.isPaused) word(plan, w.paused, middle + clockW / 2 + 8, y - lineH / 2, titleSize(t), { id: "Paused" });
+    plan.h = TITLE + Math.max(8 + topH, 46) + BOTTOM;
+    windowFrame(plan, "Gold per Hour", t, { arrow: "larger", over: o.over, act: o.act && "tracker" });
+    return plan;
+  }
+
+  // The bar goes by the vendor price
+  const all = s ? s.coins + s.items : 0, share = all ? Math.min(Math.max(s.coins / all, s.coins ? .03 : 0), s.items ? .97 : 1) : 0;
+  art(plan, "groove", x0 - 4, y, content + 8, 29);
+  const barW = content - 4;
+  if (all) { art(plan, "bar", x0 + 2, y + 7, barW, 15, { c: OTHER, dark: s.isPaused }); if (share) art(plan, "bar", x0 + 2, y + 7, barW * share, 15, { c: GOLD, dark: s.isPaused, edge: share < 1 }); }
+  if (s?.isPaused) word(plan, w.paused, middle, y + 14.5, titleSize(t), { a: "c", id: "in the bar" });
+  y += 29;
+  if (o.note) word(plan, o.note, middle, y + NOTE * t / 2, NOTE * t, { a: "c", id: "note" });
+  y += NOTE * t + 4;
+
+  const right = { c: xr, s: xr - col.c - 8, g: xr - col.c - 8 - col.s - 8 };
+  const row = (name, copper, height, extra = {}) => {
+    const mid = y + height / 2;
+    if (extra.flash) strip(plan, x0 - 6, y, content + 12, height, { flash: true });
+    if (extra.icon) art(plan, extra.icon, x0, mid - 12, 24, 24, { c: extra.color, id: "icon", solid: true });
+    word(plan, name, x0 + 32, mid, NAME * t, { c: GOLD });
+    if (copper === null) word(plan, "--", xr, mid, AMOUNT * t, { f: "num", a: "r", id: "sum" });
+    else for (const unit of ["g", "s", "c"]) money(plan, copper, right[unit], mid, AMOUNT * t, { only: unit, cb, al: extra.dims ? al : 1, id: `column ${unit}` });
+    return mid;
+  };
+  const rowH = Math.max(28, AMOUNT * t + 8), plainH = Math.max(24, AMOUNT * t + 8);
+  row(w.coins, s ? s.coins : null, rowH, { icon: "coin", color: GOLD, flash: o.flash === "coins" }); y += rowH;
+  const itemsMid = row(w.items, s ? s.items : null, rowH, { icon: "bag", color: OTHER, dims: true, flash: o.flash === "items" });
+  y = itemsMid + NAME * t / 2 + 3;
+  word(plan, s?.isLoading ? w.loading : w.sell, x0 + 32, y + NOTE * t / 2, NOTE * t, { id: "line under Items" });
+  y += NOTE * t + 6;
+  art(plan, "divider", x0, y, content, 1); y += 2;
+  const totalMid = row(w.total, s ? s.coins + s.items : null, plainH, { dims: true }); y += plainH;
+  {
+    art(plan, "list", x0 + 2, totalMid - 10, 20, 20, { look: o.listOpen ? "open" : o.over === "list" ? "over" : "", id: "list button", solid: true });
+    if (o.act) hit(plan, x0, totalMid - 12, 24, 24, "list");
+  }
+  if (o.tsm) { point("row", x0 - 6, y, content + 12, plainH); row(w.auction, s ? s.coins + s.tsmItems : null, plainH, { dims: true }); y += plainH; }
+  y += 12;
+  const buttonH = Math.max(22, NAME * t + 8);
+  button(plan, running ? w.pause : s ? w.resume : w.start, x0, y, mainW, buttonH, t, { look: o.over === "main" ? "over" : "", act: o.act && "main" });
+  button(plan, w.reset, x0 + mainW + 8, y, resetW, buttonH, t, { look: !s ? "off" : o.over === "reset" ? "over" : "", act: o.act && s && "reset" });
+  button(plan, w.history, xr - historyW, y, historyW, buttonH, t, { look: o.historyOpen ? "open" : o.over === "history" ? "over" : "", act: o.act && "history" });
+  plan.h = y + buttonH + BOTTOM;
+  plan.content = content; plan.columns = right; plan.totalMid = totalMid;
+  windowFrame(plan, "Gold per Hour", t, { arrow: "smaller", over: o.over, act: o.act && "tracker" });
+  return plan;
+};
+
+// ==== the loot of one session ====
+const ROWS = 10, ICON = 20, TIME_TO_ICON = 10, ICON_TO_NAME = 6, NAME_ROOM = 150, NAME_TO_VALUE = 12, VALUE_TO_VALUE = 16;
+const FROM_TSM = 4, THIN = 8;
+const timeOf = (seconds, h12) => { const at = ((Math.floor(seconds) % 86400) + 86400) % 86400, h = Math.floor(at / 3600), rest = clock(at).slice(2); return h12 ? `${String(h % 12 || 12).padStart(2, "0")}${rest} ${h < 12 ? "AM" : W.pm}` : String(h).padStart(2, "0") + rest; };
+const vendorOf = line => line.isLoading ? 0 : line.copper ?? line.item.v * line.n;
+const tsmOf = line => line.isLoading ? 0 : line.copper ?? (line.item.m ?? line.item.v) * line.n;
+const fitName = (s, size, room) => { if (friz(s, size) <= room) return s; let cut = s; while (friz(`${cut}...`, size) > room) cut = cut.slice(0, -1); return `${cut.trimEnd()}...`; };
+// o: { t, cb, h12, tsm, words, lines (the newest first), total, tsmTotal, head: { title, sign, facts: [texts], incomplete }, offset, point, waiting, sentence, note, over, act, flash }
+const listPlan = o => {
+  const t = o.t ?? 1, w = { ...W, ...o.words }, cb = o.cb, lines = o.lines ?? [], two = o.tsm, small = NOTE * t;
+  const timeW = up(friz(o.h12 ? `00:00:00 ${w.pm}` : "00:00:00", small)), nameW = up(NAME_ROOM * (1 + (t - 1) / 2));
+  const wide = values => up(Math.max(sumOf(888888, AMOUNT * t, cb).drawn, ...values.map(value => sumOf(value, AMOUNT * t, cb).drawn), ...[w.noSell, w.noPrice, w.wait, w.sell, w.vendor].map(each => friz(each, small))));
+  const vendorW = wide(lines.filter(line => !line.day).map(vendorOf)), tsmW = two ? wide(lines.filter(line => !line.day).map(tsmOf)) : 0;
+  const head = o.head ?? { title: "", facts: [] }, factsW = head.facts.reduce((sum, fact) => sum + friz(fact, small) + 8 * t, 0);
+  const R = Math.ceil(Math.max(256, timeW + TIME_TO_ICON + ICON + ICON_TO_NAME + nameW + NAME_TO_VALUE + vendorW + (two ? VALUE_TO_VALUE + tsmW : 0), factsW, friz("Loot of This Session", titleSize(t)) + 6, ...[SAY.first, SAY.update].map(note => friz(note, small))));
+  const plan = newPlan(LEFT + R + 18 + 12, 0), x0 = LEFT, xr = LEFT + R, middle = LEFT + (R + 18) / 2, vendorR = two ? xr - tsmW - VALUE_TO_VALUE : xr;
+  const numberH = NUMBER * t + 2, lineH = AMOUNT * t + 2, titleH = NAME * t + 4, factsH = small + 4, has = o.total !== undefined && o.total !== null, al = lines.some(line => line.isLoading) ? LOADING : 1;
+
+  plan.areas = {};
+  const point = (name, x, top, wide, high) => { plan.areas[name] = { x, y: top, w: wide, h: high }; if (o.point === name) strip(plan, x, top, wide, high); if (o.act) hit(plan, x, top, wide, high, `list:${name}`); };
+  let y = TITLE + 8;
+  if (has) art(plan, "light", x0, y - 3, R + 18, numberH + (two ? lineH + FROM_TSM : 0) + titleH + factsH + 6);
+  if (has) money(plan, o.total, middle, y + numberH / 2, Math.min(NUMBER * t, NUMBER * t * R / sumOf(o.total, NUMBER * t, cb).drawn), { a: "c", cb, al, id: "number" });
+  else word(plan, "--", middle, y + numberH / 2, NUMBER * t, { f: "num", a: "c", id: "number" });
+  y += numberH;
+  if (two) {
+    const name = friz(w.auction, NAME * t), sum = has ? sumOf(o.tsmTotal, AMOUNT * t, cb).drawn : digits("--", AMOUNT * t), left = middle - (name + NAME_TO_SUM * t + sum) / 2;
+    point("line", x0 - 6, y, R + 18 + 6, lineH);
+    word(plan, w.auction, left, y + lineH / 2, NAME * t, { c: GOLD, id: "Auction beside" });
+    if (has) money(plan, o.tsmTotal, left + name + NAME_TO_SUM * t, y + lineH / 2, AMOUNT * t, { a: "l", cb, al, id: "Auction sum" }); else word(plan, "--", left + name + NAME_TO_SUM * t, y + lineH / 2, AMOUNT * t, { f: "num", id: "Auction sum" });
+    y += lineH + FROM_TSM;
+  }
+  if (head.title) {
+    const sign = head.sign ? 21 * t : 0, width = friz(head.title, NAME * t) + sign;
+    if (sign) art(plan, head.sign, middle - width / 2, y + titleH / 2 - 9 * t, 18 * t, 18 * t, { id: "zone sign", solid: true });
+    word(plan, head.title, middle - width / 2 + sign, y + titleH / 2, NAME * t, { c: GOLD, id: "place" });
+  }
+  y += titleH;
+  { const gap = 8 * t, width = factsW - gap + (head.incomplete ? gap + 15 + friz(w.incomplete, small) : 0); let x = middle - width / 2;
+    for (const fact of head.facts) { word(plan, fact, x, y + factsH / 2, small, { id: "facts" }); x += friz(fact, small) + gap; }
+    if (head.incomplete) { art(plan, "warn", x, y + factsH / 2 - 6, 12, 12, { id: "warn", solid: true }); word(plan, w.incomplete, x + 15, y + factsH / 2, small, { id: "facts" }); } }
+  y += factsH + 8;
+
+  const headH = small + 8, headY = y + headH / 2; // the names of the columns, and what waits to come in
+  if (lines.length) word(plan, two ? w.vendor : w.sell, vendorR, headY, small, { a: "r", c: GOLD, id: "head" });
+  if (lines.length && two) { point("head", xr - tsmW - 6, y, tsmW + 12, headH); word(plan, w.auction, xr, headY, small, { a: "r", c: GOLD, id: "head" }); }
+  if (o.waiting) {
+    const say = `${o.waiting} new`, width = 17 + 5 + friz(say, small), over = o.over === "new";
+    if (over) strip(plan, x0 - 6, headY - headH / 2, width + 12, headH);
+    art(plan, "up", x0, headY - 5.5, 17, 11, { look: over ? "over" : "", id: "arrow", solid: true });
+    word(plan, say, x0 + 22, headY, small, { c: over ? WHITE : GOLD, id: "new" });
+    if (o.act) hit(plan, x0 - 6, headY - 12, width + 12, 24, "new");
+  }
+  y += headH;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN;
+
+  const rowH = Math.max(24, Math.ceil(AMOUNT * t + 8)), listTop = y, offset = o.offset ?? 0;
+  if (o.act) hit(plan, x0 - 6, y, R + 12, ROWS * rowH, "rows");
+  lines.slice(offset, offset + ROWS).forEach((line, index) => {
+    const top = y + index * rowH, mid = top + rowH / 2;
+    if (line.day) { word(plan, line.day, x0, mid, NAME * t, { c: GOLD, id: "day" }); return; }
+    if (o.point === index) strip(plan, x0 - 6, top, R + 12, rowH);
+    if (o.flash > index) strip(plan, x0 - 6, top, R + 12, rowH, { flash: true });
+    word(plan, timeOf(line.at, o.h12), x0, mid, small, { id: "time" });
+    const iconX = x0 + timeW + TIME_TO_ICON, nameX = iconX + ICON + ICON_TO_NAME, isCoins = line.copper !== undefined;
+    art(plan, isCoins ? "coin" : line.item.art, iconX, mid - ICON / 2, ICON, ICON, { c: isCoins ? GOLD : line.noName ? OTHER : QUALITY[line.item.q], id: "icon", solid: true });
+    const count = !isCoins && line.n > 1 ? `x${line.n}` : "", countW = count ? friz(count, NAME * t) + 4 * t : 0;
+    const name = fitName(isCoins ? line.isShare ? "Coins, your share" : w.coins : line.noName ? w.wait : line.item.name, NAME * t, nameW - countW);
+    word(plan, name, nameX, mid, NAME * t, { c: line.noName || o.point === index ? WHITE : isCoins ? GOLD : QUALITY[line.item.q], al: line.noName ? LOADING : 1, id: "name" });
+    if (count) word(plan, count, nameX + friz(name, NAME * t) + 4 * t, mid, NAME * t, { id: "count" });
+    const value = (copper, right, none) => {
+      if (line.isLoading) word(plan, w.wait, right, mid, small, { a: "r", al: LOADING, id: "value" });
+      else if (!copper) word(plan, none, right, mid, small, { a: "r", id: "value" });
+      else money(plan, copper, right, mid, AMOUNT * t, { cb, id: "value" });
+    };
+    value(vendorOf(line), vendorR, w.noSell);
+    if (two) value(tsmOf(line), xr, w.noPrice);
+    if (o.act) hit(plan, x0 - 6, top, R + 12, rowH, `row:${index}`);
+  });
+  if (o.sentence) { const said = wrap(o.sentence, NAME * t, Math.min(R, 240 * t)); said.forEach((line, index) => word(plan, line, middle, y + ROWS * rowH / 2 + (index - (said.length - 1) / 2) * 14 * t, NAME * t, { a: "c", id: "sentence" })); }
+  if (lines.length > ROWS) { const tall = ROWS * rowH, room = tall - 38, thumb = Math.max(23, room * ROWS / lines.length); art(plan, "scroll", xr + 10, y, 8, tall, { thumbAt: 19 + (room - thumb) * offset / (lines.length - ROWS), thumb, id: "scroll bar", solid: true }); }
+  y += ROWS * rowH;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN + 2;
+  if (o.note) word(plan, o.note, middle, y + small / 2, small, { a: "c", id: "note" });
+  plan.h = y + small + BOTTOM; plan.rowTop = index => listTop + index * rowH; plan.R = R;
+  windowFrame(plan, "Loot of This Session", t, { over: o.over, act: o.act && "loot" });
+  return plan;
+};
+
+// ==== the gold history: as it is, with rows that can be clicked ====
+const HISTORY_ROWS = 5;
+const KIND_SIGN = { party: "dungeon", raid: "raid" };
+// o: { t, cb, now, words, entries: [{ zone, kind, day, seconds, who, copper, isIncomplete }], point, open (an entry), overX, act }
+const historyPlan = o => {
+  const t = o.t ?? 1, w = { ...W, ...o.words }, cb = o.cb, small = NOTE * t, entries = o.entries, gap = 8 * t, wider = cb ? 0 : WIDER * AMOUNT * t / 15;
+  const rateOf = entry => perHour(entry.copper, entry.seconds), best = entries.reduce((top, entry) => !top || rateOf(entry) > rateOf(top) ? entry : top, null);
+  const dayW = up(Math.max(0, ...entries.map(entry => friz(entry.day, small)))), lengthW = up(Math.max(0, ...entries.map(entry => friz(clock(entry.seconds), small))));
+  const signW = entry => entry.kind ? 21 * t : 0, factsW = entry => dayW + lengthW + 2 * gap + friz(entry.who, small) + (entry.isIncomplete ? gap + 15 + friz(w.incomplete, small) : 0);
+  const smallerW = Math.max(sumOf(8800, AMOUNT * t, cb).told, sumOf(88, AMOUNT * t, cb).told) + wider, coinsOf = rate => rate >= 10000 ? ["g", "s"] : ["s", "c"];
+  const R = Math.ceil(Math.max(256, best ? sumOf(rateOf(best), NUMBER * t, cb).drawn : 0, ...entries.map(entry => Math.max(signW(entry) + friz(entry.zone, NAME * t) + 16 + sumOf(rateOf(entry), AMOUNT * t, cb, coinsOf(rateOf(entry))[0]).told + wider + 8 + smallerW, factsW(entry) + 24))));
+  const plan = newPlan(LEFT + R + 18 + 12, 0), x0 = LEFT, xr = LEFT + R, middle = LEFT + (R + 18) / 2, numberH = NUMBER * t + 2, zoneH = NAME * t + 4, factsH = small + 4;
+  const zone = (entry, left, mid) => { if (entry.kind) art(plan, KIND_SIGN[entry.kind], left, mid - 9 * t, 18 * t, 18 * t, { id: "zone sign", solid: true }); word(plan, entry.zone, left + signW(entry), mid, NAME * t, { c: GOLD, id: "place" }); };
+  const facts = (entry, left, mid) => {
+    word(plan, entry.day, left, mid, small, { id: "facts" }); word(plan, clock(entry.seconds), left + dayW + gap, mid, small, { id: "facts" }); word(plan, entry.who, left + dayW + lengthW + 2 * gap, mid, small, { id: "facts" });
+    if (entry.isIncomplete) { const x = left + dayW + lengthW + 3 * gap + friz(entry.who, small); art(plan, "warn", x, mid - 6, 12, 12, { id: "warn", solid: true }); word(plan, w.incomplete, x + 15, mid, small, { id: "facts" }); }
+  };
+  let y = TITLE + 8;
+  if (best) {
+    art(plan, "light", x0, y - 3, R + 18, numberH + zoneH + factsH + 6);
+    money(plan, rateOf(best), middle, y + numberH / 2, NUMBER * t, { a: "c", cb, id: "number" });
+    zone(best, middle - (signW(best) + friz(best.zone, NAME * t)) / 2, y + numberH + zoneH / 2); facts(best, middle - factsW(best) / 2, y + numberH + zoneH + factsH / 2);
+  }
+  y += numberH + zoneH + factsH + 8;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN;
+  const zoneTall = AMOUNT * t, rowH = Math.ceil(5 + zoneTall + 2 + small + 6 + 8 + 5 - .001), listTop = y;
+  entries.slice(0, HISTORY_ROWS).forEach((entry, index) => {
+    const top = y + index * rowH, mid = top + 5 + zoneTall / 2, factsMid = top + 5 + zoneTall + 2 + small / 2, rate = rateOf(entry), [larger, smaller] = coinsOf(rate);
+    if (o.point === index || o.open === entry) strip(plan, x0 - 6, top, R + 12, rowH);
+    zone(entry, x0, mid); facts(entry, x0, factsMid);
+    money(plan, rate, xr, mid, AMOUNT * t, { only: smaller, cb, id: "column small" }); money(plan, rate, xr - smallerW - 8, mid, AMOUNT * t, { only: larger, cb, id: "column large" });
+    art(plan, "thinbar", x0, top + rowH - 13, R, 8, { share: Math.max(rate / rateOf(best), .03), c: entry === best ? GOLD : OTHER, id: "bar", solid: true });
+    if (o.act) hit(plan, x0 - 6, top, R + 12, rowH, `entry:${index}`);
+    if (o.point === index) { const size = 12; art(plan, "delete", xr - size, factsMid - size / 2 + .5, size, size, { look: o.overX ? "over" : "", id: "X", solid: true }); if (o.act) hit(plan, xr - 19, factsMid - 12, 24, 24, `delete:${index}`); }
+  });
+  if (entries.length > HISTORY_ROWS) { const tall = HISTORY_ROWS * rowH, room = tall - 38; art(plan, "scroll", xr + 10, y, 8, tall, { thumbAt: 19, thumb: Math.max(23, room * HISTORY_ROWS / entries.length), id: "scroll bar", solid: true }); }
+  y += HISTORY_ROWS * rowH;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN;
+  plan.h = y + BOTTOM; plan.rowTop = index => listTop + index * rowH; plan.R = R;
+  windowFrame(plan, "Best Gold per Hour", t, { over: o.over, act: o.act && "history" });
+  return plan;
+};
+
+// ==== how the parts are drawn. The shapes are ours, the build sheet names the game's art ====
+const bg = color => `<rect width="32" height="32" fill="${color}"/>`, fill = (d, color) => `<path d="${d}" fill="${color}"/>`, ln = (d, color, width) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`, dot = (x, y, r, color) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`, oval = (x, y, rx, ry, color) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${color}"/>`;
+const ICONS = {
+  coin: bg("#1a130a") + [[10, 21], [21, 22], [15, 12]].map(([x, y]) => dot(x, y, 7.5, "#6b4a10") + dot(x, y - 1, 6.8, "#e9b32a") + dot(x - 1.5, y - 2.5, 3, "#fff0a8")).join(""),
+  bag: bg("#0f0a07") + fill("M7 12C9 6 23 6 25 12L28 24C28 29 4 29 4 24Z", "#b9803a") + fill("M6 13L26 13L23 20L9 20Z", "#8a5820") + dot(16, 20, 2, "#e3d3a4"),
+  cloth: bg("#10161c") + oval(16, 9, 9, 4, "#e9e6da") + fill("M7 9L25 9L24 26L8 26Z", "#c9c4b2") + oval(16, 9, 4, 1.8, "#77725f") + ln("M8 16L24 19", "#8f8a78", 1.4),
+  hide: bg("#241309") + fill("M6 5L12 8L20 8L26 5L25 14L28 26L20 24L16 28L12 24L4 26L7 14Z", "#a55f33"),
+  fang: bg("#2c3a1c") + fill("M7 5C17 4 25 13 24 28C15 22 8 15 7 5Z", "#efe3c4") + ln("M11 8C17 12 20 17 22 24", "#a08c6c", 1.5),
+  sword: bg("#12342e") + fill("M28 2L27 9L14 22L10 18L22 5Z", "#dfe9ee") + ln("M6 16L16 26", "#e0b050", 3) + ln("M10 22L4 28", "#8a5a2c", 3.4),
+  blade: bg("#0a0c14") + fill("M4 3L13 6L25 22L21 26L6 13Z", "#8fa3cf") + fill("M4 3L25 22L21 26Z", "#dde7fa") + ln("M20 27L27 20", "#c39a3e", 2.6),
+  pants: bg("#0c1016") + fill("M7 3L25 3L28 29L18 29L16 13L14 29L4 29Z", "#5b83b6") + fill("M7 3L25 3L26 8L6 8Z", "#9a9aa2"),
+  cloak: bg("#0b1424") + fill("M9 4L23 4L28 28L18 25L4 28Z", "#4a62a8") + fill("M12 6L20 6L21 26L12 25Z", "#1b2446") + dot(16, 6, 2.6, "#d9c27a"),
+  letter: bg("#140d08") + fill("M9 7L26 3L30 20L13 25Z", "#e6d6ac") + ln("M13 11L24 8M14 15L26 12M15 19L24 17", "#8d7a50", 1.3),
+  paper: bg("#101a1c") + fill("M7 4L25 6L24 28L6 26Z", "#b8d8d4") + ln("M10 10L21 11M10 15L21 16M10 20L18 21", "#4a7a78", 1.6),
+  helm: bg("#10240f") + fill("M6 27L6 14C6 7 10 4 16 4C22 4 26 7 26 14L26 27L19 27L19 18L13 18L13 27Z", "#a9b3a2") + ln("M16 4L16 16", "#5c6a56", 2),
+  potion: bg("#160506") + fill("M13 4L19 4L19 12C25 15 26 19 26 22C26 27 22 29 16 29C10 29 6 27 6 22C6 19 7 15 13 12Z", "#e8c9c4") + fill("M8 19L24 19C26 25 22 27 16 27C10 27 6 25 8 19Z", "#c0161c"),
+  ear: bg("#1c120c") + fill("M10 28C6 18 10 6 20 3C27 8 24 17 18 20C17 25 15 28 10 28Z", "#8ba36a") + ln("M14 21C13 14 16 9 20 8", "#4f6338", 2),
+  skull: bg("#171310") + fill("M16 4C25 4 28 11 26 18L22 21L22 27L10 27L10 21L6 18C4 11 7 4 16 4Z", "#d8cfb4") + dot(12, 15, 3, "#1b130c") + dot(20, 15, 3, "#1b130c"),
+};
+const box = (p, color, more = "") => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${color}" ${more}/>`;
+const inset = (p, by, color, width, r) => `<rect x="${p.x + by}" y="${p.y + by}" width="${Math.max(0, p.w - 2 * by)}" height="${Math.max(0, p.h - 2 * by)}" rx="${r}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+const PAINT = {
+  frame: p => box(p, "#0f0e0d", `rx="3" fill-opacity=".97"`) + `<g transform="translate(${p.x} ${p.y})"><rect width="${p.w}" height="19" rx="3" fill="url(#metal)"/><rect y="19" width="${p.w}" height="1" fill="#0b0a0a"/></g>` + inset(p, -.5, "#000", 1, 3) + inset(p, .5, "#a09a8e", 1, 3) + inset(p, 2, "#55524d", 2, 2) + inset(p, 3.5, "#0b0a0a", 1, 1),
+  tip: p => box(p, "#090c18", `rx="5" fill-opacity=".95"`) + inset(p, -.5, "#000", 1, 5) + inset(p, .5, "#8d8a84", 1, 5) + inset(p, 1.5, "#23252c", 1, 4),
+  ask: p => box(p, "#0e0d0c", `rx="7" fill-opacity=".97"`) + inset(p, 1, "#8f8878", 2, 6) + inset(p, 4, "#57524a", 2, 4),
+  page: p => box(p, "#0c0b0b") + inset(p, -.5, "#4d4942", 1, 0),
+  close: p => red(p, p.look === "over" ? "url(#redOver)" : "url(#redUp)") + ln(`M${p.x + 9} ${p.y + 9}l10 10m0-10l-10 10`, "#ffd77a", 2.6),
+  smaller: p => red(p, p.look === "over" ? "url(#redOver)" : "url(#redUp)") + ln(`M${p.x + 10} ${p.y + 19}h8`, "#ffd77a", 2.6) + ln(`M${p.x + 14} ${p.y + 8}v7m-4-3.5l4 4l4-4`, "#ffd77a", 2.2),
+  larger: p => red(p, p.look === "over" ? "url(#redOver)" : "url(#redUp)") + ln(`M${p.x + 9} ${p.y + 19}v-10h10v10z`, "#ffd77a", 2.2),
+  light: p => `<ellipse cx="${p.x + p.w / 2}" cy="${p.y + p.h / 2}" rx="${p.w / 2}" ry="${p.h * .6}" fill="url(#glow)"/>`,
+  red: p => red(p, p.look === "off" ? "url(#grayUp)" : p.look === "over" ? "url(#redOver)" : p.look === "open" || p.look === "down" ? "url(#redDown)" : "url(#redUp)", 3),
+  list: p => { // our own picture: three lines with a dot, in the gold of the buttons
+    const down = p.look === "open" || p.look === "down" ? 1 : 0, color = p.look === "over" ? "#fff" : "#ffd100";
+    return red(p, p.look === "over" ? "url(#redOver)" : down ? "url(#redDown)" : "url(#redUp)", 3) + [5, 9, 13].map(y => `<rect x="${p.x + 4 + down}" y="${p.y + y + down}" width="2" height="2" fill="${color}"/><rect x="${p.x + 8 + down}" y="${p.y + y + down}" width="8" height="2" fill="${color}"/>`).join("") + (p.look === "open" ? inset(p, .5, "#ffd66b", 1.6, 3) : "");
+  },
+  play: p => `<circle cx="${p.x + 17}" cy="${p.y + 16}" r="10.5" fill="${p.look === "over" ? "#5b4a2c" : "#2f2619"}" stroke="#a98a4e" stroke-width="1.5"/>` + fill(`M${p.x + 14} ${p.y + 10}l8 6l-8 6z`, "#ffd100"),
+  pause: p => `<circle cx="${p.x + 17}" cy="${p.y + 16}" r="10.5" fill="${p.look === "over" ? "#5b4a2c" : "#2f2619"}" stroke="#a98a4e" stroke-width="1.5"/><rect x="${p.x + 12.5}" y="${p.y + 11}" width="3.4" height="10" fill="#ffd100"/><rect x="${p.x + 18.2}" y="${p.y + 11}" width="3.4" height="10" fill="#ffd100"/>`,
+  groove: p => `<rect x="${p.x + 2}" y="${p.y + 5}" width="${p.w - 4}" height="${p.h - 10}" rx="5" fill="#060505" stroke="#7b756a"/>`,
+  bar: p => `<g ${p.dark ? `style="filter:brightness(.32)"` : ""}>${box(p, p.c, `rx="2"`)}${box(p, "url(#shade)", `rx="2"`)}</g>${p.edge ? `<rect x="${p.x + p.w - 2}" y="${p.y}" width="2" height="${p.h}" fill="#000"/>` : ""}`,
+  divider: p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="1" fill="url(#line)" opacity=".7"/>`,
+  thin: p => `<rect x="${p.x}" y="${p.y + 3.5}" width="${p.w}" height="1" fill="url(#line)" opacity=".85"/>`,
+  strip: p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="url(#lit)" ${p.flash ? `class="flash"` : ""} opacity="${p.al ?? 1}"/>`,
+  dungeon: p => swirl(p, "#5c9fa9"), raid: p => swirl(p, "#41a02c"),
+  warn: p => fill(`M${p.x + 6} ${p.y + .5}l6 11h-12z`, "#ffd23c") + `<rect x="${p.x + 5.3}" y="${p.y + 4}" width="1.5" height="4" fill="#000"/><rect x="${p.x + 5.3}" y="${p.y + 9}" width="1.5" height="1.5" fill="#000"/>`,
+  up: p => fill(`M${p.x + 8.5} ${p.y + 2}l5 7h-10z`, p.look === "over" ? "#fff" : "#c9c3b5"),
+  scroll: p => `<rect x="${p.x + .5}" y="${p.y + 19}" width="7" height="${p.h - 38}" rx="3.5" fill="#1c1b19" stroke="#4a463f"/><rect x="${p.x}" y="${p.y + p.thumbAt}" width="8" height="${p.thumb}" rx="4" fill="url(#thumb)" stroke="#000" stroke-width=".8"/>` + fill(`M${p.x + 4} ${p.y + 2}l5 7h-10z`, "#c9c3b5") + fill(`M${p.x + 4} ${p.y + p.h - 2}l5-7h-10z`, "#c9c3b5"),
+  thinbar: p => box({ x: p.x - 1, y: p.y - 1, w: p.w + 2, h: p.h + 2 }, "#050404", `stroke="#4a463f" stroke-width=".7"`) + `<rect x="${p.x}" y="${p.y}" width="${p.w * p.share}" height="${p.h}" fill="${p.c}"/><rect x="${p.x}" y="${p.y}" width="${p.w * p.share}" height="${p.h}" fill="url(#shade)"/>`,
+  delete: p => `<g opacity="${p.look === "over" ? 1 : .5}">${ln(`M${p.x + 1.5} ${p.y + 1.5}L${p.x + p.w - 1.5} ${p.y + p.h - 1.5}M${p.x + p.w - 1.5} ${p.y + 1.5}L${p.x + 1.5} ${p.y + p.h - 1.5}`, "#3a0402", 4.6)}${ln(`M${p.x + 2} ${p.y + 2}L${p.x + p.w - 2} ${p.y + p.h - 2}M${p.x + p.w - 2} ${p.y + 2}L${p.x + 2} ${p.y + p.h - 2}`, "#f0392a", 3)}</g>`,
+  check: p => `<g ${p.gray ? `style="filter:grayscale(1) brightness(.6)"` : ""}><rect x="${p.x + 5}" y="${p.y + 4}" width="20" height="20" rx="3" fill="#12100f" stroke="#8f8672"/>${p.isOn ? ln(`M${p.x + 9} ${p.y + 14}l5 5l9-13`, "#ffd100", 3) : ""}</g>`,
+  dropdown: p => { const one = (x, w) => `<rect x="${x + .5}" y="${p.y + .5}" width="${w - 1}" height="${p.h - 1}" rx="4" fill="#24221f" stroke="#6f695e"/>`; return one(p.x, 26) + one(p.x + 31, 220) + one(p.x + 255, 26) + fill(`M${p.x + 8} ${p.y + 12.5}l8-5v10z`, "#e8c04a") + fill(`M${p.x + 273} ${p.y + 12.5}l-8-5v10z`, "#e8c04a"); },
+};
+const red = (p, look, r = 5) => box(p, look, `rx="${r}"`) + inset(p, -.5, "#000", 1, r) + inset(p, .5, p.look === "off" ? "#777" : "#b9846a", 1, r) + inset(p, 1.5, p.look === "off" ? "#1c1c1c" : "#3a0402", 1, r - 1);
+const swirl = (p, color) => { const s = p.w / 18; return `<g transform="translate(${p.x} ${p.y}) scale(${s})">${dot(9, 9, 8.2, "#14100b")}<circle cx="9" cy="9" r="4.7" fill="none" stroke="${color}" stroke-width="4.6"/>${[0, 72, 144, 216, 288].map(turn => `<path d="M9.6 2C12.2 3.4 12.6 5.8 11 7.7" fill="none" stroke="#0c0b09" stroke-opacity=".6" stroke-width="1.3" transform="rotate(${turn} 9 9)"/>`).join("")}${dot(9, 9, 2.3, "#0c0b09")}</g>`; };
+const safe = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const paint = p => {
+  if (p.k === "t") {
+    const isNum = p.f === "num", y = p.y + (isNum ? .36 : .43) * p.size, common = `class="${p.f}" font-size="${p.size}" textLength="${p.w}" lengthAdjust="spacingAndGlyphs"`;
+    const body = isNum ? `<text x="${p.x}" y="${y}" ${common} fill="${p.c}" stroke="#000" stroke-width="${p.size * .13}" paint-order="stroke" stroke-linejoin="round">${safe(p.s)}</text>`
+      : `<text x="${p.x + 1}" y="${y + 1}" ${common} fill="#000">${safe(p.s)}</text><text x="${p.x}" y="${y}" ${common} fill="${p.c}">${safe(p.s)}</text>`;
+    return p.al === 1 ? body : `<g opacity="${p.al}">${body}</g>`;
+  }
+  if (p.k === "coin") return `<ellipse cx="${p.x + p.w / 2}" cy="${p.y + p.h / 2}" rx="${p.w / 2 - .4}" ry="${p.h / 2 - .2}" fill="url(#coin${p.u})" stroke="#000" stroke-width=".9" opacity="${p.al}"/>`;
+  if (p.k === "r") return box(p, p.c, `opacity="${p.al ?? 1}"`);
+  if (p.k === "hit") return `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="transparent" data-act="${p.act}"/>`;
+  if (ICONS[p.name]) return `<svg x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" viewBox="0 0 32 32" style="overflow:hidden">${ICONS[p.name]}</svg>` + inset(p, 1, p.c, 2, 0) + inset(p, -.4, "#000", .8, 0);
+  return PAINT[p.name](p);
+};
+// placed: list of [plan, x, y]. crop: { x, y, w, h } of the whole
+const picture = (placed, { zoom = 1, crop, attr = "" } = {}) => {
+  const all = crop ?? placed.reduce((b, [plan, x, y]) => { const right = Math.max(b.x + b.w, x + plan.w), low = Math.max(b.y + b.h, y + plan.h), left = Math.min(b.x, x), top = Math.min(b.y, y - 4); return { x: left, y: top, w: right - left, h: low - top }; }, { x: 0, y: -4, w: 0, h: 4 });
+  return `<svg ${attr} width="${all.w * zoom}" height="${all.h * zoom}" viewBox="${all.x} ${all.y} ${all.w} ${all.h}" ${crop ? `style="overflow:hidden;border-radius:3px"` : ""}>${placed.map(([plan, x, y]) => `<g transform="translate(${x} ${y})">${plan.parts.map(paint).join("")}</g>`).join("")}</svg>`;
+};
+const shown = []; // every picture of the page, so that a script can go over it without a browser
+const fig = (title, more, placed, o = {}) => { shown.push({ title, placed, o }); const width = Math.max(200, (o.crop ? o.crop.w * (o.zoom ?? 1) : Math.max(...placed.map(([plan, x]) => x + plan.w)))); return `<figure><figcaption style="max-width:${Math.round(width)}px">${title}${more ? `<small>${more}</small>` : ""}</figcaption>${picture(placed, o)}</figure>`; };
+const section = (title, text, ...stages) => `<section><h2>${title}</h2><p>${text}</p>${stages.map(figures => `<div class="stage">${figures.join("")}</div>`).join("")}</section>`;
+
+
+W.switch = "Auction prices";
+
+// ==== the price row, by the rule of space-price-row at size 100% ====
+const p = fill, l = ln, c = dot, e = oval; // short names for the shapes below
+const SIGN_ART = { // each lies in a circle of 6.5 around 0/0, as large as the real art is drawn
+  weapon: p("M-5.2 -5.2L-2.4 -4.5L2.3 .9L.9 2.3L-4.5 -2.4Z", "#c3ccd6") + l("M-5.2 -5.2L1.6 1.6", "#7f8a96", .7) + l("M-.6 3.4L3.4 -.6", "#e8b03c", 1.4) + l("M2 2L4.2 4.2", "#a8431f", 1.7) + c(4.6, 4.6, 1, "#e8b03c"),
+  armor: p("M0 -6C2 -5 3.6 -4.7 5.2 -4.7C5.2 1 4 4.2 0 6C-4 4.2 -5.2 1 -5.2 -4.7C-3.6 -4.7 -2 -5 0 -6Z", "#5d6064") + p("M0 -4.4C1.4 -3.7 2.6 -3.5 3.8 -3.5C3.7 .8 2.8 3 0 4.4C-2.8 3 -3.7 .8 -3.8 -3.5C-2.6 -3.5 -1.4 -3.7 0 -4.4Z", "#a5a9ad"),
+  use: `<g transform="rotate(45)">` + p("M-1.5 -6.4L1.5 -6.4L1.5 -3.8L-1.5 -3.8Z", "#dcb768") + p("M-2 -3.6L2 -3.6L2 3.4C2 6.6 -2 6.6 -2 3.4Z", "#d6fff4") + p("M-1.5 -1.6L1.5 -1.6L1.5 3.4C1.5 5.8 -1.5 5.8 -1.5 3.4Z", "#2fc3a9") + `</g>`,
+  mat: p("M-3.5 3.5C-5 -1 -1 -4.9 5 -4.9C4.9 1 1 5 -3.5 3.5Z", "#58b334") + p("M-3.5 3.5C1 5 4.9 1 5 -4.9Z", "#3a8a22") + l("M-4.8 4.8L3 -3", "#1d5512", .9),
+  recipe: p("M-3 -5.4L4.6 -4.6L3.6 3L-3.4 2.4Z", "#d8b578") + l("M-1.4 -3L2.8 -2.5M-1.6 -.8L2.6 -.3", "#7e5c2c", .8) + p("M-4.8 1.8L2.8 2.6L2.6 5.5L-4.8 4.8Z", "#b08548") + l("M-4.6 2.9L2.6 3.7", "#7e5c2c", .6),
+  quest: p("M-2.4 -5.8L2.4 -5.8C2.6 -3 1.4 0 1.1 2L-1.1 2C-1.4 0 -2.6 -3 -2.4 -5.8Z", "#ffcc14") + c(0, 4.3, 1.6, "#ffb400"),
+  left: p("M-5.8 .2L-3.6 -1.8L-1.7 .7L4.8 -5L6 -3.4L-1.5 4.9Z", "#000000"),
+  key: `<circle cx="1.9" cy="-1.9" r="2.2" fill="none" stroke="#d3d8dc" stroke-width="1.7"/>` + l("M.2 -.2L-4.3 4.3M-3 3L-1.6 4.4", "#d3d8dc", 1.6),
+  bag: p("M-4.4 -3.6C-3 -6.2 3 -6.2 4.4 -3.6L5.4 4C5.2 5.9 -5.2 5.9 -5.4 4Z", "#b5732c") + p("M-4.9 -2.8L4.9 -2.8L3.8 1.2L-3.8 1.2Z", "#7f4c1a") + p("M-1 0L1 0L1 2.6L-1 2.6Z", "#e2dac6"),
+  junk: e(0, 0, 5.2, 4.5, "#8f5f08") + e(0, -.5, 5.2, 4, "#f4b41e") + e(0, -.6, 2.8, 2, "#ffd95c"),
+  other: p("M-2.6 -5.8L2.2 -6L1.2 -2.2L-1.2 -2.2Z", "#9b6a3e") + p("M-1.2 -2.4L1.2 -2.4C5.4 0 5.6 6 0 6C-5.6 6 -5.4 0 -1.2 -2.4Z", "#c08a58") + l("M-1.8 -2.2L1.8 -2.2", "#a3271b", 1.4),
+  gold: p("M-5.6 .2L-3.5 -1.7L-1.7 .7L4.6 -4.8L5.7 -3.3L-1.5 4.7Z", "#ffcc14"),
+};
+// The padlock on what is soulbound
+const LOCK = l("M-2.5 -.8L-2.5 -2.3C-2.5 -5.5 2.5 -5.5 2.5 -2.3L2.5 -.8", "#94886d", 1.5) + p("M-4.1 -1.1L4.1 -1.1L4.1 5.2L-4.1 5.2Z", "#94886d") + p("M-4.1 3.5L4.1 3.5L4.1 5.2L-4.1 5.2Z", "#766b54") + c(0, 1.2, 1.2, "#14110d") + p("M-.6 1.4L.6 1.4L.6 3.6L-.6 3.6Z", "#14110d");
+const KINDS = [["weapon", "Weapons"], ["armor", "Armor"], ["use", "Consumables"], ["mat", "Reagents"], ["recipe", "Recipes"], ["quest", "Quest Items"], ["left", "Quest items left over"], ["key", "Key"], ["bag", "Bags"], ["junk", "Other gray items"], ["other", "Everything else"], ["boe", "Binds when equipped"], ["bound", "Soulbound"],
+  ["poor", "Poor", 0], ["common", "Common", 1], ["uncommon", "Uncommon", 2], ["rare", "Rare", 3], ["epic", "Epic", 4], ["legendary", "Legendary", 5]].map(([key, name, q]) => ({ key, name, q }));
+const IN_ROW = ["weapon", "armor", "use", "mat", "recipe", "quest", "poor", "common", "uncommon", "rare", "epic", "legendary"];
+// What is in the bags, in copper: vendor, auction. The sums of everything are those of the owner's first screenshot.
+// The six rarities add up to them. The types do too, with 23600 and 58789 for what has no sign in this row.
+const BAGS = { all: [128022, 1971789], weapon: [41300, 1040000], armor: [30150, 320000], use: [12400, 98000], mat: [20572, 455000], quest: [0, 0], poor: [21400, 0], common: [46122, 611789], uncommon: [38500, 460000], rare: [22000, 900000] };
+const HUGE = 1234567890;
+const CELL = 24, RING = 2, EDGE = 7, TO_TEXT = 12, GEAR_ROOM = 35, GEAR_ROOM_NARROW = 29, COLUMNS = 8, AIR = 3, STRIP_OUT = 4;
+const layOutRow = ({ width, left, right, widest, t, two }) => {
+  const cell = EDGE - RING, toCell = TO_TEXT - RING, ink = 6 + 18 * (two ? 2 : 1), signs = [];
+  const add = (count, columns, x, y) => { for (let i = 0; i < count; i++) signs.push({ x: x + i % columns * CELL, y: y + Math.floor(i / columns) * CELL }); };
+  for (let lines = 1; lines <= 3; lines++) {
+    const a = CELL * Math.ceil(left / lines), b = CELL * Math.ceil(right / lines), room = width - cell - a - 2 * toCell - b - GEAR_ROOM;
+    if (room + .01 < widest) continue;
+    const height = up(Math.max(2 * cell + CELL * lines, 2 * EDGE + ink * t)), top = (height - CELL * lines) / 2;
+    add(left, a / CELL, cell, top); add(right, b / CELL, width - GEAR_ROOM - b, top);
+    return { height, letters: t, signs, middle: { x: cell + a + toCell, y: 0, w: room, h: height }, gear: { x: width - 28, y: (height - CELL) / 2 + 3 } };
+  }
+  const room = width - 2 * EDGE, letters = Math.max(Math.min(1, t), Math.min(t, t * room / widest)), top = up(EDGE + ink * letters) + toCell, apart = left && right ? 4 : 0;
+  const columns = Math.floor((width - cell - GEAR_ROOM_NARROW + .01) / CELL);
+  let bottom = top + CELL;
+  add(left, columns, cell, top);
+  if (cell + CELL * (left + right) + apart + GEAR_ROOM <= width + .01) add(right, columns, width - GEAR_ROOM - CELL * right, top);
+  else { const below = top + CELL * Math.ceil(left / columns) + apart; add(right, columns, cell, below); bottom = below + CELL * Math.ceil(right / columns); }
+  return { height: bottom + cell, letters, signs, middle: { x: EDGE, y: EDGE - AIR * letters, w: room, h: (ink + 2 * AIR) * letters }, gear: { x: width - 28, y: top + 3 } };
+};
+// o: { t, width, cb, two, names, bags: the amounts, point: a sign or "line", isLoading, isEmpty, act }
+const rowPlan = o => {
+  const t = o.t ?? 1, width = o.width ?? 430, two = o.two ?? true, bags = o.isEmpty ? {} : o.bags ?? BAGS, all = bags.all ?? [0, 0], names = o.names ?? [W.vendor, W.auction], shown = KINDS.filter(kind => IN_ROW.includes(kind.key));
+  const told = sum => { const m = sumOf(sum, AMOUNT_IN_ROW * t, o.cb); return two ? m.told + OVER * m.coins * t : m.told + WIDER * m.coins * t; };
+  const column = Math.max(...["Loading...", W.noSell, W.noPrice].map(each => up(friz(each, 10 * t))), ...(two ? Object.values(bags).flat() : [all[0]]).filter(Boolean).map(told));
+  const nameW = two ? Math.max(...names.map(name => up(friz(name, 10 * t)))) : 0, block = two ? nameW + COLUMNS * t + column : column;
+  const widest = Math.max(block, ...[o.sell ?? W.sell, "Bags are empty", "None in your bags", ...shown.map(kind => kind.name)].map(each => up(friz(each, 10 * t))));
+  const place = layOutRow({ width, left: 6, right: 6, widest, t, two }), { middle, letters } = place, plan = newPlan(width, place.height);
+  const cx = middle.x + middle.w / 2, cy = middle.y + middle.h / 2, at = line => cy + (line - (12 + 18 * (two ? 2 : 1)) / 2) * letters, small = two ? Math.min(letters, t * middle.w / block) : letters, half = block * small / t / 2;
+  art(plan, "plate", 0, 0, width, place.height); plan.areas = {}; plan.middle = middle;
+  const sign = shown.find(kind => kind.key === o.point), sums = sign ? bags[sign.key] : all;
+  if (two && sums) { // the second line can be pointed at: name and sum, with 4 on each side
+    plan.areas.line = { x: cx - half - STRIP_OUT, y: at(39) - 9 * letters, w: 2 * half + 2 * STRIP_OUT, h: 18 * letters };
+    const a = plan.areas.line; if (o.point === "line") strip(plan, a.x, a.y, a.w, a.h);
+  }
+  const isLoading = o.isLoading, al = isLoading ? LOADING : 1;
+  word(plan, sign ? sign.name : o.sell ?? W.sell, cx, at(6), 10 * letters, { a: "c", c: GOLD, id: "name" });
+  if (!sums || o.isEmpty) word(plan, sign ? "None in your bags" : "Bags are empty", cx, at(12 + 9 * (two ? 2 : 1)), 12 * letters, { a: "c", id: "sentence" });
+  else {
+    const fit = Math.min(1, two ? column * small / t / Math.max(1, ...sums.filter(Boolean).map(sum => told(sum) * small / t)) : 1);
+    sums.slice(0, two ? 2 : 1).forEach((sum, index) => {
+      const y = at(21 + 18 * index);
+      if (two) word(plan, names[index], cx - half, y, 10 * small, { c: GOLD, id: `price ${index}` });
+      if (sum) money(plan, sum, two ? cx + half : cx, y, AMOUNT_IN_ROW * small * fit, { a: two ? "r" : "c", cb: o.cb, al, id: "sum" });
+      else word(plan, isLoading ? W.wait : index ? W.noPrice : W.noSell, two ? cx + half : cx, y, 12 * small, { a: two ? "r" : "c", al, id: "sum" });
+    });
+  }
+  place.signs.forEach((cell, index) => {
+    const kind = shown[index], isFaint = !bags[kind.key] || isLoading && !all[0], isAt = kind === sign;
+    art(plan, "sign", cell.x, cell.y, CELL, CELL, { kind, isAt, dark: isAt ? isFaint ? .6 : 1 : (isFaint ? .28 : 1) * (sign ? isFaint ? .57 : .38 : 1), id: `sign ${kind.key}`, solid: true });
+    if (o.act) hit(plan, cell.x, cell.y, CELL, CELL, `sign:${kind.key}`);
+  });
+  art(plan, "gear", place.gear.x + 3.25, place.gear.y + .65, 17.5, 16.7, { id: "gear", solid: true });
+  if (o.act && plan.areas.line && !o.isFree) { const a = plan.areas.line; hit(plan, a.x, a.y, a.w, a.h, "row:line"); }
+  if (o.act && o.isFree) hit(plan, middle.x, middle.y, middle.w, middle.h, "grip");
+  return plan;
+};
+const AMOUNT_IN_ROW = 15;
+// The top of the game's bag window with one or more lines of empty slots, 37 wide
+const bagPlan = (width, lines = 1) => {
+  const count = width > 200 ? 10 : 4, plan = newPlan(width, 34 + 42 * lines);
+  for (let i = 0; i < count * lines; i++) art(plan, "slot", (width - count * 42 + 5) / 2 + i % count * 42, 30 + Math.floor(i / count) * 42, 37, 37);
+  plan.parts.unshift({ k: "art", name: "frame", x: 0, y: 0, w: width, h: plan.h });
+  word(plan, width > 200 ? "Combined Backpack" : "Backpack", width / 2 - 8, 11, 12, { a: "c", c: GOLD, id: "title" });
+  art(plan, "close", width - 24, -2, 24, 24); art(plan, "purse", width - 48, -1, 22, 22, { look: "open" });
+  return plan;
+};
+
+// ==== the game's tooltip ====
+// lines: a text, { l, c, whole }, { l, r, c } for two columns, or null for a gap. whole: never goes on in a second line
+const tipPlan = (lines, { t = 1, room = 250 } = {}) => {
+  const plan = newPlan(0, 0), late = [], items = lines.map((line, index) => line && { size: (index ? 12 : 14) * t, ...(typeof line === "string" ? { l: line } : line) });
+  const right = one => typeof one.r === "number" ? sumOf(one.r, 12 * t, one.cb).drawn : friz(one.r, 12 * t), wide = one => friz(one.l, one.size) + (one.r === undefined ? 0 : 24 + right(one));
+  const inner = Math.max(room, ...items.filter(one => one && (one.whole || one.r !== undefined)).map(wide));
+  let y = 10, width = 0;
+  for (const one of items) {
+    if (!one) { y += 10 * t; continue; }
+    if (one.r !== undefined) {
+      const mid = y + one.size / 2; word(plan, one.l, 10, mid, one.size, { c: one.c ?? GOLD, id: "tip" });
+      late.push(end => typeof one.r === "number" ? money(plan, one.r, end, mid, 12 * t, { cb: one.cb, id: "tip sum" }) : word(plan, one.r, end, mid, 12 * t, { a: "r", id: "tip sum" }));
+      width = Math.max(width, wide(one)); y += one.size + 2 * t;
+    } else for (const part of one.whole ? [one.l] : wrap(one.l, one.size, inner)) { word(plan, part, 10, y + one.size / 2, one.size, { c: one.c ?? WHITE, id: "tip" }); width = Math.max(width, friz(part, one.size)); y += one.size + 2 * t; }
+  }
+  late.forEach(put => put(10 + width));
+  plan.w = width + 20; plan.h = y + 8; plan.isTip = true;
+  plan.parts.unshift({ k: "art", name: "tip", x: 0, y: 0, w: plan.w, h: plan.h });
+  return plan;
+};
+const gold = text => ({ l: text, c: GOLD }), CREDIT = [{ l: "Pricing data from TradeSkillMaster", whole: true }, { l: "tradeskillmaster.com", whole: true }];
+const SAID = {
+  row: "The market value of your items at the auction house, not a promise.", rowRest: "Soulbound, gray and unpriced items are left out.",
+  loot: "The market value of your loot at the auction house, not a promise.", lootRest: "Soulbound, gray and unpriced items count at their vendor price.",
+  short: "Auction is a market value, not a promise. Loot without one counts at its vendor price.",
+  inPlain: "Pricing data from TradeSkillMaster (tradeskillmaster.com)", noItemPrice: "No auction price: counted at its vendor price.",
+};
+const TIP = {
+  row: ["Auction", gold(SAID.row), gold(SAID.rowRest), null, ...CREDIT], loot: ["Auction", gold(SAID.loot), gold(SAID.lootRest), null, ...CREDIT],
+  grip: ["Drag to move", { l: "<Right-click to reset>", c: GREEN }, null, "Auction", gold(SAID.row), gold(SAID.rowRest), null, ...CREDIT],
+};
+const smallTip = (session, o = {}) => tipPlan([{ l: W.total, r: session.coins + session.items, c: WHITE, cb: o.cb }, ...(o.two === false ? [] : [{ l: W.auction, r: session.coins + session.tsmItems, cb: o.cb }]), { l: W.coins, r: session.coins, cb: o.cb }, { l: W.items, r: session.items, cb: o.cb }, ...(o.notes ? [null, ...o.notes] : []), ...(o.two === false ? [] : [null, gold(SAID.short), ...CREDIT])], o);
+const CLICK = { l: "<Click for its loot>", c: GREEN };
+const rowTip = (saved, o = {}) => tipPlan([...(saved.kind ? [{ l: "Shadowfang Keep (Dungeon)", r: "1 Hr 1 Min" }, { l: "Silverpine Forest", r: "7 Min" }, null] : []), { l: "Auction Value per Hour", r: perHour(saved.tsm, saved.seconds) }, null, ...(o.notes ? [...o.notes, null] : []), gold(SAID.short), ...CREDIT, null, CLICK], o);
+const itemTip = (line, o = {}) => tipPlan([{ l: line.item.name, c: QUALITY[line.item.q] }, ...(line.item.v ? [{ l: "Sell Price:", r: line.item.v * line.n, c: WHITE }] : []), ...(line.item.m ? [] : [null, SAID.noItemPrice])], o);
+
+// Where a tooltip hangs: the first of these places in which all of it is on the screen, else the last one.
+// of: the window or the row it explains, { x, y, w, h }. The four gaps are those of the build sheet
+const PLACES = {
+  below: (tip, of) => [of.x + 4, of.y + of.h + 4], above: (tip, of) => [of.x + 4, of.y - 6 - tip.h], right: (tip, of) => [of.x + of.w + 4, of.y], left: (tip, of) => [of.x - 4 - tip.w, of.y],
+  overRow: (tip, of) => [of.x + of.w / 2 - tip.w / 2, of.y - 6 - tip.h], underRow: (tip, of) => [of.x + of.w / 2 - tip.w / 2, of.y + of.h + 6], leftOfRow: (tip, of) => [of.x - 6 - tip.w, of.y],
+};
+const HANGS = { tracker: ["below", "above", "right", "left"], list: ["right", "left"], row: ["overRow", "leftOfRow"], grip: ["overRow", "underRow"] };
+const KEPT_FREE = 25; // by the client between a tooltip and the upper edge of the screen
+const hang = (tip, of, what, screen) => {
+  const spots = HANGS[what].map(name => PLACES[name](tip, of)), isIn = ([x, y]) => y >= KEPT_FREE && y + tip.h <= screen.h && (what !== "tracker" && what !== "list" || x >= 0 && x + tip.w <= screen.w);
+  const [x, y] = spots.find(isIn) ?? spots[spots.length - 1];
+  return [tip, Math.max(0, Math.min(x, screen.w - tip.w)), Math.max(KEPT_FREE, Math.min(y, screen.h - tip.h))]; // the client itself keeps it on the screen
+};
+
+// ==== both pages in the game's options, 665 by 601 each ====
+const REASONS = { notInstalled: "Needs the addon TradeSkillMaster, which is not installed.", switchedOff: "TradeSkillMaster is switched off in the game's addon list.", notLoaded: "The game has not loaded TradeSkillMaster. Its addon list says why.", noPrices: "TradeSkillMaster has no prices. They come from its desktop app.", failed: "TradeSkillMaster keeps failing. Type /reload to try again." };
+const LEFT_OUT = "The auction house cut is not taken off.";
+const SWITCH_TIP = {
+  main: [W.switch, gold("Adds a second value, \"Auction\", to the gold tracker, its history and the list of loot: what your loot brings if you sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor."), null, gold(`Soulbound items, gray items and items without such a price count at their vendor price. ${LEFT_OUT}`), null, gold("Each price is kept as it was when you looted the item. The best session always goes by the vendor price."), null, ...CREDIT.map(line => ({ ...line, c: GOLD }))],
+  row: [W.switch, gold("Adds a second line, \"Auction\", to the price row: the market value of your items, from the addon TradeSkillMaster."), null, gold(`Left out are soulbound items, gray items and items without such a price. ${LEFT_OUT}`), null, gold("The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload."), null, ...CREDIT.map(line => ({ ...line, c: GOLD }))],
+};
+const pageKit = title => {
+  const plan = newPlan(665, 601), kit = { plan, y: 62 };
+  art(plan, "page", 0, 0, 665, 601);
+  word(plan, title, 7, 32, 20); button(plan, "Defaults", 533, 16, 96, 22, 1); art(plan, "divider", 17, 50, 630, 1);
+  kit.heading = s => { word(plan, s, 17, kit.y + 24, 16); kit.y += 54; };
+  kit.row = (s, height = 26, kid, gray) => { const top = kit.y; word(plan, s, kid ? 62 : 47, top + height / 2, kid ? 10 : 12, { c: gray ? OFF : GOLD }); kit.y += height + 9; return top; };
+  kit.box = (s, isOn, more = {}) => { if (more.over) strip(plan, 0, kit.y, 640, 26, { al: .5 }); const top = kit.row(s, 26, more.kid, more.gray); art(plan, "check", 247, top - 1, 30, 29, { isOn, gray: more.gray, id: `box ${s}`, solid: true }); if (more.note) word(plan, more.note, 286, top + 13, 10, { id: "note" }); };
+  kit.list = (s, chosen) => { const top = kit.row(s); art(plan, "dropdown", 250, top, 281, 25, { id: `list ${s}`, solid: true }); word(plan, chosen, 390.5, top + 12.5, 12, { a: "c", c: GOLD, id: "inside" }); };
+  kit.preview = draw => { const top = kit.row("Preview", 53, true); art(plan, "tip", 250, top, 281, 53); draw(top); };
+  kit.push = (s, label) => { const top = kit.row(s); button(plan, label, 287, top + 2, 200, 22, 1); };
+  // The switch for the auction prices. While it can be used, the credit stands beside it in plain sight, else the reason
+  kit.auction = (o, kid, isBlocked) => { plan.switchY = kit.y; kit.box(W.switch, !o.isOff, { kid, gray: o.reason || isBlocked, note: isBlocked ? "" : o.reason ? REASONS[o.reason] : SAID.inPlain, over: o.over }); };
+  return kit;
+};
+// o: { reason, isOff, trackerOff, over }
+const mainPage = o => {
+  const kit = pageKit("Baggregate"), { plan } = kit;
+  kit.list("Text Size", "Same as the game");
+  kit.preview(top => { art(plan, "bag", 264, top + 14.5, 24, 24, { c: OTHER }); word(plan, "Items", 296, top + 26.5, 12, { c: GOLD }); money(plan, 42000, 517, top + 26.5, 14); });
+  kit.push("Window positions", "Reset Position");
+  kit.heading("Bags"); kit.push("Price row", "Options"); kit.box("Item signs", true); kit.list("Item highlight", "Glow");
+  kit.preview(top => ["fang", "letter", "paper", "helm", "coin", "sword"].forEach((name, index) => art(plan, name, 267 + index * 42, top + 8, 37, 37, { c: [QUALITY[0], QUALITY[1], QUALITY[1], QUALITY[2], QUALITY[0], QUALITY[3]][index] })));
+  kit.heading("Trackers of This Character");
+  kit.box("Gold tracker", !o.trackerOff, { note: o.trackerOff && "The history is kept." });
+  kit.auction(o, true, o.trackerOff);
+  kit.box("XP tracker", true);
+  return plan;
+};
+const rowPage = o => { // the row in the preview is a plan of its own
+  const kit = pageKit("Price Row"), { plan } = kit;
+  art(plan, "tip", 17, 62, 630, 84); kit.y += 93;
+  kit.box("Open with the bags", true); kit.list("Size", "100%");
+  kit.heading("Prices in the Row"); kit.auction(o);
+  kit.heading("Signs in the Row");
+  const count = { left: 0, right: 0 };
+  for (const kind of KINDS) {
+    const side = kind.q === undefined ? "left" : "right", place = count[side]++, x = 47 + (side === "right" ? 2 : Math.floor(place / 7)) * 208, y = kit.y + place % 7 * 29;
+    art(plan, "check", x, y, 30, 29, { isOn: IN_ROW.includes(kind.key) }); art(plan, "sign", x + 34, y + 4, 21, 21, { kind, dark: 1 });
+    wrap(kind.name, 12, 143).forEach((part, index, parts) => word(plan, part, x + 61, y + 14.5 + (index - (parts.length - 1) / 2) * 12, 12, { c: GOLD }));
+  }
+  return plan;
+};
+const rowPageWithRow = o => { const page = rowPage(o), row = rowPlan({ two: !o.reason && !o.isOff }); return [[page, 0, 0], [row, 17 + 315 - 215, 62 + 42 - row.h / 2]]; };
+
+// ==== more shapes: plate, signs, gear, slot, coin at the bags, and the pointer ====
+const HOLES = [6.8, 5.8, 4.7, 3.5, 2.1, 0]; // the better the rarity, the smaller
+Object.assign(PAINT, {
+  plate: q => { const layer = (out, color, more = "") => `<path d="M${1 - out} ${-out}H${q.w + out - 1}V${1 - out}H${q.w + out}V${q.h + out - 1}H${q.w + out - 1}V${q.h + out}H${1 - out}V${q.h + out - 1}H${-out}V${1 - out}H${1 - out}Z" fill="${color}" ${more}/>`; return layer(2, "#000000", `fill-opacity=".6"`) + layer(1, "#91734a") + layer(0, "#0d0806"); },
+  sign: q => `<g transform="translate(${q.x + q.w / 2} ${q.y + q.h / 2}) scale(${q.w / 24})">${q.isAt ? c(0, 0, 11.8, "#ffffff") + c(0, 0, 10.4, "#050505") : ""}${c(0, 0, 10, "#000000")}<g opacity="${q.dark}">${q.kind.q === undefined
+    ? (q.kind.key === "left" ? c(0, 0, 9.4, "#cccccc") : "") + `<circle r="9.6" fill="none" stroke="#4a4338" stroke-width=".8"/>` + (q.kind.key === "boe" ? `<text class="num" x="-7.6" y="3.7" font-size="10.5" textLength="15.2" lengthAdjust="spacingAndGlyphs" fill="#fff">BoE</text>` : `<g transform="scale(1.32)">${q.kind.key === "bound" ? LOCK : SIGN_ART[q.kind.key]}</g>`)
+    : c(0, 0, 9.4, QUALITY[q.kind.q]) + c(0, 0, HOLES[q.kind.q], "#050505")}</g></g>`,
+  gear: q => `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" rx="3" fill="#24211e" stroke="#6f695e"/><g transform="translate(${q.x + 8.75} ${q.y + 8.3})" fill="#e3b92c">${[0, 45, 90, 135].map(turn => `<rect x="-1.4" y="-6.2" width="2.8" height="12.4" rx=".7" transform="rotate(${turn})"/>`).join("")}<circle r="4.6"/><circle r="2" fill="#1b1917"/></g>`,
+  slot: q => box(q, "#0e0c0b", `rx="3"`) + inset(q, .5, "#3b352e", 1, 3),
+  purse: q => red(q, "url(#redDown)", 4) + inset(q, .5, "#ffd66b", 1.4, 4) + `<ellipse cx="${q.x + 11}" cy="${q.y + 11.5}" rx="6.5" ry="6" fill="url(#coing)" stroke="#4a3200" stroke-width=".8"/>`,
+  pointer: q => `<path transform="translate(${q.x} ${q.y})" d="M0 0L0 17L4.2 13L7.2 19.6L10 18.3L7 11.9L13 11.6Z" fill="#f6e2a6" stroke="#1a1208" stroke-width="1.3" stroke-linejoin="round"/>`,
+});
+const pointer = (() => { const plan = newPlan(13, 19); art(plan, "pointer", 0, 0, 13, 19); return plan; })();
+const onto = (area, x, y, part = .72) => [pointer, x + area.x + area.w * part, y + area.y + area.h * .5]; // the pointer on such an area of a window at x, y
+
+// ==== the sessions in the pictures. v: vendor price of one, m: its auction price, missing for none ====
+const X = {
+  silk: { name: "Silk Cloth", q: 1, v: 150, m: 285, art: "cloth" }, mage: { name: "Mageweave Cloth", q: 1, v: 250, m: 640, art: "cloth" }, wool: { name: "Wool Cloth", q: 1, v: 33, m: 190, art: "cloth" }, hide: { name: "Heavy Leather", q: 1, v: 150, m: 410, art: "hide" },
+  talon: { name: "Curved Raptor Talon", q: 0, v: 713, art: "fang" }, pelt: { name: "Shredded Pelt", q: 0, v: 188, art: "hide" }, skull: { name: "Cracked Skull", q: 0, v: 96, art: "skull" }, ear: { name: "Bloodscalp Ear", q: 1, v: 0, art: "ear" }, potion: { name: "Greater Healing Potion", q: 1, v: 125, m: 980, art: "potion" },
+  pants: { name: "Pathfinder Trousers", q: 2, v: 1840, m: 9500, art: "pants" }, cloak: { name: "Guard's Cloak of the Owl", q: 2, v: 1312, m: 6200, art: "cloak" }, blade: { name: "Assassin's Blade", q: 3, v: 16284, m: 245000, art: "blade" }, recipe: { name: "Pattern: Shadoweave Gloves", q: 2, v: 1000, m: 21500, art: "paper" },
+  keep: { name: "Shadowfang", q: 4, v: 14590, m: 3150000, art: "sword" }, axe: { name: "Arced War Axe", q: 3, v: 6310, art: "sword" }, helm: { name: "Worn Plate Helm", q: 1, v: 402, art: "helm" }, note: { name: "Arugal's Folly, Page", q: 1, v: 0, art: "letter" },
+};
+const START = 14 * 3600 + 5 * 60 + 12;
+const L = (at, item, n = 1, more = {}) => ({ at: START + at, item: X[item], n, ...more }), C = (at, copper, isShare) => ({ at: START + at, copper, isShare });
+const FARM = [C(41, 214), L(41, "silk", 2), C(102, 187), L(102, "talon"), C(171, 342), L(171, "silk", 3), L(172, "ear"), C(236, 95), C(288, 410), L(288, "pants"), C(365, 266), L(365, "hide", 2), C(431, 178), L(431, "silk"), C(498, 391), L(498, "talon", 2),
+  C(566, 203), L(566, "ear"), C(640, 317), L(641, "mage", 2), C(702, 129), C(771, 448), L(771, "blade"), L(771, "silk", 4), C(846, 233), L(846, "pelt", 3), C(921, 305), L(921, "potion"), C(1003, 162), L(1003, "silk", 2), C(1064, 377), L(1064, "cloak"), C(1139, 284), L(1139, "talon")].reverse();
+const KEEP = [C(33, 122, true), L(33, "wool", 2), C(95, 98, true), L(95, "skull"), C(301, 611, true), L(301, "helm"), C(702, 143, true), L(702, "wool", 3), C(1180, 204, true), L(1181, "note"), C(1544, 871, true), L(1544, "axe"), C(2010, 156, true), L(2010, "wool"), C(2466, 188, true), L(2466, "skull", 2), C(2903, 240, true), L(2903, "keep"), C(3611, 177, true), L(3611, "silk"), C(4090, 1322, true), L(4090, "cloak")].reverse();
+const add = (list, of) => list.reduce((sum, line) => line.day ? sum : sum + of(line), 0);
+const sumUp = list => ({ coins: add(list, line => line.copper ?? 0), items: add(list, line => line.copper === undefined ? vendorOf(line) : 0), tsmItems: add(list, line => line.copper === undefined ? tsmOf(line) : 0) });
+const totals = list => ({ total: add(list, vendorOf), tsmTotal: add(list, tsmOf) });
+const FARMED = { ...sumUp(FARM), seconds: 1163 };
+const HOME = { title: "Running", facts: ["Started 12/27/26, 14:05:12"] }, RESTING = { ...HOME, title: "Paused" };
+const entry = (zone, day, seconds, who, copper, more = {}) => ({ zone, day, seconds, who, copper, ...more });
+const RUN = entry("Shadowfang Keep", "12/26/26", 4124, "Mossbeard", totals(KEEP).total, { kind: "party", tsm: totals(KEEP).tsmTotal, lines: KEEP });
+const SHORE = [C(60, 233), L(61, "talon"), C(140, 341), L(140, "silk", 2), C(260, 198), L(260, "ear"), C(388, 415), L(388, "cloak"), C(610, 287), L(610, "pelt", 2), C(905, 366), L(905, "mage", 3), C(1310, 172), L(1311, "talon", 2), C(1702, 254), L(1702, "pants"), C(2090, 309), L(2090, "silk", 3), C(2466, 341)].map(line => ({ ...line, at: line.at - 9210 })).reverse();
+const COAST = entry("Stranglethorn Vale", "12/27/26", 2537, "Grimhollow", totals(SHORE).total, { tsm: totals(SHORE).tsmTotal, lines: SHORE });
+const AGES = entry("Felwood", "11/02/26", 7412, "Thornwick", 214406, { missing: "dropped" }); // older than the last 20
+const PAST = [COAST, RUN, entry("Desolace", "12/24/26", 3010, "Grimhollow", 38820, { isIncomplete: true, missing: "old" }), entry("Westfall", "12/22/26", 2102, "Mossbeard", 3628, { missing: "old" }), entry("Tanaris", "12/20/26", 4870, "Thornwick", 134310, { missing: "old" }), entry("Winterspring", "12/18/26", 6120, "Thornwick", 118400, { missing: "old" })];
+const headOf = saved => ({ title: saved.zone, sign: saved.kind && KIND_SIGN[saved.kind], facts: [saved.day, clock(saved.seconds), saved.who], incomplete: saved.isIncomplete });
+const savedList = (saved, more = {}) => listPlan({ lines: saved.lines ?? [], total: saved.copper, tsmTotal: saved.tsm, tsm: saved.tsm !== undefined, head: headOf(saved), sentence: saved.missing && SAY[saved.missing], ...more });
+const farmList = (more = {}) => listPlan({ lines: FARM, ...totals(FARM), tsm: true, head: HOME, ...more });
+const farm = (more = {}) => trackerPlan({ session: FARMED, tsm: true, ...more });
+
+// ==== the page ====
+const SMALLEST = 768; // how high the screen is at an interface scale of 100%
+const RUN_TIP = rowTip(RUN);
+// The row above a bag, with everything that belongs to it. y: how much room is above the row in the picture
+const above = (o, more = {}) => { // more: { tip, place, pointAt }
+  const row = rowPlan(o), bag = bagPlan(row.w), top = -12 - row.h, out = [[bag, 0, 0], [row, 0, top]];
+  if (more.tip) out.push(hang(more.tip, { x: 1000, y: more.place === "leftOfRow" ? 30 : 600, w: row.w, h: row.h }, "row", { w: 3000, h: 2000 }).map((part, index) => index ? part + (index === 1 ? -1000 : top - (more.place === "leftOfRow" ? 30 : 600)) : part));
+  if (o.point === "line" && row.areas.line) out.push(onto(row.areas.line, 0, top));
+  return out;
+};
+const page = () => {
+  const crop = (plan, x, y, w, h, zoom = 1) => ({ crop: { x, y, w, h }, zoom });
+  const large = farm({ point: "row" }), line = farm({ point: "line" }), small = farm({ small: true }), lootTip = tipPlan(TIP.loot), rowTipPlan = tipPlan(TIP.row);
+  const list = farmList({ point: "head" }), listLine = farmList({ point: "line" }), item = savedList(RUN, { offset: 8, point: 2 }), axeTip = tipPlan([{ l: X.axe.name, c: QUALITY[3] }, "Binds when picked up", { l: "Two-Hand", r: "Axe", c: WHITE }, { l: "Sell Price:", r: X.axe.v, c: WHITE }, null, SAID.noItemPrice], { room: 200 });
+  const history = historyPlan({ entries: PAST, point: 1 });
+  const switchAt = [mainPage({}).switchY, rowPage({}).switchY], bigLoot = tipPlan(TIP.loot, { t: 2 }), bigRow = tipPlan(TIP.row, { t: 2 });
+  const rowSwitch = tipPlan(SWITCH_TIP.row, { room: 290 }), mainSwitch = tipPlan(SWITCH_TIP.main, { room: 290 });
+  const huge = { coins: 4600, items: HUGE, tsmItems: HUGE * 4, seconds: 3600 }, GERMAN = { coins: "Coins", items: "Gegenstände", total: "Gesamt", vendor: "Händler", sell: "Verkaufspreis", reset: "Zurücksetzen", history: "Geschichte", paused: "Pausiert", loading: "Frage Gegenstandsinformationen ab" };
+  const free = rowPlan({ isFree: true }), gripTip = tipPlan(TIP.grip), big = farm({ t: 2, point: "row" }), bigTop = Math.round((SMALLEST - big.h) / 2), bigList = farmList({ t: 2, point: "head" });
+  const table = rows => `<table><tr><th>Where</th><th>Until now</th><th>New</th></tr>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join("")}</tr>`).join("")}</table>`;
+
+  return section("The price row", "\"Auction\" stands where \"TSM\" stood, as the counterpart of \"Vendor\". Point at that line, and a tooltip says what the number is and where it comes from. Only that line answers, so the way across the signs stays as it is: the light comes at once, the tooltip after 0.3 seconds.",
+    [fig("Until now", "", above({ names: ["Vendor", "TSM"] })), fig("New", "The row keeps its size and its place", above({})), fig("Pointing at \"Auction\"", "The tooltip hangs above the row and covers no number", above({ point: "line" }, { tip: rowTipPlan }))],
+    [fig("No room above the row", "Then it hangs beside it", above({ point: "line" }, { tip: rowTipPlan, place: "leftOfRow" })), fig("Above a separate bag", "The same line, the same tooltip", above({ width: 178, point: "line" }, { tip: rowTipPlan }))],
+    [fig("Pointing at a sign", "As today. No tooltip", above({ point: "weapon" })), fig("Nothing with an auction price", "The line is still there and still explains itself", above({ bags: { ...BAGS, all: [21400, 0], poor: [21400, 0], weapon: undefined, armor: undefined, use: undefined, mat: undefined, common: undefined, uncommon: undefined, rare: undefined } })), fig("No bag open", "The middle drags the row, as today. Its tooltip gets the explanation below", [[free, 0, 0], hang(gripTip, { x: 0, y: 600, w: 430, h: free.h }, "grip", { w: 3000, h: 3000 }).map((part, index) => index === 2 ? part - 600 : part), [pointer, 262, 36]])],
+    [fig("Still loading", "", above({ isLoading: true })), fig("Empty bags", "No line, so nothing to point at", above({ isEmpty: true })), fig("Without auction prices", "One price, as if there had never been a second one", above({ two: false }))])
+  + section("The gold tracker", "The line below the number and the row below Total both answer, over their whole width. So a sum that grows while you read does not take the tooltip away. A drag that begins on them still moves the window.",
+    [fig("Large", "At rest", [[farm(), 0, 0]]), fig("Pointing at the row", "The tooltip hangs below the window", [[large, 0, 0], [lootTip, 4, large.h + 4], onto(large.areas.row, 0, 0, .4)]), fig("Pointing at the line on top", "The same tooltip in the same place", [[line, 0, 0], [lootTip, 4, line.h + 4], onto(line.areas.line, 0, 0, .7)]), fig("Pointing at the small tracker", "Its tooltip has the credit at its end, in a short form", [[small, 0, 0], [smallTip(FARMED), 4, small.h + 4], [pointer, 200, 58]])],
+    [fig("The prices were off for a while", "The note has the new words", [[farm({ session: { ...FARMED, tsmItems: FARMED.items + 21400 }, note: SAY.part }), 0, 0]]), fig("Without auction prices", "No word about them, as today", [[farm({ tsm: false }), 0, 0]]), fig("No session", "", [[farm({ session: null }), 0, 0]])])
+  + section("The list of loot", "Here the head of the column and the line on top answer. The lines below keep the game's own tooltip of the item.",
+    [fig("Pointing at the head \"Auction\"", "The tooltip hangs beside the window, in line with its upper edge. Below the window it would be far away", [[list, 0, 0], [lootTip, list.w + 4, 0], onto(list.areas.head, 0, 0, .5)]), fig("Pointing at the line on top", "", [[listLine, 0, 0], [lootTip, listLine.w + 4, 0], onto(listLine.areas.line, 0, 0, .66)])],
+    [fig("Pointing at an item without such a price", "Only its last line has new words", [[item, 0, 0], [axeTip, 24 + item.R, item.rowTop(2) - axeTip.h], [pointer, 250, item.rowTop(2) + 10]]), fig("The gold history", "The amount has a name that cannot be read as a count. Below it the short form and the credit", [[history, 0, 0], [RUN_TIP, 24 + history.R, history.rowTop(1) - RUN_TIP.h], [pointer, 240, history.rowTop(1) + 18]])])
+  + section("The two switches", "Both are now called \"Auction prices\". While the prices are there, the credit stands beside the box in plain sight, for everybody who never points at anything. While they are not, the reason stands there instead, and it still names TradeSkillMaster.",
+    [fig("Page \"Price Row\"", "Nothing moves", rowPageWithRow({})), fig("Page \"Baggregate\"", "Nothing moves", [[mainPage({}), 0, 0]])],
+    [fig("Pointing at it, page \"Price Row\"", "", [[rowPage({ over: true }), 0, 0], [rowSwitch, 238, switchAt[1] - rowSwitch.h], [pointer, 150, switchAt[1] + 10]], crop({}, 0, switchAt[1] - rowSwitch.h - 10, 665, rowSwitch.h + 46)), fig("Pointing at it, page \"Baggregate\"", "", [[mainPage({ over: true }), 0, 0], [mainSwitch, 238, switchAt[0] - mainSwitch.h], [pointer, 150, switchAt[0] + 10]], crop({}, 0, switchAt[0] - mainSwitch.h - 10, 665, mainSwitch.h + 46))],
+    [fig("Gray: TradeSkillMaster is not there", "The note now says what the switch needs it for. The tick stays as you left it", rowPageWithRow({ reason: "notInstalled" }), crop({}, 0, switchAt[1] - 54, 665, 90)), ...[["switchedOff", "Switched off in the list of addons"], ["notLoaded", "Not loaded, for example out of date"], ["noPrices", "It runs without prices"], ["failed", "Five errors since the login"]].map(([reason, title]) => fig(title, "", [[rowPage({ reason }), 0, 0]], crop({}, 0, switchAt[1] - 6, 665, 38))), fig("Gold tracker off", "Gray without a note, because the box above says why", [[mainPage({ trackerOff: true }), 0, 0]], crop({}, 0, switchAt[0] - 40, 665, 72))])
+  + section("Large text", "Only letters grow. At 200% the tracker gets 21 wider than today, 422 instead of 401. All windows keep their height, and the list and the price row keep their size.",
+    [fig("Price row, 200%", "", above({ t: 2 })), fig("Pointing at it", "", above({ t: 2, point: "line" }, { tip: bigRow })), fig("Separate bag, 200%", "", above({ t: 2, width: 178 })), fig("Small tracker, 200%", "", [[farm({ t: 2, small: true, session: { ...FARMED, isPaused: true } }), 0, 0]])],
+    [fig("Tracker at 200% on the lowest screen", "The brown line is the edge of a screen 768 high. Neither below nor above has room for the tooltip, so it hangs beside the window", [[(() => { const screen = newPlan(big.w + 12 + bigLoot.w + 8, SMALLEST); rect(screen, 0, 0, screen.w, SMALLEST, "#6b4a2a", { al: .25 }); rect(screen, 0, 0, screen.w, 1.5, "#d79a55"); rect(screen, 0, SMALLEST - 1.5, screen.w, 1.5, "#d79a55"); return screen; })(), 0, 0], [big, 4, bigTop], hang(bigLoot, { x: 4, y: bigTop, w: big.w, h: big.h }, "tracker", { w: 1365, h: SMALLEST }), onto(big.areas.row, 4, bigTop, .4)])],
+    [fig("The list at 200%", "", [[bigList, 0, 0], [bigLoot, bigList.w + 4, 0], onto(bigList.areas.head, 0, 0, .5)])])
+  + section("Colorblind mode, large sums, another language", "\"Auction\" is English in every language, as \"Coins\" and \"No price\" are. The game has no such word of its own: its \"Auctions\" is \"Ventes\" in French, which means sales, and its \"Auction House\" is twice as wide.",
+    [fig("Colorblind mode", "", above({ cb: true, point: "line" }, { tip: rowTipPlan })), fig("The tracker", "", [[farm({ cb: true }), 0, 0]]), fig("123,456 gold", "The widest sums the row has room for", above({ bags: { all: [HUGE, HUGE], weapon: [HUGE, HUGE], common: [HUGE, HUGE] } })), fig("And above a separate bag", "Its prices are 0.6% smaller than today", above({ width: 178, bags: { all: [HUGE, HUGE], weapon: [HUGE, HUGE], common: [HUGE, HUGE] } }))],
+    [fig("More than 88,888 gold", "10 wider than today. Below that it keeps its size", [[farm({ session: huge }), 0, 0]]), fig("In German", "Same width as today", [[farm({ words: GERMAN }), 0, 0]]), fig("The row in German", "", above({ names: ["Händler", "Auction"], sell: "Verkaufspreis" })), `<figure><figcaption>The real size<small>Empty bag slots are 37 wide</small></figcaption><div class="slots"><i></i><i></i><i></i><i></i></div></figure>`])
+  + `<section><h2>Every text that changes</h2><p>"TradeSkillMaster" stays where it is the source or the cause. "TSM" is gone from everything that the player sees in the game.</p><div class="paper">${table([
+    ["Price row, second line; tracker, line and row; tooltip of the small tracker; list, line on top and head", "TSM", "Auction"],
+    ["Tooltip of a row in the gold history", "TSM per Hour", "Auction Value per Hour"],
+    ["Note in tracker and list, tooltip of the history row", "TSM was off for some of the loot.", SAY.part],
+    ["Last line in the tooltip of an item in the list", "No TSM price: counted at its vendor price.", SAID.noItemPrice],
+    ["Both switches", "TradeSkillMaster (TSM)", W.switch],
+    ["Beside a switch that works", "nothing", SAID.inPlain],
+    ["Beside a gray switch, addon missing", "TradeSkillMaster is not installed.", REASONS.notInstalled],
+    ["The four other reasons beside a gray switch", "as they are", "as they are"],
+    ["Tooltips on pointing: price row, tracker, list, history, both switches", "no credit", CREDIT.map(line => line.l).join("<br>")],
+  ])}</div></section>`;
+};
+const PAGE = page();
+if (typeof document !== "undefined") {
+  document.getElementById("page").innerHTML = PAGE;
+  // ==== to try: the tracker, the list and the price row on one screen ====
+  const SCREEN = { w: 1396, h: 640 }, stage = document.getElementById("live"), bar = document.getElementById("controls"), POOL = ["silk", "mage", "wool", "hide"];
+  const S = { t: 1, cb: false, two: true, small: false, width: 430, list: true, over: "", isWaiting: false, session: { ...FARMED }, lines: [...FARM], held: [], bags: structuredClone(BAGS) };
+  let timer;
+  const count = () => Object.assign(S.session, sumUp([...S.held, ...S.lines]));
+  const onList = () => S.over === "rows" || S.over.startsWith("row:");
+  const letIn = () => { if (S.held.length && !onList()) { S.lines = [...S.held, ...S.lines]; S.held = []; } };
+  const loot = () => {
+    const item = X[POOL[Math.floor(Math.random() * POOL.length)]], n = 1 + Math.floor(Math.random() * 4);
+    S.held.unshift({ at: START + S.session.seconds, item, n }); count(); letIn();
+    for (const key of ["all", "mat", "common"]) { S.bags[key][0] += item.v * n; S.bags[key][1] += item.m * n; }
+    draw();
+  };
+  const draw = () => {
+    const { t, cb, two, over } = S, o = { t, cb }, windows = [], act = true, part = name => over.startsWith(`${name}:`) ? over.slice(name.length + 1) : undefined;
+    const tracker = trackerPlan({ ...o, tsm: two, small: S.small, session: S.session, listOpen: S.list, point: part("tracker"), over: over === "tracker-form" ? "arrow" : over === "tracker-close" ? "close" : over, act });
+    const at = { x: 14, y: S.small ? 200 : 90, w: tracker.w, h: tracker.h }, cover = newPlan(tracker.w, tracker.h); hit(cover, 0, 0, tracker.w, tracker.h, S.small ? "small" : "window");
+    windows.push([cover, at.x, at.y], [tracker, at.x, at.y]);
+    let tip, listAt, list;
+    if (S.list && t === 1) {
+      list = farmList({ ...o, lines: S.lines, ...totals([...S.held, ...S.lines]), tsm: two, waiting: S.held.length, point: part("list") ?? (part("row") >= 0 ? +part("row") : undefined), over: over === "loot-close" ? "close" : over, act });
+      listAt = { x: at.x + at.w + 8, y: 90, w: list.w, h: list.h }; windows.push([list, listAt.x, listAt.y]);
+    }
+    const isFree = !S.width, row = rowPlan({ ...o, two, width: S.width || 430, bags: S.bags, isFree, point: part("sign") ?? part("row"), act }), bag = isFree ? null : bagPlan(row.w, 5);
+    const rowAt = { x: SCREEN.w - 14 - row.w, y: isFree ? 300 : SCREEN.h - 10 - bag.h - 12 - row.h, w: row.w, h: row.h };
+    if (bag) windows.push([bag, rowAt.x, rowAt.y + row.h + 12]);
+    windows.push([row, rowAt.x, rowAt.y]);
+    if (over === "small") tip = hang(smallTip(S.session, { ...o, two }), at, "tracker", SCREEN);
+    else if (part("tracker")) tip = hang(tipPlan(TIP.loot, o), at, "tracker", SCREEN);
+    else if (part("list")) tip = hang(tipPlan(TIP.loot, o), listAt, "list", SCREEN);
+    else if (over === "row:line" && !S.isWaiting) tip = hang(tipPlan(TIP.row, o), rowAt, "row", SCREEN);
+    else if (over === "grip") tip = hang(tipPlan(two ? TIP.grip : TIP.grip.slice(0, 2), o), rowAt, "grip", SCREEN);
+    else if (part("row") >= 0 && list && S.lines[+part("row")]?.item) { const made = itemTip(S.lines[+part("row")], { ...o, room: 200 }); tip = [made, listAt.x + 24 + list.R, Math.max(0, listAt.y + list.rowTop(+part("row")) - made.h)]; }
+    stage.innerHTML = picture(tip ? [...windows, tip] : windows, { crop: { x: 0, y: 0, ...SCREEN } });
+  };
+  const target = event => event.target.closest?.("[data-act]")?.getAttribute("data-act") ?? "";
+  const point = name => { if (name === S.over) return; S.over = name; clearTimeout(timer); S.isWaiting = name === "row:line"; if (S.isWaiting) timer = setTimeout(() => { S.isWaiting = false; draw(); }, 300); letIn(); draw(); };
+  stage.addEventListener("mousemove", event => point(target(event)));
+  stage.addEventListener("mouseleave", () => point(""));
+  stage.addEventListener("mouseup", event => { // not "click": the picture may have been drawn anew since the button went down
+    const name = target(event);
+    if (name === "tracker-form") S.small = !S.small; else if (name === "list" || name === "loot-close") S.list = !S.list; else if (name === "main") S.session.isPaused = !S.session.isPaused; else if (name === "new") letIn(); else return;
+    draw();
+  });
+  const controls = () => {
+    const one = (label, on, go) => { const b = document.createElement("button"); b.textContent = label; if (on !== null) b.setAttribute("aria-pressed", on); b.addEventListener("click", () => { go(); controls(); draw(); }); return b; };
+    const many = (label, ...buttons) => { const span = document.createElement("span"); span.append(label, ...buttons); return span; };
+    bar.replaceChildren(many("", one("Loot something", null, loot)), many("Auction prices ", one("on", S.two, () => { S.two = true; }), one("off", !S.two, () => { S.two = false; })), many("Bags ", one("combined", S.width === 430, () => { S.width = 430; }), one("separate", S.width === 178, () => { S.width = 178; }), one("closed", !S.width, () => { S.width = 0; })), many("Text Size ", ...[1, 1.4286, 2].map(t => one(`${Math.round(t * 100)}%`, S.t === t, () => { S.t = t; }))), many("", one("Colorblind mode", S.cb, () => { S.cb = !S.cb; })));
+  };
+  controls(); draw();
+  // Something drops every few seconds, so that one can see that no tooltip flickers
+  setInterval(() => { if (!S.session.isPaused) { S.session.seconds += 1; if (S.session.seconds % 4 === 0) loot(); else draw(); } }, 1000);
+}
+</script>
+</body>
+</html>
