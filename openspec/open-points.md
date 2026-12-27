@@ -1,6 +1,6 @@
 # Open points
 
-Last brought up to date: 2026-12-26. Whoever settles or finds a point changes it here in the same commit.
+Last brought up to date: 2026-12-27. Whoever settles or finds a point changes it here in the same commit.
 
 ## What comes next
 
@@ -27,9 +27,10 @@ Last brought up to date: 2026-12-26. Whoever settles or finds a point changes it
    - **Reviewed on 2026-12-26.** `reviewer` and `bughunter` checked the whole change and found no defects, and their small points are fixed. Among them: after five errors of TSM the page says that it keeps failing, and no longer that it has no prices.
    - **What `bughunter` could not show outside the game:** five different links at which the real TSM raises an error, for example of items "of the ...", would switch the second price off until the next login or `/reload`. Tasks 1.2 and 6.3 show whether TSM raises any. And `/dump issecretvalue(nil)` tells whether the game takes nil there. That is only interesting: nothing in `TSM.lua` depends on it.
    - **Our reading of the order is an assumption:** "our inventory panel" is the price row. The other possible reading, a TSM price for looted items in the gold tracker, is not in the change (assumption 1 there).
-   - **Before the release, three things.** Task 1.1: `designer` renders the mockup once the game is closed. The row and the page are built from the numbers of the build sheet, and the mockup was never looked at as a picture. What that look finds goes to `coder` as a list of fixes.
+   - **Before the release, three things.** Task 1.1, the look at the mockup as a picture, is half done. On 2026-12-26 `designer` looked at all seven sections of the rendered mockup and corrected faults that were only in the mockup. The code needed no change, only a few sentences in the documents were not exact. **Left, once the game is closed:** one more rendering after these corrections, and a full look at the four new pictures of one separate bag, of which only the upper parts were seen.
    - Task 1.2, two lines for the chat, shows whether TSM answers on this client. The real TSM has never answered us: the tests use a stand-in that was made from its program files. The two lines work with every version, so the owner can do it at once. What another answer changes stands in the task.
    - Task 6.1: **the owner has to read TSM's terms for its price data.** Nobody has read them. Its site does not allow AI agents. Another addon reports that they ask for a credit and a link. README has both, without knowing whether that is enough. Decision 14 of the change says what changes for each answer.
+   - **Not taken after the look of task 1.1:** a box for the preview on the page "Price Row" that is 26 higher. With prices of a few hundred gold it would show Text Size 200% at 98% of its full size instead of 74%, and size 150% at 86% instead of 65%. But the page would then end at 597 of 601 and have no room for a line that TSM's terms may ask for (decision 14). To be decided after task 6.1.
    - Still to come after the release: the owner's checks 6.2 to 6.9 in the game, with the designer's comparison in the last one. Two can change something: 6.6, whether the second price belongs on another place where the row stands left of full bags, and 6.7, the time it takes.
    - Read in TSM's program files (v4.15.15), not tried: without the desktop app its prices are simply missing, without an error. After about 100 errors in its price functions TSM would stop giving prices to everyone, so Baggregate stops asking after five (decision 6).
 

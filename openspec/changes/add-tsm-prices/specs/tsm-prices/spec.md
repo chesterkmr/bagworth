@@ -149,7 +149,7 @@ The TSM sums SHALL use the prices that TSM has read at the login or at the last 
 With two prices the row SHALL be higher than with one, and its lower edge SHALL stay where it is, so that it covers no bag. It SHALL change its height for the second price only at a login or `/reload`, when the player clicks the switch or confirms Defaults, and when TSM has failed five times. All rules about the place of the row and about room above the bags SHALL hold for the higher row as well.
 
 #### Scenario: Switched on beside open bags
-- **WHEN** combined bags are open with 12 signs in the row and the player switches the second price on
+- **WHEN** combined bags with items worth more than 1 gold are open, with 12 signs in the row, and the player switches the second price on
 - **THEN** the row is 54 high, its lower edge is where it was, and the signs stand in two lines
 
 #### Scenario: 128 slots

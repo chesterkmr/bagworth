@@ -14,7 +14,7 @@ The signs SHALL change their places only when the row opens, when a bag opens, c
 - **THEN** the price stands above the signs, its letters are as large as the width allows, and nothing is cut off
 
 #### Scenario: Two prices
-- **WHEN** the row has two prices and 12 signs, and the player opens combined bags with any sums up to 123,456 gold
+- **WHEN** the row has two prices and 12 signs, and the player opens combined bags with sums from 1 gold up to 123,456 gold
 - **THEN** the signs stand in two lines, both sums are readable in full, and the row is 54 high
 
 #### Scenario: Richer while pointing

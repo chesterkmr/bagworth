@@ -82,6 +82,7 @@ expectTable("one price", 1, {
 
 -- The table of decision 8. 142 is a block of two prices with sums of 100, 188 one with the largest sums.
 expectTable("two prices", 2, {
+  { 430, 6, 6, 102, 1, 1, "beside, 1 of 12", 54, 106, 1 }, -- the widest that fits beside one line of them
   { 430, 6, 6, 142, 1, 1, "beside, 2 of 6", 54, 250, 1 },
   { 430, 6, 6, 246, 1, 1, "beside, 2 of 6", 54, 250, 1 }, -- the widest that fits there
   { 430, 6, 6, 247, 1, 1, "beside, 3 of 4", 76, 298, 1 },

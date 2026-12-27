@@ -110,6 +110,7 @@ The price row was built for this. Its middle is a list of prices with one entry 
 
 | W | Signs | widest | t | size | Result |
 |---|---|---|---|---|---|
+| 430 | 6 + 6 | 102 | 1 | 1 | beside, 1 line, 54, middle 106 |
 | 430 | 6 + 6 | 142 | 1 | 1 | beside, 2 lines, 54, middle 250 |
 | 430 | 6 + 6 | 246 | 1 | 1 | the same: the widest that fits there |
 | 430 | 6 + 6 | 247 | 1 | 1 | beside, 3 lines, 76, middle 298 |

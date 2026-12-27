@@ -42,7 +42,7 @@ The order in the proposal of `add-highlight-row` stays, and **this change comes 
 
 | Change | Read with the new rule |
 |---|---|
-| `add-highlight-row` | 9.1, 9.12: the row has two lines of prices, and is compared with the mockup of this change. 9.5: compare the line "Vendor" with the tooltips. 9.7: the signs stand in two lines from the start, and with 128 slots the row stands left of the bags also at an interface scale of 100%. 9.8: the questions to TSM are part of the time. 9.10: the page has one more heading and one more switch, and Defaults sets that back too |
+| `add-highlight-row` | 9.1, 9.12: the row has two lines of prices, and is compared with the mockup of this change. 9.5: compare the line "Vendor" with the tooltips. 9.7: the signs stand in two lines from about 1 gold on, and with 128 slots the row stands left of the bags also at an interface scale of 100%. 9.8: the questions to TSM are part of the time. 9.10: the page has one more heading and one more switch, and Defaults sets that back too |
 | `mark-item-types`, `mark-boe-gear` | 8.6 and 3.7, the time it takes: the questions to TSM are part of it |
 
 ## Impact
@@ -76,9 +76,9 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 11. **Everyone who has TSM gets the second line after the update,** without having asked for it. The switch takes it away again.
 12. **Without TSM nothing in the row says that there could be a second price.** Only the page "Price Row" and README do. There the tick stays under gray, so a player without TSM sees a gray tick.
 13. **The row is 18 higher and covers more of the minimap or the world.** Where 29 to 43 are free above the bags, as with 121 to 130 slots at an interface scale of 100%, it stands left of the bags instead. Where 43 to 54 are free, it is one or two steps smaller. Nothing says so.
-14. **With TSM the signs stand in two lines from the start,** because the two columns need more room than twelve signs in one line leave them.
+14. **With TSM the signs stand in two lines from about 1 gold on,** because the two columns need more room than twelve signs in one line leave them. With less, or with empty bags, they can still stand in one line. The row is 54 high either way.
 15. **With Text Size at 200% above a separate bag** the letters reach about 120% instead of 167%, because name and sum share the width.
-16. **At size 150% the preview on the page hardly looks larger than at 100%.**
+16. **At size 150% the row in the preview on the page is narrower than at 100%, and its letters are no larger,** because its box limits the height. Only with prices below about 1 gold, or with few signs in the row, can they be larger.
 17. **Both sums are pale while the game loads, although TSM's may be final.** An item whose rarity the game has not told yet is missing in the TSM line until then.
 18. **Defaults switches the second line on again,** also if you had switched it off long ago.
 19. If you enchant a "BoE" piece in your bags, it is bound from then on. TSM may still count it until something else changes in your bags, as "BoE" may stay there.

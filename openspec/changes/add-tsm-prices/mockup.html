@@ -103,11 +103,11 @@ button:focus-visible { outline: 3px solid #27bfff; }
 .cb.is-hover::before { box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #d9c48a, inset 0 0 0 2px #2b2824; } .cb.is-down::before { background: #050505; }
 .cv .tip { width: 300px; white-space: normal; line-height: 1.25; color: var(--gold); font-size: 12px; } .cv .tip > * { display: block; } .cv .tip > * + * { margin-top: 8px; } .cv .tip > :first-child { color: #fff; font-size: 12px; }
 .cv .end { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed #27bfff; } .cv .end span { position: absolute; right: 6px; top: 3px; font: 600 11px system-ui, sans-serif; color: #7fd4ff; text-shadow: none; }
-.cut { position: relative; height: 270px; } .cut .cv { height: 150px; overflow: hidden; } .cut .cv + .cv { height: 120px; } .cut .cv + .cv > .low { position: absolute; left: 0; right: 0; top: -481px; height: 601px; }
-.cut::before { content: "the signs, as above"; position: absolute; z-index: 5; left: 0; right: 0; top: 141px; height: 18px; background: #ece7df; color: #2a2520; font: 600 11px/18px system-ui, sans-serif; text-align: center; text-shadow: none; }
+.cut { position: relative; height: 282px; } .cut .cv { height: 162px; overflow: hidden; } .cut .cv + .cv { height: 120px; } .cut .cv + .cv > .low { position: absolute; left: 0; right: 0; top: -481px; height: 601px; }
+.cut::before { content: "the signs, as above"; position: absolute; z-index: 5; left: 0; right: 0; top: 153px; height: 18px; background: #ece7df; color: #2a2520; font: 600 11px/18px system-ui, sans-serif; text-align: center; text-shadow: none; }
 .live { display: grid; grid-template-columns: 1fr 665px; gap: 30px; align-items: end; }
 .knobs { display: grid; grid-template-columns: max-content 1fr max-content 1fr; gap: 8px 14px; align-items: center; margin: 12px 0 14px; } .knobs .controls { margin: 0; }
-.stage.top { align-items: flex-start; }
+.stage.top { align-items: flex-start; } #settings figcaption { display: flex; flex-direction: column; justify-content: flex-end; min-height: 53px; }
 code { background: #ddd5c8; padding: 0 3px; border-radius: 3px; }
 </style>
 </head>
@@ -257,6 +257,7 @@ const KINDS = [
   ...NAMES.map((name, q) => K(name.toLowerCase(), "right", name, name, item => item.q === q, q))];
 const KEYS = KINDS.map(kind => kind.key), DEFAULT = ["weapon", "armor", "use", "mat", "recipe", "quest", ...KEYS.slice(-6)];
 const GERMAN_TOO = { vendor: "Händler", title: "Verkaufspreis", none: "Kein Verkaufspreis", weapon: "Waffen", armor: "Rüstung", use: "Verbrauchbares", mat: "Reagenzien", recipe: "Rezepte", quest: "Questgegenstände", poor: "Schlecht", common: "Verbreitet", uncommon: "Selten", rare: "Rar", epic: "Episch", legendary: "Legendär" };
+const RUSSIAN = { vendor: "Торговец", title: "Цена продажи", none: "Не для продажи" };
 const valueOf = list => list.reduce((sum, item) => sum + item.price * item.n, 0);
 // ---------- money and words ----------
 const split = copper => [[Math.floor(copper / 10000), "g", "gold"], [Math.floor(copper / 100) % 100, "s", "silver"], [copper % 100, "c", "copper"]].filter(([value]) => value);
@@ -273,7 +274,7 @@ const money = (copper, size, o = {}) => {
     out += `<circle cx="${(x + size * .45).toFixed(2)}" cy="${base - size * .36}" r="${size * .44}" fill="url(#c${unit})" stroke="#2a1c08" stroke-width=".8"/>`;
     x += size * .92;
   });
-  return { width: Math.ceil(x), svg: `<svg class="sum" width="${Math.ceil(x)}" height="${Math.ceil(size * 1.2)}">${out}</svg>` };
+  return { width: x, svg: `<svg class="sum" width="${x.toFixed(2)}" height="${Math.ceil(size * 1.2)}">${out}</svg>` };
 };
 const canvas = document.createElement("canvas").getContext?.("2d");
 const measure = (text, size) => {
@@ -390,11 +391,11 @@ const today = o => unit({ ...o, tsm: false });
 // ---------- the page of the game's options ----------
 const NAME = "TradeSkillMaster (TSM)";
 const NOTES = { missing: "TradeSkillMaster is not installed.", disabled: "TradeSkillMaster is switched off in the game's addon list.", refused: "The game has not loaded TradeSkillMaster. Its addon list says why.",
-  empty: "TradeSkillMaster has no prices. They come from its desktop app." };
+  empty: "TradeSkillMaster has no prices. They come from its desktop app.", failed: "TradeSkillMaster keeps failing. Type /reload to try again." };
 const HELP = [NAME, "Adds a second line to the price row: the market value of your items, from the addon TradeSkillMaster.", "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken off.", "The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload."];
 const TYPES = KINDS.filter(kind => kind.side === "left"), RARITIES = KINDS.filter(kind => kind.side === "right");
 const pick = (key, column, line, shown) => { const g = KINDS.find(kind => kind.key === key); return `<div class="pick" style="left:${47 + column * 208}px;top:${279 + line * 29}px"><button class="cb ${shown.includes(key) ? "on" : ""}"></button>${bead(g, 21)}<span>${g.long}</span></div>`; };
-// is: works | missing | disabled | refused | empty. on: what the player has chosen. tip, hover, end: only for the still pictures
+// is: works | missing | disabled | refused | empty | failed. on: what the player has chosen. tip, hover, end: only for the still pictures
 const pageOf = ({ is = "works", on = true, tip, hover, end, ...o } = {}) => {
   const isOff = is !== "works", shown = o.shown ?? DEFAULT;
   return `<div class="head">Price Row</div><button class="rbtn defaults">Defaults</button><div class="line"></div>
@@ -429,22 +430,24 @@ document.getElementById("page").innerHTML = [
       fig("Separate bag, without", "88 high.", today({ ...head, slim: true, sum: NORMAL })) + fig("With TSM", "106 high.", unit({ ...head, slim: true, sum: NORMAL, tsmSum: NORMAL_TOO })) + fig("Pointing", "", unit({ ...head, slim: true, point: "armor" })) + fig("The largest sums", "", unit({ ...head, slim: true, sum: HUGE, tsmSum: HUGE_TOO })))),
   section("states", "Every other state", "A sum that is not final yet is pale, and so is the other one: both lines wait for the same items.",
     stage(fig("The vendor price is still loading, TSM has a number", "The TSM sum shows at once, pale, because items can still be added to it.", unit({ ...short, state: "allLoading" })) + fig("Some items still loading", "", unit({ ...short, state: "loading", sum: 214580, tsmSum: 396210 })) + fig("Pointing while loading", "", unit({ ...short, state: "loading", point: "mat" })) +
-      fig("No vendor price, but a TSM price", "Dust from disenchanting, for example.", unit({ ...short, list: NOTHING })) + fig("A vendor price, but no TSM price", "Only gray and soulbound items.", unit({ ...short, list: ITEMS.filter(item => !item.q || item.flags.includes("B")) })) + fig("Empty bags", "", unit({ ...short, list: [] })) +
+      fig("No vendor price, but a TSM price", "Dust from disenchanting, for example.", unit({ ...short, list: NOTHING })) + fig("A vendor price, but no TSM price", "Only gray and soulbound items.", unit({ ...short, list: ITEMS.filter(item => !item.q || item.flags.includes("B")) })) + fig("Empty bags", "Without a sum of 1 gold or more the signs can stand in one line. The height is the same.", unit({ ...short, list: [] })) +
       fig("Colorblind mode of the game", "Letters instead of coins.", unit({ ...short, cb: true, point: "mat" })) + fig("Only one rarity", "", unit({ ...short, list: ONE })) + fig("All six rarities", "", unit({ ...short, list: SIX })) +
       fig("Game in German", "\"Händler\" is the game's own word. \"No price\" is ours and stays English, like all our texts.", unit({ ...short, words: GERMAN_TOO, point: "quest" })) + fig("Game in German, at rest", "", unit({ ...short, words: GERMAN_TOO })) + fig("The gear is open", "", `<div style="height:96px"></div>${unit({ ...short, menu: { gold: true } })}`))),
   section("size", "Size and Text Size", "The same rule as today, only with a taller middle. Size changes the whole row, Text Size only the letters.",
     stage(fig("Size 80%, the smallest", "43 high.", unit({ ...short, size: .8 })) + fig("Size 100%", "54 high.", unit(short)) + fig("Size 150%, the largest", "114 high, today 78.", unit({ ...short, size: 1.5, sum: NORMAL, tsmSum: NORMAL_TOO })) +
       fig("Text Size 200%", "102 high, today 66.", unit({ ...short, text: 2, sum: NORMAL, tsmSum: NORMAL_TOO })) + fig("Text Size 200% and the largest sums", "130 high: the prices stand above the signs.", unit({ ...short, text: 2, sum: HUGE, tsmSum: HUGE_TOO })) + fig("Size 150% and the largest sums", "159 high.", unit({ ...short, size: 1.5, sum: HUGE, tsmSum: HUGE_TOO })) +
-      fig("Separate bag, 80%", "", unit({ ...head, slim: true, size: .8 })) + fig("Separate bag, 150%", "Letters shrink to fit.", unit({ ...head, slim: true, size: 1.5, sum: NORMAL, tsmSum: NORMAL_TOO })) + fig("Separate bag, Text Size 200%", "Letters grow as far as the width allows, here to 120%.", unit({ ...head, slim: true, text: 2, sum: NORMAL, tsmSum: NORMAL_TOO })) + fig("The same without TSM", "", today({ ...head, slim: true, text: 2, sum: NORMAL }))),
-    `<div class="stage rock top"><figure><figcaption>128 slots<small>The blue line is the upper edge of the screen. With one price a row of 80% still fits above such bags. With two it stands left of them, in the form it has over one separate bag. Nothing of the bags is covered.</small></figcaption><div class="screen"><div style="display:flex;gap:11px;align-items:flex-start"><div style="padding-top:4px">${row({ tsm: true, width: 178, point: "armor" }).html}</div><div style="width:430px;padding-top:31px">${bag({ items: ITEMS.filter(isType("armor")) }, { lines: 3, all: 13 })}</div></div></div></figure></div>`),
+      fig("Separate bag, 80%", "", unit({ ...head, slim: true, size: .8 })) + fig("Separate bag, 150%", "Letters shrink to fit.", unit({ ...head, slim: true, size: 1.5, sum: NORMAL, tsmSum: NORMAL_TOO })) + fig("Separate bag, Text Size 200%", "Letters grow as far as the width allows, here to 120%.", unit({ ...head, slim: true, text: 2, sum: NORMAL, tsmSum: NORMAL_TOO })) + fig("The same without TSM", "", today({ ...head, slim: true, text: 2, sum: NORMAL })) +
+      `<div style="flex-basis:100%"></div>` + fig("Separate bag and the largest sums, 150%", "Wider than the middle: names and sums get smaller by the same factor. The lines keep their height.", unit({ ...head, slim: true, size: 1.5, sum: HUGE, tsmSum: HUGE_TOO })) + fig("At Text Size 200%", "", unit({ ...head, slim: true, text: 2, sum: HUGE, tsmSum: HUGE_TOO })) + fig("At 100%", "They just fit here. In the game they can be a little wider, and then they get smaller too.", unit({ ...head, slim: true, sum: HUGE, tsmSum: HUGE_TOO })) + fig("At 100% in Russian", "A longer word than \"Vendor\".", unit({ ...head, slim: true, sum: HUGE, tsmSum: HUGE_TOO, words: RUSSIAN }))),
+    `<div class="stage rock top"><figure><figcaption>128 slots<small>The blue line is the upper edge of the screen. With one price a row of 80% still fits above such bags. With two it stands left of them, in the form it has over one separate bag. Upper edges in line, 11 between them. Nothing of the bags is covered.</small></figcaption><div class="screen"><div style="display:flex;gap:11px;align-items:flex-start"><div style="padding-top:32px">${row({ tsm: true, width: 178, point: "armor" }).html}</div><div style="width:430px;padding-top:31px">${bag({ items: ITEMS.filter(isType("armor")) }, { lines: 3, all: 13 })}</div></div></div></figure></div>`),
   section("grounds", "On snow and at night", "The plate is dark and nearly opaque, so neither line depends on what lies behind.",
     stage(fig("Snow, pointing", "", unit({ ...short, point: "mat" })) + fig("Snow, at rest", "", unit(short)) + fig("Snow, no price", "", unit({ ...short, point: "poor" })), "snow"), stage(fig("Night, pointing", "", unit({ ...short, point: "mat" })) + fig("Night, at rest", "", unit(short)) + fig("Night, no price", "", unit({ ...short, point: "poor" })), "night")),
   section("settings", "Where the player sets it", "The page Price Row gets its last heading and its last setting. The box at the top shows the row with this setting, so the player sees what it does before they look at the bags. What has to be explained stands in the tooltip of the setting, not in the row.",
     `<div class="stage night top">${fig("In use", "", page({ end: true }))}${fig("In use, pointed at", "The tooltip says what counts and what does not.", page({ tip: true }))}</div>`,
     `<div class="stage night top">${fig("Switched off by the player", "The row is as it was before this change.", cutPage({ on: false }))}${fig("TradeSkillMaster is not installed", "Gray, with the reason. The tick stays as the player left it, and it counts again as soon as TSM is back.", cutPage({ is: "missing" }))}
       ${fig("Switched off in the game's addon list", "", cutPage({ is: "disabled" }))}${fig("In the list, but not loaded", "For example out of date.", cutPage({ is: "refused" }))}
-      ${fig("TSM runs, but has no prices", "The row stays as it is today. Without this, every group would say \"No price\" and Baggregate would look broken.", cutPage({ is: "empty" }))}${fig("The setting", "", `<div class="ui cv" style="height:150px;padding:9px 0 0 10px">${boxes}</div>`)}</div>`,
-    `<div class="stage night top">${fig("Size 150%", "The row in the box is made smaller, so that it fits.", cutPage({ size: 1.5, sum: NORMAL, tsmSum: NORMAL_TOO }))}${fig("Text Size 200%", "Here too. The page itself does not grow, like the game's own pages.", cutPage({ text: 2, sum: NORMAL, tsmSum: NORMAL_TOO }))}</div>`),
+      ${fig("TSM runs, but has no prices", "The row stays as it is today. Without this, every group would say \"No price\" and Baggregate would look broken.", cutPage({ is: "empty" }))}${fig("TSM has failed five times", "After that Baggregate asks it nothing more until the next /reload, and the row is as it is today.", cutPage({ is: "failed" }))}
+      ${fig("The setting", "", `<div class="ui cv" style="height:150px;padding:9px 0 0 10px">${boxes}</div>`)}</div>`,
+    `<div class="stage night top">${fig("Size 150%", "The row is as high as the box allows, so here it is narrower than at 100% and its letters are no larger.", cutPage({ size: 1.5, sum: NORMAL, tsmSum: NORMAL_TOO }))}${fig("Text Size 200%", "Here too. The page itself does not grow, like the game's own pages.", cutPage({ text: 2, sum: NORMAL, tsmSum: NORMAL_TOO }))}</div>`),
 ].join("");
 
 // ---------- the live row and page ----------
@@ -460,7 +463,7 @@ const draw = () => { box.parentElement.className = `stage live ${live.ground}`; 
 const drawTools = () => {
   const set = (key, ...choices) => choices.map(([value, word]) => `<button data-set="${key}" data-value="${value}" aria-pressed="${String(live[key]) === String(value)}">${word}</button>`).join("");
   const line = (word, ...buttons) => `<b>${word}</b><div class="controls">${buttons.join("")}</div>`;
-  tools.innerHTML = line("TradeSkillMaster", set("is", ["works", "Runs"], ["missing", "Not installed"], ["disabled", "Switched off"], ["refused", "Not loaded"], ["empty", "Without prices"])) + line("Size", set("size", ...[.8, 1, 1.25, 1.5].map(value => [value, `${Math.round(value * 100)}%`])))
+  tools.innerHTML = line("TradeSkillMaster", set("is", ["works", "Runs"], ["missing", "Not installed"], ["disabled", "Switched off"], ["refused", "Not loaded"], ["empty", "Without prices"], ["failed", "Keeps failing"])) + line("Size", set("size", ...[.8, 1, 1.25, 1.5].map(value => [value, `${Math.round(value * 100)}%`])))
     + line("Bags", set("bags", ["combined", "Combined"], ["separate", "Separate"], ["shrunk", "Shrunk to 75%"])) + line("Text Size", set("text", [.8571, "Small"], [1, "Medium"], [1.4286, "Extra Large"], [2, "Gigantic"]))
     + line("Sum", set("sum", ["", "This bag"], [NORMAL, "413 gold"], [Math.round(HUGE / 1.3), "Very large"])) + line("Signs", set("set", ["first", "12 at first"], ["few", "6"], ["all", "All 19"]))
     + line("Colorblind mode", set("cb", [false, "Off"], [true, "On"])) + line("Behind it", set("ground", ["rock", "Rock"], ["snow", "Snow"], ["night", "Night"]));

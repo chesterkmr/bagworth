@@ -43,7 +43,7 @@ t = letters of the plan. S = the widest of: both sums of everything, both sums o
 The rule of `RowLayout.lua` stays as it is, with `prices` 2 and the need above. The lower edge stays 8 above the bags, so the row grows upward and never over them. It changes only at login and at a click on the switch. No motion.
 | 12 signs | One price | Two | |
 |---|---|---|---|
-| Combined, 100% | 36, from 1,000 gold on 52 | **54, up to 123,456 gold** | Signs in two lines from the start |
+| Combined, 100% | 36, from 1,000 gold on 52 | **54, up to 123,456 gold** | Signs in two lines from about 1 gold on. With less, or with empty bags, they can still stand in one, 54 high too |
 | Combined, few signs or none | 36 | 54 | One line, block in the middle |
 | Combined, size 80% / 150% | 29 / 78 | 43 / 114 | 150% and the largest sums: 114, 159 |
 | Combined, Text Size 200% | 66 | 102 | The largest sums: 76, 130 |
@@ -73,7 +73,7 @@ Below the signs, in the free place. Content ends at 571 of 601, no scroll bar. E
 ## Assumptions beyond the brief, and what the player loses or is not told
 1. **TSM without prices: no second line,** instead of "No price" on every sign. Only the page says why. 2. The tick stays under gray, so a player without TSM sees a gray tick. 3. Two more reasons, "not loaded" and "keeps failing", stand beside the three of the brief.
 4. The row is 18 higher and covers more of the minimap or the world. **Where 29 to 43 are free above the bags,** as with 121 to 130 slots at an interface scale of 100%, it stands left of the bags instead. Where 43 to 54 are free, it is one or two steps smaller. Nothing says so.
-5. Text Size 200% over a separate bag: letters reach about 120% instead of 167%, because name and sum share the width. 6. At size 150% the preview hardly looks larger than at 100%.
+5. Text Size 200% over a separate bag: letters reach about 120% instead of 167%, because name and sum share the width. 6. At size 150% the row in the preview is narrower than at 100%, about 280 instead of 430, and its letters are no larger, because its box limits the height.
 7. Poor and Soulbound always say "No price" at TSM. Only the tooltip of the switch says why, and nothing says which items have no price. 8. Nothing says whether a price is that of the realm or of the region, how old it is, or that an item "of the ..." counts as the one without suffix. 9. Both sums are pale while the game loads, although TSM's may be final. 10. Defaults switches the line on again.
 
 ## To look at in the game
