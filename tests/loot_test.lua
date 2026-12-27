@@ -120,9 +120,11 @@ local function newGame(options)
   function Own:Restart() self.restarts = (self.restarts or 0) + 1 end
   function Own:Stop() self.restarts = 0 end
 
-  -- For point: the number of a line in sight, or "list" for the list itself, whose empty part is below the last line
+  -- For point: the number of a line in sight, "list" for the list itself, whose empty part is below the last line, or
+  -- an entry of the history for its row there
   local list
   standIns.addRowMouse(game, created, Own, edgesOf, uiParent, function(index)
+    if type(index) == "table" then return assert(game.BaggregateHistory.list:FindFrame(index), "not in sight") end
     return index == "list" and list or list.getRows()[index]
   end)
 
@@ -378,8 +380,25 @@ local function newGame(options)
   end
   function game.holdNew(isHeld) newButton.scripts[isHeld and "OnMouseDown" or "OnMouseUp"](newButton, "LeftButton") end
   function game.clickNew() click(newButton) end
-  -- What a click on a row of the gold history will do. place: in the saved list. Call openHistory before.
-  function game.openSaved(place) ns.toggleLoot(history, game.entry(place)) end
+  -- A saved session in the gold history. place: in the saved list. Call openHistory before.
+  function game.scrollToSaved(place) history.list:ScrollToElementData(game.entry(place)) end
+  function game.openSaved(place) -- a click on its row
+    game.scrollToSaved(place)
+    game.point(game.entry(place))
+    game.click()
+  end
+  function game.askToDeleteSaved(place) -- a click on its X
+    game.scrollToSaved(place)
+    game.askToDelete(game.entry(place))
+  end
+  -- The zones of the rows there that have a strip
+  function game.litSaved()
+    local lit = {}
+    for _, row in ipairs(history.list.getRows()) do
+      if row.strip:IsVisible() then table.insert(lit, row.zone.text) end
+    end
+    return table.concat(lit, ", ")
+  end
   function game.openHistory() ns.toggleHistory(tracker) end
   function game.closeWithX() click(window.closeButton) end
   function game.escape()
@@ -393,7 +412,6 @@ local function newGame(options)
   function game.resetPlaces() ns.resetPlaces() end
   function game.hasMovedWindow() return ns.hasMovedWindow() end
   function game.isLootOpen(place) return ns.isLootOpen(game.entry(place)) end
-  function game.closeLoot(place) ns.closeLoot(game.entry(place)) end
   function game.showInterface(isShown)
     uiParent:SetShown(isShown)
     if isShown then game.escape() end
@@ -1422,10 +1440,13 @@ for _, hasTSM in ipairs({ false, true }) do
   game.loot(SILK, 2)
   local rows = game.rows()
   game.pass(590)
+  game.openHistory()
+  expectEqual("no row is lit for the running session" .. at, game.litSaved(), "")
   game.press("Reset")
   expectState("reset that saves" .. at, game, sums("6s", "8s 70c") .. "Westfall | 12/21/26 00:10:00 Anna", "", "", rows)
   expectEqual("the button after a reset that saves" .. at, game.button(), "Up, gold, moved by 0")
   expectEqual("the session that is shown" .. at, game.isLootOpen(1), true)
+  expectEqual("its row in the open history" .. at, game.litSaved(), "Westfall")
   -- "While it shows a saved session, Start, Pause and Reset SHALL change nothing in it"
   game.takeWork()
   game.press("Start")
@@ -1445,11 +1466,11 @@ for _, hasTSM in ipairs({ false, true }) do
   expectState("the running one instead" .. at, game, sums("5s") .. "Running | Started 12/21/26, 12:10:40", "", "")
   expectEqual("the button of the running one" .. at, game.button(), "Down, gold, moved by 1, framed")
   expectEqual("no saved one is shown" .. at, game.isLootOpen(1), false)
-  game.openHistory()
+  expectEqual("no row is lit" .. at, game.litSaved(), "")
   game.openSaved(1)
   expectEqual("back to the saved one" .. at, game.rows(), rows)
   expectEqual("the button beside a saved one" .. at, game.button(), "Up, gold, moved by 0")
-  expectEqual("the sounds of changing" .. at, game.takeSounds(), "on on on")
+  expectEqual("the sounds of changing" .. at, game.takeSounds(), "on on")
 end
 
 -- "Start" while the window is closed, and Reset: nothing opens by itself.
@@ -2073,17 +2094,45 @@ for count, flashes in pairs({
   expectEqual("the oldest, " .. count, game.row(10), count > 1000 and "12:00:00 Coins | 6c" or "12:00:00 Coins | 77c")
 end
 
--- The first line of a session, with the mouse on the empty list: it waits too.
-do
-  local game = open()
+-- "The mouse on an empty list": nothing in it could move, so the first line comes in at once. The next one waits, also
+-- in a list that is too short to scroll.
+for name, loot in pairs({
+  ["12:00:00 Coins | 5c"] = function(game) game.lootCoins(5) end,
+  ["12:00:00 Silk Cloth x3 | Loading..."] = function(game) game.loot(SILK, 3) end,
+}) do
+  for _, leavesAtOnce in ipairs({ false, true }) do
+    local game = open({ unloaded = { SILK } })
+    game.leavesAtOnce = leavesAtOnce
+    game.point("list")
+    expectEqual("the empty list under the mouse", game.sentence(), NOTHING_YET)
+    loot(game)
+    expectEqual("the first line, at once", (game.rows():gsub("Loading... x3", "Silk Cloth x3")), name)
+    expectEqual("nothing is said to be new", game.new() .. game.sentence(), "")
+    expectEqual("the first line lights up", game.flashes(), "1")
+    game.nextFrame()
+    game.nextTimers()
+    local rows = game.rows()
+    game.lootCoins(6)
+    expectEqual("the second one waits", game.new() .. "\n" .. game.rows(), "1 new\n" .. rows)
+    game.pointAway()
+    game.nextTimers()
+    expectEqual("the second one", game.new() .. game.row(1), "12:00:00 Coins | 6c")
+    game.pass(60)
+    game.press("Reset")
+    game.press("Start")
+    game.clickList()
+    game.point("list")
+    game.lootCoins(7)
+    expectEqual("the first line of the next session", game.new() .. game.rows(), "12:01:00 Coins | 7c")
+  end
+end
+
+do -- TSM comes while the mouse is on an empty list: the second column does not have to wait either.
+  local game = open({ hasTSM = "without prices" })
   game.point("list")
-  game.lootCoins(5)
-  expectState("the first one waits", game, "5c | Running | Started 12/21/26, 12:00:00", NOTHING_YET, "")
-  expectEqual("the first one is new", game.new(), "1 new")
-  game.pointAway()
-  game.nextTimers()
-  expectState("the first one", game, "5c | Running | Started 12/21/26, 12:00:00", "", "", "12:00:00 Coins | 5c")
-  expectEqual("the first one lights up", game.flashes(), "1")
+  game.givePrices()
+  game.pass(10)
+  expectState("TSM comes to an empty list", game, "0c | TSM 0c | Running | Started 12/21/26, 12:00:00", NOTHING_YET, "")
 end
 
 -- "No column SHALL get narrower", and a wider one waits too: a new line and a price that needs it. 123,456g 78s 90c has
@@ -2245,10 +2294,8 @@ do
         game.press(isPaused and "Resume" or "Pause")
         isPaused = not isPaused
       elseif action <= 12 then
-        if game.countRows() > 0 then
-          game.point(random(game.countRows()))
-          onList = true
-        end
+        game.point(game.countRows() > 0 and random(game.countRows()) or "list")
+        onList = true
         tooltips = game.countTooltips()
       elseif action == 13 then
         game.scroll(random(12) - 6)
@@ -2264,7 +2311,9 @@ do
         onList, mayMove = false, true
       end
 
-      expectedNew = expectedNew + #game.session().lines - linesBefore
+      if linesBefore > 0 then -- the first line never waits
+        expectedNew = expectedNew + #game.session().lines - linesBefore
+      end
       if isReading and not mayMove then
         for element, line in pairs(before) do -- a price or a name may have been written into its own line
           local is = game.lines()[element]
@@ -2336,12 +2385,19 @@ for name, case in pairs({
   -- "Also draws anew if the session that is shown has just lost its list"
   expectState("it is shown, " .. name, game, ("10s %dc | Duskwood | 12/21/26 00:30:00 Berta"):format(lost), DROPPED, "")
   expectEqual("it is still the one, " .. name, game.isLootOpen(case.lost), true)
+  game.askToDeleteSaved(case.lost)
+  expectEqual("the question about it, " .. name, game.box.text:match("^[^\n]+"), "Delete this session?")
+  game.askToDeleteSaved(case.place)
+  expectEqual("the question about the new one, " .. name, game.box.text:match("^[^\n]+"),
+    "Delete this session and its list of loot?")
   game.openSaved(case.place)
   expectEqual("the new one has its list, " .. name, game.rows(), "12:00:00 Coins | 7s")
 end
 do -- "One in between is deleted": the 25 of the scenario, of which 20 have a list
   local game = openHistoryWith(twentyLists(25))
-  table.remove(game.history(), 3)
+  game.askToDeleteSaved(3)
+  game.box.press("Delete")
+  expectEqual("lists while one is missing", countLists(game), 19)
   game.press("Start")
   game.lootCoins(700)
   game.pass(60)
@@ -2355,15 +2411,24 @@ do -- "One in between is deleted": the 25 of the scenario, of which 20 have a li
   expectEqual("one that never had a list", game.sentence(), SAVED_WITHOUT)
 end
 
--- Closed for one entry only: ns.closeLoot, which the history will call for a deleted one
+-- "Deleting another one" and "Deleting the session that is shown"
 do
   local game = openHistoryWith(twentyLists(2))
   game.openSaved(1)
   expectEqual("one of two is shown", tostring(game.isLootOpen(1)) .. tostring(game.isLootOpen(2)), "truefalse")
-  game.closeLoot(2)
-  expectEqual("another one was deleted", game.isOpen(), true)
-  game.closeLoot(1)
-  expectEqual("this one was deleted", game.isOpen(), false)
+  local top, rows = game.top(), game.rows()
+  game.askToDeleteSaved(2)
+  game.takeSounds()
+  game.takeWork()
+  game.box.press("Delete")
+  expectEqual("another one was deleted", game.top() .. "\n" .. game.rows(), top .. "\n" .. rows)
+  expectEqual("no line was drawn for that", (game.takeWork()), 0)
+  game.askToDeleteSaved(1)
+  game.box.press("Delete")
+  expectEqual("this one was deleted", tostring(game.isOpen()) .. #game.history(), "false0")
+  expectEqual("no sound", game.takeSounds(), "")
+  game.clickList()
+  expectState("the list after that", game, "-- |  |  | no light", NO_SESSION, "")
 end
 
 -- "Largest text in colorblind mode"
@@ -2408,10 +2473,11 @@ for _, hasTSM in ipairs({ false, true }) do
       or lineOf(HOUR_AGO + index, copper, copper * 7, index % 7 + 1, SILK)
   end
   local game = openHistoryWith({ newEntry({ lines = lines, secondMore = 5 }) }, { hasTSM = hasTSM })
+  game.point(game.entry(1))
   local objects = game.countObjects()
   game.takeWork()
   local clock = os.clock()
-  game.openSaved(1)
+  game.click()
   clock = os.clock() - clock
   local drawn, widths = game.takeWork()
   expectEqual("rows drawn for 1,000 lines" .. at, drawn, 10)
@@ -2481,6 +2547,8 @@ do
       game.lootCoins(8888888888)
       expectWork("many digits for the first time", function() game.lootCoins(12340000) end, 1, 3 + 2 * more, 3)
       expectWork("many digits once more", function() game.lootCoins(56780000) end, 1, 2 + more, 3)
+      -- 12,345g and 23,455g 50s: no value before has as many digits of each coin
+      expectWork("an item with many digits", function() game.loot(SILK, 823000) end, 1, 4 + 2 * more, 3)
 
       game.loot(EAR, 2)
       game.point(3)

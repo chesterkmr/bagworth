@@ -104,6 +104,7 @@ function standIns.newFrames(named)
   end
   function Own:SetSize(width, height) self.width, self.height = width, height end
   function Own:SetScript(script, handler) self.scripts[script] = handler end
+  function Own:GetScript(script) return self.scripts[script] end
   function Own:HookScript(script, handler)
     local original = self.scripts[script]
     self.scripts[script] = function(...)
@@ -1278,9 +1279,9 @@ end
 
 -- The mouse of a test on the rows of a list and on their X, by its place on the screen. It rests above the screen until
 -- a test moves it. The list itself has it where no row is, if it hears that the mouse leaves. game gets nextFrame,
--- point, pointAtX, pointAway, cover and askToDelete.
+-- point, pointAtX, pointAway, cover, click, askToDelete and dragRow.
 -- created, Own: from newFrames. edgesOf: from addPlaces, which comes first. uiParent: as for addPlaces.
--- getRow: returns the row that a test means with the first argument of point, pointAtX and askToDelete.
+-- getRow: returns the row that a test means with the first argument of these.
 function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
   local function getRestingPlace() return 0, uiParent.height + 1 end -- from the lower left corner of the screen
   local mouse = {}
@@ -1352,9 +1353,67 @@ function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
     mouse.isCovered = isCovered
     game.nextFrame()
   end
+
+  -- What the game tells a frame of a mouse button. Nothing without a handler, and no click that it has not asked for:
+  -- without RegisterForClicks a button hears only of the left one.
+  local function tell(frame, script, ...)
+    if frame.scripts[script] then frame.scripts[script](frame, ...) end
+  end
+  local function tellClick(frame, mouseButton)
+    if (frame.clicks or "LeftButtonUp"):find(mouseButton .. "Up", 1, true) then
+      tell(frame, "OnClick", mouseButton, false)
+    end
+  end
+  -- The player presses a mouse button where the mouse is and lets go. Only the uppermost frame there hears of it, so a
+  -- row nothing of a click on its X. mouseButton: "LeftButton" if left out
+  function game.click(mouseButton)
+    local frame = assert(mouse.focus, "there is nothing below the mouse")
+    assert(frame.scripts.OnClick, "this part of the list takes no clicks")
+    mouseButton = mouseButton or "LeftButton"
+    tell(frame, "OnMouseDown", mouseButton)
+    tell(frame, "OnMouseUp", mouseButton)
+    tellClick(frame, mouseButton)
+  end
   function game.askToDelete(row)
     game.pointAtX(row)
-    mouse.focus.scripts.OnClick(mouse.focus, "LeftButton", false)
+    game.click()
+  end
+
+  -- The player presses the left button on a row, moves the mouse and lets go. The window goes with the mouse, so that
+  -- stays on the same row. right, down: how far. meanwhile: what happens before the player lets go, nil for nothing.
+  -- What the client says at the end is not known, so a test can choose:
+  --   game.clickAfterDrag: "first" for a click before the end of the drag, "last" for one after it, nil for none
+  --   game.forgetsHiddenRows: true if a row that was hidden meanwhile hears nothing more
+  function game.dragRow(index, right, down, meanwhile)
+    game.point(index)
+    local row = mouse.focus
+    local list = listOf(row)
+    local window = list.parent.parent
+    assert(row.dragButton == "LeftButton", "a drag that begins on this row does not reach the window")
+    tell(row, "OnMouseDown", "LeftButton")
+    tell(row, "OnDragStart", "LeftButton")
+    assert(window.isMoving, "the window does not follow the mouse")
+    local left, _, top = edgesOf(window)
+    window.points = { TOPLEFT = {
+      relativeTo = uiParent, relativePoint = "BOTTOMLEFT", x = left + right, y = top - down,
+    } }
+    mouse.x, mouse.y = mouse.x + right, mouse.y - down
+    local wasHidden = false
+    if meanwhile then
+      local onHide = row.scripts.OnHide
+      function row.scripts.OnHide(...)
+        wasHidden = true
+        onHide(...)
+      end
+      meanwhile()
+      row.scripts.OnHide = onHide
+      game.nextFrame()
+    end
+    if wasHidden and game.forgetsHiddenRows then return end
+    if game.clickAfterDrag == "first" then tellClick(row, "LeftButton") end
+    tell(row, "OnDragStop")
+    tell(row, "OnMouseUp", "LeftButton")
+    if game.clickAfterDrag == "last" then tellClick(row, "LeftButton") end
   end
 end
 
@@ -1708,9 +1767,10 @@ function standIns.newHistoryGlobals(createFrame, game)
     local view = {}
     function view:SetElementExtent(extent) self.rowHeight = extent end
     function view:SetPanExtent(extent) self.step = extent end
+    -- ScrollBoxListView.lua:478-507 and Blizzard_SharedXMLBase/FrameFactory.lua:12-41: the type or a template
     function view:SetElementInitializer(frameType, initialize)
-      assert(frameType == "Frame", "a row should be a plain frame")
-      self.initialize = initialize
+      assert(frameType == "Frame" or frameType == "Button", "a row should be a plain frame or a button")
+      self.frameType, self.initialize = frameType, initialize
     end
     return view
   end
@@ -1772,7 +1832,8 @@ function standIns.newHistoryGlobals(createFrame, game)
         inSight[index - first + 1] = entry
         local row = rowByEntry[entry]
         if not row then
-          row = table.remove(freeRows) or createFrame("Frame", nil, list)
+          row = table.remove(freeRows) or createFrame(view.frameType, nil, list)
+          if view.frameType == "Button" then row:EnableMouse() end -- as every button has it from the start
           rowByEntry[entry] = row
           table.insert(new, { row, entry })
         end

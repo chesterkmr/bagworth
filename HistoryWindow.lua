@@ -1,9 +1,9 @@
 -- The window that both histories share: the best session on top, and below it every saved session of all characters,
--- with pointing at a row and deleting. Also the signs of the game beside a name, for a dungeon, a raid or a
--- battleground, and the time in each zone in the tooltip. What is different in a history stands in its own file,
--- History.lua or XPHistory.lua, which hands it to ns.createHistory. Earnings.lua says what an entry holds and which one
--- is the best, and the parts that look as in the other windows come from UI.lua. LootWindow.lua shows place, day and
--- the other facts of a session with the same functions.
+-- with pointing at a row, a click on it if the history has one, and deleting. Also the signs of the game beside a name,
+-- for a dungeon, a raid or a battleground, and the time in each zone in the tooltip. What is different in a history
+-- stands in its own file, History.lua or XPHistory.lua, which hands it to ns.createHistory. Earnings.lua says what an
+-- entry holds and which one is the best, and the parts that look as in the other windows come from UI.lua.
+-- LootWindow.lua shows place, day and the other facts of a session with the same functions.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -230,6 +230,11 @@ end
 --   name: the global name of the window
 --   question, questionText: the name and the text of the question before deleting. The first %s is zone and day, the
 --     second the rate.
+--   ask(entry): returns the first line of the question, above zone and day. Left out if questionText has it already.
+--   onDelete(entry): runs as soon as this entry is gone. Left out for nothing.
+--   click(entry, window): what a click on the row of the entry does. window: this history. Left out if the rows take no
+--     clicks. The window can be dragged by its rows either way.
+--   isOpen(entry): whether what a click on its row opens is open. The row stays lit then. Left out without click.
 --   nothingSaved: the sentence while nothing is saved
 --   columns, marksIncomplete: as ns.newFacts takes them
 --   getEntries(): the saved list, which is there only once the addon has loaded
@@ -246,7 +251,7 @@ end
 --     entry stand in it anyway. With neither, there is no tooltip.
 --   writeTooltip(entry, isBelowPlaces): writes that, and is called only if needsTooltip is true. isBelowPlaces: whether
 --     the zones stand above it already. Then it begins with a blank line.
--- Returns { window, update, toggle, close, showSaved }.
+-- Returns { window, update, toggle, close, showSaved, markOpen }.
 function ns.createHistory(kind)
   local window = ns.createListWindow(kind.name)
   local content, light, number, list = window.content, window.light, window.number, window.list
@@ -306,20 +311,26 @@ function ns.createHistory(kind)
 
   -- Pointing at a row
 
-  local pointed -- the row that shows its strip and its X, nil for none
+  local pointed -- the row that the player points at, which shows its X, nil for none
 
-  -- The only place that shows and hides strip and X, so that never more than one row has them.
+  -- The only place that shows and hides a strip. The row that is pointed at has one, and the open one.
+  local function drawStrip(row)
+    row.strip:SetShown(row == pointed or kind.isOpen ~= nil and kind.isOpen(row.entry))
+  end
+
+  -- The only place that changes which row is pointed at, so that never more than one row is lit by that and has its X.
   -- row: nil for none.
   local function pointAt(row)
-    if pointed then
-      pointed.strip:Hide()
-      ns.hideTooltip(pointed)
-      ns.hideTooltip(pointed.delete)
-      pointed.delete:Hide()
-    end
+    local before = pointed
     pointed = row
+    if before then
+      drawStrip(before)
+      ns.hideTooltip(before)
+      ns.hideTooltip(before.delete)
+      before.delete:Hide()
+    end
     if row then
-      row.strip:Show()
+      drawStrip(row)
       row.delete:SetAlpha(DELETE_ALPHA)
       row.delete:Show()
     end
@@ -343,9 +354,30 @@ function ns.createHistory(kind)
     end
   end
 
+  local function explain(row)
+    if tellsZones(row.entry) or kind.needsTooltip(row.entry) then
+      showTooltip(row, writeTooltip, row.entry)
+    end
+  end
+
+  -- For when what a click opens has opened or closed. Does nothing while the window is closed.
+  local function markOpen()
+    if not window:IsVisible() then return end
+    list:ForEachFrame(function(row)
+      drawStrip(row)
+      if GameTooltip:IsOwned(row) then
+        explain(row) -- at once, because it says what the next click does
+      end
+    end)
+  end
+
   -- entry: goes with the question, because its row may show another one before the player answers.
   local function askToDelete(entry)
-    StaticPopup_Show(kind.question, zoneOf(entry) .. ", " .. dayOf(entry), kind.formatRate(kind.getRate(entry)), entry)
+    local session = zoneOf(entry) .. ", " .. dayOf(entry)
+    if kind.ask then
+      session = kind.ask(entry) .. "\n" .. session
+    end
+    StaticPopup_Show(kind.question, session, kind.formatRate(kind.getRate(entry)), entry)
   end
 
   -- The red X that the game has on saved equipment sets.
@@ -376,6 +408,42 @@ function ns.createHistory(kind)
     return button
   end
 
+  -- A row that takes clicks
+
+  local dragged -- the row by which the player has last dragged the window, nil from the next press on a row on
+
+  -- It keeps the mouse from the window, so it has to hand on what drags that.
+  local function takeClicks(row)
+    local function stopDrag()
+      window:GetScript("OnDragStop")(window)
+    end
+    row:RegisterForClicks("LeftButtonUp")
+    row:RegisterForDrag("LeftButton")
+    row:SetScript("OnMouseDown", function(_, mouseButton)
+      if mouseButton == "LeftButton" then
+        dragged = nil
+      end
+    end)
+    row:SetScript("OnDragStart", function()
+      dragged = row
+      ns.hideTooltip(row)
+      window:GetScript("OnDragStart")(window)
+    end)
+    row:SetScript("OnDragStop", stopDrag)
+    -- Taken away in the middle of a drag. Whether the client still tells such a row the end of it is not confirmed.
+    row:SetScript("OnHide", function()
+      if row == dragged then
+        stopDrag()
+      end
+    end)
+    -- Whether the client sends a click after a drag that ends on the same row is not confirmed either.
+    row:SetScript("OnClick", function()
+      if row ~= dragged then
+        kind.click(row.entry, window)
+      end
+    end)
+  end
+
   -- Drawing
 
   local function createRowParts(row)
@@ -401,15 +469,16 @@ function ns.createHistory(kind)
     row.flash = ns.createFade(ns.createStripFrame(row), sizes.STRIP_ALPHA) -- for a new entry
     row.strip = ns.createStripFrame(row)
     row.strip:SetAlpha(sizes.STRIP_ALPHA)
-    row.strip:Hide()
     row.delete = createDeleteButton(row)
 
-    row:EnableMouseMotion(true) -- no clicks, so that the window can be dragged by its rows
+    if kind.click then
+      takeClicks(row)
+    else
+      row:EnableMouseMotion(true) -- no clicks, so that the window can be dragged by its rows
+    end
     row:SetScript("OnEnter", function()
       pointAt(row)
-      if tellsZones(row.entry) or kind.needsTooltip(row.entry) then
-        showTooltip(row, writeTooltip, row.entry)
-      end
+      explain(row)
     end)
     row:SetScript("OnLeave", function()
       ns.hideTooltip(row)
@@ -427,6 +496,7 @@ function ns.createHistory(kind)
     if row == pointed then
       pointAt(nil)
     end
+    drawStrip(row)
     local rate, isCompared = kind.getRate(entry), kind.isCompared(entry)
 
     local top = isCompared and ROW_MARGIN or ROW_MARGIN + LOWER_WITHOUT_BAR
@@ -448,7 +518,7 @@ function ns.createHistory(kind)
     row.flash:Stop()
   end
 
-  window.view:SetElementInitializer("Frame", drawRow)
+  window.view:SetElementInitializer(kind.click and "Button" or "Frame", drawRow)
   ScrollUtil.InitScrollBoxListWithScrollBar(list, window.scrollBar, window.view)
 
   -- Stacks everything from the title bar down and gives the window its size. The number has its text by then.
@@ -538,6 +608,9 @@ function ns.createHistory(kind)
     button2 = CANCEL,
     OnAccept = function(_, entry)
       ns.removeEntry(kind.getEntries(), entry)
+      if kind.onDelete then
+        kind.onDelete(entry)
+      end
       update(ScrollBoxConstants.RetainScrollPosition)
     end,
     timeout = 0,
@@ -579,5 +652,7 @@ function ns.createHistory(kind)
   -- as the first argument, which update must not take for keepsPlace.
   EventRegistry:RegisterCallback("Baggregate.TextSize", function() update() end, window)
 
-  return { window = window, update = update, toggle = toggle, close = close, showSaved = showSaved }
+  return {
+    window = window, update = update, toggle = toggle, close = close, showSaved = showSaved, markOpen = markOpen,
+  }
 end

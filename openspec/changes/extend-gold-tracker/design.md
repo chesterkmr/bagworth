@@ -171,7 +171,7 @@ All but the first return at once while the window is closed. `LootWindow.lua` ca
 | When | At most |
 |---|---|
 | One loot message, window closed, 1,000 lines | One line in, one out. No frame, no text set and no width asked in `LootWindow.lua` |
-| The same with the window open at its top | One row drawn, two with a new day. Four widths. No new frame once 12 rows are there |
+| The same with the window open at its top | One row drawn, two with a new day, and three at the first midnight, because the old day gets its line too. Four widths. A value with more digits than any in the list costs one more for each column, so with TSM coins ask for at most 5 and an item for at most 6. No new frame once 12 rows are there |
 | The same while the player reads | No row drawn. The sums and "3 new" |
 | A price arrives | Its own rows and the sums |
 | Opening 1,000 lines | 12 rows drawn, 100 widths |

@@ -146,7 +146,7 @@ While the window shows the running session, it SHALL say "Running" or "Paused" a
 - **THEN** the list and the gold history close
 
 ### Requirement: Newest first, and nothing moves while reading
-The newest line SHALL stand on top, and the window SHALL open at the top. New lines SHALL come in at the top and light up briefly only while the list is at its top and the mouse is not on it. Otherwise they SHALL wait: the list SHALL stay exactly as it is, with the line that is pointed at and its tooltip, "3 new" with an arrow SHALL stand above the list, and the sums on top SHALL go on. A click on "3 new" SHALL go to the top and let the waiting lines in. They SHALL also come in as soon as the list is at its top and the mouse has left it. No column SHALL get narrower while the window is open.
+The newest line SHALL stand on top, and the window SHALL open at the top. New lines SHALL come in at the top and light up briefly only while the list is at its top and the mouse is not on it. Otherwise they SHALL wait: the list SHALL stay exactly as it is, with the line that is pointed at and its tooltip, "3 new" with an arrow SHALL stand above the list, and the sums on top SHALL go on. A click on "3 new" SHALL go to the top and let the waiting lines in. They SHALL also come in as soon as the list is at its top and the mouse has left it. While the list has no line, nothing in it could move, so new lines SHALL come in at once, also with the mouse on it. No column SHALL get narrower while the window is open.
 
 #### Scenario: Reading a tooltip
 - **WHEN** the player points at a line in the list, and 2 silver and an item are looted
@@ -157,6 +157,11 @@ The newest line SHALL stand on top, and the window SHALL open at the top. New li
 - **WHEN** the player has scrolled down, moves the mouse away, and three incomes come
 - **THEN** the list does not move and "3 new" stands above it
 - **AND** a click on it shows the top of the list with the three lines
+
+#### Scenario: The mouse on an empty list
+- **WHEN** the list says "Nothing looted yet." with the mouse on it, and 2 silver are looted
+- **THEN** the line comes in at once and lights up, and nothing says "1 new"
+- **AND** when an item is looted after that with the mouse still on the list, it waits, and "1 new" appears
 
 #### Scenario: Reset while lines wait
 - **WHEN** "3 new" stands above the list and the player presses Reset

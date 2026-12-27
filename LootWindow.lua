@@ -603,9 +603,10 @@ local function letIn()
   end)
 end
 
--- Whether the player is reading in the list. Then nothing in it may move, and what is new waits.
+-- Whether the player is reading in the list. Then nothing in it may move, and what is new waits. A list without a line
+-- has nothing that could move.
 local function isReading()
-  return not list:IsAtBegin() or list:IsMouseOver()
+  return not isEmpty and (not list:IsAtBegin() or list:IsMouseOver())
 end
 
 local function hasWaiting()
@@ -707,15 +708,22 @@ end)
 
 -- Opening, closing, and what the tracker tells
 
+-- The button in the tracker is pressed in and the row in the history is lit while the window shows their loot.
+-- isButtonIn: whether it shows that of the running session
+local function markOpener(isButtonIn)
+  ns.setLootButton(isButtonIn)
+  ns.markLoot()
+end
+
 window:SetScript("OnShow", function()
   widths = {}
-  ns.setLootButton(shown == nil)
+  markOpener(shown == nil)
   draw()
 end)
 -- Also runs when the player hides the whole interface. As soon as that comes back, the game closes everything in
 -- UISpecialFrames, so the window stays closed.
 window:SetScript("OnHide", function()
-  ns.setLootButton(false)
+  markOpener(false)
   pointAt(nil)
   eventFrame:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
 end)
@@ -730,7 +738,7 @@ function ns.toggleLoot(opener, entry)
   end
   shown, window.opener = entry, opener -- the field is for ns.resetPlaces
   if window:IsShown() then
-    ns.setLootButton(entry == nil)
+    markOpener(entry == nil)
     draw()
     window:Raise()
   else
@@ -788,7 +796,7 @@ function ns.followReset(entry)
   if not window:IsVisible() then return end
   if not shown then
     shown = entry
-    ns.setLootButton(entry == nil)
+    markOpener(entry == nil)
     draw()
   elseif shown.isDropped then -- perhaps only now, because the new one has a list too
     draw()

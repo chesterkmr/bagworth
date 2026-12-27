@@ -1,8 +1,8 @@
 -- Run from the repo root: luajit tests/history_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions and a few saved sessions,
--- presses the buttons, moves the windows, scrolls, points at rows, answers the question, changes the settings, and
--- looks at what the history window shows and where it stands. The stand-ins stop the test at any global name they do
--- not have.
+-- presses the buttons, moves the windows, scrolls, points at rows, clicks and drags them, answers the question, changes
+-- the settings, and looks at what the history window shows and where it stands. The stand-ins stop the test at any
+-- global name they do not have. What the window with the loot shows after a click is in tests/loot_test.lua.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -20,6 +20,10 @@ local FONT_HEIGHTS = {
 
 local NOTHING_SAVED = "No sessions yet. Reset in the gold tracker saves one."
 local LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
+-- In the tooltip of a row, the last line of each, and the notes
+local CLICK, HIDE = "<Click for its loot> (green)", "<Click to hide> (green)"
+local WHY_INCOMPLETE = "Incomplete: some loot was not counted. (white)"
+local SECOND_MISSED = "TSM was off for some of the loot. (white)"
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
@@ -60,7 +64,9 @@ local BEST = "200g | Eastern Plaguelands | 12/22/26 00:30:00 Thornwick"
 -- entries: the saved history. session: fields of the session that differ. texts: texts of the client that differ.
 -- startScale: the game's Text Size, 1 if left out. ourSize: that of our windows, as it is saved.
 -- trackerWindow: what is saved about the window of the tracker, nothing if left out.
-local function newGame(entries, session, texts, startScale, ourSize, trackerWindow)
+-- tsm: "on" if TradeSkillMaster has prices, "off" if the player has also switched it off for the gold tracker of this
+-- character. It is not installed if left out. game.tsm is what standIns.newTSMGlobals describes.
+local function newGame(entries, session, texts, startScale, ourSize, trackerWindow, tsm)
   local game = { sounds = {}, scale = startScale or 1, isColorblind = false }
   local callbacks = {}
 
@@ -178,6 +184,10 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   for name, value in pairs((standIns.newSignGlobals())) do globals[name] = value end
   for name, value in pairs(standIns.newXPGlobals()) do globals[name] = value end
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
+  local tsmGlobals, tradeSkillMaster = standIns.newTSMGlobals()
+  for name, value in pairs(tsmGlobals) do globals[name] = value end
+  if tsm then tradeSkillMaster.run() end
+  game.tsm = tradeSkillMaster
   game.box = box
   for name, text in pairs(texts or {}) do globals[name] = text end
 
@@ -195,6 +205,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     activeSeconds = 1800, coins = 15000, items = 0, waiting = {}, isIncomplete = false,
     startedAt = newEntry(24).startedAt, zone = "Duskwood",
   } }
+  if tsm == "off" then globals.BaggregateCharacterDB.trackerTSM = false end
   for key, value in pairs(session or {}) do globals.BaggregateCharacterDB.session[key] = value end
   for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD" }) do
     for index = 1, #created do
@@ -327,8 +338,8 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     local rows = {}
     for index, row in ipairs(list.getRows()) do
       assert(row:IsVisible(), "a row is hidden")
-      assert(not row.takesClicks, "the window cannot be dragged by this row")
-      assert(row.takesMouse, "this row does not notice the mouse")
+      assert(row.takesMouse and row.takesClicks, "this row does not notice the mouse")
+      assert(row.dragButton == "LeftButton", "the window cannot be dragged by this row")
       local color = ({ ["1 0.8 0"] = "gold", ["0.7 0.7 0.7"] = "gray" })[row.bar.barColor]
       rows[index] = ("%s | %s | %s | %s | %s %.0f%%"):format(row.zone.text, row.largerCoin.text, row.smallerCoin.text,
         factsIn(row.facts), assert(color, "color of the bar"), row.bar.value * 100)
@@ -351,18 +362,36 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
 
   standIns.addNames(game, window, list, bestZone, created) -- the names with their signs
 
-  -- The rows with strip and X: their zones, and how bright the X is
+  -- The rows with a strip: their zones, and how bright the X is or, without one, "open"
   function game.lit()
     local lit = {}
     for _, row in ipairs(list.getRows()) do
-      expectEqual("strip without X, or X without strip", row.strip:IsVisible(), row.delete:IsVisible())
       if row.strip:IsVisible() then
         expectEqual("brightness of the strip", row.strip.alpha, 0.2)
-        table.insert(lit, row.zone.text .. " " .. row.delete.alpha)
+        table.insert(lit, row.zone.text .. " " .. (row.delete:IsVisible() and row.delete.alpha or "open"))
+      else
+        assert(not row.delete:IsVisible(), "an X without a strip")
       end
     end
     return table.concat(lit, ", ")
   end
+
+  -- The number on top of the window with the loot, "" while that is closed
+  function game.loot()
+    return game.BaggregateLoot:IsVisible() and game.BaggregateLoot.number.text or ""
+  end
+  function game.clickLootX() game.BaggregateLoot.closeButton.scripts.OnClick(game.BaggregateLoot.closeButton) end
+  function game.clickLoot() ns.toggleLoot(tracker) end -- as the button in front of Total
+  function game.openXPHistory(xpEntries)
+    globals.BaggregateDB.xpHistory = xpEntries
+    ns.toggleXPHistory(game.BaggregateXP)
+  end
+  function game.takeSounds()
+    local sounds = table.concat(game.sounds, " ")
+    for index = #game.sounds, 1, -1 do game.sounds[index] = nil end
+    return sounds
+  end
+  game.updateTooltip = tooltip.update
 
   -- All of the history stand to the right of their part, so only another place is named.
   function game.tooltip() return (tooltip.read():gsub("^ANCHOR_RIGHT ", "")) end
@@ -1283,8 +1312,6 @@ end
 
 -- Pointing at a row and at its X
 
-local WHY_INCOMPLETE = "Incomplete: some loot was not counted."
-
 for _, leavesAtOnce in ipairs({ true, false }) do
   local at = leavesAtOnce and ", what is hidden loses the mouse at once" or ", what is hidden loses the mouse later"
   local function openWith(entries)
@@ -1292,10 +1319,12 @@ for _, leavesAtOnce in ipairs({ true, false }) do
     game.leavesAtOnce = leavesAtOnce
     return game
   end
+  -- tooltip: that of a row with nothing but the last line if left out, and none while no row is lit
   local function expectPointed(name, game, lit, tooltip)
     expectEqual(name .. at, game.lit(), lit)
-    expectEqual(name .. ", tooltip" .. at, game.tooltip(), tooltip or "")
+    expectEqual(name .. ", tooltip" .. at, game.tooltip(), tooltip or lit ~= "" and CLICK or "")
   end
+  local INCOMPLETE = WHY_INCOMPLETE .. "\n\n" .. CLICK
 
   local game = openWith(savedEntries())
   expectPointed("nothing pointed at", game, "")
@@ -1310,7 +1339,7 @@ for _, leavesAtOnce in ipairs({ true, false }) do
   game.pointAtX(5)
   expectPointed("straight to the X of an incomplete one", game, "Blackrock Depths 1", "Delete (gold)")
   game.point(5)
-  expectPointed("an incomplete one", game, "Blackrock Depths 0.5", WHY_INCOMPLETE)
+  expectPointed("an incomplete one", game, "Blackrock Depths 0.5", INCOMPLETE)
   game.pointAtX(4)
   expectPointed("from an incomplete one to another X", game, "Unknown 1", "Delete (gold)")
   game.pointAway()
@@ -1331,12 +1360,12 @@ for _, leavesAtOnce in ipairs({ true, false }) do
   -- The wheel turns under a mouse that rests.
   game.point(5)
   game.scroll(1)
-  expectPointed("scrolled, before the next frame", game, "Blackrock Depths 0.5", WHY_INCOMPLETE)
+  expectPointed("scrolled, before the next frame", game, "Blackrock Depths 0.5", INCOMPLETE)
   game.nextFrame()
   expectPointed("scrolled", game, "Winterspring 0.5")
   game.scroll(-1)
   game.nextFrame()
-  expectPointed("scrolled back", game, "Blackrock Depths 0.5", WHY_INCOMPLETE)
+  expectPointed("scrolled back", game, "Blackrock Depths 0.5", INCOMPLETE)
   game.pointAtX(5)
   game.scroll(2)
   game.nextFrame()
@@ -1352,7 +1381,7 @@ for _, leavesAtOnce in ipairs({ true, false }) do
     expectPointed("rows with other entries", game, "")
     game.nextFrame()
     expectPointed("rows with other entries, next frame", game, isX and "Zone 13 1" or "Zone 13 0.5",
-      isX and "Delete (gold)" or "")
+      isX and "Delete (gold)" or CLICK)
   end
 
   -- The lower half of the sixth row lies below the list.
@@ -1368,7 +1397,7 @@ for _, leavesAtOnce in ipairs({ true, false }) do
     game = openWith(savedEntries())
     game[point](5)
     game.cover(true)
-    expectPointed(point .. ", covered", game, "Blackrock Depths 0.5")
+    expectPointed(point .. ", covered", game, "Blackrock Depths 0.5", "")
     game.point(2)
     game.cover(false)
     expectPointed(point .. ", not covered any more", game, "Eastern Plaguelands 0.5")
@@ -1449,7 +1478,7 @@ for _, name in ipairs({ "Westfall", "Wailing Caverns" }) do
     expectEqual("the name in an old row", old.names(), name)
     expectEqual("the name of an old one at the top", old.bestName(), name)
     old.point(1)
-    expectEqual("the tooltip of an old one", old.tooltip(), "")
+    expectEqual("the tooltip of an old one", old.tooltip(), CLICK)
     for _, zones in ipairs({ { { name, 3600 } }, { { name, 1800 }, { "Duskwood", 1200 }, { "Tanaris", 600 } } }) do
       local game = open({ spendIn(newEntry(21, nil, 3600, "Anna", 10000), unpack(zones)) }, nil, nil, scale)
       local at = (" in %d open zones, %s, Text Size %g"):format(#zones, name, scale)
@@ -1573,14 +1602,14 @@ local function inside(kind, name, word)
 end
 local CAVERNS = inside("dungeon", "Wailing Caverns", "Dungeon")
 
--- Each case: the counted seconds, the tooltip, its zones
+-- Each case: the counted seconds, what the tooltip says of the places, nil for nothing, its zones
 for name, case in pairs({
   ["dungeon run"] = { 3600, CAVERNS .. ": 52 Min (gold)\nThe Barrens: 8 Min (gold)",
     { "Wailing Caverns", 3120, "party" }, { "The Barrens", 480 } },
   ["six zones"] = { 3000, "A: 21 Min (gold)\nB: 14 Min (gold)\nC: 9 Min (gold)\nOther places: 6 Min (gold)",
     { "A", 1260 }, { "B", 840 }, { "C", 540 } },
-  ["one open zone"] = { 3600, "", { "Westfall", 3600 } },
-  ["one open zone, and ten minutes elsewhere"] = { 3600, "", { "Westfall", 3000 } },
+  ["one open zone"] = { 3600, nil, { "Westfall", 3600 } },
+  ["one open zone, and ten minutes elsewhere"] = { 3600, nil, { "Westfall", 3000 } },
   ["one dungeon"] = { 3600, CAVERNS .. ": 1 Hr (gold)", { "Wailing Caverns", 3600, "party" } },
   ["one raid"] = { 5400, inside("raid", "Molten Core", "Raid") .. ": 1 Hr 30 Min (gold)",
     { "Molten Core", 5400, "raid" } },
@@ -1602,11 +1631,8 @@ for name, case in pairs({
   for _, isIncomplete in ipairs({ false, true }) do
     local game = open({ spendIn(newEntry(21, nil, case[1], "Anna", 10000, isIncomplete), unpack(case, 3)) }, nil, TIMES)
     game.point(1)
-    local expected = case[2]
-    if isIncomplete then -- without places as before the update, which is a title and no note
-      expected = expected == "" and WHY_INCOMPLETE or expected .. "\n\n" .. WHY_INCOMPLETE .. " (white)"
-    end
-    expectEqual("tooltip, " .. name .. (isIncomplete and ", incomplete" or ""), game.tooltip(), expected)
+    expectEqual("tooltip, " .. name .. (isIncomplete and ", incomplete" or ""), game.tooltip(),
+      (case[2] and case[2] .. "\n\n" or "") .. (isIncomplete and WHY_INCOMPLETE .. "\n\n" or "") .. CLICK)
   end
 end
 
@@ -1615,26 +1641,26 @@ do -- the words and the brackets of the client
   local game = open({ spendIn(newEntry(21, nil, 600, "Anna", 10000), { "Mortemines", 600, "party" }) }, nil, texts)
   game.point(1)
   expectEqual("tooltip in another language", game.tooltip(),
-    "<questlog-questtypeicon-dungeon 16x16> Mortemines [Donjon]: 10 min (gold)")
+    "<questlog-questtypeicon-dungeon 16x16> Mortemines [Donjon]: 10 min (gold)\n\n" .. CLICK)
 end
 
-do -- from the row to its X and back, and to a row that has nothing to tell
+do -- from the row to its X and back, and to a row without places
   local entries = { spendIn(newEntry(22, nil, 600, "Anna", 10000), { "Wailing Caverns", 600, "party" }),
     spendIn(newEntry(21, nil, 600, "Anna", 10000), { "Westfall", 600 }) }
   local game = open(entries, nil, TIMES)
   for _ = 1, 2 do
     game.point(1)
-    expectEqual("tooltip of the dungeon", game.tooltip(), CAVERNS .. ": 10 Min (gold)")
+    expectEqual("tooltip of the dungeon", game.tooltip(), CAVERNS .. ": 10 Min (gold)\n\n" .. CLICK)
     game.pointAtX(1)
     expectEqual("tooltip of its X", game.tooltip(), "Delete (gold)")
   end
   game.point(1)
   game.point(2)
-  expectEqual("tooltip of the open zone below", game.tooltip(), "")
+  expectEqual("tooltip of the open zone below", game.tooltip(), CLICK)
 end
 
 -- From Reset to the row, with zones as the tracker notes them. The session was started in Duskwood and is 30 minutes
--- long. Each case: what the row says, the tooltip, its zones
+-- long. Each case: what the row says, what the tooltip says of the places, "" for nothing, its zones
 for _, case in ipairs({
   { "[dungeon] Wailing Caverns", CAVERNS .. ": 22 Min (gold)\nDuskwood: 8 Min (gold)",
     { "Duskwood", 480 }, { "Wailing Caverns", 1320, "party" } },
@@ -1652,7 +1678,286 @@ for _, case in ipairs({
   expectEqual("the row after Reset", game.names(), case[1])
   expectEqual("the top after Reset", game.bestName(), case[1])
   game.point(1)
-  expectEqual("the tooltip after Reset, " .. case[1], game.tooltip(), case[2])
+  expectEqual("the tooltip after Reset, " .. case[1], game.tooltip(),
+    case[2] .. (case[2] ~= "" and "\n\n" or "") .. CLICK)
+end
+
+-- "The second value in the history", with TradeSkillMaster on, switched off for this character, and not installed.
+-- Each case: what the tooltip says between the places and the last line, with TSM and without it, and the entry of 30
+-- minutes with 1 gold.
+for name, case in pairs({
+  ["pointing at a session"] = { "TSM per Hour: 10g (gold)\n\n", "", { secondMore = 40000 } },
+  ["the same value"] = { "TSM per Hour: 2g (gold)\n\n", "", { secondMore = 0 } },
+  ["less than at a vendor"] = { "TSM per Hour: 20s (gold)\n\n", "", { secondMore = -9000 } },
+  ["rounded as the number"] = { "TSM per Hour: 2g 46s (gold)\n\n", "", { secondMore = 2345 } },
+  ["TSM was off for a part"] = { "TSM per Hour: 10g (gold)\n\n" .. SECOND_MISSED .. "\n\n", "",
+    { secondMore = 40000, secondMissed = true } },
+  ["incomplete"] = { "TSM per Hour: 10g (gold)\n\n" .. WHY_INCOMPLETE .. "\n\n", WHY_INCOMPLETE .. "\n\n",
+    { secondMore = 40000, isIncomplete = true } },
+  ["both notes"] = { "TSM per Hour: 10g (gold)\n\n" .. WHY_INCOMPLETE .. "\n" .. SECOND_MISSED .. "\n\n",
+    WHY_INCOMPLETE .. "\n\n", { secondMore = 40000, secondMissed = true, isIncomplete = true } },
+  ["from before the update"] = { "", "", {} },
+  ["damaged"] = { "", "", { secondMore = "text", secondMissed = true } },
+  ["damaged, below zero"] = { "", "", { secondMore = -10001 } },
+}) do
+  for place, zones in pairs({ [""] = { { "Westfall", 1800 } },
+    [CAVERNS .. ": 25 Min (gold)\nThe Barrens: 5 Min (gold)\n\n"] = {
+      { "Wailing Caverns", 1500, "party" }, { "The Barrens", 300 },
+    } }) do
+    for tsm, text in pairs({ on = case[1], off = case[2], ["not installed"] = case[2] }) do
+      local entry = spendIn(newEntry(21, nil, 1800, "Anna", 10000), unpack(zones))
+      for key, value in pairs(case[3]) do entry[key] = value end
+      local game = open({ entry }, nil, TIMES, nil, nil, nil, tsm ~= "not installed" and tsm or nil)
+      game.point(1)
+      local at = (", %s, TSM %s, %d places"):format(name, tsm, #zones)
+      expectEqual("the tooltip" .. at, game.tooltip(), place .. text .. CLICK)
+      expectEqual("the row" .. at, game.rows():match("| (%w+) |"), "2g")
+      expectEqual("the number on top" .. at, game.best():match("^%w+"), "2g")
+    end
+  end
+end
+
+do -- "Not the best", and TradeSkillMaster gets its prices late: the history asks again before each tooltip
+  local entries = { newEntry(22, "Felwood", 3600, "Anna", 20000), newEntry(21, "Tanaris", 3600, "Anna", 10000) }
+  entries[1].secondMore, entries[2].secondMore = 0, 990000
+  local game = newGame(entries, nil, nil, nil, nil, nil, "on")
+  game.press("History")
+  expectEqual("the best by the vendor price", game.best(), "2g | Felwood | 12/22/26 01:00:00 Anna")
+  expectEqual("the bars by the vendor price", game.rows(),
+    "Felwood | 2g |  | 12/22/26 01:00:00 Anna | gold 100%\nTanaris | 1g |  | 12/21/26 01:00:00 Anna | gray 50%")
+  game.point(2)
+  expectEqual("more by TSM", game.tooltip(), "TSM per Hour: 100g (gold)\n\n" .. CLICK)
+
+  game = newGame(entries)
+  game.press("History")
+  game.tsm.run()
+  local prices = game.tsm.prices
+  game.tsm.prices = {}
+  game.point(2)
+  expectEqual("TSM has no prices yet", game.tooltip(), CLICK)
+  game.tsm.prices = prices
+  game.point(1)
+  game.point(2)
+  expectEqual("TSM has them now", game.tooltip(), "TSM per Hour: 100g (gold)\n\n" .. CLICK)
+end
+
+-- Clicking a row: "Loot of a saved session". The number on top of the other window tells whose loot it shows.
+
+do -- "From row to row", with the tooltip that says what the next click does, at once
+  local game = open(savedEntries())
+  game.takeSounds()
+  game.point(1)
+  expectEqual("nothing opens before the click", game.loot() .. game.tooltip(), CLICK)
+  game.click()
+  expectEqual("the loot of the first", game.loot(), "50g")
+  expectEqual("the row under the mouse", game.lit(), "Felwood 0.5")
+  expectEqual("its tooltip after the click", game.tooltip(), HIDE)
+  game.updateTooltip()
+  expectEqual("its tooltip later", game.tooltip(), HIDE)
+  game.pointAtX(1)
+  expectEqual("the X of the open one", game.lit() .. ", " .. game.tooltip(), "Felwood 1, Delete (gold)")
+  game.point(3)
+  expectEqual("the open one and the one pointed at", game.lit(), "Felwood open, Westfall 0.5")
+  expectEqual("the tooltip of another one", game.tooltip(), CLICK)
+  game.click()
+  expectEqual("the loot of another one", game.loot(), "1g 27s 50c")
+  expectEqual("its row", game.lit(), "Westfall 0.5")
+  expectEqual("its tooltip", game.tooltip(), HIDE)
+  game.pointAway()
+  expectEqual("it stays lit", game.lit(), "Westfall open")
+  game.point(3)
+  game.click()
+  expectEqual("the third click closes it", game.loot(), "")
+  expectEqual("the row after it", game.lit() .. ", " .. game.tooltip(), "Westfall 0.5, " .. CLICK)
+  game.pointAway()
+  expectEqual("no row is lit", game.lit(), "")
+  expectEqual("the sounds", game.takeSounds(), "on on quit")
+end
+
+-- The loot closes or changes in another way, with the mouse on its row and away from it.
+for name, change in pairs({
+  ["the X of the other window"] = function(game) game.clickLootX() end,
+  ["the running session instead"] = function(game) game.clickLoot() end,
+  ["the game closes the other window"] = function(game) game.BaggregateLoot:Hide() end,
+}) do
+  for _, isPointed in ipairs({ true, false }) do
+    local at = ", " .. name .. (isPointed and ", pointed at" or "")
+    local game = open(savedEntries())
+    game.point(2)
+    game.click()
+    if not isPointed then game.pointAway() end
+    change(game)
+    expectEqual("the row" .. at, game.lit(), isPointed and "Eastern Plaguelands 0.5" or "")
+    expectEqual("its tooltip" .. at, game.tooltip(), isPointed and CLICK or "")
+  end
+end
+
+do -- the history closes and opens again beside the loot, and gets another Text Size
+  local game = open(savedEntries())
+  game.point(2)
+  game.click()
+  game.press("History")
+  expectEqual("the loot without the history", game.loot(), "100g")
+  game.press("History")
+  expectEqual("the row after opening it again", game.lit(), "Eastern Plaguelands open")
+  game.set("scale", 2)
+  expectEqual("the row at 200%", game.lit(), "Eastern Plaguelands open")
+  game.escape()
+  expectEqual("both after Escape", game.loot() .. tostring(game.isOpen()), "false")
+  game.press("History")
+  expectEqual("the row after Escape", game.lit(), "")
+end
+
+-- "Reset that saves": the list goes on with the saved session, whose row is lit. Else the row that was open stays so.
+for _, isSaved in ipairs({ false, true }) do
+  local game = open(savedEntries())
+  if isSaved then
+    game.point(1)
+    game.click()
+    game.pointAway()
+  else
+    game.clickLoot()
+    expectEqual("no row for the running session", game.lit(), "")
+  end
+  game.press("Reset")
+  expectEqual("the row after Reset", game.lit(), isSaved and "Felwood open" or "Duskwood open")
+  expectEqual("the loot after Reset", game.loot(), isSaved and "50g" or "1g 50s")
+  expectEqual("the new one lights up", game.flashes(), "Duskwood")
+end
+
+-- The wheel turns under a mouse that rests, and the open row comes and goes. Never more than two rows are lit, and one
+-- of them has the X.
+for _, leavesAtOnce in ipairs({ false, true }) do
+  for _, isX in ipairs({ false, true }) do
+    local entries = {}
+    for index = 1, 20 do entries[index] = newEntry(21, "Zone " .. index, 3600, "Anna", 10000) end
+    local game = open(entries)
+    game.leavesAtOnce = leavesAtOnce
+    game.point(3)
+    game.click()
+    if isX then game.pointAtX(3) else game.point(3) end
+    local first = 1
+    for _, step in ipairs({ 1, 1, 1, 0.5, -0.5, 4, 7, -3, -8, -1, -1, 2, -3 }) do
+      game.scroll(step)
+      first = first + step
+      local isInSight = first < 4 and first + 5 > 3
+      local at = (", at %g%s%s"):format(first, isX and ", X" or "", leavesAtOnce and ", heard at once" or "")
+      expectEqual("the open row in the next frame, " .. at, game.lit():find("Zone 3 ", 1, true) ~= nil, isInSight)
+      game.nextFrame()
+      local lit = game.lit()
+      expectEqual("rows with an X" .. at, select(2, lit:gsub(" [%d.]+%f[,%z]", "")), 1)
+      expectEqual("rows without an X" .. at, select(2, lit:gsub(" open", "")),
+        isInSight and not lit:find("Zone 3 " .. (isX and "1" or "0.5"), 1, true) and 1 or 0)
+      expectEqual("the open row" .. at, lit:find("Zone 3 ", 1, true) ~= nil, isInSight)
+    end
+  end
+end
+
+-- Only the left button, and never the X
+do
+  local game = open(savedEntries())
+  game.takeSounds()
+  game.point(1)
+  for _, button in ipairs({ "RightButton", "MiddleButton", "Button4" }) do
+    game.click(button)
+    expectEqual("a click with the " .. button, game.loot() .. game.takeSounds(), "")
+  end
+  game.askToDelete(1)
+  expectEqual("a click on the X", game.loot() .. tostring(game.box.isOpen), "true")
+  game.box.press("Cancel")
+  game.point(2)
+  game.click()
+  game.askToDelete(2)
+  expectEqual("a click on the X of the open one", game.loot(), "100g")
+end
+
+-- "Drag on a row": the window moves, and no list opens or closes, whatever the client says at the end.
+for _, clickAfterDrag in ipairs({ "none", "first", "last" }) do
+  for _, isOpenBefore in ipairs({ false, true }) do
+    for _, distance in ipairs({ 1, 120 }) do
+      local at = (", %d away, click %s%s"):format(distance, clickAfterDrag, isOpenBefore and ", its loot is open" or "")
+      local game = open(savedEntries())
+      game.clickAfterDrag = clickAfterDrag
+      local history = game.BaggregateHistory
+      game.point(2)
+      if isOpenBefore then game.click() end
+      local expected, left, top = game.loot(), history:GetLeft(), history:GetTop()
+      game.takeSounds()
+      game.dragRow(2, distance, -distance, function()
+        expectEqual("the tooltip during the drag" .. at, game.tooltip(), "")
+      end)
+      expectEqual("where the window is" .. at, history:GetLeft() - left .. " " .. history:GetTop() - top,
+        distance .. " " .. distance)
+      expectEqual("the window after the drag" .. at, tostring(history.isMoving) .. tostring(history.isBeingDragged),
+        "falsefalse")
+      expectEqual("dragged by the player" .. at, history:IsUserPlaced(), true)
+      expectEqual("the loot after the drag" .. at, game.loot() .. game.takeSounds(), expected)
+      expectEqual("the row after the drag" .. at, game.lit(), "Eastern Plaguelands 0.5")
+      -- The next click counts again, and so does one after a drag by the window itself.
+      game.click()
+      expectEqual("a click after the drag" .. at, game.loot(), isOpenBefore and "" or "100g")
+      game.drag(history, 400, 100)
+      game.point(1)
+      game.click()
+      expectEqual("a click after a drag by the title" .. at, game.loot(), "50g")
+    end
+  end
+end
+
+-- What can happen while the player drags. After the first four the row is gone, and the drag has to be over.
+for name, case in pairs({
+  ["the wheel turns"] = { function(game) game.scroll(5) end, true },
+  ["a Reset"] = { function(game) game.press("Reset") end, true },
+  ["a new Text Size"] = { function(game) game.set("scale", 2) end, true },
+  Escape = { function(game) game.escape() end, true },
+  ["the wheel turns by one, and the row is still there"] = { function(game) game.scroll(1) end, false },
+  ["the loot of another one closes"] = { function(game) game.clickLootX() end, false },
+  ["the right button is pressed too"] = { function(_, row)
+    row.scripts.OnMouseDown(row, "RightButton")
+  end, false },
+}) do
+  for _, clickAfterDrag in ipairs({ "none", "first", "last" }) do
+    for _, forgetsHiddenRows in ipairs({ false, true }) do
+      local at = (", %s, click %s%s"):format(name, clickAfterDrag,
+        forgetsHiddenRows and ", hidden rows hear nothing" or "")
+      local entries = {}
+      for index = 1, 12 do entries[index] = newEntry(21, "Zone " .. index, 3600, "Anna", 10000 * index) end
+      local game = open(entries)
+      game.clickAfterDrag, game.forgetsHiddenRows = clickAfterDrag, forgetsHiddenRows
+      local history = game.BaggregateHistory
+      game.point(4)
+      game.click()
+      local expected = (name == "Escape" or name == "the loot of another one closes") and "" or "4g"
+      game.dragRow(3, 30, 20, function()
+        case[1](game, history.list.getRows()[3])
+        expectEqual("whether the drag is over" .. at, not history.isMoving, case[2])
+        expectEqual("as the window knows it" .. at, not history.isBeingDragged, case[2])
+      end)
+      expectEqual("the end of the drag" .. at, tostring(history.isMoving) .. tostring(history.isBeingDragged),
+        "falsefalse")
+      expectEqual("the loot after the drag" .. at, game.loot(), expected)
+      if game.isOpen() then
+        game.point(2)
+        local zone = history.list.getRows()[2].zone.text
+        game.click()
+        expectEqual("a click after that" .. at, game.loot(), zone == "Zone 4" and "" or zone:match("%d+$") .. "g")
+      end
+    end
+  end
+end
+
+do -- The rows of the XP history are as they were: plain frames, by which the mouse drags the window itself.
+  local game = open(savedEntries())
+  game.toggleXP()
+  game.openXPHistory({ { startedAt = newEntry(21).startedAt, zone = "Westfall", character = "Anna", seconds = 3600,
+    kills = 100, quests = 0, other = 0, startLevel = 20, level = 20 } })
+  local row = game.BaggregateXPHistory.list.getRows()[1]
+  expectEqual("the type of a row", row.frameType, "Frame")
+  expectEqual("the type of a gold row", game.BaggregateHistory.list.getRows()[1].frameType, "Button")
+  assert(row.takesMouse and not row.takesClicks and not row.dragButton and not row.clicks, "an XP row takes clicks")
+  for script in pairs(row.scripts) do
+    assert(script == "OnEnter" or script == "OnLeave", "an XP row listens to " .. script)
+  end
 end
 
 -- Deleting
@@ -1714,6 +2019,40 @@ for _, answer in ipairs({ "Cancel", "Escape" }) do
   expectEqual("the history after " .. answer, game.isOpen(), true)
   expectEqual("saved after " .. answer, zonesIn(entries), "Felwood, Westfall, Tanaris")
   expectEqual("shown after " .. answer, game.zones(), "Felwood, Westfall, Tanaris")
+end
+
+-- "With a list of loot": the question names it where there is one. The entry goes with its lines, and nothing else.
+-- "Deleting the session that is shown" and "Deleting another one"
+for _, shown in ipairs({ 0, 1, 2 }) do -- the row whose loot is open, 0 for none
+  local at = shown > 0 and ", the loot of row " .. shown .. " is open" or ""
+  local entries = threeEntries()
+  entries[1].lines = { entries[1].startedAt .. " 500000" }
+  entries[2].lines, entries[2].isCut = { entries[2].startedAt .. " 1", entries[2].startedAt .. " 2" }, true
+  entries[3].isDropped = true
+  local first, third, firstLines = entries[1], entries[3], entries[1].lines
+  local firstFields, thirdFields = standIns.listFields(first), standIns.listFields(third)
+  local game = open(entries)
+  if shown > 0 then
+    game.point(shown)
+    game.click()
+  end
+  game.takeSounds()
+  game.askToDelete(3)
+  expectEqual("the question without a list" .. at, game.box.text,
+    "Delete this session?\nTanaris, 12/21/26, 25g per hour")
+  game.askToDelete(2)
+  expectEqual("the question with a list" .. at, game.box.text,
+    "Delete this session and its list of loot?\nWestfall, 12/22/26, 100g per hour")
+  expectEqual("the loot while the game asks" .. at, game.loot(), ({ [0] = "", "50g", "100g" })[shown])
+  game.box.press("Delete")
+  expectEqual("the loot after it" .. at, game.loot(), shown == 1 and "50g" or "")
+  expectEqual("no sound of ours" .. at, game.takeSounds(), "")
+  assert(#entries == 2 and entries[1] == first and entries[2] == third, "another one was deleted" .. at)
+  assert(first.lines == firstLines and #firstLines == 1, "lines of another one were changed" .. at)
+  expectEqual("the first one" .. at, standIns.listFields(first), firstFields)
+  expectEqual("the last one" .. at, standIns.listFields(third), thirdFields)
+  game.pointAway()
+  expectEqual("the rows after it" .. at, game.lit(), shown == 1 and "Felwood open" or "")
 end
 
 do

@@ -1,6 +1,7 @@
 -- The history of the gold tracker: what is its own in the window of HistoryWindow.lua, which draws the entries and
--- deletes them. Here are its texts, gold per hour in two columns of coins, what the tooltip says of an incomplete
--- entry, and colorblind mode, which changes the coins. The list is BaggregateDB.history, which Tracker.lua fills.
+-- deletes them. Here are its texts, gold per hour in two columns of coins, the second value and the notes in the
+-- tooltip, the click that shows the loot of an entry in the window of LootWindow.lua, and colorblind mode, which
+-- changes the coins. The list is BaggregateDB.history, which Tracker.lua fills.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -15,11 +16,49 @@ end
 
 local function getAmountHeight() return ns.scale(sizes.ROW_TEXT) end -- of its letters
 
+local function formatRate(rate) return GetMoneyString(rate, true) end
+
+-- What stands in the tooltip below the places: the second value, the notes and what a click does, with a gap between
+-- them.
+local function writeTooltip(entry, isBelowPlaces)
+  local isBelowPart = isBelowPlaces
+  local function beginPart()
+    if isBelowPart then
+      GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    end
+    isBelowPart = true
+  end
+
+  local notes = {}
+  if entry.isIncomplete then
+    table.insert(notes, "Incomplete: some loot was not counted.")
+  end
+  local second = ns.hasSecondValue() and ns.getSecondSum(entry)
+  if second then
+    beginPart()
+    ns.addAmount("TSM per Hour", formatRate(ns.getRate(second, entry.seconds)))
+    if entry.secondMissed then
+      table.insert(notes, ns.SECOND_MISSED)
+    end
+  end
+  if #notes > 0 then
+    beginPart()
+    for _, text in ipairs(notes) do
+      GameTooltip_AddHighlightLine(GameTooltip, text)
+    end
+  end
+  beginPart()
+  GameTooltip_AddInstructionLine(GameTooltip, ns.isLootOpen(entry) and "<Click to hide>" or "<Click for its loot>")
+end
+
 -- HistoryWindow.lua says what each field is for.
 local history = ns.createHistory({
   name = "BaggregateHistory",
   question = "BAGGREGATE_DELETE_SESSION",
-  questionText = "Delete this session?\n%s, %s per hour",
+  questionText = "%s, %s per hour",
+  ask = function(entry)
+    return entry.lines and "Delete this session and its list of loot?" or "Delete this session?"
+  end,
   nothingSaved = "No sessions yet. Reset in the gold tracker saves one.",
   columns = {},
   marksIncomplete = true,
@@ -33,7 +72,7 @@ local history = ns.createHistory({
   end,
   isCompared = function() return true end, -- so there is a best entry as soon as one is saved
   getRate = function(entry) return ns.getRate(entry.copper, entry.seconds) end,
-  formatRate = function(rate) return GetMoneyString(rate, true) end,
+  formatRate = formatRate,
   createAmount = function(row)
     row.largerCoin = row:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
     row.smallerCoin = row:CreateFontString(nil, "ARTWORK", "BaggregateFontNumber")
@@ -50,18 +89,16 @@ local history = ns.createHistory({
     ns.hangSum(row.largerCoin, getAmountHeight(), "RIGHT", row, "TOPRIGHT",
       -sizes.ROW_OVERHANG - smallerCoinWidth - sizes.GAP_BETWEEN_COINS, -middle)
   end,
-  needsTooltip = function(entry) return entry.isIncomplete end,
-  writeTooltip = function(_, isBelowPlaces)
-    local note = "Incomplete: some loot was not counted."
-    if isBelowPlaces then
-      ns.addNotes({ note })
-    else
-      GameTooltip_SetTitle(GameTooltip, note)
-    end
-  end,
+  needsTooltip = function() return true end,
+  writeTooltip = writeTooltip,
+  -- What these three call is from LootWindow.lua, which loads later.
+  click = function(entry, window) ns.toggleLoot(window, entry) end,
+  isOpen = function(entry) return ns.isLootOpen(entry) end,
+  onDelete = function(entry) ns.closeLoot(entry) end,
 })
 
 ns.toggleHistory, ns.closeHistory, ns.showSaved = history.toggle, history.close, history.showSaved
+ns.markLoot = history.markOpen
 
 -- The owner is the window. It comes as the first argument, which update must not take for keepsPlace.
 CVarCallbackRegistry:RegisterCallback("colorblindMode", function() history.update() end, history.window)
