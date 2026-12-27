@@ -6,7 +6,7 @@ TSM is the addon TradeSkillMaster. It runs on Forever and has real auction price
 
 ## What Changes
 
-**Planned and built on 2026-12-26, not released.** The owner ordered "Reserach, design, plan" and then, on the same day, "Build it". Groups 2 to 5 of [tasks.md](tasks.md) are built and checked. Also on that day `reviewer` and `bughunter` checked the whole change and found no defects, and their small points are fixed. Still open are the two looks of group 1, TSM's terms and the owner's checks in the game.
+**Planned and built on 2026-12-26. It goes out as v0.0.13-alpha on 2026-12-27, on the owner's order.** The owner ordered "Reserach, design, plan" and then, on the same day, "Build it". Groups 2 to 5 of [tasks.md](tasks.md) are built and checked. Also on that day `reviewer` and `bughunter` checked the whole change and found no defects, and their small points are fixed. On 2026-12-27 TSM answered the owner's line in the chat (task 1.2). Not done before the release, and still to do, are the rest of task 1.1, a look at the mockup, and task 6.1, TSM's terms. The owner's checks in the game are still to come.
 
 - **A second price in the price row.** Below the name of what is shown stand two lines, "Vendor" and "TSM", each with its sum: of everything in the bags, or of the items of the sign that the player points at.
 - **TSM counts what could be sold in the auction house:** everything that is not soulbound, not gray and has a price from TSM, times its count.
@@ -51,8 +51,8 @@ The order in the proposal of `add-highlight-row` stays, and **this change comes 
 - `BaggregateDB` gets one field, `tsmPrices`. Nothing that is saved already changes.
 - README.md, CHANGELOG.md, CLAUDE.md, three skills, `openspec/open-points.md`.
 - After the update the game has to be restarted completely, because there is a new file.
-- **TSM's terms for its data have to be read before the release** (task 6.1). Only the owner can do that: the site does not allow AI agents. What changes if they ask for more than a credit is in `design.md`, decision 14.
-- The release is not a task here. It waits for the owner's word.
+- **TSM's terms for its data were not read before the release** (task 6.1, still to do). On 2026-12-27 the owner was told of it, with the advice to ask TSM first, and decided: "Release it". Only the owner can read them: the site does not allow AI agents. What changes if they ask for more than a credit is in `design.md`, decision 14.
+- The release is not a task here. The owner ordered it on 2026-12-27.
 
 ## Assumptions to confirm
 
@@ -95,4 +95,4 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 27. "No price" is our own text. The game has no fitting word: "No sell price" means "not for sale" in Russian.
 28. The desktop app is named in the tooltip of the switch and in the note about missing prices, because without it nobody would know what to do. The note after five errors does not name it, because the app is not the reason then.
 29. The two columns get wider for a larger sum, but not narrower for a smaller one. They start anew only when the row opens, when a bag opens, closes or moves, or when a setting changes. So from sign to sign only the numbers change.
-30. README names TradeSkillMaster in full with a link to its site, as credit, because another addon reports that TSM's data terms ask for one. Nobody has read these terms yet: the site does not allow AI agents. The owner reads them before the release.
+30. README names TradeSkillMaster in full with a link to its site, as credit, because another addon reports that TSM's data terms ask for one. Nobody has read these terms yet: the site does not allow AI agents. The version goes out without that, and it is still the owner's to do (task 6.1).

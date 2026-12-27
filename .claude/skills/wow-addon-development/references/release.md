@@ -24,6 +24,8 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 `v0.0.12-alpha` goes out on the owner's order of 2026-12-26 without the tooltip about closed bags, with the checks 9.1 to 9.12 of `add-highlight-row` and what is open from the earlier versions not yet confirmed in the game.
 
+`v0.0.13-alpha` goes out on the owner's order of 2026-12-27 with the second price from TradeSkillMaster (checks 6.2 to 6.9 of `add-tsm-prices`), and what is open from the earlier versions, not yet confirmed in the game.
+
 ## Blockers before the first release
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), write it in the section "The XP tracker" of README.md.

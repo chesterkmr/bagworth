@@ -4,18 +4,18 @@
 
 | Group | Needs | What the player has after it |
 |---|---|---|
-| 1 Two looks before the release | a closed game for 1.1, nothing for 1.2 | nothing new |
+| 1 Two looks | a closed game for 1.1, nothing for 1.2 | nothing new |
 | 2 Prices from TSM, not shown yet | nothing | nothing new |
 | 3 Two prices in the row | 2 | the second price, if TSM has prices |
 | 4 The switch on the page | 3 | the switch and its notes |
 | 5 Documentation | 4 | README and CHANGELOG |
-| 6 The terms, and checks in the game | 5. 6.1 before the release, the others after it | |
+| 6 The terms, and checks in the game | 5. All are still to do after the release, 6.1 too | |
 
-## 1. Two looks before the release
+## 1. Two looks
 
 Not for `coder`, and no group waits for them. Groups 3 and 4 are built from the numbers of the sheet, which win anyway where the mockup differs.
 
-- [ ] 1.1 **`designer`, once the game is closed, before the release. Half done.** On 2026-12-26 all seven sections of the rendered `mockup.html` were looked at, and faults that were only in the mockup were corrected. **Left:** render it once more in a hidden browser after these corrections, and look in full at the four new pictures of one separate bag, of which only the upper parts were seen. Correct the mockup, and the sheet where a number is wrong. Verify: pictures of both prices at rest and while pointing, of every state, of 80% and 150%, of Text Size 200%, of one separate bag with the largest sums, and of the page in all seven states, also that after five errors, show nothing that overlaps, is cut off or cannot be read. The heights are those of the table in decision 8, and `design.md`, "Where this makes the sheet exact", still holds. If a place, a size or a text changes, `planner` or `designer` corrects the documents first, and then `coder` gets what was found as a list of fixes
+- [ ] 1.1 **`designer`, once the game is closed. Half done, and the rest is still to do after the release of v0.0.13-alpha.** On 2026-12-26 all seven sections of the rendered `mockup.html` were looked at, and faults that were only in the mockup were corrected. **Left:** render it once more in a hidden browser after these corrections, and look in full at the four new pictures of one separate bag, of which only the upper parts were seen. Correct the mockup, and the sheet where a number is wrong. Verify: pictures of both prices at rest and while pointing, of every state, of 80% and 150%, of Text Size 200%, of one separate bag with the largest sums, and of the page in all seven states, also that after five errors, show nothing that overlaps, is cut off or cannot be read. The heights are those of the table in decision 8, and `design.md`, "Where this makes the sheet exact", still holds. If a place, a size or a text changes, `planner` or `designer` corrects the documents first, and then `coder` gets what was found as a list of fixes
 - [x] 1.2 **Owner, whenever it suits, with any version of Baggregate:** log in with TSM and its desktop app in use, and paste this line into the chat. Send what it writes. It holds no names. **Done on 2026-12-27: TSM answered 22 both times**
 
   `/dump TSM_API.GetCustomPriceValue("DBMarket","i:2589"), (TSM_API.GetCustomPriceValue("first(DBMarket, DBRegionMarketAvg)","i:2589"))`
@@ -91,7 +91,7 @@ Files: README.md, CHANGELOG.md, CLAUDE.md, `.claude/skills/`, `openspec/open-poi
 
 Built from sheet, "To look at in the game", and R, "Not confirmed". What to do if one fails stands under "Risks" in `design.md`. You need TSM with its desktop app for all but 6.4.
 
-- [ ] 6.1 **Owner, before the release:** read the terms of TradeSkillMaster for its price data on their site. No agent may do that. Do they allow another addon to show the prices? Do they ask for a credit or a link, and where? Paste the sentences that matter. Decision 14 says what changes for each answer, and `coder` or `designer` does it before the release
+- [ ] 6.1 **Owner. Not done before the release of v0.0.13-alpha on 2026-12-27, and still to do:** read the terms of TradeSkillMaster for its price data on their site. No agent may do that. Do they allow another addon to show the prices? Do they ask for a credit or a link, and where? Paste the sentences that matter. Decision 14 says what changes for each answer, and `coder` or `designer` does it then. On 2026-12-27 the owner was told that this was open, with the advice to ask TSM first, and decided: "Release it"
 - [ ] 6.2 **Owner:** update, restart the game completely, log in and open the bags at once. Below "Sell Price" stand "Vendor" and "TSM", and after "Loading..." both sums are bright. Move the mouse slowly and fast across all signs: only the numbers change, "Vendor" and "TSM" never move, and the bags never blink. Compare the TSM price of one stack, of one item "of the ..." and of one green item with the tooltip of TSM: "Market Value" times the count, or "Region Market Value Avg" where the first is missing. Loot something: both lines follow
 - [ ] 6.3 **Owner, only if an item "of the ..." is at hand:** put it into the first slot of your backpack and paste this line. It holds no names. Expected: a text that begins with "i:"
 
