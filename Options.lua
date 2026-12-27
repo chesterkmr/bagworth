@@ -557,8 +557,6 @@ addList(rowPage, HUD_EDIT_MODE_SETTING_MINIMAP_SIZE,
     .. "may stand in more lines. Where there is no room above the bags, it is smaller than this. For the letters "
     .. "alone, use %s."):format(HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE),
   ROW_SIZES, ns.getRowSize, ns.setRowSize)
-addHeading(rowPage, "Signs in the Row")
-addSignBoxes()
 
 -- Why there can be no second price now, by what ns.getTSMState returns
 local TSM_NOTES = {
@@ -580,6 +578,9 @@ addSwitch(rowPage, "TradeSkillMaster (TSM)",
     return ns.isTSMOn(), note, note ~= nil
   end,
   ns.switchTSM)
+
+addHeading(rowPage, "Signs in the Row")
+addSignBoxes()
 
 rowPage:HookScript("OnShow", function()
   EventRegistry:RegisterCallback("Baggregate.TextSize", ns.drawOptions, rowPage)

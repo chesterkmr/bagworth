@@ -797,8 +797,8 @@ local GLOWING = "no border *, 0.66 ., 0.66 *, 0.2 *, no border ., 0.3 *"
 local SIGNED = "coin 0, ! 0.07 ., check 0.07, shield 0.2 BoE, coin 0 ., sword 0.3 lock"
 local UNSIGNED = "none, none, none, none, none, none"
 
--- The places, all from the build sheets of add-options-page, mark-item-types and add-highlight-row. The last one moves
--- the rows of the first page up. Its design.md, decision 23, leaves them where they are.
+-- The places, all from the build sheets of add-options-page, mark-item-types, add-highlight-row and space-price-row.
+-- The third one moves the rows of the first page up. Its design.md, decision 23, leaves them where they are.
 
 -- What both pages have alike. page: the page. name: what stands above it
 local function expectHead(game, page, name)
@@ -875,7 +875,8 @@ do
   expectEqual("the lowest edge", lowest, 584)
 end
 
--- The names of the signs on the page of the price row, column by column. The sheet: 29 from one to the next
+-- The names of the signs on the page of the price row, column by column. The sheet: from 368 on, 29 from line to line
+local FIRST_SIGN_TOP = 368
 local COLUMNS = {
   [47] = { "Weapons", "Armor", "Consumables", "Reagents", "Recipes", "Quest Items", "Quest items left over" },
   [255] = { "Key", "Bags", "Other gray items", "Everything else", "Binds when equipped", "Soulbound" },
@@ -888,10 +889,11 @@ do
   expectEqual("name of the page of the row", game.options.rowName, "Price Row")
   expectEqual("the page of the row at first", game.readRow(), ROW_AT_FIRST)
   expectHead(game, page, "Price Row")
-  expectHeading(game, page, "Signs in the Row", 241)
-  expectHeading(game, page, "Prices in the Row", 507) -- 16 below 491, where its part of the page begins
-  expectRows(game, page, { ["Open with the bags"] = 155, Size = 190, [TSM] = 545 },
-    { ["Open with the bags"] = 155, [TSM] = 545 }, { Size = 190 })
+  -- Each heading stands 16 below the 225 and 314 where its part of the page begins.
+  expectHeading(game, page, "Prices in the Row", 241)
+  expectHeading(game, page, "Signs in the Row", 330)
+  expectRows(game, page, { ["Open with the bags"] = 155, Size = 190, [TSM] = 279 },
+    { ["Open with the bags"] = 155, [TSM] = 279 }, { Size = 190 })
 
   local box = game.previewRow().parent
   expectEqual("frame of the preview", box.template, "TooltipBackdropTemplate")
@@ -900,7 +902,7 @@ do
   local count = 0
   for left, names in pairs(COLUMNS) do
     for index, name in ipairs(names) do
-      local sign, top = game.signBox(name), 279 + 29 * (index - 1)
+      local sign, top = game.signBox(name), FIRST_SIGN_TOP + 29 * (index - 1)
       local isLong = #name * 12 * LETTER_WIDTH > 143
       expectEqual("box of " .. name, game.measure(sign.box), ("%g %g 30 29"):format(left, top))
       expectEqual("sign of " .. name, game.measure(sign.sign), ("%g %g 21 21"):format(left + 34, top + 4))
@@ -911,10 +913,19 @@ do
     end
   end
   expectEqual("boxes for signs", #game.signBoxes(), count)
-  -- The last line of the first column ends at 279 + 7 x 29 = 482, and the row of the switch below it at 545 + 26 = 571.
-  -- Its box is 29 high, so like every box in a row it reaches 1.5 further. The page is 601 high: no scroll bar.
+  -- "In sight". The last line of the first column ends at 368 + 7 x 29 = 571. The page is 601 high: no scroll bar.
   local _, lowest = game.measureAll(page)
-  expectEqual("the lowest edge of the page of the row", lowest, 572.5)
+  expectEqual("the lowest edge of the page of the row", lowest, 571)
+  local lastBottom = 0
+  for _, part in ipairs({ { "the preview", box }, { "Open with the bags", game.half("Open with the bags").parent },
+    { "Size", game.half("Size").parent }, { TSM, game.half(TSM).parent },
+    { "Weapons", game.signBox("Weapons").box } }) do
+    local name, frame = part[1], part[2]
+    expectEqual(name .. " can be seen", frame:IsVisible(), true)
+    local top = page:GetTop() - frame:GetTop()
+    assert(top > lastBottom, name .. " stands above what comes before it")
+    lastBottom = page:GetTop() - frame:GetBottom()
+  end
 end
 
 do -- a note stands beside its box and ends with the row
@@ -1634,7 +1645,7 @@ do
   local places = game.measureAll(game.options.rowPage)
   for left, names in pairs(COLUMNS) do
     for index, name in ipairs(names) do
-      local top, sign = 279 + 29 * (index - 1), game.signBox(name)
+      local top, sign = FIRST_SIGN_TOP + 29 * (index - 1), game.signBox(name)
       local isInAtFirst = sign.box.isChecked
       expectEqual("a box with a tooltip of its own, " .. name, sign.box.scripts.OnEnter, nil)
       for place, point in pairs({
@@ -1654,8 +1665,12 @@ do
       expectEqual("a click beside " .. name, game.readRow() .. game.takeSounds(), ROW_AT_FIRST)
     end
   end
-  game.clickRowPage(150, 531) -- between the heading below them and its row
-  expectEqual("a click below the boxes", game.readRow() .. game.takeSounds(), ROW_AT_FIRST)
+  local switch = game.readTSM()
+  for place, y in pairs({ ["on their heading"] = 338, ["right above the boxes"] = 367.5, ["below them"] = 571.5 }) do
+    game.clickRowPage(150, y)
+    expectEqual("a click " .. place, game.readRow() .. game.readTSM() .. game.takeSounds(),
+      ROW_AT_FIRST .. switch)
+  end
   expectEqual("the places after all clicks", game.measureAll(game.options.rowPage), places)
 end
 
@@ -1670,9 +1685,9 @@ do -- "Another language": a name that is too long for one line stands in two
   })
   expectEqual("sizes in another language", game.list("Größe").readEntries(), "80 %, 90 %, 100 %, 110 %, 125 %, 150 %")
   for name, place in pairs({
-    Waffen = "108 287.5 143 12", ["Schlüssel"] = "316 287.5 143 12", Schlecht = "524 287.5 143 12",
-    ["Verbrauchbare Gegenstände"] = "108 339.5 143 24", ["Quest items left over"] = "108 461.5 143 12",
-    ["Wird beim Anlegen gebunden"] = "316 397.5 143 24", Seelengebunden = "316 432.5 143 12",
+    Waffen = "108 376.5 143 12", ["Schlüssel"] = "316 376.5 143 12", Schlecht = "524 376.5 143 12",
+    ["Verbrauchbare Gegenstände"] = "108 428.5 143 24", ["Quest items left over"] = "108 550.5 143 12",
+    ["Wird beim Anlegen gebunden"] = "316 486.5 143 24", Seelengebunden = "316 521.5 143 12",
   }) do
     expectEqual("place of " .. name, game.measure(game.signBox(name).name), place)
   end
@@ -1872,7 +1887,7 @@ for state, case in pairs(TSM_GONE) do
     expectEqual(name .. ", preview", readPrices(game), ONE_PRICE)
     local notes = game.childrenOf(TSM, function(object) return object.text == case[2] end)
     expectEqual("font of the note, " .. name, notes[1].font, "GameFontHighlightSmall")
-    expectEqual("place of the note, " .. name, game.measure(notes[1]), ("286 553 359 10"))
+    expectEqual("place of the note, " .. name, game.measure(notes[1]), "286 287 359 10")
 
     local before = copy(game.account())
     game.takeSounds()
