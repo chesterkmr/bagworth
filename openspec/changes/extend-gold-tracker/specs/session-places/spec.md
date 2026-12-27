@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Naming the places
-Pointing at a session SHALL name its places with their time, longest first: the one that names the session, and the next longest with at least a minute, three in all. A dungeon, a raid or a battleground SHALL have its sign in front and behind it the game's word for it in brackets. The time of all other places, and time for which the game told no name, SHALL stand below as "Other places", if it is a minute or more. If the only named place is an open zone, no place SHALL be named, and not "Other places" either. Times SHALL be full minutes, rounded down, so that together they are never more than the length of the session. What else the history tells about a session SHALL stand below the places. In the gold history every session SHALL have a tooltip: below its places, if any are named, its second value and its notes, and at its end what a click on it does. A gap SHALL stand between any two of these parts that are there.
+Pointing at a session SHALL name its places with their time, longest first: the one that names the session, and the next longest with at least a minute, three in all. A dungeon, a raid or a battleground SHALL have its sign in front and behind it the game's word for it in brackets. The time of all other places, and time for which the game told no name, SHALL stand below as "Other places", if it is a minute or more. If the only named place is an open zone, no place SHALL be named, and not "Other places" either. Times SHALL be full minutes, rounded down, so that together they are never more than the length of the session. What else the history tells about a session SHALL stand below the places. In the gold history every session SHALL have a tooltip: below its places, if any are named, its second value and its notes, and at its end what a click on it does. A gap SHALL stand between any two of these parts that are there. While the list of loot is open where a tooltip of the gold history hangs, on the right of its rows, the tooltip SHALL hang on their left instead.
 
 #### Scenario: Dungeon run
 - **WHEN** the player points at a session with 52 minutes in Wailing Caverns and 8 in The Barrens
@@ -42,3 +42,8 @@ Pointing at a session SHALL name its places with their time, longest first: the 
 #### Scenario: Its loot is open
 - **WHEN** the loot of a session is open and the player points at the row of this session
 - **THEN** the last line says "<Click to hide>"
+
+#### Scenario: The list of loot beside the history
+- **WHEN** the list of loot opens to the right of the gold history with a click on a row, and the player then points at other rows
+- **THEN** the tooltip hangs on the left of the rows, from the moment of the click on, and covers nothing of the list
+- **AND** once the list is closed, or stands to the left of the history, above it or below it, the tooltip hangs on the right as before

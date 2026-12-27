@@ -91,7 +91,8 @@ local history = ns.createHistory({
   end,
   needsTooltip = function() return true end,
   writeTooltip = writeTooltip,
-  -- What these three call is from LootWindow.lua, which loads later.
+  -- What these four call is from LootWindow.lua, which loads later.
+  hangsLeft = function(window) return ns.isLootRightOf(window) end,
   click = function(entry, window) ns.toggleLoot(window, entry) end,
   isOpen = function(entry) return ns.isLootOpen(entry) end,
   onDelete = function(entry) ns.closeLoot(entry) end,

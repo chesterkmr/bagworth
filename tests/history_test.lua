@@ -22,6 +22,7 @@ local NOTHING_SAVED = "No sessions yet. Reset in the gold tracker saves one."
 local LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
 -- In the tooltip of a row, the last line of each, and the notes
 local CLICK, HIDE = "<Click for its loot> (green)", "<Click to hide> (green)"
+local ON_LEFT = "ANCHOR_LEFT " -- in front of them if the tooltip hangs there, see game.tooltip
 local WHY_INCOMPLETE = "Incomplete: some loot was not counted. (white)"
 local SECOND_MISSED = "TSM was off for some of the loot. (white)"
 
@@ -76,6 +77,12 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   local uiParent = createFrame()
   uiParent:SetSize(SCREEN_WIDTH, SCREEN_HEIGHT)
   local edgesOf = standIns.addPlaces(game, Own, uiParent)
+  -- Whether a window that has no size yet tells any edges is not known, so asking for one stops this test.
+  local getRight = Own.GetRight
+  function Own:GetRight()
+    assert(self.width or self.template ~= "DefaultPanelFlatTemplate", "the edge of a window without a size")
+    return getRight(self)
+  end
 
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
   standIns.addLetters(Own, getLineHeight, LETTER_WIDTH)
@@ -393,7 +400,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   end
   game.updateTooltip = tooltip.update
 
-  -- All of the history stand to the right of their part, so only another place is named.
+  -- Most of the history hang on the right of their part, so only another place is named.
   function game.tooltip() return (tooltip.read():gsub("^ANCHOR_RIGHT ", "")) end
 
   function game.sentence() return sentence:IsVisible() and sentence.text or "" end
@@ -1751,18 +1758,18 @@ do -- "From row to row", with the tooltip that says what the next click does, at
   game.click()
   expectEqual("the loot of the first", game.loot(), "50g")
   expectEqual("the row under the mouse", game.lit(), "Felwood 0.5")
-  expectEqual("its tooltip after the click", game.tooltip(), HIDE)
+  expectEqual("its tooltip after the click", game.tooltip(), ON_LEFT .. HIDE)
   game.updateTooltip()
-  expectEqual("its tooltip later", game.tooltip(), HIDE)
+  expectEqual("its tooltip later", game.tooltip(), ON_LEFT .. HIDE)
   game.pointAtX(1)
   expectEqual("the X of the open one", game.lit() .. ", " .. game.tooltip(), "Felwood 1, Delete (gold)")
   game.point(3)
   expectEqual("the open one and the one pointed at", game.lit(), "Felwood open, Westfall 0.5")
-  expectEqual("the tooltip of another one", game.tooltip(), CLICK)
+  expectEqual("the tooltip of another one", game.tooltip(), ON_LEFT .. CLICK)
   game.click()
   expectEqual("the loot of another one", game.loot(), "1g 27s 50c")
   expectEqual("its row", game.lit(), "Westfall 0.5")
-  expectEqual("its tooltip", game.tooltip(), HIDE)
+  expectEqual("its tooltip", game.tooltip(), ON_LEFT .. HIDE)
   game.pointAway()
   expectEqual("it stays lit", game.lit(), "Westfall open")
   game.point(3)
@@ -1772,6 +1779,74 @@ do -- "From row to row", with the tooltip that says what the next click does, at
   game.pointAway()
   expectEqual("no row is lit", game.lit(), "")
   expectEqual("the sounds", game.takeSounds(), "on on quit")
+end
+
+-- The tooltip of a row hangs on its right, over the list if that stands there. Then it hangs on the left.
+do
+  -- Points at another row and at the one whose loot is open.
+  local function expectSide(name, game, side)
+    game.point(2)
+    expectEqual("the tooltip of another row, the list " .. name, game.tooltip(), side .. CLICK)
+    game.point(1)
+    expectEqual("the tooltip of the open row, the list " .. name, game.tooltip(), side .. HIDE)
+  end
+
+  local game = open(savedEntries())
+  local loot, history = game.BaggregateLoot, game.BaggregateHistory
+  game.point(1)
+  expectEqual("the tooltip without a list", game.tooltip(), CLICK)
+  game.click()
+  assert(loot:GetLeft() > history:GetRight(), "the list does not open on the right")
+  expectEqual("the tooltip in the moment of the click", game.tooltip(), ON_LEFT .. HIDE)
+  game.updateTooltip()
+  expectEqual("the tooltip after the click", game.tooltip(), ON_LEFT .. HIDE)
+  expectSide("where it has opened", game, ON_LEFT)
+  game.pointAtX(1)
+  expectEqual("the tooltip of the X", game.tooltip(), "Delete (gold)")
+  game.point(1)
+  game.click()
+  expectEqual("the tooltip in the moment in which the list closes", game.tooltip(), CLICK)
+  game.point(2)
+  expectEqual("the tooltip after the list has closed", game.tooltip(), CLICK)
+
+  -- Both are dragged. Each case: left and upper edge of the list and of the history, which is 304 by 372.
+  game.point(1)
+  game.click()
+  for name, case in pairs({
+    ["on the right"] = { 700, 100, 276, 100, ON_LEFT },
+    ["far on the right and lower"] = { 1000, 370, 276, 100, ON_LEFT },
+    ["over the right half of the history"] = { 400, 50, 276, 100, ON_LEFT },
+    ["on the left"] = { 0, 50, 600, 100, "" },
+    ["over the left half of the history"] = { 300, 50, 600, 100, "" },
+    ["below the history"] = { 300, 376, 276, 0, "" },
+    ["above the history"] = { 300, 0, 276, 396, "" },
+  }) do
+    game.drag(loot, case[1], case[2])
+    game.drag(history, case[3], case[4])
+    expectSide(name, game, case[5])
+  end
+  -- Opened again where the player has left it
+  game.drag(loot, 0, 50)
+  game.drag(history, 600, 100)
+  game.point(1)
+  game.click()
+  game.click()
+  expectEqual("the tooltip after a click that opens the list on the left", game.tooltip(), HIDE)
+
+  -- More room on the left of the history. Before the list has its place, it stands in the middle of the screen, which
+  -- is further right than this history.
+  game = open(savedEntries())
+  game.drag(game.BaggregateHistory, 540, 100)
+  game.point(1)
+  game.click()
+  assert(game.BaggregateLoot:GetRight() < game.BaggregateHistory:GetLeft(), "the list does not open on the left")
+  expectEqual("the tooltip in the moment of a click that opens the list on the left", game.tooltip(), HIDE)
+
+  game = open(savedEntries())
+  game.clickLoot() -- the running session, in the same window
+  assert(game.BaggregateLoot:GetLeft() > game.BaggregateHistory:GetRight(), "the list is not beyond the history")
+  game.point(1)
+  expectEqual("the tooltip beside the running session", game.tooltip(), ON_LEFT .. CLICK)
 end
 
 -- The loot closes or changes in another way, with the mouse on its row and away from it.
@@ -1788,7 +1863,8 @@ for name, change in pairs({
     if not isPointed then game.pointAway() end
     change(game)
     expectEqual("the row" .. at, game.lit(), isPointed and "Eastern Plaguelands 0.5" or "")
-    expectEqual("its tooltip" .. at, game.tooltip(), isPointed and CLICK or "")
+    local side = game.loot() ~= "" and ON_LEFT or "" -- away from the list, which one of them leaves open
+    expectEqual("its tooltip" .. at, game.tooltip(), isPointed and side .. CLICK or "")
   end
 end
 

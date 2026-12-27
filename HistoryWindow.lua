@@ -58,8 +58,8 @@ local function widthOf(fontString, text)
   return ns.measureWidest(fontString, { text })
 end
 
-local function showTooltip(owner, write, ...)
-  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+local function showTooltip(owner, anchor, write, ...)
+  GameTooltip:SetOwner(owner, anchor)
   write(...)
   GameTooltip:Show()
 end
@@ -251,6 +251,8 @@ end
 --     entry stand in it anyway. With neither, there is no tooltip.
 --   writeTooltip(entry, isBelowPlaces): writes that, and is called only if needsTooltip is true. isBelowPlaces: whether
 --     the zones stand above it already. Then it begins with a blank line.
+--   hangsLeft(window): whether the tooltip of a row hangs on its left, because something is in the way on its right.
+--     window: this history. Left out if it always hangs on the right.
 -- Returns { window, update, toggle, close, showSaved, markOpen }.
 function ns.createHistory(kind)
   local window = ns.createListWindow(kind.name)
@@ -356,7 +358,8 @@ function ns.createHistory(kind)
 
   local function explain(row)
     if tellsZones(row.entry) or kind.needsTooltip(row.entry) then
-      showTooltip(row, writeTooltip, row.entry)
+      local isOnLeft = kind.hangsLeft and kind.hangsLeft(window)
+      showTooltip(row, isOnLeft and "ANCHOR_LEFT" or "ANCHOR_RIGHT", writeTooltip, row.entry)
     end
   end
 
@@ -366,7 +369,7 @@ function ns.createHistory(kind)
     list:ForEachFrame(function(row)
       drawStrip(row)
       if GameTooltip:IsOwned(row) then
-        explain(row) -- at once, because it says what the next click does
+        explain(row) -- at once, because it says what the next click does and may have to hang on the other side
       end
     end)
   end
@@ -395,7 +398,7 @@ function ns.createHistory(kind)
     pushed:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
     button:SetScript("OnEnter", function()
       button:SetAlpha(1)
-      showTooltip(button, GameTooltip_SetTitle, GameTooltip, DELETE, NORMAL_FONT_COLOR)
+      showTooltip(button, "ANCHOR_RIGHT", GameTooltip_SetTitle, GameTooltip, DELETE, NORMAL_FONT_COLOR)
     end)
     button:SetScript("OnLeave", function()
       button:SetAlpha(DELETE_ALPHA)

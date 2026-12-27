@@ -717,8 +717,8 @@ end
 
 window:SetScript("OnShow", function()
   widths = {}
-  markOpener(shown == nil)
   draw()
+  markOpener(shown == nil) -- not before: the tooltip of the row asks for the edges of the window
 end)
 -- Also runs when the player hides the whole interface. As soon as that comes back, the game closes everything in
 -- UISpecialFrames, so the window stays closed.
@@ -744,6 +744,7 @@ function ns.toggleLoot(opener, entry)
   else
     window:Show()
     ns.placeWindow(window, opener)
+    ns.markLoot() -- once more, because the tooltip of the row goes by where the window stands, and that is new
   end
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
 end
@@ -751,6 +752,13 @@ end
 -- Whether the window shows the loot of this entry
 function ns.isLootOpen(entry)
   return window:IsShown() and shown == entry
+end
+
+-- Whether the window is open and reaches beyond the right edge of this other one, beside it or over it. Then it lies
+-- where a tooltip on that side would hang.
+function ns.isLootRightOf(other)
+  return window:IsShown() and window:GetRight() > other:GetRight()
+    and window:GetBottom() < other:GetTop() and window:GetTop() > other:GetBottom()
 end
 
 -- Closes the window without a sound. entry: only if it shows this one. Left out for any

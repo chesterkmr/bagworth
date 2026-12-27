@@ -126,20 +126,21 @@ The lines of an entry are not checked at the login. Who shows them takes only wh
 
 **11. What moves where.**
 - `UI.lua` gets what several windows need: `ns.measureSums(fontString, height, texts)` and `ns.hangSum(fontString, height, point, relativeTo, relativePoint, x, y)` (decision 12), `ns.fitNumber(window, text, room)` (D4), and `ns.createListWindow(name)`: a window from `ns.createWindow` with two thin lines, list, scroll bar and X with its own handler, in `UISpecialFrames`, in the fields `upperLine`, `lowerLine`, `list`, `view`, `scrollBar`, `closeButton`. `ns.layOutTop` places a line between number and time if the window has one in the field `secondLine`, and `ns.layOutBottom` takes a list of rows without an icon instead of one.
-- `HistoryWindow.lua` builds on `ns.createListWindow` and hands out what a place looks like: `ns.createZone`, `ns.drawZone`, `ns.getZoneWidth`, `ns.formatDay(seconds)`. Its description gets four fields that `XPHistory.lua` leaves out: `click(entry)`, `isOpen(entry)`, `ask(entry)` for the first line of the question, and `onDelete(entry)`. Only with `click` are the rows of the type `Button`. So the XP history stays as it is apart from D6 and D7.
+- `HistoryWindow.lua` builds on `ns.createListWindow` and hands out what a place looks like: `ns.createZone`, `ns.drawZone`, `ns.getZoneWidth`, `ns.formatDay(seconds)`. Its description gets five fields that `XPHistory.lua` leaves out: `click(entry, window)`, with the history as its second value because the list opens beside it, `isOpen(entry)`, `ask(entry)` for the first line of the question, `onDelete(entry)`, and `hangsLeft(window)`, whether the tooltip of a row hangs on its left. Only with `click` are the rows of the type `Button`. So the XP history stays as it is apart from D6 and D7.
 - **`LootWindow.lua` is new,** after `XPHistory.lua` in the TOC: the window, its rows, the button in the tracker and what waits. It reads sessions and entries and never writes one.
-- `Tracker.lua` stays the only owner of the running session. `ns.getGoldSession()` hands it out for reading.
+- `Tracker.lua` stays the only owner of the running session. `ns.getGoldSession()` hands it out for reading. Its second value `lineCount` says how many lines were written since the login, because the number of lines in the session stands still at 1,000 and so cannot tell how many are new.
 
 | Who calls | Function of `LootWindow.lua` | When |
 |---|---|---|
 | Tracker, history | `ns.toggleLoot(opener, entry)` | A click. `entry`: nil for the running session. `opener`: the window to open beside |
-| Tracker | `ns.followLoot(line, changed)` | After each counted message and each price. `line`: the new one, nil for none. `changed`: from `ns.countWaiting` |
+| Tracker | `ns.followLoot(changed)` | After each counted message and each price. `changed`: from `ns.countWaiting`. It gets no line, because the window may have been drawn anew since that was written, and finds the new ones with `lineCount` |
 | Tracker | `ns.drawLoot()` | After Start, Pause, Resume and a change of the second value |
 | Tracker | `ns.followReset(entry)` | After Reset, nil if nothing was saved. Also draws anew if the session that is shown has just lost its list to the limit of 20 |
 | Tracker, history | `ns.closeLoot(entry)` | Without a sound. With an entry only if that one is shown |
 | History | `ns.isLootOpen(entry)` | For the lit row |
+| History | `ns.isLootRightOf(window)` | Before each tooltip of a row: whether the list is open and reaches beyond the right edge of the history at its height. Then the tooltip hangs on the left |
 
-All but the first return at once while the window is closed. `LootWindow.lua` calls `ns.setLootButton(isOpen)` and `ns.markLoot()` for the pressed button and the lit row.
+All but the first return at once while the window is closed. `LootWindow.lua` calls `ns.setLootButton(isOpen)` and `ns.markLoot()` for the pressed button, and for the lit row and its tooltip. The second it calls once more when the list has got its place, because the side of the tooltip goes by that.
 
 **12. The seven faults,** in the order of "Faults found" in the sheet, and where they are fixed:
 
@@ -160,7 +161,7 @@ All but the first return at once while the window is closed. `LootWindow.lua` ca
 **13. The list of the window.** `WowScrollBoxList`, as in the histories. Its elements are small tables, `{ line = text }` or `{ day = text }`, the newest first, made when the window opens.
 - **Tables, not the texts themselves:** the list keeps its rows at a new entry only if every element is a table (UI/`Blizzard_SharedXML/Shared/Scroll/ScrollBoxListView.lua:715-723`). With texts each loot would draw all rows anew and end the tooltip.
 - A new line goes in with `provider:InsertAtIndex(element, 1)` (UI/`Blizzard_SharedXML/DataProvider.lua:69`). Above 1,000 lines the last element goes with `RemoveIndex`. If more than ten wait, if the new line is of another day than the one on top, or after a change of the size, everything is built anew instead.
-- *At its top* is `list:IsAtBegin()`, also for a list that is too short to scroll. *The mouse is on it* is `list:IsMouseOver()`. What waits comes in when the mouse leaves a row or the list, which gets `EnableMouseMotion` for that, when the list was scrolled (`BaseScrollBoxEvents.OnScroll`), and at a click on "3 new", which first calls `ScrollToBegin` without a glide.
+- *At its top* is `list:IsAtBegin()`, also for a list that is too short to scroll. *The mouse is on it* is `list:IsMouseOver()`. A list without a line has nothing that could move, so there new loot comes in at once, also with the mouse on it. What waits comes in when the mouse leaves a row or the list, which gets `EnableMouseMotion` for that, when the list was scrolled (`BaseScrollBoxEvents.OnScroll`), and at a click on "3 new", which first calls `ScrollToBegin` without a glide.
 - `changed` of `ns.countWaiting` is looked up by the old text. Two lines with the same text get the same new one, so nothing can be mixed up. Only elements that show `?` are looked at.
 - **One function lights a row and first puts out the one before,** as in the histories.
 - The tooltip of an item is made with `ns.addTooltip`, `SetHyperlink` with the item part, then the last line of ours. The game calls it anew every 0.2 seconds, so our line is there again after the game has built its own part anew.
@@ -233,6 +234,8 @@ All but the first return at once while the window is closed. `LootWindow.lua` ca
 | Yellow sign beside "Incomplete" in the gold history, in the middle of its line | 1.5 lower (`SIGN_LOWER` in `HistoryWindow.lua`), and its word stays in line | It touched a name with a letter like "g" above it by .19 at 86%, and the sign of a dungeon behind the name by 1.43 at 86% and 1.0 at 100%. Neither pair is in the sheet's table: the name needs .9, and the sign of the dungeon must not be touched |
 | Gold tracker 395 wide at 200% | 401 | The room for the coins makes the row wider than the buttons. 395 is the width of before |
 | From 100 hours on the box of the time is as wide as "000:00:00" | From 1,000 hours on it gets the room of one more digit again | Else the time would meet "Paused" once more |
+| "New lines" come in only while the mouse is not on the list, without an exception | Into a list without a line they come in at once, also with the mouse on it | Nothing in it could move, and "Nothing looted yet." beside "1 new" would be odd |
+| Nothing about the side of the tooltip of a row. It hangs on the right (sheet of `keep-session-history`) | While the list is open to the right of the gold history, or over its right edge, the tooltip hangs on the left, also at once after the click that opens the list. That of the red X stays on the right | It covered a part of the list, and did so again at each row that was pointed at |
 | No fault found in neighbouring coin columns | They were 7.45 apart instead of 8 at 200% | The same cause as D2, and gone with it |
 | List 361, 380, 447 and 466 wide, at 200% 590, 704 and 743 | That is with letters, in colorblind mode. With coins 391, with 12 hours 410, with TSM 507 and 526, at 200% 609, 648, 824 and 863 | "88 88 88" with coins needs 99.35 instead of 70 at 100%. The heights stay, and the test checks both |
 
