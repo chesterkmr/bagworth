@@ -28,6 +28,12 @@ local ICON_SIZE, GAP_BEFORE_NAME, GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = 24, 8, 16
 local WIDEST_TWO_DIGITS = 88
 local STRIP_END_WIDTH, STRIP_ALPHA = 6, 0.2
 
+-- Of the windows with a list
+local THIN_LINE_HEIGHT = 8
+local GAP_BEFORE_SCROLL_BAR, SCROLL_BAR_WIDTH = 4, 8
+local ROOM_AFTER_ROW = ROW_OVERHANG + GAP_BEFORE_SCROLL_BAR + SCROLL_BAR_WIDTH
+local INTO_MARGIN = 2 -- how far scroll bar and lines reach beyond the content that ns.fitWindow knows
+
 -- Of the windows that the player can drag, until that happens
 local FIRST_PLACE = 16 -- from the left edge of the screen
 local GAP_BETWEEN_WINDOWS = 8
@@ -45,7 +51,7 @@ local GAP_BEFORE_PAUSED = 8
 local PLAY_SIZE, PLAY_OVERHANG, GAP_AFTER_PLAY = 32, 6, 12 -- its art leaves the overhang empty on the left
 local GAP_BESIDE_NUMBER = 8 -- to that button, and as much on the other side
 local NUMBER_SECONDS = 10 -- how long the number stays as it is while no amount changes
-local HINT_RIGHT, HINT_BELOW, HINT_ABOVE = 4, 4, 6 -- from a left corner of the small form to its tooltip
+local HINT_RIGHT, HINT_BELOW, HINT_ABOVE = 4, 4, 6 -- from a left corner of the window to a tooltip that hangs on it
 
 -- What the other files of the addon need of these, so that no number is written in two of them.
 ns.sizes = {
@@ -58,9 +64,19 @@ ns.sizes = {
   GAP_BEFORE_GOLD = GAP_BEFORE_GOLD, GAP_BETWEEN_COINS = GAP_BETWEEN_COINS, WIDEST_TWO_DIGITS = WIDEST_TWO_DIGITS,
   GAP_BETWEEN_BUTTONS = GAP_BETWEEN_BUTTONS,
   GAP_BEFORE_HISTORY = 16, -- only the trackers have that button, so this needs no local
+  -- Of the windows with a list. The two lines below the number are that of the zone and that with the facts.
+  GAP_ABOVE_NUMBER = GAP_ABOVE_NUMBER, GAP_ABOVE_LIST = 8,
+  ZONE_TEXT = 12, LINE_PADDING = 4,
+  MIN_LIST_WIDTH = 256, -- of what stands in a row, without its overhang
+  ROOM_BESIDE_TITLE = 6, -- how much less room the frame leaves for the title than for what stands in a row
+  ROOM_AFTER_ROW = ROOM_AFTER_ROW,
+  LIST_TO_MIDDLE = ROOM_AFTER_ROW / 2, -- from the middle of the list to that of the window
+  CONTENT_TO_MIDDLE = INTO_MARGIN / 2, -- the same from the middle of the content
 }
 ns.NO_VALUE = "--" -- what our windows show for an amount they do not have
 ns.TSM = "TSM" -- in front of the second value, short for the addon TradeSkillMaster
+ns.SECOND_MISSED = "TSM was off for some of the loot."
+ns.LOOT_TITLE = "Loot of This Session" -- of the list of loot
 ns.FIRST_MINUTE = "Shown after one minute."
 ns.NO_SESSION = "No session"
 ns.GOLD_PER_HOUR, ns.XP_PER_HOUR = "Gold per Hour", "XP per Hour" -- the titles of the trackers
@@ -219,6 +235,11 @@ end
 -- Unlike ns.moveTo it does not push the window onto the screen.
 function ns.holdCorner(window)
   setCorner(window, window:GetLeft(), window:GetTop())
+end
+
+-- The same, but with the whole window on the screen.
+function ns.holdOnScreen(window)
+  ns.moveTo(window, window:GetLeft(), window:GetTop())
 end
 
 -- Returns the box of the bar with its background. The window gives it its size and place.
@@ -487,9 +508,10 @@ function ns.fitTexts(window)
   window.number:SetFontHeight(ns.scale(NUMBER_TEXT))
 end
 
--- Writes the number of a tracker into the middle of its line. Its letters get lower if it is wider than the room as
--- drawn, so that it never reaches what stands beside it.
-function ns.fitNumber(window, text, room)
+-- Writes the number of a tracker or of the list of loot into the middle of its line. Its letters get lower if it is
+-- wider than the room as drawn, so that it never reaches what stands beside it.
+-- right: how far right of the middle of the content it stands, 0 if left out
+function ns.fitNumber(window, text, room, right)
   local number, height = window.number, ns.scale(NUMBER_TEXT)
   number:SetFontHeight(height)
   local width = ns.measureSums(number, height, { text })
@@ -498,11 +520,12 @@ function ns.fitNumber(window, text, room)
     number:SetFontHeight(height)
   end
   number:SetText(text)
-  ns.hangSum(number, height, "CENTER", window.content, "TOP", 0, -GAP_ABOVE_NUMBER - ns.getNumberHeight() / 2)
+  ns.hangSum(number, height, "CENTER", window.content, "TOP", right or 0,
+    -GAP_ABOVE_NUMBER - ns.getNumberHeight() / 2)
 end
 
--- Returns the line for the second value below the number, with its parts in the fields name and sum. A window with a
--- session that has it in the field secondLine gets it placed by ns.layOutTop, as long as it is shown.
+-- Returns the line for the second value below the number, with its parts in the fields name and sum. It goes into the
+-- field secondLine of its window. There ns.layOutTop places it for a window with a session, as long as it is shown.
 function ns.createSecondLine(window)
   local line = CreateFrame("Frame", nil, window.content)
   line.name = line:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
@@ -570,6 +593,63 @@ function ns.setSwitch(button, isOpen)
   drawSwitch(button)
 end
 
+-- What every window with a list has as well
+
+function ns.closeWithSound(window)
+  window:Hide()
+  PlaySound(SOUNDKIT.IG_MAINMENU_QUIT)
+end
+
+-- Returns a window from ns.createWindow with more parts, in the fields closeButton, upperLine, lowerLine, list, view
+-- and scrollBar. Its X closes it with a sound, and Escape closes it too. Whoever creates one sets the title, tells the
+-- view how to draw a row, and connects list, scroll bar and view.
+function ns.createListWindow(name)
+  local window = ns.createWindow(name, "")
+  local content = window.content
+  table.insert(UISpecialFrames, name) -- Escape closes it
+  window.closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButtonDefaultAnchors")
+  -- Instead of the template's own handler, which calls HideUIPanel. An addon may not do that in combat.
+  window.closeButton:SetScript("OnClick", function() ns.closeWithSound(window) end)
+
+  window.upperLine = content:CreateTexture(nil, "ARTWORK")
+  window.lowerLine = content:CreateTexture(nil, "ARTWORK")
+  window.upperLine:SetAtlas("UI-Character-Info-ScrollLine-Long")
+  window.lowerLine:SetAtlas("UI-Character-Info-ScrollLine-Long")
+
+  local list = CreateFrame("Frame", nil, content, "WowScrollBoxList")
+  local scrollBar = CreateFrame("EventFrame", nil, content, "MinimalScrollBar")
+  scrollBar:SetPoint("TOPLEFT", list, "TOPRIGHT", GAP_BEFORE_SCROLL_BAR, 0)
+  scrollBar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", GAP_BEFORE_SCROLL_BAR, 0)
+  scrollBar:SetHideIfUnscrollable(true)
+  window.list, window.scrollBar, window.view = list, scrollBar, CreateScrollBoxListLinearView()
+  return window
+end
+
+-- Places the list between its two lines.
+-- rowWidth: of what stands in a row. rowHeight: without fractions, because the list rounds its own height. rowCount:
+-- how many rows are in sight. top: of the upper line, from the upper edge of the content
+-- Returns where the lower line ends.
+function ns.layOutList(window, rowWidth, rowHeight, rowCount, top)
+  local content, list = window.content, window.list
+  local width, listHeight = rowWidth + ROOM_AFTER_ROW, rowCount * rowHeight
+  window.upperLine:SetSize(width, THIN_LINE_HEIGHT)
+  window.upperLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
+  top = top + THIN_LINE_HEIGHT
+  window.view:SetElementExtent(rowHeight)
+  window.view:SetPanExtent(rowHeight) -- the view would keep the step of the first Text Size it has seen
+  list:SetSize(rowWidth + 2 * ROW_OVERHANG, listHeight)
+  list:SetPoint("TOPLEFT", content, "TOPLEFT", -ROW_OVERHANG, -top)
+  top = top + listHeight
+  window.lowerLine:SetSize(width, THIN_LINE_HEIGHT)
+  window.lowerLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
+  return top + THIN_LINE_HEIGHT
+end
+
+-- As ns.fitWindow, for a window with a list. rowWidth: as for ns.layOutList
+function ns.fitListWindow(window, rowWidth, height)
+  ns.fitWindow(window, { content = rowWidth + ROOM_AFTER_ROW - INTO_MARGIN }, height)
+end
+
 -- What every window with a session has as well
 
 -- Returns a window from ns.createWindow with more parts, in the fields closeButton, sizeButton, clockBox, clock, body,
@@ -627,7 +707,7 @@ local function getClockHeight()
 end
 
 -- Returns the height of the second line, which is that of the time, or 0 while the window shows none.
-local function getSecondLineHeight(window)
+function ns.getSecondLineHeight(window)
   local line = window.secondLine
   return line and line:IsShown() and getClockHeight() or 0
 end
@@ -662,7 +742,7 @@ function ns.layOutTop(window, widths, session, now)
   -- The button is only in the small form, but like this the number keeps its height when the form changes.
   window.numberRoom = widths.content - 2 * (PLAY_SIZE - PLAY_OVERHANG + GAP_BESIDE_NUMBER)
 
-  local numberHeight, secondHeight, clockHeight = ns.getNumberHeight(), getSecondLineHeight(window), getClockHeight()
+  local numberHeight, secondHeight, clockHeight = ns.getNumberHeight(), ns.getSecondLineHeight(window), getClockHeight()
   local height = numberHeight + secondHeight + clockHeight
   local top = GAP_ABOVE_NUMBER
   window.playButton:SetPoint("LEFT", content, "TOPLEFT", -PLAY_OVERHANG, -top - height / 2)
@@ -704,7 +784,7 @@ function ns.layOutBottom(window, rows, widths, top)
   window.fullHeight = TITLE_BAR_HEIGHT + top + PADDING_BOTTOM
   if window.state.isSmall then
     top = math.max(
-      GAP_ABOVE_NUMBER + ns.getNumberHeight() + getSecondLineHeight(window) + getClockHeight(),
+      GAP_ABOVE_NUMBER + ns.getNumberHeight() + ns.getSecondLineHeight(window) + getClockHeight(),
       MIN_SMALL_HEIGHT - TITLE_BAR_HEIGHT - PADDING_BOTTOM
     )
   end
@@ -772,6 +852,17 @@ end
 -- Whether the player has switched the tracker off for this character. Anything else than true counts as on.
 function ns.isOff(window)
   return window.state.isOff == true
+end
+
+-- Takes the tooltip for the frame and hangs it below the window, or above it in the lower half of the screen, so that
+-- no button is covered.
+function ns.hangTooltip(frame, window)
+  GameTooltip:SetOwner(frame, "ANCHOR_NONE")
+  if window:GetTop() + window:GetBottom() < UIParent:GetHeight() then
+    GameTooltip:SetPoint("BOTTOMLEFT", window, "TOPLEFT", HINT_RIGHT, HINT_ABOVE)
+  else
+    GameTooltip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", HINT_RIGHT, -HINT_BELOW)
+  end
 end
 
 -- Lets the X of the window close it and its arrow make it small and large, lets the player drag it, and adds the
@@ -846,15 +937,7 @@ function ns.connectWindow(window, measureAndDraw, writeDetails, stop)
     ns.holdCorner(window)
   end)
 
-  -- Below the small form, or above it in the lower half of the screen, so that no button is covered.
-  local function hangOnWindow(frame)
-    GameTooltip:SetOwner(frame, "ANCHOR_NONE")
-    if window:GetTop() + window:GetBottom() < UIParent:GetHeight() then
-      GameTooltip:SetPoint("BOTTOMLEFT", window, "TOPLEFT", HINT_RIGHT, HINT_ABOVE)
-    else
-      GameTooltip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", HINT_RIGHT, -HINT_BELOW)
-    end
-  end
+  local function hangOnWindow(frame) ns.hangTooltip(frame, window) end
   ns.addTooltip(window, hangOnWindow, writeDetails, function() return window.state.isSmall end)
   ns.addTooltip(window.playButton, hangOnWindow, function()
     GameTooltip_SetTitle(GameTooltip, window.mainButton:GetText()) -- both do the same
@@ -950,7 +1033,7 @@ end
 -- the left of the screen, it may start again to the right. If it leads off the right, it starts again and then comes
 -- back to the left. Each of these ways keeps its direction, so it comes to an end.
 -- A small window is placed as if it were large, so that it never has to move when it grows.
-local function findPlace(window, tracker)
+local function findPlace(window, opener)
   local width, height = window:GetWidth(), window.fullHeight or window:GetHeight()
   local screenWidth, highestBottom = UIParent:GetWidth(), UIParent:GetHeight() - height
   local left, bottom
@@ -977,8 +1060,8 @@ local function findPlace(window, tracker)
     end
   end
 
-  local start = tracker and ns.measureFrame(tracker)
-  local goesLeft = start and start.left + start.right > screenWidth -- to the side of the tracker with more room
+  local start = opener and ns.measureFrame(opener)
+  local goesLeft = start and start.left + start.right > screenWidth -- to the side of the opener with more room
   local function walk(passesBags)
     left, bottom = FIRST_PLACE, highestBottom / 2
     local ours, touched = start, start
@@ -997,7 +1080,7 @@ local function findPlace(window, tracker)
   walk(true)
   if left < 0 then
     left = 0
-    if findTouchedBag() then -- the other side of the tracker is better than a place over price row or bags
+    if findTouchedBag() then -- the other side of the opener is better than a place over price row or bags
       goesLeft = false
       walk(true)
     end
@@ -1016,18 +1099,18 @@ end
 
 -- Call this at every opening, after the window was measured. Until the player has dragged it, the window goes to the
 -- left edge of the screen or beside what stands there. Other windows never move.
--- tracker: the window to open beside instead, only for a history.
-function ns.placeWindow(window, tracker)
+-- opener: the window to open beside instead, only for a history and the list of loot.
+function ns.placeWindow(window, opener)
   if not window:IsUserPlaced() then
-    ns.moveTo(window, findPlace(window, tracker)) -- also keeps it from going beyond the left edge
-    if window.state then -- a history has none
+    ns.moveTo(window, findPlace(window, opener)) -- also keeps it from going beyond the left edge
+    if window.state then -- only a tracker has one
       window.state.top = nil
     end
   end
   window:Raise()
 end
 
--- Whether the price row, a tracker or a history has a place that the player has chosen.
+-- Whether the price row, a tracker, a history or the list of loot has a place that the player has chosen.
 function ns.hasMovedWindow()
   for _, window in ipairs(movableWindows) do
     if window:IsUserPlaced() then return true end
@@ -1036,7 +1119,8 @@ function ns.hasMovedWindow()
 end
 
 -- Forgets every place that the player has chosen. What is open goes to its first place at once, as if it was opened in
--- the order price row, gold tracker, XP tracker, gold history, XP history. What is closed goes there when it opens.
+-- the order price row, gold tracker, XP tracker, gold history, XP history, list of loot. What is closed goes there when
+-- it opens.
 function ns.resetPlaces()
   for _, window in ipairs(movableWindows) do
     window:SetUserPlaced(false)
@@ -1052,8 +1136,8 @@ function ns.resetPlaces()
     end
   end
   for _, window in ipairs(movableWindows) do
-    if not window.state and window:IsShown() then -- a history, beside the tracker whose button has opened it
-      ns.placeWindow(window, window.tracker:IsShown() and window.tracker or nil)
+    if not window.state and window:IsShown() then -- a history or the list, beside the window that it was opened from
+      ns.placeWindow(window, window.opener:IsShown() and window.opener or nil)
     end
   end
 end

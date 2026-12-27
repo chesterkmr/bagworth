@@ -2,17 +2,13 @@
 -- with pointing at a row and deleting. Also the signs of the game beside a name, for a dungeon, a raid or a
 -- battleground, and the time in each zone in the tooltip. What is different in a history stands in its own file,
 -- History.lua or XPHistory.lua, which hands it to ns.createHistory. Earnings.lua says what an entry holds and which one
--- is the best, and the parts that look as in the other windows come from UI.lua.
+-- is the best, and the parts that look as in the other windows come from UI.lua. LootWindow.lua shows place, day and
+-- the other facts of a session with the same functions.
 
 local _, ns = ...
 local sizes = ns.sizes
 
 -- Sizes in UI units. Only what the other windows do not have; the rest is in ns.sizes.
-local MIN_ROW_WIDTH = 256 -- of what stands in a row, without its overhang
-local GAP_ABOVE_NUMBER, GAP_ABOVE_LIST = 8, 8
-local ZONE_TEXT, LINE_PADDING = 12, 4 -- of the two lines below the number
-local THIN_LINE_HEIGHT = 8
-
 local VISIBLE_ROWS = 5
 local ROW_MARGIN, GAP_ABOVE_FACTS, GAP_ABOVE_BAR = 5, 2, 6
 local GAP_BETWEEN_FACTS, ROOM_AFTER_FACTS = 8, 24
@@ -26,12 +22,6 @@ local DELETE_SIZE, DELETE_CLICK_OVERHANG, DELETE_ALPHA = 12, 6, 0.5
 local DELETE_LOWER = 0.5 -- than the middle of the facts, away from the amount above it
 local SENTENCE_WIDTH = 200
 local LEFT_OUT_WIDTH, GAP_BELOW_LEFT_OUT = 200, 12 -- the width grows with the Text Size
-
-local GAP_BEFORE_SCROLL_BAR, SCROLL_BAR_WIDTH = 4, 8
-local ROOM_AFTER_ROW = sizes.ROW_OVERHANG + GAP_BEFORE_SCROLL_BAR + SCROLL_BAR_WIDTH
-local INTO_MARGIN = 2 -- how far scroll bar and lines reach beyond the content that ns.fitWindow knows
-local LIST_TO_MIDDLE = ROOM_AFTER_ROW / 2 -- from the middle of the list to that of the window
-local ROOM_BESIDE_TITLE = 6 -- how much less room the frame leaves for the title than for what stands in a row
 
 local OTHER_COLOR = { r = 0.7, g = 0.7, b = 0.7 } -- of the bars that are not the best
 local DELETE_ART = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
@@ -50,9 +40,14 @@ local function zoneOf(entry)
   return entry.zone or UNKNOWN
 end
 
+-- seconds: since 1970
+function ns.formatDay(seconds)
+  local time = date("*t", seconds)
+  return FormatShortDate(time.day, time.month, time.year % 100) -- the client writes the year as it gets it
+end
+
 local function dayOf(entry)
-  local start = date("*t", entry.startedAt)
-  return FormatShortDate(start.day, start.month, start.year % 100) -- the client writes the year as it gets it
+  return ns.formatDay(entry.startedAt)
 end
 
 local function lengthOf(entry)
@@ -85,14 +80,14 @@ end
 
 -- Returns the text for the name, with its signs in the fields front and behind. They are textures of the parent itself,
 -- so that the line with the facts, which is a frame, lies above them.
-local function createZone(parent)
+function ns.createZone(parent)
   local zone = parent:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
   zone.front, zone.behind = parent:CreateTexture(nil, "ARTWORK"), parent:CreateTexture(nil, "ARTWORK")
   return zone
 end
 
--- Returns how much room name and signs need, with its fractions. zone: any text from createZone.
-local function getZoneWidth(zone, entry)
+-- Returns how much room name and signs need, with its fractions. zone: any text from ns.createZone.
+function ns.getZoneWidth(zone, entry)
   local name, front, behind = describeZone(entry)
   local width = zone:GetUnboundedStringWidthForText(name)
   if front or behind then
@@ -102,9 +97,9 @@ local function getZoneWidth(zone, entry)
 end
 
 -- Sets both signs every time, because a row may have shown another entry before.
--- entry: nil for an empty name. parent: as for createZone. left, middle: where the whole begins, and its middle, from
--- the upper left corner of the parent.
-local function drawZone(zone, entry, parent, left, middle)
+-- entry: nil for an empty name. parent: as for ns.createZone. left, middle: where the whole begins, and its middle,
+-- from the upper left corner of the parent.
+function ns.drawZone(zone, entry, parent, left, middle)
   local name, front, behind = "", nil, nil
   if entry then
     name, front, behind = describeZone(entry)
@@ -123,6 +118,84 @@ local function drawZone(zone, entry, parent, left, middle)
   zone.front:SetPoint("LEFT", parent, "TOPLEFT", left, -middle)
   zone:SetPoint("LEFT", parent, "TOPLEFT", front and left + size + gap or left, -middle)
   zone.behind:SetPoint("LEFT", zone, "RIGHT", gap, 0)
+end
+
+-- The line with the facts of an entry, for a row and for the top: day, length, more columns, character and, for an
+-- incomplete entry, sign and word.
+-- moreColumns: list of { name, textOf(entry) }. marksIncomplete: whether there are sign and word
+-- Returns {
+--   create(parent): returns such a line. Call it before the others, which measure with the first one.
+--   measure(entries): sets the widths of the columns, so that they are the same for all of these entries
+--   getWidth(entry): how much room its facts need
+--   draw(line, entry)
+-- }
+function ns.newFacts(moreColumns, marksIncomplete)
+  local columns = { { name = "day", textOf = dayOf }, { name = "length", textOf = lengthOf } }
+  for _, column in ipairs(moreColumns) do
+    table.insert(columns, column)
+  end
+  local facts = {}
+  local ruler, widths
+
+  function facts.create(parent)
+    local line = CreateFrame("Frame", nil, parent)
+    local function addText(name)
+      line[name] = line:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
+    end
+    for _, column in ipairs(columns) do
+      addText(column.name)
+    end
+    addText("character")
+    if marksIncomplete then
+      line.sign = line:CreateTexture(nil, "ARTWORK")
+      line.sign:SetTexture("Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew")
+      line.sign:SetSize(SIGN_SIZE, SIGN_SIZE)
+      addText("word")
+      line.word:SetText(INCOMPLETE)
+      line.word:SetPoint("LEFT", line.sign, "RIGHT", GAP_AFTER_SIGN, SIGN_LOWER)
+    end
+    ruler = ruler or line
+    return line
+  end
+
+  function facts.measure(entries)
+    widths = { gap = ns.scale(GAP_BETWEEN_FACTS) }
+    for _, column in ipairs(columns) do
+      widths[column.name] = 0
+      for _, entry in ipairs(entries) do
+        widths[column.name] = math.max(widths[column.name], widthOf(ruler[column.name], column.textOf(entry)))
+      end
+    end
+  end
+
+  function facts.getWidth(entry)
+    local width = widthOf(ruler.character, entry.character)
+    for _, column in ipairs(columns) do
+      width = width + widths[column.name] + widths.gap
+    end
+    if entry.isIncomplete then
+      width = width + widths.gap + SIGN_SIZE + GAP_AFTER_SIGN + widthOf(ruler.word, INCOMPLETE)
+    end
+    return width
+  end
+
+  function facts.draw(line, entry)
+    local left = 0
+    for _, column in ipairs(columns) do
+      line[column.name]:SetText(column.textOf(entry))
+      line[column.name]:SetPoint("LEFT", line, "LEFT", left, 0)
+      left = left + widths[column.name] + widths.gap
+    end
+    line.character:SetText(entry.character)
+    line.character:SetPoint("LEFT", line, "LEFT", left, 0)
+    if marksIncomplete then
+      line.sign:SetPoint("LEFT", line.character, "RIGHT", widths.gap, -SIGN_LOWER)
+      line.sign:SetShown(entry.isIncomplete)
+      line.word:SetShown(entry.isIncomplete)
+    end
+    line:SetSize(facts.getWidth(entry), ns.getNoteHeight())
+  end
+  return facts
 end
 
 -- The zones in the tooltip
@@ -158,8 +231,7 @@ end
 --   question, questionText: the name and the text of the question before deleting. The first %s is zone and day, the
 --     second the rate.
 --   nothingSaved: the sentence while nothing is saved
---   columns: list of { name, textOf(entry) }, what the facts have between length and character
---   marksIncomplete: whether the facts of an entry with isIncomplete end with a sign and a word
+--   columns, marksIncomplete: as ns.newFacts takes them
 --   getEntries(): the saved list, which is there only once the addon has loaded
 --   setButton(isOpen): draws the button that opens the window
 --   startDrawing(entries, ruler): comes first at every drawing. Returns the title, the best entry and its rate, without
@@ -176,61 +248,21 @@ end
 --     the zones stand above it already. Then it begins with a blank line.
 -- Returns { window, update, toggle, close, showSaved }.
 function ns.createHistory(kind)
-  local window = ns.createWindow(kind.name, "") -- every drawing sets the title
-  local content, light, number = window.content, window.light, window.number
-  table.insert(UISpecialFrames, kind.name) -- Escape closes it
-  local closeButton = CreateFrame("Button", nil, window, "UIPanelCloseButtonDefaultAnchors")
+  local window = ns.createListWindow(kind.name)
+  local content, light, number, list = window.content, window.light, window.number, window.list
 
-  local columns = { { name = "day", textOf = dayOf }, { name = "length", textOf = lengthOf } }
-  for _, column in ipairs(kind.columns) do
-    table.insert(columns, column)
-  end
-
-  -- Returns the line with the columns, the character and, for an incomplete entry, sign and word.
-  local function createFacts(parent)
-    local facts = CreateFrame("Frame", nil, parent)
-    local function addText(name)
-      facts[name] = facts:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
-    end
-    for _, column in ipairs(columns) do
-      addText(column.name)
-    end
-    addText("character")
-    if kind.marksIncomplete then
-      facts.sign = facts:CreateTexture(nil, "ARTWORK")
-      facts.sign:SetTexture("Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew")
-      facts.sign:SetSize(SIGN_SIZE, SIGN_SIZE)
-      addText("word")
-      facts.word:SetText(INCOMPLETE)
-      facts.word:SetPoint("LEFT", facts.sign, "RIGHT", GAP_AFTER_SIGN, SIGN_LOWER)
-    end
-    return facts
-  end
-
-  local bestZone = createZone(content)
-  local bestFacts = createFacts(content)
-
-  local function createThinLine()
-    local line = content:CreateTexture(nil, "ARTWORK")
-    line:SetAtlas("UI-Character-Info-ScrollLine-Long")
-    return line
-  end
-  local upperLine, lowerLine = createThinLine(), createThinLine()
-
-  local list = CreateFrame("Frame", nil, content, "WowScrollBoxList")
-  local scrollBar = CreateFrame("EventFrame", nil, content, "MinimalScrollBar")
-  scrollBar:SetPoint("TOPLEFT", list, "TOPRIGHT", GAP_BEFORE_SCROLL_BAR, 0)
-  scrollBar:SetPoint("BOTTOMLEFT", list, "BOTTOMRIGHT", GAP_BEFORE_SCROLL_BAR, 0)
-  scrollBar:SetHideIfUnscrollable(true)
+  local facts = ns.newFacts(kind.columns, kind.marksIncomplete)
+  local bestZone = ns.createZone(content)
+  local bestFacts = facts.create(content)
 
   local sentence = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight")
   sentence:SetWidth(SENTENCE_WIDTH)
-  sentence:SetPoint("CENTER", list, "CENTER", LIST_TO_MIDDLE, 0)
+  sentence:SetPoint("CENTER", list, "CENTER", sizes.LIST_TO_MIDDLE, 0)
   sentence:SetText(kind.nothingSaved)
 
   -- In the empty place of the last row. It grows upwards.
   local leftOut = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall")
-  leftOut:SetPoint("BOTTOM", list, "BOTTOM", LIST_TO_MIDDLE, GAP_BELOW_LEFT_OUT)
+  leftOut:SetPoint("BOTTOM", list, "BOTTOM", sizes.LIST_TO_MIDDLE, GAP_BELOW_LEFT_OUT)
   leftOut:SetText(ns.LEFT_OUT)
 
   -- In the places of zone and facts on top, while entries are saved but none is compared.
@@ -244,44 +276,25 @@ function ns.createHistory(kind)
 
   local bestRate -- nil while nothing is compared
 
-  -- Both set by measure: the widths of the columns and of what stands in a row, and the heights in it.
-  local widths, heights
-
-  local function getFactsWidth(entry)
-    local width = widthOf(bestFacts.character, entry.character)
-    for _, column in ipairs(columns) do
-      width = width + widths[column.name] + widths.gap
-    end
-    if entry.isIncomplete then
-      width = width + widths.gap + SIGN_SIZE + GAP_AFTER_SIGN + widthOf(bestFacts.word, INCOMPLETE)
-    end
-    return width
-  end
+  local rowWidth, heights -- both set by measure: the width of what stands in a row, and the heights in it
 
   -- Goes over all entries and not only the visible ones, so that nothing changes its width while the player scrolls.
   -- title: of the window. upperText, lowerText: of the two notes on top.
   local function measure(entries, title, upperText, lowerText)
-    widths = { gap = ns.scale(GAP_BETWEEN_FACTS) }
-    for _, column in ipairs(columns) do
-      widths[column.name] = 0
-      for _, entry in ipairs(entries) do
-        widths[column.name] = math.max(widths[column.name], widthOf(bestFacts[column.name], column.textOf(entry)))
-      end
-    end
-
-    widths.row = math.max(
-      MIN_ROW_WIDTH,
-      widthOf(window.title, title) + ROOM_BESIDE_TITLE,
+    facts.measure(entries)
+    rowWidth = math.max(
+      sizes.MIN_LIST_WIDTH,
+      widthOf(window.title, title) + sizes.ROOM_BESIDE_TITLE,
       bestRate and ns.measureSums(number, ns.scale(sizes.NUMBER_TEXT), { kind.formatRate(bestRate) }) or 0,
       widthOf(upperNote, upperText),
       widthOf(lowerNote, lowerText)
     )
     for _, entry in ipairs(entries) do
-      local zoneWidth = math.ceil(getZoneWidth(bestZone, entry))
-      widths.row = math.max(
-        widths.row,
+      local zoneWidth = math.ceil(ns.getZoneWidth(bestZone, entry))
+      rowWidth = math.max(
+        rowWidth,
         zoneWidth + sizes.GAP_BEFORE_GOLD + kind.getAmountWidth(kind.getRate(entry), ruler),
-        getFactsWidth(entry) + ROOM_AFTER_FACTS
+        facts.getWidth(entry) + ROOM_AFTER_FACTS
       )
     end
 
@@ -365,27 +378,10 @@ function ns.createHistory(kind)
 
   -- Drawing
 
-  local function setFacts(facts, entry)
-    local left = 0
-    for _, column in ipairs(columns) do
-      facts[column.name]:SetText(column.textOf(entry))
-      facts[column.name]:SetPoint("LEFT", facts, "LEFT", left, 0)
-      left = left + widths[column.name] + widths.gap
-    end
-    facts.character:SetText(entry.character)
-    facts.character:SetPoint("LEFT", facts, "LEFT", left, 0)
-    if kind.marksIncomplete then
-      facts.sign:SetPoint("LEFT", facts.character, "RIGHT", widths.gap, -SIGN_LOWER)
-      facts.sign:SetShown(entry.isIncomplete)
-      facts.word:SetShown(entry.isIncomplete)
-    end
-    facts:SetSize(getFactsWidth(entry), heights.facts)
-  end
-
   local function createRowParts(row)
-    row.zone = createZone(row)
+    row.zone = ns.createZone(row)
     kind.createAmount(row)
-    row.facts = createFacts(row)
+    row.facts = facts.create(row)
 
     row.bar = CreateFrame("StatusBar", nil, row)
     row.bar:SetHeight(BAR_HEIGHT)
@@ -435,10 +431,10 @@ function ns.createHistory(kind)
 
     local top = isCompared and ROW_MARGIN or ROW_MARGIN + LOWER_WITHOUT_BAR
     local middle = top + heights.zone / 2
-    drawZone(row.zone, entry, row, sizes.ROW_OVERHANG, middle)
+    ns.drawZone(row.zone, entry, row, sizes.ROW_OVERHANG, middle)
     kind.drawAmount(row, rate, middle)
 
-    setFacts(row.facts, entry)
+    facts.draw(row.facts, entry)
     local factsTop = top + heights.zone + GAP_ABOVE_FACTS
     row.facts:SetPoint("TOPLEFT", row, "TOPLEFT", sizes.ROW_OVERHANG, -factsTop)
     row.delete:SetPoint("RIGHT", row, "TOPRIGHT", -sizes.ROW_OVERHANG, -factsTop - heights.facts / 2 - DELETE_LOWER)
@@ -452,20 +448,19 @@ function ns.createHistory(kind)
     row.flash:Stop()
   end
 
-  local view = CreateScrollBoxListLinearView()
-  view:SetElementInitializer("Frame", drawRow)
-  ScrollUtil.InitScrollBoxListWithScrollBar(list, scrollBar, view)
+  window.view:SetElementInitializer("Frame", drawRow)
+  ScrollUtil.InitScrollBoxListWithScrollBar(list, window.scrollBar, window.view)
 
   -- Stacks everything from the title bar down and gives the window its size. The number has its text by then.
   -- Returns where the middle of the zone on top belongs, from the left and from the top of the content. Where the zone
   -- begins depends on the best entry.
   local function layOut()
-    local width = widths.row + ROOM_AFTER_ROW
+    local width = rowWidth + sizes.ROOM_AFTER_ROW
     local numberHeight = ns.getNumberHeight()
-    local zoneHeight = ns.scale(ZONE_TEXT) + LINE_PADDING
-    local factsHeight = heights.facts + LINE_PADDING
+    local zoneHeight = ns.scale(sizes.ZONE_TEXT) + sizes.LINE_PADDING
+    local factsHeight = heights.facts + sizes.LINE_PADDING
 
-    local top = GAP_ABOVE_NUMBER
+    local top = sizes.GAP_ABOVE_NUMBER
     light:SetSize(width, numberHeight + zoneHeight + factsHeight + 2 * sizes.LIGHT_OVERHANG)
     light:SetPoint("TOPLEFT", content, "TOPLEFT", 0, sizes.LIGHT_OVERHANG - top)
     ns.hangSum(number, ns.scale(sizes.NUMBER_TEXT), "CENTER", content, "TOPLEFT", width / 2, -top - numberHeight / 2)
@@ -475,27 +470,11 @@ function ns.createHistory(kind)
     top = top + zoneHeight
     bestFacts:SetPoint("CENTER", content, "TOPLEFT", width / 2, -top - factsHeight / 2)
     lowerNote:SetPoint("CENTER", content, "TOPLEFT", width / 2, -top - factsHeight / 2)
-    top = top + factsHeight + GAP_ABOVE_LIST
+    top = top + factsHeight + sizes.GAP_ABOVE_LIST
 
-    upperLine:SetSize(width, THIN_LINE_HEIGHT)
-    upperLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
-    top = top + THIN_LINE_HEIGHT
-    view:SetElementExtent(heights.row)
-    view:SetPanExtent(heights.row) -- the view would keep the step of the first Text Size it has seen
-    list:SetSize(widths.row + 2 * sizes.ROW_OVERHANG, VISIBLE_ROWS * heights.row)
-    list:SetPoint("TOPLEFT", content, "TOPLEFT", -sizes.ROW_OVERHANG, -top)
-    leftOut:SetWidth(math.min(ns.scale(LEFT_OUT_WIDTH), widths.row))
-    top = top + VISIBLE_ROWS * heights.row
-    lowerLine:SetSize(width, THIN_LINE_HEIGHT)
-    lowerLine:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
-    top = top + THIN_LINE_HEIGHT
-
-    ns.fitWindow(window, { content = width - INTO_MARGIN }, top)
+    leftOut:SetWidth(math.min(ns.scale(LEFT_OUT_WIDTH), rowWidth))
+    ns.fitListWindow(window, rowWidth, ns.layOutList(window, rowWidth, heights.row, VISIBLE_ROWS, top))
     return width / 2, zoneMiddle
-  end
-
-  local function holdCorner()
-    ns.moveTo(window, window:GetLeft(), window:GetTop())
   end
 
   -- Opening, closing, new and deleted entries, and changed settings
@@ -523,15 +502,15 @@ function ns.createHistory(kind)
     local zoneCenter, zoneMiddle = layOut()
     -- What the client does with new anchors while it moves the window is not known. The end of a drag sets them.
     if not window.isBeingDragged then
-      holdCorner()
+      ns.holdOnScreen(window)
     end
 
     window:SetTitle(title)
     light:SetShown(best ~= nil)
-    drawZone(bestZone, best, content, zoneCenter - (best and getZoneWidth(bestZone, best) or 0) / 2, zoneMiddle)
+    ns.drawZone(bestZone, best, content, zoneCenter - (best and ns.getZoneWidth(bestZone, best) or 0) / 2, zoneMiddle)
     bestFacts:SetShown(best ~= nil)
     if best then
-      setFacts(bestFacts, best)
+      facts.draw(bestFacts, best)
     end
     upperNote:SetText(upperText)
     lowerNote:SetText(lowerText)
@@ -577,28 +556,20 @@ function ns.createHistory(kind)
     pointAt(nil)
     StaticPopup_Hide(kind.question)
   end)
-  ns.makeMovable(window, holdCorner)
-
-  local function closeWithSound()
-    window:Hide()
-    PlaySound(SOUNDKIT.IG_MAINMENU_QUIT)
-  end
-
-  -- Instead of the template's own handler, which calls HideUIPanel. An addon may not do that in combat.
-  closeButton:SetScript("OnClick", closeWithSound)
+  ns.makeMovable(window, ns.holdOnScreen)
 
   -- For when the tracker is switched off. Without a sound.
   local function close()
     window:Hide()
   end
 
-  -- tracker: the window to open beside, until the player has dragged this one. The field is for ns.resetPlaces.
+  -- tracker: the window to open beside, until the player has dragged this one. The field opener is for ns.resetPlaces.
   local function toggle(tracker)
     if window:IsShown() then
-      closeWithSound()
+      ns.closeWithSound(window)
       return
     end
-    window.tracker = tracker
+    window.opener = tracker
     window:Show()
     ns.placeWindow(window, tracker)
     PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)

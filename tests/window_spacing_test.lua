@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit tests/window_spacing_test.lua
 -- Keeps what the owner asked for on 2026-12-27: nothing collides in our windows. Loads the files of Baggregate.toc,
--- except Bags.lua, brings both trackers and both histories into many states with the functions of the addon, takes the
--- edges of everything that the player sees there, and compares each two parts with the least distance between them.
+-- except Bags.lua, brings both trackers, both histories and the list of loot into many states with the functions of the
+-- addon, takes the edges of everything that the player sees there, and compares each two parts with the least distance
+-- between them.
 -- All numbers are written out here from the build-sheet.md of the change extend-gold-tracker, "Least distances", and
 -- from "Measured" in that of space-price-row. Never take one of them from the addon: a wrong number there has to be
 -- found here. Each pair that is too near is named once, with its worst case, and the test stops at the end.
@@ -18,14 +19,21 @@ local NEAR = {
   ["number play"] = 8, ["play time"] = 12, ["paused time"] = 8,
   ["play secondWord"] = 8, ["play secondSum"] = 8, -- the line "TSM" stands beside the button too, as the number does
   ["main reset"] = 8, ["history reset"] = 16, ["history main"] = 16,
-  ["icon icon"] = 4,
+  ["icon icon"] = 4, ["listIcon listIcon"] = 4,
   ["X amount"] = 1.9, ["X bar"] = 2, ["X fact"] = 10,
   ["bar inBar"] = -math.huge, -- this word lies on the bar
 }
 -- by their kinds, if both stand in one line:
-local BESIDE = { ["amount name"] = 16, ["amount zoneSign"] = 16, ["amount amount"] = 8, ["icon name"] = 8 }
--- the same, but times the Text Size: from the word "TSM" to its sum in the line below the number
-local BESIDE_TIMES_SIZE = { ["secondSum secondWord"] = 6 }
+local BESIDE = {
+  ["amount name"] = 16, ["amount zoneSign"] = 16, ["amount amount"] = 8, ["icon name"] = 8,
+  -- In the list of loot: from the time to the icon, to the name, from name and count to the value, and between the
+  -- columns "Vendor" and "TSM" with their heads
+  ["listIcon lootTime"] = 10, ["listIcon listName"] = 6, ["listName value"] = 12, ["count value"] = 12,
+  ["value value"] = 16, ["head head"] = 16,
+}
+-- the same, but times the Text Size: from the word "TSM" to its sum in the line below the number, and in the list of
+-- loot from a name to its count
+local BESIDE_TIMES_SIZE = { ["secondSum secondWord"] = 6, ["count listName"] = 4 }
 local SCALES = { small = 0.8571, medium = 1, large = 1.1429, extraLarge = 1.4286, huge = 1.7143, gigantic = 2 }
 -- and in two lines, one above the other:
 local LINE_TO_LINE = 3
@@ -100,14 +108,18 @@ local FONT_HEIGHTS = {
 local IS_SUM = { NumberFontNormalLarge = true, BaggregateFontNumber = true }
 
 -- The words of the client from its dump, GlobalStrings/<language>.lua. zones: names that are as long as the longest of
--- the game: an open zone, a dungeon, and one behind which the sign of a dungeon stands.
+-- the game: an open zone, a dungeon, and one behind which the sign of a dungeon stands. items: made up, a short name
+-- and one that is too long for its place
 local LANGUAGES = {
   { name = "English", separator = ",", units = { "g", "s", "c" },
     zones = { "Eastern Plaguelands", "The Temple of Atal'Hakkar", "Stranglethorn Vale" },
+    items = { "Egg", "Pattern: Flowing Gloves of the Gray Eagle" },
     texts = {} }, -- those of the stand-ins
   { name = "German", separator = ".", units = { "G", "S", "K" },
     zones = { "Östliche Pestländer", "Der Tempel von Atal'Hakkar", "Schlingendorntal" },
+    items = { "Ei", "Muster: Fließende Handschuhe des Königsadlers" },
     texts = {
+      ITEM_UNSELLABLE = "Kein Verkaufspreis", SEARCH_LOADING_TEXT = "Lade...", BATTLE_PET_SOURCE_3 = "Händler",
       RESET = "Zurücksetzen", HISTORY = "Geschichte", ITEMS = "Gegenstände", TOTAL = "Gesamt",
       SELL_PRICE = "Verkaufspreis", RETRIEVING_ITEM_INFO = "Frage Gegenstandsinformationen ab",
       QUEUED_STATUS_SUSPENDED = "Pausiert", INCOMPLETE = "Unvollständig", UNKNOWN = "Unbekannt",
@@ -118,7 +130,9 @@ local LANGUAGES = {
     } },
   { name = "Russian", separator = "", units = { "з", "с", "м" },
     zones = { "Восточные Чумные земли", "Храм Атал'Хаккара", "Тернистая долина" },
+    items = { "Яйцо", "Выкройка: струящиеся перчатки серого орла" },
     texts = {
+      ITEM_UNSELLABLE = "Не для продажи", SEARCH_LOADING_TEXT = "Идет загрузка...", BATTLE_PET_SOURCE_3 = "Торговец",
       START = "Начало", RESET = "Сброс", HISTORY = "История", ITEMS = "Предметы", TOTAL = "Всего",
       SELL_PRICE = "Цена продажи", RETRIEVING_ITEM_INFO = "Получение сведений о предмете",
       QUEUED_STATUS_SUSPENDED = "Пауза", INCOMPLETE = "Не завершено", UNKNOWN = "Неизвестно",
@@ -138,7 +152,9 @@ local LANGUAGES = {
 --     short. It runs and has prices, but is switched off here until a test changes that.
 --   playSessions(gold, xp): both trackers take over these saved sessions and draw them, nil for the one before
 --   playHistories(gold, xp): both histories open with these entries
--- } and in the fields tracker, xp, history and xpHistory the four windows.
+--   openLoot(entry): the list of loot opens anew with this entry, nil for the session of the gold tracker
+--   has24Hours: how the clock of the game is set, for a test to change before openLoot
+-- } and in the fields tracker, xp, history, xpHistory and loot the five windows.
 local function newGame(language)
   local game = { sounds = {}, isColorblind = false }
   local created, Own, createFrame = standIns.newFrames(game)
@@ -147,10 +163,13 @@ local function newGame(language)
   standIns.addPlaces(game, Own, uiParent)
   local getFontInfo, getLineHeight = standIns.addFonts(Own, FONT_HEIGHTS)
 
-  -- A text with a width of its own wraps between its words. Returns the lines and the width of the widest.
+  function Own:SetWordWrap(wraps) self.staysInLine = not wraps end
+  -- A text with a width of its own wraps between its words, or is cut there. Returns the lines and the width of the
+  -- widest.
   local function getLines(text)
     local height, lines, right, widest = getLineHeight(text), 1, 0, 0
     if not text.width then return 1 end
+    if text.staysInLine then return 1, math.min(measureWord(text.text).width * height, text.width) end
     for word in (text.text or ""):gmatch("%S+") do
       local width = measureWord(word).width * height
       local blank = right > 0 and LETTERS[" "] / 1000 * 1.1 * height or 0
@@ -259,7 +278,17 @@ local function newGame(language)
       AddOnRestrictionType = { Combat = 0 }, ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
-    C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
+    C_Item = strict("C_Item", { -- the two items of the language, by their numbers, and any other is still loading
+      GetItemClassInfo = standIns.getItemClassInfo,
+      GetItemInfoInstant = function(link)
+        local id = tonumber(link:match("item:(%d+)"))
+        return id, "", "", "", "icon", 0, 0
+      end,
+      GetItemInfo = function(link)
+        local name = language.items[tonumber(link:match("item:(%d+)"))]
+        if name then return name, link, 1 end
+      end,
+    }),
     ColorManager = { GetColorDataForItemQuality = function() return gold end },
     NineSliceUtil = { UpdateCornerCropping = doNothing },
     hooksecurefunc = doNothing,
@@ -312,8 +341,8 @@ local function newGame(language)
 
   game.created, game.getLineHeight, game.getLines, game.character = created, getLineHeight, getLines, character
   game.tracker, game.xp = game.BaggregateTracker, game.BaggregateXP
-  game.history, game.xpHistory = game.BaggregateHistory, game.BaggregateXPHistory
-  for _, window in ipairs({ game.tracker, game.xp, game.history, game.xpHistory }) do
+  game.history, game.xpHistory, game.loot = game.BaggregateHistory, game.BaggregateXPHistory, game.BaggregateLoot
+  for _, window in ipairs({ game.tracker, game.xp, game.history, game.xpHistory, game.loot }) do
     window.isPlaced = true -- dragged by the player, so that none looks for its place
   end
 
@@ -338,6 +367,11 @@ local function newGame(language)
     drawAnew(game.history)
     drawAnew(game.xpHistory)
   end
+  function game.openLoot(entry)
+    ns.closeLoot()
+    ns.toggleLoot(game.tracker, entry)
+  end
+  game.closeLoot = ns.closeLoot
   function game.press(button) button.scripts.OnClick(button, "LeftButton", false) end
   return game
 end
@@ -421,6 +455,14 @@ local function describeTracker(game, window)
     end)) do
       parts.add(text, "note", "the line under Items", nil)
     end
+    for _, button in ipairs(findAll(game, function(object)
+      return object.frameType == "Button" and object.parent == row
+    end)) do
+      parts.add(button, "icon", "the list button", row)
+      for _, object in ipairs(findAll(game, function(object) return isIn(object, button) end)) do
+        parts.known[object] = true
+      end
+    end
   end
   for _, text in ipairs(findAll(game, function(object)
     return object.font and isIn(object, window) and not parts.known[object]
@@ -498,12 +540,60 @@ local function describeHistory(game, window)
   return parts
 end
 
+-- Call it again when there are new rows.
+local function describeLoot(game, window)
+  local parts = newParts()
+  local content = window.content
+  parts.add(window.title, "title", "the title")
+  parts.add(window.closeButton, "corner", "the X of the window", nil, { margin = CORNER_MARGIN,
+    sideMargin = CORNER_MARGIN })
+  parts.add(window.number, "number", "the number", nil, { isCentered = true })
+  parts.known[window.light] = true
+  local second = window.secondLine
+  parts.add(second.name, "secondWord", '"TSM" below the number', second)
+  parts.add(second.sum, "secondSum", "the sum below the number", second,
+    { isCentered = true, startsAt = parts[#parts] })
+  parts.add(window.upperLine, "thinLine", "the upper thin line")
+  parts.add(window.lowerLine, "thinLine", "the lower thin line")
+
+  local function textsIn(font) -- without the one that only measures
+    return findAll(game, function(object) return object.parent == content and object.font == font end)
+  end
+  local zone, vendorHead, secondHead = unpack(textsIn("BaggregateFontNormal"))
+  addZone(parts, zone, "the session")
+  parts.add(vendorHead, "head", "the head of the first values", "heads")
+  parts.add(secondHead, "head", "the head of the second values", "heads")
+  local allFacts = findAll(game, function(object) return object.parent == content and rawget(object, "day") end)
+  addFacts(parts, allFacts[1], "the session")
+  local started, note = unpack(textsIn("BaggregateFontHighlightSmall"))
+  parts.add(started, "note", "when it was started", nil, { isCentered = true })
+  parts.add(textsIn("BaggregateFontHighlight")[1], "note", "the sentence", nil, { isCentered = true })
+  parts.add(note, "note", "the note", nil, { isCentered = true })
+
+  parts.firstValues = {} -- which end a line only without TSM
+  local rows = findAll(game, function(object) return object.parent == window.list and rawget(object, "parts") end)
+  for _, row in ipairs(rows) do
+    parts.add(row.time, "lootTime", "the time of a line", row)
+    parts.add(row.icon, "listIcon", "the icon of a line", row)
+    parts.add(row.name, "listName", "the name in a line", row)
+    parts.add(row.count, "count", "the count in a line", row)
+    parts.add(row.vendor, "value", "the first value of a line", row)
+    table.insert(parts.firstValues, parts[#parts])
+    parts.add(row.second, "value", "the second value of a line", row, { isAtEnd = true })
+    parts.add(row.day, "fact", "a day in the list", row)
+  end
+  parts.list = window.list
+  parts.rightMargin, parts.amountMargin = 12, 30 -- the scroll bar stands behind the values
+  return parts
+end
+
 -- Stops at everything in the window that can be seen and is not among its parts.
 local function expectAllKnown(game, window, parts)
   for _, object in ipairs(findAll(game, function(object) return isIn(object, window) end)) do
     local hasPicture = object.file or object.atlas or object.color or object.font or object.frameType == "Button"
-    -- What covers another part is its background or its border.
-    local isPartOfOther = object.covers or object.parent.covers or rawget(object.parent, "template")
+    -- What covers another part is its background or its border. But the line of a list is no background.
+    local isInLine = object.parent.covers and rawget(object.parent.covers, "parts") == object.parent
+    local isPartOfOther = object.covers or object.parent.covers and not isInLine or rawget(object.parent, "template")
       or isIn(object, window.barBox) and not object.font
     assert(not hasPicture or isPartOfOther or parts.known[object] or object.font and not object.text,
       ("a part of %s is not measured here: %s"):format(window.title.text,
@@ -517,6 +607,7 @@ local caseCount = 0
 local case -- what is played at the moment: { language, size, isColorblind, what, hasTSM }
 local faults = {} -- [the two parts] = { distance, least, gap, case, count }, all but the last of the worst case
 local faultNames = {}
+local wrongSizes = {} -- a line for each case in which the list of loot has another size than the sheet
 
 local function getCaseName()
   return ("%s, Text Size %s, %s, %s"):format(case.language, case.size, case.isColorblind and "letters" or "coins",
@@ -601,6 +692,7 @@ local function look(game, window, part)
       local word = measureWord(text)
       local width = widest or word.width * height
       part.middle, part.left, part.right = middle, middle - width / 2, middle + width / 2
+      part.finish = nil -- a word in the place of a sum
       part.top = (place.top + place.bottom) / 2 - (lines - 1) * height / 2 - TEXT_ABOVE * height
       part.bottom = (place.top + place.bottom) / 2 + (lines - 1) * height / 2
         + (word.hasTail and TAIL_BELOW or TEXT_BELOW) * height
@@ -612,7 +704,7 @@ local function look(game, window, part)
     return true
   end
   if not object:IsVisible() then return false end
-  if part.kind == "icon" and not (object.file or object.atlas) then return false end -- of a row without one
+  if part.kind == "icon" and not (object.file or object.atlas or object.frameType) then return false end -- without one
   local place, margin, sideMargin = locate(game, window, object), part.margin or 0, part.sideMargin or 0
   part.left, part.right = place.left + sideMargin, place.right - sideMargin
   part.top, part.bottom = place.top + margin, place.bottom - margin
@@ -654,8 +746,8 @@ local arrows = {
 local seen = {}
 
 -- Compares each two parts of the window as it is now.
--- parts: what describeTracker or describeHistory has returned
--- hasScrollBar: whether the list of a history has more entries than room
+-- parts: what describeTracker, describeHistory or describeLoot has returned
+-- hasScrollBar: whether the list has more rows than room
 local function measure(game, window, parts, name, hasScrollBar)
   caseCount = caseCount + 1
   window.name = name
@@ -684,7 +776,7 @@ local function measure(game, window, parts, name, hasScrollBar)
   for index = 1, count do
     local part = seen[index]
     if part.isText and part.kind ~= "title" then
-      local finish = part.kind == "amount" and amountEnd or right
+      local finish = (part.kind == "amount" or part.kind == "value") and amountEnd or right
       if part.left < left or part.right > finish then -- asked here, so that names are put together only for a fault
         expectFree(name .. ": " .. part.what .. " and the end of the content",
           math.min(part.left - left, finish - part.right), 0)
@@ -919,6 +1011,143 @@ local function playHistories(game, language)
   end
 end
 
+-- The list of loot. Its sizes in English, from the sheet: the width with 24 hours, with 12 hours and the same two with
+-- TSM, and the heights without and with it. The widths there are those of colorblind mode, with letters in place of
+-- coins. With coins each column is wider, because "88 88 88" is: three coins of 17.75 instead of the letters of 7.5,
+-- 6.8 and 6.8, times 14 / 15, so 99.35 instead of 69.35, which is 30 more at 100% and 60 at 200%. There without TSM the
+-- letters leave the width to the longest note, 541.7 + 48. With coins it is 89 + 10 + 20 + 6 + 225 + 12 + 199 + 48.
+local LOOT_SIZES = {
+  medium = { letters = { 361, 380, 447, 466 }, coins = { 391, 410, 507, 526 }, heights = { 392, 412 } },
+  gigantic = { letters = { 590, 590, 704, 743 }, coins = { 609, 648, 824, 863 }, heights = { 578, 612 } },
+}
+local EGG, PATTERN, UNKNOWN_ITEM = "item:1::::::::20:1491", "item:2::::::::20:1491", "item:3::::::::20:1491"
+local LOOTED_AT = 1797854400 -- 21 December 2026
+
+local function playLoot(game, language)
+  local window, name = game.loot, "the list of loot"
+  local parts, objects
+  local function measureList(what, rowCount)
+    if objects ~= #game.created then -- there are new rows
+      parts, objects = describeLoot(game, window), #game.created
+      expectAllKnown(game, window, parts)
+    end
+    local hasSecond = window.secondLine:IsShown()
+    for _, part in ipairs(parts.firstValues) do part.isAtEnd = not hasSecond end
+    case.what = ("%s, %s hours%s"):format(what, game.has24Hours and 24 or 12, hasSecond and ", with TSM" or "")
+    measure(game, window, parts, name, (rowCount or 0) > 10)
+  end
+
+  -- Each amount in either column, for coins, a share and an item with each of its names, from 1 to 1,000 of it
+  local lines, count = {}, 1
+  local function add(line) table.insert(lines, LOOTED_AT + #lines * 61 .. " " .. line) end
+  for index, amount in ipairs(AMOUNTS) do
+    add(amount)
+    add(amount .. " s")
+    for _, item in ipairs({ EGG, PATTERN, UNKNOWN_ITEM }) do
+      add(("%.0f %.0f %d %s"):format(amount, AMOUNTS[#AMOUNTS + 1 - index], count, item))
+      count = count % 1000 * 10
+      add(("%.0f - 1 %s"):format(amount, item))
+    end
+  end
+  for _, item in ipairs({ EGG, PATTERN }) do
+    add("0 - 2 " .. item)
+    add("0 1234 1 " .. item)
+    add("? - 12 " .. item)
+    add("x - 1 " .. item)
+  end
+  local function newSaved(fields, ...)
+    local entry = newEntry(gold(88888, 88, 88), "Thornwick", false, nil, ...)
+    for key, value in pairs(fields) do entry[key] = value end
+    return entry
+  end
+  local OPEN, DUNGEON = { language.zones[1], 3600 }, { language.zones[2], 3600, "party" }
+  local PLUS, VISIT = { language.zones[3], 2400 }, { language.zones[2], 1200, "party" }
+  -- Nothing in these is wider than what there is always room for.
+  local FEW = { LOOTED_AT .. " 888888", ("%d 8800 88 3 %s"):format(LOOTED_AT, PATTERN) }
+  local TWO_DAYS = { LOOTED_AT .. " 5", LOOTED_AT + 3600 * 24 .. " 8888", LOOTED_AT + 3600 * 25 .. " 1 s" }
+  local LOADING_LINE = LOOTED_AT .. " ? - 10 " .. UNKNOWN_ITEM
+
+  local sizes = language.name == "English" and LOOT_SIZES[case.size]
+  local function expectSize(index)
+    if not sizes then return end
+    local width = sizes[case.isColorblind and "letters" or "coins"][index]
+    local height = sizes.heights[index > 2 and 2 or 1]
+    -- At most 1 off, because each part is rounded up by itself.
+    if math.abs(window.width - width) > 1 or window.height ~= height then
+      table.insert(wrongSizes, ("%s: %g %g instead of %d %d"):format(getCaseName(), window.width, window.height, width,
+        height))
+    end
+  end
+
+  for _, hasTSM in ipairs({ false, true }) do
+    game.switchTSM(hasTSM)
+    for _, has24Hours in ipairs({ true, false }) do
+      game.has24Hours = has24Hours
+      local sizeCase = (hasTSM and 2 or 0) + (has24Hours and 1 or 2)
+
+      -- The running session. Every state with a line of the usual width, and those without one, has the same size.
+      local function newLoot(isRunning, fields)
+        local session = newSession(3600, isRunning, fields)
+        session.startedAt, session.lines = LOOTED_AT, session.lines or FEW
+        session.listed = session.coins + session.items
+        return session
+      end
+      for what, session in pairs({
+        ["running"] = newLoot(true, { coins = 888888 }),
+        ["paused, and TSM was off"] = newLoot(false, { items = 888888, secondMore = 5, secondMissed = true }),
+        ["just started"] = newLoot(true, { lines = {} }),
+        ["cut"] = newLoot(true, { coins = 1, isCut = true }),
+        ["running during the update"] = newLoot(true, { coins = 5, isUnlisted = true }),
+        ["only loot from before the update"] = newLoot(false, { coins = 5, isUnlisted = true, lines = {} }),
+        ["loading"] = newLoot(true, { coins = 88, lines = { LOADING_LINE },
+          waiting = { ["|H" .. UNKNOWN_ITEM .. "|h"] = 10 } }),
+        ["two days"] = newLoot(true, { coins = 8894, lines = TWO_DAYS }),
+      }) do
+        game.playSessions(session)
+        game.openLoot()
+        measureList(what)
+        expectSize(sizeCase)
+      end
+      for _, amount in ipairs(AMOUNTS) do
+        game.playSessions(newLoot(true, { items = amount, secondMore = 1234567 }))
+        game.openLoot()
+        measureList("a sum of " .. amount)
+      end
+      game.playSessions(newSession(30))
+      game.press(game.tracker.resetButton)
+      game.openLoot()
+      measureList("no session")
+      expectSize(sizeCase)
+
+      -- Saved sessions
+      for what, entry in pairs({
+        ["saved, incomplete"] = newSaved({ lines = FEW, isIncomplete = true, secondMore = 5 }, OPEN),
+        ["saved, in a dungeon"] = newSaved({ lines = FEW, isIncomplete = true, secondMore = 5, isCut = true },
+          DUNGEON),
+        ["saved, with a dungeon"] = newSaved({ lines = FEW, secondMore = 5, secondMissed = true }, PLUS, VISIT),
+        ["saved, its price never came"] = newSaved({ lines = { LOADING_LINE }, secondMore = 0 }, OPEN),
+        ["saved before the update"] = newSaved({}, DUNGEON),
+        ["dropped"] = newSaved({ isDropped = true, secondMore = 5, secondMissed = true }, PLUS, VISIT),
+      }) do
+        game.openLoot(entry)
+        measureList(what)
+      end
+      game.openLoot(newSaved({ lines = lines, secondMore = 5 }, OPEN))
+      for step = 0, #lines - 10, 10 do
+        measureList("scrolled by " .. step, #lines)
+        window.list.scroll(10)
+      end
+      for index, row in ipairs(window.list.getRows()) do
+        row.scripts.OnEnter(row)
+        measureList("pointing at line " .. index, #lines)
+        row.scripts.OnLeave(row)
+      end
+    end
+  end
+  game.switchTSM(false)
+  game.closeLoot()
+end
+
 for _, language in ipairs(LANGUAGES) do
   local game = newGame(language)
   for _, size in ipairs(SIZES) do
@@ -928,6 +1157,7 @@ for _, language in ipairs(LANGUAGES) do
       case = { language = language.name, size = size, isColorblind = isColorblind }
       playTrackers(game)
       playHistories(game, language)
+      playLoot(game, language)
     end
   end
 end
@@ -940,6 +1170,8 @@ if #faultNames > 0 then
     lines[index] = ("%s: %.2f free, at least %.2f are needed, in %d cases. The worst: %s"):format(name, fault.distance,
       fault.least, fault.count, fault.case)
   end
-  error(("%d pairs are too near in %d cases:\n%s"):format(#lines, caseCount, table.concat(lines, "\n")), 0)
+  for _, line in ipairs(wrongSizes) do table.insert(lines, "the size of the list of loot, " .. line) end
+  error(("%d pairs are too near in %d cases:\n%s"):format(#faultNames, caseCount, table.concat(lines, "\n")), 0)
 end
+assert(#wrongSizes == 0, "the size of the list of loot:\n" .. table.concat(wrongSizes, "\n"))
 print(("window_spacing_test: ok, %d cases"):format(caseCount))

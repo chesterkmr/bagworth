@@ -18,7 +18,7 @@ local FONT_HEIGHTS = {
 }
 
 local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
-local WINDOWS = { "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }
+local WINDOWS = { "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "BaggregateHistory", "BaggregateLoot" }
 -- The glows of new items: Blizzard_Colors/Mainline/ColorConstants.lua:52-61
 local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "bags-glow-blue" }
 local SLOT_SIZE = 37
@@ -379,6 +379,15 @@ local function newGame(saved, arrival, fields, texts)
     error("there is no button " .. word)
   end
   function game.clickPlay(window) standIns.clickPlay(window) end
+  -- The button in front of Total, which opens the list of loot
+  function game.clickList()
+    for _, object in ipairs(created) do
+      if object.frameType == "Button" and object.width == 20 and object:IsVisible() then
+        return clickButton(object, "the list button")
+      end
+    end
+    error("there is no list button")
+  end
   function game.clickArrow(window, action) standIns.clickArrow(window, action) end
   function game.drag(window, left, top)
     window.scripts.OnDragStart(window, "LeftButton")
@@ -438,6 +447,16 @@ local function newGame(saved, arrival, fields, texts)
   function game.readTracker()
     local window = game.BaggregateTracker
     return window.number.text .. (window.secondLine:IsVisible() and " / " .. window.secondLine.sum.text or "")
+  end
+  -- The sums on top of the list of loot, then both values of its first line
+  function game.readLoot()
+    local window = game.BaggregateLoot
+    assert(window:IsVisible(), "the list of loot is closed")
+    local line = window.list.getRows()[1]
+    local second = window.secondLine:IsVisible()
+    expectEqual("the second column beside the second sum", line.second:IsVisible(), second)
+    return window.number.text .. (second and " / " .. window.secondLine.sum.text or "") .. ", "
+      .. line.vendor.text .. (second and " / " .. line.second.text or "")
   end
   -- How high the title of the gold tracker, the name in the price row and a text in one of our fonts are
   function game.textHeights()
@@ -2197,6 +2216,30 @@ for _, inRow in ipairs({ "on", "off" }) do
   end
 end
 
+-- "Switching beside an open tracker", with the list of loot open: it follows at once, by box and by label, also beside
+-- a closed tracker. The price row stays as it is.
+for _, isTrackerOpen in ipairs({ true, false }) do
+  local at = isTrackerOpen and ", tracker open" or ", tracker closed"
+  local game = openWithTracker("on", "on")
+  game.character().session.lines[1] = "1797854400 16000"
+  game.clickList()
+  if not isTrackerOpen then game.type("tracker") end
+  game.takeSounds()
+  local windows = game.openWindows()
+  for index, act in ipairs({ "click", "clickLabel", "clickLabel", "click" }) do
+    game[act](TRACKER_TSM)
+    local isOn = index % 2 == 0
+    expectEqual("the list after click " .. index .. at, game.readLoot(),
+      isOn and "1g 60s / 2g 50s, 1g 60s / 1g 60s" or "1g 60s, 1g 60s")
+    if isTrackerOpen then
+      expectEqual("the tracker beside the list, click " .. index, game.readTracker(), isOn and WITH_TSM or VENDOR_ONLY)
+    end
+    expectEqual("the row beside the list, click " .. index .. at, game.readRealRow(), TWO_PRICES)
+    expectEqual("the sound beside the list, click " .. index .. at, game.takeSounds(), isOn and "on" or "off")
+  end
+  expectEqual("the windows after the clicks" .. at, game.openWindows(), windows)
+end
+
 do -- the same click while the tracker is closed: it follows when it opens
   local game = openWithTracker("on", "on")
   game.type("tracker")
@@ -2353,7 +2396,7 @@ end
 local RESET_TEXT = "Reset the window positions?\n\nThe places you chose for the price row, the trackers, both "
   .. "histories and the list of loot are lost."
 local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker switches are reset for this character only. "
-  .. "Window positions, sessions and both histories stay."
+  .. "Window positions, sessions, both histories and the lists of loot stay."
 local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\nPrices, signs, size and opening with the bags go back "
   .. "to how they were at first."
 -- word: of the button that asks. page: the field of game.options with the page it is on
@@ -2653,6 +2696,41 @@ for _, isShown in ipairs({ true, false }) do
   expectEqual("signs in the bags after Defaults", game.countBagSigns(), 1)
 end
 
+do -- "Open windows" with another text size: all six are larger at once and stay where they are
+  local game = openPage({ character = {
+    session = newGoldSession(), trackerWindow = { isOpen = false },
+    xpSession = newXPSession(), xpWindow = { isOpen = false },
+  } })
+  for _, command in ipairs({ "", "tracker", "xp" }) do game.type(command) end
+  game.press("History", game.BaggregateTracker)
+  game.press("History", game.BaggregateXP)
+  game.clickList()
+  local windows = { "BaggregatePriceRow", "BaggregateTracker", "BaggregateXP", "BaggregateHistory",
+    "BaggregateXPHistory", "BaggregateLoot" }
+  local function measureAll()
+    local sizes = {}
+    for index, name in ipairs(windows) do
+      local window = game[name]
+      assert(window:IsVisible(), name .. " is closed")
+      sizes[index] = { height = window:GetHeight(), left = window:GetLeft(), top = window:GetTop() }
+    end
+    return sizes
+  end
+  local before = measureAll()
+  game.list("Text Size").choose("Gigantic")
+  for index, size in ipairs(measureAll()) do
+    local name = windows[index]
+    assert(size.height > before[index].height, name .. " is not larger with the largest text")
+    if index > 1 then -- the corner of the row is not promised
+      expectEqual("upper edge with the largest text, " .. name, size.top, math.max(before[index].top, size.height))
+    end
+  end
+  game.list("Text Size").choose("Same as the game")
+  for index, size in ipairs(measureAll()) do
+    expectEqual("height with the game's text again, " .. windows[index], size.height, before[index].height)
+  end
+end
+
 do -- "All Settings" when nothing was ever chosen, and no page of ours was ever shown
   local game = newGame({ character = { session = newGoldSession() } })
   local account, character, places = copy(game.account()), copy(game.character()), game.places()
@@ -2669,8 +2747,9 @@ do -- Reset Position, confirmed, with all windows dragged and open
   } })
   for _, command in ipairs({ "", "tracker", "xp" }) do game.type(command) end
   game.press("History", game.BaggregateTracker)
+  game.clickList()
   local first = game.places()
-  for index, name in ipairs({ "BaggregateTracker", "BaggregateXP", "BaggregateHistory" }) do
+  for index, name in ipairs({ "BaggregateTracker", "BaggregateXP", "BaggregateHistory", "BaggregateLoot" }) do
     game.drag(game[name], 100 * index, 760 - 50 * index)
   end
   game.account().panelPlace = { left = 5, bottom = 6 }

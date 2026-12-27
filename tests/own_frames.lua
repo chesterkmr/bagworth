@@ -1,10 +1,10 @@
 -- Stand-ins for the frames, textures and texts that the addon creates itself, for the tests that load UI.lua.
 -- They accept every call and remember what the tests look at. Also the game's shared tooltip and its timers, its boxes
 -- for questions, the functions of the game that the addon hooks, the menu of a button without a template, the parts of
--- the game that only the button in the title bar of the bags, only the signs on the items, only the two histories, only
--- the XP window or only the options page needs, the quests of the character, the mouse on the rows of a history, the
--- names in them with their signs, where the player sees a sum with coins, the way of the character from zone to zone,
--- the client's texts about loot and kills, and the addon TradeSkillMaster.
+-- the game that only the button in the title bar of the bags, only the signs on the items, only the windows with a
+-- list, only the XP window or only the options page needs, the quests of the character, the mouse on the rows of a
+-- history, the names in them with their signs, where the player sees a sum with coins and how the client cuts a name,
+-- the way of the character from zone to zone, the client's texts about loot and kills, and the addon TradeSkillMaster.
 -- Not a test of its own.
 
 local standIns = {}
@@ -542,10 +542,12 @@ function standIns.addFonts(Own, heights)
 end
 
 -- Gives every letter the same width, letterWidth of the height of its font. A text with a width of its own wraps
--- between its words, as in the client.
+-- between its words, as in the client, unless the addon has forbidden that.
 -- Own: the methods from newFrames. getLineHeight: from addFonts.
 function standIns.addLetters(Own, getLineHeight, letterWidth)
+  function Own:SetWordWrap(wraps) self.staysInLine = not wraps end
   function Own:GetStringHeight()
+    if self.staysInLine then return (getLineHeight(self)) end
     local width, lines, right = getLineHeight(self) * letterWidth, 1, 0
     for word in (self.width and self.text or ""):gmatch("%S+") do
       if right > 0 and right + (1 + #word) * width > self.width then lines, right = lines + 1, 0 end
@@ -571,6 +573,19 @@ function standIns.seeSum(text, edgesOf, getLineHeight)
   local _, coins = text.text:gsub("|T", "")
   local factor = coins * height / 15
   return left + 2 * factor - 0.7 * factor, right + 2 * factor + 0.7 * factor, height
+end
+
+-- What the player reads of a text that stays in one line: the client cuts one that is wider than its frame and ends it
+-- with "...". Without its last letters, not bytes, so that it also holds for other languages.
+function standIns.readCut(text)
+  local shown = text.text
+  if not text.staysInLine or not text.width or text:GetUnboundedStringWidthForText(shown) <= text.width then
+    return shown
+  end
+  repeat
+    shown = shown:gsub("[%z\1-\127\194-\244][\128-\191]*$", "")
+  until text:GetUnboundedStringWidthForText(shown .. "...") <= text.width
+  return shown .. "..."
 end
 
 -- For EventRegistry.TriggerEvent. callbacks: [event][owner] = function, as the test has kept them.
@@ -1205,6 +1220,17 @@ function standIns.newTooltip(gold)
   end
   -- Another tooltip of the game, such as the one for comparing. Anything that the addon does with it stops the test.
   function tooltip.showItemElsewhere() addToItem(standIns.strict("another tooltip", {}), {}) end
+  -- The part of a link between "|H" and "|h". The game clears the tooltip, writes the item and then lets the addons add
+  -- their lines: Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua:590, 244-303
+  function methods.SetHyperlink(_, item)
+    assert(tooltip.owner and tooltip.owner ~= "someone else", "an item in the tooltip of someone else")
+    assert(type(item) == "string" and item:find("^item:%d+"), "the game does not know this link: " .. tostring(item))
+    tooltip.text = nil
+    addLine("<" .. item .. ">", "")
+    processingInfo = standIns.strict("tooltip info", { getterName = "GetHyperlink", getterArgs = { n = 1, item } })
+    addToItem(gameTooltip, {})
+    processingInfo = nil
+  end
 
   return {
     GameTooltip = gameTooltip,
@@ -1664,13 +1690,13 @@ local function newQuestions()
   return { StaticPopupDialogs = questions, StaticPopup_Show = ask, StaticPopup_Hide = closeBox }, boxes
 end
 
--- Everything of the game that only the two histories need, for the globals of a test, with the boxes for questions.
--- Also the kind of place that the character is in, which Zones.lua asks for.
+-- Everything of the game that only the windows with a list need, for the globals of a test, with the boxes for
+-- questions. Also the kind of place that the character is in, which Zones.lua asks for.
 -- Also returns the box that asks before a gold session is deleted, and all of them, as newQuestions does.
 -- createFrame: what newFrames returned. game: what the test looks at. In a dungeon, a raid or a battleground its field
--- instance is { name, kind }, as the client tells them, and outside it is nil.
+-- instance is { name, kind }, as the client tells them, and outside it is nil. Its field has24Hours is true once the
+-- player has set the clock of the game to 24 hours.
 function standIns.newHistoryGlobals(createFrame, game)
-  local VISIBLE_ROWS = 5
 
   local function newView()
     local view = {}
@@ -1689,6 +1715,7 @@ function standIns.newHistoryGlobals(createFrame, game)
   -- Blizzard_SharedXML/Shared/Scroll/ScrollBox.lua:154-203, 389-397, 703, 855 and ScrollBoxStride.lua:77
   -- For the tests it has scroll and getRows.
   local function initList(list, scrollBar, view)
+    local visibleRows = list.parent.parent == game.BaggregateLoot and 10 or 5
     list.scrollBar = scrollBar
     local entries, share = {}, 0
     local fullHeight = 0 -- of all rows, worked out only when the list gets other entries
@@ -1711,7 +1738,7 @@ function standIns.newHistoryGlobals(createFrame, game)
 
     local function update()
       if #entries == 0 then return end
-      assert(list.height == VISIBLE_ROWS * view.rowHeight, "the list is not five rows high")
+      assert(list.height == visibleRows * view.rowHeight, "the list is not five rows high, or ten for the loot")
       assert(view.step == view.rowHeight, "the mouse wheel goes by another row height")
       local distance = getDistance()
       local first = 1 + math.floor(distance / view.rowHeight)
@@ -1766,6 +1793,13 @@ function standIns.newHistoryGlobals(createFrame, game)
       end
     end
     function list.FindFrame(_, entry) return rowByEntry[entry] end
+    -- As in ScrollBoxListView.lua:155, it ends when the function answers.
+    function list.ForEachFrame(_, func)
+      for _, entry in ipairs(entries) do
+        local row = rowByEntry[entry]
+        if row and func(row, entry) then return end
+      end
+    end
 
     function list.scroll(rows) standAt(getDistance() + rows * view.rowHeight) end
     function list.getRows() -- from the top down
@@ -1789,6 +1823,19 @@ function standIns.newHistoryGlobals(createFrame, game)
       return os.date("!*t", seconds) -- in UTC, so that a test sees the same day everywhere
     end,
     FormatShortDate = function(day, month, year) return ("%d/%02d/%02d"):format(month, day, year) end,
+    -- Blizzard_SharedXML/TimeUtil.lua:46, which puts the words of the client in place of %p. The formats are those of
+    -- the client dump, GlobalStrings/enUS.lua:22882, 22883, each with its blank at the end.
+    TimeUtil = standIns.strict("TimeUtil", {
+      BetterDate = function(format, seconds)
+        local word = tonumber(os.date("!%H", seconds)) >= 12 and "PM" or "AM"
+        return os.date("!" .. format:gsub("%%p", word), seconds)
+      end,
+    }),
+    TIMESTAMP_FORMAT_HHMMSS_24HR = "%H:%M:%S ", TIMESTAMP_FORMAT_HHMMSS_AMPM = "%I:%M:%S %p ",
+    GetCVarBool = function(name)
+      assert(name == "timeMgrUseMilitaryTime", "the addon asks for another setting")
+      return game.has24Hours or false
+    end,
     HISTORY = "History", INCOMPLETE = "Incomplete", UNKNOWN = "Unknown",
     -- English, because German has "%1$d" in the second, which only the format of the client understands.
     UNIT_LEVEL_TEMPLATE = "Level %d", MEETINGSTONE_LEVEL = "Level %d-%d",

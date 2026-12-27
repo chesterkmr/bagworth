@@ -2,9 +2,10 @@
 -- Keeps and draws the session of this character and listens to the loot messages. Earnings.lua reads them and counts
 -- time and gold and writes a line for each income, and the parts that look as in the other windows come from UI.lua.
 -- Reset saves the session to the history. Also decides when looted items get a second price from TSM.lua, and shows the
--- second value that comes of it in a line below the number and a row below Total.
--- In this order: the amounts, then the second value and the lines, then the drawing. So an error in a line costs what
--- stands behind it, and never an amount.
+-- second value that comes of it in a line below the number and a row below Total. The button in front of Total opens
+-- the list of the loot, whose window is in LootWindow.lua.
+-- In this order: the amounts, then the second value and the lines, then the drawing, then the window with the list. So
+-- an error in a line costs what stands behind it, and never an amount.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -14,10 +15,24 @@ local GAP_ABOVE_ITEMS_NOTE = 3 -- from the lower edge of the name
 
 local USUAL_GOLD = 88888 -- there is always room for this. A wider amount makes the window wider.
 
+-- The button for the list of loot. Its art is made as that of the button in BagButton.lua: of each piece from left to
+-- right the width, and where it begins and ends in the picture. On it lies a picture of our own, because the game has
+-- none of a list: three lines, each with a dot in front.
+local LIST_SIZE, LIST_CLICK_OVERHANG = 20, 2
+local ART = "Interface\\Buttons\\UI-Panel-Button-"
+local PIECES = {
+  { width = 6, from = 0, to = 0.046875 }, { width = 8, from = 0.265625, to = 0.359375 },
+  { width = 6, from = 0.578125, to = 0.625 },
+}
+local ART_RIGHT, ART_BOTTOM = 0.625, 0.6875 -- where the button ends in it
+local LIST_LINES = { 5, 9, 13 } -- how far each is below the upper edge
+local LIST_PARTS = { { left = 4, width = 2 }, { left = 8, width = 8 } } -- of each line: the dot and the line itself
+local LIST_LINE_HEIGHT = 2
+local LIST_MOVES = 1 -- how far the picture goes to the right and down while the button is pressed in
+
 local COINS = "Coins"
 local INCOMPLETE = "Some loot could not be counted."
 local ONLY_COINS = "Not counted in this language"
-local SECOND_MISSED = "TSM was off for some of the loot."
 local GROUP_SHARE = "Coins: your share, whoever loots."
 local TOO_LITTLE = "Not saved: under 1 copper per hour." -- the others are in ns.AFTER_RESET
 
@@ -59,6 +74,87 @@ secondRow.border:Hide()
 local historyButton = ns.createSwitch(tracker, HISTORY)
 historyButton:SetPoint("BOTTOMRIGHT", tracker.content, "BOTTOMRIGHT", 0, 0)
 
+-- In the empty place of the icon in front of Total
+local listButton = CreateFrame("Button", nil, totalRow)
+listButton:SetSize(LIST_SIZE, LIST_SIZE)
+listButton:SetPoint("CENTER", totalRow.icon, "CENTER", 0, 0)
+listButton:SetHitRectInsets(-LIST_CLICK_OVERHANG, -LIST_CLICK_OVERHANG, -LIST_CLICK_OVERHANG, -LIST_CLICK_OVERHANG)
+do -- so that the names in here are not in the way of the rest of the file
+  local pieces, left = {}, 0
+  for index, part in ipairs(PIECES) do
+    local piece = listButton:CreateTexture(nil, "BACKGROUND")
+    piece:SetTexCoord(part.from, part.to, 0, ART_BOTTOM)
+    piece:SetSize(part.width, LIST_SIZE)
+    piece:SetPoint("TOPLEFT", listButton, "TOPLEFT", left, 0)
+    pieces[index] = piece
+    left = left + part.width
+  end
+  local goldFrame = listButton:CreateTexture(nil, "OVERLAY")
+  goldFrame:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+  goldFrame:SetBlendMode("ADD")
+  goldFrame:SetAllPoints(listButton)
+  -- The client shows this layer only while the player points at the button.
+  local light = listButton:CreateTexture(nil, "HIGHLIGHT")
+  light:SetTexture(ART .. "Highlight")
+  light:SetTexCoord(0, ART_RIGHT, 0, ART_BOTTOM)
+  light:SetBlendMode("ADD")
+  light:SetAllPoints(listButton)
+
+  local picture = CreateFrame("Frame", nil, listButton) -- of its own, so that it moves as one and lies above the light
+  picture:SetSize(LIST_SIZE, LIST_SIZE)
+  local marks = {}
+  for _, top in ipairs(LIST_LINES) do
+    for _, part in ipairs(LIST_PARTS) do
+      local mark = picture:CreateTexture(nil, "ARTWORK")
+      mark:SetSize(part.width, LIST_LINE_HEIGHT)
+      mark:SetPoint("TOPLEFT", picture, "TOPLEFT", part.left, -top)
+      table.insert(marks, mark)
+    end
+  end
+
+  local isOpen, isPointed = false, false
+  -- isHeld: true while the mouse is pressed on it, left out otherwise.
+  local function draw(isHeld)
+    local isPressedIn = isOpen or isHeld
+    for _, piece in ipairs(pieces) do
+      piece:SetTexture(ART .. (isPressedIn and "Down" or "Up"))
+    end
+    goldFrame:SetShown(isOpen) -- pressed in alone is hard to see at this size
+    local moved = isPressedIn and LIST_MOVES or 0
+    picture:SetPoint("TOPLEFT", listButton, "TOPLEFT", moved, -moved)
+    local color = isPointed and HIGHLIGHT_FONT_COLOR or NORMAL_FONT_COLOR
+    for _, mark in ipairs(marks) do
+      mark:SetColorTexture(color.r, color.g, color.b)
+    end
+  end
+  local function point(isNowPointed)
+    isPointed = isNowPointed
+    draw()
+  end
+  draw()
+
+  -- isListOpen: whether the window shows the list of the running session, or that there is none
+  function ns.setLootButton(isListOpen)
+    isOpen = isListOpen
+    draw()
+    if GameTooltip:IsOwned(listButton) then
+      listButton.UpdateTooltip() -- at once, because it says what the next click does
+    end
+  end
+
+  listButton:SetScript("OnEnter", function() point(true) end)
+  listButton:SetScript("OnLeave", function() point(false) end)
+  listButton:SetScript("OnHide", function() point(false) end)
+  listButton:SetScript("OnMouseDown", function(_, mouseButton) draw(mouseButton == "LeftButton") end)
+  listButton:SetScript("OnMouseUp", function() draw() end)
+  listButton:SetScript("OnClick", function() ns.toggleLoot(tracker) end) -- from LootWindow.lua, which loads later
+  ns.addTooltip(listButton, function() ns.hangTooltip(listButton, tracker) end, function()
+    GameTooltip_SetTitle(GameTooltip, ns.LOOT_TITLE)
+    GameTooltip_AddNormalLine(GameTooltip, "Every coin and item, with the time on your computer's clock.")
+    GameTooltip_AddInstructionLine(GameTooltip, isOpen and "<Click to hide>" or "<Click to show>")
+  end)
+end
+
 local dimmedWhileLoading = {
   number, items.row.gold, items.row.silver, items.row.copper, totalRow.gold, totalRow.silver, totalRow.copper,
   secondLine.sum, secondRow.gold, secondRow.silver, secondRow.copper,
@@ -71,6 +167,11 @@ local session
 -- Whether line and row of the second value are there. Only measureAndDraw changes it, because they need room.
 local showsSecond = false
 local measureInPlace -- from ns.connectWindow, for when they come or go
+
+-- For the list of loot, which only reads it. Nil without a session.
+function ns.getGoldSession()
+  return session
+end
 
 -- Returns coins, items, Total and the second value of the session, nil for each that is "--".
 local function getAmounts()
@@ -110,7 +211,7 @@ local function layOut()
   local plainRows = { totalRow }
   if showsSecond then
     table.insert(names, ns.TSM)
-    table.insert(notes, SECOND_MISSED)
+    table.insert(notes, ns.SECOND_MISSED)
     table.insert(plainRows, secondRow)
   end
   secondLine:SetShown(showsSecond)
@@ -165,7 +266,7 @@ local function getNotes(perHour)
     table.insert(notes, ns.FIRST_MINUTE)
   end
   if showsSecond and session.secondMissed then
-    table.insert(notes, SECOND_MISSED)
+    table.insert(notes, ns.SECOND_MISSED)
   end
   if session.hasShare then
     table.insert(notes, GROUP_SHARE)
@@ -184,6 +285,7 @@ local function drawAmounts(now)
   if not tracker.isBeingDragged then -- as in ns.drawClock
     if ns.hasSecondValue() ~= showsSecond then
       measureInPlace() -- also draws everything, and so comes here once more
+      ns.drawLoot()
       return
     end
     if measureGold() > goldRoom then
@@ -273,8 +375,8 @@ function ns.hasSecondValue()
   return hasWorked or canAskTSM()
 end
 
--- The only place that writes the choice. Whether TSM is there does not matter for it. An open tracker follows at once,
--- a closed one when it opens.
+-- The only place that writes the choice. Whether TSM is there does not matter for it. An open tracker and an open list
+-- of loot follow at once, a closed one when it opens.
 function ns.switchTrackerTSM(isOn)
   if isOn then
     BaggregateCharacterDB.trackerTSM = nil
@@ -285,6 +387,7 @@ function ns.switchTrackerTSM(isOn)
   if tracker:IsVisible() then
     measureInPlace()
   end
+  ns.drawLoot()
 end
 
 -- For ns.countWaiting, which calls it once all vendor amounts are counted. So not even the question whether TSM is
@@ -311,13 +414,8 @@ local function listen()
   })
 end
 
--- Counts every waiting item that has a price by now.
-local function countWaiting()
-  listen() -- before the prices are asked for, because one may arrive inside the call
-  local hasGrown, changed = ns.countWaiting(session, ns.getVendorPrice, getSecondPrice)
-  listen()
-  if not tracker:IsVisible() then return end
-
+-- Draws what has changed with looted items. hasGrown, changed: from ns.countWaiting
+local function drawItems(hasGrown, changed)
   -- The loading note can go here. Only drawTime lets it come, so that a short wait does not flicker.
   local isLoading = showsLoading and next(session.waiting) ~= nil
   -- An item that no vendor buys changes only its line, and with it the second value.
@@ -328,6 +426,17 @@ local function countWaiting()
   if hasGrown then
     items.flash:Restart()
   end
+end
+
+-- Counts every waiting item that has a price by now.
+local function countWaiting()
+  listen() -- before the prices are asked for, because one may arrive inside the call
+  local hasGrown, changed = ns.countWaiting(session, ns.getVendorPrice, getSecondPrice)
+  listen()
+  if tracker:IsVisible() then
+    drawItems(hasGrown, changed)
+  end
+  ns.followLoot()
 end
 
 local countQueued = false
@@ -351,6 +460,7 @@ local function countCoins(copper, isShare)
     drawAmounts(GetTime())
     coins.flash:Restart()
   end
+  ns.followLoot()
 end
 
 local function markIncomplete()
@@ -400,6 +510,7 @@ local function startOrPause()
     or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()
+  ns.drawLoot()
 end
 mainButton:SetScript("OnClick", startOrPause)
 tracker.playButton:SetScript("OnClick", startOrPause)
@@ -412,6 +523,7 @@ local function stop()
   end
   listen()
   ns.closeHistory() -- from History.lua. Its only way in is the button in this window.
+  ns.closeLoot()
 end
 
 resetButton:SetScript("OnClick", function()
@@ -430,11 +542,12 @@ resetButton:SetScript("OnClick", function()
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()
-  if entry then -- last, so that an error in the lines or in the history window cannot disturb the tracker
+  if entry then -- last, so that an error in the lines or in another window cannot disturb the tracker
     ns.moveLines(entry, finished)
     ns.limitLists(BaggregateDB.history, entry)
     ns.showSaved(entry)
   end
+  ns.followReset(entry)
 end)
 
 historyButton:SetScript("OnClick", function()

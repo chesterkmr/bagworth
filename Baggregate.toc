@@ -31,4 +31,5 @@ HistoryWindow.lua
 History.lua
 XP.lua
 XPHistory.lua
+LootWindow.lua
 Options.lua

@@ -414,7 +414,8 @@ end
 -- The page Baggregate from top to bottom
 
 local mainPage = createPage(addonName, "BAGGREGATE_DEFAULTS",
-  "The tracker switches are reset for this character only. Window positions, sessions and both histories stay.",
+  "The tracker switches are reset for this character only. Window positions, sessions, both histories and the lists of "
+    .. "loot stay.",
   function()
     BaggregateDB.highlight, BaggregateDB.textSize = nil, nil
     ns.applyTextSize()
