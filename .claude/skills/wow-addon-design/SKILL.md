@@ -70,7 +70,7 @@ The window should feel modern and rich, and be easy and pleasant to use. It does
 
 - **Quality color:** read `ColorManager.GetColorDataForItemQuality(quality)` every time you draw. Players can override these colors, and the client then replaces the whole color table, so a stored color goes stale. It can return nil: use white then.
 - **Redraw** when the client reports `ColorManager.OnColorDataUpdated`.
-- **Never color alone.** Every row also shows the quality name. In the price row the hole of the ring and the name in the middle do this.
+- **Never color alone.** Every row also shows the quality name. In the price row the hole of the ring and the name in the middle do this. **One exception: the lines of the list of loot.** They have no room for the word, and the border of the icon and the item's tooltip repeat the quality.
 - **Use the client's own words** where they exist, because they are already translated: `_G["ITEM_QUALITY" .. quality .. "_DESC"]`, `TOTAL`, `SELL_PRICE`.
 - **Money:** `GetMoneyString(copper, true)`. It separates thousands and switches from coin icons to letters in colorblind mode. In a tooltip use `GameTooltip_AddMoneyLine(GameTooltip, copper)`.
 - **Fonts:** font objects only, never `SetFont` with a file path. A font object switches to the right font per alphabet; a path does not.
