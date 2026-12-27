@@ -1,6 +1,7 @@
--- The parts that the windows of the addon draw alike, what both trackers say at Reset, the Text Size of the windows and
--- the places where they open, the list of the game's bag windows, the saved tables with both histories, the line in the
--- chat after a login, the entry in the game's addon list at the minimap, and the /baggregate command.
+-- The parts that the windows of the addon draw alike, their tooltips and where these hang, the word for the prices from
+-- the addon TradeSkillMaster and what pointing at it says, what both trackers say at Reset, the Text Size of the
+-- windows and the places where they open, the list of the game's bag windows, the saved tables with both histories, the
+-- line in the chat after a login, the entry in the game's addon list at the minimap, and the /baggregate command.
 
 local addonName, ns = ...
 
@@ -52,6 +53,8 @@ local PLAY_SIZE, PLAY_OVERHANG, GAP_AFTER_PLAY = 32, 6, 12 -- its art leaves the
 local GAP_BESIDE_NUMBER = 8 -- to that button, and as much on the other side
 local NUMBER_SECONDS = 10 -- how long the number stays as it is while no amount changes
 local HINT_RIGHT, HINT_BELOW, HINT_ABOVE = 4, 4, 6 -- from a left corner of the window to a tooltip that hangs on it
+local HINT_BESIDE = 4 -- the same from its left or its right edge
+local KEPT_ABOVE_HINT = 25 -- by the client, between any tooltip and the upper edge of the screen
 
 -- What the other files of the addon need of these, so that no number is written in two of them.
 ns.sizes = {
@@ -77,6 +80,12 @@ ns.NO_VALUE = "--" -- what our windows show for an amount they do not have
 ns.AUCTION = "Auction" -- the counterpart of "Vendor", in front of all that comes from the addon TradeSkillMaster
 ns.NO_PRICE = "No price" -- ours, because ITEM_UNSELLABLE means "not for sale" in some languages
 ns.SECOND_MISSED = "Auction prices were off for some loot."
+-- Letter for letter as the terms of TradeSkillMaster ask for it. Every place that shows one of its prices has it.
+ns.CREDIT = { "Pricing data from TradeSkillMaster", "tradeskillmaster.com" }
+ns.AUCTION_OF_LOOT = { -- for ns.explainAuction
+  "The market value of your loot at the auction house, not a promise.",
+  "Soulbound, gray and unpriced items count at their vendor price.",
+}
 ns.LOOT_TITLE = "Loot of This Session" -- of the list of loot
 ns.FIRST_MINUTE = "Shown after one minute."
 ns.NO_SESSION = "No session"
@@ -91,6 +100,7 @@ ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing 
 
 local BLACK = { r = 0, g = 0, b = 0 }
 
+local AUCTION_IN_SHORT = "Auction is a market value, not a promise. Loot without one counts at its vendor price."
 local COINS = { "gold", "silver", "copper" }
 local PAUSE, RESUME = "Pause", "Resume"
 local GOES_ON, KEPT = "The session goes on.", "The session is kept." -- while the player points at the X
@@ -144,30 +154,54 @@ local hinted -- the last frame that got a tooltip from ns.addTooltip
 
 -- Lets a tooltip appear while the player points at the frame. The game calls its field UpdateTooltip every 0.2 seconds
 -- while the tooltip belongs to it, so the tooltip follows whatever changes meanwhile.
--- anchor: one of the game's, or a function that takes the tooltip for the frame and gives it a place.
+-- anchor: one of the game's, or a function that takes the tooltip for the frame and gives it a place, such as
+-- ns.hangTooltip. It may return another function, which is called once the tooltip has its lines and its size.
 -- write: writes the lines.
 -- isNeeded: returns whether there is anything to say, left out if there always is. Asked before the tooltip is taken,
 -- because someone else may have it.
+-- delay: how many seconds the mouse has to stay on the frame before the tooltip comes, left out for at once.
 -- Call this after the frame has set its own OnHide, which would otherwise replace the one here.
-function ns.addTooltip(frame, anchor, write, isNeeded)
+function ns.addTooltip(frame, anchor, write, isNeeded, delay)
   local function show()
     if isNeeded and not isNeeded() then
       ns.hideTooltip(frame)
       return
     end
+    local settle
     if type(anchor) == "function" then
-      anchor(frame)
+      settle = anchor(frame)
     else
       GameTooltip:SetOwner(frame, anchor)
     end
     write()
     GameTooltip:Show()
+    if settle then
+      settle()
+    end
     hinted = frame
   end
+  local visit = 0 -- goes up whenever the mouse comes or goes, because C_Timer.After cannot be taken back
+  local function enter()
+    visit = visit + 1
+    if not delay then
+      show()
+      return
+    end
+    local thisVisit = visit
+    C_Timer.After(delay, function()
+      if visit == thisVisit then
+        show()
+      end
+    end)
+  end
+  local function leave()
+    visit = visit + 1
+    ns.hideTooltip(frame)
+  end
   frame.UpdateTooltip = show
-  frame:HookScript("OnEnter", show)
-  frame:HookScript("OnLeave", ns.hideTooltip)
-  frame:HookScript("OnHide", ns.hideTooltip)
+  frame:HookScript("OnEnter", enter)
+  frame:HookScript("OnLeave", leave)
+  frame:HookScript("OnHide", leave)
 end
 
 -- Writes a line with an amount at its right end into the tooltip. isWhite: whether the name is white too, as in the
@@ -185,6 +219,54 @@ function ns.addNotes(notes)
   for _, text in ipairs(notes) do
     GameTooltip_AddHighlightLine(GameTooltip, text)
   end
+end
+
+-- Without a line break, so that the player reads each of the two as it is.
+local function addCredit()
+  for _, text in ipairs(ns.CREDIT) do
+    GameTooltip_AddHighlightLine(GameTooltip, text, false)
+  end
+end
+
+-- Writes what a price from TradeSkillMaster is and where it comes from.
+-- sentences: what holds in this place, such as ns.AUCTION_OF_LOOT. isBelow: whether the tooltip has other lines above
+-- it, which the title would take away
+function ns.addAuctionLines(sentences, isBelow)
+  if isBelow then
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    GameTooltip_AddHighlightLine(GameTooltip, ns.AUCTION)
+  else
+    GameTooltip_SetTitle(GameTooltip, ns.AUCTION)
+  end
+  for _, text in ipairs(sentences) do
+    GameTooltip_AddNormalLine(GameTooltip, text)
+  end
+  GameTooltip_AddBlankLineToTooltip(GameTooltip)
+  addCredit()
+end
+
+-- The same in short, for a tooltip that shows such a value itself. The gap in front belongs to who calls it.
+function ns.addAuctionNote()
+  GameTooltip_AddNormalLine(GameTooltip, AUCTION_IN_SHORT)
+  addCredit()
+end
+
+-- Lets a frame of ours answer to pointing at such a price: with a light strip behind it at once, and with a tooltip.
+-- area: takes no clicks, so that a drag that begins on it still moves its window. The strip lies one level below it, so
+-- the letters that belong to it need at least the level of the area.
+-- hang: the anchor for ns.addTooltip, which also says what delay is. sentences: as for ns.addAuctionLines
+function ns.explainAuction(area, hang, sentences, delay)
+  area:EnableMouseMotion(true)
+  local strip = ns.createStripFrame(area)
+  strip:SetAlpha(STRIP_ALPHA)
+  strip:Hide()
+  local function hideStrip()
+    strip:Hide()
+  end
+  area:SetScript("OnEnter", function() strip:Show() end)
+  area:SetScript("OnLeave", hideStrip)
+  area:SetScript("OnHide", hideStrip)
+  ns.addTooltip(area, hang, function() ns.addAuctionLines(sentences) end, nil, delay)
 end
 
 local movableWindows = {} -- those that ns.placeWindow keeps apart
@@ -529,6 +611,7 @@ end
 -- field secondLine of its window. There ns.layOutTop places it for a window with a session, as long as it is shown.
 function ns.createSecondLine(window)
   local line = CreateFrame("Frame", nil, window.content)
+  line:SetFrameLevel(line:GetFrameLevel() + 1) -- above the strip that shows while the player points at it
   line.name = line:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
   line.name:SetPoint("LEFT", line, "LEFT", 0, 0)
   line.name:SetText(ns.AUCTION)
@@ -857,14 +940,57 @@ function ns.isOff(window)
   return window.state.isOff == true
 end
 
--- Takes the tooltip for the frame and hangs it below the window, or above it in the lower half of the screen, so that
--- no button is covered.
-function ns.hangTooltip(frame, window)
-  GameTooltip:SetOwner(frame, "ANCHOR_NONE")
-  if window:GetTop() + window:GetBottom() < UIParent:GetHeight() then
-    GameTooltip:SetPoint("BOTTOMLEFT", window, "TOPLEFT", HINT_RIGHT, HINT_ABOVE)
-  else
-    GameTooltip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", HINT_RIGHT, -HINT_BELOW)
+do -- so that the names in here are not in the way of the rest of the file
+  -- Where a tooltip can hang on a tracker, each as { point, relativePoint, x, y } for SetPoint. Below or above it no
+  -- button is covered, and beside it the upper edges are in line.
+  local BELOW = { "TOPLEFT", "BOTTOMLEFT", HINT_RIGHT, -HINT_BELOW }
+  local ABOVE = { "BOTTOMLEFT", "TOPLEFT", HINT_RIGHT, HINT_ABOVE }
+  local RIGHT = { "TOPLEFT", "TOPRIGHT", HINT_BESIDE, 0 }
+  local LEFT = { "TOPRIGHT", "TOPLEFT", -HINT_BESIDE, 0 }
+  local PLACES, PLACES_IN_LOWER_HALF = { BELOW, ABOVE, RIGHT, LEFT }, { ABOVE, BELOW, RIGHT, LEFT }
+  ns.BESIDE_WINDOW = { RIGHT, LEFT } -- for a window that should only have it at its side
+
+  -- Whether all of the tooltip has room at this place. What sticks out at another side the client pushes onto the
+  -- screen, and nothing is covered by that.
+  -- edges: of the frame that it hangs on, from ns.measureFrame
+  local function hasRoom(edges, place)
+    local point, relativePoint, x, y = place[1], place[2], place[3], place[4]
+    if point:find("BOTTOM") then -- above
+      return edges.top + y + GameTooltip:GetHeight() + KEPT_ABOVE_HINT <= UIParent:GetHeight()
+    elseif relativePoint:find("BOTTOM") then -- below
+      return edges.bottom + y - GameTooltip:GetHeight() >= 0
+    elseif point:find("RIGHT") then -- on the left
+      return edges.left + x - GameTooltip:GetWidth() >= 0
+    end
+    return edges.right + x + GameTooltip:GetWidth() <= UIParent:GetWidth()
+  end
+
+  -- Takes the tooltip for the frame and hangs it on another one, at the first of the places. Its size is known only
+  -- once it is shown, so this returns the function that then moves it to the first place with room for all of it, as
+  -- ns.addTooltip takes it. If there is none, it stays, and the client pushes it over the other frame.
+  -- places: as above, those of a tracker if left out
+  function ns.hangTooltip(frame, other, places)
+    if not places then
+      places = other:GetTop() + other:GetBottom() < UIParent:GetHeight() and PLACES_IN_LOWER_HALF or PLACES
+    end
+    local function hang(place)
+      GameTooltip:ClearAllPoints()
+      GameTooltip:SetPoint(place[1], other, place[2], place[3], place[4])
+    end
+    GameTooltip:SetOwner(frame, "ANCHOR_NONE")
+    hang(places[1])
+    return function()
+      local edges = ns.measureFrame(other)
+      if not edges then return end -- the interface is being hidden, and the tooltip with it
+      for index, place in ipairs(places) do
+        if hasRoom(edges, place) then
+          if index > 1 then
+            hang(place)
+          end
+          return
+        end
+      end
+    end
   end
 end
 
@@ -940,7 +1066,7 @@ function ns.connectWindow(window, measureAndDraw, writeDetails, stop)
     ns.holdCorner(window)
   end)
 
-  local function hangOnWindow(frame) ns.hangTooltip(frame, window) end
+  local function hangOnWindow(frame) return ns.hangTooltip(frame, window) end
   ns.addTooltip(window, hangOnWindow, writeDetails, function() return window.state.isSmall end)
   ns.addTooltip(window.playButton, hangOnWindow, function()
     GameTooltip_SetTitle(GameTooltip, window.mainButton:GetText()) -- both do the same

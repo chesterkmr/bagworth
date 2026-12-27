@@ -563,7 +563,12 @@ local function describeLoot(game, window)
   local function textsIn(font) -- without the one that only measures
     return findAll(game, function(object) return object.parent == content and object.font == font end)
   end
-  local zone, vendorHead, secondHead = unpack(textsIn("BaggregateFontNormal"))
+  local zone, vendorHead = unpack(textsIn("BaggregateFontNormal"))
+  -- The other head stands in what answers to pointing at it, which has no picture of its own at rest.
+  local secondHead = findAll(game, function(object)
+    return object.font == "BaggregateFontNormal" and object.text == "Auction" and object.parent ~= second
+      and object.parent.parent == content
+  end)[1]
   addZone(parts, zone, "the session")
   parts.add(vendorHead, "head", "the head of the first values", "heads")
   parts.add(secondHead, "head", "the head of the second values", "heads")

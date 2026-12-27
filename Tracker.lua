@@ -43,6 +43,7 @@ local number, barBox, note = tracker.number, tracker.barBox, tracker.note
 local mainButton, resetButton = tracker.mainButton, tracker.resetButton
 local secondLine = ns.createSecondLine(tracker)
 tracker.secondLine = secondLine
+local function hangOnTracker(frame) return ns.hangTooltip(frame, tracker) end -- for the tooltips below
 
 -- One of the two parts of Total: its row and its piece of the bar.
 local function createPart(name, icon, color, level)
@@ -70,6 +71,12 @@ local totalRow = ns.createRow(tracker, TOTAL)
 totalRow.border:Hide()
 local secondRow = ns.createRow(tracker, ns.AUCTION)
 secondRow.border:Hide()
+ns.explainAuction(secondRow, hangOnTracker, ns.AUCTION_OF_LOOT)
+-- The same for the line, over the whole width, so that it does not change with the sum. Only the large form has it: in
+-- the small one the window itself has a tooltip, and would lose the mouse to it.
+local lineArea = CreateFrame("Frame", nil, tracker.body)
+lineArea:SetPoint("CENTER", secondLine, "CENTER", 0, 0)
+ns.explainAuction(lineArea, hangOnTracker, ns.AUCTION_OF_LOOT)
 
 local historyButton = ns.createSwitch(tracker, HISTORY)
 historyButton:SetPoint("BOTTOMRIGHT", tracker.content, "BOTTOMRIGHT", 0, 0)
@@ -148,7 +155,7 @@ do -- so that the names in here are not in the way of the rest of the file
   listButton:SetScript("OnMouseDown", function(_, mouseButton) draw(mouseButton == "LeftButton") end)
   listButton:SetScript("OnMouseUp", function() draw() end)
   listButton:SetScript("OnClick", function() ns.toggleLoot(tracker) end) -- from LootWindow.lua, which loads later
-  ns.addTooltip(listButton, function() ns.hangTooltip(listButton, tracker) end, function()
+  ns.addTooltip(listButton, hangOnTracker, function()
     GameTooltip_SetTitle(GameTooltip, ns.LOOT_TITLE)
     GameTooltip_AddNormalLine(GameTooltip, "Every coin and item, with the time on your computer's clock.")
     GameTooltip_AddInstructionLine(GameTooltip, isOpen and "<Click to hide>" or "<Click to show>")
@@ -218,6 +225,7 @@ local function layOut()
     table.insert(plainRows, secondRow)
   end
   secondLine:SetShown(showsSecond)
+  lineArea:SetShown(showsSecond)
   secondRow:SetShown(showsSecond)
 
   ns.fitTexts(tracker)
@@ -241,6 +249,7 @@ local function layOut()
   )
 
   local top = ns.layOutTop(tracker, widths, session, GetTime())
+  lineArea:SetSize(widths.content + 2 * sizes.ROW_OVERHANG, ns.getSecondLineHeight(tracker))
   local rowHeight = ns.getRowHeight(sizes.MIN_ROW_HEIGHT)
   ns.placeRow(coins.row, widths, top, rowHeight)
   top = top + rowHeight
@@ -591,6 +600,10 @@ local function writeDetails()
   local notes = getNotes(ns.getPerHour(session, GetTime()))
   notes[#notes + 1] = getItemsNote(showsLoading) -- may be nil
   ns.addNotes(notes)
+  if showsSecond then
+    GameTooltip_AddBlankLineToTooltip(GameTooltip)
+    ns.addAuctionNote()
+  end
 end
 
 -- Opening, closing and changed settings

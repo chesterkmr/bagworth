@@ -30,6 +30,13 @@ local NOTHING_COUNTED, TOO_LITTLE = "Not saved: nothing was counted.", "Not save
 local LOADING = "Retrieving item information"
 local ONLY_COINS = "Not counted in this language"
 local NOTHING = "-- | -- | -- | -- | --"
+-- What pointing at the prices from TradeSkillMaster says, letter for letter from the build sheet of
+-- name-auction-prices: in the large form, and at the end of the tooltip of the small one
+local CREDIT = "Pricing data from TradeSkillMaster (white)\ntradeskillmaster.com (white)"
+local AUCTION_HINT = "Auction\nThe market value of your loot at the auction house, not a promise. (gold)\n"
+  .. "Soulbound, gray and unpriced items count at their vendor price. (gold)\n\n" .. CREDIT
+local AUCTION_NOTE = "\n\n"
+  .. "Auction is a market value, not a promise. Loot without one counts at its vendor price. (gold)\n" .. CREDIT
 
 local ENGLISH, RUSSIAN, KOREAN = standIns.texts.English, standIns.texts.Russian, standIns.texts.Korean
 local CLOTH = "|cnIQ1:|Hitem:2589::::::::1:1491:::::::::|h[Linen Cloth]|h|r"
@@ -449,12 +456,37 @@ local function newGame(saved, now, arrival, texts, prices)
     }))
   end
   local moveMouse = standIns.newMouse()
-  -- part: "window", "X", "play" or, as standIns.clickArrow has it, the word of the arrow. Nothing: away from all.
+  local pointer = standIns.newPointer(created, edgesOf, moveMouse)
+  game.nextMouse = pointer.nextFrame -- what the mouse is on by now hears of it
+  -- part: "window", "X", "play", "list" for the button in front of Total, "line" or "row" for what says "Auction" in
+  -- the large form or, as standIns.clickArrow has it, the word of the arrow. Nothing: away from all.
   function game.pointAt(part)
-    local parts = { window = window, X = window.closeButton, play = window.playButton }
+    if part == "line" or part == "row" then return game.moveTo(part) end
+    local parts = { window = window, X = window.closeButton, play = window.playButton, list = game.listButton() }
+    pointer.leave()
     moveMouse(part and (parts[part] or window.sizeButton[part .. "Button"]))
   end
   game.takeTooltip, game.tooltip, game.updateTooltip = tooltip.take, tooltip.read, tooltip.update
+  function game.countTooltips() return tooltip.takenCount end
+  -- How large the client tells the tooltip, whatever is in it
+  function game.sizeTooltip(width, height) tooltip.width, tooltip.height = width, height end
+  -- Whether the player sees all of the tooltip and all of this window, the tracker if left out: "beside", or "over" if
+  -- the tooltip covers a part. Stops the test if a part of it is not on the screen.
+  function game.lookAtTooltip(frame)
+    local left, right, top, bottom = tooltip.see(edgesOf, uiParent)
+    assert(left >= 0 and bottom >= 0 and right <= uiParent.width and top <= uiParent.height - 25,
+      "a part of the tooltip is not on the screen")
+    local ownLeft, ownRight, ownTop, ownBottom = edgesOf(frame or window)
+    return left < ownRight and right > ownLeft and bottom < ownTop and top > ownBottom and "over" or "beside"
+  end
+  -- Gives a frame a tooltip with the word "Hint" that hangs on the frame itself. places, delay: as the addon takes them
+  function game.addHint(frame, places, delay)
+    ns.addTooltip(frame, function() return ns.hangTooltip(frame, frame, places) end, function()
+      globals.GameTooltip_SetTitle(globals.GameTooltip, "Hint")
+    end, nil, delay)
+  end
+  game.moveMouse = moveMouse
+  function game.setScreen(width, height) uiParent:SetSize(width, height) end
 
   function game.openPlain(...) return standIns.openPlain(ns, ...) end
   function game.hang(...) ns.hangSum(...) end
@@ -476,7 +508,7 @@ local function newGame(saved, now, arrival, texts, prices)
     assert(window.isMoving and window.dragButton == "LeftButton", "the window does not follow the mouse")
     window.points = { BOTTOMRIGHT = {
       relativeTo = uiParent, relativePoint = "BOTTOMRIGHT",
-      x = left + window.width - SCREEN_WIDTH, y = top - window.height,
+      x = left + window.width - uiParent.width, y = top - window.height,
     } }
   end
   function game.drag(left, top)
@@ -539,6 +571,43 @@ local function newGame(saved, now, arrival, texts, prices)
   local pausedText = find("word in the bar", function(object)
     return object.text == globals.QUEUED_STATUS_SUSPENDED and object.parent.edge
   end)
+  local listButton = find("list button", function(object)
+    return object.frameType == "Button" and object.parent == total
+  end)
+  function game.listButton() return listButton end
+  -- Moves the mouse to a place of the window, where whatever lies on top hears of it. what: "word" or "sum" of the line
+  -- below the number, "line" for its middle, "row" for that of the row below Total, "row name" or "row copper" in it,
+  -- "clock" or "Total". right, down: from the middle of that
+  function game.moveTo(what, right, down)
+    pointer.move(({ word = secondLine.name, sum = secondLine.sum, line = secondLine, row = secondRow, clock = clock,
+      ["row name"] = secondRow.name, ["row copper"] = secondRow.copper, Total = total.name })[what], right, down)
+  end
+  -- Whether a click or a drag where the mouse is goes to the window itself
+  function game.reachesWindow() return pointer.find(true) == window end
+  -- The strips in sight: left, top, width and height of each, from the upper left corner of the window. "" for none.
+  -- The letters on one have to lie above it.
+  function game.strips()
+    local strips = {}
+    for _, object in ipairs(created) do
+      if object.alpha == 0.2 and object.covers and object:IsVisible() then
+        local left, right, top, bottom = edgesOf(object)
+        table.insert(strips, ("%g %g %g %g"):format(left - window:GetLeft(), window:GetTop() - top, right - left,
+          top - bottom))
+        local count = 0
+        for _, text in ipairs(created) do
+          if text.font and (text.text or "") ~= "" and text.points and text:IsVisible() then
+            local textLeft, textRight, textTop, textBottom = edgesOf(text)
+            if textLeft < right and textRight > left and textBottom < top and textTop > bottom then
+              count = count + 1
+              assert(text.parent:GetFrameLevel() > object:GetFrameLevel(), "the strip can hide " .. text.text)
+            end
+          end
+        end
+        assert(count > 0, "a strip without letters")
+      end
+    end
+    return table.concat(strips, ", ")
+  end
   local bars = {}
   for _, object in ipairs(created) do
     if object.edge and object.parent.parent == window.body then table.insert(bars, object) end
@@ -3161,9 +3230,19 @@ for name, market in pairs({
   expect("a session, " .. name, game, "1g 1s | 00:30:10 | 50s | 1s | 51s", " | Sell Price | Pause", "light")
   expectEqual("a session, size, " .. name, game.size(), SIZE)
   expectEqual("a session, a word about auction prices, " .. name, game.saysAuction(game.BaggregateTracker), false)
+  -- "Without auction prices": pointing says nothing about them either, in both forms and with every note.
+  for _, place in ipairs({ "clock", "Total" }) do
+    game.moveTo(place)
+    expectEqual(("pointing at the %s, %s"):format(place, name), game.strips() .. game.tooltip(), "")
+  end
   game.clickArrow("Minimize")
   expectEqual("a session, small, " .. name, game.small(), "1g 1s | 00:30:10 | pause | light")
   expectEqual("a session, small, size, " .. name, game.size(), SMALL_SIZE)
+  game.shareCoins(2)
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  game.pointAt("window")
+  expectEqual("pointing at the small one, " .. name, game.tooltip(), "TOPLEFT at BOTTOMLEFT 4 -4 "
+    .. "Total: 53s\nCoins: 52s (gold)\nItems: 1s (gold)\n\n" .. INCOMPLETE .. " (white)\n" .. GROUP_SHARE .. " (white)")
 end
 
 -- "Where TSM does not appear": the entry at the minimap, the line in the chat after a login and the XP tracker say the
@@ -3998,25 +4077,51 @@ for mix = 0, 31 do
   saved.market = sellAll
   local game = pointAtSmall(saved, 1000, "login")
   expectEqual(name, game.tooltip(), BELOW .. "Total: 3g 40s 15c\nAuction: 4g 40s 15c (gold)\nCoins: 1g 22s 35c (gold)\n"
-    .. "Items: 2g 17s 80c (gold)" .. (#notes > 0 and "\n" .. white(unpack(notes)) or ""))
+    .. "Items: 2g 17s 80c (gold)" .. (#notes > 0 and "\n" .. white(unpack(notes)) or "") .. AUCTION_NOTE)
   game.clickArrow("Maximize")
   expectEqual(name .. ", large", game.words(), ("%s | %s | Resume"):format(first, has(16) and LOADING or "Sell Price"))
 end
 
-do -- The second value comes and goes while the player points at the window, and stays above 100,000,000 gold.
+do -- "Comes under the mouse": the second value comes and goes while the player points at the window, and stays above
+  -- 100,000,000 gold.
   local game = newHalfHour({ coins = 5000 })
   game.clickArrow("Minimize")
   game.pointAt("window")
   local plain = BELOW .. "Total: 50s\nCoins: 50s (gold)\nItems: 0c (gold)"
-  expectTooltip("with TSM", game, BELOW .. "Total: 50s\nAuction: 50s (gold)\nCoins: 50s (gold)\nItems: 0c (gold)")
+  local both = BELOW .. "Total: 50s\nAuction: 50s (gold)\nCoins: 50s (gold)\nItems: 0c (gold)" .. AUCTION_NOTE
+  expectTooltip("with TSM", game, both)
   game.switchTSM(false)
   expectTooltip("switched off while pointing", game, plain)
   game.switchTSM(true)
+  expectTooltip("switched on while pointing", game, both)
   game.tsm.prices["i:" .. CLOTH] = 1e12 - 5000
   game.lootItem(CLOTH)
   game.lootCoins(1, 0)
   expectTooltip("a second value above the limit", game,
-    BELOW .. "Total: 52s\nAuction: 100,000,000g 1s (gold)\nCoins: 51s (gold)\nItems: 1s (gold)")
+    BELOW .. "Total: 52s\nAuction: 100,000,000g 1s (gold)\nCoins: 51s (gold)\nItems: 1s (gold)" .. AUCTION_NOTE)
+end
+
+do -- "Small tracker": the mouse moves across its line "Auction", and the tooltip of the small form stays.
+  local game = newHalfHour({ coins = 5000 })
+  game.clickArrow("Minimize")
+  game.moveTo("clock")
+  local text, tooltips = game.tooltip(), game.countTooltips()
+  assert(text:find("^TOPLEFT at BOTTOMLEFT 4 %-4 Total: 50s\nAuction: 50s"), "the small form says nothing")
+  for _, place in ipairs({ "word", "line", "sum" }) do
+    game.moveTo(place)
+    expectEqual("the small form at its " .. place, game.strips() .. game.tooltip(), text)
+    expectEqual("a drag in the small form at its " .. place, game.reachesWindow(), true)
+  end
+  expectEqual("the tooltip was not made anew", game.countTooltips(), tooltips)
+
+  -- "Small without a session"
+  game.clickArrow("Maximize")
+  game.press("Reset")
+  game.clickArrow("Minimize")
+  game.pointAt("window")
+  expectEqual("small without a session", game.tooltip(), BELOW .. "No session" .. white(SAVED))
+  game = pointAtSmall({ market = sellAll }, 1000, "login")
+  expectEqual("small, no session was started", game.tooltip(), BELOW .. "No session")
 end
 
 -- What happens while the player points at it
@@ -4093,7 +4198,328 @@ do
   end
 end
 
--- Pointing counts and saves nothing, not even a price that has arrived meanwhile.
+-- "Where a tooltip of a tracker hangs", on a screen of 1,600 by 900. Below the window with 4 between, above it with 6
+-- and the 25 that the client keeps free, beside it with 4. Each case: the upper edge of the window, how high the
+-- tooltip is, and its place, nil if it has room neither below nor above.
+local BESIDE_RIGHT, BESIDE_LEFT = "TOPLEFT at TOPRIGHT 4 0 ", "TOPRIGHT at TOPLEFT -4 0 "
+for parts, cases in pairs({
+  -- 84 high, so with its upper edge at 492 it stands in the upper half, and at 491 in the lower one.
+  ["window play"] = {
+    { 600, 512, BELOW }, { 600, 513 }, -- 600 - 84 - 4. Above are 900 - 25 - 6 - 600 = 269
+    { 492, 404, BELOW }, { 492, 405 }, -- 492 - 84 - 4
+    { 491, 378, ABOVE }, { 491, 379, BELOW }, { 491, 403, BELOW }, { 491, 404 }, -- 869 - 491 and 491 - 88
+    { 100, 769, ABOVE }, { 100, 770 },
+  },
+  -- 254 high: the upper half begins at 577.
+  list = {
+    { 600, 342, BELOW }, { 600, 343 }, -- 600 - 254 - 4
+    { 576, 293, ABOVE }, { 576, 294, BELOW }, { 576, 318, BELOW }, { 576, 319 }, -- 869 - 576 and 576 - 258
+  },
+  -- 294 high with the second value: at 597
+  ["line row"] = {
+    { 600, 302, BELOW }, { 600, 303 }, -- 600 - 294 - 4
+    { 596, 273, ABOVE }, { 596, 274, BELOW }, { 596, 298, BELOW }, { 596, 299 }, -- 869 - 596 and 596 - 298
+  },
+}) do
+  for part in parts:gmatch("%a+") do
+    local saved = farmed()
+    if parts == "line row" then saved.market = sellAll end
+    local game = newGame(saved, 1000, "login")
+    if parts == "window play" then game.clickArrow("Minimize") end
+    for _, case in ipairs(cases) do
+      local top, height, place = unpack(case)
+      -- Each: the left edge of the window, the width of the tooltip, and its place beside the window, nil for no room.
+      -- The window is 252 wide. On its right are 1600 - 300 - 252 - 4 = 1044 free, or 144, and on its left 1200 - 4.
+      for _, side in ipairs({
+        { 300, 1044, BESIDE_RIGHT }, { 300, 1045 }, { 1200, 144, BESIDE_RIGHT }, { 1200, 145, BESIDE_LEFT },
+        { 1200, 1196, BESIDE_LEFT }, { 1200, 1197 },
+      }) do
+        local left, width, sidePlace = unpack(side)
+        local at = ("%s, tooltip %d by %d, window at %d %d"):format(part, width, height, left, top)
+        game.pointAt()
+        game.drag(left, top)
+        game.sizeTooltip(width, height)
+        game.pointAt(part)
+        local expected = place or sidePlace
+        local isLow = top < ({ ["window play"] = 492, list = 577, ["line row"] = 597 })[parts]
+        -- Without room anywhere it hangs at the first place, and the client pushes it onto the screen.
+        expectEqual("the place, " .. at, game.tooltip():match("^%u+ at %u+ %S+ %S+ "),
+          expected or isLow and ABOVE or BELOW)
+        local covers = game.lookAtTooltip()
+        if expected then expectEqual("what it covers, " .. at, covers, "beside") end
+        game.updateTooltip()
+        expectEqual("the place a moment later, " .. at, game.tooltip():match("^%u+ at %u+ %S+ %S+ "),
+          expected or isLow and ABOVE or BELOW)
+        expectEqual("the window stays, " .. at, game.corner(), left .. " " .. top)
+        game.pointAt()
+        expectEqual("gone, " .. at, game.tooltip(), "")
+      end
+    end
+  end
+end
+
+for _, top in ipairs({ 600, 491 }) do -- room nowhere, by far: all of it is on the screen and lies over the window
+  local game = openSmall(farmed(), 1000, "login")
+  game.drag(1200, top)
+  game.sizeTooltip(1250, 700)
+  game.pointAt("window")
+  expectEqual("the place without room anywhere", game.tooltip(), (top == 600 and BELOW or ABOVE) .. FARMED_LINES)
+  expectEqual("what it covers without room anywhere", game.lookAtTooltip(), "over")
+  game.pointAt()
+  expectEqual("without room anywhere, away from it", game.tooltip(), "")
+end
+
+do -- "Longer while pointing": three lines are 3 x 14 + 20 = 62 high here, and with a gap and a note 90. On this screen
+  -- 172 - 84 - 4 = 84 are free below the window, and 260 - 25 - 6 - 172 = 57 above it.
+  local game = openSmall(farmed({ runningSince = 7 }), 1000, "reload")
+  game.setScreen(1600, 260)
+  game.drag(300, 172)
+  game.pointAt("window")
+  expectEqual("before it gets longer", game.tooltip(), BELOW .. FARMED_LINES)
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  expectTooltip("longer while pointing", game, BESIDE_RIGHT .. FARMED_LINES .. "\n" .. white(INCOMPLETE))
+  expectEqual("what the longer one covers", game.lookAtTooltip(), "beside")
+  expectEqual("the window stays", game.corner(), "300 172")
+  game.pointAt("play")
+  expectEqual("a short one there", game.tooltip(), BELOW .. "Pause")
+end
+
+do -- "Large text, window in the middle" of the lowest screen, 768 high: the window is 412 by 418, so 175 are free below
+  -- and above it. The build sheet expects the tooltip to be 432 by 238 at this Text Size.
+  local game = newHalfHour({ coins = 5000 }, { scale = 2 })
+  game.setScreen(1365, 768)
+  game.drag(476, 593)
+  game.sizeTooltip(432, 238)
+  for _, part in ipairs({ "row", "line", "list" }) do
+    game.pointAt(part)
+    expectEqual("large text, " .. part, game.tooltip():match("^%u+ at %u+ %S+ %S+ "), BESIDE_RIGHT)
+    expectEqual("large text, what it covers, " .. part, game.lookAtTooltip(), "beside")
+  end
+end
+
+do -- A frame with a scale of its own, here 2: 200 by 100 on the screen, from 400 to 600 and from 500 up to 600. The
+  -- distances count in units of the tooltip, as the price row has them.
+  local game = newGame(nil, 1000, "login")
+  local frame = game.openPlain(100, 50)
+  frame:SetScale(2)
+  frame:ClearAllPoints()
+  frame:SetPoint("BOTTOMLEFT", frame.parent, "BOTTOMLEFT", 200, 250)
+  game.addHint(frame, { { "BOTTOM", "TOP", 0, 6 }, { "TOPRIGHT", "TOPLEFT", -6, 0 }, { "TOP", "BOTTOM", 0, -6 } })
+  for _, case in ipairs({
+    { 300, 269, "BOTTOM at TOP 0 6 " }, { 394, 270, "TOPRIGHT at TOPLEFT -6 0 " }, -- 900 - 25 - 6 - 600 and 400 - 6
+    { 395, 270, "TOP at BOTTOM 0 -6 " }, { 395, 494, "TOP at BOTTOM 0 -6 " }, -- 500 - 6
+    { 395, 495, "BOTTOM at TOP 0 6 ", "over" },
+  }) do
+    local width, height, place, covers = unpack(case)
+    local at = (" of %d by %d on a frame with a scale"):format(width, height)
+    game.sizeTooltip(width, height)
+    game.moveMouse(frame)
+    expectEqual("the tooltip" .. at, game.tooltip(), place .. "Hint")
+    expectEqual("what the tooltip covers" .. at, game.lookAtTooltip(frame), covers or "beside")
+    game.moveMouse()
+  end
+end
+
+-- A tooltip that waits, for a place that the mouse crosses on its way. Each case: what the mouse does, and whether the
+-- tooltip is there afterwards. No part of the trackers waits.
+for name, case in pairs({
+  ["stays"] = { true, function(_, frame, enter)
+    enter(frame)
+  end },
+  ["goes too early"] = { false, function(game, frame, enter)
+    enter(frame)
+    game.pass(0.2)
+    game.nextFrame()
+    enter()
+  end },
+  ["crosses it five times"] = { false, function(game, frame, enter)
+    for _ = 1, 5 do
+      enter(frame)
+      game.pass(0.1)
+      game.nextFrame()
+      enter()
+      game.pass(0.1)
+      game.nextFrame()
+    end
+  end },
+  ["the frame hides"] = { false, function(game, frame, enter)
+    enter(frame)
+    game.pass(0.1)
+    frame:Hide()
+    game.nextFrame()
+    frame:Show()
+  end },
+}) do
+  local game = newGame(nil, 1000, "login")
+  local frame = game.openPlain(100, 50)
+  game.addHint(frame, nil, 0.3)
+  case[2](game, frame, game.moveMouse)
+  expectEqual("too early, the mouse " .. name, game.tooltip(), "")
+  game.pass(0.31)
+  game.nextFrame()
+  expectEqual("the mouse " .. name, game.tooltip() ~= "", case[1])
+  game.updateTooltip()
+  expectEqual("a moment later, the mouse " .. name, game.tooltip() ~= "", case[1])
+  expectEqual("no timer goes on, the mouse " .. name, game.nextFrame(), 0)
+end
+do -- Off and on again: the time begins anew.
+  local game = newGame(nil, 1000, "login")
+  local frame = game.openPlain(100, 50)
+  game.addHint(frame, nil, 0.3)
+  game.moveMouse(frame)
+  game.pass(0.2)
+  game.moveMouse()
+  game.moveMouse(frame)
+  game.pass(0.2)
+  game.nextFrame()
+  expectEqual("0.2 seconds after coming back", game.tooltip(), "")
+  game.pass(0.11)
+  game.nextFrame()
+  assert(game.tooltip():find("Hint", 1, true), "no tooltip after the mouse has come back")
+  game.moveMouse()
+  expectEqual("away again", game.tooltip(), "")
+end
+
+-- "Pointing at Auction" in the large form. The strip is 6 wider than the content on both sides, so 220 + 12 at 100% and
+-- 380 + 12 at 200%, and the places are those of line and row.
+for _, scale in ipairs({ 1, 2 }) do
+  local at = ", Text Size " .. scale
+  local LINE, ROW, HALF = "12 54 232 16", "12 222 232 24", 116
+  if scale == 2 then LINE, ROW, HALF = "12 78 392 30", "12 324 392 36", 196 end
+  local game = newGame({ scale = scale, market = sellAll }, 1000, "login", nil, newPrices())
+  game.type("tracker")
+
+  -- "On the number": wherever the mouse is on line or row, in every state
+  local function expectAnswers(state)
+    for _, case in ipairs({
+      { "word", 0, LINE }, { "sum", 0, LINE }, { "line", 0.1 - HALF, LINE }, { "line", HALF - 0.1, LINE },
+      { "row name", 0, ROW }, { "row copper", 0, ROW }, { "row", 0.1 - HALF, ROW }, { "row", HALF - 0.1, ROW },
+    }) do
+      local place, right, strip = unpack(case)
+      local name = ("%s, %g right of %s%s"):format(state, right, place, at)
+      game.moveTo(place, right)
+      expectEqual("the strip, " .. name, game.strips(), strip)
+      expectEqual("the tooltip, " .. name, game.tooltip(), BELOW .. AUCTION_HINT)
+      expectEqual("what it covers, " .. name, game.lookAtTooltip(), "beside")
+      expectEqual("a click or a drag, " .. name, game.reachesWindow(), true)
+    end
+    for _, case in ipairs({ { "line", -HALF - 0.1 }, { "row", HALF + 0.1 }, { "clock", 0 }, { "Total", 0 } }) do
+      game.moveTo(unpack(case))
+      expectEqual(("beside it, %s, %s%s"):format(state, case[1], at), game.strips() .. game.tooltip(), "")
+    end
+  end
+  expectAnswers("no session")
+  game.press("Start")
+  game.lootItem(CLOTH, 2)
+  expectAnswers("first minute")
+  game.wait(60)
+  expectAnswers("running")
+  game.prices[SWORD] = nil
+  game.lootItem(SWORD)
+  game.wait(1)
+  expectEqual("a price is missing" .. at, game.signs(), "light, dimmed")
+  expectAnswers("loading")
+  game.press("Pause")
+  expectAnswers("paused")
+  game.press("Reset")
+  expectAnswers("after Reset")
+  expectEqual("sounds" .. at, table.concat(game.sounds, " "), "on on off off") -- none of them for pointing
+end
+
+for _, part in ipairs({ "line", "row" }) do
+  local at = ", " .. part
+  local STRIP = part == "line" and "12 54 232 16" or "12 222 232 24"
+  local game = newHalfHour({ coins = 5000 })
+
+  -- "Drag on the word": the tooltip is gone during the drag and comes with the next pointing. The strip stays as long
+  -- as the mouse does, which moves with the window.
+  game.pointAt(part)
+  expectEqual("before the drag" .. at, game.tooltip(), BELOW .. AUCTION_HINT)
+  expectEqual("the drag reaches the window" .. at, game.reachesWindow(), true)
+  game.startDrag(300, 700)
+  game.updateTooltip()
+  expectEqual("during the drag" .. at, game.strips() .. game.tooltip(), STRIP)
+  game.BaggregateTracker.scripts.OnDragStop(game.BaggregateTracker)
+  expectEqual("the window has moved" .. at, game.corner(), "300 700")
+  game.moveTo(part)
+  expectEqual("after the drag" .. at, game.strips() .. game.tooltip(), STRIP)
+  game.moveTo("clock")
+  game.moveTo(part)
+  expectEqual("the next pointing" .. at, game.strips() .. game.tooltip(), STRIP .. BELOW .. AUCTION_HINT)
+
+  -- "Loot while pointing": only the numbers change. Neither strip nor tooltip is taken away or made anew.
+  local tooltips = game.countTooltips()
+  local function expectStays(name, strip)
+    game.nextMouse()
+    expectEqual(name .. at, game.strips() .. game.tooltip(), (strip or STRIP) .. BELOW .. AUCTION_HINT)
+    expectEqual(name .. ", taken anew" .. at, game.countTooltips(), tooltips)
+  end
+  game.lootCoins(3, 0)
+  expectStays("coins while pointing")
+  game.lootItem(CLOTH, 5)
+  expectEqual("the sum while pointing" .. at, game.shown(), "11g 6s | 5g 53s")
+  expectStays("an item while pointing")
+  game.prices[SWORD] = nil
+  game.lootItem(SWORD)
+  game.wait(1)
+  expectStays("a price is missing while pointing")
+  game.arrive(SWORD, 100)
+  game.nextFrame()
+  expectStays("the price comes while pointing")
+  game.press("Pause")
+  expectStays("paused while pointing")
+  game.press("Resume")
+  -- More than there is room for: "99,999,005g" has 11 letters of 7. With 24 + 8 + 16 for the icon and the gaps, 7 x 6
+  -- for the names, and 8 + 21 each for silver and copper, the content is 225 wide.
+  game.tsm.prices["i:" .. HERB] = 1e12 - 1e7
+  game.lootItem(HERB)
+  local width = game.BaggregateTracker.width
+  expectEqual("the window gets wider while pointing" .. at, width, 32 + 24 + 8 + 42 + 16 + 11 * 7 + 2 * (8 + 21))
+  expectStays("worth more than ever while pointing", (STRIP:gsub("232", width - 32 + 12)))
+  game.updateTooltip()
+  expectEqual("a moment later" .. at, game.tooltip(), BELOW .. AUCTION_HINT)
+
+  -- "Switched off while pointing": the fifth error leaves the second value, and with it everything, as it is.
+  tooltips = game.countTooltips()
+  game.tsm.isBroken = true
+  for index = 1, 6 do
+    local link = ("|Hitem:%d::::|h[Thing]|h"):format(index)
+    game.prices[link] = 100
+    game.lootItem(link)
+  end
+  expectStays("TSM keeps failing while pointing", (STRIP:gsub("232", width - 32 + 12)))
+
+  -- The second value goes and comes back under the mouse.
+  game = newHalfHour({ coins = 5000 })
+  game.pointAt(part)
+  game.switchTSM(false)
+  expectEqual("the second value goes" .. at, game.strips() .. game.tooltip(), "")
+  game.nextMouse() -- in place of the row there is a button now, with a tooltip of its own
+  game.updateTooltip()
+  expectEqual("without the second value" .. at, game.strips(), "")
+  assert(not game.tooltip():find("Auction", 1, true), "a word about auction prices without them" .. at)
+  game.switchTSM(true)
+  game.nextMouse()
+  expectEqual("the second value comes back" .. at, game.strips() .. game.tooltip(), STRIP .. BELOW .. AUCTION_HINT)
+
+  -- The window gets small under the mouse, which then is on the window itself or beside it, and large again.
+  game.clickArrow("Minimize")
+  expectEqual("made small while pointing" .. at, game.strips() .. game.tooltip(), "")
+  game.nextMouse()
+  expectEqual("the small form under the mouse" .. at, game.strips() .. game.tooltip(), part == "row" and ""
+    or BELOW .. "Total: 50s\nAuction: 50s (gold)\nCoins: 50s (gold)\nItems: 0c (gold)" .. AUCTION_NOTE)
+  game.clickArrow("Maximize")
+  game.nextMouse()
+  expectEqual("made large again" .. at, game.strips() .. game.tooltip(), STRIP .. BELOW .. AUCTION_HINT)
+
+  -- Away from it with the tooltip of someone else, which stays whatever is looted meanwhile.
+  game.moveTo("clock")
+  game.takeTooltip()
+  game.lootCoins(3, 0)
+  game.lootItem(CLOTH)
+  game.updateTooltip()
+  expectEqual("the tooltip of someone else" .. at, game.strips() .. game.tooltip(), "Hearthstone")
+end
 do
   local game = openSmall(farmed({ runningSince = 7, waiting = { [SWORD] = 1 } }), 1000, "reload")
   game.wait(1)
@@ -4122,12 +4548,15 @@ local ENDINGS = {
 }
 for _, place in ipairs({
   "large X", "large Minimize", "small X", "small Maximize", "small play", "small window",
+  "large line", "large row", -- what says "Auction"
 }) do
   local form, part = place:match("(%a+) (%a+)")
   for ending, act in pairs(ENDINGS) do
     for _, isTaken in ipairs({ false, true }) do
       local name = ("%s at the %s%s"):format(ending, place, isTaken and ", taken by someone else" or "")
-      local game = newGame(farmed(), 1000, "login")
+      local saved = farmed()
+      if part == "line" or part == "row" then saved.market = sellAll end
+      local game = newGame(saved, 1000, "login")
       if form == "small" then game.clickArrow("Minimize") end
       game.pointAt(part)
       assert(game.tooltip() ~= "", "no hint: " .. name)

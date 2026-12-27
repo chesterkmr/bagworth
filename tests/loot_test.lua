@@ -28,6 +28,10 @@ local CUT = "Only the last 1,000 are listed. The sum counts all."
 local UNLISTED = "Loot before the update is not listed. The sum counts it."
 local SECOND_MISSED = "Auction prices were off for some loot."
 local NO_SECOND_PRICE = "No auction price: counted at its vendor price."
+-- What pointing at the prices from TradeSkillMaster says, letter for letter from the sheet of name-auction-prices
+local AUCTION_HINT = "Auction\nThe market value of your loot at the auction house, not a promise. (gold)\n"
+  .. "Soulbound, gray and unpriced items count at their vendor price. (gold)\n\n"
+  .. "Pricing data from TradeSkillMaster (white)\ntradeskillmaster.com (white)"
 
 local NOON = 1797854400 -- 21 December 2026, 12:00:00, in seconds since 1970
 local DAY = 24 * 3600
@@ -343,7 +347,11 @@ local function newGame(options)
     return texts
   end
   list = window.list
-  local zone, vendorHead, secondHead = unpack(textsIn("BaggregateFontNormal"))
+  local zone, vendorHead = unpack(textsIn("BaggregateFontNormal"))
+  local secondHead = find("head of the second values", function(object)
+    return object.font == "BaggregateFontNormal" and object.text == "Auction" and object.parent ~= window.secondLine
+      and object.parent.parent == window.content
+  end)
   local sentence = textsIn("BaggregateFontHighlight")[1]
   local started, note = unpack(textsIn("BaggregateFontHighlightSmall"))
   local facts = find("facts", function(object) return object.day and object.parent == window.content end)
@@ -444,6 +452,48 @@ local function newGame(options)
   game.scroll, game.takeTooltip, game.updateTooltip = list.scroll, tooltip.take, tooltip.update
   function game.countTooltips() return tooltip.takenCount end
   function game.tooltip() return (tooltip.read():gsub("^ANCHOR_RIGHT ", "")) end
+
+  -- The mouse at a place outside of the lines, where whatever lies on top hears of it. what: "word" or "sum" of the
+  -- line below the number, "line" for its middle, "head" or "vendor head". right, down: from the middle of that.
+  -- Nothing: away from all
+  local pointer = standIns.newPointer(created, edgesOf, moveMouse)
+  function game.moveTo(what, right, down)
+    if not what then return pointer.leave() end
+    pointer.move(({ word = window.secondLine.name, sum = window.secondLine.sum, line = window.secondLine,
+      head = secondHead, ["vendor head"] = vendorHead })[what], right, down)
+  end
+  game.nextMouse = pointer.nextFrame -- what the mouse is on by now hears of it
+  -- Whether a click or a drag where the mouse is goes to the window itself
+  function game.reachesWindow() return pointer.find(true) == window end
+  -- The strips in sight outside of the list and its lines: left, top, width and height of each, from the upper left
+  -- corner of the content. The letters on one have to lie above it.
+  function game.strips()
+    local strips = {}
+    for _, object in ipairs(created) do
+      if object.alpha == 0.2 and object.covers and object:IsVisible() and object.parent.parent == window.content then
+        local left, right, top, bottom = edgesOf(object)
+        table.insert(strips, ("%g %g %g %g"):format(left - window:GetLeft() - 18, window:GetTop() - top, right - left,
+          top - bottom))
+        for _, text in ipairs({ window.secondLine.name, window.secondLine.sum, secondHead }) do
+          local textLeft, textRight, textTop, textBottom = edgesOf(text)
+          if text:IsVisible() and textLeft < right and textRight > left and textBottom < top and textTop > bottom then
+            assert(text.parent:GetFrameLevel() > object:GetFrameLevel(), "the strip can hide " .. text.text)
+          end
+        end
+      end
+    end
+    return table.concat(strips, ", ")
+  end
+  function game.sizeTooltip(width, height) tooltip.width, tooltip.height = width, height end
+  -- Whether the player sees all of the tooltip and all of the window: "beside", or "over" if it covers a part. Stops
+  -- the test if a part of it is not on the screen.
+  function game.lookAtTooltip()
+    local left, right, top, bottom = tooltip.see(edgesOf, uiParent)
+    assert(left >= 0 and bottom >= 0 and right <= SCREEN_WIDTH and top <= SCREEN_HEIGHT - 25,
+      "a part of the tooltip is not on the screen")
+    local ownLeft, ownRight, ownTop, ownBottom = edgesOf(window)
+    return left < ownRight and right > ownLeft and bottom < ownTop and top > ownBottom and "over" or "beside"
+  end
 
   -- What the windows show
 
@@ -1612,7 +1662,196 @@ for name, options in pairs({
   game.point(1)
   assert(not (game.top() .. game.rows() .. game.note() .. game.tooltip() .. game.readTracker()):lower()
     :find("auction", 1, true), "a word about auction prices, " .. name)
+  game.pointAway()
+  game.moveTo("vendor head")
+  expectEqual("pointing at the only head, " .. name, game.strips() .. game.tooltip(), "")
   expectEqual("the tracker without TSM, " .. name, game.place(game.BaggregateTracker), "16 to 268, 257 to 511")
+end
+
+-- "Pointing at Auction" in the list: the line on top from 6 left of the content to the end of the scroll bar, and the
+-- head of the second column, 6 wider than that on both sides. All sizes as above: at 100% the columns are 315 and
+-- 16 + 77 wide, at 200% 507 and 16 + 154, and the bar ends 18 behind them.
+local ON_RIGHT, ON_LEFT = "TOPLEFT at TOPRIGHT 4 0 ", "TOPRIGHT at TOPLEFT -4 0 "
+for _, scale in ipairs({ 1, 2 }) do
+  local at = ", Text Size " .. scale
+  local LINE, HEAD = "-6 54 432 16", "325 112 89 18" -- 408 - 77 - 6
+  if scale == 2 then LINE, HEAD = "-6 78 701 30", "517 172 166 28" end -- 677 - 154 - 6
+  local halfLine = scale == 1 and 432 / 2 or 701 / 2
+
+  -- "In the list": the same tooltip at both, wherever the mouse is on them. hasHead: false in a list without a line
+  local function expectAnswers(state, game, hasHead)
+    for _, case in ipairs({
+      -- The middle of the line is that of the window, 3 right of the middle of what answers.
+      { "word", 0, LINE }, { "sum", 0, LINE }, { "line", 0.1 - halfLine - 3, LINE }, { "line", halfLine - 3.1, LINE },
+      { "head", 0, HEAD },
+    }) do
+      local place, right, strip = unpack(case)
+      if place ~= "head" or hasHead then
+        local name = ("%s, %g right of %s%s"):format(state, right, place, at)
+        game.moveTo(place, right)
+        expectEqual("the strip, " .. name, game.strips(), strip)
+        expectEqual("the tooltip, " .. name, game.tooltip(), ON_RIGHT .. AUCTION_HINT)
+        expectEqual("what it covers, " .. name, game.lookAtTooltip(), "beside")
+        expectEqual("a click or a drag, " .. name, game.reachesWindow(), true)
+      end
+    end
+    game.moveTo("line", halfLine - 2.9)
+    expectEqual("beside the line, " .. state .. at, game.strips() .. game.tooltip(), "")
+    if hasHead then
+      game.moveTo("vendor head")
+      expectEqual("the head of the first column, " .. state .. at, game.strips() .. game.tooltip(), "")
+    end
+    game.moveTo()
+  end
+
+  local game = open({ hasTSM = true, scale = scale, unloaded = { SILK } })
+  expectAnswers("nothing looted", game)
+  -- "Empty list": nothing answers where the head would be, until the first line brings it.
+  local headRight = (scale == 1 and 408 - 77 / 2 - 426 / 2 or 677 - 154 / 2 - 695 / 2)
+  local headDown = scale == 1 and 121 - 62 or 186 - 93
+  game.moveTo("line", headRight, headDown)
+  expectEqual("no head in an empty list" .. at, game.strips() .. game.tooltip(), "")
+  game.lootCoins(500)
+  game.nextMouse()
+  expectEqual("the head comes under the mouse" .. at, game.strips() .. game.tooltip(), HEAD .. ON_RIGHT .. AUCTION_HINT)
+  expectAnswers("running", game, true)
+  game.loot(SILK)
+  expectAnswers("loading", game, true)
+  game.press("Pause")
+  expectAnswers("paused", game, true)
+  game.arrive(SILK)
+  game.press("Resume")
+  game.pass(60)
+  game.moveTo("head")
+  local tooltips = game.countTooltips()
+  game.press("Reset")
+  expectEqual("Reset while pointing" .. at, game.strips() .. game.tooltip(), HEAD .. ON_RIGHT .. AUCTION_HINT)
+  expectEqual("Reset while pointing, taken anew" .. at, game.countTooltips(), tooltips)
+  expectAnswers("a saved session", game, true)
+
+  -- "A line of the list"
+  game.point(1)
+  expectEqual("a line has the tooltip of its item" .. at, game.tooltip(), "<" .. partOf(SILK) .. ">")
+  game.pointAway()
+  game.clickList()
+  game.closeWithX()
+  game.clickList()
+  expectAnswers("no session", game)
+end
+
+do -- "List at the right edge" and where else it hangs. The list is 456 wide. Each case: its left edge, the width of the
+  -- tooltip, and the place, nil for no room.
+  local game = open({ hasTSM = true })
+  game.lootCoins(500)
+  for _, case in ipairs({
+    { 909, 200, ON_LEFT }, { 700, 205, ON_RIGHT }, { 700, 206, ON_LEFT }, { 700, 696, ON_LEFT }, { 700, 697 },
+    { 100, 805, ON_RIGHT }, { 100, 806 },
+  }) do
+    local left, width, place = unpack(case)
+    game.drag(game.BaggregateLoot, left, 100)
+    game.sizeTooltip(width, 104)
+    for _, part in ipairs({ "head", "line" }) do
+      local at = (", %s, list at %d, tooltip %d wide"):format(part, left, width)
+      game.moveTo(part)
+      expectEqual("the place" .. at, game.tooltip(), (place or ON_RIGHT) .. AUCTION_HINT)
+      local covers = game.lookAtTooltip()
+      if place then expectEqual("what it covers" .. at, covers, "beside") end
+      game.moveTo()
+      expectEqual("away" .. at, game.strips() .. game.tooltip(), "")
+    end
+  end
+end
+
+do -- "No room at all": the list is 725 wide at 200%, so 316 are free on both sides. The sheet expects 432 by 238.
+  local game = open({ hasTSM = true, scale = 2 })
+  game.lootCoins(500)
+  game.drag(game.BaggregateLoot, 320, 78)
+  game.sizeTooltip(432, 238)
+  game.moveTo("head")
+  expectEqual("no room at all", game.lookAtTooltip() .. " " .. game.tooltip(), "over " .. ON_RIGHT .. AUCTION_HINT)
+  game.moveTo()
+  expectEqual("no room at all, away", game.strips() .. game.tooltip(), "")
+end
+
+for _, part in ipairs({ "line", "head" }) do
+  local at = ", " .. part
+  local LINE, HEAD = "-6 54 432 16", "325 112 89 18"
+  local STRIP = part == "line" and LINE or HEAD
+  local game = open({ hasTSM = true, unloaded = { SILK } })
+  game.lootCoins(500)
+
+  -- A drag that begins there: the tooltip goes, and the strip stays with the mouse.
+  game.moveTo(part)
+  expectEqual("the drag reaches the window" .. at, game.reachesWindow(), true)
+  local loot = game.BaggregateLoot
+  loot.scripts.OnDragStart(loot, loot.dragButton)
+  game.updateTooltip()
+  expectEqual("during the drag" .. at, game.strips() .. game.tooltip(), STRIP)
+  loot.scripts.OnDragStop(loot)
+  expectEqual("after the drag" .. at, game.strips() .. game.tooltip(), STRIP)
+  game.moveTo("vendor head")
+  game.moveTo(part)
+  expectEqual("the next pointing" .. at, game.strips() .. game.tooltip(), STRIP .. ON_RIGHT .. AUCTION_HINT)
+
+  -- New loot comes in at once, because the mouse is not on the list. Strip and tooltip stay as they are.
+  local tooltips = game.countTooltips()
+  local function expectStays(name, strip, size)
+    game.nextMouse()
+    expectEqual(name .. at, game.strips() .. game.tooltip(), strip .. ON_RIGHT .. AUCTION_HINT)
+    expectEqual(name .. ", taken anew" .. at, game.countTooltips(), tooltips)
+    expectEqual(name .. ", size" .. at, game.size(), size)
+  end
+  local size = WIDTH + SECOND_COLUMN .. " " .. HEIGHT + SECOND_LINE
+  game.lootCoins(700)
+  expectEqual("new coins" .. at, game.row(1) .. game.new(), "12:00:00 Coins | 7s | 7s")
+  expectStays("new coins", STRIP, size)
+  for _ = 1, 12 do game.loot(SILK, 2) end
+  expectStays("items without their price", STRIP, size)
+  game.arrive(SILK)
+  expectStays("their price", STRIP, size)
+  -- Both columns get wider for "123,456g 78s 90c", which has five letters of 7 more: 315 + 16 + 77 + 70 = 478.
+  ITEMS[11] = { name = "Shadowfang", quality = 4, price = 1234567890, bind = NONE }
+  game.loot(11)
+  expectEqual("a wide line" .. at, game.row(1), "12:00:00 Shadowfang | 123,456g 78s 90c | 123,456g 78s 90c")
+  local wider = part == "line" and "-6 54 502 16" or "360 112 124 18" -- 478 - 112 - 6
+  local widerSize = WIDTH + SECOND_COLUMN + 70 .. " " .. HEIGHT + SECOND_LINE
+  expectStays("a wide line", wider, widerSize)
+  game.updateTooltip()
+  expectEqual("a moment later" .. at, game.tooltip(), ON_RIGHT .. AUCTION_HINT)
+  tooltips = game.countTooltips()
+  ITEMS[11] = nil
+
+  -- TSM keeps failing: the column stays, and with it everything.
+  game.tsm.isBroken = true
+  for _, id in ipairs({ SWORD, DUST, STONE, GEM, CLOTH, SILK }) do game.loot(id) end -- five errors, and one more
+  expectEqual("the note" .. at, game.note(), SECOND_MISSED)
+  expectStays("TSM keeps failing", wider, widerSize)
+
+  -- What takes both away at once, and what brings them back
+  game.switchTSM(false)
+  expectEqual("switched off" .. at, game.strips() .. game.tooltip(), "")
+  game.nextMouse()
+  game.updateTooltip()
+  expectEqual("a moment after switching off" .. at, game.strips() .. game.tooltip(), "")
+  for name, close in pairs({
+    X = function() game.closeWithX() end, ["the interface"] = function() game.showInterface(false) end,
+    ["the button"] = function() game.clickList() end,
+  }) do
+    game = open({ hasTSM = true })
+    game.lootCoins(500)
+    game.moveTo(part)
+    assert(game.tooltip() ~= "", "no tooltip before " .. name)
+    close()
+    expectEqual("closed by " .. name .. at, game.strips() .. game.tooltip(), "")
+  end
+end
+
+do -- The interface hides, and the list hears of it before the button under the mouse, which is then drawn once more.
+  local game = open()
+  game.pointAtList(true)
+  game.BaggregateTracker.shown = false
+  game.BaggregateLoot:Hide()
+  expectEqual("the button after that", game.button(), "Up, white, moved by 0")
 end
 
 -- "The time in the list"

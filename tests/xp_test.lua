@@ -388,6 +388,10 @@ local function newGame(saved, arrival, fields, texts)
   end
   game.takeTooltip, game.updateTooltip = tooltip.take, tooltip.update
   function game.tooltip() return resolve(tooltip.read()) end
+  -- How large the client tells the tooltip, whatever is in it
+  function game.sizeTooltip(width, height) tooltip.width, tooltip.height = width, height end
+  -- Where the player sees it: its left, right, upper and lower edge on the screen
+  function game.seeTooltip() return tooltip.see(edgesOf, uiParent) end
   function game.type(text) slashCommands.BAGGREGATE(text) end
   function game.toggleSilently() ns.toggleXP(true) end -- as the menu of the price row does
 
@@ -3124,7 +3128,7 @@ end
 
 -- Pointing at arrow, play button and the small window
 
-local BELOW = "TOPLEFT at BOTTOMLEFT 4 -4 " -- where the tooltip hangs. The other place is in tests/tracker_test.lua.
+local BELOW = "TOPLEFT at BOTTOMLEFT 4 -4 " -- where the tooltip hangs. The other places are further down.
 local X_KEPT = "ANCHOR_RIGHT The session is kept.\nOpen the window again with the gear on the price row. (gold)"
 
 do
@@ -3211,6 +3215,52 @@ do
       end
     end
   end
+end
+
+-- "Where a tooltip of a tracker hangs": as in the gold tracker, here on a screen of 1,365 by 768. The small window is
+-- 252 by 84. Each case: its left and its upper edge, width and height of the tooltip, and its place.
+do
+  local ABOVE, RIGHT, LEFT = "BOTTOMLEFT at TOPLEFT 4 6 ", "TOPLEFT at TOPRIGHT 4 0 ", "TOPRIGHT at TOPLEFT -4 0 "
+  local game = resume({ level = 59 })
+  game.clickArrow("Minimize")
+  for _, case in ipairs({
+    { 300, 768, 200, 160, BELOW }, -- "Normal text", at the upper edge of the screen
+    { 300, 426, 200, 338, BELOW }, { 300, 426, 200, 339, RIGHT }, -- the upper half, with 426 - 84 - 4 below
+    { 300, 425, 200, 312, ABOVE }, { 300, 425, 200, 313, BELOW }, -- the lower half, with 768 - 25 - 6 - 425 above
+    { 300, 425, 200, 337, BELOW }, { 300, 425, 200, 338, RIGHT },
+    { 900, 426, 209, 339, RIGHT }, { 900, 426, 210, 339, LEFT }, -- 1365 - 900 - 252 - 4 on the right
+    { 900, 426, 896, 339, LEFT }, -- 900 - 4
+    { 900, 426, 897, 339, BELOW, true }, { 900, 425, 897, 338, ABOVE, true }, -- no room anywhere
+  }) do
+    local left, top, width, height, place, hasNoRoom = unpack(case)
+    game.pointAt()
+    game.drag(left, top)
+    game.sizeTooltip(width, height)
+    for _, part in ipairs({ "window", "play" }) do
+      local at = ("%s at %d %d, tooltip %d by %d"):format(part, left, top, width, height)
+      game.pointAt(part)
+      expectEqual("the place, " .. at, game.tooltip():match("^%u+ at %u+ %S+ %S+ "), place)
+      game.updateTooltip()
+      expectEqual("the place a moment later, " .. at, game.tooltip():match("^%u+ at %u+ %S+ %S+ "), place)
+      local tipLeft, tipRight, tipTop, tipBottom = game.seeTooltip()
+      assert(tipLeft >= 0 and tipRight <= 1365 and tipBottom >= 0 and tipTop <= 768 - 25, "off the screen, " .. at)
+      if not hasNoRoom then
+        assert(tipRight <= left or tipLeft >= left + 252 or tipTop <= top - 84 or tipBottom >= top,
+          "the tooltip covers the window, " .. at)
+      end
+      expectEqual("the window stays, " .. at, game.corner(), left .. " " .. top)
+    end
+  end
+
+  -- "Longer while pointing"
+  game.drag(300, 426)
+  game.sizeTooltip(200, 338)
+  game.pointAt("window")
+  expectEqual("before it gets longer", game.tooltip():match("^%u+ at %u+ %S+ %S+ "), BELOW)
+  game.sizeTooltip(200, 339)
+  game.updateTooltip()
+  expectEqual("longer while pointing", game.tooltip():match("^%u+ at %u+ %S+ %S+ "), RIGHT)
+  expectEqual("the window stays when it gets longer", game.corner(), "300 426")
 end
 
 do -- pointing settles nothing, although the XP has waited for its name for long enough

@@ -18,8 +18,8 @@ local function getAmountHeight() return ns.scale(sizes.ROW_TEXT) end -- of its l
 
 local function formatRate(rate) return GetMoneyString(rate, true) end
 
--- What stands in the tooltip below the places: the second value, the notes and what a click does, with a gap between
--- them.
+-- What stands in the tooltip below the places: the second value, the notes, what such a value is and where it comes
+-- from, and what a click does, with a gap between them.
 local function writeTooltip(entry, isBelowPlaces)
   local isBelowPart = isBelowPlaces
   local function beginPart()
@@ -46,6 +46,10 @@ local function writeTooltip(entry, isBelowPlaces)
     for _, text in ipairs(notes) do
       GameTooltip_AddHighlightLine(GameTooltip, text)
     end
+  end
+  if second then
+    beginPart()
+    ns.addAuctionNote()
   end
   beginPart()
   GameTooltip_AddInstructionLine(GameTooltip, ns.isLootOpen(entry) and "<Click to hide>" or "<Click for its loot>")

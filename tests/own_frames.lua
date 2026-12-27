@@ -5,7 +5,7 @@
 -- list, only the XP window or only the options page needs, the quests of the character, the mouse on the rows of a
 -- history, the names in them with their signs, where the player sees a sum with coins and how the client cuts a name,
 -- the way of the character from zone to zone, the client's texts about loot and kills, and the addon TradeSkillMaster.
--- Also looks at every text that the addon draws, see checkText.
+-- Also looks at every text that the addon draws, see checkText, and finds what lies under the mouse, see newPointer.
 -- Not a test of its own.
 
 local standIns = {}
@@ -127,9 +127,12 @@ function standIns.newFrames(named)
     "CreateAnimation", "GetStatusBarTexture" }) do
     Own[name] = newOwn
   end
-  for _, name in ipairs({ "GetUnboundedStringWidth", "GetUnboundedStringWidthForText", "GetStringHeight",
-    "GetFrameLevel" }) do
+  for _, name in ipairs({ "GetUnboundedStringWidth", "GetUnboundedStringWidthForText", "GetStringHeight" }) do
     Own[name] = function() return 1 end
+  end
+  -- A frame begins one level above its parent.
+  function Own:GetFrameLevel()
+    return self.level or (self.parent and self.parent:GetFrameLevel() or 0) + 1
   end
   function Own:SetScale(scale) self.scale = scale end
   function Own:GetScale() return self.scale or 1 end
@@ -148,7 +151,7 @@ function standIns.newFrames(named)
   end
   function Own:RegisterEvent(event) self.events[event] = true end
   function Own:UnregisterEvent(event) self.events[event] = nil end
-  function Own:EnableMouse() self.takesMouse = true end
+  function Own:EnableMouse() self.takesMouse, self.takesClicks = true, true end
   function Own:EnableMouseMotion() self.takesMouse = true end
   function Own:SetText(text)
     standIns.checkText(text)
@@ -211,6 +214,7 @@ function standIns.newFrames(named)
     assert(not window or named.isLoading and not window:IsVisible(), "a frame is created inside a window of the game")
     local frame = newOwn(parent)
     frame.frameType, frame.template = frameType, template
+    if (frameType or ""):find("Button$") then frame:EnableMouse() end -- as every button has it from the start
     if name then named[name] = frame end
     if template then
       frame.Text, frame.TitleContainer = newOwn(frame), newOwn(frame)
@@ -1194,9 +1198,11 @@ function standIns.openPlain(ns, width, height, tracker)
   return window
 end
 
--- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take, read, update and
--- showItem, with takenCount, how often a part of the addon has taken it. It stops the test when the addon writes a
--- field of it, or hides it while it belongs to someone else.
+-- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take, read, update, see
+-- and showItem, with takenCount, how often a part of the addon has taken it. It stops the test when the addon writes a
+-- field of it, or hides it while it belongs to someone else, or when the client may break one of the two lines that say
+-- where the prices come from. Its width is 200 and its height that of its lines, 14 each and 20 more, unless the test
+-- sets the fields width and height.
 -- gold: what the test has as NORMAL_FONT_COLOR.
 function standIns.newTooltip(gold)
   -- WrapTextInColorCode: Blizzard_SharedXMLBase/Color.lua:68
@@ -1209,12 +1215,39 @@ function standIns.newTooltip(gold)
     tooltip.owner, tooltip.anchor, tooltip.place, tooltip.text, tooltip.isShown = owner, anchor, nil, nil, false
   end
   function methods.IsOwned(_, owner) return tooltip.owner == owner end
+  function methods.ClearAllPoints()
+    assert(tooltip.owner ~= "someone else", "the tooltip of someone else is moved")
+    tooltip.place = nil
+  end
   function methods.SetPoint(_, point, relativeTo, relativePoint, x, y)
     assert(tooltip.anchor == "ANCHOR_NONE" and not tooltip.place, "the tooltip already has a place")
     assert(relativeTo.template == "DefaultPanelFlatTemplate" or relativeTo == tooltip.owner
       or relativeTo == tooltip.owner.parent, "the tooltip hangs on something else")
     tooltip.relativeTo = relativeTo
     tooltip.place = ("%s at %s %g %g"):format(point, relativePoint, x, y)
+  end
+  -- The client works out its size only when it is shown.
+  local function getSize()
+    assert(tooltip.isShown, "the size of the tooltip is asked for before it is shown")
+    local _, breaks = tooltip.text:gsub("\n", "")
+    return tooltip.width or 200, tooltip.height or 14 * (breaks + 1) + 20
+  end
+  function methods.GetWidth() return (getSize()) end
+  function methods.GetHeight() return (select(2, getSize())) end
+  -- Where the player sees one that hangs on a point: its left, right, upper and lower edge on the screen. The client
+  -- pushes it onto the screen and holds it 25 below the upper edge: Blizzard_SharedXML/SharedTooltipTemplates.lua:14
+  -- edgesOf: from addPlaces. The interface has the scale 1 here.
+  function tooltip.see(edgesOf, uiParent)
+    local width, height = getSize()
+    local point, relativePoint, x, y = assert(tooltip.place, "a tooltip without a place"):match(
+      "^(%u+) at (%u+) (%S+) (%S+)$")
+    local own, other = POINTS[point], POINTS[relativePoint]
+    local left, right, top, bottom = edgesOf(tooltip.relativeTo)
+    local ownLeft = left + other[1] * (right - left) + x - own[1] * width
+    local ownBottom = bottom + other[2] * (top - bottom) + y - own[2] * height
+    ownLeft = math.max(0, math.min(ownLeft, uiParent.width - width))
+    ownBottom = math.max(0, math.min(ownBottom, uiParent.height - 25 - height))
+    return ownLeft, ownLeft + width, ownBottom + height, ownBottom
   end
   function methods.Show() tooltip.isShown = true end
   function methods.Hide()
@@ -1289,7 +1322,12 @@ function standIns.newTooltip(gold)
       addLine(text, color and " (gold)" or "")
     end,
     GameTooltip_AddNormalLine = function(_, text) addLine(text, " (gold)") end,
-    GameTooltip_AddHighlightLine = function(_, text) addLine(text, " (white)") end,
+    -- The third value: false for a line that the client never breaks. Left out, it may.
+    GameTooltip_AddHighlightLine = function(_, text, wraps)
+      local isCredit = text == "Pricing data from TradeSkillMaster" or text == "tradeskillmaster.com"
+      assert(wraps == nil and not isCredit or wraps == false and isCredit, "whether the client breaks it: " .. text)
+      addLine(text, " (white)")
+    end,
     GameTooltip_AddInstructionLine = function(_, text) addLine(text, " (green)") end,
     GameTooltip_AddBlankLineToTooltip = function() addLine("", "") end,
     -- The right column is always white.
@@ -1304,16 +1342,61 @@ function standIns.newTooltip(gold)
 end
 
 -- The mouse of a test. Returns what moves it to a frame, or away from all without one. As in the game, the frame before
--- hears that it leaves, and a disabled button does not hear that it comes, unless it was told to.
+-- hears that it leaves, and a disabled button does not hear that it comes, unless it was told to. A frame without a
+-- handler hears nothing, such as the window with the loot.
 function standIns.newMouse()
   local pointed
+  local function tell(script)
+    if pointed.scripts[script] then pointed.scripts[script](pointed, true) end
+  end
   return function(frame)
-    if pointed and pointed:IsVisible() then pointed.scripts.OnLeave(pointed, true) end
+    if pointed and pointed:IsVisible() then tell("OnLeave") end
     pointed = frame
     if not frame then return end
     assert(frame:IsVisible(), "the mouse cannot be on a hidden frame")
-    if not frame.isDisabled or frame.hearsWhileDisabled then frame.scripts.OnEnter(frame, true) end
+    if not frame.isDisabled or frame.hearsWhileDisabled then tell("OnEnter") end
   end
+end
+
+-- The same mouse by its place on the screen, as the player moves it: what hears of it is the uppermost frame of ours
+-- there that takes the mouse. moveMouse: from newMouse. created, edgesOf: from newFrames and addPlaces.
+-- Returns the pointer:
+--   move(object, right, down): the mouse goes to the middle of this frame or text, or so far from it
+--   nextFrame(): what lies under it by now hears of it, as in the game. Nothing if that is still the same.
+--   leave(): away from all
+--   find(takesClicks): the frame under it, or with true the one that a click or a drag there goes to. Nil for none
+function standIns.newPointer(created, edgesOf, moveMouse)
+  local pointer, mouse = {}, {}
+  function pointer.find(takesClicks)
+    local found
+    for _, object in ipairs(created) do
+      if rawget(object, takesClicks and "takesClicks" or "takesMouse") and object:IsVisible() then
+        local left, right, top, bottom = edgesOf(object)
+        if left and mouse.x >= left and mouse.x <= right and mouse.y >= bottom and mouse.y <= top
+          and (not found or object:GetFrameLevel() >= found:GetFrameLevel()) then
+          found = object
+        end
+      end
+    end
+    return found
+  end
+  function pointer.nextFrame()
+    local frame = mouse.x and pointer.find()
+    if frame == mouse.focus then return end
+    mouse.focus = frame
+    moveMouse(frame)
+  end
+  function pointer.move(object, right, down)
+    assert(object:IsVisible(), "the mouse goes to something that nobody can see")
+    local leftEdge, rightEdge, topEdge, bottomEdge = edgesOf(object)
+    mouse.x, mouse.y = (leftEdge + rightEdge) / 2 + (right or 0), (topEdge + bottomEdge) / 2 - (down or 0)
+    pointer.nextFrame()
+  end
+  function pointer.leave()
+    mouse.x, mouse.focus = nil, nil
+    moveMouse()
+  end
+  return pointer
 end
 
 -- The mouse of a test on the rows of a list and on their X, by its place on the screen. It rests above the screen until
@@ -1334,7 +1417,6 @@ function standIns.addRowMouse(game, created, Own, edgesOf, uiParent, getRow)
   end
   function Own:IsMouseOver() return isMouseIn(self, 0, 0, 0, 0) end
   function Own:SetHitRectInsets(...) self.insets = { ... } end
-  function Own:EnableMouse() self.takesMouse, self.takesClicks = true, true end
 
   -- The list that a row or its X lies in, nil for everything else
   local function listOf(object)
@@ -1900,7 +1982,6 @@ function standIns.newHistoryGlobals(createFrame, game)
           if not view.template then asked = asked + 1 end
           row = table.remove(freeRows) or createFrame(view.frameType, nil, list)
           row.template = view.template -- not for createFrame, which would give it the parts of a template of the game
-          if view.frameType == "Button" then row:EnableMouse() end -- as every button has it from the start
           rowByEntry[entry] = row
           table.insert(new, { row, entry })
         end

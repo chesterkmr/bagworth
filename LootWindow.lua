@@ -47,13 +47,23 @@ window:SetTitle(ns.LOOT_TITLE)
 local secondLine = ns.createSecondLine(window)
 window.secondLine = secondLine
 
+-- Both answer to pointing at the prices from TradeSkillMaster: one lies over that line, the other holds the head above
+-- their column. Their places follow the columns and never a sum, so that new loot does not take the mouse from them.
+local lineArea = CreateFrame("Frame", nil, content)
+lineArea:SetFrameLevel(secondLine:GetFrameLevel()) -- its strip lies one below it, and like that above the light
+local headArea = CreateFrame("Frame", nil, content)
+-- Never below the window, as at a tracker: that would be far from the head.
+local function hangBeside(area) return ns.hangTooltip(area, window, ns.BESIDE_WINDOW) end
+ns.explainAuction(lineArea, hangBeside, ns.AUCTION_OF_LOOT)
+ns.explainAuction(headArea, hangBeside, ns.AUCTION_OF_LOOT)
+
 local zone = ns.createZone(content) -- the place of a saved session, or whether the present one is running
 local facts = ns.newFacts({}, true)
 local savedFacts = facts.create(content)
 local started = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlightSmall") -- in place of the facts
 
 local vendorHead = content:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
-local secondHead = content:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal")
+local secondHead = headArea:CreateFontString(nil, "ARTWORK", "BaggregateFontNormal") -- there, to lie above its strip
 secondHead:SetText(ns.AUCTION)
 local sentence = content:CreateFontString(nil, "ARTWORK", "BaggregateFontHighlight")
 sentence:SetPoint("CENTER", list, "CENTER", sizes.LIST_TO_MIDDLE, 0)
@@ -241,6 +251,8 @@ local function layOut()
   if hasSecond then
     secondLine:SetHeight(secondHeight)
     secondLine:SetPoint("TOP", content, "TOPLEFT", width / 2, -top)
+    lineArea:SetPoint("TOPLEFT", content, "TOPLEFT", -sizes.ROW_OVERHANG, -top)
+    lineArea:SetSize(sizes.ROW_OVERHANG + width, secondHeight)
     top = top + secondHeight + GAP_BELOW_SECOND_LINE
   end
   zoneMiddle = top + zoneHeight / 2
@@ -254,6 +266,10 @@ local function layOut()
   local headsHeight = noteHeight + HEADS_PADDING
   vendorHead:SetPoint("RIGHT", content, "TOPLEFT", rowWidth - getVendorEnd(), -top - headsHeight / 2)
   secondHead:SetPoint("RIGHT", content, "TOPLEFT", rowWidth, -top - headsHeight / 2)
+  if hasSecond then
+    headArea:SetPoint("RIGHT", content, "TOPLEFT", rowWidth + sizes.ROW_OVERHANG, -top - headsHeight / 2)
+    headArea:SetSize(widths.second + 2 * sizes.ROW_OVERHANG, headsHeight)
+  end
   local clickOverhang = math.max(0, (MIN_CLICK_HEIGHT - headsHeight) / 2)
   newButton:SetHeight(headsHeight)
   newButton:SetHitRectInsets(0, 0, -clickOverhang, -clickOverhang)
@@ -472,7 +488,7 @@ local function drawSums()
   end
   isEmpty = provider:GetSize() == 0
   vendorHead:SetShown(not isEmpty)
-  secondHead:SetShown(hasSecond and not isEmpty)
+  headArea:SetShown(hasSecond and not isEmpty)
   local sentenceText, noteText = getTexts()
   sentence:SetText(sentenceText)
   note:SetText(noteText)
@@ -517,6 +533,7 @@ local function draw()
   readLines()
 
   secondLine:SetShown(hasSecond)
+  lineArea:SetShown(hasSecond)
   vendorHead:SetText(hasSecond and BATTLE_PET_SOURCE_3 or SELL_PRICE)
   ns.fitTexts(window)
   vendorHead:SetFontHeight(ns.getNoteHeight())
