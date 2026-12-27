@@ -29,41 +29,41 @@ Files: `RowLayout.lua`, `PriceRow.lua`, `tests/spacing_test.lua` (new), `tests/r
 
 Files: `Options.lua`, `tests/options_test.lua`, `tests/row_test.lua` only if it needs a place of the page.
 
-- [ ] 2.1 The heading "Prices in the Row" with its switch between "Size" and "Signs in the Row" (decision 9; sheet, "Page 'Price Row'"). Verify all checks pass, and the test has the parts at 225, 279, 314 and 368 with the end at 571, "In sight", every other scenario of "The switch for TradeSkillMaster" with unchanged texts, and a click on each box of a sign at its new place
+- [x] 2.1 The heading "Prices in the Row" with its switch between "Size" and "Signs in the Row" (decision 9; sheet, "Page 'Price Row'"). Verify all checks pass, and the test has the parts at 225, 279, 314 and 368 with the end at 571, "In sight", every other scenario of "The switch for TradeSkillMaster" with unchanged texts, and a click on each box of a sign at its new place
 
 ## 3. Documentation
 
 Files: README.md, CHANGELOG.md, CLAUDE.md, `.claude/skills/`, `openspec/open-points.md`, `openspec/changes/add-tsm-prices/tasks.md`. **README and CHANGELOG say nothing about what was or was not tried in the game,** and name no reporter.
 
-- [ ] 3.1 README.md. Verify it is right about each of these, in player language:
+- [x] 3.1 README.md. Verify it is right about each of these, in player language:
   - "Where the row stands": from about 61 slots on it reaches the minimap; above combined bags at 100% the 12 signs of the start stand in two lines, with one price and with two; with 121 to 130 slots it stands left of the bags, with or without a second price. Nothing says any more that it is higher from 1,000 gold on, or that the second price always makes it higher
   - "The second price": without a second line the row is lower only above a separate bag, and above combined bags with few signs
   - the 4 between types and rarities above a separate bag (assumption 8 of `proposal.md`)
   - "Text Size": with two prices above a separate bag the letters hardly get larger
   - "The page Price Row": the parts in their new order, and what the preview does at 150%
   - "Testing in the game": one step that looks at the distances, with the switch for TSM on and off
-- [ ] 3.2 CHANGELOG.md: a new section at the top, `## v0.0.14-alpha (unreleased)`, for players, in short sentences: nothing in the price row touches any more; the switch for TSM is directly below "Size", with the way to it; and what they lose or have to know, assumptions 1 to 9 of `proposal.md`, above all that the row is higher. `/reload` is enough after an update from v0.0.13-alpha, because there is no new file. Verify the released sections are unchanged
-- [ ] 3.3 CLAUDE.md, "Files": `tests/spacing_test.lua`, that `RowLayout.lua` also holds the least distances and what a coin adds to a sum, and the plate at `PriceRow.lua`. Verify every `.lua` file of the repo is in the list
-- [ ] 3.4 `wow-addon-design`. Verify:
+- [x] 3.2 CHANGELOG.md: a new section at the top, `## v0.0.14-alpha (unreleased)`, for players, in short sentences: nothing in the price row touches any more; the switch for TSM is directly below "Size", with the way to it; and what they lose or have to know, assumptions 1 to 9 of `proposal.md`, above all that the row is higher. `/reload` is enough after an update from v0.0.13-alpha, because there is no new file. Verify the released sections are unchanged
+- [x] 3.3 CLAUDE.md, "Files": `tests/spacing_test.lua`, that `RowLayout.lua` also holds the least distances and what a coin adds to a sum, and the plate at `PriceRow.lua`. Verify every `.lua` file of the repo is in the list
+- [x] 3.4 `wow-addon-design`. Verify:
   - "Price row" has the least distances of the sheet as a list, the plate of ours and why it is not the game's, and no light behind the price. "Two prices in the row" says 8 between names and sums, and that coins count where they are drawn
   - "The game's part before our own" has the lesson: **art of the game can have clear margins that no source tells, and they can differ with its size. Before something is lined up with its edge, measure it in a screenshot**
   - "Screenshot review" or the part about mockups has the other one: **a coin is drawn further right than the client tells, so a mockup with estimated widths does not prove that nothing touches. Take the measured widths from this sheet, and measure every pair**
   - `visual-means.md`: the margins of `common-dropdown-bg` as measured at two heights, and that the art of the gear is 17.5 by 16.7 in 24, 3 above the middle. `ui-templates.md`, "Options page": the order of the page Price Row, which is still full and ends at 571
-- [ ] 3.5 `wow-addon-coding`. Verify:
+- [x] 3.5 `wow-addon-coding`. Verify:
   - "New names of the game" from `design.md` are in `forever-api.md` with their sources, and `GetMoneyString` there says how its coins are written, and how far the drawn width differs from the told one, with the date of the measurement and that it was one size and three coins
   - `SKILL.md`: distances only in `ns.ROW_GAPS`; a sum of the row is measured and hung only with `ns.getCoinRoom`, in `ns.fillPriceRow`; the plate counts for the place; the number of locals of `PriceRow.lua` and `Options.lua`, measured anew; under "Tests" `tests/spacing_test.lua` with its own numbers, and that a stand-in for the game's money writes `|T`
-- [ ] 3.6 `wow-addon-development`: `lessons.md` gets an entry "2026-12-27: a row in which things touch" with the same four lines as the others: reported, what it was (measured in two screenshots), why it got through (the widths were estimated, the test asked only whether the frames overlap and not what is drawn, and its money had no coins, and the checks in the game were still open), and the rules of 3.4 and 3.5. The line of the smoke test about every size says how much has to be free. Verify `SKILL.md` says that both pages of the options are still full
-- [ ] 3.7 `openspec/changes/add-tsm-prices/tasks.md`, what the two screenshots have shown. **No box gets a tick, because neither shows a check in full.** Verify:
+- [x] 3.6 `wow-addon-development`: `lessons.md` gets an entry "2026-12-27: a row in which things touch" with the same four lines as the others: reported, what it was (measured in two screenshots), why it got through (the widths were estimated, the test asked only whether the frames overlap and not what is drawn, and its money had no coins, and the checks in the game were still open), and the rules of 3.4 and 3.5. The line of the smoke test about every size says how much has to be free. Verify `SKILL.md` says that both pages of the options are still full
+- [x] 3.7 `openspec/changes/add-tsm-prices/tasks.md`, what the two screenshots have shown. **No box gets a tick, because neither shows a check in full.** Verify:
   - 6.2 has at its end: "**Seen in part on 2026-12-27:** in a screenshot of v0.0.13-alpha two prices stand above combined bags, "Vendor" with 12 gold 80 silver 22 copper and "TSM" with 197 gold 17 silver 89 copper. Pointing, "Loading...", loot and the comparison with TSM's tooltip are not seen yet."
   - 6.6 has at its end: "**Seen in part on 2026-12-27:** both prices above combined and above separate bags at 100%. They overlapped and touched, which the change `space-price-row` fixes. The other sizes, 200% and 64% are not seen yet."
   - 1.1 says that its rest is void with `space-price-row`, and stays unticked until the change is archived
-- [ ] 3.8 `openspec/open-points.md`. Verify:
+- [x] 3.8 `openspec/open-points.md`. Verify:
   - "What comes next" has a point 9 for this change: the owner's words, what it does in short, that it is built and waits for a word about the release, and its looks 4.1 to 4.4. Point 8 has the same "Seen in part" as 3.7, says that the second price works in the game with the prices of TSM, that the layout had faults which point 9 fixes, that the rest of task 1.1 is void, and that a line for TSM's terms no longer fits below the switch, only at 571 below the signs. Its numbers about a higher box for the preview are marked as those of the old row
   - its row in the table of open checks and the new sum, counted with `grep -c "^- \[ \]"` in each `tasks.md`
   - its 18 assumptions under "Defaults the owner has not confirmed", of which 1 to 13 are what the player loses or is not told, with the main ones 1, 2, 6 and 9
   - "Archiving": this change is the sixteenth and last, and the table of void and changed checks from `proposal.md`
   - "Small things in the documents": the outdated heights and places in the build sheets of `add-highlight-row` and `add-tsm-prices`, with the parts that `proposal.md` names
-- [ ] 3.9 Verify `openspec validate --all --strict` passes, all checks pass, and `git diff` holds no local path and no name of a character
+- [x] 3.9 Verify `openspec validate --all --strict` passes, all checks pass, and `git diff` holds no local path and no name of a character
 
 ## 4. Looks in the game by the owner
 

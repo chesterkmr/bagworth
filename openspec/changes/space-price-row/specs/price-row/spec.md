@@ -168,8 +168,12 @@ Beside open bags the row SHALL stand 12 above them, with the left edges in line.
 The player SHALL be able to choose for each of the 19 signs whether it is in the row. At first Weapons, Armor, Consumables, Reagents, Recipes, Quest Items and the six rarities SHALL be in, and Left over, Key, Bags, Other gray items, Everything else, BoE and Soulbound SHALL be out. Their order SHALL be fixed. A sign that is taken out SHALL leave no gap. The choice SHALL count for all characters. Taking a sign out SHALL change no sum.
 
 #### Scenario: Taking one out
-- **WHEN** the player takes Recipes out
-- **THEN** Quest Items stands where Recipes was, and "Sell Price" shows the same sum as before
+- **WHEN** the row stands above combined bags with the 12 signs of the start, the sum is so wide that 11 signs need two lines too, for example 1,000 gold or more, and the player takes Recipes out
+- **THEN** the signs still stand in two lines, Quest Items stands where Recipes was, and "Sell Price" shows the same sum as before
+
+#### Scenario: One sign fewer, one line fewer
+- **WHEN** the row has one price of 8 gold 80 silver 22 copper and stands above combined bags with the 12 signs of the start, and the player takes Recipes out
+- **THEN** the other 11 signs stand in one line without a gap, the row is 38 high instead of 58, its lower edge is where it was, and "Sell Price" shows the same sum as before
 
 #### Scenario: All of them
 - **WHEN** the player puts all 19 into the row above combined bags

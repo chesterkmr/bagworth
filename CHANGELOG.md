@@ -1,3 +1,31 @@
+## v0.0.14-alpha (unreleased)
+
+For WoW Forever. **Nothing in the price row touches any more.** Coins, words, signs, rings and the gear have clear room around them, with one price and with two, above combined and above separate bags. In v0.0.13-alpha coins could lie over the rings, and signs could stick out of the row.
+
+If you update from v0.0.13-alpha, `/reload` is enough: this version has no new files. If you update from an older version, restart the game completely, because `/reload` may not load the files that have come since then.
+
+### The price row
+
+- **The same clear room** at every size and Text Size, and for large sums too.
+- **The price stands in the middle** below its name, and the gear in the middle of its line.
+- **The ground behind the row is new:** dark and flat, with a thin bronze line around it. The soft shadow and the darker spot behind the price are gone.
+
+### Switching the price from TSM off
+
+- **Click the gear at the right end of the row, then "Options".** The switch "TradeSkillMaster (TSM)" is now directly below "Size". Before, it was at the lower end of that page.
+- **It does the same as before,** and your choice is kept. The menu of the gear itself has no such switch.
+
+### What you should know
+
+- **The row is higher and stands a little further above the bags,** so it covers more of what is there. At size 100% and with normal letters, the 12 signs that are in the row at first now stand in two lines above combined bags, with one price and with two. Before, they stood in one line with a small price. Nothing in the game says so.
+- **The row reaches the minimap sooner.** With the game's interface at 100% it covers the lower edge of the minimap from about 61 slots in combined bags on. Before, it was about 72.
+- **With 121 to 130 slots in combined bags** and the game's interface at 100%, the row now stands left of the bags with one price too, and not only with two. With little room above the bags it also gets smaller sooner.
+- **Large sizes can have one more line of signs:** above combined bags 125% with two prices, and 150% with one small price.
+- **Above a separate bag,** three types and three rarities now stand in two lines and no longer in one.
+- **Above a separate bag the letters can be smaller than before,** at sizes from 110% on and at large Text Sizes. With two prices from about 100 gold on, neither of the two settings makes them larger there.
+- **Point at the sign itself.** The free strips above and below it no longer count as the sign.
+- **Above a separate bag there is a narrow gap** between the types and the rarities. When the mouse crosses it slowly, the bags look normal for a moment.
+
 ## v0.0.13-alpha
 
 For WoW Forever. **The price row can show a second price: the market value of your items, from the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short.** It stands below the vendor price, for everything in your bags or for the sign that you point at.

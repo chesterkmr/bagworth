@@ -29,3 +29,10 @@ Add an entry after every report from the game that our checks should have caught
 - **What it was (concluded, not yet confirmed in the game):** the overlays were shown in the right places, but behind the bag window. They were children of `UIParent`. The game raises a bag window when it opens, very likely by a number that `GetFrameLevel` does not tell.
 - **Why it got through:** the stand-in was kinder than the client. `tests/highlight_test.lua` added the raise to the level that an item button tells, so the overlays seemed to lie on top. It also asked for `UIParent` as their parent and so held on to the mistake. The checks of `highlight-bag-items` in the game were still open at every release.
 - **Rule:** a stand-in keeps apart what the client keeps apart, and a test checks what the player sees, not only the values that our code sets. See "Tests" and "Window" in `wow-addon-coding`.
+
+## 2026-12-27: a row in which things touch
+
+- **Reported:** in v0.0.13-alpha coins lie on the signs of the price row, with one price and with two, above combined and above separate bags. With two screenshots.
+- **What it was (measured in both screenshots):** the client draws a sum with three coins up to 8 further right than it tells. The plate was art of the game whose clear margins change with its height, so the lower signs stuck out of it by 4 to 5. And the art of the gear stands 3 above the middle of its frame.
+- **Why it got through:** the distances were planned with estimated widths. The test asked only whether the frames overlap, not what is drawn, and its money had no coins. The checks of `add-highlight-row` and `add-tsm-prices` in the game were still open at the release.
+- **Rule:** measure art and coins in a screenshot before anything is lined up with them, and let a test measure every pair of neighbours as the player sees it, with numbers of its own. See "Chosen direction" and "Screenshot review" in `wow-addon-design`, and "Window" and "Tests" in `wow-addon-coding`.

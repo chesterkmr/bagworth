@@ -35,11 +35,13 @@ Each is in `Dump/AtlasInfo.lua` and used by a Blizzard window that loads on Fore
 | `ui-damagemeters-header-bar` | 280x28 | Its header, same file `:15` |
 | `UI-HUD-CoolDownManager-Bar`, `ui-damagemeters-bar-shadowbg`, `ui-damagemeters-bar-shadowedge` | 124x10, 128x14, 128x14 | Bar, its groove and its edge, `Blizzard_DamageMeter/DamageMeterEntry.xml:21-29` |
 | `common-stat-bar-white`, `common-stat-bar-BG`, `common-stat-bar-Mask` | 480x30, 134x58, 134x58 | Rounded bar made for Forever, `Blizzard_SharedXML/Camelot/ProgressBars/ColoredProgressBar.xml` |
-| `common-dropdown-bg` | 68x68 | Menu background, `Blizzard_Menu/Mainline/MenuTemplates.lua:55` |
+| `common-dropdown-bg` | 68x68 | Menu background, `Blizzard_Menu/Mainline/MenuTemplates.lua:55`. **Its clear margins change with its height,** see below |
+| `common-dropdown-a-button-settings-shadowless` | 27x27 | A gear, `Blizzard_DamageMeter/DamageMeterSettingsDropdownButton.xml:6`. In a frame of 24 by 24 its art is 17.5 by 16.7, and the middle of the art is 3 above that of the frame (measured) |
 | `Options_List_Hover`, `Options_HorizontalDivider` | 187x21, 630x1 | Settings list, `Blizzard_Settings_Shared/Blizzard_CategoryList.lua:63`, `Blizzard_SettingsList.xml:19` |
 | `auctionhouse-itemicon-border-white` | 136x136 | Item border that takes a tint, `Blizzard_ItemButton/Mainline/ItemButtonTemplate.xml:43` |
 | `coin-gold`, `coin-silver`, `coin-copper` | 20x20 | Coins, `Blizzard_MoneyFrame/Shared/MoneyFrame.lua:350` |
 
+- **Measure the clear margins of an atlas before you line something up with its edge.** No source tells them. Measured on 2026-12-27 in two screenshots of v0.0.13-alpha: `common-dropdown-bg` was laid 3 beyond the price row above and below, as the game does it with its menus. With a row 54 high the inner side of its line was 3.4 below the upper edge of the row and 8.4 above the lower one, with a row 106 high 4 and 10.4. So no fixed number makes up for them. The plate of the price row is made of plain textures instead.
 - To find others, search `Dump/AtlasInfo.lua`, then the Blizzard source. The dump also lists art of windows that Forever never loads: check `AllowLoadGameType` in that window's `.toc`.
 - Atlases that come in quality colors, such as `bags-glow-green`, ignore the player's own colors (`Blizzard_Colors/Mainline/ColorManager.lua:154`). Tint white art instead. Exception: the glow on bag items in `Highlight.lua` uses them on purpose, so that it looks like the game's own glow on new items (decision 2 of `highlight-bag-items`). The preview on the options page draws the same glow.
 - Before a design depends on an atlas, let the owner look at it. This line shows one on a gray square; `/reload` removes it:
