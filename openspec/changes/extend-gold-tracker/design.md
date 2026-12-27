@@ -260,6 +260,7 @@ All but the first return at once while the window is closed. `LootWindow.lua` ca
 ## Risks / Trade-offs
 
 - **TSM's terms may forbid what this shows or saves.** → Nobody has read them (task 6.1 of `add-tsm-prices`). `ns.hasSecondValue` and `ns.getSecondPrice` are the only ways to it, so switching it off for good is one change, and `secondMore` in the saved file would have to be removed.
+  **Note of 2026-12-27:** settled in part with [`name-auction-prices`](../name-auction-prices/proposal.md). One page of the terms, `/public-data`, was read on that day, because the owner named it. What it says is in [its `research.md`](../name-auction-prices/research.md). Still open, and only for the owner: the Terms of Service, and whether prices that Baggregate asks from the player's own TSM addon fall under the same terms.
 - **A coin is drawn differently at other heights than was measured,** at 15 in the price row. → Checks 10.1 and 10.6. The rule has one place, `ns.getCoinRoom`.
 - **A click comes after a drag.** → Decision 15, check 10.2.
 - **The clear margins of the arrow beside "3 new" and of the X at 12 are not measured.** → Check 10.5. Both are one number each.

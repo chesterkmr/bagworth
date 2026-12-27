@@ -74,6 +74,7 @@ The order in the proposal of `space-price-row` stays, and **this change comes af
 - **More is saved:** the lines of the running session for each character, and those of 20 sessions for the account. A full list is about 58,000 characters, so all of them are at most 1.2 MB. Reading them in takes about 5 thousandths of a second (measured outside the game).
 - An older version of the addon leaves all of it alone, and this one notices if such a version has counted in between.
 - **TSM's terms for its price data are still unread** (task 6.1 of `add-tsm-prices`, only the owner can do it). This change shows values made from these prices in more places and keeps them in the saved file. If the terms forbid that, the switch, the second value and the saved values have to go again.
+  **Note of 2026-12-27:** settled in part with [`name-auction-prices`](../name-auction-prices/proposal.md). One page of the terms, `/public-data`, was read on that day, because the owner named it. What it says is in [its `research.md`](../name-auction-prices/research.md). Still open, and only for the owner: the Terms of Service, and whether prices that Baggregate asks from the player's own TSM addon fall under the same terms.
 - README.md, CHANGELOG.md, CLAUDE.md, three skills and `openspec/open-points.md`.
 
 ## Assumptions to confirm

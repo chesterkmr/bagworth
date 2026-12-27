@@ -1,3 +1,44 @@
+## v0.0.16-alpha (unreleased)
+
+For WoW Forever. **"TSM" is now called "Auction".** It is the same price as before: the market value from the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short. Point at "Auction", and a tooltip says what this price is and where it comes from.
+
+[Pricing data from TradeSkillMaster](https://tradeskillmaster.com).
+
+If you update from v0.0.15-alpha, `/reload` is enough: this version has no new files. If you update from an older version, restart the game completely, because `/reload` may not load the files that have come since then.
+
+### The new name
+
+- **"Auction" stands wherever "TSM" stood:** in the price row, in the gold tracker, in the list of loot and in the tooltip of a saved session.
+- **Both switches are called "Auction prices" now.** Before, they were called "TradeSkillMaster (TSM)". They are in the same places, and your choice is kept.
+- **Nothing else about the prices has changed,** neither what counts nor what is saved.
+
+### Pointing at "Auction"
+
+- **A light strip and a tooltip** answer in the price row, in the large gold tracker, and in the list of loot on top and above the amounts. The tooltip says what the price is, what is left out or counts at its vendor price, and where the prices come from.
+- **In the price row the tooltip waits for a moment,** so that it does not come each time the mouse crosses the line. If you rest there on your way to a sign, it comes too.
+- **The small gold tracker and a saved session** tell you the same in the tooltips that they have already. So does the tooltip of the price row while no bag is open.
+- **Beside both switches** stands "Pricing data from TradeSkillMaster (tradeskillmaster.com)" while you can use them.
+
+### Tooltips of the trackers
+
+- **They find room now.** Where the tooltip of a small tracker has no room below or above it, it hangs beside it and does not cover it. This goes for the gold tracker and for the XP tracker.
+
+### What you should know
+
+- **Nothing in the game says that "Auction" was called "TSM" before.**
+- **Nothing shows that you can point at "Auction".** Apart from the two switches, the source of the prices is named only when you do. The game cannot open the address.
+- **The word is English** in every language of the game.
+- **In the gold tracker "Auction" does not mean gold from your own auctions.** That does not count there, as before.
+- **The tooltip of an item in the list of loot** does not say where its price comes from.
+- **No tooltip says** whether a price is that of your realm or of your region, or how old it is. Only the switches say that the cut of the auction house is not taken off.
+- **"Unpriced" in the tooltips** also means items that TSM does not know.
+- **The tooltip about "Auction" has no amount.** That stands beside the word, as before.
+- **The tooltip of the small gold tracker is about twice as high** with auction prices.
+- **The word is longer than the old one.** So the gold tracker is a little wider at large Text Sizes. Above a single separate bag both prices in the row can be about 1% smaller. In a few cases the signs of the row take one more line, and the row may then stand beside the bags.
+- **With the largest letters** the tooltip can lie over a part of the list of loot, if there is no room beside it.
+- **While a switch is gray,** the reason stands beside it, and only its tooltip says where the prices come from.
+- **The row at the top of the page "Price Row"** does not answer when you point at "Auction".
+
 ## v0.0.15-alpha
 
 For WoW Forever. **The gold tracker now lists every coin and item that you loot, each with its time.** If you have the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short, it also shows what your loot is worth at the auction house. And in both trackers and both histories nothing touches any more.

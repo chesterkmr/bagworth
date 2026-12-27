@@ -4,7 +4,7 @@
 
 ## What Changes
 
-**Planned on 2026-12-27, not built yet.** The main session has looked at [mockup.html](mockup.html) as a picture and takes every recommendation of [build-sheet.md](build-sheet.md) as it stands. What the page `/public-data` says is in [research.md](research.md).
+**Planned and built on 2026-12-27, groups 1 to 4 of [tasks.md](tasks.md).** The owner's looks in the game, group 5, come after a release. The main session has looked at [mockup.html](mockup.html) as a picture and takes every recommendation of [build-sheet.md](build-sheet.md) as it stands. What the page `/public-data` says is in [research.md](research.md).
 
 - **"Auction" in place of "TSM"** in the price row, both forms of the gold tracker, the list of loot, its notes and the tooltip of a saved session. Both switches are called "Auction prices".
 - **A tooltip on pointing at "Auction"** says what the price is, that it is no promise, what is left out or counted at its vendor price, and then "Pricing data from TradeSkillMaster" and "tradeskillmaster.com". A light strip answers at once. In the price row the tooltip waits 0.3 seconds, because the mouse crosses that line on its way from sign to sign.

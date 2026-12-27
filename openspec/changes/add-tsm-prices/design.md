@@ -171,6 +171,8 @@ The price row was built for this. Its middle is a list of prices with one entry 
 | A credit in the row itself | The designer decides anew. The row has no room for a sentence |
 | No use in other addons, or only after asking | The version does not go out with this change until the owner has asked them |
 
+**Note of 2026-12-27:** settled in part with [`name-auction-prices`](../name-auction-prices/proposal.md). One page of the terms, `/public-data`, was read on that day, because the owner named it. What it says is in [its `research.md`](../name-auction-prices/research.md). The first three rows are answered with that change: the credit stands word for word in every place that shows a price, on pointing at it, and beside both switches. The last row stays open with the Terms of Service.
+
 **15. Fight and taint.** Only reading: no hook, no script and no written field of TSM or of the game. None of the functions of decision 2 is protected (Docs/`AddOnsDocumentation.lua:32, 98, 322`), and bags can change in a fight, so all of it also runs then. What TSM keeps in its caches because of our questions is its own data, and TSM is no secure code.
 
 ## What meets
