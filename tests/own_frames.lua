@@ -1198,11 +1198,31 @@ function standIns.openPlain(ns, width, height, tracker)
   return window
 end
 
+-- For issecretvalue. The client's documentation does not allow nil there: FrameScriptDocumentation.lua:287, 295
+function standIns.refuseNil(value)
+  if type(value) == "nil" then error("the game is asked whether nil is a hidden value", 3) end
+end
+
+-- A number that the game hides from addons. As in the client, an addon can only hand it on: every sum, comparison and
+-- text with it raises an error.
+local function refuse() error("attempt to perform arithmetic on a secret number value", 2) end
+local HIDDEN_NUMBER = require("ffi").metatype("struct { int unused; }", {
+  __add = refuse, __sub = refuse, __mul = refuse, __div = refuse, __mod = refuse, __pow = refuse, __unm = refuse,
+  __eq = refuse, __lt = refuse, __le = refuse, __concat = refuse, __tostring = refuse, __index = refuse,
+  __len = refuse, __call = refuse,
+})()
+function standIns.isHidden(value) -- for issecretvalue
+  standIns.refuseNil(value)
+  return rawequal(value, HIDDEN_NUMBER)
+end
+
 -- The game's shared tooltip, for the globals of a test. Also returns the tooltip itself, for take, read, update, see
 -- and showItem, with takenCount, how often a part of the addon has taken it. It stops the test when the addon writes a
 -- field of it, or hides it while it belongs to someone else, or when the client may break one of the two lines that say
 -- where the prices come from. Its width is 200 and its height that of its lines, 14 each and 20 more, unless the test
--- sets the fields width and height.
+-- sets the fields width and height. The field hides says what the game keeps from addons of that, as it may do once the
+-- tooltip has shown something hidden, such as an enemy in a fight: "width", "height" or "both". The test then needs
+-- standIns.isHidden as its issecretvalue.
 -- gold: what the test has as NORMAL_FONT_COLOR.
 function standIns.newTooltip(gold)
   -- WrapTextInColorCode: Blizzard_SharedXMLBase/Color.lua:68
@@ -1232,8 +1252,15 @@ function standIns.newTooltip(gold)
     local _, breaks = tooltip.text:gsub("\n", "")
     return tooltip.width or 200, tooltip.height or 14 * (breaks + 1) + 20
   end
-  function methods.GetWidth() return (getSize()) end
-  function methods.GetHeight() return (select(2, getSize())) end
+  local function hides(what) return tooltip.hides == what or tooltip.hides == "both" end
+  function methods.GetWidth()
+    local width = getSize()
+    return hides("width") and HIDDEN_NUMBER or width
+  end
+  function methods.GetHeight()
+    local _, height = getSize()
+    return hides("height") and HIDDEN_NUMBER or height
+  end
   -- Where the player sees one that hangs on a point: its left, right, upper and lower edge on the screen. The client
   -- pushes it onto the screen and holds it 25 below the upper edge: Blizzard_SharedXML/SharedTooltipTemplates.lua:14
   -- edgesOf: from addPlaces. The interface has the scale 1 here.
@@ -2162,11 +2189,6 @@ function standIns.newXPGlobals()
   }, character
 end
 
--- For issecretvalue. The client's documentation does not allow nil there: FrameScriptDocumentation.lua:287, 295
-function standIns.refuseNil(value)
-  if type(value) == "nil" then error("the game is asked whether nil is a hidden value", 3) end
-end
-
 -- The addon TradeSkillMaster, and what the game tells about it, for the globals of a test. It is not installed until
 -- the test says so. Also returns the addon:
 --   isInstalled, isSwitchedOn, isLoading, isLoaded: how the game has it
@@ -2254,10 +2276,7 @@ function standIns.newTSMGlobals()
       count("UnitGUID")
       return tsm.guid
     end,
-    issecretvalue = function(value) -- a test that hides the character has its own
-      standIns.refuseNil(value)
-      return false
-    end,
+    issecretvalue = standIns.isHidden, -- a test that hides the character has its own
     BATTLE_PET_SOURCE_3 = "Vendor", -- in front of the first of two prices
     -- Before it has loaded, there is no such table, or its functions raise errors. The addon has to know that.
     TSM_API = setmetatable({}, {

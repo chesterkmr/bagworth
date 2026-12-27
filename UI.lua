@@ -160,10 +160,11 @@ local hinted -- the last frame that got a tooltip from ns.addTooltip
 -- isNeeded: returns whether there is anything to say, left out if there always is. Asked before the tooltip is taken,
 -- because someone else may have it.
 -- delay: how many seconds the mouse has to stay on the frame before the tooltip comes, left out for at once.
+-- None comes while the player drags one of our windows or the price row, see ns.isDragging.
 -- Call this after the frame has set its own OnHide, which would otherwise replace the one here.
 function ns.addTooltip(frame, anchor, write, isNeeded, delay)
   local function show()
-    if isNeeded and not isNeeded() then
+    if ns.isDragging or isNeeded and not isNeeded() then
       ns.hideTooltip(frame)
       return
     end
@@ -175,10 +176,10 @@ function ns.addTooltip(frame, anchor, write, isNeeded, delay)
     end
     write()
     GameTooltip:Show()
+    hinted = frame -- before the next step, so that a drag ends the tooltip even if that one fails
     if settle then
       settle()
     end
-    hinted = frame
   end
   local visit = 0 -- goes up whenever the mouse comes or goes, because C_Timer.After cannot be taken back
   local function enter()
@@ -273,6 +274,10 @@ end
 
 local movableWindows = {} -- those that ns.placeWindow keeps apart
 
+-- Whether the player drags one of these windows or the price row, which sets this itself. The mouse can go on without
+-- the window then, for example at the edge of the screen, and come to something with a tooltip.
+ns.isDragging = false
+
 -- Lets the player drag the window with the left button. onMoved(window) runs when the drag has ended, also when the
 -- window was hidden in the middle of it. The field isBeingDragged is true until then.
 -- Call this after the window has set its own OnHide, which would otherwise replace the one here.
@@ -280,7 +285,7 @@ function ns.makeMovable(window, onMoved)
   local function stop()
     -- Only in the middle of a drag: the call alone may already count as "the player has placed this window".
     if not window.isBeingDragged then return end
-    window.isBeingDragged = false
+    window.isBeingDragged, ns.isDragging = false, false
     window:StopMovingOrSizing()
     onMoved(window)
   end
@@ -289,7 +294,7 @@ function ns.makeMovable(window, onMoved)
   window:SetMovable(true)
   window:RegisterForDrag("LeftButton")
   window:SetScript("OnDragStart", function()
-    window.isBeingDragged = true
+    window.isBeingDragged, ns.isDragging = true, true
     if hinted then -- not the window alone: the mouse may have slipped onto one of its buttons
       ns.hideTooltip(hinted)
     end
@@ -954,22 +959,24 @@ do -- so that the names in here are not in the way of the rest of the file
 
   -- Whether all of the tooltip has room at this place. What sticks out at another side the client pushes onto the
   -- screen, and nothing is covered by that.
-  -- edges: of the frame that it hangs on, from ns.measureFrame
-  local function hasRoom(edges, place)
+  -- width, height: of the tooltip. edges: of the frame that it hangs on, from ns.measureFrame
+  local function hasRoom(width, height, edges, place)
     local point, relativePoint, x, y = place[1], place[2], place[3], place[4]
     if point:find("BOTTOM") then -- above
-      return edges.top + y + GameTooltip:GetHeight() + KEPT_ABOVE_HINT <= UIParent:GetHeight()
+      return edges.top + y + height + KEPT_ABOVE_HINT <= UIParent:GetHeight()
     elseif relativePoint:find("BOTTOM") then -- below
-      return edges.bottom + y - GameTooltip:GetHeight() >= 0
+      return edges.bottom + y - height >= 0
     elseif point:find("RIGHT") then -- on the left
-      return edges.left + x - GameTooltip:GetWidth() >= 0
+      return edges.left + x - width >= 0
     end
-    return edges.right + x + GameTooltip:GetWidth() <= UIParent:GetWidth()
+    return edges.right + x + width <= UIParent:GetWidth()
   end
 
   -- Takes the tooltip for the frame and hangs it on another one, at the first of the places. Its size is known only
   -- once it is shown, so this returns the function that then moves it to the first place with room for all of it, as
-  -- ns.addTooltip takes it. If there is none, it stays, and the client pushes it over the other frame.
+  -- ns.addTooltip takes it. If there is none, it stays, and the client pushes it over the other frame. It also stays
+  -- while the game hides its size from addons, which it may do once the tooltip has shown something hidden, such as an
+  -- enemy in a fight. A sum or comparison with such a size raises an error, so issecretvalue has to come first.
   -- places: as above, those of a tracker if left out
   function ns.hangTooltip(frame, other, places)
     if not places then
@@ -982,10 +989,12 @@ do -- so that the names in here are not in the way of the rest of the file
     GameTooltip:SetOwner(frame, "ANCHOR_NONE")
     hang(places[1])
     return function()
+      local width, height = GameTooltip:GetWidth(), GameTooltip:GetHeight()
+      if issecretvalue(width) or issecretvalue(height) then return end
       local edges = ns.measureFrame(other)
       if not edges then return end -- the interface is being hidden, and the tooltip with it
       for index, place in ipairs(places) do
-        if hasRoom(edges, place) then
+        if hasRoom(width, height, edges, place) then
           if index > 1 then
             hang(place)
           end

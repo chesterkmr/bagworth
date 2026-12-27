@@ -715,7 +715,7 @@ end
 -- Ends the drag, if there is one, and keeps the place that the row has reached. Call arrange afterwards.
 local function stopDragging()
   if not isDragged then return end
-  isDragged = false
+  isDragged, ns.isDragging = false, false
   priceRow:StopMovingOrSizing()
   SetCursor(nil)
   local scale = priceRow:GetScale()
@@ -849,7 +849,7 @@ local isOnGrip = false -- whether the mouse is on it
 
 -- Both return nothing: otherwise the template would move the row as well.
 grip:SetOnDragStartCallback(function()
-  isDragged = true
+  isDragged, ns.isDragging = true, true
   ns.hideTooltip(grip)
   priceRow:StartMoving()
   pointAt(nil)
@@ -889,7 +889,7 @@ ns.addTooltip(grip, function() return ns.hangTooltip(grip, priceRow, { ABOVE, BE
   if priceRow.prices[2].name:IsShown() then
     ns.addAuctionLines(AUCTION_OF_BAGS, true)
   end
-end, function() return not isDragged end)
+end)
 
 -- The gear and its menu
 

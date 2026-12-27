@@ -2,8 +2,9 @@
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, opens the two pages of
 -- the addon in the game's options, clicks and points at what is on them, answers their questions, and looks at what
 -- they show and save and at what becomes of the other windows. Also at the ways to the pages, and in all windows and on
--- both pages at whether each place with a price from TradeSkillMaster says where that comes from. What the TOC lets the
--- game save is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
+-- both pages at whether each place with a price from TradeSkillMaster says where that comes from. And at the tooltips
+-- of these windows while the game hides their size and while something is dragged. What the TOC lets the game save is
+-- copied from one login to the next. The stand-ins stop the test at any global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -192,7 +193,6 @@ local function newGame(saved, arrival, fields, texts)
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = getTime, GetServerTime = function() return 1797854400 end,
     GetRealZoneText = function() return "Westfall" end, UnitName = function() return "Anna" end,
-    issecretvalue = function() return false end,
     C_Timer = { NewTicker = newTicker, After = after },
     ChatFrameUtil = strict("ChatFrameUtil", {
       DisplaySystemMessageInPrimary = function(text) table.insert(game.chat, text) end,
@@ -226,7 +226,7 @@ local function newGame(saved, arrival, fields, texts)
       ItemBind = strict("Enum.ItemBind", { None = 0, OnEquip = 2, OnUse = 3 }),
     }),
     C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
-    NineSliceUtil = { UpdateCornerCropping = doNothing },
+    NineSliceUtil = { UpdateCornerCropping = doNothing }, SetCursor = doNothing,
     hooksecurefunc = hook,
   }
   for quality, name in pairs(QUALITY_NAMES) do globals["ITEM_QUALITY" .. quality .. "_DESC"] = name end
@@ -470,7 +470,11 @@ local function newGame(saved, arrival, fields, texts)
     return ("%g %g %g"):format((getLineHeight(game.BaggregateTracker.title)), (getLineHeight(ns.priceRow.name)),
       (getLineHeight(text)))
   end
-  game.tooltip = tooltip.read
+  game.tooltip, game.updateTooltip = tooltip.read, tooltip.update
+  -- How large the client makes it from now on, and what of that it hides from addons, see newTooltip
+  function game.sizeTooltip(width, height, hides)
+    tooltip.width, tooltip.height, tooltip.hides = width, height, hides
+  end
 
   -- The pages
 
@@ -2669,6 +2673,175 @@ do
       end
     end
   end
+end
+
+-- The tooltips that look for a place with room: while the game hides their size, and while something is dragged
+
+-- hangs: the first of the places at which the tooltip hangs, by decision 3 of name-auction-prices. window: the one that
+-- a drag moves which begins there, nil for none. find: returns what the player points at.
+local BELOW, ABOVE = "TOPLEFT at BOTTOMLEFT 4 -4 ", "BOTTOMLEFT at TOPLEFT 4 6 "
+local BESIDE, ON_THE_ROW = "TOPLEFT at TOPRIGHT 4 0 ", "BOTTOM at TOP 0 6 "
+local function findListButton(game)
+  for _, object in ipairs(game.created) do
+    if object.frameType == "Button" and object.width == 20 and object:IsVisible() then return object end
+  end
+  error("there is no list button")
+end
+local IN_LARGE = {
+  { name = "the line of the gold tracker", window = "BaggregateTracker",
+    find = function(game) return findAuctions(game, game.BaggregateTracker.secondLine)[1] end },
+  { name = "the row of the gold tracker", window = "BaggregateTracker",
+    find = function(game) return findAuctions(game, game.BaggregateTracker.body)[1] end },
+  { name = "the list button", window = "BaggregateTracker", find = findListButton },
+  { name = "the line of the list of loot", window = "BaggregateLoot", hangs = BESIDE,
+    find = function(game) return findAuctions(game, game.BaggregateLoot.secondLine)[1] end },
+  { name = "the heading of the list of loot", window = "BaggregateLoot", hangs = BESIDE,
+    find = function(game)
+      local texts = findAuctions(game, game.BaggregateLoot)
+      return texts[1].parent == game.BaggregateLoot.secondLine and texts[2] or texts[1]
+    end },
+  { name = "the row without a bag", window = "BaggregatePriceRow", hangs = ON_THE_ROW,
+    find = function(game) return game.BaggregatePriceRow.middle end },
+}
+local IN_SMALL = {
+  { name = "the small gold tracker", window = "BaggregateTracker",
+    find = function(game) return game.BaggregateTracker.number end },
+  { name = "the play button of the gold tracker", window = "BaggregateTracker",
+    find = function(game) return game.BaggregateTracker.playButton end },
+  { name = "the small XP tracker", window = "BaggregateXP", find = function(game) return game.BaggregateXP.number end },
+  { name = "the play button of the XP tracker", window = "BaggregateXP",
+    find = function(game) return game.BaggregateXP.playButton end },
+}
+local ABOVE_THE_BAGS = { name = "the row above the bags", hangs = ON_THE_ROW,
+  find = function(game) return findAuctions(game, game.BaggregatePriceRow)[1] end }
+
+-- Opens both trackers with a session each, the list of loot and the price row, with nothing over the other. top: the
+-- upper edge of the trackers
+local function openHanging(top)
+  local game = openTSMPage("works", { character = {
+    session = newGoldSession(), xpSession = newXPSession(),
+    trackerWindow = { isOpen = false }, xpWindow = { isOpen = false }, -- until TSM is there
+  } })
+  game.options.close()
+  game.type("tracker")
+  game.type("xp")
+  game.clickList()
+  game.drag(game.BaggregateTracker, 16, top)
+  game.drag(game.BaggregateXP, 300, top)
+  game.drag(game.BaggregateLoot, 562, 760)
+  game.type("")
+  return game
+end
+-- Begins a drag of this window. Returns what ends it.
+local function pickUp(game, name)
+  local window = game[name]
+  assert(window:IsVisible(), name .. " is closed")
+  local part = window
+  if name == "BaggregatePriceRow" then
+    for _, object in ipairs(game.created) do
+      if object.template == "PanelDragBarTemplate" and object.parent == window then part = object end
+    end
+    assert(part ~= window and part:IsVisible(), "the row cannot be dragged")
+  end
+  part.scripts.OnDragStart(part, "LeftButton")
+  expectEqual(name .. " follows the mouse", window.isMoving, true)
+  return function()
+    part.scripts.OnDragStop(part)
+    expectEqual(name .. " follows the mouse no more", window.isMoving, false)
+  end
+end
+
+-- "Hidden size": then each hangs at its first place, whatever room that has, and nothing raises an error.
+-- It still goes when the mouse leaves and at a drag, and comes back with the next pointing. hides: what is hidden
+for _, hides in ipairs({ "width", "height", "both" }) do
+  for top, side in pairs({ [760] = BELOW, [400] = ABOVE }) do
+    local game = openHanging(top)
+    game.sizeTooltip(900, 700, hides) -- so large that no place of a tracker would have room for it
+    local function expectAtFirst(place)
+      local name = ("%s, hidden %s, trackers up to %d"):format(place.name, hides, top)
+      local object, first = place.find(game), place.hangs or side
+      local text = readAt(game, object)
+      expectEqual("the place at " .. name, text:sub(1, #first), first)
+      for _ = 1, 2 do
+        game.updateTooltip()
+        expectEqual("a moment later at " .. name, game.tooltip(), text)
+      end
+      game.pointer.leave()
+      expectEqual("the mouse has left " .. name, game.tooltip(), "")
+      if not place.window then return end
+      expectEqual("again at " .. name, readAt(game, object), text)
+      local letGo = pickUp(game, place.window)
+      expectEqual("a drag of " .. name, game.tooltip(), "")
+      letGo()
+      game.pointer.leave()
+      expectEqual("after a drag of " .. name, readAt(game, object):sub(1, #first), first)
+      game.pointer.leave()
+    end
+    for _, place in ipairs(IN_LARGE) do expectAtFirst(place) end
+    game.clickArrow(game.BaggregateTracker, "Minimize")
+    game.clickArrow(game.BaggregateXP, "Minimize")
+    for _, place in ipairs(IN_SMALL) do expectAtFirst(place) end
+    game.openBag(true)
+    expectAtFirst(ABOVE_THE_BAGS)
+  end
+end
+
+do -- When the client fails at the place, a drag still ends the tooltip.
+  local game = openHanging(760)
+  game.sizeTooltip({}, {}) -- nothing that a sum takes
+  local line = findAuctions(game, game.BaggregateTracker.secondLine)[1]
+  assert(not pcall(game.pointer.move, line), "there was no error")
+  assert(game.tooltip() ~= "", "there is no tooltip")
+  pickUp(game, "BaggregateTracker")
+  expectEqual("a drag after an error", game.tooltip(), "")
+end
+
+-- In the middle of a drag the mouse goes on without the window, as at the edge of the screen, and crosses what has a
+-- tooltip. None comes before the next pointing after the drag. dragged: the window that the player drags
+for _, isSmall in ipairs({ false, true }) do
+  for _, dragged in ipairs({ "BaggregateTracker", "BaggregateXP", "BaggregateLoot", "BaggregatePriceRow" }) do
+    local game = openHanging(760)
+    if isSmall then
+      game.clickArrow(game.BaggregateTracker, "Minimize")
+      game.clickArrow(game.BaggregateXP, "Minimize")
+    end
+    for _, place in ipairs(isSmall and IN_SMALL or IN_LARGE) do
+      local name = ("%s while %s is dragged"):format(place.name, dragged)
+      local object = place.find(game)
+      local letGo = pickUp(game, dragged)
+      expectEqual(name, readAt(game, object), "")
+      game.updateTooltip()
+      expectEqual(name .. ", a moment later", game.tooltip(), "")
+      letGo()
+      game.pass(1)
+      expectEqual(name .. ", let go", game.tooltip(), "")
+      game.pointer.leave()
+      assert(readAt(game, object) ~= "", "no tooltip after the drag: " .. name)
+      game.pointer.leave()
+    end
+  end
+end
+do -- the same for the line of the row beside open bags, whose tooltip comes later
+  local game = openHanging(760)
+  game.openBag(true)
+  local line = ABOVE_THE_BAGS.find(game)
+  for _, name in ipairs({ "BaggregateTracker", "BaggregateXP", "BaggregateLoot" }) do
+    local letGo = pickUp(game, name)
+    expectEqual("the row above the bags while " .. name .. " is dragged", readAt(game, line), "")
+    game.pointer.leave()
+    letGo()
+    game.pointer.move(line)
+    game.pass(0.1)
+    letGo = pickUp(game, name)
+    game.pass(1)
+    expectEqual("a drag of " .. name .. " in the 0.3 seconds", game.tooltip(), "")
+    letGo()
+    game.pointer.leave()
+  end
+  -- A window that is closed in the middle of its drag ends it.
+  pickUp(game, "BaggregateTracker")
+  game.type("tracker")
+  assert(readAt(game, line) ~= "", "no tooltip after a window was closed in the middle of a drag")
 end
 
 -- The questions
