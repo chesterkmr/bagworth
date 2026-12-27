@@ -58,7 +58,8 @@ local function savedSession(fields)
 end
 
 -- saved: { character, account }, the two saved tables, scale, the game's Text Size, 1 if left out, zone and instance,
--- where the character is, Duskwood if left out, and hasCoins, true for a test that wants coins and not only letters.
+-- where the character is, Duskwood if left out, hasCoins, true for a test that wants coins and not only letters, and
+-- broken, the name of a function of Earnings.lua that raises an error.
 -- now: what GetTime starts at.
 -- arrival: "login", "reload", or "loading" for a game that is still behind its first loading screen.
 -- texts: texts of the client to use instead of the usual ones.
@@ -66,6 +67,7 @@ end
 local function newGame(saved, now, arrival, texts, prices)
   local game = { sounds = {}, chat = {}, isColorblind = false, prices = prices or {}, asked = 0, texts = 0 }
   game.scale, game.hasCoins = saved and saved.scale or 1, saved and saved.hasCoins
+  game.errors = 0 -- raised by it while the game was calling the addon for an event
   game.player, game.serverTime = "Anna", TUESDAY -- a test can change them at any time, and where the character is
   game.zone, game.instance = saved and saved.zone or "Duskwood", saved and saved.instance
   local tickers, callbacks = {}, {}
@@ -213,11 +215,26 @@ local function newGame(saved, now, arrival, texts, prices)
     return price, 0 -- a Poor item
   end
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
+  local broken = saved and saved.broken
+  if broken then
+    assert(ns[broken], "there is no function " .. broken)
+    ns[broken] = function() error("broken by the test") end
+  end
 
   function game.fire(event, ...)
     for index = 1, #created do
       local frame = created[index]
-      if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
+      if frame.events[event] then
+        if broken then -- the client shows an error and goes on with the next frame
+          local isWithoutError, message = pcall(frame.scripts.OnEvent, frame, event, ...)
+          if not isWithoutError then
+            assert(message:find("broken by the test", 1, true), message)
+            game.errors = game.errors + 1
+          end
+        else
+          frame.scripts.OnEvent(frame, event, ...)
+        end
+      end
     end
   end
 
@@ -243,6 +260,13 @@ local function newGame(saved, now, arrival, texts, prices)
 
   -- The session itself, for what only loot can change.
   function game.session() return globals.BaggregateCharacterDB.session end
+
+  function game.entry(place) return globals.BaggregateDB.history[place] end
+  -- The lines of the session, or those of the entry at this place of the history. "none" if it has no list
+  function game.lines(place)
+    local lines = (place and game.entry(place) or game.session()).lines
+    return lines and table.concat(lines, "\n") or "none"
+  end
 
   function game.savedWindow() return standIns.listFields(globals.BaggregateCharacterDB.trackerWindow) end
 
@@ -2049,6 +2073,212 @@ do
   end
 end
 
+-- The lines of the session. What they may look like and what happens to damaged ones is in tests/earnings_test.lua.
+
+local CLOTH_PART, SWORD_PART = "item:2589::::::::1:1491:::::::::", "item:2488::::::::1:1491:::::::::"
+
+-- Each line: seconds after TUESDAY, and the rest of the line
+local function expectIncomes(name, actual, ...)
+  local lines = {}
+  for index, line in ipairs({ ... }) do lines[index] = TUESDAY + line[1] .. " " .. line[2] end
+  expectEqual(name .. ", lines", actual, table.concat(lines, "\n"))
+end
+
+for language, texts in pairs({ English = ENGLISH, Russian = RUSSIAN }) do
+  for _, form in ipairs({ "large", "small", "closed" }) do
+    local at = (", %s, window %s"):format(language, form)
+    local game = newGame(nil, 1000, "login", texts, { [CLOTH] = 13 })
+    game.type("tracker")
+    game.press("Start")
+    if form == "small" then game.clickArrow("Minimize") end
+    if form == "closed" then game.close() end
+    expectIncomes("just started" .. at, game.lines())
+    game.serverTime = TUESDAY + 5
+    game.lootCoins(3, 8)
+    game.lootItem(CLOTH, 5)
+    game.lootItem(SWORD, 2)
+    game.serverTime = TUESDAY + 9
+    game.anotherLoots(SWORD)
+    game.lootItem(CLOTH)
+    local first, second = { 5, "308" }, { 5, "65 - 5 " .. CLOTH_PART }
+    local fourth, fifth = { 9, "200 s" }, { 9, "13 - 1 " .. CLOTH_PART }
+    expectIncomes("loot" .. at, game.lines(), first, second, { 5, "? - 2 " .. SWORD_PART }, fourth, fifth)
+
+    game.serverTime = TUESDAY + 20
+    game.arrive(SWORD, 200)
+    game.nextFrame()
+    expectIncomes("a price later" .. at, game.lines(), first, second, { 5, "400 - 2 " .. SWORD_PART }, fourth, fifth)
+    expectEqual("loot, amounts" .. at, game.session().coins .. " " .. game.session().items, "508 478")
+  end
+end
+
+do -- "Not counted", a pause, and "Hidden message"
+  local game = newGame(nil, 1000, "login", nil, { [CLOTH] = 13 })
+  game.type("tracker")
+  game.press("Start")
+  game.lootCoins(1, 0)
+  for _, message in ipairs({
+    "You receive item: " .. CLOTH, "You create: " .. CLOTH .. ".", "Berta receives loot: " .. CLOTH .. ".",
+  }) do
+    game.fire("CHAT_MSG_LOOT", message)
+  end
+  game.fire("CHAT_MSG_MONEY", "Berta loots 5 Silver.")
+  game.fire("CHAT_MSG_MONEY", "Received 50 Silver.")
+  expectIncomes("what is no loot", game.lines(), { 0, "100" })
+
+  game.press("Pause")
+  game.lootCoins(2, 0)
+  game.lootItem(CLOTH)
+  expectIncomes("loot while paused", game.lines(), { 0, "100" })
+  game.press("Resume")
+  game.serverTime = TUESDAY + 60
+  game.lootItem(CLOTH)
+  expectIncomes("loot after a pause", game.lines(), { 0, "100" }, { 60, "13 - 1 " .. CLOTH_PART })
+
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  game.fire("CHAT_MSG_MONEY", HIDDEN)
+  game.fire("CHAT_MSG_MONEY", "You loot 5 Silver (1 Silver deposited to guild bank)")
+  expectIncomes("hidden and unreadable loot", game.lines(), { 0, "100" }, { 60, "13 - 1 " .. CLOTH_PART })
+  expectEqual("hidden and unreadable loot, words", game.words(), INCOMPLETE .. " | Sell Price | Pause")
+end
+
+do -- where only coins count
+  local game = newGame(nil, 1000, "login", KOREAN, { [CLOTH] = 13 })
+  game.type("tracker")
+  game.press("Start")
+  game.lootItem(CLOTH)
+  game.lootCoins(3, 8)
+  expectIncomes("only coins", game.lines(), { 0, "308" })
+end
+
+-- A login and a reload in between, with an item that waits. knownAt: when the game knows its price
+for _, arrival in ipairs({ "login", "reload" }) do
+  for _, knownAt in ipairs({ "at once", "later" }) do
+    local at = (", %s, price known %s"):format(arrival, knownAt)
+    local game = newWaiting()
+    game.lootCoins(3, 8)
+    game = newGame(game.leave(), 5, arrival, nil, { [SWORD] = knownAt == "at once" and 200 or nil })
+    game.serverTime = TUESDAY + 100
+    if knownAt == "later" then
+      expectIncomes("after a login" .. at, game.lines(), { 0, "? - 2 " .. SWORD_PART }, { 0, "308" })
+      game.arrive(SWORD, 200)
+      game.nextFrame()
+    end
+    expectIncomes("the price after a login" .. at, game.lines(), { 0, "400 - 2 " .. SWORD_PART }, { 0, "308" })
+    if arrival == "login" then game.press("Resume") end
+    game.lootItem(SWORD)
+    expectIncomes("loot after a login" .. at, game.lines(), { 0, "400 - 2 " .. SWORD_PART }, { 0, "308" },
+      { 100, "200 - 1 " .. SWORD_PART })
+    expectEqual("loot after a login, not listed" .. at, game.session().isUnlisted, nil)
+    expectEqual("loot after a login, values" .. at, game.values(), "-- | 00:00:00 | 3s 8c | 6s | 9s 8c")
+  end
+end
+
+do -- "Running during the update"
+  local game = newGame(savedSession({ activeSeconds = 1800, coins = 40000 }), 1000, "login")
+  game.press("Resume")
+  game.lootCoins(2, 0)
+  expectEqual("running during the update, values", game.values(), "8g 4s | 00:30:00 | 4g 2s | 0c | 4g 2s")
+  expectIncomes("running during the update", game.lines(), { 0, "200" })
+  expectEqual("running during the update, not listed", game.session().isUnlisted, true)
+  game.press("Reset")
+  expectEqual("running during the update, history", game.history(), TUESDAY .. " nil Anna 1800 40200")
+  expectIncomes("running during the update, saved", game.lines(1), { 0, "200" })
+  expectEqual("running during the update, not listed in the history", game.entry(1).isUnlisted, true)
+end
+
+do -- Reset that saves, then one that does not, and the 21st list
+  local history = {}
+  for index = 1, 20 do
+    history[index] = { startedAt = MONDAY - index, character = "Anna", seconds = 60, copper = 100, lines = { "1 100" } }
+  end
+  local saved = { account = { history = history } }
+  local game = newGame(saved, 1000, "login", nil, { [CLOTH] = 13 })
+  local before = game.history()
+  game.type("tracker")
+  game.press("Start")
+  game.lootCoins(3, 8)
+  game.pass(59)
+  game.press("Reset")
+  expectEqual("Reset that saves nothing, history", game.history(), before)
+  expectEqual("Reset that saves nothing, the last list", game.lines(20), "1 100")
+
+  game.press("Start")
+  expectIncomes("the session after it", game.lines())
+  game.lootCoins(5, 0)
+  game.lootItem(CLOTH)
+  game.lootItem(SWORD)
+  game.pass(60)
+  game.press("Reset")
+  expectEqual("Reset that saves, history", game.history(), TUESDAY .. " Duskwood Anna 60 513 incomplete, " .. before)
+  expectIncomes("Reset that saves", game.lines(1), { 0, "500" }, { 0, "13 - 1 " .. CLOTH_PART },
+    { 0, "? - 1 " .. SWORD_PART })
+  expectEqual("Reset that saves, the 20th list", game.lines(20), "1 100")
+  expectEqual("Reset that saves, the 21st list", game.lines(21), "none")
+  expectEqual("Reset that saves, whether it is dropped", game.entry(21).isDropped, true)
+  expectEqual("the lists after a login", newGame(game.leave(), 1000, "login").lines(1), game.lines(1))
+end
+
+-- An error in the lines costs lines, never an amount: the same session with each of these functions broken in turn,
+-- and once with none. false: none
+for _, broken in ipairs({ false, "readLine", "moveLines", "limitLists" }) do
+  local at = broken and ", with an error in " .. broken or ", without an error"
+  local prices = { [CLOTH] = 13 }
+  local function relog(game, arrival)
+    local saved = game.leave()
+    saved.zone, saved.instance, saved.broken = "The Barrens", { "Wailing Caverns", "party" }, broken
+    game = newGame(saved, 1000, arrival, nil, prices)
+    expectEqual("errors after a " .. arrival .. at, game.errors, broken == "readLine" and 1 or 0)
+    expectEqual("open after a " .. arrival .. at, game.isOpen(), true)
+    return game
+  end
+
+  local game = newGame({ broken = broken }, 1000, "login", nil, prices)
+  game.type("tracker")
+  game.press("Start")
+  game.lootCoins(3, 8)
+  game.lootItem(CLOTH, 5)
+  game.lootItem(SWORD, 2)
+  game.pass(100)
+  game = relog(game, "reload") -- it goes on, and has to hear the next loot
+  game.pass(1000)
+  game.shareCoins(2)
+  game.lootItem(CLOTH)
+  game.arrive(SWORD, 200)
+  game.nextFrame()
+  expect("after a reload" .. at, game, "32s 26c | 00:01:40 | 5s 8c | 4s 78c | 9s 86c",
+    GROUP_SHARE .. " | Sell Price | Pause", "light")
+  game = relog(game, "login")
+  game.press("Resume")
+  game.lootCoins(10, 0)
+  game.pass(400)
+  game.prices[SWORD] = nil
+  game.lootItem(SWORD)
+  game.arrive(SWORD, 200)
+  game.tick()
+  expect("before Reset" .. at, game, "47s 66c | 00:25:00 | 15s 8c | 4s 78c | 19s 86c",
+    GROUP_SHARE .. " | " .. LOADING .. " | Pause", "light, dimmed")
+
+  -- The client shows the error, and the click has done everything that comes before it.
+  local isWithoutError, message = pcall(game.press, "Reset")
+  local isBrokenAtReset = broken == "moveLines" or broken == "limitLists"
+  expectEqual("whether Reset has no error" .. at, isWithoutError, not isBrokenAtReset)
+  assert(isWithoutError or message:find("broken by the test", 1, true), message)
+  local entry = TUESDAY .. " Wailing Caverns Anna 1500 2186"
+  expectEqual("history" .. at, game.history(), entry)
+  expectEqual("zones" .. at, game.savedZones(), "Wailing Caverns party 1400, Duskwood 100")
+  expect("after Reset" .. at, game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
+  expectEqual("listens to after Reset" .. at, game.listens(), "")
+  expectEqual("the session after Reset" .. at, game.session(), nil)
+
+  game.press("Start")
+  game.lootCoins(5, 0)
+  game.pass(60)
+  pcall(game.press, "Reset")
+  expectEqual("the next session" .. at, game.history(), TUESDAY .. " Wailing Caverns Anna 60 500, " .. entry)
+  expect("after the next Reset" .. at, game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
+end
+
 -- Switched off and on
 
 local OFF_LINE = "Baggregate: The gold tracker is switched off. Switch it on again with /baggregate options."
@@ -2074,8 +2304,8 @@ for _, isClosed in ipairs({ false, true }) do
     game.switch(false)
     expectOff("switched off" .. at, game)
     expectEqual("the session" .. at, (standIns.listFields(game.session()):gsub("table: [^,]+", "{}")),
-      "activeSeconds 70.5, coins 500, inZone 1, isIncomplete false, items 0, startedAt " .. TUESDAY
-        .. ", waiting {}, zone Duskwood, zonedSeconds 70.5, zones {}")
+      "activeSeconds 70.5, coins 500, inZone 1, isIncomplete false, items 0, lines {}, listed 500, startedAt "
+        .. TUESDAY .. ", waiting {}, zone Duskwood, zonedSeconds 70.5, zones {}")
 
     game.lootCoins(3, 0)
     game.lootItem(CLOTH)

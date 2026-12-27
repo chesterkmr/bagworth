@@ -1,7 +1,9 @@
 -- The tracker window: the gold per hour of a farming session that the player starts, pauses and resets.
 -- Keeps and draws the session of this character and listens to the loot messages. Earnings.lua reads them and counts
--- time and gold, and the parts that look as in the other windows come from UI.lua. Reset saves the session to the
--- history.
+-- time and gold and writes a line for each income, and the parts that look as in the other windows come from UI.lua.
+-- Reset saves the session to the history.
+-- In this order: the amounts, then the lines, then the drawing. So an error in a line costs what stands behind it, and
+-- never an amount.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -257,10 +259,7 @@ local function queueCount()
 end
 
 local function countCoins(copper, isShare)
-  session.coins = session.coins + copper
-  if isShare then
-    session.hasShare = true
-  end
+  ns.addCoins(session, copper, isShare, GetServerTime())
   if tracker:IsVisible() then
     drawAmounts(GetTime())
     coins.flash:Restart()
@@ -282,7 +281,7 @@ local function onLootMessage(event, text)
   elseif event == "CHAT_MSG_LOOT" then
     local link, count = reader.readItem(text)
     if link then
-      ns.addItem(session, link, count)
+      ns.addItem(session, link, count, GetServerTime())
       countWaiting()
     end
   else
@@ -336,14 +335,17 @@ resetButton:SetScript("OnClick", function()
     ns.addEntry(BaggregateDB.history, entry)
   end
   -- Cleared only now, so that an error above does not lose the session.
+  local finished = session
   session = nil
   BaggregateCharacterDB.session = nil
   afterReset = ns.AFTER_RESET[entry and "saved" or reason] or TOO_LITTLE
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()
-  if entry then
-    ns.showSaved(entry) -- last, so that an error in the history window cannot disturb the tracker
+  if entry then -- last, so that an error in the lines or in the history window cannot disturb the tracker
+    ns.moveLines(entry, finished)
+    ns.limitLists(BaggregateDB.history, entry)
+    ns.showSaved(entry)
   end
 end)
 
@@ -417,8 +419,9 @@ end
 -- The saved session
 
 -- A damaged session counts as none instead of raising an error. One from v0.0.1-alpha is not damaged: it only has no
--- startedAt and no zone. One from v0.0.7-alpha or before has no zones, inZone and zonedSeconds: never ask for them
--- here, or the update would lose the session.
+-- startedAt and no zone. One from v0.0.7-alpha or before has no zones, inZone and zonedSeconds, and one from
+-- v0.0.14-alpha or before no lines and none of their marks: never ask for them here, or the update would lose the
+-- session. ns.reopenLines sees to damaged lines.
 local function isUsable(saved)
   if type(saved) ~= "table" or type(saved.waiting) ~= "table" then return false end
   for link, count in pairs(saved.waiting) do
@@ -427,20 +430,32 @@ local function isUsable(saved)
   return type(saved.activeSeconds) == "number" and type(saved.coins) == "number" and type(saved.items) == "number"
 end
 
+-- Returns whether there is a session that reopenLines has to go over.
 local function openSaved(isLogin, isReload)
   -- Any other loading screen: the session just goes on.
-  if not isLogin and not isReload then return end
+  if not isLogin and not isReload then return false end
 
   local saved = BaggregateCharacterDB.session
   if isUsable(saved) then
     ns.reopenSession(saved, GetTime(), isReload)
     session = saved
-    countWaiting() -- first, so that nothing moves when the window opens
+    listen()
   end
   ns.openAsLeft(tracker, "trackerWindow", session ~= nil)
   if ns.isOff(tracker) then
     stop() -- v0.0.5-alpha does not know the switch and may have left the session running
   end
+  return session ~= nil
+end
+
+-- The lines of the saved session, and only then the prices that have arrived meanwhile, because the lines have to be
+-- as they were saved. Comes after everything else of a login, so that an error in a line costs neither the window, nor
+-- the zone, nor what is looted from now on. An item that is not counted here goes on waiting.
+local function reopenLines()
+  ns.reopenLines(session)
+  ns.countWaiting(session, ns.getVendorPrice) -- not countWaiting: the window is open already, and nothing may light up
+  listen()
+  measureAndDraw()
 end
 
 -- PLAYER_ENTERING_WORLD comes after ADDON_LOADED, so UI.lua has seen to the saved table by then.
@@ -448,9 +463,12 @@ eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("PLAYER_LOGOUT") -- also before a reload
 eventFrame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_ENTERING_WORLD" then
-    openSaved(...)
+    local isReopened = openSaved(...)
     if session and session.runningSince then -- only now, because openSaved may have paused it
       ns.enterZone(session, GetTime(), ns.getZone())
+    end
+    if isReopened then
+      reopenLines()
     end
   elseif event == "ZONE_CHANGED_NEW_AREA" then
     ns.enterZone(session, GetTime(), ns.getZone())

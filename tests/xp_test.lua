@@ -1417,7 +1417,9 @@ do
   local new = game.leave()
   expectEqual("after the update: XP session", new.character.xpSession, nil)
   old.character.trackerWindow, old.character.xpWindow = { isOpen = true }, { isOpen = false }
-  old.account.xpHistory = {} -- all that is new
+  -- All that is new
+  old.account.xpHistory, old.character.session = {}, copy(GOLD_SESSION)
+  old.character.session.lines, old.character.session.listed, old.character.session.isUnlisted = {}, 15000, true
   expectSameTable("after the update", old, new)
 end
 

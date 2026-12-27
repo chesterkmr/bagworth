@@ -1,12 +1,13 @@
 -- Counts what a farming session brought in: its time, its gold per hour and the items waiting for a price.
 -- Also decides what the history keeps of it, does the same for the XP of an XP session, counts how much of the time was
 -- spent in which zone, says which sessions of the XP history are compared and which session of each history is the
--- best, and reads the messages in which the game reports loot and kills.
+-- best, and reads the messages in which the game reports loot and kills. For a farming session it also keeps a list
+-- with one line for each income.
 -- Pure Lua: no WoW globals here. Time, zones, prices and the client's texts are passed in, so all of it can be tested
 -- outside the game.
 --
 -- A session is { activeSeconds, runningSince, coins, items, waiting, isIncomplete, hasShare, startedAt, zone, zones,
--- inZone, zonedSeconds }.
+-- inZone, zonedSeconds, lines, isCut, isUnlisted, listed, secondMissed }.
 -- The game saves it, so it holds only plain values. Amounts are in copper.
 -- "now" is in seconds, may have fractions, and comes from a clock that only runs forward during one login.
 -- It is unrelated to the clock of the last login, so a saved runningSince is never compared with it.
@@ -25,12 +26,29 @@
 --   zonedSeconds: activeSeconds at the last time that zones was brought up to date
 --     A session that was started with v0.0.7-alpha or before, or in which such a version has counted, has none of these
 --     three and never gets them: half a list would name the wrong zone.
+--   lines: one text for each income, the oldest first and at most 1,000. Their place is their order, never the time,
+--     because the clock of the game may go back. No amount ever comes from them.
+--       "<time> <copper>": coins, with " s" at the end for a share of group coins
+--       "<time> <vendor> <second> <count> <item>": an item
+--     time: of the message, in seconds since 1970. vendor: copper for the whole count, "?" while the price is missing,
+--     "x" if it never comes. second: "-" as long as there is no second price. item: what stands between "|H" and "|h"
+--     in the link, or the whole link if it has no such part. It comes last, so it may hold anything.
+--   isCut: true once a line went because there were more than 1,000
+--   isUnlisted: true if coins or items have loot without a line, because a version without lines has counted it
+--   listed: coins + items when this version last changed one of them. If the sum is another one after a login, such a
+--     version has counted in between.
+--   secondMissed: true if items have loot that such a version has counted, because it asks for no second price
+--     isCut, isUnlisted and secondMissed are missing until then. A session from v0.0.14-alpha or before has none of
+--     the five until reopenLines.
 --
--- The gold history is a list of { startedAt, zone, character, seconds, copper, isIncomplete, zones }, the last started
--- first.
+-- The gold history is a list of { startedAt, zone, character, seconds, copper, isIncomplete, zones, lines, isCut,
+-- isUnlisted, isDropped }, the last started first.
 --   zones: one to three of { name, kind, seconds }, as above, but the longest comes first
 --   zone: the name of the first of them. Both are missing if the game never told a name.
 --     The entry of a session without zones has none either, and its zone is the one where the player pressed Start.
+--   lines, isCut, isUnlisted: as above, but lines is missing if there is none. An entry from v0.0.14-alpha or before
+--     has none of them. Whoever shows the lines takes only what readLine understands.
+--   isDropped: true if its lines went because only 20 entries keep theirs
 --
 -- An XP session is { activeSeconds, runningSince, kills, quests, other, inLevel, level, xp, xpMax, unnamed,
 -- unnamedSince, named, startedAt, zone, startLevel, zones, inZone, zonedSeconds }. It has the same clock, so
@@ -60,12 +78,15 @@ local MAX_NAMED_SECONDS = 5 -- how long a message waits for its XP. The longest 
 local NEAR_LEVELS = 2 -- how far below the present level XP per hour is still compared, because it grows with the level
 local MIN_COMPARED_SECONDS = 600 -- with less, one large quest would often be the best session
 local MAX_LISTED_ZONES, MIN_LISTED_SECONDS = 3, 60 -- which zones an entry keeps. The longest needs no minute.
+local MAX_LINES, MAX_LISTS = 1000, 20 -- of a session, and how many entries of the gold history keep their lines
+local MAX_DIGITS = 14 -- a longer number is not written in full by ".."
+local WAITING, LOST, NO_SECOND = "?", "x", "-" -- in a line, in place of a price
 
 -- zone, kind: where the player presses Start, as enterZone takes them.
 function ns.startSession(now, startedAt, zone, kind)
   local session = {
     activeSeconds = 0, runningSince = now, coins = 0, items = 0, waiting = {}, isIncomplete = false,
-    startedAt = startedAt, zone = zone, zones = {}, zonedSeconds = 0,
+    startedAt = startedAt, zone = zone, zones = {}, zonedSeconds = 0, lines = {}, listed = 0,
   }
   ns.enterZone(session, now, zone, kind)
   return session
@@ -153,14 +174,139 @@ function ns.getPerHour(session, now)
   return ns.getRate(session.coins + session.items, ns.getSeconds(session, now))
 end
 
--- Puts looted items on the waiting list. Only countWaiting counts them.
-function ns.addItem(session, link, count)
+-- The lines. Whoever counts something counts it first and writes its line afterwards, so that an error in here can cost
+-- lines and never an amount.
+
+local function readNumber(text)
+  if #text <= MAX_DIGITS and text:find("^%d+$") then return tonumber(text) end
+end
+
+-- Returns { time, copper, second, count, item, isShare, isWaiting, isLost }, or nil for whatever is no line, also for
+-- what is no text.
+--   copper: by the vendor price, nil if isWaiting or isLost
+--   second: nil without a second price
+--   count, item, isWaiting, isLost: nil for coins. isShare: nil for an item
+--   isLost: whether the price can no longer come, because an older version has counted the item
+function ns.readLine(text)
+  if type(text) ~= "string" then return end
+  local time, copper, second, count, item = text:match("^(%S+) (%S+) (%S+) (%S+) (.+)$")
+  if item then
+    local line = {
+      time = readNumber(time), copper = readNumber(copper), second = readNumber(second), count = readNumber(count),
+      item = item, isWaiting = copper == WAITING, isLost = copper == LOST,
+    }
+    local isPriceKnown = line.copper or line.isWaiting or line.isLost
+    local isSecondKnown = line.second or second == NO_SECOND
+    return line.time and isPriceKnown and isSecondKnown and line.count and line or nil
+  end
+
+  local share = text:match("^(.+) s$")
+  time, copper = (share or text):match("^(%S+) (%S+)$")
+  if not copper then return end
+  local line = { time = readNumber(time), copper = readNumber(copper), isShare = share ~= nil }
+  return line.time and line.copper and line or nil
+end
+
+-- copper: for the whole count, or WAITING or LOST
+local function writeItem(time, copper, count, item)
+  return time .. " " .. copper .. " " .. NO_SECOND .. " " .. count .. " " .. item
+end
+
+-- Returns the part of a link from which the game makes a tooltip, or the link itself if it has no such part.
+local function getItemPart(link)
+  return link:match("|H(.-)|h") or link
+end
+
+local function addLine(session, line)
+  local lines = session.lines
+  table.insert(lines, line)
+  if #lines > MAX_LINES then
+    table.remove(lines, 1)
+    session.isCut = true
+  end
+  return line
+end
+
+-- Gives the lines of an item their value once it is counted. From the newest back, until they are as many as were
+-- counted: an item whose price is there at once is always in the last line. If some were cut, it ends at the oldest.
+-- changed: gets [old line] = new line
+local function fillLines(session, link, count, price, changed)
+  local lines, item = session.lines, getItemPart(link)
+  for place = #lines, 1, -1 do
+    local line = lines[place]
+    local time, ownCount, ownItem = line:match("^(%d+) %? %S+ (%d+) (.+)$")
+    if ownItem == item then
+      lines[place] = writeItem(time, price * ownCount, ownCount, item)
+      changed[line] = lines[place]
+      count = count - ownCount
+      if count <= 0 then return end
+    end
+  end
+end
+
+-- For the saved session after a login or a reload, before anything is counted. Brings the lines up to date with what
+-- an older version may have counted, and leaves out what is damaged. Changes no amount.
+function ns.reopenLines(session)
+  -- The saved list is taken out first. Should reading it fail, the session goes on with an empty one.
+  local saved = session.lines
+  session.lines = {}
+  session.isCut = session.isCut == true or nil
+  session.isUnlisted = session.isUnlisted == true or nil
+
+  local sum = session.coins + session.items
+  if session.listed ~= sum and sum > 0 then
+    session.isUnlisted = true
+    if session.items > 0 then
+      session.secondMissed = true
+    end
+  end
+  session.listed = sum
+
+  if type(saved) ~= "table" then return end
+  local places = {} -- not ipairs, because a damaged list may have holes
+  for place in pairs(saved) do
+    if type(place) == "number" then
+      table.insert(places, place)
+    end
+  end
+  table.sort(places)
+  local isWaiting = {} -- [item part] = true
+  for link in pairs(session.waiting) do
+    isWaiting[getItemPart(link)] = true
+  end
+  for _, place in ipairs(places) do
+    local text = saved[place]
+    local line = ns.readLine(text)
+    if line then
+      if line.isWaiting and not isWaiting[line.item] then -- an older version has counted it
+        text = writeItem(line.time, LOST, line.count, line.item)
+      end
+      addLine(session, text)
+    end
+  end
+end
+
+-- Counts looted coins. isShare: whether they are the player's share of group coins. time: of the message, in seconds
+-- since 1970. Returns the line.
+function ns.addCoins(session, copper, isShare, time)
+  session.coins = session.coins + copper
+  if isShare then
+    session.hasShare = true
+  end
+  session.listed = session.coins + session.items
+  return addLine(session, time .. " " .. copper .. (isShare and " s" or ""))
+end
+
+-- Puts looted items on the waiting list. Only countWaiting counts them. time: as for addCoins. Returns the line, which
+-- waits too.
+function ns.addItem(session, link, count, time)
   session.waiting[link] = (session.waiting[link] or 0) + count
+  return addLine(session, writeItem(time, WAITING, count, getItemPart(link)))
 end
 
 -- Counts every waiting item that has a price by now and takes it off the list.
 -- getPrice(link) returns copper for one item, nil while it is still loading, 0 when there is none.
--- Returns whether items grew.
+-- Returns whether items grew, and [old line] = new line for the lines that got their value, nil if none did.
 function ns.countWaiting(session, getPrice)
   -- The item event may fire inside getPrice, and whatever listens to it may change the waiting list.
   -- So the links are copied first, and each count is read only after its price.
@@ -169,16 +315,24 @@ function ns.countWaiting(session, getPrice)
     table.insert(links, link)
   end
 
-  local itemsBefore = session.items
+  local itemsBefore, counted = session.items, {}
   for _, link in ipairs(links) do
     local price = getPrice(link)
     local count = session.waiting[link]
     if price and count then
       session.waiting[link] = nil
       session.items = session.items + price * count
+      table.insert(counted, { link = link, count = count, price = price })
     end
   end
-  return session.items > itemsBefore
+
+  -- Only now, when all amounts are counted
+  session.listed = session.coins + session.items
+  local changed = {}
+  for _, item in ipairs(counted) do
+    fillLines(session, item.link, item.count, item.price, changed)
+  end
+  return session.items > itemsBefore, next(changed) and changed
 end
 
 -- For an entry. Counts the time up to now, then returns what the entry gets as zone and zones.
@@ -238,6 +392,28 @@ function ns.removeEntry(history, entry)
     if saved == entry then
       table.remove(history, place)
       return
+    end
+  end
+end
+
+-- Hands the lines of a session that was saved over to its entry.
+function ns.moveLines(entry, session)
+  if session.lines[1] then
+    entry.lines = session.lines
+  end
+  entry.isCut, entry.isUnlisted = session.isCut, session.isUnlisted
+end
+
+-- Only 20 entries of the gold history keep their lines: the newest one, wherever it stands, and the first of the
+-- others. Changes nothing else of an entry.
+function ns.limitLists(history, newest)
+  local count = newest.lines and 1 or 0
+  for _, entry in ipairs(history) do
+    if type(entry) == "table" and entry.lines and entry ~= newest then
+      count = count + 1
+      if count > MAX_LISTS then
+        entry.lines, entry.isCut, entry.isUnlisted, entry.isDropped = nil, nil, nil, true
+      end
     end
   end
 end

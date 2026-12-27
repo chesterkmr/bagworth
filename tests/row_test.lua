@@ -4317,7 +4317,8 @@ do
 end
 
 -- "Choices from before the update": all that v0.0.10-alpha saves, with both sessions paused. A login, the open row and
--- a logout leave it as it is, also what only that version reads. So it finds everything when the player goes back.
+-- a logout leave it as it is, also what only that version reads. So it finds everything when the player goes back. New
+-- are only the four fields that ns.reopenLines writes into the gold session, and that version does not look at them.
 
 local function copy(value)
   if type(value) ~= "table" then return value end
@@ -4381,6 +4382,8 @@ for _, isReload in ipairs({ false, true }) do
   game.typeCommand()
   game.fire("PLAYER_LOGOUT")
   expectSame("account" .. at, account, game.db)
+  character.session.lines, character.session.listed, character.session.isUnlisted = {}, 4235, true
+  character.session.secondMissed = true -- because there are items in it
   expectSame("character" .. at, character, game.character())
 end
 

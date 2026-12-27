@@ -2653,7 +2653,11 @@ for name, change in pairs({
     local left = game.leave()
     -- What the login itself changes, such as pausing a session, is the same without the page.
     expectSameTable("saved without the page, " .. at, newGame(saved, arrival).leave(), left)
-    account.xpHistory = {} -- all that is new
+    -- All that is new
+    account.xpHistory = {}
+    if character.session then
+      character.session.lines, character.session.listed, character.session.isUnlisted = {}, 15000, true
+    end
     expectSameTable("the account, " .. at, account, left.account)
     if name ~= "running" and name ~= "older than v0.0.5-alpha" then
       expectSameTable("the character, " .. at, character, left.character)

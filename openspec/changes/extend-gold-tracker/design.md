@@ -229,6 +229,10 @@ All but the first return at once while the window is closed. `LootWindow.lua` ca
 | 12 hours, "Started" (mockup: 24 hours) and "Coins, your share" (mockup: gray in one picture) | 12 hours, and gold | Slips of the mockup, the sheet is right |
 | Notes of the tracker | With an incomplete session as today, that one comes first | The sheet names only the places after the first minute and before the share |
 | Sums on top at .65 | While any item of the session waits, from the same moment as "Loading..." in the line. The tracker still waits for the next second, as today | The line is there at once, so a pale sum explains it |
+| Yellow sign beside "Incomplete" in the gold history, in the middle of its line | 1.5 lower (`SIGN_LOWER` in `HistoryWindow.lua`), and its word stays in line | It touched a name with a letter like "g" above it by .19 at 86%, and the sign of a dungeon behind the name by 1.43 at 86% and 1.0 at 100%. Neither pair is in the sheet's table: the name needs .9, and the sign of the dungeon must not be touched |
+| Gold tracker 395 wide at 200% | 401 | The room for the coins makes the row wider than the buttons. 395 is the width of before |
+| From 100 hours on the box of the time is as wide as "000:00:00" | From 1,000 hours on it gets the room of one more digit again | Else the time would meet "Paused" once more |
+| No fault found in neighbouring coin columns | They were 7.45 apart instead of 8 at 200% | The same cause as D2, and gone with it |
 
 ## Risks / Trade-offs
 

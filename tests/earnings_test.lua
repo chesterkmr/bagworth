@@ -3,12 +3,15 @@
 -- and splitting of XP, the time in each zone, what both histories keep and compare, and the reading of loot and kill
 -- messages.
 
+local standIns = dofile("tests/own_frames.lua")
+
 local ns = {}
 assert(loadfile("Earnings.lua"))("Baggregate", ns)
 
 local MINUTE, HOUR = 60, 3600
 local SILVER, GOLD = 100, 10000
 local START = 1000000 -- any time
+local LOOTED_AT = 1700000300 -- the same, in seconds since 1970
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
@@ -133,21 +136,21 @@ end
 do
   local session = ns.startSession(START)
   local getPrice, calls = lookup({ cloth = 13 })
-  ns.addItem(session, "cloth", 2)
-  ns.addItem(session, "cloth", 3)
+  ns.addItem(session, "cloth", 2, LOOTED_AT)
+  ns.addItem(session, "cloth", 3, LOOTED_AT)
   expectEqual("nothing is counted before the pass", session.items, 0)
   expectPass("several of one item, price there at once", session, getPrice, true, 65)
   expectEqual("several of one item, price calls", calls.cloth, 1)
   expectEqual("a counted item waits no longer", next(session.waiting), nil)
   expectPass("a second pass counts nothing twice", session, getPrice, false, 65)
-  ns.addItem(session, "cloth", 1)
+  ns.addItem(session, "cloth", 1, LOOTED_AT)
   expectPass("the same item looted again", session, getPrice, true, 78)
 end
 
 do
   local session, prices = ns.startSession(START), {}
   local getPrice = lookup(prices)
-  ns.addItem(session, "sword", 1)
+  ns.addItem(session, "sword", 1, LOOTED_AT)
   expectPass("price still missing", session, getPrice, false, 0)
   expectEqual("an item without a known price keeps waiting", session.waiting.sword, 1)
   prices.sword = 4 * SILVER
@@ -157,7 +160,7 @@ end
 
 do
   local session = ns.startSession(START)
-  ns.addItem(session, "letter", 1)
+  ns.addItem(session, "letter", 1, LOOTED_AT)
   expectPass("price 0", session, lookup({ letter = 0 }), false, 0)
   expectEqual("an item with price 0 waits no longer", next(session.waiting), nil)
 end
@@ -165,9 +168,9 @@ end
 do
   local session, prices = ns.startSession(START), { cloth = 13, herb = 25 }
   local getPrice = lookup(prices)
-  ns.addItem(session, "sword", 1)
-  ns.addItem(session, "cloth", 2)
-  ns.addItem(session, "herb", 3)
+  ns.addItem(session, "sword", 1, LOOTED_AT)
+  ns.addItem(session, "cloth", 2, LOOTED_AT)
+  ns.addItem(session, "herb", 3, LOOTED_AT)
   expectPass("two items arrive while another keeps waiting", session, getPrice, true, 101)
   expectEqual("the other item still waits", session.waiting.sword, 1)
   expectEqual("only the other item still waits", next(session.waiting, next(session.waiting)), nil)
@@ -183,8 +186,8 @@ do
     prices[link] = 13
     return price
   end
-  ns.addItem(session, "cloth", 2)
-  ns.addItem(session, "wool", 1)
+  ns.addItem(session, "cloth", 2, LOOTED_AT)
+  ns.addItem(session, "wool", 1, LOOTED_AT)
   expectPass("prices arrive inside their calls", session, getPrice, false, 0)
   expectPass("prices arrived inside their calls, next pass", session, getPrice, true, 39)
 end
@@ -197,13 +200,13 @@ do
     if not hasLooted then
       hasLooted = true
       ns.countWaiting(session, getPrice)
-      ns.addItem(session, "herb", 1)
-      ns.addItem(session, "ore", 1)
+      ns.addItem(session, "herb", 1, LOOTED_AT)
+      ns.addItem(session, "ore", 1, LOOTED_AT)
     end
     return getPrice(link)
   end
-  ns.addItem(session, "cloth", 1)
-  ns.addItem(session, "wool", 1)
+  ns.addItem(session, "cloth", 1, LOOTED_AT)
+  ns.addItem(session, "wool", 1, LOOTED_AT)
   expectPass("a pass and new loot inside a price call", session, getPriceAndLoot, true, 33)
   expectPass("the new loot is counted by the next pass", session, getPrice, true, 88)
 end
@@ -269,7 +272,7 @@ end
 
 do
   local session = startInWestfall(10 * SILVER)
-  ns.addItem(session, "sword", 1)
+  ns.addItem(session, "sword", 1, LOOTED_AT)
   local entry = toEntry(session, 5 * MINUTE)
   expectEqual("price still missing at the end, incomplete", entry.isIncomplete, true)
   expectEqual("price still missing at the end, amount", entry.copper, 10 * SILVER)
@@ -335,6 +338,574 @@ do
   -- Equal as shown, although the second one earned a little more.
   local newer, older = { seconds = HOUR, copper = 5 * GOLD + 1 }, { seconds = HOUR, copper = 5 * GOLD + 2 }
   expectBest("a tie", { newer, older }, newer, 5 * GOLD)
+end
+
+-- The lines, one for each income
+
+local CLOTH_PART, SWORD_PART = "item:4306::::::::14:1491:::::::::", "item:2488::::::::14:1491:::::::::"
+local CLOTH = "|cnIQ1:|H" .. CLOTH_PART .. "|h[Silk Cloth]|h|r"
+local SWORD = "|cnIQ2:|H" .. SWORD_PART .. "|h[Gladius]|h|r"
+
+local function expectLines(name, session, ...)
+  expectEqual(name .. ", lines", table.concat(session.lines, "\n"), table.concat({ ... }, "\n"))
+end
+
+do -- "One body"
+  local session = ns.startSession(START, STARTED_AT)
+  expectLines("a new session", session)
+  expectEqual("a line of coins", ns.addCoins(session, 214, false, 1700000600), "1700000600 214")
+  expectEqual("a line of an item", ns.addItem(session, CLOTH, 2, 1700000600), "1700000600 ? - 2 " .. CLOTH_PART)
+  local hasGrown, changed = ns.countWaiting(session, lookup({ [CLOTH] = 63 }))
+  expectEqual("one body, whether items grew", hasGrown, true)
+  expectEqual("one body, the line with its value", standIns.listFields(changed),
+    ("1700000600 ? - 2 %s 1700000600 126 - 2 %s"):format(CLOTH_PART, CLOTH_PART))
+  ns.addItem(session, SWORD, 1, 1700000600)
+  hasGrown, changed = ns.countWaiting(session, lookup({}))
+  expectEqual("one body, without the price of the sword", hasGrown, false)
+  expectEqual("one body, no line has changed", changed, nil)
+  expectLines("one body", session,
+    "1700000600 214", "1700000600 126 - 2 " .. CLOTH_PART, "1700000600 ? - 1 " .. SWORD_PART)
+  expectEqual("one body, coins", session.coins, 214)
+  expectEqual("one body, items", session.items, 126)
+  expectEqual("one body, a share", session.hasShare, nil)
+end
+
+do -- "The same item twice", and the clock of the game goes back in between
+  local session, getPrice = ns.startSession(START, STARTED_AT), lookup({ [CLOTH] = 63 })
+  ns.addItem(session, CLOTH, 2, 1700000601)
+  ns.countWaiting(session, getPrice)
+  ns.addCoins(session, 200, true, 1700000599)
+  ns.addItem(session, CLOTH, 3, 1700000600)
+  ns.countWaiting(session, getPrice)
+  expectLines("the same item twice", session,
+    "1700000601 126 - 2 " .. CLOTH_PART, "1700000599 200 s", "1700000600 189 - 3 " .. CLOTH_PART)
+  expectEqual("the same item twice, items", session.items, 315)
+  expectEqual("the same item twice, a share", session.hasShare, true)
+end
+
+do -- "Three lines wait for one item"
+  local session = ns.startSession(START, STARTED_AT)
+  ns.addItem(session, SWORD, 1, 1700000600)
+  ns.addItem(session, CLOTH, 5, 1700000601)
+  ns.addItem(session, SWORD, 2, 1700000602)
+  ns.addItem(session, SWORD, 1, 1700000603)
+  local hasGrown, changed = ns.countWaiting(session, lookup({ [SWORD] = 4 * SILVER }))
+  expectEqual("three lines wait, whether items grew", hasGrown, true)
+  expectEqual("three lines wait, items", session.items, 16 * SILVER)
+  expectLines("three lines wait", session, "1700000600 400 - 1 " .. SWORD_PART, "1700000601 ? - 5 " .. CLOTH_PART,
+    "1700000602 800 - 2 " .. SWORD_PART, "1700000603 400 - 1 " .. SWORD_PART)
+  local count = 0
+  for old, new in pairs(changed) do
+    count = count + 1
+    expectEqual("three lines wait, old and new", new, (old:gsub("%?", old:find("- 2", 1, true) and "800" or "400")))
+  end
+  expectEqual("three lines wait, how many have changed", count, 3)
+end
+
+do -- "A new level in between": the same item has another link then
+  local session = ns.startSession(START, STARTED_AT)
+  local later = SWORD:gsub(":14:", ":15:")
+  ns.addItem(session, SWORD, 1, 1700000600)
+  ns.addItem(session, later, 2, 1700000700)
+  ns.countWaiting(session, lookup({ [later] = 400 }))
+  expectLines("a new level, one price", session,
+    "1700000600 ? - 1 " .. SWORD_PART, "1700000700 800 - 2 " .. SWORD_PART:gsub(":14:", ":15:"))
+  ns.countWaiting(session, lookup({ [SWORD] = 400, [later] = 400 }))
+  expectLines("a new level, both prices", session,
+    "1700000600 400 - 1 " .. SWORD_PART, "1700000700 800 - 2 " .. SWORD_PART:gsub(":14:", ":15:"))
+  expectEqual("a new level, items", session.items, 1200)
+end
+
+do -- a link without the part for the tooltip, no vendor price, and amounts above 2^31
+  local session = ns.startSession(START, STARTED_AT)
+  ns.addItem(session, "an old map", 1, 1700000600)
+  ns.addItem(session, CLOTH, 3, 1700000601)
+  ns.addItem(session, SWORD, 1, 1700000602)
+  ns.countWaiting(session, lookup({ ["an old map"] = 25, [CLOTH] = 1500000000, [SWORD] = 0 }))
+  ns.addCoins(session, 3000000000, false, 1700000603)
+  expectLines("odd items and large amounts", session, "1700000600 25 - 1 an old map",
+    "1700000601 4500000000 - 3 " .. CLOTH_PART, "1700000602 0 - 1 " .. SWORD_PART, "1700000603 3000000000")
+  expectEqual("a link without that part is read whole", ns.readLine(session.lines[1]).item, "an old map")
+  expectEqual("a large line of an item", ns.readLine(session.lines[2]).copper, 4500000000)
+  expectEqual("a large line of coins", ns.readLine(session.lines[4]).copper, 3000000000)
+  expectEqual("large amounts", session.coins + session.items, 7500000025)
+end
+
+do -- "Exactly 1,000", "One more", "A price that comes late"
+  local session = ns.startSession(START, STARTED_AT)
+  ns.addItem(session, SWORD, 2, 1700000001)
+  for index = 2, 1000 do ns.addCoins(session, 1, false, 1700000000 + index) end
+  expectEqual("exactly 1,000, lines", #session.lines, 1000)
+  expectEqual("exactly 1,000, the oldest", session.lines[1], "1700000001 ? - 2 " .. SWORD_PART)
+  expectEqual("exactly 1,000, cut", session.isCut, nil)
+  ns.addCoins(session, 1, false, 1700001001)
+  expectEqual("one more, lines", #session.lines, 1000)
+  expectEqual("one more, the oldest", session.lines[1], "1700000002 1")
+  expectEqual("one more, the newest", session.lines[1000], "1700001001 1")
+  expectEqual("one more, cut", session.isCut, true)
+  expectEqual("one more, coins", session.coins, 1000)
+
+  local lines = table.concat(session.lines, "\n")
+  local hasGrown, changed = ns.countWaiting(session, lookup({ [SWORD] = 400 }))
+  expectEqual("a price that comes late, whether items grew", hasGrown, true)
+  expectEqual("a price that comes late, no line has changed", changed, nil)
+  expectLines("a price that comes late", session, lines)
+  expectPass("a price that comes late, once", session, lookup({ [SWORD] = 400 }), false, 800)
+
+  -- One of its two lines was cut. The other one gets its own count, and the amount is that of both.
+  ns.addItem(session, SWORD, 2, 1700001002)
+  for index = 1003, 2001 do ns.addCoins(session, 1, false, 1700000000 + index) end
+  expectEqual("an item just before the end", session.lines[1], "1700001002 ? - 2 " .. SWORD_PART)
+  ns.addItem(session, SWORD, 3, 1700002002)
+  ns.countWaiting(session, lookup({ [SWORD] = 400 }))
+  expectEqual("one of two lines was cut, the other one", session.lines[1000], "1700002002 1200 - 3 " .. SWORD_PART)
+  expectEqual("one of two lines was cut, items", session.items, 2800)
+end
+
+-- What a line says
+
+local function expectRead(line, expected)
+  expectEqual("reading " .. line, standIns.listFields(ns.readLine(line)), expected)
+end
+
+expectRead("1700000600 214", "copper 214, isShare false, time 1700000600")
+expectRead("1700000600 200 s", "copper 200, isShare true, time 1700000600")
+expectRead("1700000600 126 - 2 item:4306::: of the Owl",
+  "copper 126, count 2, isLost false, isWaiting false, item item:4306::: of the Owl, time 1700000600")
+expectRead("1700000600 126 480 2 item:4306",
+  "copper 126, count 2, isLost false, isWaiting false, item item:4306, second 480, time 1700000600")
+expectRead("1700000600 ? - 2 item:4306",
+  "count 2, isLost false, isWaiting true, item item:4306, time 1700000600")
+expectRead("1700000600 x - 2 item:4306",
+  "count 2, isLost true, isWaiting false, item item:4306, time 1700000600")
+
+expectEqual("reading nothing", ns.readLine(), nil)
+for _, damaged in ipairs({
+  5, true, {}, print, "", " ", "text", "a text of five words",
+  "1700000600", "1700000600 ", " 214", "x 214", "1700000600 x", "1700000600 ?", "1700000600 -", -- coins
+  "1700000600 214 ", " 1700000600 214", "1700000600  214", "1700000600 214 t", "1700000600 214 s s", "1700000600 s",
+  "1700000600 -214", "1700000600 2.5", "1700000600 1e+15", "0x10 214", "1700000600 123456789012345",
+  "1700000600 126 480 2", "1700000600 126 480 2 ", "1700000600 126 2 item:4306", "126 - 2 item:4306", -- items
+  "x 126 480 2 item:4306", "1700000600 y 480 2 item:4306", "1700000600 - 480 2 item:4306",
+  "1700000600 126 x 2 item:4306", "1700000600 126 ? 2 item:4306", "1700000600 126 480 x item:4306",
+  "1700000600 126 480 - item:4306", "1700000600 126  2 item:4306",
+}) do
+  expectEqual("reading what is no line: " .. tostring(damaged), ns.readLine(damaged), nil)
+end
+
+-- The lines after a login
+
+-- What the game writes to the disk and reads again: other tables with the same values.
+local function copy(value)
+  if type(value) ~= "table" then return value end
+  local result = {}
+  for key, member in pairs(value) do result[key] = copy(member) end
+  return result
+end
+
+local function listAmounts(session)
+  return ("%s seconds, %s coins, %s items, waiting %s"):format(
+    session.activeSeconds, session.coins, session.items, standIns.listFields(session.waiting))
+end
+
+-- change(saved): what an older version or a damaged file has made of the saved session. May be left out.
+local function login(name, session, change)
+  local saved = copy(session)
+  if change then change(saved) end
+  local amounts = listAmounts(saved)
+  ns.reopenSession(saved, 5, false)
+  ns.reopenLines(saved)
+  expectEqual(name .. ", amounts", listAmounts(saved), amounts)
+  expectEqual(name .. ", listed", saved.listed, saved.coins + saved.items)
+  return saved
+end
+
+local function expectMarks(name, session, isCut, isUnlisted, secondMissed)
+  expectEqual(name .. ", cut", session.isCut, isCut)
+  expectEqual(name .. ", not listed", session.isUnlisted, isUnlisted)
+  expectEqual(name .. ", without a second price", session.secondMissed, secondMissed)
+end
+
+-- A session of v0.0.14-alpha has none of the new fields.
+for name, case in pairs({
+  ["coins and items from before the update"] = { 40000, 500, true, true },
+  ["only coins from before the update"] = { 40000, 0, true, nil },
+  ["only items from before the update"] = { 0, 500, true, true },
+  ["nothing looted before the update"] = { 0, 0, nil, nil },
+}) do
+  local session = login(name, {
+    activeSeconds = 1800, coins = case[1], items = case[2], waiting = { [SWORD] = 1 }, isIncomplete = false,
+    startedAt = STARTED_AT, zone = "Westfall",
+  })
+  expectLines(name, session)
+  expectMarks(name, session, nil, case[3], case[4])
+  ns.addCoins(session, 200, false, 1700000600)
+  expectLines(name .. ", the next loot", session, "1700000600 200")
+  expectEqual(name .. ", the next loot, coins", session.coins, case[1] + 200)
+end
+
+-- 2 silver, a counted cloth and a sword without its price, after half an hour
+local LINES = { "1700000600 200", "1700000601 63 - 1 " .. CLOTH_PART, "1700000602 ? - 2 " .. SWORD_PART }
+local function newListed()
+  local session = ns.startSession(START, STARTED_AT, "Westfall")
+  ns.addCoins(session, 200, false, 1700000600)
+  ns.addItem(session, CLOTH, 1, 1700000601)
+  ns.countWaiting(session, lookup({ [CLOTH] = 63 }))
+  ns.addItem(session, SWORD, 2, 1700000602)
+  ns.closeSession(session, START + 1800)
+  return session
+end
+
+do
+  local session = login("an older version without loot", newListed())
+  expectLines("an older version without loot", session, unpack(LINES))
+  expectMarks("an older version without loot", session, nil, nil, nil)
+  ns.countWaiting(session, lookup({ [SWORD] = 400 }))
+  expectLines("a price after a login", session, LINES[1], LINES[2], "1700000602 800 - 2 " .. SWORD_PART)
+  expectEqual("a price after a login, items", session.items, 863)
+  expectMarks("the next login", login("the next login", session), nil, nil, nil)
+end
+
+do -- "An older version in between"
+  local session = login("an older version with coins", newListed(), function(saved)
+    saved.coins = saved.coins + 1 * GOLD
+  end)
+  expectLines("an older version with coins", session, unpack(LINES))
+  expectMarks("an older version with coins", session, nil, true, true) -- there is an item in the session
+  expectMarks("an older version with coins, the next login", login("the next login", session), nil, true, true)
+
+  session = ns.startSession(START, STARTED_AT)
+  ns.addCoins(session, 200, true, 1700000600)
+  session = login("only coins", session, function(saved) saved.coins = saved.coins + 1 * GOLD end)
+  expectLines("only coins", session, "1700000600 200 s")
+  expectMarks("only coins", session, nil, true, nil)
+
+  session = login("an older version with an item", newListed(), function(saved) saved.items = saved.items + 25 end)
+  expectLines("an older version with an item", session, unpack(LINES))
+  expectMarks("an older version with an item", session, nil, true, true)
+end
+
+-- The older version has counted an item that has a line. price: 0 for one that no vendor buys
+for _, price in ipairs({ 400, 0 }) do
+  local name = "an older version has counted what was waiting, for " .. price
+  local waiting = newListed()
+  ns.addItem(waiting, "letter", 1, 1700000603)
+  local session = login(name, waiting, function(saved)
+    saved.items, saved.waiting[SWORD] = saved.items + 2 * price, nil
+  end)
+  expectLines(name, session, LINES[1], LINES[2], "1700000602 x - 2 " .. SWORD_PART, "1700000603 ? - 1 letter")
+  expectMarks(name, session, nil, price > 0 or nil, price > 0 or nil)
+  ns.addItem(session, SWORD, 1, 1700000700)
+  ns.countWaiting(session, lookup({ [SWORD] = price }))
+  expectLines(name .. ", looted again", session, LINES[1], LINES[2], "1700000602 x - 2 " .. SWORD_PART,
+    "1700000603 ? - 1 letter", ("1700000700 %d - 1 %s"):format(price, SWORD_PART))
+end
+
+-- Damaged fields. Each case: the field, its value, the lines that are left, and both marks. Afterwards the session goes
+-- on and is saved as if nothing had happened.
+local manyLines, last1000 = {}, {}
+for index = 1, 5000 do
+  manyLines[index] = 1700000000 + index .. " 7"
+  last1000[index - 4000] = manyLines[index]
+end
+for index, case in ipairs({
+  { "lines", nil, {} }, { "lines", 5, {} }, { "lines", "1700000600 200", {} }, { "lines", true, {} },
+  { "lines", {}, {} },
+  { "lines", { [1] = LINES[1], [3] = LINES[2], [7] = LINES[3] }, LINES },
+  { "lines", { [2] = LINES[1], [0.5] = "1 2", [-3] = "1 1" }, { "1 1", "1 2", LINES[1] } },
+  { "lines", { 5, LINES[1], 1700000600, {}, "text", "", LINES[2], false, LINES[3] }, LINES },
+  { "lines", { LINES[1], size = LINES[2] }, { LINES[1] } },
+  { "lines", { "1700000600 ? - 2 item:1", "1700000600 200 x" }, { "1700000600 x - 2 item:1" } },
+  { "lines", manyLines, last1000, true },
+  { "listed", nil, LINES, nil, true }, { "listed", "263", LINES, nil, true }, { "listed", {}, LINES, nil, true },
+  { "listed", true, LINES, nil, true }, { "listed", -1, LINES, nil, true }, { "listed", 0 / 0, LINES, nil, true },
+  { "isCut", 5, LINES }, { "isCut", "true", LINES }, { "isCut", {}, LINES }, { "isCut", false, LINES },
+  { "isCut", true, LINES, true },
+  { "isUnlisted", 5, LINES }, { "isUnlisted", "true", LINES }, { "isUnlisted", {}, LINES },
+  { "isUnlisted", false, LINES }, { "isUnlisted", true, LINES, nil, true },
+}) do
+  local field, value, lines, isCut, isUnlisted = unpack(case, 1, 5)
+  local name = ("damaged %s, case %d"):format(field, index)
+  local session = login(name, newListed(), function(saved) saved[field] = copy(value) end)
+  expectLines(name, session, unpack(lines))
+  expectEqual(name .. ", cut", session.isCut, isCut)
+  expectEqual(name .. ", not listed", session.isUnlisted, isUnlisted)
+
+  ns.resumeSession(session, 10)
+  ns.addCoins(session, 100, false, 1700000700)
+  ns.countWaiting(session, lookup({ [SWORD] = 400 }))
+  local entry = ns.toEntry(session, 10 + 1800, FINISHED_AT, "Anna", false)
+  expectEqual(name .. ", saved", ("%s %s %s"):format(entry.copper, entry.seconds, tostring(entry.isIncomplete)),
+    "1163 3600 false")
+  ns.moveLines(entry, session)
+  expectEqual(name .. ", the last line", entry.lines[#entry.lines], "1700000700 100")
+end
+
+-- Should reading the saved lines raise an error, a session with a damaged list goes on with an empty one.
+do
+  local readLine, saved = ns.readLine, newListed()
+  saved.lines = { 5, LINES[3], {} }
+  ns.readLine = function() error("broken by the test") end
+  expectEqual("an error while reading the lines", pcall(ns.reopenLines, saved), false)
+  ns.addCoins(saved, 100, false, 1700000700)
+  expectPass("counting after an error while reading the lines", saved, lookup({ [SWORD] = 400 }), true, 863)
+  expectEqual("coins after an error while reading the lines", saved.coins, 300)
+  expectLines("after an error while reading the lines", saved, "1700000700 100")
+  ns.readLine = readLine
+end
+
+-- The lines in the history
+
+do
+  local session = newListed()
+  local entry = toEntry(session, 30 * MINUTE)
+  local fields = standIns.listFields(entry)
+  ns.moveLines(entry, session)
+  expectEqual("lines of an entry", table.concat(entry.lines, "\n"), table.concat(LINES, "\n"))
+  entry.lines = nil
+  expectEqual("everything else of an entry with lines", standIns.listFields(entry), fields)
+
+  session.isCut, session.isUnlisted = true, true
+  ns.moveLines(entry, session)
+  expectEqual("an entry of a cut session", entry.isCut, true)
+  expectEqual("an entry of a session with loot from before", entry.isUnlisted, true)
+
+  session = login("only loot from before the update", { activeSeconds = 1800, coins = 500, items = 0, waiting = {} })
+  entry = toEntry(session, 0)
+  ns.moveLines(entry, session)
+  expectEqual("an entry without lines", entry.lines, nil)
+  expectEqual("an entry without lines, not listed", entry.isUnlisted, true)
+end
+
+-- hasLines: false for a session from before the update
+local function newEntry(startedAt, hasLines)
+  local lines = hasLines and { startedAt .. " 200" } or nil
+  return {
+    startedAt = startedAt, copper = startedAt * 7, seconds = startedAt * 60, lines = lines,
+    isCut = hasLines or nil, isUnlisted = hasLines or nil,
+  }
+end
+
+-- Entries that were started at from, from - 1 and so on down to 1. isListed(startedAt): which have lines
+local function newHistory(from, isListed)
+  local history = {}
+  for startedAt = from, 1, -1 do table.insert(history, newEntry(startedAt, isListed(startedAt))) end
+  return history
+end
+
+-- Saves an entry as Reset does and checks that nothing but lines and marks has changed. Returns the starts of those
+-- that have lines and of those that have lost them.
+local function save(name, history, entry)
+  local before = {}
+  for place, saved in ipairs(history) do before[place] = saved end
+  ns.addEntry(before, entry)
+  ns.addEntry(history, entry)
+  ns.limitLists(history, entry)
+  expectHistory(name, history, before)
+
+  local listed, dropped = {}, {}
+  for _, saved in ipairs(history) do
+    local at = name .. ", started at " .. saved.startedAt
+    expectEqual(at .. ", copper", saved.copper, saved.startedAt * 7)
+    expectEqual(at .. ", seconds", saved.seconds, saved.startedAt * 60)
+    expectEqual(at .. ", cut", saved.isCut, saved.lines and true or nil)
+    expectEqual(at .. ", not listed", saved.isUnlisted, saved.lines and true or nil)
+    if saved.lines then table.insert(listed, saved.startedAt) end
+    if saved.isDropped then table.insert(dropped, saved.startedAt) end
+  end
+  return table.concat(listed, " "), table.concat(dropped, " ")
+end
+
+local function expectSaved(name, history, entry, expectedListed, expectedDropped)
+  local listed, dropped = save(name, history, entry)
+  expectEqual(name .. ", with lines", listed, expectedListed)
+  expectEqual(name .. ", without lines any more", dropped, expectedDropped)
+end
+
+local function hasAlways() return true end
+local TO_2 = "20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2"
+
+expectSaved("the 20th session", newHistory(19, hasAlways), newEntry(20, true), TO_2 .. " 1", "")
+do
+  local history = newHistory(20, hasAlways)
+  expectSaved("the 21st session", history, newEntry(21, true), "21 " .. TO_2, "1")
+  expectSaved("the 22nd session", history, newEntry(22, true), "22 21 " .. TO_2:gsub(" 2$", ""), "2 1")
+  expectSaved("one without loot of its own", history, newEntry(23, false), "22 21 " .. TO_2:gsub(" 2$", ""), "2 1")
+end
+do -- "Started long ago"
+  local history = newHistory(20, hasAlways)
+  expectSaved("started long ago", history, newEntry(0, true), TO_2 .. " 0", "1")
+end
+do -- "One in between is deleted"
+  local history = newHistory(25, function(startedAt) return startedAt > 5 end)
+  ns.removeEntry(history, history[3])
+  expectSaved("one in between is deleted", history, newEntry(26, true),
+    "26 25 24 22 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6", "")
+end
+do -- every third one is from before the update
+  local history = newHistory(30, function(startedAt) return startedAt % 3 > 0 end)
+  expectSaved("entries without lines in between", history, newEntry(31, true),
+    "31 29 28 26 25 23 22 20 19 17 16 14 13 11 10 8 7 5 4 2", "1")
+end
+do -- a file changed by hand. ns.addEntry would stop at a number, so the newest is there already.
+  local history = newHistory(21, hasAlways)
+  local newest, last = history[1], history[21]
+  table.insert(history, 3, 5)
+  table.insert(history, 5, "text")
+  table.insert(history, 7, false)
+  ns.limitLists(history, newest)
+  expectEqual("entries that are no table, how many are left", #history, 24)
+  expectEqual("entries that are no table, one of them", history[5], "text")
+  expectEqual("entries that are no table, the last list", last.lines, nil)
+  expectEqual("entries that are no table, the list before", history[23].lines ~= nil, true)
+end
+
+-- A long random session. What is counted has to be what this test has sent, whatever is in the lines.
+
+local seed = 20261227
+local function random(limit) -- from 1 to limit, and the same on every computer
+  seed = seed * 16807 % 2147483647
+  return seed % limit + 1
+end
+
+-- Everything that happens, worked out once and then played several times: 3,000 messages, and between them prices that
+-- come late, pauses, logins, reloads and new levels, after which every item has another link.
+local actions = {}
+do
+  local level, clock = 10, STARTED_AT
+  local function act(kind, fields)
+    fields = fields or {}
+    fields.kind, fields.seconds = kind, random(80) / 4
+    clock = clock + 5
+    fields.time = clock
+    table.insert(actions, fields)
+  end
+  for _ = 1, 3000 do
+    if random(2) == 1 then
+      act("coins", { copper = random(3) == 1 and random(50000) or random(500), isShare = random(4) == 1 })
+    else
+      local number = random(15)
+      act("item", { item = number, part = ("item:%d::::::::%d:1491:::::::::"):format(number, level),
+        count = random(3) == 1 and random(20) or 1, isKnown = random(4) > 1 })
+    end
+    if random(20) == 1 then act("prices") end
+    if random(60) == 1 then act("pause") end
+    if random(100) == 1 then act(random(2) == 1 and "login" or "reload") end
+    if random(300) == 1 then level = level + 1 end
+    if random(500) == 1 then clock = clock - 3600 end -- the clock of the game goes back
+  end
+  act("prices")
+end
+
+-- How many copper a vendor pays for the item with this number. Every fifth has no price.
+local function getValue(number) return number % 5 == 0 and 0 or number * 37 end
+
+-- damage(saved, count): changes the lines of the saved session at its login or reload with this number, may be left out
+local function play(name, damage)
+  local now, seconds, reopened = START, 0, 0
+  local coins, items = 0, 0 -- added up here from what is sent
+  local owed, prices, sent = {}, {}, {}
+  local session = ns.startSession(now, STARTED_AT, "Westfall")
+
+  local function getPrice(link) return prices[link] end
+  local function count()
+    ns.countWaiting(session, getPrice)
+    for link, copper in pairs(owed) do
+      if prices[link] then
+        items, owed[link] = items + copper, nil
+      end
+    end
+  end
+
+  for index, action in ipairs(actions) do
+    local at = ("%s, action %d, %s"):format(name, index, action.kind)
+    now, seconds = now + action.seconds, seconds + action.seconds
+    if action.kind == "coins" then
+      ns.addCoins(session, action.copper, action.isShare, action.time)
+      coins = coins + action.copper
+      table.insert(sent, ("%d %d%s"):format(action.time, action.copper, action.isShare and " s" or ""))
+    elseif action.kind == "item" then
+      local link, copper = "|cnIQ1:|H" .. action.part .. "|h[Item]|h|r", getValue(action.item) * action.count
+      if action.isKnown then prices[link] = getValue(action.item) end
+      owed[link] = (owed[link] or 0) + copper
+      ns.addItem(session, link, action.count, action.time)
+      count()
+      table.insert(sent, ("%d %d - %d %s"):format(action.time, copper, action.count, action.part))
+    elseif action.kind == "prices" then
+      for link in pairs(owed) do prices[link] = getValue(tonumber(link:match("item:(%d+)"))) end
+      count()
+    elseif action.kind == "pause" then
+      ns.pauseSession(session, now)
+      now = now + 300
+      ns.resumeSession(session, now)
+    else
+      ns.closeSession(session, now)
+      session, reopened = copy(session), reopened + 1
+      if damage then damage(session, reopened) end
+      now = now % 1000 + 5
+      ns.reopenSession(session, now, action.kind == "reload")
+      ns.reopenLines(session)
+      count()
+      ns.resumeSession(session, now)
+    end
+    expectEqual(at .. ", coins", session.coins, coins)
+    expectEqual(at .. ", items", session.items, items)
+    expectEqual(at .. ", seconds", ns.getSeconds(session, now), seconds)
+    assert(#session.lines <= 1000, at .. ": more than 1,000 lines")
+  end
+
+  local entry = ns.toEntry(session, now, FINISHED_AT, "Anna", false)
+  ns.moveLines(entry, session)
+  local perHour = math.floor((coins + items) * 3600 / seconds)
+  expectEqual(name .. ", copper of the entry", entry.copper, coins + items)
+  expectEqual(name .. ", seconds of the entry", entry.seconds, seconds)
+  expectEqual(name .. ", gold per hour of the entry", ns.getRate(entry.copper, entry.seconds), perHour - perHour % 100)
+  expectEqual(name .. ", whether the entry is incomplete", entry.isIncomplete, false)
+  assert(reopened > 20 and perHour > GOLD, name .. ": the random session is too short")
+  if damage then
+    for _, line in ipairs(entry.lines) do
+      assert(ns.readLine(line), name .. ": a line that cannot be read: " .. line)
+    end
+  else
+    expectEqual(name .. ", how many were sent", #sent, 3000)
+    expectEqual(name .. ", the lines", table.concat(entry.lines, "\n"), table.concat(sent, "\n", 2001))
+    expectEqual(name .. ", cut", entry.isCut, true)
+    expectEqual(name .. ", not listed", entry.isUnlisted, nil)
+  end
+end
+
+play("a random session")
+
+local DAMAGES = {
+  function(saved) saved.lines = nil end,
+  function(saved) saved.lines = 5 end,
+  function(saved) saved.lines = "text" end,
+  function(saved) saved.lines, saved.listed = nil, nil end, -- as v0.0.14-alpha leaves it
+  function(saved) saved.lines[#saved.lines / 2 - #saved.lines / 2 % 1] = nil end,
+  function(saved) for place = 1, #saved.lines, 3 do saved.lines[place] = place end end,
+  function(saved) for place = 1, #saved.lines, 2 do saved.lines[place] = saved.lines[place]:gsub("%d", "x") end end,
+  function(saved) for place = 1, #saved.lines do saved.lines[place] = "1 ? - 1 item:1" end end,
+  function(saved) for _ = 1, 2000 do table.insert(saved.lines, "1700000600 999999") end end,
+  function(saved) saved.listed, saved.isCut, saved.isUnlisted = "text", 5, {} end,
+}
+play("a random session with a damaged list", function(saved, count) DAMAGES[count % #DAMAGES + 1](saved) end)
+for index, damage in ipairs(DAMAGES) do play("a random session, always damage " .. index, damage) end
+
+do -- how long 20,000 messages take, with a full list and with items that wait
+  local session = ns.startSession(START, STARTED_AT)
+  for _ = 1, 1000 do ns.addCoins(session, 1, false, 1700000600) end
+  for _, link in ipairs({ "letter", "map", "key" }) do ns.addItem(session, link, 1, 1700000600) end
+  local getPrice = lookup({ [CLOTH] = 63 })
+  local began = os.clock()
+  for _ = 1, 10000 do
+    ns.addCoins(session, 1, false, 1700000600)
+    ns.addItem(session, CLOTH, 2, 1700000600)
+    ns.countWaiting(session, getPrice)
+  end
+  local seconds = os.clock() - began
+  assert(seconds < 2, ("20,000 messages take %.2f seconds"):format(seconds))
+  expectEqual("20,000 messages, coins", session.coins, 11000)
+  expectEqual("20,000 messages, items", session.items, 1260000)
 end
 
 -- XP sessions
@@ -693,7 +1264,6 @@ expectMinutes("XP per hour shown as 0", 2 * HOUR, 1, 4000, nil)
 
 -- The history of XP sessions
 
-local standIns = dofile("tests/own_frames.lua")
 
 -- amounts: Kills, Quests and Other, 0 if left out.
 local function startInDuskwood(level, amounts)
