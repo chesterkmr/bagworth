@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: extend-gold-tracker, mockup to try</title>
+<style>
+/* One CSS pixel is one UI unit. */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 32px 48px; width: 1500px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 0 0 2px; } p { margin: 0 0 10px; max-width: 960px; }
+section { margin-top: 38px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.stage { background: linear-gradient(170deg, #5f7a63, #4a5a48 45%, #6e5e44); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px 26px; align-items: flex-start; }
+.stage + .stage { margin-top: 12px; }
+figure { margin: 0; }
+figcaption { font: 600 13px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-bottom: 10px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; }
+svg { display: block; overflow: visible; user-select: none; }
+svg text { white-space: pre; } svg * { pointer-events: none; } svg [data-act] { pointer-events: all; }
+.friz { font-family: "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif; font-weight: 600; }
+.num { font-family: "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", Arial, sans-serif; font-weight: 700; }
+.flash { animation: fade .3s ease-out both; } @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 10px; align-items: center; font: 600 13px system-ui, sans-serif; }
+.controls span { display: inline-flex; gap: 4px; align-items: center; }
+.controls button { font: inherit; padding: 5px 10px; border: 1px solid #a79f92; background: #fff; color: #2a2520; border-radius: 4px; cursor: pointer; }
+.controls button[aria-pressed=true] { background: #2a4d63; border-color: #2a4d63; color: #fff; }
+button:focus-visible { outline: 3px solid #27bfff; }
+#live { position: relative; min-height: 640px; align-items: flex-start; gap: 8px; cursor: default; }
+.slots { display: flex; gap: 5px; } .slots i { width: 37px; height: 37px; background: #131211; box-shadow: inset 0 0 0 1px #4b463f; }
+.no { color: #ffb0a4; } .yes { color: #b9f0a8; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5a5854"/><stop offset=".6" stop-color="#34322f"/><stop offset="1" stop-color="#262422"/></linearGradient>
+  <linearGradient id="redUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3221a"/><stop offset=".45" stop-color="#7a130d"/><stop offset="1" stop-color="#4e0805"/></linearGradient>
+  <linearGradient id="redOver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d23b2d"/><stop offset=".45" stop-color="#9c1c14"/><stop offset="1" stop-color="#6b0d08"/></linearGradient>
+  <linearGradient id="redDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c0503"/><stop offset="1" stop-color="#651009"/></linearGradient>
+  <linearGradient id="grayUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5a5a"/><stop offset="1" stop-color="#2b2b2b"/></linearGradient>
+  <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".35" stop-color="#000" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".52"/></linearGradient>
+  <linearGradient id="lit" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".02" stop-color="#fff" stop-opacity=".2"/><stop offset=".98" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9a77c" stop-opacity="0"/><stop offset=".2" stop-color="#b9a77c"/><stop offset=".8" stop-color="#b9a77c"/><stop offset="1" stop-color="#b9a77c" stop-opacity="0"/></linearGradient>
+  <linearGradient id="thumb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f8a80"/><stop offset=".4" stop-color="#cfc9bb"/><stop offset="1" stop-color="#77726a"/></linearGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#ffdea0" stop-opacity=".42"/><stop offset=".6" stop-color="#d6be92" stop-opacity=".17"/><stop offset="1" stop-color="#d6be92" stop-opacity="0"/></radialGradient>
+  <linearGradient id="coing" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#f2b81f"/><stop offset="1" stop-color="#a96a08"/></linearGradient>
+  <linearGradient id="coins" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#b9c0c7"/><stop offset="1" stop-color="#6d757d"/></linearGradient>
+  <linearGradient id="coinc" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#ffcf9f"/><stop offset=".45" stop-color="#c9723a"/><stop offset="1" stop-color="#7a3a14"/></linearGradient>
+</defs></svg>
+
+<header>
+  <h1>Baggregate: what dropped, when, and what is it worth?</h1>
+  <p>Change <code>extend-gold-tracker</code>. The gold tracker gets a second value from TradeSkillMaster, a list of every coin and item with its time, and room between all of its parts. The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit.</p>
+  <p class="warn"><b>This is an approximation.</b> The game's frame, icons and fonts are not copied here. They are redrawn by hand, so fonts, art and colors differ in the game. Every text is squeezed or stretched to the width that was measured in the game or worked out from it, and nothing else in the picture is estimated by eye. Characters and prices are made up, and all sums are added up from the lines you see.</p>
+</header>
+
+<section>
+  <h2>Try it</h2>
+  <p>The small list button in front of "Total" opens the loot of this session. Loot something while the mouse is on the list: nothing moves, and "1 new" waits above it. Click a row of the history to see what that session brought. Pause, Reset, both arrows, the wheel and the red X work too.</p>
+  <div class="controls" id="controls"></div>
+  <div class="stage" id="live"></div>
+</section>
+<main id="page"></main>
+<script>
+// ==== widths, as measured in the owner's two screenshots of v0.0.13-alpha (build sheet of space-price-row) ====
+// Money: height 15, Arial Narrow with an outline. Words: height 10, Friz Quadrata.
+const DIGIT = 7.5, BLANK = 4.1, COIN = 17.75, COIN_AT = 4.1, COIN_W = 12.8, COIN_H = 12, DIGIT_H = 10.8; // BLANK: also a comma, a colon, a dash
+const RIGHTER = 2, WIDER = 1.4, OVER = 2.7; // for each coin: its sum is drawn 2 further right and 1.4 wider than the client tells, so 2.7 beyond its right end
+const UNIT = { g: 7.5, s: 6.8, c: 6.8 };
+const LETTERS = { " ": 278, "\"": 355, "'": 191, "(": 333, ")": 333, ",": 278, "-": 333, ".": 278, ":": 278, "/": 278, A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611, c: 500, f: 278, i: 222, j: 222, k: 500, l: 222, m: 833, r: 333, s: 500, t: 278, v: 500, w: 722, x: 500, y: 500, z: 500 };
+const up = value => Math.ceil(value - .01);
+const friz = (text, size) => [...text].reduce((sum, sign) => sum + (LETTERS[sign] ?? 580), 0) / 1000 * size * (/^[A-Z]+$/.test(text) ? 1.03 : 1.1);
+const digits = (text, size) => [...text].reduce((sum, sign) => sum + (/\d/.test(sign) ? DIGIT : BLANK), 0) * size / 15;
+
+// A sum as the game writes it: its glyphs, how wide it is drawn, and how wide the client says it is.
+// only: "g", "s" or "c" for the part of one coin column, which is empty for none.
+const sumOf = (copper, height, cb, only) => {
+  let parts = [[Math.floor(copper / 10000), "g"], [Math.floor(copper / 100) % 100, "s"], [copper % 100, "c"]].filter(([value, unit]) => value || !copper && unit === "c");
+  if (only) parts = parts.filter(([, unit]) => unit === only);
+  const k = height / 15, glyphs = [];
+  let x = 0;
+  parts.forEach(([value, unit], index) => {
+    if (index) x += BLANK * k;
+    const written = value.toLocaleString("en-US");
+    glyphs.push({ s: written + (cb ? unit : ""), x, w: digits(written, height) + (cb ? UNIT[unit] * k : 0) }); x += glyphs[glyphs.length - 1].w;
+    if (!cb) { glyphs.push({ coin: unit, x: x + COIN_AT * k, w: COIN_W * k, h: COIN_H * k }); x += COIN * k; }
+  });
+  const coins = cb ? 0 : parts.length;
+  return { k, glyphs, coins, drawn: x, told: up(x - WIDER * k * coins) };
+};
+
+// ==== parts of a plan: everything a window draws, with its place in UI units from the upper left corner of the frame ====
+const GOLD = "#ffd100", WHITE = "#ffffff", OTHER = "#b3b3b3", OFF = "#808080", GREEN = "#1eff00";
+const QUALITY = ["#9d9d9d", "#ffffff", "#1eff00", "#0070dd", "#a335ee", "#ff8000"];
+const newPlan = (w, h) => ({ w, h, parts: [] });
+const put = (plan, part) => (plan.parts.push(part), part);
+let group = 0; // glyphs of one text or one sum belong together
+const word = (plan, s, x, y, size, o = {}) => { // y: the middle of its line. a: "l", "c" or "r"
+  const w = o.f === "num" ? digits(s, size) : friz(s, size);
+  return put(plan, { k: "t", s, x: o.a === "r" ? x - w : o.a === "c" ? x - w / 2 : x, y, w, size, c: o.c ?? WHITE, f: o.f ?? "friz", al: o.al ?? 1, id: o.id ?? s, g: ++group });
+};
+// now: as the addon places it today, by the width that the client tells
+const money = (plan, copper, x, y, size, o = {}) => {
+  const m = sumOf(copper, size, o.cb, o.only), beyond = o.now ? (o.a === "c" ? RIGHTER : OVER) * m.k * m.coins : 0, g = ++group;
+  const left = (o.a === "c" ? x - m.drawn / 2 : o.a === "l" ? x : x - m.drawn) + beyond;
+  for (const glyph of m.glyphs) {
+    if (glyph.coin) put(plan, { k: "coin", u: glyph.coin, x: left + glyph.x, y: y - glyph.h / 2, w: glyph.w, h: glyph.h, al: o.al ?? 1, id: o.id ?? "sum", g });
+    else put(plan, { k: "t", s: glyph.s, x: left + glyph.x, y, w: glyph.w, size, c: WHITE, f: "num", al: o.al ?? 1, id: o.id ?? "sum", g });
+  }
+  return left;
+};
+const rect = (plan, x, y, w, h, c, o = {}) => put(plan, { k: "r", x, y, w, h, c, ...o });
+const art = (plan, name, x, y, w, h, o = {}) => put(plan, { k: "art", name, x, y, w, h, ...o });
+const hit = (plan, x, y, w, h, act) => put(plan, { k: "hit", x, y, w, h, act });
+const strip = (plan, x, y, w, h, o = {}) => art(plan, "strip", x, y, w, h, o);
+const button = (plan, s, x, y, w, h, t, o = {}) => {
+  art(plan, "red", x, y, w, h, { look: o.look ?? "", id: `button ${s}`, solid: true });
+  const down = o.look === "down" || o.look === "open";
+  word(plan, s, x + w / 2 + (down ? 1 : 0), y + h / 2 + (down ? 1 : 0), 12 * t, { a: "c", c: o.look === "off" ? OFF : o.look === "over" ? WHITE : GOLD, id: "inside" });
+  if (o.act) hit(plan, x, y - 1, w, h + 2, o.act);
+};
+const titleSize = t => 12 * (1 + (t - 1) / 2);
+const windowFrame = (plan, title, t, o = {}) => {
+  plan.parts.unshift({ k: "art", name: "frame", x: 4, y: 0, w: plan.w - 4, h: plan.h });
+  word(plan, title, (plan.w + 6) / 2, 11, titleSize(t), { a: "c", c: GOLD, id: "title" });
+  art(plan, "close", plan.w - 28, -3, 28, 28, { look: o.over === "close" ? "over" : "" });
+  if (o.act) hit(plan, plan.w - 28, -3, 28, 28, `${o.act}-close`);
+  if (o.arrow) { art(plan, o.arrow, plan.w - 56, -3, 28, 28, { look: o.over === "arrow" ? "over" : "" }); if (o.act) hit(plan, plan.w - 56, -3, 28, 28, `${o.act}-form`); }
+};
+const wrap = (s, size, room) => s.split("\n").flatMap(line => line.split(" ").reduce((lines, next) => {
+  const last = lines[lines.length - 1];
+  if (last && friz(`${last} ${next}`, size) > room) lines.push(next); else lines[Math.max(lines.length - 1, 0)] = last ? `${last} ${next}` : next;
+  return lines;
+}, []));
+
+// ==== numbers of the windows ====
+const LEFT = 18, RIGHT = 14, BOTTOM = 14, TITLE = 20;
+const PLAY_ROOM = 26, FROM_PLAY = 8, FROM_PLAY_TO_CLOCK = 12;
+const NUMBER = 24, AMOUNT = 14, NAME = 12, NOTE = 10;
+const NAME_TO_SUM = 6; // from "TSM" to its sum in the line below the number, times the letters
+const LOADING = .65;
+const W = { // the client's words of this window, and ours
+  coins: "Coins", items: "Items", total: "Total", start: "Start", pause: "Pause", resume: "Resume", reset: "Reset", history: "History", sell: "Sell Price", loading: "Retrieving item information", paused: "Paused",
+  vendor: "Vendor", tsm: "TSM", noSell: "No sell price", noPrice: "No price", wait: "Loading...", incomplete: "Incomplete", pm: "PM", unknown: "Unknown",
+};
+const SAY = {
+  minute: "Shown after one minute.", lost: "Some loot could not be counted.", share: "Coins: your share, whoever loots.", part: "TSM was off for some of the loot.",
+  saved: "Saved to the history.", short: "Not saved: under one minute.", none: "Not saved: nothing was counted.", little: "Not saved: under 1 copper per hour.", onlyCoins: "Not counted in this language",
+  first: "Only the last 1,000 are listed. The sum counts all.", update: "Loot before the update is not listed. The sum counts it.",
+  old: "No list for this session. It was saved before Baggregate kept one.", dropped: "No list any more. Only the last 20 sessions keep theirs. The sum stays.",
+  nothing: "Nothing looted yet.", noSession: "No session. Start in the gold tracker begins one.",
+};
+const clock = seconds => [seconds / 3600, seconds / 60 % 60, seconds % 60].map(part => String(Math.floor(part)).padStart(2, "0")).join(":");
+const perHour = (copper, seconds) => { if (seconds < 60) return null; const exact = Math.floor(copper * 3600 / seconds); return exact < 10000 ? exact : exact - exact % 100; };
+
+// ==== the gold tracker ====
+// o: { t, cb, tsm, small, now, words, session: null or { coins, items, tsmItems, seconds, isPaused, isLoading }, note, listOpen, historyOpen, over, act }
+// tsm: whether TSM has prices and the switch is on. now: drawn as v0.0.14-alpha does it
+const trackerPlan = o => {
+  const t = o.t ?? 1, s = o.session, w = { ...W, ...o.words }, now = o.now, cb = o.cb, wider = now || cb ? 0 : WIDER * AMOUNT * t / 15;
+  const names = [w.coins, w.items, w.total, ...(o.tsm ? [w.tsm] : [])];
+  const col = { name: up(Math.max(...names.map(name => friz(name, NAME * t)))), g: Math.max(sumOf(888880000, AMOUNT * t, cb, "g").told, ...(now || !s ? [] : [s.coins + s.items, ...(o.tsm ? [s.coins + s.tsmItems] : [])]).map(sum => sumOf(sum, AMOUNT * t, cb, "g").told)) + wider, s: sumOf(8800, AMOUNT * t, cb, "s").told + wider, c: sumOf(88, AMOUNT * t, cb, "c").told + wider };
+  const red = words => up(Math.max(...words.map(each => friz(each, NAME * t)))) + 28, mainW = red([w.start, w.pause, w.resume]), resetW = red([w.reset]), historyW = red([w.history]);
+  const notes = [SAY.minute, SAY.lost, SAY.share, SAY.saved, SAY.short, SAY.none, SAY.little, ...(o.tsm ? [SAY.part] : [])];
+  const written = s ? clock(s.seconds) : "--", clockW = up(digits(!now && s && s.seconds >= 360000 ? "000:00:00" : "00:00:00", AMOUNT * t));
+  const side = Math.max(PLAY_ROOM + FROM_PLAY_TO_CLOCK, 8 + friz(w.paused, titleSize(t)));
+  const content = Math.ceil(Math.max(220, 24 + 8 + col.name + 16 + col.g + 8 + col.s + 8 + col.c, mainW + 8 + resetW + 16 + historyW, ...notes.map(note => friz(note, NOTE * t)), 32 + Math.max(...[w.sell, w.loading, SAY.onlyCoins].map(note => friz(note, NOTE * t))), clockW + 2 * side));
+  const plan = newPlan(LEFT + content + RIGHT, 0), x0 = LEFT, xr = LEFT + content, middle = LEFT + content / 2, al = s?.isLoading ? LOADING : 1;
+  const running = s && !s.isPaused, rate = s ? perHour(s.coins + s.items, s.seconds) : null, tsmRate = s && o.tsm ? perHour(s.coins + s.tsmItems, s.seconds) : null;
+  const numberH = NUMBER * t + 2, lineH = AMOUNT * t + 2, topH = numberH + (o.tsm ? lineH : 0) + lineH;
+
+  let y = TITLE + 8;
+  if (running) art(plan, "light", x0, y - 3, content, topH + 6);
+  if (rate === null) word(plan, "--", middle, y + numberH / 2, NUMBER * t, { f: "num", a: "c", id: "number" });
+  else { // smaller only where it would come nearer than 8 to the button of the small form
+    const room = content - 2 * (PLAY_ROOM + FROM_PLAY), size = now ? NUMBER * t : Math.min(NUMBER * t, NUMBER * t * room / sumOf(rate, NUMBER * t, cb).drawn);
+    money(plan, rate, middle, y + numberH / 2, size, { a: "c", cb, now, al, id: "number" });
+  }
+  y += numberH;
+  if (o.tsm) {
+    const size = AMOUNT * t, name = friz(w.tsm, NAME * t), sum = tsmRate === null ? digits("--", size) : sumOf(tsmRate, size, cb).drawn, left = middle - (name + NAME_TO_SUM * t + sum) / 2;
+    word(plan, w.tsm, left, y + lineH / 2, NAME * t, { c: GOLD, id: "TSM beside" });
+    if (tsmRate === null) word(plan, "--", left + name + NAME_TO_SUM * t, y + lineH / 2, size, { f: "num", id: "TSM sum" }); else money(plan, tsmRate, left + name + NAME_TO_SUM * t, y + lineH / 2, size, { a: "l", cb, al, id: "TSM sum" });
+    y += lineH;
+  }
+  word(plan, written, s ? middle - clockW / 2 : middle, y + lineH / 2, AMOUNT * t, { f: "num", a: s ? "l" : "c", id: "clock" });
+  y += lineH;
+
+  if (o.small) {
+    art(plan, running ? "pause" : "play", x0 - 6, TITLE + 8 + topH / 2 - 16, 32, 32, { look: o.over === "main" ? "over" : "", id: "play button", solid: true });
+    if (o.act) hit(plan, x0 - 6, TITLE + 8 + topH / 2 - 16, 32, 32, "main");
+    if (s?.isPaused) word(plan, w.paused, middle + clockW / 2 + 8, y - lineH / 2, titleSize(t), { id: "Paused" });
+    plan.h = TITLE + Math.max(8 + topH, 46) + BOTTOM;
+    windowFrame(plan, "Gold per Hour", t, { arrow: "larger", over: o.over, act: o.act && "tracker" });
+    return plan;
+  }
+
+  // The bar goes by the vendor price
+  const all = s ? s.coins + s.items : 0, share = all ? Math.min(Math.max(s.coins / all, s.coins ? .03 : 0), s.items ? .97 : 1) : 0;
+  art(plan, "groove", x0 - 4, y, content + 8, 29);
+  const barW = content - 4;
+  if (all) { art(plan, "bar", x0 + 2, y + 7, barW, 15, { c: OTHER, dark: s.isPaused }); if (share) art(plan, "bar", x0 + 2, y + 7, barW * share, 15, { c: GOLD, dark: s.isPaused, edge: share < 1 }); }
+  if (s?.isPaused) word(plan, w.paused, middle, y + 14.5, titleSize(t), { a: "c", id: "in the bar" });
+  y += 29;
+  if (o.note) word(plan, o.note, middle, y + NOTE * t / 2, NOTE * t, { a: "c", id: "note" });
+  y += NOTE * t + 4;
+
+  const right = { c: xr, s: xr - col.c - 8, g: xr - col.c - 8 - col.s - 8 };
+  const row = (name, copper, height, extra = {}) => {
+    const mid = y + height / 2;
+    if (extra.flash) strip(plan, x0 - 6, y, content + 12, height, { flash: true });
+    if (extra.icon) art(plan, extra.icon, x0, mid - 12, 24, 24, { c: extra.color, id: "icon", solid: true });
+    word(plan, name, x0 + 32, mid, NAME * t, { c: GOLD });
+    if (copper === null) word(plan, "--", xr, mid, AMOUNT * t, { f: "num", a: "r", id: "sum" });
+    else for (const unit of ["g", "s", "c"]) money(plan, copper, right[unit], mid, AMOUNT * t, { only: unit, cb, now, al: extra.dims ? al : 1, id: `column ${unit}` });
+    return mid;
+  };
+  const rowH = Math.max(28, AMOUNT * t + 8), plainH = Math.max(24, AMOUNT * t + 8);
+  row(w.coins, s ? s.coins : null, rowH, { icon: "coin", color: GOLD, flash: o.flash === "coins" }); y += rowH;
+  const itemsMid = row(w.items, s ? s.items : null, rowH, { icon: "bag", color: OTHER, dims: true, flash: o.flash === "items" });
+  y = itemsMid + NAME * t / 2 + 3;
+  word(plan, s?.isLoading ? w.loading : w.sell, x0 + 32, y + NOTE * t / 2, NOTE * t, { id: "line under Items" });
+  y += NOTE * t + 6;
+  art(plan, "divider", x0, y, content, 1); y += 2;
+  const totalMid = row(w.total, s ? s.coins + s.items : null, plainH, { dims: true }); y += plainH;
+  if (!now) {
+    art(plan, "list", x0 + 2, totalMid - 10, 20, 20, { look: o.listOpen ? "open" : o.over === "list" ? "over" : "", id: "list button", solid: true });
+    if (o.act) hit(plan, x0, totalMid - 12, 24, 24, "list");
+  }
+  if (o.tsm) { row(w.tsm, s ? s.coins + s.tsmItems : null, plainH, { dims: true }); y += plainH; }
+  y += 12;
+  const buttonH = Math.max(22, NAME * t + 8);
+  button(plan, running ? w.pause : s ? w.resume : w.start, x0, y, mainW, buttonH, t, { look: o.over === "main" ? "over" : "", act: o.act && "main" });
+  button(plan, w.reset, x0 + mainW + 8, y, resetW, buttonH, t, { look: !s ? "off" : o.over === "reset" ? "over" : "", act: o.act && s && "reset" });
+  button(plan, w.history, xr - historyW, y, historyW, buttonH, t, { look: o.historyOpen ? "open" : o.over === "history" ? "over" : "", act: o.act && "history" });
+  plan.h = y + buttonH + BOTTOM;
+  plan.content = content; plan.columns = right; plan.totalMid = totalMid;
+  windowFrame(plan, "Gold per Hour", t, { arrow: "smaller", over: o.over, act: o.act && "tracker" });
+  return plan;
+};
+
+// ==== the loot of one session ====
+const ROWS = 10, ICON = 20, TIME_TO_ICON = 10, ICON_TO_NAME = 6, NAME_ROOM = 150, NAME_TO_VALUE = 12, VALUE_TO_VALUE = 16;
+const FROM_TSM = 4, THIN = 8;
+const timeOf = (seconds, h12) => { const at = ((Math.floor(seconds) % 86400) + 86400) % 86400, h = Math.floor(at / 3600), rest = clock(at).slice(2); return h12 ? `${String(h % 12 || 12).padStart(2, "0")}${rest} ${h < 12 ? "AM" : W.pm}` : String(h).padStart(2, "0") + rest; };
+const vendorOf = line => line.isLoading ? 0 : line.copper ?? line.item.v * line.n;
+const tsmOf = line => line.isLoading ? 0 : line.copper ?? (line.item.m ?? line.item.v) * line.n;
+const fitName = (s, size, room) => { if (friz(s, size) <= room) return s; let cut = s; while (friz(`${cut}...`, size) > room) cut = cut.slice(0, -1); return `${cut.trimEnd()}...`; };
+// o: { t, cb, h12, tsm, words, lines (the newest first), total, tsmTotal, head: { title, sign, facts: [texts], incomplete }, offset, point, waiting, sentence, note, over, act, flash }
+const listPlan = o => {
+  const t = o.t ?? 1, w = { ...W, ...o.words }, cb = o.cb, lines = o.lines ?? [], two = o.tsm, small = NOTE * t;
+  const timeW = up(friz(o.h12 ? `00:00:00 ${w.pm}` : "00:00:00", small)), nameW = up(NAME_ROOM * (1 + (t - 1) / 2));
+  const wide = values => up(Math.max(sumOf(888888, AMOUNT * t, cb).drawn, ...values.map(value => sumOf(value, AMOUNT * t, cb).drawn), ...[w.noSell, w.noPrice, w.wait, w.sell, w.vendor].map(each => friz(each, small))));
+  const vendorW = wide(lines.filter(line => !line.day).map(vendorOf)), tsmW = two ? wide(lines.filter(line => !line.day).map(tsmOf)) : 0;
+  const head = o.head ?? { title: "", facts: [] }, factsW = head.facts.reduce((sum, fact) => sum + friz(fact, small) + 8 * t, 0);
+  const R = Math.ceil(Math.max(256, timeW + TIME_TO_ICON + ICON + ICON_TO_NAME + nameW + NAME_TO_VALUE + vendorW + (two ? VALUE_TO_VALUE + tsmW : 0), factsW, friz("Loot of This Session", titleSize(t)) + 6, ...[SAY.first, SAY.update].map(note => friz(note, small))));
+  const plan = newPlan(LEFT + R + 18 + 12, 0), x0 = LEFT, xr = LEFT + R, middle = LEFT + (R + 18) / 2, vendorR = two ? xr - tsmW - VALUE_TO_VALUE : xr;
+  const numberH = NUMBER * t + 2, lineH = AMOUNT * t + 2, titleH = NAME * t + 4, factsH = small + 4, has = o.total !== undefined && o.total !== null, al = lines.some(line => line.isLoading) ? LOADING : 1;
+
+  let y = TITLE + 8;
+  if (has) art(plan, "light", x0, y - 3, R + 18, numberH + (two ? lineH + FROM_TSM : 0) + titleH + factsH + 6);
+  if (has) money(plan, o.total, middle, y + numberH / 2, Math.min(NUMBER * t, NUMBER * t * R / sumOf(o.total, NUMBER * t, cb).drawn), { a: "c", cb, al, id: "number" });
+  else word(plan, "--", middle, y + numberH / 2, NUMBER * t, { f: "num", a: "c", id: "number" });
+  y += numberH;
+  if (two) {
+    const name = friz(w.tsm, NAME * t), sum = has ? sumOf(o.tsmTotal, AMOUNT * t, cb).drawn : digits("--", AMOUNT * t), left = middle - (name + NAME_TO_SUM * t + sum) / 2;
+    word(plan, w.tsm, left, y + lineH / 2, NAME * t, { c: GOLD, id: "TSM beside" });
+    if (has) money(plan, o.tsmTotal, left + name + NAME_TO_SUM * t, y + lineH / 2, AMOUNT * t, { a: "l", cb, al, id: "TSM sum" }); else word(plan, "--", left + name + NAME_TO_SUM * t, y + lineH / 2, AMOUNT * t, { f: "num", id: "TSM sum" });
+    y += lineH + FROM_TSM;
+  }
+  if (head.title) {
+    const sign = head.sign ? 21 * t : 0, width = friz(head.title, NAME * t) + sign;
+    if (sign) art(plan, head.sign, middle - width / 2, y + titleH / 2 - 9 * t, 18 * t, 18 * t, { id: "zone sign", solid: true });
+    word(plan, head.title, middle - width / 2 + sign, y + titleH / 2, NAME * t, { c: GOLD, id: "place" });
+  }
+  y += titleH;
+  { const gap = 8 * t, width = factsW - gap + (head.incomplete ? gap + 15 + friz(w.incomplete, small) : 0); let x = middle - width / 2;
+    for (const fact of head.facts) { word(plan, fact, x, y + factsH / 2, small, { id: "facts" }); x += friz(fact, small) + gap; }
+    if (head.incomplete) { art(plan, "warn", x, y + factsH / 2 - 6, 12, 12, { id: "warn", solid: true }); word(plan, w.incomplete, x + 15, y + factsH / 2, small, { id: "facts" }); } }
+  y += factsH + 8;
+
+  const headH = small + 8, headY = y + headH / 2; // the names of the columns, and what waits to come in
+  if (lines.length) word(plan, two ? w.vendor : w.sell, vendorR, headY, small, { a: "r", c: GOLD, id: "head" });
+  if (lines.length && two) word(plan, w.tsm, xr, headY, small, { a: "r", c: GOLD, id: "head" });
+  if (o.waiting) {
+    const say = `${o.waiting} new`, width = 17 + 5 + friz(say, small), over = o.over === "new";
+    if (over) strip(plan, x0 - 6, headY - headH / 2, width + 12, headH);
+    art(plan, "up", x0, headY - 5.5, 17, 11, { look: over ? "over" : "", id: "arrow", solid: true });
+    word(plan, say, x0 + 22, headY, small, { c: over ? WHITE : GOLD, id: "new" });
+    if (o.act) hit(plan, x0 - 6, headY - 12, width + 12, 24, "new");
+  }
+  y += headH;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN;
+
+  const rowH = Math.max(24, Math.ceil(AMOUNT * t + 8)), listTop = y, offset = o.offset ?? 0;
+  if (o.act) hit(plan, x0 - 6, y, R + 12, ROWS * rowH, "rows");
+  lines.slice(offset, offset + ROWS).forEach((line, index) => {
+    const top = y + index * rowH, mid = top + rowH / 2;
+    if (line.day) { word(plan, line.day, x0, mid, NAME * t, { c: GOLD, id: "day" }); return; }
+    if (o.point === index) strip(plan, x0 - 6, top, R + 12, rowH);
+    if (o.flash > index) strip(plan, x0 - 6, top, R + 12, rowH, { flash: true });
+    word(plan, timeOf(line.at, o.h12), x0, mid, small, { id: "time" });
+    const iconX = x0 + timeW + TIME_TO_ICON, nameX = iconX + ICON + ICON_TO_NAME, isCoins = line.copper !== undefined;
+    art(plan, isCoins ? "coin" : line.item.art, iconX, mid - ICON / 2, ICON, ICON, { c: isCoins ? GOLD : line.noName ? OTHER : QUALITY[line.item.q], id: "icon", solid: true });
+    const count = !isCoins && line.n > 1 ? `x${line.n}` : "", countW = count ? friz(count, NAME * t) + 4 * t : 0;
+    const name = fitName(isCoins ? line.isShare ? "Coins, your share" : w.coins : line.noName ? w.wait : line.item.name, NAME * t, nameW - countW);
+    word(plan, name, nameX, mid, NAME * t, { c: line.noName || o.point === index ? WHITE : isCoins ? GOLD : QUALITY[line.item.q], al: line.noName ? LOADING : 1, id: "name" });
+    if (count) word(plan, count, nameX + friz(name, NAME * t) + 4 * t, mid, NAME * t, { id: "count" });
+    const value = (copper, right, none) => {
+      if (line.isLoading) word(plan, w.wait, right, mid, small, { a: "r", al: LOADING, id: "value" });
+      else if (!copper) word(plan, none, right, mid, small, { a: "r", id: "value" });
+      else money(plan, copper, right, mid, AMOUNT * t, { cb, id: "value" });
+    };
+    value(vendorOf(line), vendorR, w.noSell);
+    if (two) value(tsmOf(line), xr, w.noPrice);
+    if (o.act) hit(plan, x0 - 6, top, R + 12, rowH, `row:${index}`);
+  });
+  if (o.sentence) { const said = wrap(o.sentence, NAME * t, Math.min(R, 240 * t)); said.forEach((line, index) => word(plan, line, middle, y + ROWS * rowH / 2 + (index - (said.length - 1) / 2) * 14 * t, NAME * t, { a: "c", id: "sentence" })); }
+  if (lines.length > ROWS) { const tall = ROWS * rowH, room = tall - 38, thumb = Math.max(23, room * ROWS / lines.length); art(plan, "scroll", xr + 10, y, 8, tall, { thumbAt: 19 + (room - thumb) * offset / (lines.length - ROWS), thumb, id: "scroll bar", solid: true }); }
+  y += ROWS * rowH;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN + 2;
+  if (o.note) word(plan, o.note, middle, y + small / 2, small, { a: "c", id: "note" });
+  plan.h = y + small + BOTTOM; plan.rowTop = index => listTop + index * rowH; plan.R = R;
+  windowFrame(plan, "Loot of This Session", t, { over: o.over, act: o.act && "loot" });
+  return plan;
+};
+
+// ==== the gold history: as it is, with rows that can be clicked ====
+const HISTORY_ROWS = 5;
+const KIND_SIGN = { party: "dungeon", raid: "raid" };
+// o: { t, cb, now, words, entries: [{ zone, kind, day, seconds, who, copper, isIncomplete }], point, open (an entry), overX, act }
+const historyPlan = o => {
+  const t = o.t ?? 1, w = { ...W, ...o.words }, cb = o.cb, now = o.now, small = NOTE * t, entries = o.entries, gap = 8 * t, wider = now || cb ? 0 : WIDER * AMOUNT * t / 15;
+  const rateOf = entry => perHour(entry.copper, entry.seconds), best = entries.reduce((top, entry) => !top || rateOf(entry) > rateOf(top) ? entry : top, null);
+  const dayW = up(Math.max(0, ...entries.map(entry => friz(entry.day, small)))), lengthW = up(Math.max(0, ...entries.map(entry => friz(clock(entry.seconds), small))));
+  const signW = entry => entry.kind ? 21 * t : 0, factsW = entry => dayW + lengthW + 2 * gap + friz(entry.who, small) + (entry.isIncomplete ? gap + 15 + friz(w.incomplete, small) : 0);
+  const smallerW = Math.max(sumOf(8800, AMOUNT * t, cb).told, sumOf(88, AMOUNT * t, cb).told) + wider, coinsOf = rate => rate >= 10000 ? ["g", "s"] : ["s", "c"];
+  const R = Math.ceil(Math.max(256, best ? sumOf(rateOf(best), NUMBER * t, cb).drawn : 0, ...entries.map(entry => Math.max(signW(entry) + friz(entry.zone, NAME * t) + 16 + sumOf(rateOf(entry), AMOUNT * t, cb, coinsOf(rateOf(entry))[0]).told + wider + 8 + smallerW, factsW(entry) + 24))));
+  const plan = newPlan(LEFT + R + 18 + 12, 0), x0 = LEFT, xr = LEFT + R, middle = LEFT + (R + 18) / 2, numberH = NUMBER * t + 2, zoneH = NAME * t + 4, factsH = small + 4;
+  const zone = (entry, left, mid) => { if (entry.kind) art(plan, KIND_SIGN[entry.kind], left, mid - 9 * t, 18 * t, 18 * t, { id: "zone sign", solid: true }); word(plan, entry.zone, left + signW(entry), mid, NAME * t, { c: GOLD, id: "place" }); };
+  const facts = (entry, left, mid) => {
+    word(plan, entry.day, left, mid, small, { id: "facts" }); word(plan, clock(entry.seconds), left + dayW + gap, mid, small, { id: "facts" }); word(plan, entry.who, left + dayW + lengthW + 2 * gap, mid, small, { id: "facts" });
+    if (entry.isIncomplete) { const x = left + dayW + lengthW + 3 * gap + friz(entry.who, small); art(plan, "warn", x, mid - 6, 12, 12, { id: "warn", solid: true }); word(plan, w.incomplete, x + 15, mid, small, { id: "facts" }); }
+  };
+  let y = TITLE + 8;
+  if (best) {
+    art(plan, "light", x0, y - 3, R + 18, numberH + zoneH + factsH + 6);
+    money(plan, rateOf(best), middle, y + numberH / 2, NUMBER * t, { a: "c", cb, now, id: "number" });
+    zone(best, middle - (signW(best) + friz(best.zone, NAME * t)) / 2, y + numberH + zoneH / 2); facts(best, middle - factsW(best) / 2, y + numberH + zoneH + factsH / 2);
+  }
+  y += numberH + zoneH + factsH + 8;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN;
+  const zoneTall = AMOUNT * t, rowH = Math.ceil(5 + zoneTall + 2 + small + 6 + 8 + 5 - .001), listTop = y;
+  entries.slice(0, HISTORY_ROWS).forEach((entry, index) => {
+    const top = y + index * rowH, mid = top + 5 + zoneTall / 2, factsMid = top + 5 + zoneTall + 2 + small / 2, rate = rateOf(entry), [larger, smaller] = coinsOf(rate);
+    if (o.point === index || o.open === entry) strip(plan, x0 - 6, top, R + 12, rowH);
+    zone(entry, x0, mid); facts(entry, x0, factsMid);
+    money(plan, rate, xr, mid, AMOUNT * t, { only: smaller, cb, now, id: "column small" }); money(plan, rate, xr - smallerW - 8, mid, AMOUNT * t, { only: larger, cb, now, id: "column large" });
+    art(plan, "thinbar", x0, top + rowH - 13, R, 8, { share: Math.max(rate / rateOf(best), .03), c: entry === best ? GOLD : OTHER, id: "bar", solid: true });
+    if (o.act) hit(plan, x0 - 6, top, R + 12, rowH, `entry:${index}`);
+    if (o.point === index) { const size = now ? 14 : 12; art(plan, "delete", xr - size, factsMid - size / 2 + (now ? 0 : .5), size, size, { look: o.overX ? "over" : "", id: "X", solid: true }); if (o.act) hit(plan, xr - 19, factsMid - 12, 24, 24, `delete:${index}`); }
+  });
+  if (entries.length > HISTORY_ROWS) { const tall = HISTORY_ROWS * rowH, room = tall - 38; art(plan, "scroll", xr + 10, y, 8, tall, { thumbAt: 19, thumb: Math.max(23, room * HISTORY_ROWS / entries.length), id: "scroll bar", solid: true }); }
+  y += HISTORY_ROWS * rowH;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN;
+  plan.h = y + BOTTOM; plan.rowTop = index => listTop + index * rowH; plan.R = R;
+  windowFrame(plan, "Best Gold per Hour", t, { over: o.over, act: o.act && "history" });
+  return plan;
+};
+
+// ==== the game's tooltip and its box for questions ====
+// lines: a text, { l, c, size }, { l, r, c } for two columns, or null for a gap
+const tipPlan = (lines, room = 250) => {
+  const plan = newPlan(0, 0); let y = 10, width = 0; const late = [];
+  lines.forEach((line, index) => {
+    if (!line) { y += 10; return; }
+    const one = typeof line === "string" ? { l: line } : line, size = one.size ?? (index ? 12 : 14);
+    if (one.r !== undefined) {
+      word(plan, one.l, 10, y + 6, size, { c: one.c ?? GOLD, id: "tip" });
+      const drawn = typeof one.r === "number" ? sumOf(one.r, 12, one.cb).drawn : friz(one.r, 12), mid = y + 6;
+      late.push(right => typeof one.r === "number" ? money(plan, one.r, right, mid, 12, { cb: one.cb, id: "tip sum" }) : word(plan, one.r, right, mid, 12, { a: "r", id: "tip sum" }));
+      width = Math.max(width, friz(one.l, size) + 24 + drawn); y += size + 2;
+    } else for (const part of wrap(one.l, size, room)) { word(plan, part, 10, y + size / 2, size, { c: one.c ?? WHITE, id: "tip" }); width = Math.max(width, friz(part, size)); y += size + 2; }
+  });
+  late.forEach(place => place(10 + width));
+  plan.w = width + 20; plan.h = y + 8;
+  plan.parts.unshift({ k: "art", name: "tip", x: 0, y: 0, w: plan.w, h: plan.h });
+  return plan;
+};
+const questionPlan = (text, yes, no, act, copper, cb) => { // "$" stands for the amount
+  const plan = newPlan(320, 0); let y = 18;
+  for (const line of wrap(text, 12, 290)) {
+    const [before, after] = line.split("$"), sum = after === undefined ? 0 : sumOf(copper, 12, cb).drawn, width = friz(before, 12) + sum + friz(after ?? "", 12), left = 160 - width / 2;
+    word(plan, before, left, y + 6, 12, { id: "question" });
+    if (after !== undefined) { money(plan, copper, left + friz(before, 12), y + 6, 12, { a: "l", cb, id: "question sum" }); word(plan, after, left + friz(before, 12) + sum, y + 6, 12, { id: "question" }); }
+    y += 14;
+  }
+  y += 12;
+  button(plan, yes, 35, y, 120, 21, 1, { act: act && "yes" }); button(plan, no, 165, y, 120, 21, 1, { act: act && "no" });
+  plan.h = y + 21 + 16; plan.parts.unshift({ k: "art", name: "ask", x: 0, y: 0, w: 320, h: plan.h });
+  return plan;
+};
+
+// ==== the page "Baggregate" in the game's options, 665 by 601 ====
+const REASONS = { notInstalled: "TradeSkillMaster is not installed.", switchedOff: "TradeSkillMaster is switched off in the game's addon list.", notLoaded: "The game has not loaded TradeSkillMaster. Its addon list says why.", noPrices: "TradeSkillMaster has no prices. They come from its desktop app.", failed: "TradeSkillMaster keeps failing. Type /reload to try again." };
+// o: { reason, isOff (the box of TSM), trackerOff, note (beside Gold tracker), only: draws only the group of the trackers }
+const optionsPlan = o => {
+  const plan = newPlan(665, 601);
+  art(plan, "page", 0, 0, 665, 601);
+  word(plan, "Baggregate", 7, 32, 20); button(plan, "Defaults", 533, 16, 96, 22, 1); art(plan, "divider", 17, 50, 630, 1);
+  let y = 62;
+  const heading = s => { word(plan, s, 17, y + 24, 16); y += 54; };
+  const row = (s, height = 26, kid, gray) => { const top = y; word(plan, s, kid ? 62 : 47, y + height / 2, kid ? 10 : 12, { c: gray ? OFF : GOLD }); y += height + 9; return top; };
+  const box = (s, isOn, more = {}) => { const top = row(s, 26, more.kid, more.gray); if (more.over) strip(plan, 0, top, 640, 26, { al: .5 }); art(plan, "check", 247, top - 1, 30, 29, { isOn, gray: more.gray, id: `box ${s}`, solid: true }); if (more.note) word(plan, more.note, 286, top + 13, 10, { id: "note" }); };
+  const list = (s, chosen) => { const top = row(s); art(plan, "dropdown", 250, top, 281, 25, { id: `list ${s}`, solid: true }); word(plan, chosen, 294, top + 12.5, 12, { c: GOLD, id: "inside" }); };
+  const preview = draw => { const top = row("Preview", 53, true); art(plan, "tip", 250, top, 281, 53); draw(top); };
+  const push = (s, label) => { const top = row(s); button(plan, label, 287, top + 2, 200, 22, 1); };
+  list("Text Size", "Same as the game");
+  preview(top => { art(plan, "bag", 264, top + 14.5, 24, 24, { c: OTHER }); word(plan, "Items", 296, top + 26.5, 12, { c: GOLD }); money(plan, 42000, 517, top + 26.5, 14); });
+  push("Window positions", "Reset Position");
+  heading("Bags"); push("Price row", "Options"); box("Item signs", true); list("Item highlight", "Glow");
+  preview(top => ["fang", "letter", "paper", "helm", "coin", "sword"].forEach((name, index) => art(plan, name, 267 + index * 42, top + 8, 37, 37, { c: [QUALITY[0], QUALITY[1], QUALITY[1], QUALITY[2], QUALITY[0], QUALITY[3]][index] })));
+  heading("Trackers of This Character");
+  box("Gold tracker", !o.trackerOff, { note: o.note });
+  plan.switchY = y;
+  box("TradeSkillMaster (TSM)", !o.isOff, { kid: true, gray: o.reason || o.trackerOff, note: o.reason && REASONS[o.reason], over: o.over });
+  box("XP tracker", true);
+  plan.end = y - 9;
+  return plan;
+};
+// ==== how the parts are drawn. The shapes are ours, the build sheet names the game's art ====
+const bg = color => `<rect width="32" height="32" fill="${color}"/>`, fill = (d, color) => `<path d="${d}" fill="${color}"/>`, ln = (d, color, width) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`, dot = (x, y, r, color) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`, oval = (x, y, rx, ry, color) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${color}"/>`;
+const ICONS = {
+  coin: bg("#1a130a") + [[10, 21], [21, 22], [15, 12]].map(([x, y]) => dot(x, y, 7.5, "#6b4a10") + dot(x, y - 1, 6.8, "#e9b32a") + dot(x - 1.5, y - 2.5, 3, "#fff0a8")).join(""),
+  bag: bg("#0f0a07") + fill("M7 12C9 6 23 6 25 12L28 24C28 29 4 29 4 24Z", "#b9803a") + fill("M6 13L26 13L23 20L9 20Z", "#8a5820") + dot(16, 20, 2, "#e3d3a4"),
+  cloth: bg("#10161c") + oval(16, 9, 9, 4, "#e9e6da") + fill("M7 9L25 9L24 26L8 26Z", "#c9c4b2") + oval(16, 9, 4, 1.8, "#77725f") + ln("M8 16L24 19", "#8f8a78", 1.4),
+  hide: bg("#241309") + fill("M6 5L12 8L20 8L26 5L25 14L28 26L20 24L16 28L12 24L4 26L7 14Z", "#a55f33"),
+  fang: bg("#2c3a1c") + fill("M7 5C17 4 25 13 24 28C15 22 8 15 7 5Z", "#efe3c4") + ln("M11 8C17 12 20 17 22 24", "#a08c6c", 1.5),
+  sword: bg("#12342e") + fill("M28 2L27 9L14 22L10 18L22 5Z", "#dfe9ee") + ln("M6 16L16 26", "#e0b050", 3) + ln("M10 22L4 28", "#8a5a2c", 3.4),
+  blade: bg("#0a0c14") + fill("M4 3L13 6L25 22L21 26L6 13Z", "#8fa3cf") + fill("M4 3L25 22L21 26Z", "#dde7fa") + ln("M20 27L27 20", "#c39a3e", 2.6),
+  pants: bg("#0c1016") + fill("M7 3L25 3L28 29L18 29L16 13L14 29L4 29Z", "#5b83b6") + fill("M7 3L25 3L26 8L6 8Z", "#9a9aa2"),
+  cloak: bg("#0b1424") + fill("M9 4L23 4L28 28L18 25L4 28Z", "#4a62a8") + fill("M12 6L20 6L21 26L12 25Z", "#1b2446") + dot(16, 6, 2.6, "#d9c27a"),
+  letter: bg("#140d08") + fill("M9 7L26 3L30 20L13 25Z", "#e6d6ac") + ln("M13 11L24 8M14 15L26 12M15 19L24 17", "#8d7a50", 1.3),
+  paper: bg("#101a1c") + fill("M7 4L25 6L24 28L6 26Z", "#b8d8d4") + ln("M10 10L21 11M10 15L21 16M10 20L18 21", "#4a7a78", 1.6),
+  helm: bg("#10240f") + fill("M6 27L6 14C6 7 10 4 16 4C22 4 26 7 26 14L26 27L19 27L19 18L13 18L13 27Z", "#a9b3a2") + ln("M16 4L16 16", "#5c6a56", 2),
+  potion: bg("#160506") + fill("M13 4L19 4L19 12C25 15 26 19 26 22C26 27 22 29 16 29C10 29 6 27 6 22C6 19 7 15 13 12Z", "#e8c9c4") + fill("M8 19L24 19C26 25 22 27 16 27C10 27 6 25 8 19Z", "#c0161c"),
+  ear: bg("#1c120c") + fill("M10 28C6 18 10 6 20 3C27 8 24 17 18 20C17 25 15 28 10 28Z", "#8ba36a") + ln("M14 21C13 14 16 9 20 8", "#4f6338", 2),
+  skull: bg("#171310") + fill("M16 4C25 4 28 11 26 18L22 21L22 27L10 27L10 21L6 18C4 11 7 4 16 4Z", "#d8cfb4") + dot(12, 15, 3, "#1b130c") + dot(20, 15, 3, "#1b130c"),
+};
+const box = (p, color, more = "") => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${color}" ${more}/>`;
+const inset = (p, by, color, width, r) => `<rect x="${p.x + by}" y="${p.y + by}" width="${Math.max(0, p.w - 2 * by)}" height="${Math.max(0, p.h - 2 * by)}" rx="${r}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+const PAINT = {
+  frame: p => box(p, "#0f0e0d", `rx="3" fill-opacity=".97"`) + `<g transform="translate(${p.x} ${p.y})"><rect width="${p.w}" height="19" rx="3" fill="url(#metal)"/><rect y="19" width="${p.w}" height="1" fill="#0b0a0a"/></g>` + inset(p, -.5, "#000", 1, 3) + inset(p, .5, "#a09a8e", 1, 3) + inset(p, 2, "#55524d", 2, 2) + inset(p, 3.5, "#0b0a0a", 1, 1),
+  tip: p => box(p, "#090c18", `rx="5" fill-opacity=".95"`) + inset(p, -.5, "#000", 1, 5) + inset(p, .5, "#8d8a84", 1, 5) + inset(p, 1.5, "#23252c", 1, 4),
+  ask: p => box(p, "#0e0d0c", `rx="7" fill-opacity=".97"`) + inset(p, 1, "#8f8878", 2, 6) + inset(p, 4, "#57524a", 2, 4),
+  page: p => box(p, "#0c0b0b") + inset(p, -.5, "#4d4942", 1, 0),
+  close: p => red(p, p.look === "over" ? "url(#redOver)" : "url(#redUp)") + ln(`M${p.x + 9} ${p.y + 9}l10 10m0-10l-10 10`, "#ffd77a", 2.6),
+  smaller: p => red(p, p.look === "over" ? "url(#redOver)" : "url(#redUp)") + ln(`M${p.x + 10} ${p.y + 19}h8`, "#ffd77a", 2.6) + ln(`M${p.x + 14} ${p.y + 8}v7m-4-3.5l4 4l4-4`, "#ffd77a", 2.2),
+  larger: p => red(p, p.look === "over" ? "url(#redOver)" : "url(#redUp)") + ln(`M${p.x + 9} ${p.y + 19}v-10h10v10z`, "#ffd77a", 2.2),
+  light: p => `<ellipse cx="${p.x + p.w / 2}" cy="${p.y + p.h / 2}" rx="${p.w / 2}" ry="${p.h * .6}" fill="url(#glow)"/>`,
+  red: p => red(p, p.look === "off" ? "url(#grayUp)" : p.look === "over" ? "url(#redOver)" : p.look === "open" || p.look === "down" ? "url(#redDown)" : "url(#redUp)", 3),
+  list: p => { // our own picture: three lines with a dot, in the gold of the buttons
+    const down = p.look === "open" || p.look === "down" ? 1 : 0, color = p.look === "over" ? "#fff" : "#ffd100";
+    return red(p, p.look === "over" ? "url(#redOver)" : down ? "url(#redDown)" : "url(#redUp)", 3) + [5, 9, 13].map(y => `<rect x="${p.x + 4 + down}" y="${p.y + y + down}" width="2" height="2" fill="${color}"/><rect x="${p.x + 8 + down}" y="${p.y + y + down}" width="8" height="2" fill="${color}"/>`).join("") + (p.look === "open" ? inset(p, .5, "#ffd66b", 1.6, 3) : "");
+  },
+  play: p => `<circle cx="${p.x + 17}" cy="${p.y + 16}" r="10.5" fill="${p.look === "over" ? "#5b4a2c" : "#2f2619"}" stroke="#a98a4e" stroke-width="1.5"/>` + fill(`M${p.x + 14} ${p.y + 10}l8 6l-8 6z`, "#ffd100"),
+  pause: p => `<circle cx="${p.x + 17}" cy="${p.y + 16}" r="10.5" fill="${p.look === "over" ? "#5b4a2c" : "#2f2619"}" stroke="#a98a4e" stroke-width="1.5"/><rect x="${p.x + 12.5}" y="${p.y + 11}" width="3.4" height="10" fill="#ffd100"/><rect x="${p.x + 18.2}" y="${p.y + 11}" width="3.4" height="10" fill="#ffd100"/>`,
+  groove: p => `<rect x="${p.x + 2}" y="${p.y + 5}" width="${p.w - 4}" height="${p.h - 10}" rx="5" fill="#060505" stroke="#7b756a"/>`,
+  bar: p => `<g ${p.dark ? `style="filter:brightness(.32)"` : ""}>${box(p, p.c, `rx="2"`)}${box(p, "url(#shade)", `rx="2"`)}</g>${p.edge ? `<rect x="${p.x + p.w - 2}" y="${p.y}" width="2" height="${p.h}" fill="#000"/>` : ""}`,
+  divider: p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="1" fill="url(#line)" opacity=".7"/>`,
+  thin: p => `<rect x="${p.x}" y="${p.y + 3.5}" width="${p.w}" height="1" fill="url(#line)" opacity=".85"/>`,
+  strip: p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="url(#lit)" ${p.flash ? `class="flash"` : ""} opacity="${p.al ?? 1}"/>`,
+  dungeon: p => swirl(p, "#5c9fa9"), raid: p => swirl(p, "#41a02c"),
+  warn: p => fill(`M${p.x + 6} ${p.y + .5}l6 11h-12z`, "#ffd23c") + `<rect x="${p.x + 5.3}" y="${p.y + 4}" width="1.5" height="4" fill="#000"/><rect x="${p.x + 5.3}" y="${p.y + 9}" width="1.5" height="1.5" fill="#000"/>`,
+  up: p => fill(`M${p.x + 8.5} ${p.y + 2}l5 7h-10z`, p.look === "over" ? "#fff" : "#c9c3b5"),
+  scroll: p => `<rect x="${p.x + .5}" y="${p.y + 19}" width="7" height="${p.h - 38}" rx="3.5" fill="#1c1b19" stroke="#4a463f"/><rect x="${p.x}" y="${p.y + p.thumbAt}" width="8" height="${p.thumb}" rx="4" fill="url(#thumb)" stroke="#000" stroke-width=".8"/>` + fill(`M${p.x + 4} ${p.y + 2}l5 7h-10z`, "#c9c3b5") + fill(`M${p.x + 4} ${p.y + p.h - 2}l5-7h-10z`, "#c9c3b5"),
+  thinbar: p => box({ x: p.x - 1, y: p.y - 1, w: p.w + 2, h: p.h + 2 }, "#050404", `stroke="#4a463f" stroke-width=".7"`) + `<rect x="${p.x}" y="${p.y}" width="${p.w * p.share}" height="${p.h}" fill="${p.c}"/><rect x="${p.x}" y="${p.y}" width="${p.w * p.share}" height="${p.h}" fill="url(#shade)"/>`,
+  delete: p => `<g opacity="${p.look === "over" ? 1 : .5}">${ln(`M${p.x + 1.5} ${p.y + 1.5}L${p.x + p.w - 1.5} ${p.y + p.h - 1.5}M${p.x + p.w - 1.5} ${p.y + 1.5}L${p.x + 1.5} ${p.y + p.h - 1.5}`, "#3a0402", 4.6)}${ln(`M${p.x + 2} ${p.y + 2}L${p.x + p.w - 2} ${p.y + p.h - 2}M${p.x + p.w - 2} ${p.y + 2}L${p.x + 2} ${p.y + p.h - 2}`, "#f0392a", 3)}</g>`,
+  check: p => `<g ${p.gray ? `style="filter:grayscale(1) brightness(.6)"` : ""}><rect x="${p.x + 5}" y="${p.y + 4}" width="20" height="20" rx="3" fill="#12100f" stroke="#8f8672"/>${p.isOn ? ln(`M${p.x + 9} ${p.y + 14}l5 5l9-13`, "#ffd100", 3) : ""}</g>`,
+  dropdown: p => { const one = (x, w) => `<rect x="${x + .5}" y="${p.y + .5}" width="${w - 1}" height="${p.h - 1}" rx="4" fill="#24221f" stroke="#6f695e"/>`; return one(p.x, 26) + one(p.x + 31, 220) + one(p.x + 255, 26) + fill(`M${p.x + 8} ${p.y + 12.5}l8-5v10z`, "#e8c04a") + fill(`M${p.x + 273} ${p.y + 12.5}l-8-5v10z`, "#e8c04a"); },
+};
+const red = (p, look, r = 5) => box(p, look, `rx="${r}"`) + inset(p, -.5, "#000", 1, r) + inset(p, .5, p.look === "off" ? "#777" : "#b9846a", 1, r) + inset(p, 1.5, p.look === "off" ? "#1c1c1c" : "#3a0402", 1, r - 1);
+const swirl = (p, color) => { const s = p.w / 18; return `<g transform="translate(${p.x} ${p.y}) scale(${s})">${dot(9, 9, 8.2, "#14100b")}<circle cx="9" cy="9" r="4.7" fill="none" stroke="${color}" stroke-width="4.6"/>${[0, 72, 144, 216, 288].map(turn => `<path d="M9.6 2C12.2 3.4 12.6 5.8 11 7.7" fill="none" stroke="#0c0b09" stroke-opacity=".6" stroke-width="1.3" transform="rotate(${turn} 9 9)"/>`).join("")}${dot(9, 9, 2.3, "#0c0b09")}</g>`; };
+const safe = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const paint = p => {
+  if (p.k === "t") {
+    const isNum = p.f === "num", y = p.y + (isNum ? .36 : .43) * p.size, common = `class="${p.f}" font-size="${p.size}" textLength="${p.w}" lengthAdjust="spacingAndGlyphs"`;
+    const body = isNum ? `<text x="${p.x}" y="${y}" ${common} fill="${p.c}" stroke="#000" stroke-width="${p.size * .13}" paint-order="stroke" stroke-linejoin="round">${safe(p.s)}</text>`
+      : `<text x="${p.x + 1}" y="${y + 1}" ${common} fill="#000">${safe(p.s)}</text><text x="${p.x}" y="${y}" ${common} fill="${p.c}">${safe(p.s)}</text>`;
+    return p.al === 1 ? body : `<g opacity="${p.al}">${body}</g>`;
+  }
+  if (p.k === "coin") return `<ellipse cx="${p.x + p.w / 2}" cy="${p.y + p.h / 2}" rx="${p.w / 2 - .4}" ry="${p.h / 2 - .2}" fill="url(#coin${p.u})" stroke="#000" stroke-width=".9" opacity="${p.al}"/>`;
+  if (p.k === "r") return box(p, p.c, `opacity="${p.al ?? 1}"`);
+  if (p.k === "hit") return `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="transparent" data-act="${p.act}"/>`;
+  if (ICONS[p.name]) return `<svg x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" viewBox="0 0 32 32" style="overflow:hidden">${ICONS[p.name]}</svg>` + inset(p, 1, p.c, 2, 0) + inset(p, -.4, "#000", .8, 0);
+  return PAINT[p.name](p);
+};
+// placed: list of [plan, x, y]. crop: { x, y, w, h } of the whole
+const picture = (placed, { zoom = 1, crop, attr = "" } = {}) => {
+  const all = crop ?? placed.reduce((b, [plan, x, y]) => { const right = Math.max(b.x + b.w, x + plan.w), low = Math.max(b.y + b.h, y + plan.h), left = Math.min(b.x, x), top = Math.min(b.y, y - 4); return { x: left, y: top, w: right - left, h: low - top }; }, { x: 0, y: -4, w: 0, h: 4 });
+  return `<svg ${attr} width="${all.w * zoom}" height="${all.h * zoom}" viewBox="${all.x} ${all.y} ${all.w} ${all.h}" ${crop ? `style="overflow:hidden;border-radius:3px"` : ""}>${placed.map(([plan, x, y]) => `<g transform="translate(${x} ${y})">${plan.parts.map(paint).join("")}</g>`).join("")}</svg>`;
+};
+const shown = []; // every picture of the page, so that a script can go over it without a browser
+const fig = (title, more, placed, o = {}) => { shown.push({ title, placed, o }); const width = Math.max(200, (o.crop ? o.crop.w * (o.zoom ?? 1) : Math.max(...placed.map(([plan, x]) => x + plan.w)))); return `<figure><figcaption style="max-width:${Math.round(width)}px">${title}${more ? `<small>${more}</small>` : ""}</figcaption>${picture(placed, o)}</figure>`; };
+const section = (title, text, ...stages) => `<section><h2>${title}</h2><p>${text}</p>${stages.map(figures => `<div class="stage">${figures.join("")}</div>`).join("")}</section>`;
+
+// ==== the sessions in the pictures. v: vendor price of one, m: its TSM price, missing for none ====
+const X = {
+  silk: { name: "Silk Cloth", q: 1, v: 150, m: 285, art: "cloth" }, mage: { name: "Mageweave Cloth", q: 1, v: 250, m: 640, art: "cloth" }, wool: { name: "Wool Cloth", q: 1, v: 33, m: 190, art: "cloth" }, hide: { name: "Heavy Leather", q: 1, v: 150, m: 410, art: "hide" },
+  talon: { name: "Curved Raptor Talon", q: 0, v: 713, art: "fang" }, pelt: { name: "Shredded Pelt", q: 0, v: 188, art: "hide" }, skull: { name: "Cracked Skull", q: 0, v: 96, art: "skull" }, ear: { name: "Bloodscalp Ear", q: 1, v: 0, art: "ear" }, potion: { name: "Greater Healing Potion", q: 1, v: 125, m: 980, art: "potion" },
+  pants: { name: "Pathfinder Trousers", q: 2, v: 1840, m: 9500, art: "pants" }, cloak: { name: "Guard's Cloak of the Owl", q: 2, v: 1312, m: 6200, art: "cloak" }, blade: { name: "Assassin's Blade", q: 3, v: 16284, m: 245000, art: "blade" }, recipe: { name: "Pattern: Shadoweave Gloves", q: 2, v: 1000, m: 21500, art: "paper" },
+  keep: { name: "Shadowfang", q: 4, v: 14590, m: 3150000, art: "sword" }, axe: { name: "Arced War Axe", q: 3, v: 6310, art: "sword" }, helm: { name: "Worn Plate Helm", q: 1, v: 402, art: "helm" }, note: { name: "Arugal's Folly, Page", q: 1, v: 0, art: "letter" },
+};
+const START = 14 * 3600 + 5 * 60 + 12;
+const L = (at, item, n = 1, more = {}) => ({ at: START + at, item: X[item], n, ...more }), C = (at, copper, isShare) => ({ at: START + at, copper, isShare });
+const FARM = [C(41, 214), L(41, "silk", 2), C(102, 187), L(102, "talon"), C(171, 342), L(171, "silk", 3), L(172, "ear"), C(236, 95), C(288, 410), L(288, "pants"), C(365, 266), L(365, "hide", 2), C(431, 178), L(431, "silk"), C(498, 391), L(498, "talon", 2),
+  C(566, 203), L(566, "ear"), C(640, 317), L(641, "mage", 2), C(702, 129), C(771, 448), L(771, "blade"), L(771, "silk", 4), C(846, 233), L(846, "pelt", 3), C(921, 305), L(921, "potion"), C(1003, 162), L(1003, "silk", 2), C(1064, 377), L(1064, "cloak"), C(1139, 284), L(1139, "talon")].reverse();
+const KEEP = [C(33, 122, true), L(33, "wool", 2), C(95, 98, true), L(95, "skull"), C(301, 611, true), L(301, "helm"), C(702, 143, true), L(702, "wool", 3), C(1180, 204, true), L(1181, "note"), C(1544, 871, true), L(1544, "axe"), C(2010, 156, true), L(2010, "wool"), C(2466, 188, true), L(2466, "skull", 2), C(2903, 240, true), L(2903, "keep"), C(3611, 177, true), L(3611, "silk"), C(4090, 1322, true), L(4090, "cloak")].reverse();
+const add = (list, of) => list.reduce((sum, line) => line.day ? sum : sum + of(line), 0);
+const sumUp = list => ({ coins: add(list, line => line.copper ?? 0), items: add(list, line => line.copper === undefined ? vendorOf(line) : 0), tsmItems: add(list, line => line.copper === undefined ? tsmOf(line) : 0) });
+const totals = list => ({ total: add(list, vendorOf), tsmTotal: add(list, tsmOf) });
+const FARMED = { ...sumUp(FARM), seconds: 1163 };
+const HOME = { title: "Running", facts: ["Started 12/27/26, 14:05:12"] }, RESTING = { ...HOME, title: "Paused" };
+const entry = (zone, day, seconds, who, copper, more = {}) => ({ zone, day, seconds, who, copper, ...more });
+const RUN = entry("Shadowfang Keep", "12/26/26", 4124, "Mossbeard", totals(KEEP).total, { kind: "party", tsm: totals(KEEP).tsmTotal, lines: KEEP });
+const SHORE = [C(60, 233), L(61, "talon"), C(140, 341), L(140, "silk", 2), C(260, 198), L(260, "ear"), C(388, 415), L(388, "cloak"), C(610, 287), L(610, "pelt", 2), C(905, 366), L(905, "mage", 3), C(1310, 172), L(1311, "talon", 2), C(1702, 254), L(1702, "pants"), C(2090, 309), L(2090, "silk", 3), C(2466, 341)].map(line => ({ ...line, at: line.at - 9210 })).reverse();
+const COAST = entry("Stranglethorn Vale", "12/27/26", 2537, "Grimhollow", totals(SHORE).total, { tsm: totals(SHORE).tsmTotal, lines: SHORE });
+const AGES = entry("Felwood", "11/02/26", 7412, "Thornwick", 214406, { missing: "dropped" }); // older than the last 20
+const PAST = [COAST, RUN, entry("Desolace", "12/24/26", 3010, "Grimhollow", 38820, { isIncomplete: true, missing: "old" }), entry("Westfall", "12/22/26", 2102, "Mossbeard", 3628, { missing: "old" }), entry("Tanaris", "12/20/26", 4870, "Thornwick", 134310, { missing: "old" }), entry("Winterspring", "12/18/26", 6120, "Thornwick", 118400, { missing: "old" })];
+const headOf = saved => ({ title: saved.zone, sign: saved.kind && KIND_SIGN[saved.kind], facts: [saved.day, clock(saved.seconds), saved.who], incomplete: saved.isIncomplete });
+const savedList = (saved, more = {}) => listPlan({ lines: saved.lines ?? [], total: saved.copper, tsmTotal: saved.tsm, tsm: saved.tsm !== undefined, head: headOf(saved), sentence: saved.missing && SAY[saved.missing], ...more });
+const farmList = (more = {}) => listPlan({ lines: FARM, ...totals(FARM), tsm: true, head: HOME, ...more });
+const farm = (more = {}) => trackerPlan({ session: FARMED, tsm: true, ...more });
+const smallTip = (session, tsm, notes = []) => tipPlan([{ l: "Total", r: session.coins + session.items, c: WHITE, size: 14 }, ...(tsm ? [{ l: "TSM", r: session.coins + session.tsmItems }] : []), { l: "Coins", r: session.coins }, { l: "Items", r: session.items }, ...(notes.length ? [null, ...notes] : [])]);
+const CLICK = { l: "<Click for its loot>", c: GREEN };
+const rowTip = (saved, tsm) => tipPlan([...(saved.kind ? [{ l: "Shadowfang Keep (Dungeon)", r: "1 Hr 1 Min", size: 14 }, { l: "Silverpine Forest", r: "7 Min" }, null] : []), ...(tsm && saved.tsm !== undefined ? [{ l: "TSM per Hour", r: perHour(saved.tsm, saved.seconds) }, null] : []), ...(saved.isIncomplete ? ["Incomplete: some loot was not counted.", null] : []), CLICK]);
+
+// ==== the page ====
+const page = () => {
+  const runTip = rowTip(RUN, true), large = farm(), list = farmList(), keep = savedList(RUN), history = historyPlan({ entries: PAST, point: 1 });
+  const LOADED = [L(1171, "recipe", 1, { isLoading: true }), C(1171, 296), L(1165, "ear"), ...FARM], loading = { ...sumUp(LOADED), seconds: 1190, isLoading: true };
+  const switchTip = tipPlan(["TradeSkillMaster (TSM)", { l: "Adds a second value to the gold tracker, its history and the list of loot: what your loot brings if you sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.", c: GOLD }, null, { l: "Soulbound items, gray items and items without such a price count at their vendor price. The auction house cut is not taken off.", c: GOLD }, null, { l: "Each price is kept as it was when you looted the item. The best session always goes by the vendor price.", c: GOLD }], 290);
+  const pointed = savedList(RUN, { offset: 8, point: 2 }), axeTip = tipPlan([{ l: X.axe.name, c: QUALITY[3] }, "Binds when picked up", { l: "Two-Hand", r: "Axe", c: WHITE }, { l: "Sell Price:", r: X.axe.v, c: WHITE }, null, "No TSM price: counted at its vendor price."], 200);
+  const crop = (plan, x, y, w, h) => ({ crop: { x, y, w, h }, zoom: 2.6 });
+  const night = [{ day: "12/27/26" }, ...[C(36180, 266), L(36120, "silk", 3), C(36120, 187), L(35995, "talon"), C(35995, 402)], { day: "12/26/26" }, ...FARM.slice(0, 12)];
+  const TODAY = { session: { coins: 4600, items: 83822, tsmItems: 0, seconds: 2600 }, now: true }, NEW = { ...TODAY, now: false };
+  const LONG = { coins: 4600, items: 83822, tsmItems: 0, seconds: 432000, isPaused: true };
+  const today = historyPlan({ entries: PAST, point: 1, now: true }), next = historyPlan({ entries: PAST, point: 1 });
+  const at = plan => ({ number: { x: 4, y: 0, w: plan.w - 4, h: 60 }, total: { x: plan.w - 150, y: plan.totalMid - 24, w: 150, h: 74 } });
+  const t1 = trackerPlan(TODAY), t2 = trackerPlan(NEW), s1 = trackerPlan({ session: LONG, small: true, now: true, t: 2 }), s2 = trackerPlan({ session: LONG, small: true, t: 2 });
+
+  return section("The tracker with TradeSkillMaster", "The large number stays what a vendor pays, because the best session goes by it. Below it stands what the same loot brings if you sell at the auction house what has a price there. The line \"TSM\" under Total is the same loot as a sum. In front of Total, in a place that was empty, is the button for the list.",
+    [fig("Large, with TSM", "40 higher than without", [[large, 0, 0]]), fig("Small, with TSM", "The same three lines on top", [[farm({ small: true }), 0, 0]]), fig("Pointing at the small one", "Everything else stands in the tooltip", [[farm({ small: true }), 0, 0], [smallTip(FARMED, true), 4, 104]]), fig("TSM came in the middle", "What was looted before counts at its vendor price, and the note says so", [[farm({ session: { ...FARMED, tsmItems: FARMED.items + 21400 }, note: SAY.part }), 0, 0]])],
+    [fig("Large, without TSM", "As today, with the new button. No empty place", [[farm({ tsm: false }), 0, 0]]), fig("Small, without TSM", "As today", [[farm({ tsm: false, small: true }), 0, 0]]), fig("Paused, list open", "The button stays pressed in, with a gold frame", [[farm({ session: { ...FARMED, isPaused: true }, listOpen: true }), 0, 0]]), fig("No session", "TSM keeps its place, so nothing jumps at Start", [[farm({ session: null }), 0, 0]])],
+    [fig("The list button", "At rest, pointed at, open", ["", "over", "open"].map((look, index) => { const plan = newPlan(28, 28); art(plan, "list", 4, 4, 20, 20, { look }); return [plan, index * 34, 0]; }), { zoom: 2 }), fig("Its tooltip", "Below the window, where it covers no amount", [[tipPlan(["Loot of This Session", { l: "Every coin and item, with the time on your computer's clock.", c: GOLD }, { l: "<Click to show>", c: GREEN }]), 0, 0]]), `<figure><figcaption>The real size<small>Empty bag slots are 37 wide</small></figcaption><div class="slots"><i></i><i></i><i></i></div></figure>`])
+  + section("The loot of a session", "One line for each thing the game reports, the newest on top. With TSM each line has both values. An item without a TSM price shows its vendor price there too, so that the column adds up to the sum on top. An item without any price says so in words.",
+    [fig("Running, with TSM", "One price is still loading. The sums on top are pale and leave it out until it is there", [[farmList({ lines: LOADED, ...totals(LOADED) }), 0, 0]]), fig("The tracker at the same moment", "Pale while something is loading, as today", [[farm({ session: loading, listOpen: true }), 0, 0]]), fig("Without TSM", "One value, and the window is narrower", [[farmList({ tsm: false }), 0, 0]])],
+    [fig("A saved session", "Place, day, length and character stand where they do in the history. The coins are shares of a group", [[keep, 0, 0]]), fig("Pointing at a line", "The game's own tooltip of the item. The last line is ours, only for an item without a TSM price", [[pointed, 0, 0], [axeTip, 24 + pointed.R, pointed.rowTop(2) - axeTip.h]])],
+    [fig("New loot while you read", "The mouse is on the list, or it is scrolled down. Nothing in it moves, and \"3 new\" waits. The sums on top go on", [[farmList({ lines: FARM, ...totals([L(1171, "recipe"), C(1171, 296), C(1165, 311), ...FARM]), offset: 5, point: 3, waiting: 3 }), 0, 0]]), fig("Pointing at it", "A click goes to the top and lets them in. They come by themselves once the list is at its top and the mouse is somewhere else", [[farmList({ offset: 5, waiting: 3, over: "new" }), 0, 0]], { crop: { x: 0, y: -4, w: 447, h: 190 }, zoom: 1 }), fig("Over midnight", "Only then each day has a line of its own", [[farmList({ lines: night, ...totals(night), tsm: false, head: { title: "Running", facts: ["Started 12/26/26, 14:05:12"] } }), 0, 0]])])
+  + section("When there is nothing, or not everything", "The sums of a session are kept forever and never come from the lines. So a missing line changes no amount, and the window says that it is missing.",
+    [fig("More than 1,000 lines", "At the end only the last 1,000 are left", [[farmList({ tsm: false, note: SAY.first }), 0, 0]]), fig("It was running during the update", "Its sums are older than its first line", [[farmList({ tsm: false, lines: FARM.slice(0, 7), total: totals(FARM).total + 41200, note: SAY.update }), 0, 0]]), fig("After a login", "The game has not told the name yet", [[savedList(RUN, { lines: KEEP.map((line, index) => index % 5 === 1 ? { ...line, noName: true } : line) }), 0, 0]])],
+    [fig("Saved before the update", "The history has its sums, but no lines", [[savedList(PAST[3]), 0, 0]]), fig("Older than the last 20", "Its lines went when the 21st session was saved", [[savedList(AGES), 0, 0]]), fig("Just started", "", [[listPlan({ total: 0, head: HOME, sentence: SAY.nothing }), 0, 0]]), fig("No session", "Also after a Reset that saved nothing: its lines are gone with it", [[listPlan({ sentence: SAY.noSession }), 0, 0]])])
+  + section("The gold history", "It looks as before. New is only the click: a row opens the loot of its session beside the history, and stays lit while that is open. You can still drag the window by its rows. The best session and the bars go by the vendor price, because older sessions have no other.",
+    [fig("Pointing at a row", "TSM stands in the tooltip, for a session that has it", [[history, 0, 0], [runTip, 24 + history.R, history.rowTop(1) - runTip.h]]), fig("Its loot is open", "Both windows side by side, 8 apart", [[historyPlan({ entries: PAST, open: RUN }), 0, 0], [keep, history.w + 8, 0]])],
+    [fig("The red X", "The question names the list too, if the session has one", [[questionPlan("Delete this session and its list of loot?\nShadowfang Keep, 12/26/26, $ per hour", "Delete", "Cancel", false, perHour(RUN.copper, RUN.seconds)), 0, 0]]), fig("A session without a list", "As today", [[questionPlan("Delete this session?\nWestfall, 12/22/26, $ per hour", "Delete", "Cancel", false, perHour(PAST[3].copper, PAST[3].seconds)), 0, 0]]), fig("Tooltip without TSM", "Every row has one now, because it can be clicked", [[rowTip(PAST[3], false), 0, 0]]), fig("Tooltip, incomplete", "", [[rowTip(PAST[2], false), 0, 0]])])
+  + section("The switch", `The page was full: 17 were free, and a row needs 35. So the heading "All Windows" goes, and what stood below it comes first, because it is for everything. The page ends at ${optionsPlan({}).end} of 601. The box counts for this character, as the two trackers beside it, and is on at first.`,
+    [fig("With TSM", "Pointed at", [[optionsPlan({ over: true, note: "Your session is paused." }), 0, 0], [switchTip, 238, optionsPlan({}).switchY - switchTip.h]]), fig("Without TSM", "Gray, with the reason. The tick stays as you left it", [[optionsPlan({ reason: "notInstalled" }), 0, 0]])],
+    [...[["switchedOff", "Switched off in the list of addons"], ["notLoaded", "Not loaded, for example out of date"], ["noPrices", "It runs without prices"], ["failed", "Five errors since the login"]].map(([reason, title]) => fig(title, "", [[optionsPlan({ reason }), 0, 0]], { crop: { x: 0, y: optionsPlan({}).switchY - 40, w: 665, h: 72 }, zoom: .7 })), fig("Gold tracker off", "Then it is gray too. The box above says why", [[optionsPlan({ trackerOff: true, note: "The history is kept." }), 0, 0]], { crop: { x: 0, y: optionsPlan({}).switchY - 40, w: 665, h: 72 }, zoom: .7 })])
+  + section("Nothing collides", "The game draws every coin further right than it tells, as in the price row. Left as it is in v0.0.14-alpha, right as it will be. All pictures are 2.6 times as large.",
+    [fig(`<span class="no">Now:</span> the number stands 6 too far right`, "At 200% it is 11", [[t1, 0, 0]], crop(t1, 4, 0, t1.w - 4, 72)), fig(`<span class="yes">New:</span> in the middle`, "", [[t2, 0, 0]], crop(t2, 4, 0, t2.w - 4, 72))],
+    [fig(`<span class="no">Now:</span> coins stick out over the end of the line`, "1.7, at 200% 3.5", [[t1, 0, 0]], crop(t1, t1.w - 140, t1.totalMid - 46, 140, 84)), fig(`<span class="yes">New:</span> they end with it`, "", [[t2, 0, 0]], crop(t2, t2.w - 140, t2.totalMid - 46, 140, 84)), fig(`<span class="no">Now:</span> the red X almost lies on the coin`, "1.4 apart, with small text 0.5", [[today, 0, 0]], crop(today, today.w - 116, today.rowTop(1), 116, 50)), fig(`<span class="yes">New:</span> a smaller X, in the middle`, "", [[next, 0, 0]], crop(next, next.w - 116, next.rowTop(1), 116, 50))],
+    [fig(`<span class="no">Now:</span> after 100 hours "Paused" lies on the time`, "At 200%. At 100% it is 1.3 away instead of 8", [[s1, 0, 0]], { zoom: 1.3 }), fig(`<span class="yes">New:</span> the time gets its room`, "", [[s2, 0, 0]], { zoom: 1.3 })])
+  + section("Large text and colorblind mode", "Only the text grows. The number gets a little smaller before it comes too near to the button of the small tracker.",
+    [fig("Text Size 200%", "", [[farm({ t: 2 }), 0, 0]]), fig("Small, 200%, with 88,888 gold", "", [[farm({ t: 2, small: true, session: { coins: 0, items: 888888800, tsmItems: 888888800, seconds: 3600, isPaused: true } }), 0, 0]])],
+    [fig("The list at 200%", "Long names get cut, their tooltip has them in full. Amounts are never cut", [[farmList({ t: 2, waiting: 3 }), 0, 0]]), fig("12 hours, as the player has set it in the game", "", [[farmList({ h12: true }), 0, 0]])],
+    [fig("Colorblind mode", "Letters in place of coins", [[farm({ cb: true }), 0, 0]]), fig("The list", "", [[farmList({ cb: true }), 0, 0]]), fig("The history", "", [[historyPlan({ entries: PAST, cb: true }), 0, 0]])]);
+};
+const PAGE = page();
+if (typeof document !== "undefined") {
+  document.getElementById("page").innerHTML = PAGE;
+  // ==== the windows to try ====
+  const S = { t: 1, cb: false, tsm: true, h12: false, small: false, session: { ...FARMED, seconds: 1163.4 }, lines: [...FARM], held: [], note: "", list: "now", history: false, entries: [...PAST], offset: 0, over: "", down: "", ask: null, flash: 0 };
+  const stage = document.getElementById("live"), bar = document.getElementById("controls"), pool = ["silk", "talon", "ear", "pants", "mage", "cloak", "hide", "blade", "potion"];
+  const onList = () => S.over === "rows" || S.over.startsWith("row:"), linesOf = () => S.list === "now" ? S.lines : S.list?.lines ?? [], scrollsTo = value => Math.max(0, Math.min(value, linesOf().length - ROWS));
+  const letIn = () => { if (S.list === "now" && S.held.length && !S.offset && !onList()) { S.lines = [...S.held, ...S.lines]; S.flash = S.held.length; S.held = []; } };
+  const openList = which => { if (S.held.length) { S.lines = [...S.held, ...S.lines]; S.held = []; } S.list = S.list === which ? null : which; S.offset = 0; };
+  const loot = () => {
+    if (!S.session || S.session.isPaused) return;
+    const at = (START + S.session.seconds), line = Math.random() < .4 ? { at, copper: 90 + Math.floor(Math.random() * 400) } : { at, item: X[pool[Math.floor(Math.random() * pool.length)]], n: 1 + Math.floor(Math.random() * 3), isLoading: true };
+    S.held.unshift(line); if (S.list !== "now") { S.lines = [...S.held, ...S.lines]; S.held = []; }
+    count(); S.lit = line.copper ? "coins" : ""; letIn(); draw(); S.lit = ""; S.flash = 0;
+    if (line.isLoading) setTimeout(() => { line.isLoading = false; count(); S.lit = "items"; draw(); S.lit = ""; }, 900);
+  };
+  const count = () => { if (S.session) Object.assign(S.session, sumUp([...S.held, ...S.lines])); };
+  const act = {
+    main: () => { if (!S.session) { S.session = { coins: 0, items: 0, tsmItems: 0, seconds: 0 }; S.lines = []; S.note = ""; } else S.session.isPaused = !S.session.isPaused; },
+    reset: () => { count(); const lines = [...S.held, ...S.lines], all = totals(lines), saved = S.session.seconds >= 60 && all.total ? entry("Stranglethorn Vale", "12/27/26", Math.floor(S.session.seconds), "Grimhollow", all.total, { tsm: S.tsm ? all.tsmTotal : undefined, lines }) : null;
+      S.note = saved ? SAY.saved : S.session.seconds < 60 ? SAY.short : SAY.none; if (saved) S.entries.unshift(saved); if (S.list === "now") S.list = saved ?? "now"; S.session = null; S.lines = []; S.held = []; S.offset = 0; },
+    list: () => openList("now"), history: () => { S.history = !S.history; }, new: () => { S.offset = 0; S.over = ""; letIn(); },
+    "tracker-form": () => { S.small = !S.small; }, "tracker-close": () => {}, "history-close": () => { S.history = false; }, "loot-close": () => { S.list = null; },
+    yes: () => { S.entries.splice(S.entries.indexOf(S.ask), 1); if (S.list === S.ask) S.list = null; S.ask = null; }, no: () => { S.ask = null; },
+  };
+  const draw = () => {
+    const { t, cb, tsm, over } = S, clickable = true, windows = [];
+    windows.push(trackerPlan({ t, cb, tsm, small: S.small, session: S.session, note: S.session ? S.session.seconds < 60 ? SAY.minute : "" : S.note, listOpen: S.list === "now", historyOpen: S.history, over: over === "tracker-close" ? "close" : over === "tracker-form" ? "arrow" : over, act: clickable, flash: S.lit }));
+    if (S.history) windows.push(historyPlan({ t, cb, entries: S.entries, open: S.list, point: /^(entry|delete):/.test(over) ? +over.split(":")[1] : undefined, overX: over.startsWith("delete"), over: over === "history-close" ? "close" : "", act: clickable }));
+    if (S.list) {
+      const common = { t, cb, h12: S.h12, offset: S.offset, point: over.startsWith("row:") ? +over.slice(4) : undefined, over: over === "loot-close" ? "close" : over, act: clickable, flash: S.flash };
+      windows.push(S.list === "now" ? listPlan(S.session ? { ...common, lines: S.lines, ...totals([...S.held, ...S.lines]), tsm, head: S.session.isPaused ? RESTING : HOME, waiting: S.held.length, sentence: S.lines.length + S.held.length ? "" : SAY.nothing } : { ...common, tsm, sentence: SAY.noSession }) : savedList(S.list, { ...common, tsm: tsm && S.list.tsm !== undefined }));
+    }
+    if (S.ask) windows.push(questionPlan(`${S.ask.lines ? "Delete this session and its list of loot?" : "Delete this session?"}\n${S.ask.zone}, ${S.ask.day}, $ per hour`, "Delete", "Cancel", clickable, perHour(S.ask.copper, S.ask.seconds), cb));
+    stage.innerHTML = windows.map(plan => picture([[plan, 0, 0]])).join("");
+  };
+  const target = event => event.target.closest?.("[data-act]")?.getAttribute("data-act") ?? "";
+  stage.addEventListener("mousemove", event => { const over = target(event); if (over === S.over) return; S.over = over; letIn(); draw(); S.flash = 0; });
+  stage.addEventListener("mouseleave", () => { S.over = ""; letIn(); draw(); S.flash = 0; });
+  stage.addEventListener("mousedown", event => { S.down = target(event); });
+  stage.addEventListener("mouseup", event => {
+    const name = target(event); if (!name || name !== S.down) return;
+    if (name.startsWith("entry:")) openList(S.entries[+name.slice(6)]); else if (name.startsWith("delete:")) S.ask = S.entries[+name.slice(7)]; else act[name]?.();
+    draw(); S.flash = 0;
+  });
+  stage.addEventListener("wheel", event => { if (!onList()) return; event.preventDefault(); S.offset = scrollsTo(S.offset + Math.sign(event.deltaY) * 2); draw(); }, { passive: false });
+  const controls = () => {
+    const one = (label, on, go) => { const b = document.createElement("button"); b.textContent = label; if (on !== null) b.setAttribute("aria-pressed", on); b.addEventListener("click", () => { go(); letIn(); controls(); draw(); S.flash = 0; }); return b; };
+    const many = (label, ...buttons) => { const span = document.createElement("span"); span.append(label, ...buttons); return span; };
+    bar.replaceChildren(many("", one("Loot something", null, loot)), many("TSM ", one("with", S.tsm, () => { S.tsm = true; }), one("without", !S.tsm, () => { S.tsm = false; })), many("Text Size ", ...[.8571, 1, 1.4286, 2].map(t => one(`${Math.round(t * 100)}%`, S.t === t, () => { S.t = t; }))), many("", one("Colorblind mode", S.cb, () => { S.cb = !S.cb; }), one("12 hours", S.h12, () => { S.h12 = !S.h12; })));
+  };
+  controls(); draw();
+  setInterval(() => { if (S.session && !S.session.isPaused) { S.session.seconds += 1; draw(); } }, 1000);
+}
+</script>
+</body>
+</html>
