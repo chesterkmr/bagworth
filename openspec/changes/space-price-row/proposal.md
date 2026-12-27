@@ -8,7 +8,7 @@ Three things together caused it. The plate was the game's art, whose transparent
 
 ## What Changes
 
-**Planned on 2026-12-27.** The owner has ordered the fix, so it gets built right after this plan.
+**Planned and built on 2026-12-27. It goes out as v0.0.14-alpha on the same day, on the owner's order.** The owner ordered the fix, and then: "Release it". Groups 1 to 3 of [tasks.md](tasks.md) are built and checked. Also on that day `reviewer` and `bughunter` checked the whole change and found no defects in the addon, and the gaps that they found in tests and texts are closed. The owner's looks in the game (group 4) are still to come.
 
 - **Every part of the row has room around it:** 12 between the price and the signs, 7 from everything to the line of the plate, 4 between signs, 8 between types and rarities. That holds at every size and text size, with one price and two, above combined and separate bags, for every sum.
 - **The plate is ours:** a dark ground with a thin bronze line, which runs along the edge of the row at every height. The dark light behind the price is gone.
@@ -22,7 +22,7 @@ Not part of this change:
 - Other signs, fonts, words or sums, another order of the signs, or a choice of distances and colors.
 - A larger box for the preview on the page "Price Row".
 - Counting coins where they are drawn in the trackers and histories. Their amounts stand in columns with nothing beside them, and nobody has reported a fault there.
-- The release. It waits for the owner's word.
+- The release. The owner ordered it on 2026-12-27.
 
 **Builds on** `add-highlight-row` and `add-tsm-prices`, both built and released, none archived.
 

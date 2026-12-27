@@ -1,4 +1,4 @@
-## v0.0.14-alpha (unreleased)
+## v0.0.14-alpha
 
 For WoW Forever. **Nothing in the price row touches any more.** Coins, words, signs, rings and the gear have clear room around them, with one price and with two, above combined and above separate bags. In v0.0.13-alpha coins could lie over the rings, and signs could stick out of the row.
 
@@ -26,6 +26,18 @@ If you update from v0.0.13-alpha, `/reload` is enough: this version has no new f
 - **Point at the sign itself.** The free strips above and below it no longer count as the sign.
 - **Above a separate bag there is a narrow gap** between the types and the rarities. When the mouse crosses it slowly, the bags look normal for a moment.
 
+### Install
+
+1. Download `Baggregate-v0.0.14-alpha-forever.zip` under Assets, not "Source code".
+2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
+3. Restart the game.
+
+To update, replace the old `Baggregate` folder with the new one. If you come from v0.0.13-alpha, type `/reload`. If you come from an older version, restart the game completely, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept. Only if you come from v0.0.10-alpha or older, what you chose in Filter and the side of the bag panel no longer count. After `/reload` a running session goes on, after a restart it is paused until you press Resume. If you come from v0.0.4-alpha or older, the tracker of a session opens once.
+
+### Problems
+
+Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says. If a price in the line "TSM" looks wrong, report the name of the item and what TSM's own tooltip says, and add a screenshot. If parts of the price row touch each other or stick out of it, add a screenshot, and say which "Size" and "Text Size" you have chosen in the game's options.
+
 ## v0.0.13-alpha
 
 For WoW Forever. **The price row can show a second price: the market value of your items, from the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short.** It stands below the vendor price, for everything in your bags or for the sign that you point at.
@@ -45,18 +57,6 @@ After the update, restart the game completely: this version has a new file, `TSM
 - **Without prices from TSM** the switch is gray, and a note beside it says why. Your choice is kept.
 - **Defaults** on the page "Price Row" also switches the second price on again.
 - **The gold tracker and both histories** go on with vendor prices only.
-
-### Install
-
-1. Download `Baggregate-v0.0.13-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one and restart the game completely, whatever version you come from, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept. Only if you come from v0.0.10-alpha or older, what you chose in Filter and the side of the bag panel no longer count. A session is paused after the restart until you press Resume. If you come from v0.0.4-alpha or older, the tracker of a session opens once.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says. If a price in the line "TSM" looks wrong, report the name of the item and what TSM's own tooltip says, and add a screenshot.
 
 ## v0.0.12-alpha
 
