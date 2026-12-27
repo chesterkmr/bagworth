@@ -1,6 +1,7 @@
--- Asks the addon TradeSkillMaster, TSM for short, what the items in the bags are worth in the auction house, and says
--- whether it has prices at all. The only file that asks TSM or asks the game about it. It draws nothing and listens to
--- nothing: Bags.lua calls it in each scan, before it hands the items on.
+-- Asks the addon TradeSkillMaster, TSM for short, what the items in the bags and looted ones are worth in the auction
+-- house, and says whether it has prices at all. The only file that asks TSM or asks the game about it. It draws nothing
+-- and listens to nothing: Bags.lua calls it in each scan, before it hands the items on, and Tracker.lua for each looted
+-- item that it counts. Both share the prices that are known and the limit of errors.
 -- Nothing in here may reach the vendor price: every question to TSM goes through ask, which lets no error out.
 
 local _, ns = ...
@@ -91,7 +92,20 @@ function ns.addTSMPrices(items)
   items.hasTSM = ns.getTSMState() == "works" or nil -- once more, because the last error may just have come
 end
 
+-- Returns copper for one looted item, nil if it has no second price. Whoever calls it asks first whether TSM has prices
+-- and whether the player wants them: this goes by neither of the two switches.
+-- quality, bindType: what ns.getVendorPrice returns. Gray items get none, and neither do those that are bound as soon
+-- as they are picked up, quest items, and those of which the game does not tell how they bind.
+function ns.getSecondPrice(link, quality, bindType)
+  local bind = Enum.ItemBind
+  local canBeSold = bindType == bind.None or bindType == bind.OnEquip or bindType == bind.OnUse
+  if canBeSold and quality and quality > Enum.ItemQuality.Poor then
+    return getPrice(link)
+  end
+end
+
 -- BaggregateDB.tsmPrices: false while the player has switched the second price off. Anything else counts as on.
+-- Only for the price row. Tracker.lua has a switch of its own.
 function ns.isTSMOn()
   return BaggregateDB.tsmPrices ~= false
 end

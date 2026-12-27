@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit tests/tsm_test.lua
 -- Loads TSM.lua with stand-ins for the addon TradeSkillMaster and for what the game tells about it. Checks when there
--- is a second price, which items get one and how often TradeSkillMaster is asked. Every scan in here also checks that
--- no error comes out and that the vendor sums, which Summary.lua works out, stay the same.
+-- is a second price, which items in the bags and which looted ones get one, and how often TradeSkillMaster is asked.
+-- Every scan in here also checks that no error comes out and that the vendor sums, which Summary.lua works out, stay
+-- the same.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -56,6 +57,11 @@ local function newGame(saved)
   globals.Enum = strict("Enum", {
     AddOnEnableState = strict("Enum.AddOnEnableState", { None = 0, Some = 1, All = 2 }),
     ItemQuality = strict("Enum.ItemQuality", { Poor = 0 }),
+    -- The client dump, LuaEnum.lua:4641
+    ItemBind = strict("Enum.ItemBind", {
+      None = 0, OnAcquire = 1, OnEquip = 2, OnUse = 3, Quest = 4, Unused1 = 5, Unused2 = 6, ToWoWAccount = 7,
+      ToBnetAccount = 8, ToBnetAccountUntilEquipped = 9,
+    }),
   })
   -- Asking for TSM_API is right also while there is none.
   local known = strict("_G", globals)
@@ -488,6 +494,92 @@ do -- Off and on again: what is known is not asked for once more.
   game.ns.switchTSM(true)
   expectEqual("switched on again", game.scan({ item("good") }), "true: 5")
   expectEqual("what is asked after that", game.tsm.takeCounts(), "")
+end
+
+-- Looted items
+
+local NONE, ON_EQUIP = 0, 2 -- Enum.ItemBind
+
+-- "each value of Enum.ItemBind and an unknown one", and what the game does not tell
+for name, case in pairs({
+  ["never"] = { NONE, true }, ["when picked up"] = { 1 }, ["when equipped"] = { ON_EQUIP, true },
+  ["when used"] = { 3, true }, ["a quest item"] = { 4 }, ["5"] = { 5 }, ["6"] = { 6 }, ["to the account"] = { 7 },
+  ["to the other account"] = { 8 }, ["to that one until equipped"] = { 9 }, ["10, which nobody knows"] = { 10 },
+  ["-1, which nobody knows"] = { -1 }, ["not told"] = { nil },
+}) do
+  for quality = -1, 9 do -- -1 for one that the game does not tell. 6 to 9 are not in use on this client.
+    local at = ("%s, quality %d"):format(name, quality)
+    local game = newRunning()
+    local isCounted = case[2] and quality > 0
+    expectEqual("binds: " .. at, game.ns.getSecondPrice("good", quality >= 0 and quality or nil, case[1]),
+      isCounted and 5 or nil)
+    expectEqual("what is asked, binds: " .. at, game.tsm.takeCounts(),
+      isCounted and "GetCustomPriceValue 1, ToItemString 1" or "")
+  end
+end
+
+do -- Bags and tracker share what is known, so each link is asked for once. The switch of the price row does not matter.
+  local ONCE = "GetCustomPriceValue 1, ToItemString 1"
+  local game = newRunning()
+  game.ns.getTSMState()
+  game.tsm.takeCounts()
+  expectEqual("in the bags first", game.scan({ item("good"), item("rare find") }), "true: 5 nil")
+  game.tsm.takeCounts()
+  expectEqual("then looted", game.ns.getSecondPrice("good", COMMON, NONE), 5)
+  expectEqual("then looted, without a price", game.ns.getSecondPrice("rare find", COMMON, NONE), nil)
+  expectEqual("what is asked then", game.tsm.takeCounts(), "")
+
+  expectEqual("looted first", game.ns.getSecondPrice("better", COMMON, ON_EQUIP), 5)
+  expectEqual("what is asked when it is looted", game.tsm.takeCounts(), ONCE)
+  expectEqual("looted again", game.ns.getSecondPrice("better", COMMON, ON_EQUIP), 5)
+  expectEqual("then in the bags", game.scan({ item("better") }), "true: 5")
+  expectEqual("what is asked for the second and the third", game.tsm.takeCounts(), "")
+
+  game.ns.switchTSM(false)
+  game.tsm.prices["i:new"] = 8
+  expectEqual("looted while the price row has no second price", game.ns.getSecondPrice("new", COMMON, NONE), 8)
+  expectEqual("what is asked while the price row has none", game.tsm.takeCounts(), ONCE)
+  expectEqual("a known one while the price row has none", game.ns.getSecondPrice("good", COMMON, NONE), 5)
+  expectEqual("the bags meanwhile", game.scan({ item("good"), item("new") }), "nil: nil nil")
+  expectEqual("the choice after looting", game.saved.tsmPrices, false)
+end
+
+for name, isInName in pairs({ ["in the price"] = false, ["in the name"] = true }) do -- three in the bags, two looted
+  local game = newRunning()
+  for _, link in ipairs(BAD_LINKS) do breakItem(game, link, isInName) end
+  expectEqual("three errors " .. name, game.scan(badItems(1, 3)), "true: 5 nil nil nil 5")
+  for index = 1, 4 do -- the first three are not asked for again
+    expectEqual("looted, error " .. name, game.ns.getSecondPrice(BAD_LINKS[index], COMMON, NONE), nil)
+  end
+  expectEqual("four errors " .. name, game.tsm.errors, 4)
+  expectEqual("four errors, state, " .. name, game.ns.getTSMState(), "works")
+  expectEqual("four errors, the bags, " .. name, game.scan(badItems(1, 4)), "true: 5 nil nil nil nil 5")
+
+  expectEqual("the fifth error comes with loot, " .. name, game.ns.getSecondPrice(BAD_LINKS[5], COMMON, NONE), nil)
+  expectEqual("five errors " .. name, game.tsm.errors, 5)
+  expectEqual("five errors, state, " .. name, game.ns.getTSMState(), "failed")
+  game.tsm.takeCounts()
+  expectEqual("five errors, the bags, " .. name, game.scan({ item("good") }), "nil: nil")
+  expectEqual("five errors, new loot, " .. name, game.ns.getSecondPrice("never seen", COMMON, NONE), nil)
+  expectEqual("what is asked after five errors " .. name, game.tsm.takeCounts(), "")
+end
+
+for name, answer in pairs({ -- odd answers, as in the bags
+  ["zero"] = 0, ["a negative number"] = -5, ["a fraction"] = 22.5, ["infinity"] = math.huge, ["no number"] = 0 / 0,
+  ["a text"] = "22", ["true"] = true, ["a table"] = {},
+}) do
+  local game = newRunning()
+  game.tsm.prices["i:odd"] = answer
+  expectEqual("looted, the price is " .. name, game.ns.getSecondPrice("odd", COMMON, NONE), nil)
+  expectEqual("looted, errors after " .. name, game.tsm.errors, 0)
+end
+
+do -- a link that cannot be read yet: nothing is remembered
+  local game = newRunning()
+  game.tsm.names.good = false
+  expectEqual("looted, not read yet", game.ns.getSecondPrice("good", COMMON, NONE), nil)
+  game.tsm.names.good = nil
+  expectEqual("looted, read later", game.ns.getSecondPrice("good", COMMON, NONE), 5)
 end
 
 print("tsm_test: ok")

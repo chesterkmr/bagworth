@@ -7,7 +7,7 @@
 -- outside the game.
 --
 -- A session is { activeSeconds, runningSince, coins, items, waiting, isIncomplete, hasShare, startedAt, zone, zones,
--- inZone, zonedSeconds, lines, isCut, isUnlisted, listed, secondMissed }.
+-- inZone, zonedSeconds, lines, isCut, isUnlisted, listed, secondMore, secondMissed }.
 -- The game saves it, so it holds only plain values. Amounts are in copper.
 -- "now" is in seconds, may have fractions, and comes from a clock that only runs forward during one login.
 -- It is unrelated to the clock of the last login, so a saved runningSince is never compared with it.
@@ -31,23 +31,28 @@
 --       "<time> <copper>": coins, with " s" at the end for a share of group coins
 --       "<time> <vendor> <second> <count> <item>": an item
 --     time: of the message, in seconds since 1970. vendor: copper for the whole count, "?" while the price is missing,
---     "x" if it never comes. second: "-" as long as there is no second price. item: what stands between "|H" and "|h"
---     in the link, or the whole link if it has no such part. It comes last, so it may hold anything.
+--     "x" if it never comes. second: the same by the second price, "-" without one. item: what stands between "|H" and
+--     "|h" in the link, or the whole link if it has no such part. It comes last, so it may hold anything.
 --   isCut: true once a line went because there were more than 1,000
---   isUnlisted: true if coins or items have loot without a line, because a version without lines has counted it
+--   isUnlisted: true if coins, items or waiting have loot without a line, because a version without lines has seen it
 --   listed: coins + items when this version last changed one of them. If the sum is another one after a login, such a
 --     version has counted in between.
---   secondMissed: true if items have loot that such a version has counted, because it asks for no second price
+--   secondMore: how much more the counted items bring by their second prices than at a vendor, below 0 if less, missing
+--     until one of them had such a price. Only getSecondSum makes a sum of it.
+--   secondMissed: true once an item was counted without asking for its second price
 --     isCut, isUnlisted and secondMissed are missing until then. A session from v0.0.14-alpha or before has none of
---     the five until reopenLines.
+--     the six until reopenLines.
 --
--- The gold history is a list of { startedAt, zone, character, seconds, copper, isIncomplete, zones, lines, isCut,
--- isUnlisted, isDropped }, the last started first.
+-- The gold history is a list of { startedAt, zone, character, seconds, copper, isIncomplete, zones, secondMore,
+-- secondMissed, lines, isCut, isUnlisted, isDropped }, the last started first.
 --   zones: one to three of { name, kind, seconds }, as above, but the longest comes first
 --   zone: the name of the first of them. Both are missing if the game never told a name.
 --     The entry of a session without zones has none either, and its zone is the one where the player pressed Start.
---   lines, isCut, isUnlisted: as above, but lines is missing if there is none. An entry from v0.0.14-alpha or before
---     has none of them. Whoever shows the lines takes only what readLine understands.
+--   secondMore: as above, but 0 if no item had a second price while they were on, and missing if they never were
+--   secondMissed: as above, only beside secondMore
+--   lines, isCut, isUnlisted: as above, but lines is missing if there is none. Whoever shows the lines takes only what
+--     readLine understands.
+--     An entry from v0.0.14-alpha or before has none of these five.
 --   isDropped: true if its lines went because only 20 entries keep theirs
 --
 -- An XP session is { activeSeconds, runningSince, kills, quests, other, inLevel, level, xp, xpMax, unnamed,
@@ -81,6 +86,7 @@ local MAX_LISTED_ZONES, MIN_LISTED_SECONDS = 3, 60 -- which zones an entry keeps
 local MAX_LINES, MAX_LISTS = 1000, 20 -- of a session, and how many entries of the gold history keep their lines
 local MAX_DIGITS = 14 -- a longer number is not written in full by ".."
 local WAITING, LOST, NO_SECOND = "?", "x", "-" -- in a line, in place of a price
+local MAX_SECOND_SUM = 1e12 -- 100,000,000 gold. A rate per hour is at most 60 times that, which still is exact.
 
 -- zone, kind: where the player presses Start, as enterZone takes them.
 function ns.startSession(now, startedAt, zone, kind)
@@ -174,6 +180,23 @@ function ns.getPerHour(session, now)
   return ns.getRate(session.coins + session.items, ns.getSeconds(session, now))
 end
 
+-- Returns the sum of the loot by its second prices, with the vendor price where there is none, or nil if there is no
+-- such sum. Nobody else may work it out.
+-- amounts: a session, or an entry of the gold history. Without secondMore a session has the sum of its vendor prices,
+-- and an entry has none.
+function ns.getSecondSum(amounts)
+  local copper, more = amounts.copper, amounts.secondMore
+  if not copper then -- a session
+    copper = amounts.coins + amounts.items
+    if more == nil then
+      more = 0
+    end
+  end
+  if type(more) ~= "number" or more % 1 ~= 0 then return end -- infinity % 1 is no number, so infinity goes too
+  local sum = copper + more
+  if sum >= 0 and sum <= MAX_SECOND_SUM then return sum end
+end
+
 -- The lines. Whoever counts something counts it first and writes its line afterwards, so that an error in here can cost
 -- lines and never an amount.
 
@@ -207,9 +230,9 @@ function ns.readLine(text)
   return line.time and line.copper and line or nil
 end
 
--- copper: for the whole count, or WAITING or LOST
-local function writeItem(time, copper, count, item)
-  return time .. " " .. copper .. " " .. NO_SECOND .. " " .. count .. " " .. item
+-- copper, second: for the whole count. In place of copper also WAITING or LOST, and in place of second NO_SECOND.
+local function writeItem(time, copper, second, count, item)
+  return time .. " " .. copper .. " " .. second .. " " .. count .. " " .. item
 end
 
 -- Returns the part of a link from which the game makes a tooltip, or the link itself if it has no such part.
@@ -229,14 +252,14 @@ end
 
 -- Gives the lines of an item their value once it is counted. From the newest back, until they are as many as were
 -- counted: an item whose price is there at once is always in the last line. If some were cut, it ends at the oldest.
--- changed: gets [old line] = new line
-local function fillLines(session, link, count, price, changed)
+-- price, second: copper for one. second is nil without a second price. changed: gets [old line] = new line
+local function fillLines(session, link, count, price, second, changed)
   local lines, item = session.lines, getItemPart(link)
   for place = #lines, 1, -1 do
     local line = lines[place]
     local time, ownCount, ownItem = line:match("^(%d+) %? %S+ (%d+) (.+)$")
     if ownItem == item then
-      lines[place] = writeItem(time, price * ownCount, ownCount, item)
+      lines[place] = writeItem(time, price * ownCount, second and second * ownCount or NO_SECOND, ownCount, item)
       changed[line] = lines[place]
       count = count - ownCount
       if count <= 0 then return end
@@ -245,43 +268,61 @@ local function fillLines(session, link, count, price, changed)
 end
 
 -- For the saved session after a login or a reload, before anything is counted. Brings the lines up to date with what
--- an older version may have counted, and leaves out what is damaged. Changes no amount.
+-- an older version may have counted, and leaves out what is damaged, also in the second value. Changes no amount by the
+-- vendor price.
 function ns.reopenLines(session)
   -- The saved list is taken out first. Should reading it fail, the session goes on with an empty one.
   local saved = session.lines
   session.lines = {}
   session.isCut = session.isCut == true or nil
   session.isUnlisted = session.isUnlisted == true or nil
+  session.secondMissed = session.secondMissed == true or nil
 
   local sum = session.coins + session.items
-  if session.listed ~= sum and sum > 0 then
+  local hasOlderCounted = session.listed ~= sum and sum > 0
+  local isSecondDamaged = session.secondMore ~= nil and not ns.getSecondSum(session)
+  if hasOlderCounted then
     session.isUnlisted = true
-    if session.items > 0 then
-      session.secondMissed = true
-    end
+  end
+  if isSecondDamaged then
+    session.secondMore = nil
+  end
+  if (hasOlderCounted or isSecondDamaged) and session.items > 0 then
+    session.secondMissed = true
   end
   session.listed = sum
 
-  if type(saved) ~= "table" then return end
   local places = {} -- not ipairs, because a damaged list may have holes
-  for place in pairs(saved) do
+  for place in pairs(type(saved) == "table" and saved or {}) do
     if type(place) == "number" then
       table.insert(places, place)
     end
   end
   table.sort(places)
-  local isWaiting = {} -- [item part] = true
-  for link in pairs(session.waiting) do
-    isWaiting[getItemPart(link)] = true
+  local waiting = {} -- [item part] = how many wait. Those that have a line are taken off below.
+  for link, count in pairs(session.waiting) do
+    local item = getItemPart(link)
+    waiting[item] = (waiting[item] or 0) + count
   end
   for _, place in ipairs(places) do
     local text = saved[place]
     local line = ns.readLine(text)
     if line then
-      if line.isWaiting and not isWaiting[line.item] then -- an older version has counted it
-        text = writeItem(line.time, LOST, line.count, line.item)
+      if line.isWaiting then
+        if waiting[line.item] then
+          waiting[line.item] = waiting[line.item] - line.count
+        else -- an older version has counted it
+          text = writeItem(line.time, LOST, NO_SECOND, line.count, line.item)
+        end
       end
       addLine(session, text)
+    end
+  end
+
+  -- What an older version has looted and could not count waits without a line. If some were cut, nobody can tell.
+  for _, count in pairs(waiting) do
+    if count > 0 and not session.isCut then
+      session.isUnlisted = true
     end
   end
 end
@@ -301,13 +342,34 @@ end
 -- waits too.
 function ns.addItem(session, link, count, time)
   session.waiting[link] = (session.waiting[link] or 0) + count
-  return addLine(session, writeItem(time, WAITING, count, getItemPart(link)))
+  return addLine(session, writeItem(time, WAITING, NO_SECOND, count, getItemPart(link)))
+end
+
+-- Counts what an item brings more by its second price. Returns that price, nil if only the vendor price counts.
+-- item: one of those that countWaiting has just counted
+local function countSecond(session, item, getSecondPrice)
+  local price, isOff = nil, true
+  if getSecondPrice then
+    price, isOff = getSecondPrice(item.link, item.quality, item.bindType)
+  end
+  if isOff then
+    session.secondMissed = true
+  end
+  if not price then return end
+
+  local before = session.secondMore
+  session.secondMore = (before or 0) + (price - item.price) * item.count
+  if ns.getSecondSum(session) then return price end
+  session.secondMore = before -- the price is beyond all bounds
 end
 
 -- Counts every waiting item that has a price by now and takes it off the list.
--- getPrice(link) returns copper for one item, nil while it is still loading, 0 when there is none.
+-- getPrice(link) returns copper for one item, nil while it is still loading, 0 when there is none, then the quality of
+-- the item and how it binds.
+-- getSecondPrice(link, quality, bindType) returns the second price of one item, nil for none, and whether the second
+-- prices are off. nil in place of the function also means that they are off.
 -- Returns whether items grew, and [old line] = new line for the lines that got their value, nil if none did.
-function ns.countWaiting(session, getPrice)
+function ns.countWaiting(session, getPrice, getSecondPrice)
   -- The item event may fire inside getPrice, and whatever listens to it may change the waiting list.
   -- So the links are copied first, and each count is read only after its price.
   local links = {}
@@ -317,20 +379,21 @@ function ns.countWaiting(session, getPrice)
 
   local itemsBefore, counted = session.items, {}
   for _, link in ipairs(links) do
-    local price = getPrice(link)
+    local price, quality, bindType = getPrice(link)
     local count = session.waiting[link]
     if price and count then
       session.waiting[link] = nil
       session.items = session.items + price * count
-      table.insert(counted, { link = link, count = count, price = price })
+      table.insert(counted, { link = link, count = count, price = price, quality = quality, bindType = bindType })
     end
   end
 
-  -- Only now, when all amounts are counted
+  -- Only now, when all amounts are counted: nothing that another addon does may cost one.
   session.listed = session.coins + session.items
   local changed = {}
   for _, item in ipairs(counted) do
-    fillLines(session, item.link, item.count, item.price, changed)
+    local second = countSecond(session, item, getSecondPrice)
+    fillLines(session, item.link, item.count, item.price, second, changed)
   end
   return session.items > itemsBefore, next(changed) and changed
 end
@@ -362,11 +425,16 @@ end
 -- "nothing" without coins and items, else "tooLittle" with less than 1 copper per hour.
 -- finishedAt, also in seconds since 1970, stands in for a missing startedAt.
 -- onlyCoins: whether items are not counted in the language of the game.
-function ns.toEntry(session, now, finishedAt, character, onlyCoins)
+-- isSecondOn: whether the second value is on. Then an entry has one also if no item had a second price.
+function ns.toEntry(session, now, finishedAt, character, onlyCoins, isSecondOn)
   local perHour, copper = ns.getPerHour(session, now), session.coins + session.items
   if not perHour then return nil, "tooShort" end
   if perHour == 0 then return nil, copper == 0 and "nothing" or "tooLittle" end
   local zone, zones = listZones(session, now)
+  local secondMore = session.secondMore
+  if secondMore == nil and isSecondOn then
+    secondMore = 0
+  end
   return {
     startedAt = session.startedAt or finishedAt,
     zone = zone, zones = zones,
@@ -374,6 +442,8 @@ function ns.toEntry(session, now, finishedAt, character, onlyCoins)
     seconds = session.activeSeconds, -- up to now, because of listZones
     copper = copper,
     isIncomplete = session.isIncomplete or onlyCoins or next(session.waiting) ~= nil,
+    secondMore = secondMore,
+    secondMissed = secondMore ~= nil and session.secondMissed or nil,
   }
 end
 

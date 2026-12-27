@@ -218,6 +218,10 @@ Sessions that were saved before the update SHALL stay as they are, and their win
 - **WHEN** a session with a list was started in this version, the player installs v0.0.14-alpha, loots 1 gold, and installs this version again
 - **THEN** the session has all of its amounts, its lines from before are there, and the window says that loot before the update is not listed
 
+#### Scenario: An older version and an item without its price
+- **WHEN** a session with a list was started in this version, the player installs v0.0.14-alpha, loots an item whose price has not come by the logout, and installs this version again
+- **THEN** the window says that loot before the update is not listed, and as soon as the price arrives, the item is in the amounts in full, once and without a line
+
 #### Scenario: An older version without loot
 - **WHEN** the player only looks around with the older version in between
 - **THEN** the window says nothing about an update

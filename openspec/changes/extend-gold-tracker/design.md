@@ -76,10 +76,11 @@ An error in 2, 3 or 4 so costs what stands behind it and never an amount. `pcall
 
 At Reset: count what waits, `ns.toEntry`, `ns.addEntry`, clear the session (all as today), then draw. Only then `ns.moveLines(entry, session)`, which puts `lines` and the marks into the entry, `ns.limitLists(history, entry)`, `ns.showSaved(entry)` and `ns.followReset(entry)`. The entry is in the history before anything looks at a line.
 
-**5. Whether an older version has counted in between is told by `listed`,** the same trick as `zonedSeconds`. Every version saves `coins` and `items`, but only this one brings `listed` along. `ns.reopenLines(session)` runs once after a login or a reload, right after `ns.reopenSession`, and only for gold:
+**5. Whether an older version has counted in between is told by `listed`,** the same trick as `zonedSeconds`. Every version saves `coins` and `items`, but only this one brings `listed` along. `ns.reopenLines(session)` runs once after a login or a reload, and only for gold. It comes after `ns.reopenSession`, after the window is open and the zone is set, and is followed by the prices that have arrived meanwhile and a second drawing. So an error in a line costs neither the window, nor the zone, nor what is looted from then on:
 - `listed` differs from `coins + items`, or is missing or damaged, and `coins + items` is above 0: `isUnlisted` becomes true, and with `items` above 0 `secondMissed` too. So a session from before the update and a visit to v0.0.14-alpha are one case.
 - `lines` is no table: it becomes an empty one. Otherwise a new list is made of those that `ns.readLine` understands, the last 1,000 at most.
 - A line with `?` whose item is not in `waiting` any more gets `x`: an older version has counted it and could not tell the line.
+- If more pieces of an item wait than its lines with `?` have together, and the session is not `isCut`, `isUnlisted` becomes true: an older version has looted an item whose price had not come by the logout, which `listed` cannot tell, and this version counts it later without a line.
 - `secondMore` that `ns.getSecondSum` refuses goes, and with `items` above 0 `secondMissed` becomes true.
 - `isUsable` in `Tracker.lua` asks for none of the new fields, or the update would lose sessions.
 

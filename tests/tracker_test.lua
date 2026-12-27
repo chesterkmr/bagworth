@@ -2,7 +2,8 @@
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, plays logging in
 -- and out, the clock, the loot, the way through several zones, the mouse and the settings, and looks at what the
 -- tracker window shows and what Reset saves. What the TOC lets the game save is copied from one login to the next. The
--- stand-ins stop the test at any global name they do not have.
+-- stand-ins stop the test at any global name they do not have. The second value of a session, which nothing shows yet,
+-- is checked by what is saved.
 
 local standIns = dofile("tests/own_frames.lua")
 local strict = standIns.strict
@@ -58,14 +59,17 @@ local function savedSession(fields)
 end
 
 -- saved: { character, account }, the two saved tables, scale, the game's Text Size, 1 if left out, zone and instance,
--- where the character is, Duskwood if left out, hasCoins, true for a test that wants coins and not only letters, and
--- broken, the name of a function of Earnings.lua that raises an error.
+-- where the character is, Duskwood if left out, hasCoins, true for a test that wants coins and not only letters,
+-- broken, the name of a function of Earnings.lua that raises an error, and market, a function that gets the addon
+-- TradeSkillMaster of standIns.newTSMGlobals before the login. Without it that addon is not installed.
 -- now: what GetTime starts at.
 -- arrival: "login", "reload", or "loading" for a game that is still behind its first loading screen.
 -- texts: texts of the client to use instead of the usual ones.
--- prices: [link] = copper for what the client knows at once. More can arrive later.
+-- prices: [link] = copper for what the client knows at once. More can arrive later. Every item is Common and never
+-- binds, unless game.kinds[link] is { quality, a number of Enum.ItemBind }.
 local function newGame(saved, now, arrival, texts, prices)
-  local game = { sounds = {}, chat = {}, isColorblind = false, prices = prices or {}, asked = 0, texts = 0 }
+  local game = { sounds = {}, chat = {}, isColorblind = false, asked = 0, texts = 0 }
+  game.prices, game.kinds = prices or {}, {}
   game.scale, game.hasCoins = saved and saved.scale or 1, saved and saved.hasCoins
   game.errors = 0 -- raised by it while the game was calling the addon for an event
   game.player, game.serverTime = "Anna", TUESDAY -- a test can change them at any time, and where the character is
@@ -183,6 +187,8 @@ local function newGame(saved, now, arrival, texts, prices)
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       AddOnRestrictionType = { Combat = 0 },
       ItemClass = { Key = 13 },
+      ItemBind = strict("Enum.ItemBind", { None = 0, OnAcquire = 1, OnEquip = 2, OnUse = 3, Quest = 4 }),
+      AddOnEnableState = strict("Enum.AddOnEnableState", { None = 0 }),
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
     }),
     C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
@@ -193,6 +199,11 @@ local function newGame(saved, now, arrival, texts, prices)
   for quality = 0, 5 do globals["ITEM_QUALITY" .. quality .. "_DESC"] = "Quality " .. quality end
   for name, value in pairs(standIns.newHistoryGlobals(createFrame, game)) do globals[name] = value end
   for name, value in pairs(standIns.newOptionsGlobals(game, createFrame, uiParent)) do globals[name] = value end
+  local tsmGlobals, tsm = standIns.newTSMGlobals()
+  tsmGlobals.issecretvalue = nil -- the one above knows the hidden message
+  for name, value in pairs(tsmGlobals) do globals[name] = value end
+  if saved and saved.market then saved.market(tsm) end
+  game.tsm = tsm
   local rowGlobals, menu = standIns.newRowGlobals(game, createFrame, uiParent)
   for name, value in pairs(rowGlobals) do globals[name] = value end
   for name, value in pairs(standIns.newButtonGlobals(game)) do globals[name] = value end
@@ -212,7 +223,7 @@ local function newGame(saved, now, arrival, texts, prices)
     game.asked = game.asked + 1
     local price = game.prices[link]
     if game.onAsk then game.onAsk(link) end
-    return price, 0 -- a Poor item
+    if price then return price, unpack(game.kinds[link] or { 1, 0 }) end -- nothing at all while the item loads
   end
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
   local broken = saved and saved.broken
@@ -267,6 +278,20 @@ local function newGame(saved, now, arrival, texts, prices)
     local lines = (place and game.entry(place) or game.session()).lines
     return lines and table.concat(lines, "\n") or "none"
   end
+
+  -- What the session, or the entry at this place of the history, has of the second value: how much more it is and
+  -- whether some items were counted without it
+  function game.second(place)
+    local amounts = place and game.entry(place) or game.session()
+    return tostring(amounts.secondMore) .. (amounts.secondMissed and ", some missed" or "")
+  end
+  function game.hasSecondValue() return ns.hasSecondValue() end
+  -- What the box on the options page will do with the switch. Returns what is saved of the choice then.
+  function game.switchTSM(isOn)
+    ns.switchTrackerTSM(isOn)
+    return globals.BaggregateCharacterDB.trackerTSM
+  end
+  function game.isTSMOn() return ns.isTrackerTSMOn(), ns.isTSMOn() end -- in the tracker, in the price row
 
   function game.savedWindow() return standIns.listFields(globals.BaggregateCharacterDB.trackerWindow) end
 
@@ -2277,6 +2302,374 @@ for _, broken in ipairs({ false, "readLine", "moveLines", "limitLists" }) do
   pcall(game.press, "Reset")
   expectEqual("the next session" .. at, game.history(), TUESDAY .. " Wailing Caverns Anna 60 500, " .. entry)
   expect("after the next Reset" .. at, game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
+end
+
+-- The second value from the addon TradeSkillMaster, TSM for short. How it is worked out is in tests/earnings_test.lua,
+-- and what TSM answers in tests/tsm_test.lua.
+
+local HERB = "|cnIQ1:|Hitem:765::::::::1:1491:::::::::|h[Silverleaf]|h|r"
+local HERB_PART = "item:765::::::::1:1491:::::::::"
+
+-- Every item is worth 1 silver to a vendor and 1 gold by TSM, unless the test changes that.
+local function sellAll(tsm)
+  tsm.run()
+  for _, link in ipairs({ CLOTH, SWORD, HERB }) do tsm.prices["i:" .. link] = 10000 end
+end
+local function newPrices() return { [CLOTH] = 100, [SWORD] = 100, [HERB] = 100 } end
+
+-- A session that has just begun. saved: as for newGame, but with TSM if it says nothing about that
+local function newMarket(saved, prices)
+  saved = saved or {}
+  saved.market = saved.market or sellAll
+  local game = newGame(saved, 1000, "login", nil, prices or newPrices())
+  game.type("tracker")
+  game.press("Start")
+  return game
+end
+
+-- The way from a message to the second value: quality and how the item binds come from the client.
+for name, case in pairs({
+  ["never binds"] = { { 1, 0 }, "9900" }, ["binds when equipped"] = { { 2, 2 }, "9900" },
+  ["binds when picked up"] = { { 2, 1 }, "nil" }, ["gray"] = { { 0, 0 }, "nil" }, ["not told"] = { {}, "nil" },
+}) do
+  local game = newMarket()
+  game.kinds[SWORD] = case[1]
+  game.lootItem(SWORD)
+  expectEqual("loot that " .. name .. ", values", game.values(), "-- | 00:00:00 | 0c | 1s | 1s")
+  expectEqual("loot that " .. name .. ", the second value", game.second(), case[2])
+  expectIncomes("loot that " .. name, game.lines(), { 0, (case[2] == "nil" and "100 -" or "100 10000") .. " 1 "
+    .. SWORD_PART })
+end
+
+do -- "Switched on in the middle"
+  local game = newMarket()
+  expectEqual("the choice after switching off", game.switchTSM(false), false)
+  expectEqual("off, whether there is a second value", game.hasSecondValue(), false)
+  game.tsm.takeCounts()
+  game.lootItem(CLOTH, 100)
+  expectEqual("off, what is asked", game.tsm.takeCounts(), "")
+  expectEqual("off", game.second(), "nil, some missed")
+  expectEqual("the choice after switching on", game.switchTSM(true), nil)
+  expectEqual("on again, whether there is a second value", game.hasSecondValue(), true)
+  game.lootItem(SWORD)
+  expectEqual("switched on in the middle", game.second(), "9900, some missed")
+  expectEqual("switched on in the middle, values", game.values(), "-- | 00:00:00 | 0c | 1g 1s | 1g 1s")
+
+  -- "Switched off in the middle", and on again
+  game.switchTSM(false)
+  expectEqual("switched off in the middle, whether there is a second value", game.hasSecondValue(), false)
+  expectEqual("switched off in the middle, values", game.values(), "-- | 00:00:00 | 0c | 1g 1s | 1g 1s")
+  game.lootItem(SWORD, 3)
+  game.lootCoins(1, 0)
+  expectEqual("loot after switching off", game.second(), "9900, some missed")
+  game.pass(60)
+  game = newGame(game.leave(), 1000, "login", nil, newPrices()) -- without TSM, which changes no choice
+  expectEqual("still off after a login", game.isTSMOn(), false)
+  expectEqual("the second value after a login", game.second(), "9900, some missed")
+  local saved = game.leave()
+  saved.market = sellAll
+  game = newGame(saved, 1000, "login", nil, newPrices())
+  game.switchTSM(true)
+  expectEqual("on again after a login, whether there is a second value", game.hasSecondValue(), true)
+  game.press("Reset")
+  expectEqual("on and off, history", game.history(), TUESDAY .. " Duskwood Anna 60 10500")
+  expectEqual("on and off, the second value in the history", game.second(1), "9900, some missed")
+  expectIncomes("on and off", game.lines(1), { 0, "10000 - 100 " .. CLOTH_PART }, { 0, "100 10000 1 " .. SWORD_PART },
+    { 0, "300 - 3 " .. SWORD_PART }, { 0, "100" })
+end
+
+-- A price that arrives after the switch was clicked: what counts is the moment in which the item is counted.
+for _, isOn in ipairs({ false, true }) do
+  for _, isClosed in ipairs({ false, true }) do
+    local at = (isOn and ", on" or ", off") .. (isClosed and ", window closed" or ", window open")
+    local game = newMarket(nil, {})
+    game.switchTSM(not isOn)
+    game.lootItem(SWORD, 2)
+    if isClosed then game.close() else game.press("Pause") end
+    game.switchTSM(isOn)
+    game.tsm.takeCounts()
+    game.fire("GET_ITEM_INFO_RECEIVED", 1, true) -- of some other item
+    game.nextFrame()
+    expectEqual("what is asked while the price is missing" .. at, game.tsm.takeCounts(), "")
+    expectEqual("nothing is counted yet" .. at, game.second(), "nil")
+    game.arrive(SWORD, 100)
+    game.nextFrame()
+    expectEqual("a price after the switch, items" .. at, game.session().items, 200)
+    expectEqual("a price after the switch" .. at, game.second(), isOn and "19800" or "nil, some missed")
+  end
+end
+
+do -- The price comes with the next login or with Reset, which count without drawing.
+  local saved = newMarket(nil, {})
+  saved.lootItem(SWORD)
+  saved = saved.leave()
+  saved.market = sellAll
+  local game = newGame(saved, 1000, "login", nil, newPrices())
+  expectEqual("a price that comes with the login", game.second(), "9900")
+  game.press("Resume")
+  game.prices[HERB] = nil
+  game.lootItem(HERB)
+  game.pass(60)
+  game.prices[HERB] = 100
+  game.press("Reset")
+  expectEqual("a price that comes with Reset, history", game.history(), TUESDAY .. " Duskwood Anna 60 200")
+  expectEqual("a price that comes with Reset", game.second(1), "19800")
+  expectIncomes("prices that come late", game.lines(1), { 0, "100 10000 1 " .. SWORD_PART },
+    { 0, "100 10000 1 " .. HERB_PART })
+end
+
+-- "TSM keeps failing", with the window open and closed. A yes stays until the next login or click on the switch.
+for _, isClosed in ipairs({ false, true }) do
+  local at = isClosed and ", window closed" or ", window open"
+  local game = newMarket()
+  if isClosed then game.close() end
+  game.lootItem(CLOTH)
+  for index = 1, 5 do
+    local link = SWORD:gsub("2488", index)
+    game.prices[link], game.tsm.prices["i:" .. link] = 100, function() error("an error of TradeSkillMaster") end
+    expectEqual("before error " .. index .. at, game.second(), "9900")
+    game.lootItem(link)
+  end
+  expectEqual("errors" .. at, game.tsm.errors, 5)
+  game.lootItem(HERB)
+  game.lootItem(CLOTH) -- also one whose price TSM has told before
+  expectEqual("after five errors" .. at, game.second(), "9900, some missed")
+  expectEqual("after five errors, items" .. at, game.session().items, 800)
+  expectEqual("after five errors, whether there is a second value" .. at, game.hasSecondValue(), true)
+  expectEqual("after five errors, errors" .. at, game.tsm.errors, 5)
+  game.switchTSM(false)
+  game.switchTSM(true)
+  expectEqual("after five errors and a click" .. at, game.hasSecondValue(), false)
+
+  local saved = game.leave()
+  saved.market = sellAll
+  game = newGame(saved, 1000, "reload", nil, newPrices())
+  game.lootItem(CLOTH)
+  expectEqual("after /reload" .. at, game.second(), "19800, some missed")
+end
+
+do -- The fifth error in the middle of what one frame has brought: the item behind it counts as missed at once.
+  local links, prices = {}, {}
+  for index = 1, 6 do links[index] = SWORD:gsub("2488", index) end
+  local game = newMarket({ market = function(tsm)
+    tsm.run()
+    for _, link in ipairs(links) do tsm.prices["i:" .. link] = function() error("an error of TradeSkillMaster") end end
+  end }, prices)
+  for _, link in ipairs(links) do game.lootItem(link) end
+  for _, link in ipairs(links) do prices[link] = 100 end
+  game.fire("GET_ITEM_INFO_RECEIVED", 1, true)
+  game.nextFrame()
+  expectEqual("six errors in one frame, items", game.session().items, 600)
+  expectEqual("six errors in one frame, errors", game.tsm.errors, 5)
+  expectEqual("six errors in one frame", game.second(), "nil, some missed")
+end
+
+do -- TSM gets its prices in the middle of a session. No is asked again each time.
+  local game = newMarket({ market = function() end })
+  expectEqual("not installed, whether there is a second value", game.hasSecondValue(), false)
+  game.lootItem(CLOTH)
+  sellAll(game.tsm)
+  expectEqual("TSM has come, whether there is a second value", game.hasSecondValue(), true)
+  game.lootItem(CLOTH)
+  expectEqual("TSM has come", game.second(), "9900, some missed")
+end
+
+do -- The first question to TSM, which only asks whether it has prices, comes after the vendor amounts too.
+  local game, seen
+  game = newMarket({ market = function(tsm)
+    sellAll(tsm)
+    tsm.prices["i:2589"] = function()
+      seen = game.session().items .. " " .. tostring(next(game.session().waiting))
+      return 22
+    end
+  end })
+  game.lootItem(SWORD, 3)
+  expectEqual("what is counted when TSM is asked first", seen, "300 nil")
+  expectEqual("the second value after the first question", game.second(), "29700")
+end
+
+-- What counts as on, and that neither switch is that of the other
+for name, case in pairs({
+  ["missing"] = { nil, true }, ["false"] = { false, false }, ["true"] = { true, true }, ["a text"] = { "off", true },
+  ["a number"] = { 0, true }, ["a table"] = { {}, true },
+}) do
+  for _, isRowOn in ipairs({ false, true }) do
+    local at = (" while the choice is %s and the price row is %s"):format(name, isRowOn and "on" or "off")
+    local account = {}
+    if not isRowOn then account.tsmPrices = false end
+    local game = newMarket({ character = { trackerTSM = case[1] }, account = account })
+    game.lootItem(CLOTH)
+    expectEqual("the second value" .. at, game.second(), case[2] and "9900" or "nil, some missed")
+    expectEqual("whether there is one" .. at, game.hasSecondValue(), case[2])
+    local isOn, isOnInRow = game.isTSMOn()
+    expectEqual("on in the tracker" .. at, isOn, case[2])
+    expectEqual("on in the price row" .. at, isOnInRow, isRowOn)
+    game.switchTSM(false)
+    game.switchTSM(true)
+    expectEqual("the price row after both clicks" .. at, select(2, game.isTSMOn()), isRowOn)
+  end
+end
+
+do -- Two characters with different switches. The history belongs to both.
+  local function play(saved, name)
+    saved.market = sellAll
+    local game = newGame(saved, 1000, "login", nil, newPrices())
+    game.player = name
+    if not game.isOpen() then game.type("tracker") end
+    return game
+  end
+  local function farm(game)
+    game.press("Start")
+    game.lootItem(CLOTH)
+    game.lootCoins(1, 0)
+    game.pass(60)
+    game.press("Reset")
+  end
+  local anna = play({}, "Anna")
+  anna.switchTSM(false)
+  farm(anna)
+  local annaSaved = anna.leave()
+  local berta = play({ account = annaSaved.account }, "Berta")
+  expectEqual("the other character has its own switch", berta.isTSMOn(), true)
+  farm(berta)
+  expectEqual("both, history", berta.history(),
+    TUESDAY .. " Duskwood Berta 60 200, " .. TUESDAY .. " Duskwood Anna 60 200")
+  expectEqual("saved with the switch on", berta.second(1), "9900")
+  expectEqual("saved with the switch off", berta.second(2), "nil")
+  anna = play({ account = berta.leave().account, character = annaSaved.character }, "Anna")
+  expectEqual("the first character still has it off", anna.isTSMOn(), false)
+  expectEqual("the first character has no second value", anna.hasSecondValue(), false)
+  expectEqual("what was saved with it is still there", anna.second(1), "9900")
+end
+
+-- A session with only coins has a second value too, if TSM is on at Reset.
+for _, isOn in ipairs({ false, true }) do
+  local game = newMarket()
+  game.switchTSM(isOn)
+  game.lootCoins(5, 0)
+  game.pass(60)
+  expectEqual("only coins", game.second(), "nil")
+  game.press("Reset")
+  expectEqual("only coins, saved while TSM is " .. (isOn and "on" or "off"), game.second(1), isOn and "0" or "nil")
+end
+
+do -- v0.0.14-alpha takes a session with everything new in it for a good one. This is its isUsable, of commit 673938f.
+  local function isUsable(saved)
+    if type(saved) ~= "table" or type(saved.waiting) ~= "table" then return false end
+    for link, count in pairs(saved.waiting) do
+      if type(link) ~= "string" or type(count) ~= "number" then return false end
+    end
+    return type(saved.activeSeconds) == "number" and type(saved.coins) == "number" and type(saved.items) == "number"
+  end
+  local game = newMarket()
+  game.lootCoins(1, 0)
+  game.lootItem(CLOTH)
+  game.switchTSM(false)
+  game.lootItem(SWORD)
+  game.prices[HERB] = nil
+  game.lootItem(HERB)
+  game.session().isCut, game.session().isUnlisted = true, true
+  local session = game.leave().character.session
+  for _, field in ipairs({ "lines", "isCut", "isUnlisted", "listed", "secondMore", "secondMissed" }) do
+    assert(session[field] ~= nil, "the session has no " .. field)
+  end
+  expectEqual("v0.0.14-alpha takes the session", isUsable(session), true)
+
+  -- That version loots 1 gold and counts the herb, and then this one goes on.
+  session.coins, session.items, session.waiting = session.coins + 10000, session.items + 100, {}
+  game = newGame({ character = { session = session }, market = sellAll }, 1000, "login", nil, newPrices())
+  expectEqual("after v0.0.14-alpha, values", game.values(), "-- | 00:00:00 | 1g 1s | 3s | 1g 4s")
+  expectEqual("after v0.0.14-alpha, the second value", game.second(), "9900, some missed")
+end
+
+-- "The same session three times", and with odd answers and the switch off: the vendor amounts, everything that the
+-- window shows and the saved entry are the same, apart from the second value.
+do
+  local MARKETS = {
+    ["without TSM"] = function() end,
+    ["with TSM"] = sellAll,
+    ["with a TSM that fails at every question"] = function(tsm)
+      sellAll(tsm)
+      tsm.isBroken = true
+    end,
+    ["with a TSM that fails for one item"] = function(tsm)
+      sellAll(tsm)
+      tsm.prices["i:" .. SWORD] = function() error("an error of TradeSkillMaster") end
+    end,
+    ["with odd answers"] = function(tsm)
+      sellAll(tsm)
+      tsm.prices["i:" .. CLOTH], tsm.prices["i:" .. SWORD], tsm.prices["i:" .. HERB] = 1e300, "text", -5
+    end,
+    ["with one odd price"] = function(tsm) -- 900,000 gold
+      sellAll(tsm)
+      tsm.prices["i:" .. CLOTH] = 9000000000
+    end,
+  }
+  -- How much more the entry has by the second value: 9,900 for each of 8 cloth, 3 swords and 2 herbs
+  local SECOND = {
+    ["without TSM"] = "nil", ["with TSM"] = "128700", ["with a TSM that fails at every question"] = "nil",
+    ["with a TSM that fails for one item"] = "99000", ["with odd answers"] = "0",
+    ["with one odd price"] = "72000048700", -- 8 times 8,999,999,900, and 5 times 9,900
+  }
+  for _, form in ipairs({ "large", "small", "closed" }) do
+    local expected
+    for _, name in ipairs({ "without TSM", "with TSM", "with a TSM that fails at every question",
+      "with a TSM that fails for one item", "with odd answers", "with one odd price" }) do
+      for _, isOn in ipairs({ true, false }) do
+        local at = ("%s, the switch %s, window %s"):format(name, isOn and "on" or "off", form)
+        local seen = {}
+        local game = newMarket({ market = MARKETS[name] }, { [CLOTH] = 100, [HERB] = 100 })
+        if not isOn then game.switchTSM(false) end
+        if form == "small" then game.clickArrow("Minimize") end
+        if form == "closed" then game.close() end
+        local function look()
+          local session = game.session()
+          table.insert(seen, ("%s %s"):format(session.coins, session.items))
+          if form ~= "closed" then
+            table.insert(seen, form == "small" and game.small() or game.values() .. game.words() .. game.signs()
+              .. game.bar() .. game.size())
+          end
+        end
+        game.lootCoins(3, 8)
+        game.lootItem(CLOTH, 5)
+        look()
+        game.lootItem(SWORD, 2)
+        game.shareCoins(2)
+        game.wait(1)
+        look()
+        local saved = game.leave()
+        saved.market = MARKETS[name]
+        game = newGame(saved, 1000, "reload", nil, { [CLOTH] = 100, [HERB] = 100 })
+        look()
+        game.arrive(SWORD, 100)
+        game.nextFrame()
+        game.lootItem(SWORD)
+        game.lootItem(HERB, 2)
+        game.lootItem(CLOTH, 3)
+        game.wait(100)
+        look()
+        saved = game.leave()
+        saved.market = MARKETS[name]
+        game = newGame(saved, 1000, "login", nil, newPrices())
+        look()
+        if form == "closed" then game.type("tracker") end
+        if form == "small" then game.clickArrow("Maximize") end
+        game.press("Reset")
+        table.insert(seen, game.history() .. " " .. game.values() .. " " .. game.words())
+        local entry = game.entry(1)
+        table.insert(seen, #entry.lines .. " " .. game.savedZones())
+
+        local text = table.concat(seen, "\n")
+        expected = expected or text
+        expectEqual("the same session " .. at, text, expected)
+        expectEqual("the second value " .. at, tostring(entry.secondMore), isOn and SECOND[name] or "nil")
+        entry.lines, entry.secondMore, entry.secondMissed = nil, nil, nil
+        expectEqual("the entry " .. at, (standIns.listFields(entry):gsub("table: [^,]+", "{}")),
+          "character Anna, copper 1808, isIncomplete false, seconds 101, startedAt " .. TUESDAY
+            .. ", zone Duskwood, zones {}")
+      end
+    end
+  end
 end
 
 -- Switched off and on

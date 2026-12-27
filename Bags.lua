@@ -12,10 +12,11 @@ local missing, arrived = {}, {}
 
 local queueScan
 
--- Returns the price of one item in copper, nil while it is still loading, 0 when there is none, and its quality.
+-- Returns the price of one item in copper, nil while it is still loading, 0 when there is none, its quality, and how
+-- it binds, as Enum.ItemBind has it.
 function ns.getVendorPrice(link)
-  local _, _, quality, _, _, _, _, _, _, _, price = C_Item.GetItemInfo(link)
-  return price, quality
+  local _, _, quality, _, _, _, _, _, _, _, price, _, _, bindType = C_Item.GetItemInfo(link)
+  return price, quality, bindType
 end
 
 -- Returns what is in one slot of any bag, the keyring included, and nil for an empty slot. Asks for no price.

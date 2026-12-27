@@ -1,9 +1,9 @@
 -- The tracker window: the gold per hour of a farming session that the player starts, pauses and resets.
 -- Keeps and draws the session of this character and listens to the loot messages. Earnings.lua reads them and counts
 -- time and gold and writes a line for each income, and the parts that look as in the other windows come from UI.lua.
--- Reset saves the session to the history.
--- In this order: the amounts, then the lines, then the drawing. So an error in a line costs what stands behind it, and
--- never an amount.
+-- Reset saves the session to the history. Also decides when looted items get a second price from TSM.lua.
+-- In this order: the amounts, then the second value and the lines, then the drawing. So an error in a line costs what
+-- stands behind it, and never an amount.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -208,6 +208,44 @@ local function draw()
   end
 end
 
+-- The second value: what the same loot brings by the prices of the addon TradeSkillMaster, TSM for short
+
+local hasWorked = false -- whether TSM had prices once since the login or the last click on the switch
+
+-- BaggregateCharacterDB.trackerTSM: false while the player has switched the second value off. Anything else means on.
+function ns.isTrackerTSMOn()
+  return BaggregateCharacterDB.trackerTSM ~= false
+end
+
+-- Whether a looted item gets a second price at this moment
+local function canAskTSM()
+  if not ns.isTrackerTSMOn() or ns.getTSMState() ~= "works" then return false end
+  hasWorked = true
+  return true
+end
+
+-- Whether there is a second value to show. A yes stays, also when TSM fails later. A no is asked anew each time.
+function ns.hasSecondValue()
+  return hasWorked or canAskTSM()
+end
+
+-- The only place that writes the choice. Whether TSM is there does not matter for it.
+function ns.switchTrackerTSM(isOn)
+  if isOn then
+    BaggregateCharacterDB.trackerTSM = nil
+  else
+    BaggregateCharacterDB.trackerTSM = false
+  end
+  hasWorked = false
+end
+
+-- For ns.countWaiting, which calls it once all vendor amounts are counted. So not even the question whether TSM is
+-- there comes before them.
+local function getSecondPrice(link, quality, bindType)
+  if not canAskTSM() then return nil, true end
+  return ns.getSecondPrice(link, quality, bindType)
+end
+
 -- Counting the loot. It goes on while the window is closed, and the next opening draws it.
 
 local eventFrame = CreateFrame("Frame")
@@ -228,7 +266,7 @@ end
 -- Counts every waiting item that has a price by now.
 local function countWaiting()
   listen() -- before the prices are asked for, because one may arrive inside the call
-  local hasGrown = ns.countWaiting(session, ns.getVendorPrice)
+  local hasGrown = ns.countWaiting(session, ns.getVendorPrice, getSecondPrice)
   listen()
   if not tracker:IsVisible() then return end
 
@@ -329,8 +367,9 @@ end
 
 resetButton:SetScript("OnClick", function()
   -- A price that arrived in this frame would otherwise be counted only on the next one.
-  ns.countWaiting(session, ns.getVendorPrice)
-  local entry, reason = ns.toEntry(session, GetTime(), GetServerTime(), UnitName("player"), reader.onlyCoins)
+  ns.countWaiting(session, ns.getVendorPrice, getSecondPrice)
+  local entry, reason = ns.toEntry(session, GetTime(), GetServerTime(), UnitName("player"), reader.onlyCoins,
+    ns.hasSecondValue())
   if entry then
     ns.addEntry(BaggregateDB.history, entry)
   end
@@ -420,8 +459,8 @@ end
 
 -- A damaged session counts as none instead of raising an error. One from v0.0.1-alpha is not damaged: it only has no
 -- startedAt and no zone. One from v0.0.7-alpha or before has no zones, inZone and zonedSeconds, and one from
--- v0.0.14-alpha or before no lines and none of their marks: never ask for them here, or the update would lose the
--- session. ns.reopenLines sees to damaged lines.
+-- v0.0.14-alpha or before no lines, no second value and none of their marks: never ask for them here, or the update
+-- would lose the session. ns.reopenLines sees to damaged ones.
 local function isUsable(saved)
   if type(saved) ~= "table" or type(saved.waiting) ~= "table" then return false end
   for link, count in pairs(saved.waiting) do
@@ -453,7 +492,8 @@ end
 -- the zone, nor what is looted from now on. An item that is not counted here goes on waiting.
 local function reopenLines()
   ns.reopenLines(session)
-  ns.countWaiting(session, ns.getVendorPrice) -- not countWaiting: the window is open already, and nothing may light up
+  -- Not countWaiting: the window is open already, and nothing may light up.
+  ns.countWaiting(session, ns.getVendorPrice, getSecondPrice)
   listen()
   measureAndDraw()
 end

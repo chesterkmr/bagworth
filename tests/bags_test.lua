@@ -20,8 +20,9 @@ end
 
 -- bags: [bag] = list of { link, count }, or false for an empty slot.
 -- items: [link] = { id, quality, price, loaded, slotQuality, hasNoValue, class }. For game.readSlot also name,
---   isBound, subclass, equipLoc, isQuestItem and startsQuest. Without a class, GetItemInfoInstant does not answer, and
---   with isTypeLate only once the item is loaded.
+--   isBound, subclass, equipLoc, isQuestItem and startsQuest, and for game.getVendorPrice bind, a number of
+--   Enum.ItemBind. Without a class, GetItemInfoInstant does not answer, and with isTypeLate only once the item is
+--   loaded.
 -- respond(item, answer, later): called in every price call, says when the item event fires.
 --   answer(success) fires it inside the call, later(success) on the next frame.
 local function newGame(bags, items, respond)
@@ -147,7 +148,9 @@ local function newGame(bags, items, respond)
       end)
     end
     if wasLoaded then
-      return "name", link, item.quality, 1, 1, "type", "subtype", 1000, "", 1, item.price, 0, 0
+      -- All 18: Blizzard_APIDocumentationGenerated/ItemDocumentation.lua:638-655
+      return "name", link, item.quality, 1, 1, "type", "subtype", 1000, "", 1, item.price, 0, 0, item.bind, 11, nil,
+        false, "description"
     end
   end
 
@@ -382,20 +385,27 @@ end
 do
   local items = {
     sword = sword(true),
-    letter = { id = 400, quality = 0, price = 0, loaded = true },
+    letter = { id = 400, quality = 0, price = 0, loaded = true, bind = 4 },
     cloth = cloth(false),
   }
+  items.sword.bind, items.cloth.bind = 2, 0
   local game = newGame({}, items)
-  local function expectPrice(name, link, expectedPrice, expectedQuality)
-    local price, quality = game.getVendorPrice(link)
+  local function expectPrice(name, link, expectedPrice, expectedQuality, expectedBind)
+    local price, quality, bindType = game.getVendorPrice(link)
     expectEqual(name .. ", price", price, expectedPrice)
     expectEqual(name .. ", quality", quality, expectedQuality)
+    expectEqual(name .. ", how it binds", bindType, expectedBind)
+    game.takeQuestions()
+    expectEqual(name .. ", how many values", select("#", game.getVendorPrice(link)), 3)
+    expectEqual(name .. ", what is asked", game.takeQuestions(), "GetItemInfo")
   end
-  expectPrice("an item with a price", "sword", 200, 2)
-  expectPrice("an item without a price", "letter", 0, 0)
-  expectPrice("an item that is still loading", "cloth", nil, nil)
+  expectPrice("an item with a price", "sword", 200, 2, 2)
+  expectPrice("an item without a price", "letter", 0, 0, 4)
+  expectPrice("an item that is still loading", "cloth", nil, nil, nil)
   items.cloth.loaded = true
-  expectPrice("the same item once it is loaded", "cloth", 13, 1)
+  expectPrice("the same item once it is loaded", "cloth", 13, 1, 0)
+  items.sword.bind = nil
+  expectPrice("an item of which the game does not tell how it binds", "sword", 200, 2, nil)
 end
 
 -- One slot on its own, without watching the bags
