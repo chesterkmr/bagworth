@@ -1,6 +1,14 @@
 ## v0.0.18-alpha (unreleased)
 
-Baggregate now asks the game less often for items that are still loading, both in your bags and in the gold tracker.
+If you enter another dungeon or raid while a tracker is running, your session is now saved to the history and a new one starts. Before, both dungeons ended up in one session under the name of only one of them, unless you pressed Reset in between.
+
+- Both trackers do this, each with its own session, also when you come from the open world. A session under one minute simply goes on inside.
+- Leaving a dungeon doesn't end the session. Neither does going back into the same one, because the addon can't tell a second run from the walk back after a death. If you want each run on its own, press Reset and Start in between.
+- A paused tracker waits. In another dungeon its button says Start instead of Resume, and a click saves the old session before the new one begins.
+- You can't turn this off, and there's no total over several dungeons any more. A line in the chat tells you when a session was saved.
+- Every dungeon is now a session of its own, so older loot lists are deleted sooner. Only your last 20 sessions keep theirs, all characters together.
+- Sessions that already mix two dungeons stay as they are. One that's running or paused while you update goes on.
+- Baggregate now asks the game less often for items that are still loading, both in your bags and in the gold tracker.
 
 Coming from v0.0.17-alpha, `/reload` is enough. From anything older, restart the game.
 

@@ -55,7 +55,7 @@ After group 1 a paused tracker still says "Resume" everywhere, as today.
 
 ## 4. README.md and CHANGELOG.md
 
-- [ ] 4.1 **Writer:** README.md and the section v0.0.18-alpha of CHANGELOG.md. **Facts:** what was wrong (one session for two dungeons, reported by a tester), what happens now at another dungeon or raid, that the same dungeon again and a session under a minute go on, that a paused tracker says "Start" there, the line in the chat, and that open sessions survive the update. **Decided by the owner:** that something has to happen at the door, offered or automatic. For what a player loses, see numbers 1 to 20 of the assumptions. `/reload` is still enough from v0.0.17-alpha, because no file is new. Verify against the specs of this change
+- [x] 4.1 **Writer:** README.md and the section v0.0.18-alpha of CHANGELOG.md. **Facts:** what was wrong (one session for two dungeons, reported by a tester), what happens now at another dungeon or raid, that the same dungeon again and a session under a minute go on, that a paused tracker says "Start" there, the line in the chat, and that open sessions survive the update. **Decided by the owner:** that something has to happen at the door, offered or automatic. For what a player loses, see numbers 1 to 20 of the assumptions. `/reload` is still enough from v0.0.17-alpha, because no file is new. Verify against the specs of this change
 
 ## 5. Looks in the game
 

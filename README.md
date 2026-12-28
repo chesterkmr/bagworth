@@ -37,9 +37,10 @@ If you use Simple Item Level, our sign can cover its number. You can move the nu
 
 Open it with the gear on the price row or with `/baggregate tracker`, and press Start. After one minute you see your gold per hour, from the coins you loot and the vendor price of the items. Reset ends the session and saves it to the history. It doesn't ask first, and a session under one minute or with nothing counted isn't saved.
 
+- When you enter a dungeon or raid, a running session of at least one minute is saved the same way, and a new one starts. If it's the same dungeon as before, the session goes on instead, so press Reset and Start between two runs if you want them apart.
 - Only loot counts, and that includes what you get out of containers or by disenchanting. Quest rewards, purchases, sales, crafted items, mail, trades and auctions don't.
 - In Korean only coins count, because the game uses the same message for looted and bought items.
-- The session keeps running when you close the window. When you log out it's paused, and nothing counts until you press Resume.
+- The session keeps running when you close the window. When you log out it's paused, and nothing counts until you press Resume. If you enter another dungeon during a pause, the button says Start, which saves the old session and begins a new one.
 - If the game crashes, everything since your last login or `/reload` is lost, including the sessions you saved in that time.
 
 The History button shows the saved sessions of all your characters, each named after the place where you spent the most time. Click one for its loot list, with every coin and item. The small button in front of "Total" opens the list of the running session.
