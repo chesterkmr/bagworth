@@ -18,7 +18,7 @@ local GAPS, TITLE_LEVEL = { 1, 100000 }, 510
 local GLOW_SIZE = SLOT_SIZE * (39 / 37) -- in this order, or it differs from Highlight.lua by a rounding error
 local WHITE_GLOW, DARK_COLOR = "bags-glow-white", "0 0 0 0.6"
 local WHITE_FRAME = "Interface\\Common\\WhiteIconFrame"
-local ONLY_GAME_WINDOWS = "Open the game's own bags to see these items light up."
+local ONLY_GAME_WINDOWS = "Open the game's own bags to see where these items are."
 
 local QUALITY_NAMES = { [0] = "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", [8] = "WoW Token" }
 -- What the game names for the qualities used here: Blizzard_Colors/Mainline/ColorConstants.lua:52-61. None for 8.

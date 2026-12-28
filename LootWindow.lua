@@ -23,7 +23,7 @@ local SENTENCE_WIDTH = 240 -- at most. Grows with the Text Size.
 local COIN_ICON = "Interface\\Icons\\inv_misc_coin_01"
 local ARROW = "minimal-scrollbar-small-arrow-top" -- at rest
 local COINS, COINS_SHARE = "Coins", "Coins, your share"
-local NO_SECOND_PRICE = "No auction price, so it counts at its vendor price."
+local NO_SECOND_PRICE = "Auction uses the vendor price for this item."
 local RUNNING, STARTED = "Running", "Started %s, %s" -- day and time
 local NEW = "%d new"
 

@@ -1,6 +1,6 @@
 # Texts: old and new
 
-All 54 texts as decided. File and line are those of commit 163ecdb. "Old" is the code as it stands there, and "new" replaces exactly that. What is not listed here stays. A cell holds the literal without the comma or the comment behind it. Longer ones stand in full below their table.
+All 55 texts as decided. File and line are those of commit 163ecdb. "Old" is the code as it stands there, and "new" replaces exactly that. What is not listed here stays. A cell holds the literal without the comma or the comment behind it. Longer ones stand in full below their table.
 
 ## UI.lua
 
@@ -35,7 +35,7 @@ local AUCTION_IN_SHORT = "Auction is the market value before the auction house c
 | # | Line | Where the player sees it | Old | New |
 |---|---|---|---|---|
 | 13 | 36 | Note below the bar, and tooltip of the small form | `"Coins: your share, whoever loots."` | `"Coins include your group share."` |
-| 14 | 160 | Tooltip of the list button, second line | `"Every coin and item, with the time on your computer's clock."` | `"Every coin and item you've looted, and when."` |
+| 14 | 160 | Tooltip of the list button, second line | `"Every coin and item, with the time on your computer's clock."` | `"The loot counted in this session, and when you got it."` |
 
 ## History.lua
 
@@ -60,7 +60,7 @@ local AUCTION_IN_SHORT = "Auction is the market value before the auction house c
 
 | # | Line | Where the player sees it | Old | New |
 |---|---|---|---|---|
-| 22 | 26 | Below the game's own tooltip of an item | `"No auction price: counted at its vendor price."` | `"No auction price, so it counts at its vendor price."` |
+| 22 | 26 | Below the game's own tooltip of an item | `"No auction price: counted at its vendor price."` | `"Auction uses the vendor price for this item."` |
 | 23 | 32 | Middle of the empty list without a session | `"No session. Start in the gold tracker begins one."` | `"No session. Press Start in the gold tracker."` |
 | 24 | 33 | Same place, for a session saved by an older version | `"No list for this session. It was saved before Baggregate kept one."` | `"This session was saved before Baggregate kept loot lists."` |
 | 25 | 34 | Same place, for a session whose list went because of the limit | `"No list any more. Only the last 20 sessions keep theirs. The sum stays."` | `"This loot list was deleted. Only your last 20 sessions keep theirs."` |
@@ -260,7 +260,8 @@ New
 |---|---|---|---|---|
 | 48 | 51 | Tooltip of "Auction" in the price row, and below "Drag to move" | `"The market value of your items at the auction house, not a promise."` | `"The market value of your items, before the auction house takes its cut."` |
 | 49 | 52 | Same tooltip, second line | `"Soulbound, gray and unpriced items are left out."` | `"Leaves out soulbound and gray items, and items without an auction price."` |
-| 50 | 656 | Tooltip of a sign while no bag window of the game is open | `"Highlighting works only in the game's own bag windows."` | `"Open the game's own bags to see these items light up."` |
+| 50 | 656 | Tooltip of a sign while no bag window of the game is open | `"Highlighting works only in the game's own bag windows."` | `"Open the game's own bags to see where these items are."` |
+| 55 | 71 | Name of the sign with the check in the middle of the price row | `"Left over"` | `"Leftover"` |
 
 ## Signs.lua
 
@@ -298,8 +299,8 @@ What stands around a text there, such as `(gold)`, stays.
 | `tests/xp_test.lua` | 1564, 1565, 1566; 1729, 1730; 2707; 3103, 3132, 3214; 3119, 3123; 3121, 3132 | 9, 10, 11; 12; 4; 8; 6; 7 |
 | `tests/xp_history_test.lua` | 24; 25; 29; 762, 765, 789, 907; 767, 790, 908; 1228 | 18; 4; 19; 20; 21; 12, only "switched off" |
 | `tests/options_test.lua` | 839; 912; 945, 1071, 1418, 1574, 1795; 1393-1394; 1395; 1396; 1399-1400; 1401-1403; 1404-1408; 1409; 1426; 1427-1429; 1430-1435; 1436-1438; 1439-1440, 1561-1562; 1504 | 39; 40; 51; 34; 35; 37; 45; 46; 47; 36; 38; 41; 42; 43; 32; 29 |
-| `tests/options_test.lua` | 1951; 1954; 2483, 2484; 2485, 2486; 2487; 2541; 2849-2850; 2851-2852; 2853-2854; 1802 | 30; 31; 48, 49; 1, 2; 5; 15; 33; 28; 44; 46, only its last sentence |
-| `tests/row_test.lua` | 2327, 2356; 3001, 3002; 4198 | 50; 48, 49; 51 |
+| `tests/options_test.lua` | 1951; 1954; 2483, 2484; 2485, 2486; 2487; 2541; 2849-2850; 2851-2852; 2853-2854; 1802; 1818 | 30; 31; 48, 49; 1, 2; 5; 15; 33; 28; 44; 46, only its last sentence; 55 |
+| `tests/row_test.lua` | 2327, 2356; 3001, 3002; 4198; 1381, 1977, 1998, 2004, 5235, 5237 | 50; 48, 49; 51; 55 |
 | `tests/highlight_test.lua` | 21 | 50 |
 | `tests/signs_test.lua` | 1422, 1508; 1423; 1424; 1638 | 52; 54; 53; 51 |
 | `tests/window_spacing_test.lua` | 1033-1034 (comment), 1037 | No text, but the width that 27 gives the loot window: `letters = { 571, 588, 704, 743 }` for `gigantic` (decision 3 in `design.md`) |

@@ -1,6 +1,6 @@
 # Examples from our own texts
 
-The "before" lines are real, with the place they come from. Whatever is quoted or counted from `CHANGELOG.md` in here is from its version of commit 163ecdb, before it was rewritten on 2026-12-28. The "after" lines were written on the same day. The ones for v0.0.16-alpha and for README.md are in those files word for word, the others need not be.
+The "before" lines are real, with the place they come from. Whatever is quoted or counted from `CHANGELOG.md` in here is from its version of commit 163ecdb, before it was rewritten on 2026-12-28. The "after" lines were written on the same day. CHANGELOG.md and README.md have changed since then, so they need not be there word for word.
 
 ## A whole release: v0.0.16-alpha
 
@@ -110,7 +110,7 @@ error, so the tooltip then stays at the first place we try.
 ## Leave these alone
 
 - `CHANGELOG.md`, v0.0.7-alpha: "When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, neither could be seen." It says what the player sees and what was wrong.
-- `Baggregate.toc`: "Vendor value of your bags, by item type and quality." One sentence, no hype.
+- `Baggregate.toc`: "Vendor price of everything in your bags, plus your gold and XP per hour." One sentence, no hype.
 - 8e498da: "Let new loot wait while the player reads the list". Anybody can tell what changed, in 49 characters.
 
 ## Corrections by the owner

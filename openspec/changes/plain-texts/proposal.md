@@ -4,10 +4,10 @@ Many texts of the addon read as if a machine had written or translated them: "Re
 
 ## What Changes
 
-Two writers have read every text of the addon in the game. 54 of them get new words, all listed in [texts.md](texts.md) with file, line, old and new.
+Two writers have read every text of the addon in the game. 55 of them get new words, all listed in [texts.md](texts.md) with file, line, old and new.
 
 - **Whole sentences** in place of "Not compared:", "No auction price:" and the like, and the words a player would use: "turned off", "loot list", "leftover".
-- **What to do next** where the old text only stated a fact: "Press Reset to end and save one.", "Open the game's own bags to see these items light up." The chat lines after a login name the command that opens the tracker.
+- **What to do next** where the old text only stated a fact: "Press Reset to end and save one.", "Open the game's own bags to see where these items are." The chat lines after a login name the command that opens the tracker.
 - **"Auction" is explained the same way everywhere:** the market value before the auction house takes its cut.
 - **The tooltips of the options are shorter** and say what a setting does.
 
@@ -35,6 +35,7 @@ In each only the quoted texts change, and what a requirement says about a text:
 - `leftover-items`: two of the three reasons for a check
 - `loot-list`: the title, the list button, and the sentences and notes of the window
 - `options-page`: a heading, notes, a chat line, and the tooltips of "Item signs", "Window positions" and both "Auction prices"
+- `price-row`: the name of the sign with the check
 - `session-history`: Reset, the empty history, what is not saved, and the question before deleting
 - `session-places`: the last line in the tooltip of a saved session
 - `tracker-tsm`: the line at an item without an auction price
@@ -44,9 +45,9 @@ In each only the quoted texts change, and what a requirement says about a text:
 
 ## Order of archiving
 
-The order in the proposal of `name-auction-prices` stays, and **this change comes after it, as the nineteenth and last.** It replaces 32 older requirements in their newest wording. All nineteen were archived in this order in a throwaway copy on 2026-12-28, and the result is valid in strict mode.
+The order in the proposal of `name-auction-prices` stays, and **this change comes after it, as the nineteenth and last.** It replaces 34 older requirements in their newest wording. All nineteen were archived in this order in a throwaway copy on 2026-12-28, and the result is valid in strict mode.
 
-**It replaces these decisions:** number 34 of the assumptions of `add-highlight-row` for the lines in the chat, but not for the X of a tracker, which still names the gear, and number 6 of those of `name-auction-prices`, that only the switches speak of the cut. Where a build sheet or a design of an older change quotes one of the 54 texts, `texts.md` holds.
+**It replaces these decisions:** number 34 of the assumptions of `add-highlight-row` for the lines in the chat, but not for the X of a tracker, which still names the gear, and number 6 of those of `name-auction-prices`, that only the switches speak of the cut. Where a build sheet or a design of an older change quotes one of the 55 texts, `texts.md` holds.
 
 **Older checks, if they are done with a version that holds this change.** None becomes void.
 

@@ -1811,7 +1811,7 @@ for _, key in ipairs({ "weapon", "armor", "usable", "material", "recipe", "quest
 end
 do
   local TYPES = "Weapons/Armor/Consumables/Reagents/Recipes/Quest Items"
-  local EVERY_SIGN = TYPES .. "/Left over/Key/Bags/Other gray items/Everything else/BoE/Soulbound/" .. RARITIES
+  local EVERY_SIGN = TYPES .. "/Leftover/Key/Bags/Other gray items/Everything else/BoE/Soulbound/" .. RARITIES
   local game = openRowPage()
 
   -- Bags closed. The sword is worth 42 silver.

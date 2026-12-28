@@ -68,7 +68,7 @@ local SIGNS = {
   { key = "material", side = "left", isInAtFirst = true, class = Enum.ItemClass.Tradegoods },
   { key = "recipe", side = "left", isInAtFirst = true, class = Enum.ItemClass.Recipe },
   { key = "quest", side = "left", isInAtFirst = true, class = Enum.ItemClass.Questitem },
-  { key = "leftover", side = "left", isInAtFirst = false, name = "Left over" },
+  { key = "leftover", side = "left", isInAtFirst = false, name = "Leftover" },
   { key = "key", side = "left", isInAtFirst = false, class = Enum.ItemClass.Key },
   { key = "bag", side = "left", isInAtFirst = false, class = Enum.ItemClass.Container },
   { key = "junk", side = "left", isInAtFirst = false },
@@ -653,7 +653,7 @@ local function explainNoHighlight(key)
   else
     GameTooltip:SetPoint("TOP" .. edge, priceRow, "BOTTOM" .. edge, 0, -HINT_GAP)
   end
-  GameTooltip_SetTitle(GameTooltip, "Open the game's own bags to see these items light up.", NORMAL_FONT_COLOR)
+  GameTooltip_SetTitle(GameTooltip, "Open the game's own bags to see where these items are.", NORMAL_FONT_COLOR)
   GameTooltip:Show()
 end
 

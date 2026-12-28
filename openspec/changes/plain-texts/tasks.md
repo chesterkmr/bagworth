@@ -9,7 +9,7 @@
 ## 1. The texts in the game
 
 - [x] 1.1 Texts 1 to 27 in `UI.lua`, `Tracker.lua`, `History.lua`, `XPHistory.lua` and `LootWindow.lua`, pasted from `texts.md`, with the lines that quote them in `tests/` ("Tests that quote old texts"), and the widths of decision 3 with their comment in `tests/window_spacing_test.lua`. Verify `tests/tracker_test.lua`, `loot_test.lua`, `history_test.lua`, `xp_test.lua`, `xp_history_test.lua` and `window_spacing_test.lua` pass
-- [x] 1.2 Texts 28 to 54 in `Options.lua`, `PriceRow.lua` and `Signs.lua`, with the lines that quote them in `tests/`, and the list in `tests/own_frames.lua` with its comment: seven lines in place of ten (decision 4). Verify `tests/options_test.lua`, `row_test.lua`, `highlight_test.lua` and `signs_test.lua` pass
+- [x] 1.2 Texts 28 to 55 in `Options.lua`, `PriceRow.lua` and `Signs.lua`, with the lines that quote them in `tests/`, and the list in `tests/own_frames.lua` with its comment: seven lines in place of ten (decision 4). Verify `tests/options_test.lua`, `row_test.lua`, `highlight_test.lua` and `signs_test.lua` pass
 - [x] 1.3 Verify that no old text of `texts.md` is left in any `.lua` file, tests included, that the diff of the addon's files changes nothing but texts, and that all checks pass
 
 ## 2. The docs of the project
@@ -32,3 +32,4 @@ After the release. Each is a look at length and wrapping, in English and at your
 - [ ] 3.3 **Owner:** on the page Baggregate click Reset Position and then Defaults, on the page Price Row Defaults, each time with Cancel: each question fits into its box
 - [ ] 3.4 **Owner:** open the loot list from the gold tracker: its title is "Session Loot". Close it and press Reset after more than a minute with loot. In the gold history point at the session: the last line says "<Click to show loot>"
 - [ ] 3.5 **Owner, if one of your histories is empty:** open it. Both sentences stand in the middle, one above the other, and neither is cut off
+- [ ] 3.6 **Owner, with auction prices on:** set the game's Text Scale to its largest step, close all bags, open the price row with `/baggregate` and point at its middle: does the tooltip "Drag to move" cover the row? It should hang above or below it

@@ -1,11 +1,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: What counts for the second value
-The second value of an item SHALL be TSM's market value on the realm of the character, or where that is missing its average market value in the region, times the count. Where TSM has no price, and for an item that is gray, that is bound as soon as it is picked up, or of which the game does not tell how it binds, the vendor price SHALL take its place, and so the second value of a session is that of all its loot. Coins SHALL count as they are. The cut of the auction house SHALL NOT be taken off. The value SHALL be fixed when the item is counted and SHALL NOT change afterwards. In the list, pointing at an item without a TSM price SHALL end the tooltip with "No auction price, so it counts at its vendor price.", while the column "Auction" is there.
+The second value of an item SHALL be TSM's market value on the realm of the character, or where that is missing its average market value in the region, times the count. Where TSM has no price, and for an item that is gray, that is bound as soon as it is picked up, or of which the game does not tell how it binds, the vendor price SHALL take its place, and so the second value of a session is that of all its loot. Coins SHALL count as they are. The cut of the auction house SHALL NOT be taken off. The value SHALL be fixed when the item is counted and SHALL NOT change afterwards. In the list, pointing at an item without a second value of its own SHALL end the tooltip with "Auction uses the vendor price for this item.", while the column "Auction" is there. This SHALL hold whatever the reason is, so also for a gray or soulbound item for which TSM has a price, and for loot from a time when auction prices were off. Only an item that still waits for its vendor price SHALL NOT have this line.
 
 #### Scenario: Gray
 - **WHEN** the player loots a gray item worth 7 silver to a vendor, for which TSM has a price of 20 silver
-- **THEN** the second value grows by 7 silver
+- **THEN** the second value grows by 7 silver, and its tooltip in the list ends with that sentence
 
 #### Scenario: Binds when picked up
 - **WHEN** the player loots a sword that binds when picked up, worth 63 silver to a vendor, for which TSM has a price

@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Items that cannot be shown
-Items that belong to the sign and are in a bag that is not open SHALL count in its sum like all others, and nothing SHALL say that they cannot stand out. While none of the game's own bag windows is open, a tooltip SHALL say "Open the game's own bags to see these items light up." It SHALL stand above the row, or below it where there is no room above, and SHALL NOT cover the row. For a sign without items, or when the look is "Off", there SHALL be no tooltip.
+Items that belong to the sign and are in a bag that is not open SHALL count in its sum like all others, and nothing SHALL say that they cannot stand out. While none of the game's own bag windows is open, a tooltip SHALL say "Open the game's own bags to see where these items are." It SHALL stand above the row, or below it where there is no room above, and SHALL NOT cover the row. For a sign without items, or when the look is "Off", there SHALL be no tooltip.
 
 #### Scenario: Two items in a closed bag
 - **WHEN** 5 stacks belong to Common, 2 of them are in a closed bag, and the player points at Common

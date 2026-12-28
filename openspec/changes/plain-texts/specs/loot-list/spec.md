@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Opening and closing the list
-The large gold tracker SHALL have a small button with the picture of a list in front of "Total". A click SHALL open the window "Session Loot" with the loot of the running or paused session, and close it if it shows that already. While it shows that, the button SHALL look pressed in, with a gold frame. Pointing at the button SHALL say "Session Loot", "Every coin and item you've looted, and when.", and what the click does. The small form SHALL have no such button. The window SHALL also close with its X and with Escape, make the sounds of the history, stay open when the bags or the tracker close, and be closed after a login and `/reload`. All of it SHALL work in a fight, with no blocked action.
+The large gold tracker SHALL have a small button with the picture of a list in front of "Total". A click SHALL open the window "Session Loot" with the loot of the running or paused session, and close it if it shows that already. While it shows that, the button SHALL look pressed in, with a gold frame. Pointing at the button SHALL say "Session Loot", "The loot counted in this session, and when you got it.", and what the click does. The small form SHALL have no such button. The window SHALL also close with its X and with Escape, make the sounds of the history, stay open when the bags or the tracker close, and be closed after a login and `/reload`. All of it SHALL work in a fight, with no blocked action.
 
 #### Scenario: From the tracker
 - **WHEN** a session runs and the player clicks the list button twice

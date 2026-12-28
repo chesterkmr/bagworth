@@ -27,7 +27,7 @@ local DROPPED = "This loot list was deleted. Only your last 20 sessions keep the
 local CUT = "Only the last 1,000 are kept, but all loot counts."
 local UNLISTED = "Loot from before the update isn't listed, but it counts."
 local SECOND_MISSED = "Auction prices were off for some loot."
-local NO_SECOND_PRICE = "No auction price, so it counts at its vendor price."
+local NO_SECOND_PRICE = "Auction uses the vendor price for this item."
 -- What pointing at the prices from TradeSkillMaster says, letter for letter from texts.md of plain-texts, the credit
 -- from the sheet of name-auction-prices
 local AUCTION_HINT = "Auction\nThe market value of your loot, before the auction house takes its cut. (gold)\n"
@@ -1214,7 +1214,7 @@ do
   expectEqual("the button at rest", game.button(), "Up, gold, moved by 0")
   expectEqual("the tracker is as wide and high as before", game.place(game.BaggregateTracker), "16 to 268, 257 to 511")
   local HINT = "TOPLEFT at BOTTOMLEFT 4 -4 " .. TITLE
-    .. "\nEvery coin and item you've looted, and when. (gold)\n"
+    .. "\nThe loot counted in this session, and when you got it. (gold)\n"
   game.pointAtList(true)
   expectEqual("the button pointed at", game.button(), "Up, white, moved by 0")
   expectEqual("its tooltip", game.tooltip(), HINT .. "<Click to show> (green)")

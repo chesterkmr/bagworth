@@ -1378,7 +1378,7 @@ do
 
   for _, key in ipairs(TYPES) do ns.putInRow(key, true) end
   game.open({}, { left = 13, width = 1000 })
-  expectEqual("all signs", game.names(), "Weapons, Armor, Consumables, Reagents, Recipes, Quest Items, Left over, Key, "
+  expectEqual("all signs", game.names(), "Weapons, Armor, Consumables, Reagents, Recipes, Quest Items, Leftover, Key, "
     .. "Bags, Other gray items, Everything else, BoE, Soulbound, Poor, Common, Uncommon, Rare, Epic, Legendary")
   expectEqual("short names, so the game was not asked", game.classQuestions, 0)
 end
@@ -1974,7 +1974,7 @@ for _, itemSigns in ipairs({ true, false }) do
     expectEqual(("name of %s%s"):format(key, at), game.read():match("^[^|]+") , game.ns.getSignName(key) .. " ")
   end
   game.pointAt("leftover")
-  expectEqual("left over" .. at, game.read(), "Left over | 1[]")
+  expectEqual("left over" .. at, game.read(), "Leftover | 1[]")
   game.pointAt(5)
   expectPointed("no legendary item" .. at, game, 5, "Legendary | None in your bags", "0:" .. ("_"):rep(#EVERYTHING))
 end
@@ -1995,13 +1995,13 @@ for _, order in ipairs(ORDERS) do
   game.ns.putInRow("leftover", true)
   game.openBags(ALL_BAGS)
   game.pointAt("leftover")
-  expectPointed("right after the login", game, "leftover", "Left over | None in your bags", "0:__")
+  expectPointed("right after the login", game, "leftover", "Leftover | None in your bags", "0:__")
   game.pointAt("usable")
   expectPointed("right after the login, by its type", game, "usable", "Consumables | 11[]", "0:fu")
   game.pass(6)
   expectPointed("the check is there", game, "usable", "Consumables | 10[]", "0:.u")
   game.pointAt("leftover")
-  expectPointed("the check is there, left over", game, "leftover", "Left over | 1[]", "0:f.")
+  expectPointed("the check is there, left over", game, "leftover", "Leftover | 1[]", "0:f.")
 end
 
 -- "Long name"
@@ -2324,7 +2324,7 @@ do
   expectPointed("a bag opens", game, 1, "Common | 1() 20[]", "0:c 1:. 2:ch")
 
   -- "Replacement bag addon"
-  local ONLY_GAME_WINDOWS = "Open the game's own bags to see these items light up. (gold) | left above 6"
+  local ONLY_GAME_WINDOWS = "Open the game's own bags to see where these items are. (gold) | left above 6"
   game = newRow({ bags = { [0] = "c" } })
   game.typeCommand()
   game.pointAt("material")
@@ -2353,7 +2353,7 @@ for name, case in pairs({
   for key, edge in pairs({ weapon = "left", [3] = "right" }) do
     game.pointAt(key)
     expectEqual(("tooltip %s, sign of %s"):format(name, key), game.hint(),
-      ("Open the game's own bags to see these items light up. (gold) | %s %s 6"):format(edge, case[2]))
+      ("Open the game's own bags to see where these items are. (gold) | %s %s 6"):format(edge, case[2]))
   end
   game.pointAt("armor")
   expectEqual("a sign without items, tooltip " .. name, game.hint(), "")
@@ -5232,9 +5232,9 @@ do
   expectEqual("questions of the first scan", game.tsm.takeCounts(),
     "GetCustomPriceValue 4, IsAddOnLoaded 1, ToItemString 3") -- one for the first of the four test items
   game.pointAt("leftover")
-  expectEqual("before the draught is left over", game.read(), "Left over | None in your bags")
+  expectEqual("before the draught is left over", game.read(), "Leftover | None in your bags")
   game.pass(6)
-  expectEqual("the draught is left over", game.read(), "Left over | Vendor | 1[] | Auction | 5[]")
+  expectEqual("the draught is left over", game.read(), "Leftover | Vendor | 1[] | Auction | 5[]")
   listRow(game)
   game.ns.redrawPriceRow()
   game.nextFrame()

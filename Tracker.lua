@@ -157,7 +157,7 @@ do -- so that the names in here are not in the way of the rest of the file
   listButton:SetScript("OnClick", function() ns.toggleLoot(tracker) end) -- from LootWindow.lua, which loads later
   ns.addTooltip(listButton, hangOnTracker, function()
     GameTooltip_SetTitle(GameTooltip, ns.LOOT_TITLE)
-    GameTooltip_AddNormalLine(GameTooltip, "Every coin and item you've looted, and when.")
+    GameTooltip_AddNormalLine(GameTooltip, "The loot counted in this session, and when you got it.")
     GameTooltip_AddInstructionLine(GameTooltip, isOpen and "<Click to hide>" or "<Click to show>")
   end)
 end
