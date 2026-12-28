@@ -2850,6 +2850,46 @@ do -- A second door while the player still reads: only what the last session has
   expectEqual("the saved sessions", #game.history(), 2)
 end
 
+-- Paused at the door: the list stays as it is, and the click on "Start" brings the new session in at once, also while
+-- the player reads. A saved session in the list stays after the click too.
+for name, read in pairs({
+  ["nobody reads"] = function() end, ["the mouse on a line"] = function(game) game.point(3) end,
+  ["scrolled down"] = function(game) game.scroll(4) end,
+}) do
+  for _, hasTSM in ipairs({ false, true }) do
+    local at = (", %s, TSM %s"):format(name, tostring(hasTSM))
+    local game = openInStratholme({ hasTSM = hasTSM })
+    for _ = 1, 15 do game.loot(SILK) end
+    game.pass(600)
+    game.press("Pause")
+    read(game)
+    local rows, top = game.rows(), game.top()
+    game.enter("Scholomance")
+    for _ = 1, 3 do game.pass(1) end
+    expectEqual("paused in another dungeon, the lines" .. at, game.rows(), rows)
+    expectEqual("paused in another dungeon, the top" .. at, game.top(), top)
+    game.press("Start")
+    expectState("Start in another dungeon" .. at, game,
+      "0c" .. (hasTSM and " | Auction 0c" or "") .. " | Running | Started 12/21/26, 12:10:03", NOTHING_YET, "", "")
+    expectEqual("Start in another dungeon, the button" .. at, game.button(), "Down, gold, moved by 1, framed")
+    expectEqual("Start in another dungeon, what waits" .. at, game.new(), "")
+    expectEqual("Start in another dungeon, lines of the entry" .. at, #game.entry(1).lines, 15)
+  end
+end
+do
+  local game = openInStratholme(nil, 2)
+  game.lootCoins(700)
+  game.pass(600)
+  game.press("Pause")
+  game.openSaved(2)
+  local rows, top = game.rows(), game.top()
+  game.enter("Scholomance")
+  game.press("Start")
+  expectEqual("Start in another dungeon, how many are saved", #game.history(), 3)
+  expectEqual("Start in another dungeon, a saved session", game.rows() .. game.top(), rows .. top)
+  expectEqual("Start in another dungeon, it is still the one", game.isLootOpen(3), true)
+end
+
 -- "Reading a saved session in another dungeon", here the one that loses its list there, with a note below its lines.
 for _, isReading in ipairs({ false, true }) do
   for _, mark in ipairs({ "isCut", "isUnlisted" }) do

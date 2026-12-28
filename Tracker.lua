@@ -1,10 +1,10 @@
 -- The tracker window: the gold per hour of a farming session that the player starts, pauses and resets.
 -- Keeps and draws the session of this character and listens to the loot messages. Earnings.lua reads them and counts
 -- time and gold and writes a line for each income, and the parts that look as in the other windows come from UI.lua.
--- Reset saves the session to the history, and so does another dungeon, where a new one begins at once. Also decides
--- when looted items get a second price from TSM.lua, and shows the second value that comes of it in a line below the
--- number and a row below Total. The button in front of Total opens the list of the loot, whose window is in
--- LootWindow.lua.
+-- Reset saves the session to the history, and so does another dungeon, where a new one begins, at once or, if the
+-- session is paused, with a click. Also decides when looted items get a second price from TSM.lua, and shows the second
+-- value that comes of it in a line below the number and a row below Total. The button in front of Total opens the list
+-- of the loot, whose window is in LootWindow.lua.
 -- In this order: the amounts, then the second value and the lines, then the drawing, then the window with the list. So
 -- an error in a line costs what stands behind it, and never an amount.
 
@@ -268,12 +268,15 @@ local afterReset
 local isLastSaved = false
 
 local shownTens, showsLoading -- what the last drawing went by: the tens of the counted seconds, the loading note
+local savesFirst = false -- and whether a click on "Start" saves the paused session first, see isElsewhere
 
 -- Returns every note about the session that applies now. The large form has room for the first one only, and nothing
 -- else writes a note about a session there.
 local function getNotes(now)
   local notes = {}
-  if isLastSaved and ns.getSeconds(session, now) < ns.LAST_SAVED_SECONDS then
+  if savesFirst then
+    table.insert(notes, ns.START_SAVES)
+  elseif isLastSaved and ns.getSeconds(session, now) < ns.LAST_SAVED_SECONDS then
     table.insert(notes, ns.LAST_SAVED)
   end
   if session.isIncomplete then
@@ -349,10 +352,21 @@ local function drawTime()
   end
 end
 
+-- Returns whether the session is paused and ends where the character is now. Then a click on its button begins a new
+-- one there. For a paused session also returns the place, as ns.getZone does.
+local function isElsewhere(now)
+  if not session or session.runningSince then return false end
+  local name, kind = ns.getZone()
+  return ns.isSplitAt(session, now, name, kind), name, kind
+end
+
 -- Sets everything, so that nothing is left over from the state before, no motion either. Only while the window is
 -- visible.
 local function draw()
-  local isPaused = ns.drawSession(tracker, session, drawTime)
+  local now = GetTime()
+  local startsNew = isElsewhere(now)
+  savesFirst = startsNew and not ns.whyNotSaved(session, now)
+  local isPaused = ns.drawSession(tracker, session, drawTime, startsNew, savesFirst and ns.START_SAVES or nil)
   pausedText:SetShown(isPaused)
 
   shownTens, showsLoading = nil, false
@@ -550,26 +564,36 @@ local function completeEntry(entry, finished)
   ns.showSaved(entry)
 end
 
--- Another dungeon: ends the running session as Reset does and begins a new one there. name, kind: from ns.getZone
-local function split(now, name, kind)
+-- Another dungeon: ends the session as Reset does and begins a new one there. name, kind: from ns.getZone
+-- isClick: true if the player has clicked "Start" in a paused session, left out at the door
+local function split(now, name, kind, isClick)
   local entry, _, finished = finish(now, ns.startSession(now, GetServerTime(), name, kind))
   afterReset, isLastSaved = nil, entry ~= nil
+  if isClick then
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+  end
   listen()
   if entry then
-    ns.tellSplit("gold", name)
+    ns.tellSplit("gold", name, isClick)
   end
   if tracker:IsVisible() then
     draw()
   end
   completeEntry(entry, finished)
-  ns.drawLoot(true)
+  ns.drawLoot(not isClick)
 end
 
 -- For every moment in which the character may be somewhere else. It may come several times for one door, and also while
 -- the game still tells the old place. That only makes the new session begin later: the old place is the last dungeon
--- of the session, or none at all.
+-- of the session, or none at all. A paused session stays as it is, but what its button does goes by the place.
 local function followZone()
-  if not session or not session.runningSince then return end
+  if not session then return end
+  if not session.runningSince then
+    if tracker:IsVisible() then
+      draw()
+    end
+    return
+  end
   local now = GetTime()
   local name, kind = ns.getZone()
   if ns.isSplitAt(session, now, name, kind) then
@@ -581,7 +605,8 @@ end
 
 -- The buttons
 
--- What Start, Pause and Resume do, and the button of the small form
+-- What Start, Pause and Resume do, and the button of the small form. In a paused session it goes by where the character
+-- is now, and not by the word on the button.
 local function startOrPause()
   local now = GetTime()
   if not session then
@@ -591,8 +616,13 @@ local function startOrPause()
   elseif session.runningSince then
     ns.pauseSession(session, now)
   else
+    local startsNew, name, kind = isElsewhere(now)
+    if startsNew then
+      split(now, name, kind, true)
+      return
+    end
     ns.resumeSession(session, now)
-    ns.enterZone(session, now, ns.getZone()) -- during a pause nothing was listened to
+    ns.enterZone(session, now, name, kind) -- during a pause nothing was listened to
   end
   PlaySound(session.runningSince and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
     or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)

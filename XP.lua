@@ -3,7 +3,7 @@
 -- Keeps and draws the XP session of this character, takes the readings of the game's XP bar and listens to the messages
 -- that name the source of XP. Earnings.lua reads them and does the counting, and the parts that look as in the other
 -- windows come from UI.lua. Reset saves the session to the XP history, and so does another dungeon, where a new one
--- begins at once. A button opens that history.
+-- begins, at once or, if the session is paused, with a click. A button opens that history.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -186,6 +186,7 @@ local isLastSaved = false
 -- What the last drawing went by: the tens of the counted seconds, and the maximum of the level. The amount that a row
 -- shows is in the field shown of its source.
 local shownTens, shownMax
+local savesFirst = false -- whether a click on "Start" saves the paused session first, see isElsewhere
 
 local isHighest = GameRulesUtil.IsPlayerAtEffectiveMaxLevel
 
@@ -198,7 +199,9 @@ end
 local function getNotes(now)
   local notes = {}
   if isHighest() then return notes end
-  if isLastSaved and ns.getSeconds(session, now) < ns.LAST_SAVED_SECONDS then
+  if savesFirst then
+    table.insert(notes, ns.START_SAVES)
+  elseif isLastSaved and ns.getSeconds(session, now) < ns.LAST_SAVED_SECONDS then
     table.insert(notes, ns.LAST_SAVED)
   end
   if not ns.getXPPerHour(session, now) then
@@ -297,9 +300,20 @@ local function drawTime()
   end
 end
 
--- Draws all that changes when the session starts, stops or ends, and at the highest level.
+-- Returns whether the session is paused and ends where the character is now. Then a click on its button begins a new
+-- one there. Never at the highest level. For a paused session also returns the place, as ns.getZone does.
+local function isElsewhere(now)
+  if not isPaused() then return false end
+  local name, kind = ns.getZone()
+  return not isHighest() and ns.isSplitAt(session, now, name, kind), name, kind
+end
+
+-- Draws all that changes when the session starts, stops or ends, in another dungeon, and at the highest level.
 local function drawState()
-  ns.drawSession(window, session, drawTime)
+  local now = GetTime()
+  local startsNew = isElsewhere(now)
+  savesFirst = startsNew and not ns.whyXPNotSaved(session, now)
+  ns.drawSession(window, session, drawTime, startsNew, savesFirst and ns.START_SAVES or nil)
   local canStart = not isHighest()
   window.mainButton:SetEnabled(canStart)
   window.playButton:SetEnabled(canStart)
@@ -307,7 +321,7 @@ local function drawState()
   window.pausedWord:SetShown(canStart and isPaused())
   window.clock:SetShown(canStart or not window.state.isSmall)
   word:SetText(isHighest() and GUILD_RECRUITMENT_MAXLEVEL or isPaused() and QUEUED_STATUS_SUSPENDED or "")
-  shownTens = ns.drawClock(window, session, GetTime(), layOut)
+  shownTens = ns.drawClock(window, session, now, layOut)
 end
 
 -- Sets everything, so that nothing is left over from the state before, no motion either.
@@ -398,21 +412,30 @@ local function finish(now, new)
   return entry, reason
 end
 
--- Another dungeon: ends the running session as Reset does and begins a new one there. name, kind: from ns.getZone
-local function split(now, name, kind)
-  takeReading() -- first, so that XP from the loading screen is in the old session
-  if isPaused() then -- it was the highest level, and the session has stopped by itself
-    follow()
-    return
+-- Another dungeon: ends the session as Reset does and begins a new one there. name, kind: from ns.getZone
+-- isClick: true if the player has clicked "Start" in a paused session, left out at the door
+local function split(now, name, kind, isClick)
+  local level, xp, xpMax
+  if isClick then -- XP from the pause counts in neither of the two, and the old one keeps its last level
+    level, xp, xpMax = UnitLevel("player"), UnitXP("player"), UnitXPMax("player")
+  else
+    takeReading() -- first, so that XP from the loading screen is in the old session
+    if isPaused() then -- it was the highest level, and the session has stopped by itself
+      follow()
+      return
+    end
+    -- From the last reading and not from the bar, which can be ahead of it: while the client tells no XP or only half
+    -- of a new level, the reading stays. Both sessions meet there, and what has come since counts in the new one.
+    level, xp, xpMax = session.level, session.xp, session.xpMax
   end
-  -- From the last reading and not from the bar, which can be ahead of it: while the client tells no XP or only half of
-  -- a new level, the reading stays. Both sessions meet there, and what has come since counts in the new one.
-  local new = ns.startXPSession(now, session.level, session.xp, session.xpMax, GetServerTime(), name, kind)
-  local entry = finish(now, new)
+  local entry = finish(now, ns.startXPSession(now, level, xp, xpMax, GetServerTime(), name, kind))
   afterReset, isLastSaved = nil, entry ~= nil
+  if isClick then
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+  end
   listen()
   if entry then
-    ns.tellSplit("xp", name)
+    ns.tellSplit("xp", name, isClick)
   end
   if window:IsVisible() then
     draw()
@@ -424,9 +447,15 @@ end
 
 -- For every moment in which the character may be somewhere else. It may come several times for one door, and also while
 -- the game still tells the old place. That only makes the new session begin later: the old place is the last dungeon
--- of the session, or none at all.
+-- of the session, or none at all. A paused session stays as it is, but what its button does goes by the place.
 local function followZone()
-  if not session or not session.runningSince then return end
+  if not session then return end
+  if isPaused() then
+    if window:IsVisible() then
+      draw()
+    end
+    return
+  end
   local now = GetTime()
   local name, kind = ns.getZone()
   if ns.isSplitAt(session, now, name, kind) then
@@ -453,7 +482,8 @@ local function stop()
   ns.closeXPHistory() -- from XPHistory.lua. Its only way in is the button in this window.
 end
 
--- What Start, Pause and Resume do, and the button of the small form
+-- What Start, Pause and Resume do, and the button of the small form. In a paused session it goes by where the character
+-- is now, and not by the word on the button.
 local function startOrPause()
   local now = GetTime()
   local isRunning = session and session.runningSince
@@ -469,10 +499,15 @@ local function startOrPause()
   elseif isRunning then
     pause(now)
   else
+    local startsNew, name, kind = isElsewhere(now)
+    if startsNew then
+      split(now, name, kind, true)
+      return
+    end
     takeReading() -- first, so that XP from the pause does not count
     session.level = UnitLevel("player") -- a paused session does not take it from the reading
     ns.resumeSession(session, now)
-    ns.enterZone(session, now, ns.getZone()) -- during a pause nothing was listened to
+    ns.enterZone(session, now, name, kind) -- during a pause nothing was listened to
   end
   PlaySound(session.runningSince and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
     or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)

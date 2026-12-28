@@ -251,6 +251,19 @@ local function toEntry(session, seconds, onlyCoins)
   return check(ns.toEntry(session, START + seconds, FINISHED_AT, "Anna", onlyCoins or false))
 end
 
+-- A login asks for the reason before reopenLines has seen to the lines. An older version has none, and a file that was
+-- changed by hand has damaged ones. What counts without a line gives the same answer.
+for _, lines in ipairs({ false, 5, "text", {} }) do -- false: none
+  for _, case in ipairs({ -- { what else the session has, the reason, nil for none }
+    { {}, "nothing" }, { { activeSeconds = 59 }, "tooShort" }, { { coins = 1 } }, { { isUnlisted = true } },
+    { { waiting = { ["|Hitem:1|h"] = 1 } } },
+  }) do
+    local session = { activeSeconds = 60, coins = 0, items = 0, waiting = {}, lines = lines or nil }
+    for key, value in pairs(case[1]) do session[key] = value end
+    expectReason(ns.whyNotSaved, session, 0, case[2])
+  end
+end
+
 do
   local session = startInWestfall(50 * SILVER)
   session.items = 1 * GOLD

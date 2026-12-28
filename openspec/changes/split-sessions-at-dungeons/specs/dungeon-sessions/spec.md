@@ -228,7 +228,7 @@ Where a new session follows an old one, everything that was counted before it SH
 - **THEN** they are under Other in the saved session
 
 ### Requirement: Sessions from before the update
-A session that was running or paused during the update SHALL go on, whatever it holds. If it notes its places, every dungeon that is already among them SHALL count as the one in which it was last, and any other SHALL begin a new session. If it notes no places, because v0.0.7-alpha or an older version has started it or has counted in it, the first dungeon that it meets SHALL count as the one in which it was last. The same SHALL hold after a way back to an older version and forward again. No session SHALL be lost by it, and one that has already mixed two dungeons SHALL stay as it is.
+A session that was running or paused during the update SHALL go on, whatever it holds. If it notes its places, every dungeon that is already among them SHALL count as the one in which it was last, and any other SHALL begin a new session. This SHALL hold until the first dungeon in which it goes on after the update. From then on only that one SHALL count as the last. If it notes no places, because v0.0.7-alpha or an older version has started it or has counted in it, the first dungeon that it meets SHALL count as the one in which it was last. The same SHALL hold after a way back to an older version and forward again. No session SHALL be lost by it, and one that has already mixed two dungeons SHALL stay as it is.
 
 #### Scenario: Updated inside a dungeon
 - **WHEN** a session of v0.0.17-alpha runs in Stratholme, and the player updates, types `/reload` in there and later enters Scholomance
@@ -236,7 +236,7 @@ A session that was running or paused during the update SHALL go on, whatever it 
 
 #### Scenario: Already mixed
 - **WHEN** a session of v0.0.17-alpha has 40 minutes in Stratholme and 10 in Scholomance, and the player updates and goes on in either of them
-- **THEN** it stays one session, and a third dungeon begins a new one
+- **THEN** it stays one session, and any other dungeon begins a new one, a third one as well as the other of these two
 
 #### Scenario: No places
 - **WHEN** a session of v0.0.7-alpha is paused, and the player updates, resumes it in Stratholme and later enters Scholomance

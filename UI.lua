@@ -901,15 +901,17 @@ end
 
 -- Sets light, buttons, the word "Paused" of the small form and the side on which the clock is held, and calls onTick
 -- every second while the session runs. Only while the window is visible. session: nil without one.
+-- startsNew: whether the button of a paused session begins a new one, because the character is in another dungeon.
+-- playHint: what the tooltip of the small form's button says in place of the word, nil for the word
 -- Call this after every change of the session, because the options page follows from here too.
 -- Returns whether the session is paused.
-function ns.drawSession(window, session, onTick)
+function ns.drawSession(window, session, onTick, startsNew, playHint)
   local isRunning = session ~= nil and session.runningSince ~= nil
   local isPaused = session ~= nil and not isRunning
-  window.session = session -- for the tooltip of the X
+  window.session, window.playHint = session, playHint -- for the tooltips of the X and of the small form's button
 
   window.light:SetShown(isRunning)
-  window.mainButton:SetText(isRunning and PAUSE or isPaused and RESUME or START)
+  window.mainButton:SetText(isRunning and PAUSE or isPaused and not startsNew and RESUME or START)
   window.playButton:SetNormalTexture(isRunning and PAUSE_ART or PLAY_ART .. "Up")
   window.playButton:SetPushedTexture(isRunning and PAUSE_ART or PLAY_ART .. "Down")
   local brightness = isRunning and PAUSE_PRESSED or 1
@@ -1086,7 +1088,7 @@ function ns.connectWindow(window, measureAndDraw, writeDetails, stop)
   local function hangOnWindow(frame) return ns.hangTooltip(frame, window) end
   ns.addTooltip(window, hangOnWindow, writeDetails, function() return window.state.isSmall end)
   ns.addTooltip(window.playButton, hangOnWindow, function()
-    GameTooltip_SetTitle(GameTooltip, window.mainButton:GetText()) -- both do the same
+    GameTooltip_SetTitle(GameTooltip, window.playHint or window.mainButton:GetText()) -- both buttons do the same
   end, function()
     return window.playButton:IsEnabled() -- at the highest level it gets disabled under the mouse
   end)

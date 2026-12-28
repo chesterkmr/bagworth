@@ -957,7 +957,7 @@ local function playTrackers(game, plain, language)
   end
 
   -- The two notes about another dungeon, without TSM and with it: right behind the door, and while a session is paused
-  -- there. Neither makes a window larger than it would be without them, large and small.
+  -- there, where the button says "Start". Neither makes a window larger than it would be without them, large and small.
   for _, hasTSM in ipairs({ false, true }) do
     case.hasTSM = hasTSM or nil
     for text, isRunning in pairs({
@@ -966,19 +966,21 @@ local function playTrackers(game, plain, language)
       local sizes = {}
       for index, of in ipairs({ game, plain }) do
         of.switchTSM(hasTSM)
+        if not isRunning then of.enter(language.zones[2]) end
         of.playSessions(newSession(3600, isRunning, { coins = AMOUNTS[2], zones = {}, zonedSeconds = 3600 }),
           newXPSession(3600, isRunning, { kills = XP_AMOUNTS[2], zones = {}, zonedSeconds = 3600 }))
         if isRunning then of.enter(language.zones[2]) end
         sizes[index] = ""
         for _, window in ipairs({ of.tracker, of.xp }) do
-          if of == game and isRunning then
+          if of == game then
             assert(window.note.text == text, "the note behind a door: " .. window.note.text)
+            local word = window.mainButton.text
+            assert(word == (isRunning and "Pause" or language.texts and language.texts.START or "Start"), word)
           end
           for _, action in ipairs({ "Minimize", "Maximize" }) do
             sizes[index] = sizes[index] .. ("%g by %g, "):format(window.width, window.height)
             standIns.clickArrow(window, action)
           end
-          if of == game and not isRunning then window.note:SetText(text) end
         end
       end
       assert(sizes[1] == sizes[2], ("%s at %s: with the note %s, without it %s"):format(language.name, case.size,

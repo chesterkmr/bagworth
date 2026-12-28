@@ -1292,6 +1292,20 @@ for _, isOpen in ipairs({ true, false }) do
   game = newPage(newGoldSession({ runningSince = 7 }), newXPSession({ runningSince = 7 }), "login")
   expectNotes("running at the last logout", game, PAUSED, PAUSED)
 
+  -- Paused in another dungeon, where the button of each tracker says "Start"
+  game = newPage(newGoldSession({ zones = {}, zonedSeconds = 1800 }), newXPSession({ zones = {}, zonedSeconds = 3600 }))
+  game.instance = { "Scholomance", "party" }
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  expectNotes("paused in another dungeon", game, PAUSED, PAUSED)
+  if not isOpen then
+    game.type("tracker")
+    game.type("xp")
+  end
+  game.press("Start", game.BaggregateTracker)
+  expectNotes("Start in the gold tracker", game, "", PAUSED)
+  game.press("Start", game.BaggregateXP)
+  expectNotes("Start in both trackers", game, "", "")
+
   -- "Stopped at the highest level"
   game = newPage(newGoldSession(), newXPSession({ level = 60 }), "login", { level = 60 })
   expectNotes("at the highest level", game, PAUSED, "")

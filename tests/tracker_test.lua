@@ -4203,7 +4203,8 @@ for _, broken in ipairs({ false, "reopenLines" }) do
 end
 
 -- "Added up": a long random way through dungeons, zones and battlegrounds with loot, late prices, pauses and reloads,
--- once as it is and once without a session ever ending at a door. Whatever was looted is in one of the sessions.
+-- once as it is and once without a session ever ending at a door. Whatever was looted is in one of the sessions, but
+-- nothing from a pause.
 do
   local seed = 1
   local function random(limit) -- from 1 to limit, and the same on every computer
@@ -4217,8 +4218,8 @@ do
   local PRICES = { [CLOTH] = 13, [SWORD] = 200, [HERB] = 0 }
   local steps = {}
   for index = 1, 1500 do
-    local act = ({ "time", "time", "coins", "share", "known item", "late item", "price", "door", "pause", "reload" })[
-      random(10)]
+    local act = ({ "time", "time", "coins", "share", "known item", "late item", "price", "door", "pause", "reload",
+      "door in a pause" })[random(11)]
     steps[index] = { act = act, count = random(90), place = places[random(#places)], late = lates[random(#lates)],
       link = ({ CLOTH, SWORD, HERB })[random(3)] }
   end
@@ -4248,11 +4249,21 @@ do
       elseif step.act == "price" then
         game.arrive(step.link, PRICES[step.link])
         game.nextFrame()
-      elseif step.act == "door" then
+      elseif step.act:find("door") then
         arriveAll() -- an item that waits at a door is missing in the old session, as at Reset
         local before = #game.sessions():gsub("[^,]", "")
         place = step.place
-        game.goTo(place, step.late)
+        if step.act == "door in a pause" then
+          game.press("Pause")
+          local paused = game.sessions()
+          game.goTo(place, step.late)
+          game.lootCoins(step.count, 7)
+          game.pass(step.count)
+          expectEqual(("added up, step %d: the pause"):format(index), game.sessions(), paused)
+          game.press(game.mainWord()) -- "Start" or "Resume"
+        else
+          game.goTo(place, step.late)
+        end
         local added = #game.sessions():gsub("[^,]", "") - before
         assert(added <= 1, ("added up, step %d: %d sessions at one door"):format(index, added))
       elseif step.act == "pause" then
@@ -5196,6 +5207,291 @@ do -- "Nothing looted on the way", and then with a sentence from the door before
   game.goTo(STRATHOLME)
   expectEqual("nothing to save after a session that was", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
   expectEqual("nothing to save after a session that was, chat", #game.chat, 1)
+end
+
+-- "Paused in another dungeon", in both forms. The click is that on the button of the form.
+
+local START_SAVES = "Start saves this session first."
+
+local function clickMain(game, form, word)
+  expectEqual("the word on the button", game.mainWord(), word)
+  if form == "small" then game.clickPlay() else game.press(word) end
+end
+-- A session from Stratholme that is paused. silver: in coins
+local function pauseInStratholme(form, silver, seconds)
+  local game = startAt(STRATHOLME, form)
+  if silver > 0 then game.lootCoins(silver, 0) end
+  game.pass(seconds)
+  game.nextFrame() -- the look at paused sessions after the login, which finds none
+  clickMain(game, form, "Pause")
+  return game
+end
+-- What the window says of a paused session. word: on the large button. ...: all notes, of which the large form shows
+-- the first one
+local function expectPaused(name, game, form, silver, word, ...)
+  local first, isOpen = ... or "", game.isOpen()
+  name = name .. ", window " .. form
+  if not isOpen then game.type("tracker") end
+  expectEqual(name .. ", first button", game.mainWord(), word)
+  if form == "small" then
+    local coins = silver > 0 and silver .. "s" or "0c"
+    game.pointAt("play")
+    expectEqual(name .. ", play button", game.tooltip(), BELOW .. (first == START_SAVES and first or word))
+    game.pointAt("window")
+    expectEqual(name .. ", tooltip", game.tooltip(), ("%sTotal: %s\nCoins: %s (gold)\nItems: 0c (gold)%s"):format(BELOW,
+      coins, coins, first == "" and "" or "\n" .. white(...)))
+    game.pointAt()
+    assert(game.small():find("| Paused | play$"), name .. ": " .. game.small())
+  else
+    expectEqual(name .. ", words", game.words(), first .. " | Sell Price | " .. word)
+    expectEqual(name .. ", signs", game.signs(), "Paused, dark bars")
+  end
+  if not isOpen then game.type("tracker") end
+end
+
+for _, form in ipairs({ "large", "small" }) do -- "Paused on the way to another dungeon" and "After a click"
+  for _, late in ipairs({ false, "second event", 1, 3 }) do
+    for _, isClosed in ipairs({ false, true }) do
+      local at = (", place told late: %s, closed: %s"):format(tostring(late), tostring(isClosed))
+      local game = pauseInStratholme(form, 5, 1800)
+      expectPaused("paused in Stratholme" .. at, game, form, 5, "Resume")
+      if isClosed then game.close() end
+      local size, sounds, paused = game.size(), #game.sounds, " | 0 Stratholme 1800 500 paused"
+      game.goTo(PLAGUELANDS)
+      game.goTo(SCHOLOMANCE, late)
+      game.lootCoins(9, 0)
+      game.wait(600)
+      expectEqual("a pause in another dungeon" .. at, game.sessions(), paused)
+      expectEqual("a pause in another dungeon, last one" .. at, game.session().dungeon.name, "Stratholme")
+      expectEqual("a pause in another dungeon, sounds" .. at, #game.sounds, sounds)
+      expectEqual("a pause in another dungeon, whether it is open" .. at, game.isOpen(), not isClosed)
+      if isClosed then game.type("tracker") end
+      expectPaused("paused in Scholomance" .. at, game, form, 5, "Start", START_SAVES)
+      expectEqual("a pause in another dungeon, size" .. at, game.size(), size)
+      expectEqual("a pause in another dungeon, chat" .. at, #game.chat, 0)
+
+      game.serverTime, sounds = MONDAY + 3000, #game.sounds
+      clickMain(game, form, "Start")
+      expectEqual("a click there" .. at, game.sessions(), "0 Stratholme 1800 500 | 3000 Scholomance 0 0")
+      expectEqual("a click there, sounds" .. at, table.concat(game.sounds, " ", sounds + 1), "on")
+      expectEqual("a click there, chat at once" .. at, table.concat(game.chat, "\n"), SAVED_LINE:format("Scholomance"))
+      expectEqual("a click there, first button" .. at, game.mainWord(), "Pause")
+      expectEqual("a click there, zones of the old session" .. at, game.savedZones(), "Stratholme party 1800")
+      expectEqual("a click there, lines of the old session" .. at, game.lines(1), MONDAY .. " 500")
+      expectEqual("a click there, size" .. at, game.size(), size)
+      expectEqual("a click there, listens to" .. at, game.zoneEvents(), "PLAYER_LEAVING_WORLD ZONE_CHANGED_NEW_AREA")
+      if form == "small" then
+        expectEqual("a click there, small" .. at, game.small(), "-- | 00:00:00 | pause | light")
+      else
+        expect("a click there" .. at, game, "-- | 00:00:00 | 0c | 0c | 0c", LAST_SAVED .. " | Sell Price | Pause",
+          "light")
+      end
+      passSlowly(game, 10)
+      game.lootCoins(3, 0)
+      expectEqual("after the click" .. at, game.sessions(), "0 Stratholme 1800 500 | 3000 Scholomance 10 300")
+      expectEqual("after the click, chat" .. at, #game.chat, 1)
+    end
+  end
+end
+
+-- The word follows the place while the player points at the button, also if the game tells the new place just before
+-- the second or the third look at it. "Out again without a click"
+for _, late in ipairs({ 1, 3 }) do
+  local game = pauseInStratholme("small", 5, 1800)
+  game.pointAt("play")
+  local function expectHint(name, hint)
+    expectTooltip(("%s, told after %d seconds"):format(name, late), game, BELOW .. hint)
+  end
+  expectHint("pointing in Stratholme", "Resume")
+  game.fire("PLAYER_LEAVING_WORLD")
+  arriveAt(STRATHOLME, game) -- as the game still says
+  passSlowly(game, late - 1)
+  game.zone, game.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  expectHint("before the next look", "Resume")
+  passSlowly(game, 1)
+  expectHint("pointing in Scholomance", START_SAVES)
+  game.goTo(PLAGUELANDS)
+  expectHint("pointing outside", "Resume")
+  game.goTo(SCHOLOMANCE)
+  expectHint("pointing in Scholomance again", START_SAVES)
+  game.goTo(STRATHOLME)
+  expectHint("pointing back in Stratholme", "Resume")
+  game.clickPlay()
+  expectHint("resumed under the mouse", "Pause")
+  passSlowly(game, 5)
+  expectEqual("resumed back in Stratholme", game.sessions(), " | 0 Stratholme 1805 500")
+  expectEqual("resumed back in Stratholme, chat", #game.chat, 0)
+  game.clickPlay()
+  game.goTo(SCHOLOMANCE)
+  expectHint("paused in Scholomance", START_SAVES)
+  game.clickPlay()
+  expectHint("started under the mouse", "Pause")
+end
+
+for _, form in ipairs({ "large", "small" }) do
+  -- The click goes by the place at that moment and not by the word, which the last loading screen has left.
+  local game = pauseInStratholme(form, 5, 1800)
+  game.zone, game.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  clickMain(game, form, "Resume")
+  expectEqual("Resume where a new session begins", game.sessions(), "0 Stratholme 1800 500 | 0 Scholomance 0 0")
+  for _, place in ipairs({ STRATHOLME, PLAGUELANDS }) do
+    game = pauseInStratholme(form, 5, 1800)
+    game.goTo(SCHOLOMANCE)
+    game.zone, game.instance = place[1], place[2] and { place[2], place[3] }
+    local sounds = #game.sounds
+    clickMain(game, form, "Start")
+    game.pass(10)
+    expectEqual("Start where the session goes on", game.sessions(), " | 0 Stratholme 1810 500")
+    expectEqual("Start where the session goes on, sounds", table.concat(game.sounds, " ", sounds + 1), "on")
+    expectEqual("Start where the session goes on, button", game.mainWord(), "Pause")
+    expectEqual("Start where the session goes on, chat", #game.chat, 0)
+  end
+
+  -- "Login in another dungeon"
+  game = startAt(STRATHOLME, form)
+  game.lootCoins(5, 0)
+  game.pass(1800)
+  game = relogAt(SCHOLOMANCE, game, "login")
+  expectPaused("a login in another dungeon", game, form, 5, "Start", START_SAVES)
+  passSlowly(game, 3)
+  expectPaused("a login in another dungeon, later", game, form, 5, "Start", START_SAVES)
+  expectEqual("a login in another dungeon, sessions", game.sessions(), " | 0 Stratholme 1800 500 paused")
+  clickMain(game, form, "Start")
+  expectEqual("a click after a login", game.sessions(), ("0 Stratholme 1800 500 | %d Scholomance 0 0"):format(
+    TUESDAY - MONDAY))
+
+  -- "Paused with less than a minute"
+  game = pauseInStratholme(form, 5, 40)
+  game.goTo(SCHOLOMANCE)
+  expectPaused("under a minute", game, form, 5, "Resume", FIRST_MINUTE)
+  clickMain(game, form, "Resume")
+  game.pass(1200)
+  expectEqual("under a minute, resumed", game.sessions(), " | 0 Stratholme 1240 500")
+  expectEqual("under a minute, the last dungeon", game.session().dungeon.name, "Scholomance")
+  game.goTo(STRATHOLME)
+  expectEqual("under a minute, the next door", game.sessions(), "0 Scholomance 1245 500 | 0 Stratholme 3 0")
+
+  -- "Paused with nothing to save"
+  game = pauseInStratholme(form, 0, 600)
+  game.goTo(SCHOLOMANCE)
+  expectPaused("nothing to save", game, form, 0, "Start")
+  local sounds = #game.sounds
+  clickMain(game, form, "Start")
+  passSlowly(game, 5)
+  expectEqual("nothing to save, sessions", game.sessions(), " | 0 Scholomance 5 0")
+  expectEqual("nothing to save, sounds", table.concat(game.sounds, " ", sounds + 1), "on")
+  expectEqual("nothing to save, chat", #game.chat, 0)
+  clickMain(game, form, "Pause")
+  expectPaused("nothing to save, the new session", game, form, 0, "Resume", FIRST_MINUTE)
+
+  -- "Tracker switched off", with a session that runs until then
+  game = startAt(STRATHOLME, form)
+  game.lootCoins(5, 0)
+  game.pass(1800)
+  game.switch(false)
+  game.goTo(SCHOLOMANCE)
+  game.switch(true)
+  expectEqual("switched off in between", game.sessions(), " | 0 Stratholme 1800 500 paused")
+  expectPaused("switched off in between", game, form, 5, "Start", START_SAVES)
+
+  -- "Paused in a third dungeon", also with nothing to save in the second one, and with every other note
+  game = enterScholomance(form)
+  game.wait(120)
+  clickMain(game, form, "Pause")
+  game.goTo(standIns.places.CORE)
+  expectPaused("a third dungeon, nothing to save", game, form, 0, "Start", LAST_SAVED)
+  game.goTo(SCHOLOMANCE)
+  clickMain(game, form, "Resume")
+  game.shareCoins(5)
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  clickMain(game, form, "Pause")
+  expectPaused("before a third dungeon", game, form, 5, "Resume", LAST_SAVED, INCOMPLETE, GROUP_SHARE)
+  game.goTo(standIns.places.CORE)
+  expectPaused("a third dungeon", game, form, 5, "Start", START_SAVES, INCOMPLETE, GROUP_SHARE)
+  game.goTo(SCHOLOMANCE)
+  expectPaused("back from a third dungeon", game, form, 5, "Resume", LAST_SAVED, INCOMPLETE, GROUP_SHARE)
+end
+
+do -- The size at the largest Text Size, and Reset where the button says "Start"
+  local game = pauseInStratholme("large", 5, 1800)
+  game.set("scale", 2)
+  local size = game.size()
+  game.goTo(SCHOLOMANCE)
+  expectEqual("the size with the sentence", game.size() .. " " .. game.words(),
+    size .. " " .. START_SAVES .. " | Sell Price | Start")
+  game.press("Reset")
+  expectEqual("Reset in another dungeon", game.words(), SAVED .. " | Sell Price | Start")
+  expectEqual("Reset in another dungeon, sessions", game.sessions(), "0 Stratholme 1800 500")
+  game.press("Start")
+  expectEqual("Start after it", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+end
+
+-- An item waits for its price while the session is paused. If that comes before the click, it counts for the old one.
+for _, isKnown in ipairs({ false, true }) do
+  local at = isKnown and ", its price comes before the click" or ", its price comes after the click"
+  local game = startAt(STRATHOLME, "large")
+  game.lootItem(SWORD, 2)
+  game.pass(600)
+  game.press("Pause")
+  game.goTo(SCHOLOMANCE)
+  expectEqual("an item waits in a pause" .. at, game.words(), START_SAVES .. " | " .. LOADING .. " | Start")
+  if isKnown then game.arrive(SWORD, 200) end -- counted on the next frame, and the click comes first
+  game.press("Start")
+  game.arrive(SWORD, 200)
+  passSlowly(game, 3)
+  expectEqual("an item waits in a pause, sessions" .. at, game.sessions(),
+    ("0 Stratholme 600 %s | 0 Scholomance 3 0"):format(isKnown and "400" or "0 incomplete"))
+  expectEqual("an item waits in a pause, listens to" .. at, game.listens(), "LOOT MONEY")
+end
+
+-- A login draws a session of v0.0.14-alpha or older before it has got its lines, and any session before damaged ones
+-- are gone. Each: the fields that differ, and the note
+for name, case in pairs({
+  ["no lines, nothing counted"] = { {}, "" }, ["no lines"] = { { coins = 500 }, START_SAVES },
+  ["no lines, an item waits"] = { { waiting = { [HERB] = 1 } }, START_SAVES },
+  ["a damaged list, nothing counted"] = { { lines = 5, listed = 0 }, "" },
+  ["a damaged text, nothing counted"] = { { lines = "text", listed = 0 }, "" },
+  ["damaged lines, nothing counted"] = { { lines = { 5, "text" }, listed = 0 }, "" },
+}) do
+  for _, form in ipairs({ "large", "small", "closed" }) do
+    local at = (", %s, window %s"):format(name, form)
+    local saved = savedSession({ activeSeconds = 1200, startedAt = MONDAY, zone = "Stratholme", inZone = 1,
+      zones = { { name = "Stratholme", kind = "party", seconds = 1200 } }, zonedSeconds = 1200 })
+    for key, value in pairs(case[1]) do saved.character.session[key] = value end
+    saved.character.trackerWindow = { isOpen = form ~= "closed", isSmall = form == "small" }
+    saved.zone, saved.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+    local game = newGame(saved, 1000, "login")
+    if form == "closed" then game.type("tracker") end
+    if form == "small" then game.clickArrow("Maximize") end
+    expectEqual("an older session in another dungeon" .. at, game.words(), ("%s | %s | Start"):format(case[2],
+      case[1].waiting and LOADING or "Sell Price"))
+    expectEqual("an older session, its lines" .. at, game.lines(), "")
+    game.press("Start")
+    expectEqual("an older session, both after the click" .. at, game.sessions():gsub("| %d+", "| 0"),
+      ((case[2] == "" and "" or ("0 Stratholme 1200 %d%s"):format(case[1].coins or 0,
+        case[1].waiting and " incomplete" or "")) .. " | 0 Scholomance 0 0"))
+  end
+end
+
+do -- If saving fails at the click, the session stays paused, and the next click tries again.
+  local game = startAt(STRATHOLME, "large", { account = { history = {
+    { zone = "Duskwood", character = "Anna", seconds = 60, copper = 100 }, -- the start is missing
+  } } })
+  game.lootCoins(5, 0)
+  game.pass(600)
+  game.press("Pause")
+  game.goTo(SCHOLOMANCE)
+  expectEqual("a click with a damaged history works", pcall(game.press, "Start"), false)
+  expectEqual("words after a failed click", game.words(), START_SAVES .. " | Sell Price | Start")
+  expectEqual("chat after a failed click", #game.chat, 0)
+  game.lootCoins(1, 0)
+  game.pass(100)
+  expectEqual("the session after a failed click", ("%d %s"):format(game.session().coins,
+    tostring(game.session().runningSince)), "500 nil")
+  game.entry(1).startedAt = MONDAY - 5
+  game.press("Start")
+  expectEqual("the second click saves the session", game.sessions(),
+    "-5 Duskwood 60 100, 0 Stratholme 600 500 | 0 Scholomance 0 0")
 end
 
 -- If saving fails at a door, the session goes on and counts, and the next look at the place tries again.

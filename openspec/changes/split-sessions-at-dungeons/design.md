@@ -162,8 +162,13 @@ Tried: these fail, and no other test does. `tests/spacing_test.lua` was not play
 - **Decision 10, the number of new lines, is set back once for each new session.** `ns.drawLoot(true)` also comes when the second value comes or goes. As decided, a tracker that finds the prices of TradeSkillMaster while "2 new" waits would have made the number vanish. So `LootWindow.lua` remembers for which session it has done it. The two lines themselves would have come in either way.
 - **Decision 10, a saved session in the window:** `ns.drawLoot` no longer draws what stands around it, because nothing there changes. An entry that loses its list at the door also loses `isCut` and `isUnlisted`, and the note below its lines would have gone.
 - **"Tests that expect the old rule", second row:** with an error in `readLine` the place comes a second after a reload (decision 4), so that second is in no zone, and the test expects 1,399 instead of 1,400 seconds there.
-- **For group 2:** `ns.whyNotSaved` reads `session.lines`. A login draws the window in `openSaved`, before `reopenLines`, and a session of v0.0.14-alpha or older has no lines then. Asked in that drawing (decision 8), it would raise an error for such a session with neither coins nor items, and the login would stop there.
-- **Assumption 18 says more than decision 3:** "a dungeon that such a session already holds never splits it". As decided and built, that holds until the first dungeon after the update. From then on that one is the last, and another one of the old ones cuts.
+- **Assumption 18 said more than decision 3:** "a dungeon that such a session already holds never splits it". As decided and built, that holds until the first dungeon after the update. From then on that one is the last, and another one of the old ones cuts. What is built stays, and the assumption and the spec are corrected.
+- **While somebody reads the old loot after a door, Pause and Resume bring the new session in too,** not only Start: all three call `ns.drawLoot()`. That stays, because the player has clicked, and the spec names all three.
+
+## Found while building group 2
+
+- **`ns.whyNotSaved` takes a session without lines, and one with a damaged list.** A login draws the window in `openSaved`, before `reopenLines`, and a session of v0.0.14-alpha or older has no lines then. With neither coins nor items it would have raised an error there, and the login would have stopped. Such a session counts as one without a line until `reopenLines` has drawn it anew.
+- **Decision 8, one question for word and click:** `isElsewhere` in each tracker says whether the paused session ends where the character is, for the drawing and for the click. Whether there is something to save is kept from the last drawing, so that button, note and tooltip never say different things. It cannot change in a pause.
 
 ## Risks / Trade-offs
 

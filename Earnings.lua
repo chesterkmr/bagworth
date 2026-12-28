@@ -463,10 +463,12 @@ end
 -- Returns why the session cannot be saved, nil if it can: "tooShort" with less than a minute, else "nothing" if nothing
 -- was looted. What the loot is worth does not matter. Only its line tells of an item that no vendor buys. If an older
 -- version has looted it and left it waiting, it has none, and isUnlisted tells of it. Changes nothing.
--- session: with its lines, so not before reopenLines
+-- A login draws the session before reopenLines has seen to its lines. Until then they may be missing or damaged, and
+-- the answer may still change.
 function ns.whyNotSaved(session, now)
   if not ns.getPerHour(session, now) then return "tooShort" end
-  local hasLoot = session.coins + session.items ~= 0 or session.lines[1] or next(session.waiting) or session.isUnlisted
+  local hasLine = type(session.lines) == "table" and session.lines[1]
+  local hasLoot = session.coins + session.items ~= 0 or hasLine or next(session.waiting) or session.isUnlisted
   if not hasLoot then return "nothing" end
 end
 

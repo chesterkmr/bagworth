@@ -550,6 +550,8 @@ local function newGame(saved, arrival, fields, texts)
     return table.concat(words, " | ")
   end
 
+  function game.mainWord() return window.mainButton.text end
+
   -- The visible parts of the bar from back to front, each with its right end and its brightness
   function game.bar()
     local colors = {
@@ -2666,7 +2668,8 @@ for _, isClosed in ipairs({ false, true }) do -- the highest level reached in th
 end
 
 -- A long random way with XP in fights and in loading screens, new levels, and a bar that is unknown or tells only half
--- at the door. The XP of all sessions is what the bar has gained.
+-- at the door. Some doors come in a pause, with a click behind them. The XP of all sessions is what the bar has gained,
+-- without that of the pauses.
 do
   local seed = 1
   local function random(limit) -- from 1 to limit, and the same on every computer
@@ -2690,8 +2693,19 @@ do
       game.change(event, bar)
     end
     for _ = 1, 60 do
-      local act = random(4)
-      if act == 1 then
+      local act = random(5)
+      if act == 5 then
+        game.change("PLAYER_XP_UPDATE", bar)
+        game.press("Pause")
+        local before, paused = gained, game.sessions()
+        gain("PLAYER_XP_UPDATE")
+        game.goTo(places[random(#places)], lates[random(#lates)])
+        gain("nothing")
+        gained = before
+        expectEqual("XP added up, the pause", game.sessions(), paused)
+        game.press(game.mainWord()) -- "Start" or "Resume"
+        assert(#game.xpEntries() - select(2, paused:gsub("[,|]", "")) <= 1, "two XP sessions at one click")
+      elseif act == 1 then
         gain("PLAYER_XP_UPDATE")
         if random(2) == 1 then game.say(KILL) end
       elseif act == 2 then
@@ -2702,10 +2716,15 @@ do
       else
         local before, known = #game.xpEntries(), random(4)
         if known == 1 then game.change("nothing", { xp = 0, xpMax = 0 }) end
-        if known == 2 then game.change("nothing", { xpMax = bar.xpMax + 100 }) end
+        if known == 2 then
+          -- Not with XP that nobody has told as well: with other XP beside it, half of a level looks like a whole one.
+          game.change("PLAYER_XP_UPDATE", bar)
+          game.change("nothing", { xpMax = bar.xpMax + 100 })
+        end
         game.goTo(places[random(#places)], lates[random(#lates)])
-        if known == 2 then -- the level that the maximum has told
-          gained, bar.level, bar.xp, bar.xpMax = gained + bar.xpMax - bar.xp + 7, bar.level + 1, 7, bar.xpMax + 100
+        if known == 2 then -- the level that the maximum has told, never with the same XP as before it
+          local xp = bar.xp == 7 and 8 or 7
+          gained, bar.level, bar.xp, bar.xpMax = gained + bar.xpMax - bar.xp + xp, bar.level + 1, xp, bar.xpMax + 100
         end
         game.change("PLAYER_XP_UPDATE", bar)
         assert(#game.xpEntries() - before <= 1, "two XP sessions at one door")
@@ -2794,6 +2813,253 @@ do -- "Under 1 XP per hour", and nothing at all
     expectEqual(xp .. " XP, words", game.words(), FIRST_MINUTE .. " |  | Pause | light")
     expectEqual(xp .. " XP, chat", #game.chat, 0)
   end
+end
+
+-- "Paused in another dungeon", in both forms. The click is that on the button of the form.
+
+local START_SAVES = "Start saves this session first."
+
+local function clickButton(game, form, word)
+  expectEqual("the word on the button", game.mainWord(), word)
+  if form == "small" then game.clickPlay() else game.press(word) end
+end
+-- A session from Stratholme that is paused. ...: as for startAt
+local function pauseInStratholme(form, xp, seconds, ...)
+  local game = startAt(STRATHOLME, ...)
+  if form == "small" then game.clickArrow("Minimize") end
+  if xp > 0 then game.gain(xp) end
+  game.pass(seconds)
+  clickButton(game, form, "Pause")
+  return game
+end
+-- What the window says of a paused session. word: on the large button. note: "" for none
+local function expectPaused(name, game, form, word, note)
+  name = name .. ", window " .. form
+  expectEqual(name .. ", words", game.words(), note .. " | Paused | " .. word)
+  if form == "large" then return end
+  game.pointAt("play")
+  expectEqual(name .. ", play button", game.tooltip():match("4 %-4 (.*)$"), note == START_SAVES and note or word)
+  game.pointAt("window")
+  expectEqual(name .. ", tooltip", game.tooltip():match("Other: %d+ %(gold%)(.*)$"),
+    note == "" and "" or "\n\n" .. note .. " (white)")
+  game.pointAt()
+end
+
+for _, form in ipairs({ "large", "small" }) do
+  for _, late in ipairs({ false, "second event", 1, 3 }) do -- "Paused on the way to another dungeon"
+    for _, isClosed in ipairs({ false, true }) do
+      local at = (", window %s, place told late: %s, closed: %s"):format(form, tostring(late), tostring(isClosed))
+      local game = pauseInStratholme(form, 100, 1800)
+      expectPaused("XP paused in Stratholme" .. at, game, form, "Resume", "")
+      if isClosed then game.close() end
+      local size, sounds = game.size(), #game.sounds
+      game.goTo(SCHOLOMANCE, late)
+      game.gain(70)
+      game.wait(600)
+      if isClosed then game.type("xp") end
+      expectPaused("XP paused in Scholomance" .. at, game, form, "Start", START_SAVES)
+      expectEqual("XP of a pause in another dungeon" .. at, game.sessions(), " | Stratholme 1800 100 paused")
+      expectEqual("XP of a pause, size" .. at, game.size(), size)
+      expectEqual("XP of a pause, sounds" .. at, #game.sounds, sounds + (isClosed and 1 or 0))
+      expectEqual("XP of a pause, chat" .. at, #game.chat, 0)
+
+      sounds = #game.sounds
+      clickButton(game, form, "Start")
+      expectEqual("XP, a click there" .. at, game.sessions(), "Stratholme 1800 100 | Scholomance 0 0")
+      expectEqual("XP, a click there, sounds" .. at, table.concat(game.sounds, " ", sounds + 1), "on")
+      expectChat("XP, a click there" .. at, game, SAVED_LINES.xp:format("Scholomance"))
+      expectEqual("XP, a click there, words" .. at, game.words(), LAST_SAVED .. " |  | Pause | light")
+      expectEqual("XP, a click there, size" .. at, game.size(), size)
+      expectEqual("XP, a click there, motion" .. at, game.motion(), "")
+      game.gain(40)
+      game.wait(10)
+      expectEqual("XP after the click" .. at, game.sessions(), "Stratholme 1800 100 | Scholomance 10 40")
+      expectEqual("XP after the click, lines in the chat" .. at, #game.chat, 1)
+    end
+  end
+
+  -- "XP during the pause"
+  local game = pauseInStratholme(form, 100, 1800, nil, "login", { level = 57 })
+  game.gain(50)
+  game.goTo(SCHOLOMANCE)
+  game.reachLevel(30, 2000)
+  expectPaused("a new level in the pause", game, form, "Start", START_SAVES)
+  clickButton(game, form, "Start")
+  expectEqual("a new level in the pause, the old session", game.xpHistory(), "5000 Stratholme Anna 1800 0/0/100 57-57")
+  expectEqual("a new level in the pause, the new one", ("%d %d %d of %d"):format(game.session().startLevel,
+    game.session().level, game.session().xp, game.session().xpMax), "58 58 30 of 2000")
+  game.gain(20)
+  game.wait(5) -- until it has no name for good
+  expectEqual("a new level in the pause, sessions", game.sessions(), "Stratholme 1800 100 | Scholomance 5 20")
+
+  -- The click does nothing while the game does not know the XP.
+  game = pauseInStratholme(form, 100, 1800)
+  game.goTo(SCHOLOMANCE)
+  game.change("nothing", { xp = 0, xpMax = 0 })
+  local sounds = #game.sounds
+  clickButton(game, form, "Start")
+  expectPaused("XP that is not known at the click", game, form, "Start", START_SAVES)
+  expectEqual("XP that is not known at the click, sessions", game.sessions(), " | Stratholme 1800 100 paused")
+  expectEqual("XP that is not known at the click, sounds", #game.sounds, sounds)
+  game.change("PLAYER_XP_UPDATE", { xp = 350, xpMax = 1000 })
+  clickButton(game, form, "Start")
+  game.gain(10)
+  game.wait(5)
+  expectEqual("XP that is known at the next click", game.sessions(), "Stratholme 1800 100 | Scholomance 5 10")
+
+  -- The click goes by the place at that moment and not by the word, which the last loading screen has left.
+  game = pauseInStratholme(form, 100, 1800)
+  game.zone, game.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  clickButton(game, form, "Resume")
+  expectEqual("XP, Resume where a new session begins", game.sessions(), "Stratholme 1800 100 | Scholomance 0 0")
+  game = pauseInStratholme(form, 100, 1800)
+  game.goTo(SCHOLOMANCE)
+  game.zone, game.instance = STRATHOLME[1], { STRATHOLME[2], STRATHOLME[3] }
+  game.gain(70)
+  clickButton(game, form, "Start")
+  game.gain(5)
+  game.wait(5)
+  expectEqual("XP, Start where the session goes on", game.sessions(), " | Stratholme 1805 105")
+  expectEqual("XP, Start where the session goes on, chat", #game.chat, 0)
+
+  -- "Out again without a click"
+  game = pauseInStratholme(form, 100, 1800)
+  for _, place in ipairs({ standIns.places.PLAGUELANDS, STRATHOLME }) do
+    game.goTo(SCHOLOMANCE)
+    expectPaused("XP in Scholomance", game, form, "Start", START_SAVES)
+    game.goTo(place)
+    expectPaused("XP out again", game, form, "Resume", "")
+  end
+  clickButton(game, form, "Resume")
+  expectEqual("XP out again, sessions", game.sessions(), " | Stratholme 1800 100")
+
+  -- "Login in another dungeon", and a session of v0.0.17-alpha, whose places are known, but not its last dungeon
+  game = pauseInStratholme(form, 100, 1800)
+  clickButton(game, form, "Resume")
+  local saved = game.leave()
+  saved.zone, saved.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  for _, isOlder in ipairs({ false, true }) do
+    if isOlder then saved.character.xpSession.dungeon = nil end
+    game = newGame(saved, "login", { xp = 300 })
+    expectPaused("XP after a login in another dungeon", game, form, "Start", START_SAVES)
+    clickButton(game, form, "Start")
+    expectEqual("XP after a login in another dungeon, sessions", game.sessions(),
+      "Stratholme 1800 100 | Scholomance 0 0")
+  end
+
+  -- "Paused with less than a minute", and with nothing or too little to save
+  game = pauseInStratholme(form, 100, 40)
+  game.goTo(SCHOLOMANCE)
+  expectPaused("XP under a minute", game, form, "Resume", FIRST_MINUTE)
+  clickButton(game, form, "Resume")
+  expectEqual("XP under a minute, sessions", game.sessions(), " | Stratholme 40 100")
+  expectEqual("XP under a minute, the last dungeon", game.session().dungeon.name, "Scholomance")
+  for xp, seconds in pairs({ [0] = 600, [2] = 2.5 * 3600 }) do
+    game = pauseInStratholme(form, xp, seconds)
+    game.goTo(SCHOLOMANCE)
+    expectPaused(xp .. " XP", game, form, "Start", "")
+    clickButton(game, form, "Start")
+    expectEqual(xp .. " XP, sessions", game.sessions(), " | Scholomance 0 0")
+    expectEqual(xp .. " XP, words", game.words(), FIRST_MINUTE .. " |  | Pause | light")
+    game.wait(5)
+    expectEqual(xp .. " XP, lines in the chat", #game.chat, 0)
+  end
+
+  -- "Tracker switched off", and "Paused in a third dungeon"
+  game = pauseInStratholme(form, 100, 1800)
+  game.switch(false)
+  game.goTo(SCHOLOMANCE)
+  game.switch(true)
+  expectPaused("XP switched off in between", game, form, "Start", START_SAVES)
+  clickButton(game, form, "Start")
+  game.wait(120)
+  clickButton(game, form, "Pause")
+  game.goTo(standIns.places.CORE)
+  expectPaused("XP in a third dungeon, nothing to save", game, form, "Start", LAST_SAVED)
+  game.goTo(SCHOLOMANCE)
+  clickButton(game, form, "Resume")
+  game.gain(10)
+  clickButton(game, form, "Pause")
+  expectPaused("XP before a third dungeon", game, form, "Resume", LAST_SAVED)
+  game.goTo(standIns.places.CORE)
+  expectPaused("XP in a third dungeon", game, form, "Start", START_SAVES)
+
+  -- "Highest level": the session has stopped by itself, or the level is reached in a pause while the player points at
+  -- the button that said "Start".
+  for _, isPaused in ipairs({ false, true }) do
+    game = startAt(STRATHOLME, nil, "login", { level = 59 })
+    if form == "small" then game.clickArrow("Minimize") end
+    game.gain(100)
+    game.pass(1800)
+    if isPaused then
+      clickButton(game, form, "Pause")
+      game.goTo(SCHOLOMANCE)
+      expectPaused("before the highest level", game, form, "Start", START_SAVES)
+      if form == "small" then game.pointAt("play") end
+    end
+    game.reachLevel(0, 0)
+    for _ = 1, 2 do
+      expectEqual("the highest level in another dungeon", game.words(), " | Max Level | Resume disabled")
+      if form == "small" then
+        game.updateTooltip()
+        expectEqual("the highest level, play button", game.tooltip(), "")
+        game.pointAt("window")
+        expectEqual("the highest level, tooltip", game.tooltip():match("Other: %d+ %(gold%)(.*)$"), "")
+        game.pointAt("play")
+      end
+      game.goTo(SCHOLOMANCE)
+    end
+    expectEqual("the highest level in another dungeon, sessions", game.sessions(),
+      isPaused and " | Stratholme 1800 100 paused" or " | Stratholme 1800 800 paused")
+    expectEqual("the highest level in another dungeon, chat", #game.chat, 0)
+  end
+end
+
+do -- The line in the chat after a click, with both trackers paused, and with gold running at the same door
+  local function startBoth()
+    local game = startAt(STRATHOLME)
+    game.type("tracker")
+    game.press("Start", game.tracker)
+    lootSilver(game, 5)
+    game.gain(100)
+    game.pass(600)
+    game.press("Pause")
+    return game
+  end
+  local game = startBoth()
+  game.press("Pause", game.tracker)
+  game.goTo(SCHOLOMANCE)
+  game.press("Start", game.tracker)
+  expectChat("a click in the gold tracker", game, SAVED_LINES.gold:format("Scholomance"))
+  game.press("Start")
+  expectChat("and one in the XP tracker", game,
+    (SAVED_LINES.gold .. "\n" .. SAVED_LINES.xp):format("Scholomance", "Scholomance"))
+  game.wait(5)
+  expectEqual("both clicks, lines in the chat", #game.chat, 2)
+
+  game = startBoth()
+  game.fire("PLAYER_LEAVING_WORLD")
+  arriveAt(SCHOLOMANCE, game)
+  game.pass(1)
+  game.press("Start")
+  expectChat("a click a second after the door", game, SAVED_LINES.both:format("Scholomance"))
+  game.wait(5)
+  expectEqual("a click a second after the door, lines in the chat", #game.chat, 1)
+  expectEqual("a click a second after the door, gold", game.sessions(true), "Stratholme 600 500 | Scholomance 6 0")
+end
+
+do -- If saving fails at the click, the session stays paused, and the next click tries again.
+  local game = pauseInStratholme("large", 100, 600, { account = { xpHistory = {
+    { zone = "Duskwood", character = "Anna", seconds = 60, kills = 100, quests = 0, other = 0, level = 20 },
+  } } })
+  game.goTo(SCHOLOMANCE)
+  expectEqual("a click with a damaged history works", pcall(game.press, "Start"), false)
+  game.gain(50)
+  expectPaused("XP after a failed click", game, "large", "Start", START_SAVES)
+  game.xpEntries()[1].startedAt = 5
+  game.press("Start")
+  expectEqual("the second click saves the XP session", game.sessions(),
+    "Duskwood 60 100, Stratholme 600 100 | Scholomance 0 0")
 end
 
 -- If saving fails at a door, the session goes on and counts, and the next look at the place tries again.

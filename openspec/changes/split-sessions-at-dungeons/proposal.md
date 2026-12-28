@@ -87,7 +87,7 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 15. **If the game hides the name of a dungeon, no new session begins,** and nothing says why. The old one goes on, as today.
 16. **A new session can begin up to about three seconds late,** if the game tells the new place that late. What is looted in these seconds counts for the old one.
 17. **At the door nothing tells a player that a tracker is still paused.** Only its open window shows "Start", and with the window closed nothing does, as today.
-18. **Sessions that are mixed already stay mixed,** in the history and in a tracker that runs or is paused during the update: a dungeon that such a session already holds never splits it. A session of v0.0.7-alpha or older goes on in the first dungeon after the update, wherever it was started.
+18. **Sessions that are mixed already stay mixed,** in the history and in a tracker that runs or is paused during the update. A dungeon that such a session already holds does not split it until the first dungeon after the update. From then on that one counts as the last, and any other splits it, also one that it already holds. A session of v0.0.7-alpha or older goes on in the first dungeon after the update, wherever it was started.
 19. If the language of the game is changed during a session, the same dungeon has another name and begins a new session once.
 20. A saved session that is open in the loot list and loses its list to a newer one still shows its lines until the window is closed.
 
