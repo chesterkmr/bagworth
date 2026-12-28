@@ -1,6 +1,6 @@
 ## Purpose
 
-Remembers where the player has gathered herbs, ore and fish from pools, so that the hollow beam can lead back there later.
+Remembers where the player has gathered herbs, ore and fish from pools, so that the radar can show these places later.
 
 ## ADDED Requirements
 
@@ -13,11 +13,15 @@ Every herb and every ore vein that the player gathers in the open world SHALL be
 
 #### Scenario: Another character
 - **WHEN** the player gathers with one character and logs in with another one that has the same profession
-- **THEN** the hollow beam leads there too
+- **THEN** the radar has a ring there too
 
 #### Scenario: Gathering is interrupted
 - **WHEN** the player starts to gather, moves away before it is done and opens a chest nearby
 - **THEN** nothing is remembered
+
+#### Scenario: Clicking twice
+- **WHEN** the player clicks a herb again while the character is gathering it
+- **THEN** the place is remembered
 
 #### Scenario: Skinning
 - **WHEN** the player skins a wolf beside a herb
@@ -39,7 +43,7 @@ A pool SHALL be remembered when the player has pointed at it with the mouse, wit
 - **THEN** nothing is remembered
 
 #### Scenario: The bobber
-- **WHEN** the player points only at the bobber
+- **WHEN** the player points only at the own bobber
 - **THEN** nothing is remembered
 
 ### Requirement: One spot is one place
@@ -52,6 +56,10 @@ Two of one kind and name within 10 yards SHALL be one place. Gathering there aga
 #### Scenario: Two herbs close together
 - **WHEN** a Peacebloom and a Silverleaf are gathered 5 yards apart
 - **THEN** there are two places
+
+#### Scenario: Another language
+- **WHEN** the player changes the language of the game and gathers a remembered herb again
+- **THEN** there is still one place, with the new name
 
 ### Requirement: The list has an end and survives damage
 At most 5,000 places SHALL be kept. With one more, the one that was not gathered for the longest time SHALL go. A damaged entry SHALL be dropped without touching the others and without an error.

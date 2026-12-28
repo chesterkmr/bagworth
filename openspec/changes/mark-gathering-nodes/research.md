@@ -213,3 +213,45 @@ In the Barrens `ClosestGameObjectPosition` returned nothing for 19 herbs and vei
 12. github.com/Stanzilla/WoWUIBugs/issues/897
 13. github.com/paradosi/FarmMode-Forever, MIT, `Core.lua` and `CHANGELOG.md`, version 1.1.1
 14. github.com/HizurosWoWAddOns/FarmHud, GPL-3.0, only the README
+
+# Read for the plan of the radar, 2026-12-28
+
+By `planner`, same marks. Live is build 1.60.1 (71619), test is `forever_ptr`, 1.60.2 (71567), both of [7] and [11]. Paths below `Interface/AddOns/`, `Docs/` is `Blizzard_APIDocumentationGenerated/`. Nothing was run in the game by us. No code was taken.
+
+## The map and a fight
+
+- **C [1], measured on 70862 (`FOREVER-PROBE.md`, "The scan's last round"): `Minimap` moves in a fight without a block,** once in each of three fights. Two of them began while it was away, and it was home 0.3 seconds later. `Minimap:IsProtected()` is false, that of its container too, that of `MinimapCluster` true. Edit Mode entered meanwhile: home at once.
+- C [7]: `SetPoint`, `ClearAllPoints`, `SetSize`, `EnableMouse`, `EnableMouseWheel`, `SetMouseClickEnabled` and `SetMouseMotionEnabled` are marked `IsProtectedFunction` (`Docs/SimpleScriptRegionResizingAPIDocumentation.lua:135, 22, 163`, `SimpleScriptRegionAPIDocumentation.lua:73, 95, 631, 642`). The game refuses them in a fight only for a protected frame. `SetAlpha`, `SetZoom`, `SetIconScale` and `C_Minimap.SetTracking` have no such mark.
+- O: a frame becomes protected if a protected one hangs on it, such as a button of another addon that casts something. So `IsProtected()` has to be asked before the map is taken.
+- `PLAYER_REGEN_DISABLED`: that it comes before the lockdown is only what [13] writes. Nobody has recorded it. With the first point it does not matter.
+
+## What the game itself does with the map
+
+- **The game puts the map nowhere again.** No Lua of the game calls `SetPoint`, `SetSize`, `SetAlpha` or `EnableMouse` on `Minimap` (searched on both). Its place is one point, `CENTER` on `MinimapCluster.MinimapContainer`, 198 by 198 (`Blizzard_Minimap/Mainline/Minimap.xml:56-63`). So after `/reload` it is back by itself, whatever was done to it.
+- **Edit Mode has settings for the size of the dots and for turning,** "Icon Scale" from 50 to 200% and "Rotate Minimap" (`Blizzard_EditMode/Shared/EditModeSettingDisplayInfo.lua:127-168`, nothing in the folder `Camelot` takes them away). So the size of the dots is not always 1, and `rotateMinimap` can be the player's choice. [1] says that the options have no such setting, which is right for the options.
+- C [7]: at each login and `/reload` the game writes both from Edit Mode anew, because all settings count as changed then (`EditModeSystemTemplates.lua:215-224, 385-407, 1799-1834`). O: so a crash leaves neither a turning map nor large dots behind.
+- The value for the dots: `MinimapCluster:GetSettingValue(Enum.EditModeMinimapSetting.IconScale)`, in percent, 0 before Edit Mode has its data (`:483-502`). The function only reads.
+- `rotateMinimap`: the event comes inside `SetCVar`, and `MinimapCluster:UpdateMinimapConfig()` runs in our call. It sets sizes, pictures and the mask, and writes no field of a table (`Camelot/Minimap.lua:31-60`). The one value that is kept is that of the setting (`Blizzard_SharedXMLBase/CvarUtil.lua:132-143`), and only this function reads it. O: so nothing of the game stays tainted by it.
+- The filter for areas of quests is one that the game's menu always keeps on (`Camelot/MinimapConstants.lua:3-6`). "Uncheck All" in that menu turns it on again (`Mainline/Minimap.lua:738-747`). C, dump `CVars.lua:1056, 1052, 1059`: tracking and both zooms are saved for each character.
+- C [1]: the map has two zooms, one inside and one outside. The change between them sends `MINIMAP_UPDATE_ZOOM`, and `IsIndoors()` turns first. The radius inside at zoom 0 is 150.
+- The eye of the group finder hangs on the map only in its default place (`Blizzard_QueueStatusFrame/Camelot/QueueStatusFrameOverrides.lua:13-36`, `Blizzard_EditMode/Camelot/EditModePresetLayoutConstants.lua:68-73`).
+- The game's key "Toggle Minimap" hides the map (`Mainline/Minimap.lua:154-167`).
+- C [1]: with other addons 1,175 to 1,388 frames hung on the map. `GetTrackingInfo` makes a new table for each of about 30 kinds, 12 KB each time all are asked. So never ask it in each frame.
+- C [1]: small maps with other addons that pull the map home at each `SetPoint` flashed. A frame of another addon that only hangs on the map, without being its child, goes along and stays visible.
+
+## Place and direction of the character
+
+- C [7]: `GetPlayerFacing()` can be nil (`Docs/PlayerScriptDocumentation.lua:828`). Neither it nor `UnitPosition` is marked as hidden. In an instance the second returns nothing (wiki).
+- C [1]: north 6.2, west 1.66, south 3.24, east 4.74. `UnitPosition` was readable outside, inside a house and riding, in each of 56 samples, never nil.
+- **U: both on a flight, on a ship and on a zeppelin.** `UnitPosition` also returns the continent. O: if a ship counts as a map of its own, no saved place is on it, so no ring is drawn. If it told the place on the ship with the number of the continent, rings would stand wrong for that time. Nobody has recorded that.
+
+## Version 1.60.2, read in the test build
+
+- **Every function and event that the radar, the full beam and the places use is in the docs of both builds with the same marks.** Compared by a script over 168 entries. The one difference: `GetInstanceInfo()` returns a twelfth value at the end, which we do not read.
+- `GetProfessions`, `GetLootSourceInfo`, `IsFishingLoot`, `GetNumLootItems`, `GetLootSlotLink` and `GetInventoryItemID` have no docs in either build. The game's own code uses all but the second in both. **U: `GetLootSourceInfo` there.**
+- Gone from the map: `UpdateMouseoverAtPoint`, which we do not use. New: the game cuts a piece out of the edge of the map for the eye, the clock of day and night and one more button (`Blizzard_FrameXMLUtil/Mainline/MinimapUtil.lua:66-148`). It works the angle out from `Minimap:GetCenter()`, when the eye appears or the size changes. O: if that happens while the radar is open, signs at the edge of the small map can stand a little too far inside afterwards, until the eye goes or `/reload`.
+- Edit Mode, the nameplates of objects and the settings of the Interact Key are the same in both.
+
+## Taking more than knowledge
+
+FarmMode Forever [13] and NodeRadar [1] are under MIT. **The plan needs no code of either.** If a coder takes a piece all the same, `CREDITS.md`, which is in the zip, gets the name of the addon, its address and the whole MIT text with its own line, "Copyright (c) 2026 paradosi" or "Copyright (c) 2026 Spotnick", and the head of our file names it.
