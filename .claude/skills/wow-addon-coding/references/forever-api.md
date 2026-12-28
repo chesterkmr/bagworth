@@ -50,6 +50,13 @@ After a loading screen the client loads all bags in one frame, with one `BAG_UPD
 | `PLAYER_ENTERING_WORLD` | `isInitialLogin, isReloadingUi`. Inferred: both are false on any other loading screen | `Docs/SystemDocumentation.lua:136` |
 | `PLAYER_LEAVING_WORLD` | none. Inferred: a loading screen begins | same file, `:145` |
 | `ZONE_CHANGED_NEW_AREA` | none. Inferred: comes also without a loading screen, on the way from one open zone to the next | `Docs/MapDocumentation.lua:663` |
+| `PLAYER_LOGIN` | none. Once at a login and once at a reload. Recorded in the same frame as the first `PLAYER_ENTERING_WORLD`, right before it (`github.com/DomenikIrrgang/wowlua`, `crates/wowlua-engine/data/camelot-login.txt:306, 308`, `camelot-reload.txt:246, 248`, build 70425) | `Docs/SystemDocumentation.lua:153` |
+| `PLAYER_REGEN_DISABLED`, `PLAYER_REGEN_ENABLED` | none. A fight begins and ends. Not recorded: that `InCombatLockdown()` is still false at the first and false again at the second. `NearBeam.lua` also keeps what the first one said | `Docs/UnitDocumentation.lua:3887, 3893` |
+| `PLAYER_DEAD`, `PLAYER_ALIVE`, `PLAYER_UNGHOST` | none. Inferred: the second also comes when the ghost leaves the body, so ask `UnitIsDeadOrGhost` | `Docs/DeathInfoDocumentation.lua:131, 125, 147` |
+| `PLAYER_CONTROL_GAINED` | none. Inferred: also at the end of a flight | `Docs/LossOfControlDocumentation.lua:134` |
+| `SKILL_LINES_CHANGED` | none. A profession or its skill has changed. It comes often | `Docs/SkillInfoDocumentation.lua:105` |
+| `CVAR_UPDATE` | `eventName, value`: the name of a setting, whose capital letters can differ from ours. See "Settings of the game" | `Docs/ConsoleDocumentation.lua:176` |
+| `NAME_PLATE_UNIT_ADDED`, `NAME_PLATE_UNIT_REMOVED` | `unitToken`, such as "nameplate3". See "Nodes and nameplates" | `Docs/NamePlateManagerDocumentation.lua:120, 141` |
 | `PLAYER_LOGOUT` | none. Also before a reload, just before the saved tables are written, according to the wiki | `Docs/SystemDocumentation.lua:159` |
 | `CHAT_MSG_LOOT`, `CHAT_MSG_MONEY` | `text` comes first. Items in the first, coins in the second, see "Loot messages" | `Docs/ChatInfoDocumentation.lua:1816, 1843` |
 | `CHAT_MSG_COMBAT_XP_GAIN` | `text` comes first. For kills, but also for quests, see "XP" | `Docs/ChatInfoDocumentation.lua:1458` |
@@ -177,6 +184,50 @@ Only `Zones.lua` asks. `GetInstanceInfo()` (`Docs/InstanceDocumentation.lua:103`
 - **An open zone with the name of a dungeon:** Blackrock Depths, Blackrock Spire and The Temple of Atal'Hakkar are also areas outside. So name and kind together tell two zones apart.
 - **How old the answer can be:** the text of the zone was recorded as still the old one at the event, and as new within the next three seconds, with build 70862 (`github.com/zmarotrix/ForeverAPI`, `docs/checks.md`). At `PLAYER_ENTERING_WORLD` that was so in 11 of 19 loading screens, 16 of 20 ways by a spell and 3 of 18 on foot, at `ZONE_CHANGED_NEW_AREA` in 0 of 4, 3 of 36 and 7 of 51. The page does not speak of `GetInstanceInfo()`. After a hearthstone within Kalimdor that one answered at `PLAYER_ENTERING_WORLD`, and `ZONE_CHANGED_NEW_AREA` came 0.15 seconds later (recorded, build 70425, `github.com/DomenikIrrgang/wowlua`, `crates/wowlua-engine/tests/client/scenarios/hearth.lua:186-490`). That does not show whether the name of a dungeon can be old too: check 5.1 of `split-sessions-at-dungeons`. So `ns.askZoneAgain` has the trackers ask again after 1 and 3 seconds.
 - **Which zone lies around a dungeon** the client does not say: no map of a dungeon in UiMap, no encounter journal, no parent of its area.
+
+## Settings of the game
+
+Read in the source and the client dump of build 71619. "Measured" is from `github.com/Spotnick2/NodeRadar`, `docs/FOREVER-PROBE.md:774-860`, build 70450. Only `NearBeam.lua` writes settings.
+
+| Name | Facts | Source |
+|---|---|---|
+| `C_CVar.GetCVar(name)`, `GetCVarBool(name)`, `GetCVarDefault(name)` | A text, true or false, and the default as a text. Each can be nil. A number can be written as "10.000000", so compare with `tonumber` | `Docs/CVarDocumentation.lua:20, 51, 66` |
+| `C_CVar.SetCVar(name, value)` | Returns true, and nothing if the game refuses. It refuses protected ones in a fight. Read the value again to know | same file, `:131`, and "FailureMode" at its end |
+| `InputUtil.IsGamepadUIEnabled()` | With the interface for gamepads the game puts values of its own over the settings of the Interact Key, for the time being | `Blizzard_SharedXML/Mainline/InputUtil.lua:11`; `Blizzard_Gamepad/Core.lua:15-31` |
+
+| Setting | Default | Protected in a fight | What it does |
+|---|---|---|---|
+| `SoftTargetInteract` | 1 | yes | 3 is the option "Enable Interact Key", 1 only with a gamepad |
+| `SoftTargetIconGameObject` | 0 | no | Whether objects of the game count too |
+| `SoftTargetInteractRange` | 10 | yes | Yards. For objects never more than about 15 (measured) |
+| `SoftTargetInteractArc` | 0 | no | 0 only straight ahead, 1 in front, 2 to all sides |
+| `SoftTargetIconInteract` | 1 | no | Whether the game draws its icon over what the Interact Key would use. We only read it |
+
+- All five are saved for the whole account, not for one character (client dump, `CVars.lua:1456-1462`).
+- **After a login the game can still write its own values over them,** a moment later (measured). So wait 5 seconds before you read or write one.
+- **`CVAR_UPDATE` comes inside `SetCVar`,** because it is marked `SynchronousEvent`, and once more much later: after a logout even in the next login, before `PLAYER_LOGIN` (measured). So go by the value that is there now, never by the one that comes with the event.
+- Measured: they can be written at `PLAYER_LOGOUT`. Not measured: whether the game keeps what was written if it crashes.
+
+## Nodes and nameplates
+
+"Node" is a herb or an ore vein. Read in the source of build 71619. The rest is from `research.md` of `mark-gathering-nodes`, which marks what was measured by others and what is only reported. Nothing of it was run in the game by us.
+
+| Name | Facts | Source |
+|---|---|---|
+| `SetUnitCursorTexture(texture, unit, style, includeLowPriority, preferGamepadIcon)` | Puts the picture of the cursor over that unit into the texture. Returns whether there is one. The game uses it for its own icon on a plate | `Docs/UnitDocumentation.lua:595`; `Blizzard_NamePlates/Blizzard_NamePlates.lua:202` |
+| `texture:GetTextureFileID()`, `GetTextureFilePath()`, `GetAtlas()` | What a texture shows. For the picture of a cursor reported as any of the three | `Docs/SimpleTextureBaseAPIDocumentation.lua:232, 245, 45` |
+| `GetFileIDFromPath(path)` | The number of a file of the game, with or without its ending. A negative one if there is no such file (wiki) | `Docs/ClientDocumentation.lua:29` |
+| `UnitIsGameObject(unit)` | True for an object (measured). Inferred: false for a creature, so also for a corpse with herbs or ore | `Docs/UnitDocumentation.lua:1993` |
+| `UnitName(unit)`, `UnitGUID(unit)` | Of an object: its name in the language of the game, and `GameObject-0-6783-1-5-1731-...` with its number in the sixth place. **Both can be hidden, the second also nil:** `type` first, then `issecretvalue` | same file, `:2489, 1241` |
+| `C_NamePlate.GetNamePlateForUnit(unit)` | The frame of the plate, or nil. Its lower edge is the ground where an object stands (measured) | `Docs/NamePlateDocumentation.lua:11` |
+| `UnitIsDeadOrGhost("player")`, `UnitOnTaxi("player")` | | `Docs/UnitDocumentation.lua:1931, 2570` |
+| `GetProfessions()`, `GetProfessionInfo(profession)` | The first returns up to five values, any of which can be nil. The seventh value of the second is the number of the skill: 182 Herbalism, 186 Mining. The table SkillLine of this client has 2944 and 2946 below them, so we take these too | client dump, `GlobalAPI.lua:5757, 5756`; used in `Blizzard_ProfessionsBook/Camelot/Blizzard_ProfessionsBook.lua:21, 55` |
+
+- **An object has a nameplate only while the Interact Key would use it,** so there is one at a time, up to about 15 yards away, and only with the settings above (measured).
+- **Never measure a plate, a frame that hangs on one or any part of that.** Asking for an edge raises an error (reported). Measure a text on another one that hangs on nothing of the game.
+- **Never write a field of a plate, hook it or give it a script.** `SetParent` and `SetPoint` on a frame of ours write nothing to it.
+- **Levels:** the frame with name and health keeps to the level of its plate, and the icon is one above it (`Blizzard_NamePlates.xml:93, 261`). A child of the plate would be on the level of the icon, and which of the two lies on top is not settled. `frame:SetUsingParentLevel(true)` keeps ours on that of the plate, as the game does with its parts, and then the layers decide (`Docs/SimpleFrameAPIDocumentation.lua:1518`).
+- **Scale and brightness of a plate change,** and a new one is faint at first (measured). `frame:SetIgnoreParentScale(true)` and `SetIgnoreParentAlpha(true)` keep them away from ours (same file, `:1374, 1364`). Then set the scale to `UIParent:GetEffectiveScale()`.
 
 ## Other addons
 
@@ -308,6 +359,10 @@ Not the game's. Read in the addon, v4.15.15. Numbers without a file are lines of
 | `animationGroup:CreateAnimation(type)`, `Restart()`, `Stop()` | | `Docs/SimpleAnimGroupAPIDocumentation.lua:10, 295, 359` |
 | `animation:SetDuration(seconds)`, `SetSmoothing(smoothing)` | | `Docs/SimpleAnimAPIDocumentation.lua:308, 386` |
 | `alphaAnimation:SetFromAlpha(alpha)`, `SetToAlpha(alpha)` | | `Docs/SimpleAnimAlphaAPIDocumentation.lua:38, 49` |
+| `animationGroup:Play()`, `SetToFinalAlpha(keeps)`, `animation:SetStartDelay(seconds)`, `SetEndDelay(seconds)` | With the second the frame keeps the last alpha of the motion. Before the start delay is over the frame looks as without a motion | `Docs/SimpleAnimGroupAPIDocumentation.lua:276, 349`; `Docs/SimpleAnimAPIDocumentation.lua:396, 319` |
+| `scaleAnimation:SetOrigin(point, x, y)`, `SetScaleFrom(x, y)`, `SetScaleTo(x, y)` | | `Docs/SimpleAnimScaleAPIDocumentation.lua:67, 90, 101` |
+| `texture:SetRotation(radians)` | Positive turns against the clock (inferred from a comment there) | `Docs/SimpleTextureBaseAPIDocumentation.lua:527`; used in `Blizzard_Professions/Blizzard_ProfessionsSpecializations.lua:799-812` |
+| `texture:SetGradient(orientation, minColor, maxColor)`, `CreateColor(r, g, b, a)` | "HORIZONTAL" goes from left to right (inferred). The colors are those of the second | same file, `:439`; `Blizzard_SharedXMLBase/Color.lua:3`; used in `Blizzard_NamePlates/Blizzard_NamePlates.lua:657` |
 | `button:SetEnabled(enabled)`, `IsEnabled()`, `SetText(text)`, `GetFontString()`, `SetNormalFontObject(font)`, `SetHighlightFontObject(font)`, `SetDisabledFontObject(font)` | | `Docs/SimpleButtonAPIDocumentation.lua:336, 257, 476, 112, 423, 381, 315` |
 | `button:Click()`, `SetMotionScriptsWhileDisabled(enabled)` | The first does what a click does. With the second a disabled button gets `OnEnter` too, so that a tooltip can say why it is gray | same file, `:42, 403` |
 | `checkButton:GetChecked()`, `SetChecked(checked)` | A click has already changed the first when `OnClick` runs | `Docs/SimpleCheckboxAPIDocumentation.lua:10, 49`; used so in `Blizzard_Settings_Shared/Blizzard_SettingControls.lua:593-595` |
@@ -472,5 +527,8 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That the game really hides the size of its tooltip after it has shown an enemy in a fight, and that our own windows never get hidden sizes from it. See "Hidden sizes and places" above, and check 5.11 of `name-auction-prices`.
 - That a frame with only `EnableMouseMotion` leaves clicks and drags to the window below it. The rows of the list of loot and all that answers to pointing at "Auction" count on it. See check 5.4 of `name-auction-prices`, and check 10.3 of `extend-gold-tracker`.
 - How far `GetServerTime()`, which we write with `date` in the time of the player's computer, is from the clock at the minimap. That one shows the time of the realm unless the player has changed it (client dump, `CVars.lua:1621`). See check 10.14 of `extend-gold-tracker`.
+- That the picture of the cursor tells a herb from a vein on build 71619, and in which of the three forms. See look 9.2 of `mark-gathering-nodes`.
+- That a frame of ours on a nameplate lies behind the game's icon, with the size and the brightness of the interface. See look 9.3 of `mark-gathering-nodes`.
+- That a turned picture is not cut off, and that a frame with turned pictures keeps its shape while a `Scale` motion runs. See look 9.11 of `mark-gathering-nodes`.
 
 The client dump is `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`, folder `Resources/`, build 1.60.1 (71139), slightly older than the source above.
