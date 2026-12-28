@@ -110,7 +110,7 @@ After this group the owner can take a first look in the game, see 9.1, 9.2 and 9
   - coin icon, bag icon and divider beside the bag panel
   - drag the window to the bottom left corner, set Text Size to the maximum and back: it ends where it was. If it stays higher, `holdCorner` in `Tracker.lua` saved the place the edge of the screen pushed it to. Fallback: do not anchor it again when it already hangs at its top left corner
 - [ ] 9.9 Run the accessibility check in the `wow-addon-design` skill on the window, except the Escape point, with 200% text and colorblind mode together as well, and verify every point
-- [ ] 9.10 If the game can be switched to Russian: loot 1 to 5 coins of a kind and an item, and verify the amounts are right. If not tested, README.md says so
+- [ ] 9.10 If the game can be switched to Russian: loot 1 to 5 coins of a kind and an item, and verify the amounts are right. The result goes to the owner
 - [ ] 9.11 Send a screenshot of the window beside the bag panel. The designer compares it with `mockup.html` and `build-sheet.md`. Verify the designer reports a match, or that each difference is fixed or accepted by the owner
 
 ## 10. Group share
