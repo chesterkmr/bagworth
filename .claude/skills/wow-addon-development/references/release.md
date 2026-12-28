@@ -36,15 +36,22 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), tell `writer`, who decides whether README.md says it.
 - [x] **Check the name once more.** Baggregate must still be free on CurseForge, Wago Addons and WoWInterface, and no other addon may use `/baggregate`. Checked on 2026-12-23: no addon with that name on Wago Addons and WoWInterface. CurseForge showed a bot check; the name was last seen free there on 2026-12-22. A search of public GitHub code found no other use of `/baggregate`, which does not cover every addon. After release, never rename the folder or the SavedVariables: players would lose their settings.
-- [ ] **Confirm in game that vendors pay the listed price.** `v0.0.1-alpha` goes out with this point open, on the owner's order of 2026-12-23. If they do not, say so in the description.
+- [ ] **Confirm in game that vendors pay the listed price.** `v0.0.1-alpha` goes out with this point open, on the owner's order of 2026-12-23. If they do not, say so in the description. README.md says since 2026-12-28 that the game may list a price for an item that no vendor buys. The check should include such an item, for example Blinding Powder: compare what the price row, the gold tracker and the vendor say. The row counts 0 if the bags mark the item as having no vendor price, and the tracker always counts the listed one. The tracker only counts what is looted while a session runs, not what is bought or crafted. For such a piece in the first slot of the backpack, `/dump C_Container.GetContainerItemInfo(0,1).hasNoValue` tells it: with `true` and a listed price above 0 the two differ.
 
 Needed only for CurseForge, later:
 
 - [ ] **The user creates the CurseForge project.** Its ID goes in the TOC as `## X-Curse-Project-ID`.
-- [ ] **The user stores a CurseForge API token** as the GitHub Actions secret `CF_API_TOKEN` and adds it to the release job. Never ask for it in chat and never write it to a file.
-- [ ] **The first full release.** A project needs at least one file of the type "Release" before CurseForge syncs it to its app, and alpha and beta files do not reach players there by default ([Creating and submitting a project](https://support.curseforge.com/en/support/solutions/articles/9000197241-creating-and-submitting-a-project), read on 2026-12-28). All our tags so far are alphas, so this needs a tag without `-alpha` or `-beta`. When that happens is the owner's decision, and the point about vendor prices above should be settled first. Not found out: whether a project with only alphas appears in the search of the site.
+- [ ] **The user stores a CurseForge API token** as the GitHub Actions secret `CF_API_TOKEN` and adds it to the release job: in `release.yml`, below `GH_API_TOKEN`, the line `CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}`. The packager reads it under that name, confirmed in `release.sh` of v2.7.0, line 506. Never ask for the token in chat and never write it to a file.
+- [ ] **The first full release.** A project syncs to the CurseForge app once a file of the type "Release" or "Beta" is approved. Beta and alpha files reach only players who chose to receive them, and a project with only alphas is on the website only ([File & Project Types](https://support.curseforge.com/support/solutions/articles/9000197242), read on 2026-12-28). Another line on the same page still says that at least one "Release" is needed, so a full release is the safe way. All our tags so far are alphas, so this needs a tag without `-alpha` or `-beta`. When that happens is the owner's decision, and the point about vendor prices above should be settled first. Not found out: whether a project with only alphas appears in the search of the site.
 
-Blizzard's [add-on policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534) requires addons to be free, without paid extras, and their code to be readable.
+Blizzard's [add-on policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534), read on 2026-12-28:
+
+- An addon is free, without paid extras, and everyone can read its code.
+- It does no harm to the realms or to other players, for example by flooding the chat or slowing down the game.
+- It has no advertising in it, for anything.
+- It does not ask for donations in the game. The project page may.
+- Nothing in it goes beyond a Teen rating.
+- Blizzard may switch off any function of an addon.
 
 ## How packaging works
 
@@ -55,7 +62,7 @@ Blizzard's [add-on policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-dev
 - It recognises Forever from Interface 16xxx. No game version flag is needed.
 - The zip holds one folder, named by `package-as`.
 - It leaves out everything that starts with a dot. Any other new file or folder that players do not need goes in the `ignore` list in `.pkgmeta`.
-- The whole `CHANGELOG.md` becomes the release text and goes into the zip, so keep it short. GitHub shows it as Markdown; CurseForge would also need `markup-type: markdown` in `.pkgmeta`.
+- The whole `CHANGELOG.md` becomes the release text and goes into the zip, so keep it short. GitHub shows it as Markdown, and so does CurseForge, because `markup-type: markdown` is set below `manual-changelog` in `.pkgmeta`. Without that line the packager sends it there as plain text.
 - A site without its ID in the TOC is skipped without an error. Wago Addons needs `WAGO_API_TOKEN` and `## X-Wago-ID`. v2.7.0 cannot upload Forever to WoWInterface.
 
 ## Release job
@@ -80,7 +87,7 @@ Everything else on GitHub is done with `gh`, not by clicking on github.com, as t
 2. Only for the first release: let "Install" in README.md point to the zip on the Releases page.
 3. Run `luacheck .` and every test in `tests/`.
 4. The user completes the smoke test. List anything untested, and name each open in-game check that concerns the player's amounts or data. Both go to the user only.
-5. When the user asks for the release, push `main`, then start the release job by hand with `gh workflow run release.yml --ref main` and wait with `gh run watch <id>`. Its log, `gh run view <id> --log`, must show `Baggregate.toc`, the Lua files, `Fonts.xml`, `LootWindow.xml`, `LICENSE` and `CHANGELOG.md` in the zip, and nothing else.
+5. When the user asks for the release, push `main`, then start the release job by hand with `gh workflow run release.yml --ref main` and wait with `gh run watch <id>`. Its log, `gh run view <id> --log`, must show `Baggregate.toc`, the Lua files, `Fonts.xml`, `LootWindow.xml`, `LICENSE`, `CREDITS.md` and `CHANGELOG.md` in the zip, and nothing else.
 6. Create an annotated tag such as `v0.0.1-alpha` on that same commit and push it.
 7. When the job of the tag is done, check with `gh release view <tag>` that the release has the zip and the right kind.
 

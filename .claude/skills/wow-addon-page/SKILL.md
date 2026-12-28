@@ -141,12 +141,15 @@ From [Moderation Policies](https://support.curseforge.com/en/support/solutions/a
 - The summary is short, best one sentence, and not copied from the description. The description says concretely what the addon adds or changes.
 - The logo has 400 by 400 pixels, is no single color and shows nothing copyrighted. No WebP, because of a known bug.
 - No links to downloads elsewhere. Personal sites and pages on other hosts only at the bottom, and modest in size.
+- Name, logo, summary and description are distinct, and not those of another project.
+- Content of others needs a license that allows it, or permission, and in both cases a credit. So the page says that the item numbers in `GuardList.lua` are CC BY 4.0, with their credit, and the rest is MIT.
 - A showcase picture that was made, edited or enhanced with AI and could mislead about the addon needs a clear, visible note.
 - Every file has a changelog. No updates without real changes.
 - If a project is rejected, do not delete it and upload it again.
 
 From [Creating and submitting a project](https://support.curseforge.com/en/support/solutions/articles/9000197241-creating-and-submitting-a-project):
 
+- A name that is taken is rejected.
 - The summary is what the listings show.
 - One main category and up to four more that fit.
 - The gallery needs a picture only for texture packs and Sims projects. We want pictures although nobody asks for them.
@@ -157,6 +160,17 @@ From [Project Submission Guide and Tips](https://support.curseforge.com/support/
 - The summary says what the addon does, not who made it or for whom.
 - Use screenshots from the game with the addon switched on.
 - The text can be written in a visual editor or in Markdown. The source and the issue tracker have fields of their own.
+
+From the [Code and File Safety Policy](https://support.curseforge.com/support/solutions/articles/9000305672) of 2026-12-16, read on 2026-12-28:
+
+- The addon does what its description says. A feature that is not declared can be a reason for rejection, even a harmless one.
+- Nothing is obfuscated, and no executables are in the file.
+- A program that a feature needs is downloaded by the player. The page says what it is and why it is needed, with a disclaimer. For us that is the desktop app of TradeSkillMaster, without which there are no "Auction" prices.
+
+From the [Mod Authors Terms](https://legal.overwolf.com/docs/curseforge/mod-authors-terms), read on 2026-12-28. Whoever uploads accepts them, so only the owner can do that:
+
+- The author holds all the rights that the addon needs, and gives the credits that they require.
+- Section 3.5(b), read literally, forbids distributing the addon in any other way than through the platform. The part about ending the agreement leaves distribution elsewhere open. Whether GitHub Releases go on beside CurseForge is the owner's decision, and only Overwolf can say for sure.
 
 About texts written with AI we found no rule there. Other sites have begun to ask for a disclosure. Whether we say something is the owner's decision.
 

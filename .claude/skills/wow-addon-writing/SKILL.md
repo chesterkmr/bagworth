@@ -90,7 +90,7 @@ The whole CHANGELOG.md is the release text. The owner's rules for it hold for RE
 
 README.md is for somebody who decides whether to install the addon, or who has just done it. How it behaves in rare cases belongs in `openspec/`. Release texts link to its headings "Install" (with updating) and "Report a problem", so they keep these names.
 
-However short it gets, README.md keeps two credits. The one for the item numbers of `GuardList.lua` (Efficient Games, CC BY 4.0, with both links and what was changed) is there because the license asks for it. The one for TradeSkillMaster comes with the sentence that Baggregate is neither from TradeSkillMaster nor endorsed by it, because its terms ask for the credit and forbid looking endorsed.
+However short it gets, README.md keeps two credits. The one for the item numbers of `GuardList.lua` (Efficient Games, CC BY 4.0, with both links, the link to the dataset and what was changed) is there because the license asks for it. The one for TradeSkillMaster comes with the sentence that Baggregate is neither from TradeSkillMaster nor endorsed by it, because its terms ask for the credit and forbid looking endorsed. Both are in `CREDITS.md` too, which goes into the zip, while README.md does not. Whoever changes a credit in one of the two files changes it in the other as well.
 
 For an addon site, read `.claude/skills/wow-addon-page/SKILL.md` and `page/plan.md` first. They have the pitch, the order of the page and the rules of the site, also those about AI.
 
