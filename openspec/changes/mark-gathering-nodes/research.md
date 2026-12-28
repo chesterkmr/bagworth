@@ -2,6 +2,8 @@
 
 **Findings of 2026-12-28, not decisions.** What was made of them is in [build-sheet.md](build-sheet.md). Nothing was run in the game by us. Marks: **C** = confirmed for this client, by a measurement of others in the game or by reading its source. **R** = reported by addon authors or players. **U** = not verified. **O** = our own conclusion. Numbers in brackets are the sources at the end. "Read again" = `designer` read it once more in the source on the same day.
 
+**The hollow beam is dropped,** and with it all that stands here about the marker of the map pin. Why is at the end, "Read for the radar". The rest holds.
+
 ## The question
 
 The owner: "sometimes its hard to see resources in wow forever, such as herbs, ores, fishing. is it possible to add some visual beam effect above them that can be seen from far distance same as radar?" In short: a beam right on the plant works up to about 15 yards. Further away a beam only works over a place that is known from before. A radar does not work.
@@ -30,6 +32,8 @@ The owner: "sometimes its hard to see resources in wow forever, such as herbs, o
 - U: what happens in a fight. It was never measured.
 
 ## Further away: the marker of the map pin
+
+**Dropped on 2026-12-28.** These findings are kept, but nothing is built on them.
 
 - C [1], read again: an addon can set the map pin (`C_Map.SetUserWaypoint`), have it tracked (`C_SuperTrack.SetSuperTrackedUserWaypoint`) and hang its own art on the frame that the game moves with the camera (`C_Navigation.GetFrame`). Measured at 144 yards with own art.
 - C [1]: the column of that author was seen at about 90 yards. It was too large there and had to get smaller with the distance. His small stars were "a speck at 140 yards".
@@ -143,3 +147,69 @@ From `jPee2k/wow-addon__one-key-fishing` (MIT), `docs/research/fishing-pools-res
 ## Cost
 
 Our own measurement on a PC, LuaJIT without its compiler, whole list each time: finding the nearest of 1,000 places takes 0.02 ms, of 5,000 0.08 ms, of 26,000 0.4 ms. The game's Lua is slower. 5,000 places as texts are about 255 KB.
+
+# Read for the radar, 2026-12-28
+
+From a round of research of the main session, partly read again by `designer`, which is said where it is so. Same marks. Nothing was run in the game by us, apart from the owner's test at the end. No code was taken from any of these sources.
+
+## The hollow beam is dropped
+
+- C [10], read again: in version 1.60.2, on the test server since 18 December and without a release date, "The in-world C_Navigation frame is now disabled in Forever". All six functions of `C_Navigation` that we wanted are gone for addons.
+- C [11], read again: `InGameNavigationDocumentation.lua` of the test build says `Environment = "SecureOnly"`. On 71619 it still says "All".
+- O: so the hollow beam would have worked until the next update at most. And it never knew whether anything was there.
+- The owner then: "to show beam once node is available, go for it", and "you investigate properly and do it, and I'll test the final result".
+
+## The idea
+
+The game draws the dots of tracked nodes on its minimap by itself. An addon may not read them, but it may show the map large, with the ground hidden. Then each dot is a node that is there now, in its real direction. Lights of ours below the dots tell where the player gathered before.
+
+## The map
+
+- C [1], read again: it covers 233.3 yards around the player outside at zoom 0, and 150 inside, by `C_Minimap.GetViewRadius()`. Going in and out sends `MINIMAP_UPDATE_ZOOM`. The size of the frame does not change what it covers: at 24 pixels it still listed every herb in range.
+- C [1], read again: nodes were measured on it up to 186 yards away. **U: the furthest.**
+- C [1], read again, 70862: with alpha 0 the ground is gone and the dots stay, and so does the player's arrow, until `SetIconScale(0.01)` hides both. R [12], read again: "it would be nice if the Minimap pins would respect the Alpha as well", tested without addons on 15 November.
+- C [12], read again: with an alpha that is neither 0 nor 1 the map stays blank after going from outside to inside. Exactly 0 and 1 are fine.
+- C [7], read again: Blizzard itself hides the ground with `C_Minimap.SetDrawGroundTextures(false)` (`Blizzard_HybridMinimap/Blizzard_HybridMinimap.lua:44, 52`). It has no line about protection. U: for our use.
+- C [1]: `Minimap` is not protected, `MinimapCluster` is. So the cluster may never be moved, scaled or hidden. O: changes only outside a fight.
+- C [13], read again, an addon for this client only: it does it with `ClearAllPoints`, `SetPoint` and `SetSize`, and not with `SetScale`, so that the dots keep their size. One step of `SetZoom` away and back makes the map draw itself anew. It closes at `PLAYER_REGEN_DISABLED`, "just before combat lockdown", waits a second after a login, and hides in dungeons and, if wanted, in towns.
+- C: `rotateMinimap` "1" turns the map with the player. It is a setting for the account and not protected ([8] `CVars.lua:1336`, read again), and the game's options do not offer it on this client [1]. After a change Blizzard sets mask and border again (`Blizzard_Minimap/Camelot/Minimap.lua:31-60`, read again). The mask is never touched by us.
+- C [7], read again: the cluster is on the strata `LOW`, the map 198 by 198 (`Blizzard_Minimap/Mainline/Minimap.xml:3, 60`), and `ZoomHitArea` below it takes the mouse.
+- O: there is only one minimap. While it is the radar, its place in the corner is empty, and what other addons have hung on it goes along.
+
+## The dots
+
+- C [8], read again: this client has no `SetBlipTexture` and no `SetPlayerTexture`, only `SetIconScale` (`WidgetAPI.lua`, "Minimap"). It has no function that tells the present value. It makes dots up to twice as large.
+- C [1], read again: a dot is about 8 units across, "a lit yellow disc with a darker ring and a yellow rim", measured as 0.92, 0.75, 0.11. It lies within about 2 units of the node. Herbs, ore and rare ones look alike.
+- **C [1], read again: there is a sign for the height,** a small white triangle above or below the dot, drawn by the game. It says above or below the character, already on any slope, and not how much.
+- C [1]: areas of quests ignore alpha too and flash across the screen. Their filter, `Enum.MinimapTrackingFilter.QuestPOIs`, has to be switched off meanwhile and put back (`docs/PLAN.md`, read again).
+- C [1], read again: two parts of the game hang on the map and go with it, the coordinates below it (`MinimapCluster.MinimapContainer.PlayerCoords`) and the eye of the group finder (`QueueStatusButton`). That author gives them alpha 0 and no mouse meanwhile, and starts nothing in Edit Mode or with the interface for gamepads.
+- C [1]: quests, members of the group and town services are dots as well.
+- R: one tracking at a time. C [7], read again: `C_Minimap.GetTrackingInfo` returns name, active and spellID (`MinimapDocumentation.lua:103, 308`). The spells are Find Herbs 2383 and 8387, Find Minerals 2580 and 8388, Find Fish 43308 (`Mainline/Minimap.lua:34-41`). **U: that schools of fish are dots.**
+- Reading the dots, also by moving the map under the mouse, is out. Blizzard has closed that on purpose [9].
+
+## Our rings
+
+- C [1], read again: `GetPlayerFacing()` counts against the clock from north, 0 to 2 pi. `UnitPosition` gives north first, then west. In dungeons, raids and battlegrounds neither can be used, so the radar stays closed there.
+- O: a place is where the character stood, 2.6 yards beside the plant in the one case measured. At 1.2 units for a yard a dot then lies about 3 units beside the middle of its ring, at 5 yards about 6.
+- O: the map turns with the character and not with the camera. No function for the direction of the camera was found.
+
+## What went wrong for others
+
+R, from their code and changelogs: the map jumped back when a fight began, signs of towns stayed as invisible tooltips, and other addons for the minimap pulled the map away. R [14]: "Minimap and FarmHud can't be displayed at the same time."
+
+## Looked at and not used
+
+ForeverFarmHUD and Lueur do something alike. All rights reserved or not needed: nothing of theirs was read for this or used.
+
+## The owner's test, 2026-12-28
+
+In the Barrens `ClosestGameObjectPosition` returned nothing for 19 herbs and veins, twice. `OBJECT_ENTERED_AOI` can be registered, and brought nothing that was seen. So there is no way to ask the game for nodes directly.
+
+## More sources
+
+1. As above, now also `docs/PLAN.md`
+10. warcraft.wiki.gg/wiki/Patch_1.60.2/API_changes
+11. github.com/Gethe/wow-ui-source, branch `forever_ptr`
+12. github.com/Stanzilla/WoWUIBugs/issues/897
+13. github.com/paradosi/FarmMode-Forever, MIT, `Core.lua` and `CHANGELOG.md`, version 1.1.1
+14. github.com/HizurosWoWAddOns/FarmHud, GPL-3.0, only the README
