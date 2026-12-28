@@ -1,4 +1,4 @@
-## v0.0.17-alpha (unreleased)
+## v0.0.17-alpha
 
 Reset in the gold tracker now saves a session of at least one minute even if no vendor buys anything you looted, for example only quest items. Before, it was thrown away together with its loot list. Sessions you've already lost that way can't be brought back.
 
