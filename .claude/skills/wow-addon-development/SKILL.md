@@ -133,9 +133,10 @@ Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every
 2. Run `luacheck .` and every test in `tests/`.
 3. Ask the user to type `/reload` and check the result in game.
 
+- The tools for step 2 are installed once. On a Mac: `brew install luacheck luajit`. On Windows: `winget install DEVCOM.LuaJIT`, and put `luacheck.exe` from the [luacheck releases](https://github.com/lunarmodules/luacheck/releases) into a folder that is on the PATH.
 - `/reload` should also pick up new files and TOC edits, according to the wiki. One Forever author reports it did not. If a new file does not load, restart the game.
 - Renaming or deleting a TOC file that is already loaded needs a full restart.
-- The user puts the addon into the game folder as README.md describes. If it is a copy, the changed files have to be copied again before `/reload`. Do not write to the game folder yourself.
+- The user puts the addon into the game folder: a release as "Install" in README.md says, a clone as "A clone in the game folder" in [references/in-game-test.md](references/in-game-test.md) says. If it is a copy, the changed files have to be copied again before `/reload`. Do not write to the game folder yourself.
 
 ## Debugging in game
 
@@ -158,6 +159,8 @@ Fix the first error first. Later ones are often caused by it.
 ## Smoke test
 
 You cannot see the game. Give the user the steps that match the change, wait for the results, and list what was not tested as untested.
+
+This is the short list. The full walk through the addon is in [references/in-game-test.md](references/in-game-test.md). `coder` keeps that file up to date with each change that players see.
 
 - [ ] Log in and open the bags straight away: the price row says "Loading...", and then the price is there by itself
 - [ ] Only for a window that can be dragged: `/reload`, open, close, drag, `/reload` again: the position is kept

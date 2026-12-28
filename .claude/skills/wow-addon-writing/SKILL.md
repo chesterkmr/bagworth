@@ -73,7 +73,7 @@ One hit of anything above may stand. Act when it repeats. If a text is already g
 
 ### Changelog and release text
 
-The first sentence is the biggest change for the player, then come the bullets. Every section ends with a line on updating (`/reload` or restart, from which version) and links to "Install" and "Report a problem" in README.md, as full addresses (it isn't in the zip). Until it has the second, link to https://github.com/chesterkmr/bagworth/issues. The lengths are a guide: never cut a warning about a loss.
+The first sentence is the biggest change for the player, then come the bullets. Every section ends with a line on updating (`/reload` or restart, from which version) and links to "Install" and "Report a problem" in README.md, as full addresses (it isn't in the zip). The lengths are a guide: never cut a warning about a loss.
 
 Leave released sections as they are unless the brief says otherwise.
 
@@ -86,7 +86,9 @@ The whole CHANGELOG.md is the release text. The owner's rules for it hold for RE
 
 ### README.md and addon sites
 
-README.md is for somebody who decides whether to install the addon, or who has just done it. How it behaves in rare cases belongs in `openspec/`. If "Report a problem" or a line on updating is missing, add it when you next work on the file.
+README.md is for somebody who decides whether to install the addon, or who has just done it. How it behaves in rare cases belongs in `openspec/`. Release texts link to its headings "Install" (with updating) and "Report a problem", so they keep these names.
+
+However short it gets, README.md keeps two credits. The one for the item numbers of `GuardList.lua` (Efficient Games, CC BY 4.0, with both links and what was changed) is there because the license asks for it. The one for TradeSkillMaster comes with the sentence that Baggregate is neither from TradeSkillMaster nor endorsed by it, because its terms ask for the credit and forbid looking endorsed.
 
 CurseForge wants a changelog with every file. It also wants a visible note on a showcase image that was made or edited with AI and could mislead (checked 2026-12-28, https://support.curseforge.com/en/support/solutions/articles/9000197279). It had no rule about texts, but other sites have begun to ask for a disclosure. Check the rules of the site again before the first upload, and leave the decision to the owner.
 

@@ -34,7 +34,7 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 ## Blockers before the first release
 
-- [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), write it in the section "The XP tracker" of README.md.
+- [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), tell `writer`, who decides whether README.md says it.
 - [x] **Check the name once more.** Baggregate must still be free on CurseForge, Wago Addons and WoWInterface, and no other addon may use `/baggregate`. Checked on 2026-12-23: no addon with that name on Wago Addons and WoWInterface. CurseForge showed a bot check; the name was last seen free there on 2026-12-22. A search of public GitHub code found no other use of `/baggregate`, which does not cover every addon. After release, never rename the folder or the SavedVariables: players would lose their settings.
 - [ ] **Confirm in game that vendors pay the listed price.** `v0.0.1-alpha` goes out with this point open, on the owner's order of 2026-12-23. If they do not, say so in the description.
 

@@ -22,7 +22,7 @@ After, about 110 words:
 >
 > Coming from v0.0.15-alpha, `/reload` is enough. From anything older, restart the game.
 >
-> [How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth/issues).
+> [How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth#report-a-problem).
 >
 > Pricing data from TradeSkillMaster (https://tradeskillmaster.com).
 
