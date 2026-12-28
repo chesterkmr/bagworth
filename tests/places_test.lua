@@ -1,7 +1,8 @@
 -- Run from the repo root: luajit tests/places_test.lua
 -- Loads the files for the full beam with the world of tests/world.lua, gathers herbs and ore and fishes, and checks
 -- which places Nodes.lua saves in BaggregateDB.places. Both switches are off in all of it. What counts as one place,
--- the limit and most of the damage are in tests/gathering_test.lua.
+-- the limit and most of the damage are in tests/gathering_test.lua. Also what Nodes.lua tells the radar: place and
+-- direction of the character, the list of places, what is tracked, and the professions.
 
 local world = dofile("tests/world.lua")
 local HIDDEN, HIDDEN_NUMBER = world.HIDDEN, world.HIDDEN_NUMBER
@@ -446,12 +447,106 @@ for name, case in pairs({ -- what the player does, and what is saved then
   expectEqual(name, readPlaces(game), case[2])
 end
 
+-- What the radar asks for
+
+do -- Place and direction, as the game tells them, and nothing where it does not. A hidden value counts as none.
+  local game = login()
+  local ns = game.ns
+  local function readPosition()
+    local x, y, continent = ns.getPosition()
+    return x and ("%g %g %d"):format(x, y, continent) or "none"
+  end
+  expectEqual("place", readPosition(), "-6846.1 -4874.3 1")
+  game.position = { x = 0, y = 0, continent = 0 }
+  expectEqual("place in the middle", readPosition(), "0 0 0")
+  for _, part in ipairs({ "x", "y", "continent" }) do
+    game.position = { x = 1, y = 2, continent = 1 }
+    game.position[part] = HIDDEN_NUMBER
+    expectEqual("place, hidden: " .. part, readPosition(), "none")
+    expectEqual("values, hidden: " .. part, select("#", ns.getPosition()), 0)
+    gather(game, HERB, "Peacebloom", PEACEBLOOM)
+    expectEqual("a herb at a hidden place", readPlaces(game), "none")
+  end
+  game.position = nil
+  expectEqual("no place", readPosition(), "none")
+  game.position = { x = 1, y = 2, continent = 1 }
+  game.instance = { "Dire Maul", "party" }
+  expectEqual("place in a dungeon", readPosition(), "none")
+
+  for _, direction in ipairs({ 0, 1.66, 6.2 }) do
+    game.direction = direction
+    expectEqual("direction", ns.getDirection(), direction)
+  end
+  game.direction = nil
+  expectEqual("no direction", ns.getDirection(), nil)
+  game.direction = HIDDEN_NUMBER
+  expectEqual("a hidden direction", ns.getDirection(), nil)
+end
+
+do -- The list of places, with its length, also after a login
+  local disk = world.newDisk()
+  local game = login(disk)
+  expectEqual("no places", #game.ns.getPlaces(), 0)
+  gather(game, HERB, "Peacebloom", PEACEBLOOM)
+  move(game, 50)
+  gather(game, ORE, "Copper Vein", COPPER)
+  expectEqual("two places", #game.ns.getPlaces(), 2)
+  game.logout()
+  game = login(disk)
+  local last = game.ns.getPlaces()[2]
+  expectEqual("two places after a login", #game.ns.getPlaces(), 2)
+  expectEqual("the last one", ("%s %d %d %g %g %s"):format(last.kind, last.number, last.continent, last.x, last.y,
+    last.name), "ore 1731 1 -6796.1 -4874.3 Copper Vein")
+end
+
+do -- What is tracked: both ranks of each spell, two at once, and nothing of what else the game can mark
+  local game = login()
+  local function readTracking()
+    local kinds, first = game.ns.getTrackedKinds()
+    local words = {}
+    for kind, isTracked in pairs(kinds) do
+      assert(isTracked == true)
+      table.insert(words, kind)
+    end
+    table.sort(words)
+    return table.concat(words, " ") .. "; " .. tostring(first)
+  end
+  expectEqual("nothing tracked", readTracking(), "; nil")
+  for spell, kind in pairs({ [2383] = "herb", [8387] = "herb", [2580] = "ore", [8388] = "ore", [43308] = "pool" }) do
+    game.track(spell, true)
+    expectEqual("tracked: " .. spell, readTracking(), kind .. "; " .. kind)
+    game.track(spell, false)
+    expectEqual("not any more: " .. spell, readTracking(), "; nil")
+  end
+  game.track("Mailbox", true)
+  game.track(5225, true)
+  expectEqual("only other things tracked", readTracking(), "; nil")
+  game.track(8388, true)
+  game.track(8387, true)
+  expectEqual("two tracked at once", readTracking(), "herb ore; herb") -- the first in the game's own list
+end
+
+-- The professions, each by both of its numbers. Fishing is one of them for the radar.
+for _, case in ipairs({
+  { {}, false, "" }, { {}, 356, "pool" }, { {}, 2943, "pool" }, { { 182 }, false, "herb" },
+  { { 2944 }, 356, "herb pool" }, { { 186, 182 }, false, "herb ore" }, { { 2946, 393 }, 2943, "ore pool" },
+  { { 393 }, false, "" },
+}) do
+  local game = login(nil, { skills = case[1] })
+  game.fishing = case[2]
+  local words = {}
+  for kind in pairs(game.ns.getGatherSkills()) do table.insert(words, kind) end
+  table.sort(words)
+  expectEqual("professions " .. table.concat(case[1], ", ") .. ", " .. tostring(case[2]), table.concat(words, " "),
+    case[3])
+end
+
 -- It costs next to nothing: while nothing is gathered the game is asked for the thing in the hand and no more.
 do
   local game = login()
   local asked = {}
   for _, name in ipairs({ "UnitPosition", "GetInstanceInfo", "GetRealZoneText", "GetLootSourceInfo", "GetLootSlotLink",
-    "GetNumLootItems", "IsFishingLoot", "GetInventoryItemID", "UnitGUID", "GetProfessions" }) do
+    "GetNumLootItems", "IsFishingLoot", "GetInventoryItemID", "UnitGUID", "GetProfessions", "GetPlayerFacing" }) do
     local ask = game.globals[name]
     game.globals[name] = function(...)
       asked[name] = (asked[name] or 0) + 1

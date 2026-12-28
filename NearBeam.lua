@@ -34,11 +34,17 @@ function ns.isNearBeamOn()
   return BaggregateDB.nearBeam == true
 end
 
+-- Whether the character gathers what can have a beam. Fishing does not count: the game never picks a pool.
+local function gathersNodes()
+  local skills = ns.getGatherSkills()
+  return skills.herb or skills.ore or false
+end
+
 -- For the note beside the switch. Returns the first that applies: "noSkill" while the character gathers neither herbs
 -- nor ore, "on" while the switch is on and the Interact Key with it, "keyOff" after it went off with the Interact Key,
 -- until the next click or login, and nil for nothing to say. With the interface for gamepads nothing is borrowed.
 function ns.getNearBeamState()
-  if not next(ns.getGatherSkills()) then return "noSkill" end
+  if not gathersNodes() then return "noSkill" end
   if ns.isNearBeamOn() then return not InputUtil.IsGamepadUIEnabled() and "on" or nil end
   return isKeyTurnedOff and "keyOff" or nil
 end
@@ -124,7 +130,7 @@ local function giveBack()
 end
 
 local function settle()
-  if ns.isNearBeamOn() and next(ns.getGatherSkills()) then
+  if ns.isNearBeamOn() and gathersNodes() then
     if state ~= "borrowed" then borrow() end
   elseif (state == "returned" or giveBack()) and not ns.isNearBeamOn() then
     -- With the switch on, this is a character that gathers nothing. The values stay for the next one that borrows, or

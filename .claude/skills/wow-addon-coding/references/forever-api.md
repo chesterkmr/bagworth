@@ -225,7 +225,7 @@ Read in the source and the client dump of build 71619. "Measured" is from `githu
 | `UnitName(unit)`, `UnitGUID(unit)` | Of an object: its name in the language of the game, and `GameObject-0-6783-1-5-1731-...` with its number in the sixth place. **Both can be hidden, the second also nil:** `type` first, then `issecretvalue` | same file, `:2489, 1241` |
 | `C_NamePlate.GetNamePlateForUnit(unit)` | The frame of the plate, or nil. Its lower edge is the ground where an object stands (measured) | `Docs/NamePlateDocumentation.lua:11` |
 | `UnitIsDeadOrGhost("player")`, `UnitOnTaxi("player")` | | `Docs/UnitDocumentation.lua:1931, 2570` |
-| `GetProfessions()`, `GetProfessionInfo(profession)` | The first returns up to five values, any of which can be nil. The seventh value of the second is the number of the skill: 182 Herbalism, 186 Mining. The table SkillLine of this client has 2944 and 2946 below them, so we take these too | client dump, `GlobalAPI.lua:5757, 5756`; used in `Blizzard_ProfessionsBook/Camelot/Blizzard_ProfessionsBook.lua:21, 55` |
+| `GetProfessions()`, `GetProfessionInfo(profession)` | The first returns up to five values, any of which can be nil. The seventh value of the second is the number of the skill: 182 Herbalism, 186 Mining, 356 Fishing. The table SkillLine of this client has 2944, 2946 and 2943 below them, so we take these too | client dump, `GlobalAPI.lua:5757, 5756`; used in `Blizzard_ProfessionsBook/Camelot/Blizzard_ProfessionsBook.lua:21, 55` |
 
 - **An object has a nameplate only while the Interact Key would use it,** so there is one at a time, up to about 15 yards away, and only with the settings above (measured).
 - **Never measure a plate, a frame that hangs on one or any part of that.** Asking for an edge raises an error (reported). Measure a text on another one that hangs on nothing of the game.
@@ -243,7 +243,7 @@ Only `Nodes.lua` asks. Read in the source of build 71619 on 2026-12-28. W is the
 | `GetNumLootItems()`, `GetLootSlotLink(slot)` | The slots of the loot from 1 on, and the link of an item. Inferred: nil for coins | client dump, `GlobalAPI.lua:5674, 5575`. No docs |
 | `GetLootSourceInfo(slot)` | What the loot is from, as the game's own name of it, and how many. More pairs may follow. Recorded for a vein: the object (W 89). For a catch: the bobber, object 35591, also in a pool (P, F) | same file, `:5577`. No docs |
 | `IsFishingLoot()` | True for a catch, from a pool or not (P) | same file, `:6071`. No docs; used in `Blizzard_UIPanels_Game/Mainline/LootFrame.lua:138` |
-| `UnitPosition("player")` | x, y, height and the number of the continent, in yards. -6846.10, -4874.30, 0, 1 in Tanaris (F). Nothing in an instance (wiki) | `Docs/UnitDocumentation.lua:2714` |
+| `UnitPosition("player")` | x, y, height and the number of the continent, in yards. x grows to the north and y to the west. -6846.10, -4874.30, 0, 1 in Tanaris (F). Nothing in an instance (wiki). On a flight or a ship nobody has recorded it | `Docs/UnitDocumentation.lua:2714` |
 | `GetInventoryItemID("player", INVSLOT_MAINHAND)` | The number of the item, nil for none. The slot is 16 | client dump, `GlobalAPI.lua:5506`; `Blizzard_FrameXMLBase/Constants.lua:151` |
 | `Enum.ItemWeaponSubclass.Fishingpole` | 20, of the class Weapon. All five poles that were looked up in the client's table [Item](https://wago.tools/db2/Item?build=1.60.1.71619) have it, and all are worn in both hands | client dump, `LuaEnum.lua:5267` |
 | `C_TooltipInfo.GetWorldCursor()` | What the mouse points at in the world: a table with `type`, for an object 4, `Enum.TooltipDataType.Object`, and `lines` with `leftText`. May return nothing. For a pool there is one line with the name, and nothing else tells of it (F) | `Docs/TooltipInfoDocumentation.lua:1345`; used in `Blizzard_GameTooltip/Mainline/GameTooltip.lua:979`, whose comment says that lines can be hidden |
@@ -252,6 +252,18 @@ Only `Nodes.lua` asks. Read in the source of build 71619 on 2026-12-28. W is the
 - **All events about one cast have the same `castGUID`** (W 28, 29, 53). `UNIT_SPELLCAST_FAILED` also comes for a cast that the game refuses at once, with a name of its own and without `UNIT_SPELLCAST_SENT` before it (`combat.lua:598`, `auradeath.lua:1463-1755` of the same recordings). Concluded: also for a second click while the first cast goes on. The game's cast bar compares the names too (`Blizzard_UIPanels_Game/Shared/CastingBarFrame.lua:541`).
 - **`LOOT_READY` comes twice:** in the frame in which the spell ends, and 0.27 seconds later with `LOOT_OPENED` (W 53, 55, 84, 92). The source was asked for only at the second one.
 - A creature that is looted has its events at the same time as everything else, so one of them can come after the player has begun with a herb (concluded).
+
+### Where the character looks, and what it tracks
+
+Only `Nodes.lua` asks, for the radar. Read in the source of build 71619 on 2026-12-28. "Measured" is from `research.md` of `mark-gathering-nodes`.
+
+| Name | Facts | Source |
+|---|---|---|
+| `GetPlayerFacing()` | Radians against the clock from north, 0 to 2 pi (measured), nil if the game does not tell. Where the character looks, not the camera | `Docs/PlayerScriptDocumentation.lua:828` |
+| `C_Minimap.GetNumTrackingTypes()`, `C_Minimap.GetTrackingInfo(index)` | What the minimap can mark, from 1 on. The second returns a new table each time, or nil, with `name`, `active` and `spellID`, which can be nil. There are about 30 (measured), so never ask in each frame | `Docs/MinimapDocumentation.lua:61, 103, 308` |
+
+- **The spells that track:** Find Herbs 2383 and 8387, Find Minerals 2580 and 8388, Find Fish 43308 (`Blizzard_Minimap/Mainline/Minimap.lua:34-41`). Their names are the same in the client's table [SpellName](https://wago.tools/db2/SpellName?build=1.60.1.71619).
+- None of the three is marked as returning hidden values. Place and direction are asked with `type` and `issecretvalue` all the same (decision 23 of that change).
 
 ## Other addons
 

@@ -1,5 +1,6 @@
--- Asks the game about herbs, ore veins and fishing pools: what an object is, what the character can gather, and where
--- the player has gathered. The only file that does. It draws nothing: NearBeam.lua knows when to ask about an object.
+-- Asks the game about herbs, ore veins and fishing pools: what an object is, what the character can gather and what it
+-- tracks, where it is and where it looks, and where the player has gathered. The only file that does. It draws nothing:
+-- NearBeam.lua knows when to ask about an object.
 -- The places are saved all the time, also while both switches of the page Gathering are off, in dungeons and
 -- battlegrounds never. How the list looks and what counts as one place is in Gathering.lua.
 
@@ -12,10 +13,15 @@ local CURSOR_FILES = {
   ["Interface\\Cursor\\Mine"] = "ore", ["Interface\\Cursor\\UnableMine"] = "ore",
 }
 
--- The professions by their numbers in the client's table SkillLine, build 71619: Herbalism and Mining, each with the
--- line that this client has below it. Others read the first number of each. Nobody has recorded that it is never the
--- second, so both count.
-local KINDS_BY_SKILL = { [182] = "herb", [2944] = "herb", [186] = "ore", [2946] = "ore" }
+-- The professions by their numbers in the client's table SkillLine, build 71619: Herbalism, Mining and Fishing, each
+-- with the line that this client has below it. Others read the first number of each. Nobody has recorded that it is
+-- never the second, so both count.
+local KINDS_BY_SKILL = {
+  [182] = "herb", [2944] = "herb", [186] = "ore", [2946] = "ore", [356] = "pool", [2943] = "pool",
+}
+
+-- What the game marks on its minimap, by the spell: Find Herbs and Find Minerals with two ranks each, and Find Fish
+local KINDS_BY_TRACKING = { [2383] = "herb", [8387] = "herb", [2580] = "ore", [8388] = "ore", [43308] = "pool" }
 
 -- Takes the picture of the cursor, so that it can be read back. Never seen.
 local holder = CreateFrame("Frame")
@@ -56,7 +62,7 @@ function ns.readNode(unit)
   return { kind = kind, name = read(UnitName(unit)), hasRareFind = ns.hasRareFind(number) }
 end
 
--- Returns [kind] = true for what the character can gather.
+-- Returns [kind] = true for what the character can gather. Fishing is "pool", which never has a beam.
 function ns.getGatherSkills()
   local skills = {}
   for _, profession in pairs({ GetProfessions() }) do -- pairs, because any of them can be missing
@@ -65,6 +71,36 @@ function ns.getGatherSkills()
     if kind then skills[kind] = true end
   end
   return skills
+end
+
+-- Returns [kind] = true for what the character tracks, and the first of them, nil for none. The game makes a table for
+-- each of about 30 things that can be tracked, so ask only when that has changed.
+function ns.getTrackedKinds()
+  local kinds, first = {}, nil
+  for index = 1, C_Minimap.GetNumTrackingTypes() do
+    local info = C_Minimap.GetTrackingInfo(index)
+    local kind = info and info.active and KINDS_BY_TRACKING[info.spellID]
+    if kind then
+      kinds[kind] = true
+      first = first or kind
+    end
+  end
+  return kinds, first
+end
+
+-- Both run in each frame while the radar is open, so they return plain numbers and make no table.
+
+-- Returns where the character is, as x, y and continent of a place, and nothing where the game does not tell, such as
+-- in a dungeon.
+function ns.getPosition()
+  local x, y, _, continent = UnitPosition("player")
+  if isPlain(x, "number") and isPlain(y, "number") and isPlain(continent, "number") then return x, y, continent end
+end
+
+-- Returns where the character looks, in radians against the clock from north, nil if the game does not tell.
+function ns.getDirection()
+  local direction = GetPlayerFacing()
+  if isPlain(direction, "number") then return direction end
 end
 
 -- The places
@@ -83,8 +119,14 @@ local bobberUntil = 0 -- until then the thing under the mouse can be the bobber
 local function getSpot()
   local zone, kind = ns.getZone()
   if not zone or kind then return end -- a dungeon, a raid or a battleground
-  local x, y, _, continent = UnitPosition("player")
+  local x, y, continent = ns.getPosition()
   return x and { continent = continent, x = x, y = y }
+end
+
+-- Returns the list to search of all places that are remembered, see Gathering.lua. Its length is how many there are.
+-- Only for reading. It is another one after the login, so never keep it.
+function ns.getPlaces()
+  return places
 end
 
 -- number: of the object, nil if it is not known
@@ -115,7 +157,7 @@ local handlers = {}
 function handlers.PLAYER_LOGIN() -- comes after ADDON_LOADED, so UI.lua has seen to the saved table by then
   places = ns.openPlaces(BaggregateDB.places)
   for _, place in ipairs(places) do
-    if place.number ~= 0 then kindsByNumber[place.number] = place.kind end
+    if place.number ~= 0 and place.kind ~= "pool" then kindsByNumber[place.number] = place.kind end
   end
 end
 

@@ -21,6 +21,7 @@ ItemTypes.lua
 GuardList.lua
 RowLayout.lua
 Gathering.lua
+RadarRules.lua
 Fonts.xml
 UI.lua
 Highlight.lua

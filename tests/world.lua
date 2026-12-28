@@ -1,7 +1,7 @@
 -- Stand-ins for the world around the character, for the tests of the light beam and of the places where the player has
 -- gathered: the object that the Interact Key would use with its nameplate, the settings of the game that decide about
--- it, the professions, fights, and what is gathered and looted. They act as it was recorded in the game or as it stands
--- in the client's own code, see research.md of mark-gathering-nodes.
+-- it, the professions, what is tracked, fights, and what is gathered and looted. They act as it was recorded in the
+-- game or as it stands in the client's own code, see research.md of mark-gathering-nodes.
 -- Stops the test when the addon measures a nameplate or anything on one, writes a field of a plate, hooks it, touches a
 -- value that the game hides, writes another setting than the four that it borrows, or a protected one in a fight.
 -- Loads the shared files of the addon with it, so that the beam is drawn with the real functions of UI.lua and
@@ -130,17 +130,21 @@ function world.addSettings(game, globals, saved, onChange)
 end
 
 -- The professions, for the globals of a test: two of the first kind and three others, any of which can be missing. The
--- seventh value is the number of the skill. game.skills: list of those numbers, which a test can change
+-- seventh value is the number of the skill. game.skills: list of those numbers, which a test can change.
+-- game.fishing: the number of Fishing, 356 if left out, and false for a character without it
 function world.addProfessions(game, globals)
-  function globals.GetProfessions() return game.skills[1] and 6, game.skills[2] and 7, nil, 9, nil end
+  function globals.GetProfessions()
+    return game.skills[1] and 6, game.skills[2] and 7, nil, game.fishing ~= false and 9 or nil, nil
+  end
   function globals.GetProfessionInfo(index)
-    local skill = assert(({ [6] = game.skills[1], [7] = game.skills[2], [9] = 356 })[index], "no such profession")
+    local skill = assert(({ [6] = game.skills[1], [7] = game.skills[2], [9] = game.fishing or 356 })[index],
+      "no such profession")
     return "Profession " .. index, 1, 75, 150, 1, 1, skill, 0
   end
 end
 
--- What the places need of the game: where the character is, its spells, the loot, what the mouse points at, and what is
--- in the main hand
+-- What the places and the rings of the radar need of the game: where the character is and where it looks, its spells,
+-- the loot, what the mouse points at, what is in the main hand, and what is tracked
 local function addGathering(game, globals)
   -- Where the character is, in yards on a continent. The game gives them as x, y, height and continent, and nothing in
   -- an instance. game.position: nil if the game does not tell
@@ -148,6 +152,32 @@ local function addGathering(game, globals)
   function globals.UnitPosition(unit)
     assert(unit == "player")
     if game.position and not game.instance then return game.position.x, game.position.y, 0, game.position.continent end
+  end
+  -- game.direction: where it looks, against the clock from north, nil if the game does not tell
+  game.direction = 0
+  function globals.GetPlayerFacing() return game.direction end
+
+  -- What the game can mark on its minimap, a part of about 30 kinds. Some have no spell.
+  local tracking = {
+    { name = "Auctioneer", type = "other", subType = -1 }, { name = "Find Fish", type = "spell", spellID = 43308 },
+    { name = "Find Herbs", type = "spell", spellID = 2383 }, { name = "Find Herbs", type = "spell", spellID = 8387 },
+    { name = "Find Minerals", type = "spell", spellID = 2580 },
+    { name = "Find Minerals", type = "spell", spellID = 8388 },
+    { name = "Track Humanoids", type = "spell", spellID = 5225 }, { name = "Mailbox", type = "other", subType = -1 },
+  }
+  globals.C_Minimap = strict("C_Minimap", {
+    GetNumTrackingTypes = function() return #tracking end,
+    GetTrackingInfo = function(index)
+      local info = copy(assert(tracking[index], "the addon asks for a kind of tracking that does not exist"))
+      info.texture, info.subType, info.active = 1, info.subType or 0, info.active or false
+      return info
+    end,
+  })
+  function game.track(name, isActive) -- a spell by its number, or anything else by its name
+    for _, info in ipairs(tracking) do
+      if info.spellID == name or info.name == name then info.active = isActive end
+    end
+    game.fire("MINIMAP_UPDATE_TRACKING")
   end
 
   -- Spells. Recorded: all events about one cast have its name, and a spell without a target has none in the event. A

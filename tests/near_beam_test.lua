@@ -215,6 +215,23 @@ for _, case in ipairs({
   expectEqual(name .. ", a vein", read(game), case[3])
 end
 
+-- A character with only Fishing borrows nothing, and gets no beam, although the settings of the player would allow one.
+do
+  local game = start({ skills = {} })
+  game.pick(MAGEROYAL)
+  expectEqual("only Fishing, settings", game.readSettings(), "1 0 10 0")
+  expectEqual("only Fishing, writes", #game.writes, 0)
+  expectEqual("only Fishing, note", game.ns.getNearBeamState(), "noSkill")
+  local disk = world.newDisk({ SoftTargetInteract = "3", SoftTargetIconGameObject = "1" })
+  -- A damaged place says that a number is a pool.
+  disk.saved = { nearBeam = true, places = { "pool,1624,1,1.0,1.0,Mageroyal" } }
+  game = login(disk, { skills = {} })
+  game.cursorAs = "nothing"
+  game.pass(6)
+  game.pick(MAGEROYAL)
+  expectEqual("only Fishing, a herb", read(game), "none")
+end
+
 -- What the game hides or does not tell
 do
   local nameless = { id = 176589, cursor = "GatherHerbs", name = "" }

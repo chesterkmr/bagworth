@@ -60,12 +60,12 @@ Each group also puts its calls and events with their sources from decision 22 an
 
 ## 6. The rules of the radar
 
-- [ ] 6.1 `RadarRules.lua` with its line in the TOC (decisions 1, 16 and 17): `ns.chooseRings`, and the place of a ring from distance, direction and radius. Verify in `tests/radar_rules_test.lua`:
+- [x] 6.1 `RadarRules.lua` with its line in the TOC (decisions 1, 16 and 17): `ns.chooseRings`, and the place of a ring from distance, direction and radius. Verify in `tests/radar_rules_test.lua`:
   - 14.9, 15, 180 and 180.1 yards, 41 places, two within 10 yards with and without a rare find, three in a row 8 yards apart, another kind, another continent, no place, two kinds tracked
   - north, east, south and west, each while looking in each of the four directions, and a place at 45 degrees. A ring stands where the game would draw the dot, worked out in the test in another way. With direction 0 the same as a map that does not turn. In a cave rings beyond the edge are left out
   - the list of rings is the same table each time, and 5,000 places take less than 2 ms
-- [ ] 6.2 `RadarRules.lua`: `ns.mayRadarOpen`, `ns.getRadarNote` and `ns.getRadarLine` (decisions 18 and 19). Verify each row of the sheet's table "When it is open", 1.9 and 2 seconds after a fight, and for note and line every pair of reasons that apply at once
-- [ ] 6.3 `Nodes.lua`: hands out place and direction as plain numbers without a table, nil where the game does not tell, the list of places with its length, which kinds are tracked, and whether the character has Fishing. `NearBeam.lua` goes on by herbs and ore only. Verify in `tests/places_test.lua`: both ranks of each spell, two active at once, a hidden place, no direction. In `tests/near_beam_test.lua`: a character with only Fishing borrows nothing
+- [x] 6.2 `RadarRules.lua`: `ns.mayRadarOpen`, `ns.getRadarNote` and `ns.getRadarLine` (decisions 18 and 19). Verify each row of the sheet's table "When it is open", 1.9 and 2 seconds after a fight, and for note and line every pair of reasons that apply at once
+- [x] 6.3 `Nodes.lua`: hands out place and direction as plain numbers without a table, nil where the game does not tell, the list of places with its length, which kinds are tracked, and whether the character has Fishing. `NearBeam.lua` goes on by herbs and ore only. Verify in `tests/places_test.lua`: both ranks of each spell, two active at once, a hidden place, no direction. In `tests/near_beam_test.lua`: a character with only Fishing borrows nothing
 
 ## 7. The minimap, taken and given back
 
