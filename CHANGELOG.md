@@ -1,10 +1,10 @@
 ## v0.0.17-alpha (unreleased)
 
-Reset in the gold tracker now saves a session of at least one minute even if no vendor buys any of its loot, for example after nothing but disenchanting. Before, it was thrown away together with its loot list.
+Reset in the gold tracker now saves a session of at least one minute even if no vendor buys anything you looted, for example only quest items. Before, it was thrown away together with its loot list. Sessions you've already lost that way can't be brought back.
 
 - The history goes by the vendor price, so such a session shows 0 copper per hour there. Its loot list and its "Auction" value are saved with it.
-- Sessions under 1 copper per hour are saved now too. Sessions you've already lost can't be brought back.
-- Many tooltips and notes have new wording. Those about "Auction" now mention that the auction house cut isn't taken off, and the loot list is titled "Session Loot".
+- A session with only a few copper in many hours is saved now too.
+- Many tooltips and notes have new wording, and the loot list is now titled "Session Loot". Pointing at "Auction" now also tells you that the auction house cut isn't taken off.
 - If a session is paused after you log in and its tracker is closed, the chat message now tells you which command opens it.
 
 Coming from v0.0.16-alpha, `/reload` is enough. From anything older, restart the game.
