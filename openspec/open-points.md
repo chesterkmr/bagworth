@@ -57,7 +57,7 @@ Last brought up to date: 2026-12-28. Whoever settles or finds a point changes it
    - Still to come after the release: the owner's looks 5.1 to 5.11 in the game, with the designer's comparison in 5.10. Five can change something: 5.1, whether 0.3 seconds are right in the price row, 5.4, whether a drag that begins on "Auction" moves the window, 5.6, whether the tooltip finds its place with large text, 5.9, whether the tooltip of the small tracker is too long for a glance, and 5.11, whether an error comes in a fight.
 
 12. **Plainer words for the texts in the game,** change `plain-texts`. The owner ordered it on 2026-12-28: "We looking to get rid of ai looking texts." 55 texts of the addon now say in plainer words what they mean, such as "loot list", "turned off" and "Press Reset to end and save one." No amount, no setting, no layout and nothing that is saved has changed. Its groups 1 and 2 were built on that day. It goes out as v0.0.17-alpha on 2026-12-28, on the owner's order.
-   - **Left for the owner:** CLAUDE.md still says at `tests/own_frames.lua` that ten lines name TradeSkillMaster. There are seven now (task 2.3). At `tests/window_spacing_test.lua` it says "about 18,500 cases", and there are about 18,800 now.
+   - The two numbers in CLAUDE.md that were left to the owner here are right since `split-sessions-at-dungeons`. Only the box of task 2.3 is still open.
    - **Found by the audit of the texts, and solved by point 13:** Reset threw away a session that had loot, because `ns.toEntry` went only by the vendor price. Confirmed on 2026-12-28 by playing the real files outside the game, and seen by nobody in it.
    - **One more look for the owner, from `bughunter`** (3.6): with the game's Text Scale on its largest step, no bag open and auction prices on, does the tooltip "Drag to move" cover the price row?
    - Still to come after the release: the owner's looks 3.1 to 3.6 in the game.
@@ -74,6 +74,7 @@ Last brought up to date: 2026-12-28. Whoever settles or finds a point changes it
    - **What the owner left open** was "offer or automatic". Everything else is settled by us (27 assumptions there). The main one: the first dungeon after the open world begins a new session too, although `researcher` recommended the opposite.
    - **Still missing from the tester:** version, language and the second dungeon.
    - Not known until the first look in the game: whether the game names the new dungeon at once. So the place is asked again after one and three seconds.
+   - **Both are built since 2026-12-28,** the tracker that runs at the door and the one that is paused, and the docs of the project with them. In no release yet. Still to come: README.md and CHANGELOG.md (4.1), the check of the whole change, and after the release the owner's looks 5.1 to 5.4 in the game.
 
 Without a place in this order:
 
@@ -173,9 +174,10 @@ Two reports of 2026-12-23 are explained but not reproduced: that a session was m
 | `name-auction-prices` | 11 |
 | `plain-texts` | 7 |
 | `save-unpriced-sessions` | 3 |
-| **Together** | **189** |
+| `split-sessions-at-dungeons` | 4 |
+| **Together** | **193** |
 
-Counted anew in every `tasks.md` on 2026-12-28, with `grep -c "^- \[ \]"`. **Six of them are no checks in the game:** 1.1 of `add-options-page`, which waits for `xmllint`, 1.1 of `add-tsm-prices`, a look at the mockup by `designer`, whose rest is void with `space-price-row`, 6.1 there, the rest of the terms that the owner has to read, 7.2 of `show-bag-value`, which only writes down what 7.1 has shown, 4.7 of `add-bag-button`, the designer's comparison of the screenshots from 4.1, and 2.3 of `plain-texts`, the numbers in CLAUDE.md that are left to the owner. No agent can tick the others. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
+Counted anew in every `tasks.md` on 2026-12-28, with `grep -c "^- \[ \]"`. In `split-sessions-at-dungeons` it finds one more until `writer` is done with 4.1. **Six of them are no checks in the game:** 1.1 of `add-options-page`, which waits for `xmllint`, 1.1 of `add-tsm-prices`, a look at the mockup by `designer`, whose rest is void with `space-price-row`, 6.1 there, the rest of the terms that the owner has to read, 7.2 of `show-bag-value`, which only writes down what 7.1 has shown, 4.7 of `add-bag-button`, the designer's comparison of the screenshots from 4.1, and 2.3 of `plain-texts`, whose numbers in CLAUDE.md have been put right since. No agent can tick the others. The owner said on 2026-12-24 that they do try the addon in the game. So an unticked box does not mean that the part does not work, only that nobody has reported the result.
 
 The highlight in the bags very likely lay behind the bag window in every version up to v0.0.6-alpha. The fix goes out with v0.0.7-alpha on 2026-12-25, on the owner's order. **Seen in part:** in a screenshot of the owner from 2026-12-26 with combined bags, glow and darkening lie over the slots. Not seen yet are separate bags, another window that lies on the bags, and the open bank. So check 4.4 of `add-bag-button` stays unticked.
 

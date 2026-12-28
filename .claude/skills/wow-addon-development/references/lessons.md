@@ -50,3 +50,10 @@ Add an entry after every report from the game that our checks should have caught
 - **What it was (reproduced with a stand-in, not seen in the game):** `ns.hangTooltip` counted with the width and the height of the game's tooltip to find a place with room. The client may hide both from addons once the tooltip has shown something hidden, such as an enemy in a fight. Then pointing at a small tracker or at "Auction" would have raised an error, again every 0.2 seconds.
 - **Why it got through:** the plan took both functions from the client's own code, which is allowed to count with hidden values, and says nothing of the line `SecretWhenAnchoringSecret` in their entries in the docs. `forever-api.md` already had that word for the widths of texts. The stand-in was kinder than the client again: it always told a number.
 - **Rule:** read the whole entry of a function in the docs, above all each line with `Secret`, and let the stand-in hide what the client may hide. See "Look up an API before using it" in `wow-addon-development`, and "Secret values" and "Tests" in `wow-addon-coding`.
+
+## 2026-12-28: two dungeons in one session
+
+- **Reported:** a tracker ran in Stratholme, the player went into the next dungeon without Reset, and everything stood under Stratholme. Asked for: that Reset is offered there or comes by itself. Still missing: the version, the language and the second dungeon.
+- **What it was (read in the code, not played in the game):** only the Reset button ended a session. Another dungeon was one more place in the same session, and the history names a session after the place with the most time.
+- **Why it got through:** it was built as planned. `mark-dungeons` had one dungeon for each session in mind, and its tasks and the walk through the game had only one too. Nobody asked what a second one does to the first, and no test played it.
+- **Rule:** play what a player does next, and not only once: the second dungeon, the second item, the second login. See "The end of a session" in `wow-addon-coding`, and step 22 of `in-game-test.md`.
