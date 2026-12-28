@@ -1,354 +1,157 @@
+## v0.0.17-alpha (unreleased)
+
+Many tooltips and notes in the game have new wording, and a few names have changed.
+
+- The loot list is now titled "Session Loot" instead of "Loot of This Session". In the options, "Trackers of This Character" is now "This Character's Trackers", and "Quest items left over" is "Leftover quest items".
+- If a session is still paused after you log in and its tracker is closed, the line in the chat now tells you which command opens it.
+- The tooltips of "Auction" now say that it's the market value before the auction house takes its cut. The price itself is the same.
+
+Coming from v0.0.16-alpha, `/reload` is enough. From anything older, restart the game.
+
+[How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth#report-a-problem).
+
+Pricing data from TradeSkillMaster (https://tradeskillmaster.com).
+
 ## v0.0.16-alpha
 
-For WoW Forever. **"TSM" is now called "Auction".** It is the same price as before: the market value from the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short. Point at "Auction", and a tooltip says what this price is and where it comes from.
+The "TSM" price is now called "Auction". It's still the market value from the addon TradeSkillMaster, under a name that says what it is.
 
-[Pricing data from TradeSkillMaster](https://tradeskillmaster.com).
+- Point at "Auction" in the price row, the large gold tracker or the loot list, and a tooltip explains the price and where it comes from.
+- Both switches in the options are now called "Auction prices". Your setting is kept.
+- The tooltip of a small tracker now opens beside it if there's no room above or below. Before, it could cover the tracker.
 
-If you update from v0.0.15-alpha, `/reload` is enough: this version has no new files. If you update from an older version, restart the game completely, because `/reload` may not load the files that have come since then.
+Coming from v0.0.15-alpha, `/reload` is enough. From anything older, restart the game.
 
-### The new name
-
-- **"Auction" stands wherever "TSM" stood:** in the price row, in the gold tracker, in the list of loot and in the tooltip of a saved session.
-- **Both switches are called "Auction prices" now.** Before, they were called "TradeSkillMaster (TSM)". They are in the same places, and your choice is kept.
-- **Nothing else about the prices has changed,** neither what counts nor what is saved.
-
-### Pointing at "Auction"
-
-- **A light strip and a tooltip** answer in the price row, in the large gold tracker, and in the list of loot on top and above the amounts. The tooltip says what the price is, what is left out or counts at its vendor price, and where the prices come from.
-- **In the price row the tooltip waits for a moment,** so that it does not come each time the mouse crosses the line. If you rest there on your way to a sign, it comes too.
-- **The small gold tracker and a saved session** tell you the same in the tooltips that they have already. So does the tooltip of the price row while no bag is open.
-- **Beside both switches** stands "Pricing data from TradeSkillMaster (tradeskillmaster.com)" while you can use them.
-
-### Tooltips of the trackers
-
-- **They find room now.** Where the tooltip of a small tracker has no room below or above it, it hangs beside it and does not cover it. This goes for the gold tracker and for the XP tracker.
-
-### What you should know
-
-- **Nothing in the game says that "Auction" was called "TSM" before.**
-- **Nothing shows that you can point at "Auction".** Apart from the two switches, the source of the prices is named only when you do. The game cannot open the address.
-- **The word is English** in every language of the game.
-- **In the gold tracker "Auction" does not mean gold from your own auctions.** That does not count there, as before.
-- **The tooltip of an item in the list of loot** does not say where its price comes from.
-- **No tooltip says** whether a price is that of your realm or of your region, or how old it is. Only the switches say that the cut of the auction house is not taken off.
-- **"Unpriced" in the tooltips** also means items that TSM does not know.
-- **The tooltip about "Auction" has no amount.** That stands beside the word, as before.
-- **The tooltip of the small gold tracker is about twice as high** with auction prices.
-- **The word is longer than the old one.** So the gold tracker is a little wider at large Text Sizes. Above a single separate bag both prices in the row can be about 1% smaller. In a few cases the signs of the row take one more line, and the row may then stand beside the bags.
-- **With the largest letters** the tooltip can lie over a part of the list of loot, if there is no room beside it.
-- **If the game hides the size of its tooltip from addons,** which it may do in fights and dungeons, the tooltip hangs at its usual place without looking for room, and can lie over a part of the window or of the price row.
-- **While a switch is gray,** only its tooltip says where the prices come from. Beside it stands the reason, or nothing while the gold tracker is off.
-- **The row at the top of the page "Price Row"** does not answer when you point at "Auction".
-
-### Install
-
-1. Download `Baggregate-v0.0.16-alpha-forever.zip` under Assets, not "Source code".
-2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
-3. Restart the game.
-
-To update, replace the old `Baggregate` folder with the new one. If you come from v0.0.15-alpha, type `/reload`. If you come from an older version, restart the game completely, see the top. Your settings, both histories, the places of dragged windows and the sessions in both trackers should be kept, and if you come from v0.0.15-alpha, the lists of loot too, within the limits that its section names. Only if you come from v0.0.10-alpha or older, what you chose in Filter and the side of the bag panel no longer count. After `/reload` a running session goes on, after a restart it is paused until you press Resume. If you come from v0.0.4-alpha or older, the tracker of a session opens once.
-
-### Problems
-
-Report them on the [Issues page](https://github.com/chesterkmr/bagworth/issues), if possible with the text of the Lua error or a screenshot. If loot or XP was counted wrongly, add a screenshot of its line in the chat. If an amount in the list of loot looks wrong, add a screenshot of the list with that line, and one of the line in the chat. If the value "Auction" in the gold tracker looks wrong, add a screenshot of the list with the line of the item, and one of the item's tooltip. If an item has a check although a quest still needs it, report the name of the item and of the quest. If a weapon or a piece of armor has "BoE" or the lock and its tooltip says something else, report the name of the item and what its tooltip says. If a price in the line "Auction" of the price row looks wrong, report the name of the item and what TSM's own tooltip says, and add a screenshot. If a tooltip about "Auction" covers something, or an error comes up while you point at it, add a screenshot or the text of the Lua error. If parts of the price row touch each other or stick out of it, add a screenshot, and say which "Size" and "Text Size" you have chosen in the game's options.
+Pricing data from TradeSkillMaster (https://tradeskillmaster.com).
 
 ## v0.0.15-alpha
 
-For WoW Forever. **The gold tracker now lists every coin and item that you loot, each with its time.** If you have the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short, it also shows what your loot is worth at the auction house. And in both trackers and both histories nothing touches any more.
+The gold tracker now keeps a list of every coin and item you loot, with the time. If you have the addon TradeSkillMaster, TSM for short, it also shows what your loot would bring at the auction house.
 
-After the update, restart the game completely: this version has new files, and `/reload` may not load them.
+- To open the loot list, click the small button in front of "Total" in the large tracker. For a finished session, click it in the gold history.
+- While your mouse is on the list or you've scrolled down, new loot waits so that nothing moves. "3 new" above the list tells you how much is waiting.
+- Only your last 20 sessions keep their loot list, all characters together, and a list holds 1,000 lines at most. Older lists and lines are deleted for good, but the totals still count everything.
+- If Reset doesn't save a session, for example because it's under one minute, its list is lost too. If the game crashes, you lose the lines since your last login or `/reload`.
+- Sessions you saved before the update have no list and no "TSM" value. One that's running or paused while you update goes on, but what you looted before isn't in its list and counts at its vendor price.
+- "TSM" is what you'd get if you sold everything with a TSM price at the auction house, before its cut, and the rest to a vendor. Soulbound and gray items count at their vendor price. You need TSM's desktop app for it.
+- Each item keeps the price it had when you looted it. Whatever you loot while TSM is off, has no prices or is switched off in our options counts at its vendor price for good.
+- To hide the second value, untick "TradeSkillMaster (TSM)" below "Gold tracker" in the options. That counts only for the character you're playing.
+- Coins, times and buttons in the trackers and histories don't touch each other any more, even with large letters or large sums.
 
-### The list of loot
+Restart the game after the update, because `/reload` may not load the new files.
 
-- **Click the small button in front of "Total"** in the large gold tracker. The window "Loot of This Session" opens: time, item, how many, and what they are worth, the newest on top.
-- **Click a session in the gold history** to see its loot. Click it again to close the list.
-- **Nothing moves while you read.** New loot waits, and "3 new" above the list says so.
-- **Point at an item** to see its tooltip.
-
-### The second value from TSM
-
-- **You need TSM and its desktop app.** If you have both, the second value is there after the update, without a click.
-- **It is what your loot brings** if you sell everything that has a price from TSM at the auction house, and the rest to a vendor. Soulbound and gray items count at their vendor price.
-- **It stands in a line of its own** in the gold tracker, in the list of loot and in the tooltip of a saved session. The large number, Total, the best session and the bars go by the vendor price as before.
-- **To switch it off,** type `/baggregate options` and click "TradeSkillMaster (TSM)" below "Gold tracker". This counts only for the character you are playing. The price row has a switch of its own.
-
-### Room in the windows
-
-- **Coins, times, buttons and the red X keep clear of each other** in both trackers and both histories, with large letters and large sums too.
-- **The number at the top stands in the middle,** and the last coins end where the bar ends.
-- **The red X in the histories is a little smaller.** It is as easy to click as before.
-
-### What you should know about the list
-
-- **A session keeps only its last 1,000 lines.** Older ones are gone for good. The window tells you only afterwards. The sums still count everything.
-- **Only the last 20 sessions keep their list,** all your characters together. When you save another one, the lowest of the others in the history loses its list for good. The one you have just saved always keeps it. Deleting a session brings no list back.
-- **If Reset does not save the session,** for example because it is under one minute, its list is lost too.
-- **Sessions from before the update have no list.** A session that is paused while you update goes on with its time and amounts, but what you looted before is not listed. The same goes for what you loot with an older version, if you install one in between.
-- **Gold from quests, sales, the mail, trades and auctions** is not in the list, and nothing in the list says so. It does not count in the gold tracker either.
-- **Loot that could not be counted is not listed.** Only the tracker and the word "Incomplete" at the saved session tell you about it.
-- **Where only coins count, as in Korean,** the list has only coins. The tracker says why, the list does not.
-- **An item whose price was still loading at Reset** has "--" in place of its amounts and is in no sum. The session then says "Incomplete", and nothing tells you that this item is the reason.
-- **The times are those of your computer's clock,** which can differ from the clock at the minimap.
-- **Your saved data gets larger,** by up to 1.2 MB for all your characters together and by up to 60 KB more for each of them. If the game crashes, the lines since your last login or `/reload` are lost, as the session is.
-
-### What you should know about the second value
-
-- **Prices stay as they were when you looted.** While TSM is off or has no prices, your loot counts at its vendor price in the second value, and that stays so. The tracker then says "TSM was off for some of the loot.", and at once if you update in the middle of a session that has items already.
-- **While the switch is off,** saved values from TSM are out of sight. They are back when you switch it on again.
-- **One odd price from TSM can make the sum huge.** It sets no record. A price that would lift the sum of a session above 100,000,000 gold does not count, and nothing says so.
-- **If TSM fails five times,** neither the gold tracker nor the price row asks it again until you log in or type `/reload`. Loot counts for these five times too, so the second price in the price row can go because of it. The second value stays in the gold tracker, but what you loot from then on counts at its vendor price in it, and the note that TSM was off comes.
-- **Older sessions have no value from TSM,** and nothing says why.
-- **With it the gold tracker is higher** and covers more of what is below it.
-
-### What else has changed
-
-- **The page "Baggregate" has a new order.** Text Size and Reset Position are at the top now, then come the bags and the trackers.
-- **Defaults on that page** also switches TSM in the gold tracker on again.
-- **The gold tracker can get wider while it is open,** with more than 88,888 gold and from 100 hours on.
-- **Every session in the gold history has a tooltip now.** Its last line says what a click does.
+Pricing data from TradeSkillMaster (https://tradeskillmaster.com).
 
 ## v0.0.14-alpha
 
-For WoW Forever. **Nothing in the price row touches any more.** Coins, words, signs, rings and the gear have clear room around them, with one price and with two, above combined and above separate bags. In v0.0.13-alpha coins could lie over the rings, and signs could stick out of the row.
+Fixed parts of the price row touching each other. In v0.0.13-alpha, coins could lie over the rings and signs could stick out of the row.
 
-If you update from v0.0.13-alpha, `/reload` is enough: this version has no new files. If you update from an older version, restart the game completely, because `/reload` may not load the files that have come since then.
+- The row is higher now and covers more of what's above your bags. At normal size, the 12 signs it has at first now take two lines above combined bags. With the game's interface at 100%, the row reaches the minimap from about 61 slots on instead of about 72.
+- The price row has a new background, flat and dark with a thin bronze border.
+- "TradeSkillMaster (TSM)", the switch for the second price, is now directly below "Size" on the page Price Row in the options.
 
-### The price row
+Coming from v0.0.13-alpha, `/reload` is enough. From anything older, restart the game.
 
-- **The same clear room** at every size and Text Size, and for large sums too.
-- **The price stands in the middle** below its name, and the gear in the middle of its line.
-- **The ground behind the row is new:** dark and flat, with a thin bronze line around it. The soft shadow and the darker spot behind the price are gone.
-
-### Switching the price from TSM off
-
-- **Click the gear at the right end of the row, then "Options".** The switch "TradeSkillMaster (TSM)" is now directly below "Size". Before, it was at the lower end of that page.
-- **It does the same as before,** and your choice is kept. The menu of the gear itself has no such switch.
-
-### What you should know
-
-- **The row is higher and stands a little further above the bags,** so it covers more of what is there. At size 100% and with normal letters, the 12 signs that are in the row at first now stand in two lines above combined bags, with one price and with two. Before, they stood in one line with a small price. Nothing in the game says so.
-- **The row reaches the minimap sooner.** With the game's interface at 100% it covers the lower edge of the minimap from about 61 slots in combined bags on. Before, it was about 72.
-- **With 121 to 130 slots in combined bags** and the game's interface at 100%, the row now stands left of the bags with one price too, and not only with two. With little room above the bags it also gets smaller sooner, and while the bank is open it lies over the upper left corner of the bags in a few more cases, nearly all of them on narrow screens.
-- **Large sizes can have one more line of signs:** above combined bags 125% with two prices, and 150% with one small price.
-- **Above a separate bag,** three types and three rarities now stand in two lines and no longer in one.
-- **Above a separate bag the letters can be smaller than before,** at sizes from 110% on and at large Text Sizes. With two prices from about 100 gold on, neither of the two settings makes them larger there.
-- **Point at the sign itself.** The free strips above and below it no longer count as the sign.
-- **Above a separate bag there is a narrow gap** between the types and the rarities. When the mouse crosses it slowly, the bags look normal for a moment.
+Pricing data from TradeSkillMaster (https://tradeskillmaster.com).
 
 ## v0.0.13-alpha
 
-For WoW Forever. **The price row can show a second price: the market value of your items, from the addon [TradeSkillMaster](https://tradeskillmaster.com), TSM for short.** It stands below the vendor price, for everything in your bags or for the sign that you point at.
+With the addon TradeSkillMaster, TSM for short, the price row now shows a second price: the market value of everything in your bags, or of the sign you point at.
 
-After the update, restart the game completely: this version has a new file, `TSM.lua`, and `/reload` may not load it.
+- You need TSM and its desktop app, because the prices come from there. If you have both, the second price is there right after the update. Otherwise its switch in the options is gray, and the note beside it says why.
+- It's the market value on your realm, or the average of your region if your realm has none. That's what sellers ask, and the auction house cut isn't taken off, so you'll usually get less.
+- The line "TSM" leaves out soulbound items, gray items and items without a TSM price. It can be lower than "Vendor" because of that.
+- New prices count after you log in or type `/reload`.
+- To get rid of the second price, untick "TradeSkillMaster (TSM)" on the page Price Row in the options.
 
-### The second price
+Restart the game after the update.
 
-- **You need TradeSkillMaster and its desktop app,** because the market values come from there. Without them the row stays as it was.
-- **If you have both, the second price is there after the update,** without a click. To switch it off, open the page "Price Row" in the game's options and click "TradeSkillMaster (TSM)".
-- **Two lines,** "Vendor" and "TSM", each with its price. The vendor price is the same as before. There is no sum of both.
-- **The line "TSM" leaves out** soulbound items, gray items and items without a price from TSM. So it can be lower than the line "Vendor". If nothing counts, it says "No price".
-- **A market value is what sellers ask,** not what buyers have paid. The cut of the auction house is not taken off, so you get less.
-- **It is the market value of your realm,** or the average of your region where that is missing. You cannot choose another price, and nothing says how old it is.
-- **New prices count** after you log in or type `/reload`.
-- **The row is higher with two prices** and covers more of what is above the bags. With many slots it stands left of the bags more often.
-- **Without prices from TSM** the switch is gray, and a note beside it says why. Your choice is kept.
-- **Defaults** on the page "Price Row" also switches the second price on again.
-- **The gold tracker and both histories** go on with vendor prices only.
+Pricing data from TradeSkillMaster (https://tradeskillmaster.com).
 
 ## v0.0.12-alpha
 
-For WoW Forever. **The tooltip "1 item is in a closed bag." is gone.** The price of a sign still counts all your bags, but only items in an open bag light up, and nothing says any more that some are in a bag that is not open. If none of the game's own bag windows is open, a tooltip still tells you why nothing lights up.
+The tooltip "1 item is in a closed bag." is gone from the price row. Items in closed bags still count in the price, but only those in an open bag light up.
 
-If you update from v0.0.11-alpha, `/reload` is enough: this version has no new files. If you update from an older version, restart the game completely, because `/reload` may not load the files that have come since then.
+Coming from v0.0.11-alpha, `/reload` is enough. From anything older, restart the game.
 
 ## v0.0.11-alpha
 
-For WoW Forever. **A slim price row above your bags takes the place of the bag panel "Sell Price".** Point at one of its signs, and the items of that type or rarity light up in your bags, with what they are worth.
+A slim price row above your bags replaces the bag panel. It shows the vendor price of everything in your bags. Point at one of its signs, and the items of that type or rarity light up in your open bags while the row shows what they're worth.
 
-After the update, restart the game completely: this version has three new files, `RowLayout.lua`, `Highlight.lua` and `PriceRow.lua`, and `/reload` may not load them.
+- Filter is gone, and whatever you had switched off in it counts again. If that was gray items, "Sell Price" is higher after the update.
+- You no longer see all rarities at once, and the bar and the pictures of your most valuable stacks are gone too.
+- To open the trackers, click the gear at the right end of the row.
+- You can't choose a side of the bags any more, and if you had dragged the panel to another one, that no longer counts. While no bag is open you can still drag the row anywhere, and the place you had chosen for that is kept.
+- Items without a vendor price light up too. They just don't add to the price.
+- An item counts for its type and for its rarity, so all the signs together come to more than "Sell Price".
+- The row has its own page in the options, called Price Row. You can set its size there, from 80% to 150%, and choose which of the 19 signs it shows. Seven are off at first, such as Left over, Key and BoE. "Open with the bags" has moved to this page, and your setting is kept.
+- The row covers what's above your bags, such as a part of the quest list. The coin at the top of the bags closes it. If there isn't enough room, the row gets smaller or moves beside the bags.
 
-### The price row
-
-- **It opens and closes with your bags,** directly above them. In the middle is what everything in your bags is worth to a vendor, on the left are signs for six types of items, on the right a ring for each rarity, and at the end a gear.
-- **Point at a sign:** its items glow in the open bags, the other slots go dark, and the row shows the name of the sign and what its items are worth.
-- **It ends when the mouse leaves the sign.** You cannot keep the glow while you go down into the bags. A click on a sign does nothing.
-- **Items without a price light up too,** and nothing says which ones they are. If none of them has a price, the row says "No sell price".
-- **Every item belongs to more than one sign,** at least to its type and its rarity. So the prices of all signs together are more than "Sell Price".
-- **The better the rarity, the smaller the hole in its ring.** The name of a rarity is there only while you point at its ring.
-- **With separate bags** there is one row above one of them. It shows the price of all of them.
-- **The row covers what is above the bags,** such as a part of the list of quests, and with many slots the lower edge of the minimap. What lies under it cannot be clicked. The coin at the top of the bags takes the row away.
-- **When the price needs more room,** for example from 1,000 gold on, the row gets higher. It gets lower again when it opens anew, when a bag opens or closes, or when you change a setting.
-- **Without room above the bags** it gets smaller by itself, down to 80%. If that is not enough, it stands left or right of them, and in rare cases over their upper left corner.
-
-### What is gone, and what counts again
-
-- **The bag panel is gone for everyone,** and there is no way back to it. You no longer see all rarities at once, and the bar and the pictures of the most valuable stacks are gone.
-- **Filter is gone, and what you had switched off counts again.** If you had switched gray items off, "Sell Price" is higher after the update. Nothing in the game tells you why. Nothing can be left out of the price any more.
-- **The trackers are behind the gear** at the right end of the row: click it, and then the tracker. That is one click more than before, and nothing on the row says so. Whether a tracker is open shows only in that menu.
-- **You cannot choose a side of the bags any more.** If you had dragged the panel to another side, that does not count any more. Without an open bag you can still put the row anywhere: drag it by its middle. The place that you had chosen for that stays. The row is wider than the panel was, so near the right edge of the screen it stands further to the left.
-- **Nothing flashes or glides any more** when the price changes.
-- **If you go back to v0.0.10-alpha,** your old choices in Filter and the side of the panel are still there.
-
-### Size and signs
-
-- **A second page in the game's options, "Price Row",** is below the page Baggregate. "Options" in the menu of the gear opens it, or the button beside "Price row" on the page Baggregate.
-- **Size:** 80% to 150%, for signs and letters together. The row never gets wider than your bags, so a larger one can have more lines. Text Size changes only its letters.
-- **Seven more signs** are not in the row at first: Left over, Key, Bags, Other gray items, Everything else, BoE and Soulbound. On this page you choose which of the 19 signs are in the row. You cannot change their order.
-- **Left over** lights up what has the check in your bags. It is no promise that you can throw these items away, and the row does not say so. Such an item is under Quest Items and Left over, not under its own type.
-- **"Open with the bags"** has moved to this page. If you had switched it off, it is still off.
-- **Defaults** on each page sets back only what is on that page. Reset Position puts the row back only if you have moved it without an open bag.
-- **Text Size** on the page Baggregate now shows a line of the gold tracker as its example.
-- **All of it counts for all your characters.**
+Restart the game after the update.
 
 ## v0.0.10-alpha
 
-For WoW Forever. **Weapons and armor in your open bags now show whether they are bound to you:** "BoE" if they bind when you equip them and are not bound yet, a small lock if they are soulbound.
+Weapons and armor in your open bags now show "BoE" if they bind when you equip them, and a small lock once they're soulbound.
 
-If you update from v0.0.9-alpha, `/reload` is enough: this version has no new files. If you update from an older version, restart the game completely, because `/reload` may not load the files that have come since then.
+- If a piece shows neither, it doesn't bind when you equip it, or the game hasn't told the addon yet. A "BoE" that's missing for that reason appears by itself.
+- Weapons and armor that start a quest or are left over from one have no mark.
+- The lock doesn't say whether boss loot can still be traded to your group for a while. Only the item's own tooltip does.
+- Both marks come and go with "Item signs" on the page Baggregate in the options. You can't switch them off alone.
 
-### "BoE" and soulbound
-
-- **"BoE"** in white, in the lower right corner of the item: the piece binds when you equip it, and it is not bound yet. You can still sell it to other players or give it away.
-- **A small lock** on a black disc, in the same corner: the piece is soulbound. "BoE" becomes the lock once the piece is bound, for example after you have worn it.
-- **No mark:** the piece does not bind when you equip it, or the game has not told yet how it binds. Nothing shows which of the two it is. In the second case "BoE" comes by itself if the piece binds when you equip it.
-- **Only weapons and armor have a mark.** Bags, recipes, mounts, the Hearthstone and everything else have none, also if they are bound. A weapon or a piece of armor has none either if it starts a quest or is left over from one, or if the slot holds more than one.
-- **A lock does not keep a vendor from buying the piece.** It only says that the piece is bound to your character.
-- **No mark tells you whether your group can still get a piece.** If loot from a boss can still be traded for a while, only its tooltip says so.
-- **Everyone has the marks after the update,** unless you have switched off "Item signs" on the page Baggregate in the game's options. They come and go with that switch. You cannot switch them off alone, or choose another corner or size.
-- **What the marks mean** is in the tooltip of that switch, below the signs.
-- **There are no marks** in the bank, in the bag panel and in addons that replace the game's bags.
+Coming from v0.0.9-alpha, `/reload` is enough. From anything older, restart the game.
 
 ## v0.0.9-alpha
 
-For WoW Forever. **Every item in your open bags now has a small round sign** that shows what kind of item it is. **Quest items that a finished quest has left** in your bags have a sign with a check.
+Every item in your open bags now has a small round sign for its type, such as a sword for weapons or a leaf for reagents, in a ring with the color of its quality. Quest items that a finished quest has left in your bags have a check instead.
 
-After the update, restart the game completely: this version has four new files, `ItemTypes.lua`, `GuardList.lua`, `Leftovers.lua` and `Signs.lua`, and `/reload` may not load them.
+- To see what each sign means, open the page Baggregate in the game's options and point at "Item signs". A click there switches all of them off, the check too.
+- Point at an item with a check, and the end of its tooltip tells you why it has one.
+- Quests you handed in before this update leave no check, except on items that start one of them.
+- Some items never get a check, for example those that several quests use, or what's left from a quest you can repeat.
+- The types are the game's own, so a few may surprise you. Juju Power counts as a quest item, and the Silver Skeleton Key has the vial of potions and food.
+- There are no signs in the bank or in addons that replace the game's bags.
+- If Simple Item Level writes its number into the same corner, our sign covers it. That addon can move the number.
+- When you point at a row of the bag panel, the other slots now go dark up to their edge.
 
-### Signs on your items
+**A check doesn't mean that you can throw the item away.** A later quest can still ask for it. Baggregate never sells, deletes or moves anything itself.
 
-- **The sign** is in the upper right corner of each item, in the game's own bags and in the keyring. There are ten: a key, "!" for quests, a sword for weapons, a shield for armor, a vial for potions and food, a leaf for reagents, a scroll for recipes, a backpack for bags, a coin for gray odds and ends, and a pouch for everything else.
-- **The ring around it** has the color of the item's quality.
-- **Everyone has the signs after the update.** To switch them off, use "Item signs" on the page Baggregate in the game's options. It counts for all your characters. It switches off all signs at once, the check too. You cannot choose another corner or size.
-- **What each sign means** is in the tooltip of that switch.
-- **The type is the game's own.** A few things have a sign you may not expect: Juju Power and Darkmoon cards count as quest items, and the Silver Skeleton Key has the vial.
-- **An item that starts a quest** has the "!", also if it is a sword or a recipe.
-- **There are no signs** in the bank, in the bag panel and in addons that replace the game's bags.
-- **If the addon Simple Item Level** writes its number into the same corner, the sign lies over it. That addon can move its number.
-
-### Items left over from a quest
-
-- **A light sign with a dark check** means that a quest you have done has left the item in your bags. Point at the item: the end of its tooltip says which quest it was.
-- **An item gets it** if it stays after you hand in a quest that asked for it, if it starts a quest that you have done, or if it was handed out for a quest or used in it.
-- **The check is no promise.** It only says where the item is from. A later quest can still ask for it, and only one of the three texts in the tooltip warns you of that. Whether you keep the item is your own decision. The addon never sells, deletes or moves anything.
-- **Quests that you handed in before the update leave no check,** except through items that start one of them: these have it.
-- **These never get a check:** 864 items on a list, nearly all because two or more quests name them or because they start a daily quest, what is left of a quest that can be repeated, what can be sold or is not bound to a quest, unless it starts one that you have done, an item that two quests have handed out to your character, and an item that was handed out for a quest if that is not certain. Nothing in the game says why.
-- **No item has a check** for five seconds after logging in, `/reload` or a loading screen, and while a failed quest without goals is in your log.
-- **While a quest in your log asks for the item,** offers it for use or has handed it out, the item has no check.
-- **If you get more of an item than was left over,** the check is gone until another quest leaves some of it.
-- **What is left over is noted for each character,** also while the signs are switched off.
-- **If you go back to v0.0.8-alpha,** the quests that you hand in there leave no check, except through items that start one of them.
-
-### The highlight in the bags
-
-- **Point at a row** and the other slots go dark up to their edge: the darkening now also covers the gold frame of quest items and the light of new items.
+Restart the game after the update.
 
 ## v0.0.8-alpha
 
-For WoW Forever. **A session is now named after the place where you spent the most time,** in the gold history too, and no longer after the place where you pressed Start. **Reset in the XP tracker now saves the session** to a history of its own and no longer throws it away.
+Reset in the XP tracker now saves your session to a history instead of throwing it away. And in both histories, a session is now named after the place where you spent the most time. Before, it was the place where you pressed Start.
 
-After the update, restart the game completely: this version has three new files, `Zones.lua`, `HistoryWindow.lua` and `XPHistory.lua`, and `/reload` may not load them.
+- The new History button in the large XP tracker opens the list, with the sessions of all your characters. Point at one to see how much of its XP came from kills, quests and other sources.
+- Reset saves a session only if it's at least one minute long and made at least 1 XP per hour. The line under the bar tells you if it wasn't saved.
+- XP sessions you reset before this update are gone. One you started before it is saved with "Unknown" as the place, the day of the Reset and only its last level.
+- The best XP per hour can change when you level up, because it's picked from sessions of at least 10 minutes that ended at your present level or up to 2 levels below it.
+- A sign in front of the name marks a dungeon, a raid or a battleground. A plus behind it, as in "The Barrens +", means that one of these was part of a session named after an open zone.
+- Waiting counts too. After an hour in a city and 40 minutes in a dungeon, the session is named after the city. Point at it to see up to three places with their times.
+- Sessions from before the update have no signs and no places. That includes one that's running or paused while you update.
+- If the game crashes, the sessions you saved since your last login or `/reload` are lost, in both histories.
 
-### Dungeons and other places, in both histories
-
-- **Only counted time decides the name.** If you wait an hour in a city for a group and are in the dungeon for 40 minutes, the session is named after the city. The day is still the one on which you pressed Start. Where you pressed it is no longer told.
-- **A sign in front of the name** marks a dungeon (a blue swirl), a raid (the same swirl in green) or a battleground (crossed swords). An open zone has none. Dungeon and raid differ only by color. If you cannot tell the two apart, point at the session: the tooltip has the word.
-- **A plus and a sign behind the name,** as in "The Barrens +", mean that a dungeon, a raid or a battleground was part of a session that is named after an open zone. A session named after a dungeon does not say in its row that you were elsewhere too, not even in a second dungeon.
-- **Point at a session** to see its places with their time: the one that names it, and up to two more with at least a minute. If only one open zone would be named, neither history shows any places: an XP session then shows its amounts without them, and a gold session has no tooltip, unless it is incomplete.
-- **"Other places"** is the time in all the rest, if it is a minute or more. Which ones they were is not saved. If a dungeon is among them, the row has no plus for it, and nothing names it. If only one open zone would be named, this line is missing too, even if you spent more than a minute elsewhere, in loading screens or where the game told no name.
-- **Loading screens** belong to no place. After many of them, for example in an evening of battlegrounds, "Other places" can appear although you were nowhere else.
-- **Runs are not counted.** Two runs of one dungeon are one place with one time. If you die and walk back, the time outside counts for the zone there.
-- **Which zone a dungeon lies in** is not told, because the game does not tell the addon. The wing is not told either where the game has one name for all of them, as in the Scarlet Monastery and Dire Maul.
-- **There is one best session for everything.** Dungeons and open zones are not compared apart, although they can bring very different amounts.
-- **If the game hides in a battleground or in a fight where you are,** that time counts as the open zone whose name it does tell, without a sign. If it tells no name at all, the time belongs to no place, like that of a loading screen. No session is lost by it.
-- **Sessions you saved before this update** have no sign and no places, also if they are named after a dungeon, and nothing in the window says why.
-- **A session that is running or paused during the update** counts as an old one until its Reset. So the first session of each tracker and character can lack its sign.
-- **One dungeon can have two names in the list,** such as "The Deadmines" in a session from before this update and "Deadmines" in a new one. The game itself has both.
-- **If you go back to v0.0.7-alpha** and let a session count there, it is an old one too after you update again: no sign, and the name of the place where you pressed Start. Sessions that are saved already keep their sign.
-
-### The XP history
-
-- **A new History button** in the large XP tracker opens it: your finished XP sessions in one list for all your characters, the one started last on top, each with its place, day, length, levels, character and XP per hour. Two characters with the same first name look alike.
-- **It opens only there.** While the XP tracker is small, closed or switched off, you cannot open it. If it is already open, it stays open when you make the tracker small or close it.
-- **It closes** with Escape, when you close the game's options, and when you lose control of your character, for example through fear, as the gold history does.
-- **The best XP per hour** stands at the top. It only counts sessions of at least 10 minutes whose last level is your present level or up to 2 below it, from any of your characters, because XP per hour grows with the level. All others stay in the list without a bar, however good they were.
-- **When you reach a new level,** the best number can get smaller, because the best session is then too far below your level. The list keeps it.
-- **The 10 minutes** are only named when you point at a session that is shorter, and in the window while there is nothing to compare. After Reset, the tracker says "Saved to the history." about a short session too, and not that it will never be the best one.
-- **One large quest** can still make a session of just over 10 minutes the best one, and nothing marks that. You can delete such a session.
-- **Point at a session** to see how much of its XP came from kills, quests and other sources, and why it is not compared. The red X deletes it, after a question.
-- **Rested XP is not kept,** and nothing in the history says so, although it makes a session faster. The sessions you save with this version will never show it.
-
-### Reset in the XP tracker
-
-- **The line under the bar** says "Saved to the history." or why the session was not saved: it was under one minute, nothing was counted, or it made less than 1 XP per hour. Pointing at Reset names only the first two reasons beforehand.
-- **XP sessions that you reset before this update are gone.**
-- **An XP session that you started before this update** is not lost. After Reset it stands in the history with the day of the Reset, "Unknown" as the place, and only its last level.
-- **If the game crashes,** the sessions saved since your last login, logout or `/reload` are missing from the history, as with gold.
-- **If you go back to v0.0.7-alpha,** it does not show your saved XP sessions, and its Reset throws the session away. After you update again, the saved ones are back.
-
-### The rest
-
-- **When you switch the XP tracker off,** its history closes too. What is saved is kept, but you can delete from it only after you switch the tracker on again. Switching one tracker off does not touch the history of the other.
-- **Text Size and Reset Position** on the options page count for both histories.
-- **On a small screen** there is no room for both trackers, both histories and the bag panel at once. The one you open last then lies over another. A click brings the other to the front, and you can drag them.
-- **The XP tracker is wider** in some languages, such as German, French and Russian, because of its third button, and so is its small window. In English it is wider only with very large text.
+Restart the game after the update.
 
 ## v0.0.7-alpha
 
-For WoW Forever. When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, neither could be seen.
+When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, neither could be seen.
 
-### The coin at your bags
+- A small button with a gold coin at the top of your bags, left of the X, now opens and closes the bag panel.
+- What you click there counts until you close the last bag. The next time, "Open with the bags" decides again. If you want the panel to stay closed, switch that option off.
+- With separate bags the coin is only on the backpack, and with an addon that replaces the game's bags there is none. The sticks of a controller skip it. `/baggregate` works in all of these cases.
+- The panel stays open or closed, as you left it, when you swap a bag or switch between combined and separate bags.
+- If no side of the bags has room, for example with the bank open, the panel still covers their top, but the coin and the X usually stay free now. If it does cover the coin, close it with Escape or `/baggregate`.
 
-- **A small button with a gold coin** is now at the top of your bags, left of the X. One click opens the bag panel, the next one closes it. While the panel is open, the button is pressed in and has a gold frame. After the update everyone has it, also with "Open with the bags" switched on, and there is no option to hide it.
-- **What you click counts until the last bag closes.** The next time you open your bags, "Open with the bags" decides again, and nothing in the game says so. To keep the panel closed for good, switch that option off.
-- **With separate bags** the coin is only on the backpack. If you close only the backpack, the coin is gone and the panel stays. It closes with the last bag, with Escape or with `/baggregate`.
-- **The sticks of a controller** skip the coin. Use the mouse or `/baggregate`. After `/reload` in a fight their steps to the side do land on the coin, until you log in or type `/reload` again.
-- **With an addon that replaces the game's bags** there is no coin. Another addon with a button of its own in the same place can cover the coin. `/baggregate` works in both cases.
-- **Its tooltip** says "Sell Price", like the title of the panel, and does not name Baggregate.
-
-### The bag panel
-
-- **When you swap a bag or switch between combined and separate bags,** the panel stays as you left it, open or closed. Before, "Open with the bags" decided then. If you take off the only bag that is open, the panel closes with it.
-- **When no side of the bags has room,** for example with the bank open, the panel still covers the top of your bags, but in line with their left edge and no longer with their right one. So the coin and the X stay free. With combined bags it now covers the menu of the bag's picture and most of the search field. A click on the coin takes the panel away. It now opens in front of the bags, which could cover its lower part before. The bags can still lie in front of it if a much larger amount or a larger text takes the last room, or if you open one more separate bag while it lies there: close it with the coin and open it again. A very wide panel, very large text, or bags that the game has made smaller can still make it cover the coin. Then close it with `/baggregate` or Escape.
+Restart the game after the update.
 
 ## v0.0.6-alpha
 
-For WoW Forever. **A right-click at the minimap now opens the options, and no longer the XP tracker.** Open the XP tracker with the XP button on the bag panel or with `/baggregate xp`. A click still opens the gold tracker. The options are new in this version.
+Baggregate has its own page in the game's options now, under AddOns. A right-click on Baggregate at the minimap opens it, and no longer the XP tracker. To open that, use the XP button on the bag panel or `/baggregate xp`.
 
-### The options page
+- `/baggregate options` and the last entry in the menu of Filter open the page too.
+- You can stop the bag panel from opening with your bags, choose how items stand out when you point at a row, and set the text size of the panel, the trackers and the history.
+- You can switch off each tracker for the character you're playing. What you loot or gain in XP during that time is never added later. A session you had is paused and kept, and once the tracker is on again, it waits for you to press Resume.
+- Reset Position puts the windows back to where they stood at first. It asks first, because the places you chose are lost.
+- When you close the game's options, the game also closes your bags, the bag panel and the history.
 
-- **Where it is:** in the game's options, under AddOns, as the page Baggregate. `/baggregate options`, the new last entry in the menu of Filter, and a right-click on the entry at the minimap open it too.
-- **In a fight** these three do not open it. The chat says so, and the page does not open by itself later. Through the game's own menu it should still open.
-- **The search** in the game's options does not find these settings.
-- **Nothing changes until you touch a setting,** apart from the right-click and the new entry in Filter.
-- **Closing the game's options** also closes your bags, the bag panel and the history. If nothing was open, the game's menu appears. The game does this after every page of its options.
-
-### Settings
-
-- **Open with the bags** can be switched off. Then you open the bag panel with `/baggregate`. It still closes with the bags.
-- **Item highlight** is how the items of a row stand out in your bags while you point at it: Glow as before, Strong glow, White frame, Only darken the rest, or Off. With Off, nothing says any more that some of the items are in closed bags.
-- **Text Size** sets the text of the bag panel, the menu of Filter, the trackers and the history. It replaces the game's Text Scale there, unless you leave it at "Same as the game". Tooltips and the boxes that ask keep the game's size, and the page itself does not grow.
-- **Gold tracker** and **XP tracker** can each be switched off.
-- **What counts for whom:** the two tracker switches count for the character you are playing, all other settings for all your characters.
-
-### A tracker that is switched off
-
-- **Its button, its window and its part of the entry at the minimap are gone,** and nothing is counted. What you loot or gain in XP in that time is never added later.
-- **Its session is paused and kept.** Only the options page mentions it, and no line in the chat reminds you of it.
-- **Without the gold tracker** the history cannot be opened. It is kept. A click at the minimap then opens the XP tracker, and with both trackers off the bag panel.
-- **When you switch it on again,** its window opens at once if it was open before. The session stays paused, and nothing is counted until you press Resume. The page says "Your session is paused." beside the switch, except for an XP session at level 60.
-
-### Reset Position and Defaults
-
-- **Reset Position** moves the bag panel back to where it stood at first for all your characters, and the trackers and the history for the one you are playing. The places you chose are lost. It asks first.
-- **Defaults** sets everything on the page back, the tracker switches only for the character you are playing. Filter, window places, sessions and the history stay. It asks first.
-- **"All Settings"** in the question of the game's own Defaults button resets this page too, without naming Baggregate.
+Restart the game after the update.
