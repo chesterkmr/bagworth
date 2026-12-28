@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Baggregate
-## Notes: Vendor value of your bags, by item type and quality.
+## Notes: Vendor price of everything in your bags, plus your gold and XP per hour.
 ## Author: chesterkmr
 ## Version: @project-version@
 ## Category: Inventory
