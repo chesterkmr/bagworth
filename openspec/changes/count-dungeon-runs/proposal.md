@@ -22,7 +22,7 @@ Ten runs of a dungeon are one long session today, so nobody sees whether the sho
 - A run lasts from its first entering to its last leaving, without pauses. The way back after a death is part of it, the time between two runs is not. That time is shown apart, or the runs would look better than the hour.
 - Its gold is what you have looted between the two, by the vendor price. An item whose price comes late still belongs to its run.
 - The run that goes on when you press Reset is kept, but does not count for average and best.
-- Only dungeons. No raids, no battlegrounds, and nothing counts while the tracker is paused. But a reset is noticed during a pause too, or two runs would become one.
+- Only dungeons. No raids, no battlegrounds, and nothing counts while the tracker is paused. But a reset is noticed during a pause too, or two runs would become one. **Another dungeon ends the session and begins a new one** (`split-sessions-at-dungeons`), so the runs of a session are all of one dungeon. The run that goes on at that door ends with its session.
 
 **The rules for the hour**
 - **A wrong count is worse than none.** So the first version tells only what the addon has seen: which dungeon, how often, how long ago. It does not say "2 left" or "next in 12:40" while nobody knows how the game counts.
@@ -30,7 +30,7 @@ Ten runs of a dungeon are one long session today, so nobody sees whether the sho
 
 **The first version:** step one, for the running session and in the tooltip of a saved one. **Later:** step two, a list of all runs, runs in the XP tracker, gold per hour at the limit.
 
-Not part of this change: resetting by a click, starting a session by itself, routes, bosses, and the time that others in the group need.
+Not part of this change: resetting by a click, starting a session when none runs, routes, bosses, and the time that others in the group need.
 
 ## What the player loses or is not told
 
@@ -43,20 +43,20 @@ Not part of this change: resetting by a click, starting a session by itself, rou
 | Need | State |
 |---|---|
 | Which dungeon | Read by the owner in Dire Maul: `GetInstanceInfo()`. Leaving is not looked at yet, task 1.1 of `mark-dungeons` |
-| **The place can be old for up to three seconds** after a loading screen | Recorded for the text of the zone. Whether it holds for the name of the dungeon is not known. `Zones.lua` reads only at the event, so a run could begin at the wrong place. It has to look again a moment later |
+| **The place can be old for up to three seconds** after a loading screen | Recorded for the text of the zone. Whether it holds for the name of the dungeon is not known. With `split-sessions-at-dungeons` both trackers ask again after one and three seconds, so a run can begin up to three seconds late |
 | "... has been reset." | Recorded outside, as a system message. Inside a dungeon such messages can be hidden. Whether others in the group get it: not known |
 | The refusal | Seen by another addon, as a system message, not as red text |
 | Whether the five count for each dungeon or for all together, for the character or the account, from entering or from leaving | **Not known.** Blizzard's text says "each dungeon". Two addons assume all together. One case speaks for the hour beginning at leaving, or at the reset seconds later |
 
 ## What is saved
 
-- With the running session: a short entry per run, with name, start, length and gold. About 60 characters, so 20 runs are 1,200. The history keeps them with the session.
+- With the running session: a short entry per run, with name, start, length and gold. About 60 characters, so 20 runs are 1,200. The history keeps them with the session. The session knows its last dungeon already, in its field `dungeon`. That does not tell runs apart.
 - For step two: the entries of the last hour, for the account, because nobody knows yet for whom the game counts. v0.0.15-alpha ignores both. A session that it has counted in between shows its runs with a gap, and the next login has to notice that, as for the single lines.
 
 ## Together with other changes
 
 - **It replaces a decision of `mark-dungeons`:** "Counting runs, a list of runs, the hourly limit on instances" was left out there, and number 8 of its assumptions says "Runs are not counted. Two runs of one dungeon in a session are one place." The places of a session stay as they are: the time outside still belongs to the zone outside.
-- Reading the place a second time also helps the places in both histories. It could be a small fix of its own, before this.
+- **`split-sessions-at-dungeons` comes first.** It brings the second reading of the place, the last dungeon of a session and the function that saves a session without Reset. Its rule is the same as here: one run never becomes two.
 - `count-kills-since-drop` could say "9 runs since the last one" in dungeons, once runs exist. `show-repair-costs` and `sum-loot-per-item` add to the same saved session, and each needs the same care for older versions.
 
 ## Capabilities
@@ -81,7 +81,7 @@ Not part of this change: resetting by a click, starting a session by itself, rou
 ## Assumptions to confirm
 
 1. A run of less than a minute is no run for average and best, and both stand there from the second finished run on.
-2. If you visit two dungeons in turn, each has its own runs and its own average.
+2. If you visit two dungeons in turn, each has its own session, with its own runs and its own average. Only a session from before that update can hold two.
 
 ## For the designer
 
