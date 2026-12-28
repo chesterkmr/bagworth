@@ -1,0 +1,65 @@
+## Purpose
+
+Remembers where the player has gathered herbs, ore and fish from pools, so that the hollow beam can lead back there later.
+
+## ADDED Requirements
+
+### Requirement: Places come from own gathering
+Every herb and every ore vein that the player gathers in the open world SHALL be remembered with its kind, its name and the spot where the character stood, for all characters of the account, also while both switches are off. It SHALL work in every language of the game. Skinned animals, herbs and ore out of corpses, chests and other objects SHALL NOT be remembered, and nothing in dungeons, raids and battlegrounds.
+
+#### Scenario: Switches off
+- **WHEN** both switches are off, and the player picks a Peacebloom
+- **THEN** the place is remembered
+
+#### Scenario: Another character
+- **WHEN** the player gathers with one character and logs in with another one that has the same profession
+- **THEN** the hollow beam leads there too
+
+#### Scenario: Gathering is interrupted
+- **WHEN** the player starts to gather, moves away before it is done and opens a chest nearby
+- **THEN** nothing is remembered
+
+#### Scenario: Skinning
+- **WHEN** the player skins a wolf beside a herb
+- **THEN** nothing is remembered
+
+#### Scenario: Gathering in a fight
+- **WHEN** the player gathers a herb while in a fight
+- **THEN** the place is remembered, unless the game hides its name, and no error comes
+
+### Requirement: Fishing pools are remembered where the player stood
+A pool SHALL be remembered when the player has pointed at it with the mouse, with a fishing pole in hand, and catches something there within two minutes and ten yards that is typical of pools. Its place SHALL be where the player stood.
+
+#### Scenario: Pool
+- **WHEN** the player points at an Oily Blackmouth School, casts and catches an Oily Blackmouth
+- **THEN** the pool is remembered with its name
+
+#### Scenario: Open water
+- **WHEN** the player fishes without having pointed at a pool
+- **THEN** nothing is remembered
+
+#### Scenario: The bobber
+- **WHEN** the player points only at the bobber
+- **THEN** nothing is remembered
+
+### Requirement: One spot is one place
+Two of one kind and name within 10 yards SHALL be one place. Gathering there again SHALL NOT make a second one.
+
+#### Scenario: Several hits on one vein
+- **WHEN** a vein is mined four times until it is gone
+- **THEN** there is one place
+
+#### Scenario: Two herbs close together
+- **WHEN** a Peacebloom and a Silverleaf are gathered 5 yards apart
+- **THEN** there are two places
+
+### Requirement: The list has an end and survives damage
+At most 5,000 places SHALL be kept. With one more, the one that was not gathered for the longest time SHALL go. A damaged entry SHALL be dropped without touching the others and without an error.
+
+#### Scenario: Full list
+- **WHEN** 5,000 places are remembered, and a new one is gathered
+- **THEN** 5,000 are remembered, with the new one
+
+#### Scenario: Damaged entry
+- **WHEN** one entry of the saved list cannot be read
+- **THEN** all others are there after the login

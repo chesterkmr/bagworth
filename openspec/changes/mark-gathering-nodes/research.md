@@ -80,3 +80,64 @@ The page of Lueur, how Forever Loot Sparkles : Herbs & Ores avoids the trouble w
 7. github.com/Gethe/wow-ui-source, branch `forever`, 1.60.1 (71619), below `Interface/AddOns/`
 8. github.com/Ketho/BlizzardInterfaceResources, branch `forever`, `Resources/`
 9. github.com/Stanzilla/WoWUIBugs/issues/894
+
+# Read for the plan, 2026-12-28
+
+By `planner`, with the same marks. Nothing was run in the game by us. No code was taken from any of these sources.
+
+## How a herb or a vein is told from other objects
+
+- C, the client's own table [LockType](https://wago.tools/db2/LockType?build=1.60.1.71619): a lock of type 2, Herbalism, has the cursor `GatherHerbs`, and one of type 3, Mining, the cursor `Mine`. So the cursor over a node says its kind, in every language and also for nodes that are new in this client.
+- C [7]: `SetUnitCursorTexture(texture, unit, style, includeLowPriority, preferGamepadIcon)` puts that picture into a texture (`UnitDocumentation.lua:595`, no `Secret` line). The game does it itself for the icon on a nameplate (`Blizzard_NamePlates.lua:202`).
+- R: reading the picture back works on this client, and it comes as a file number, a path or an atlas (README of `alaz-gtn/FarmGod`, after a correction in the game). NodeGlint (MIT) and more than twenty other addons on GitHub tell the kind that way. **U: on 71619 by us.**
+- C, W `profession.lua:16`, build 70425: the number of an object comes as plain text. `PLAYER_SOFT_INTERACT_CHANGED` told `GameObject-0-6783-1-5-1731-...` for a Copper Vein, and 1731 is its number in the original game too. R: `UnitGUID` gives it as well (GatherLog, FarmGod). C [7]: the docs mark `UnitGUID` as hidden for whoever is not a player (`SecretPredicatesDocumentation.lua:130-133`), so in a fight it may be. W is named under "Loot messages" in `forever-api.md`.
+- C [1]: `UnitExists("softinteract")` is false for an object and true for an NPC, `UnitIsGameObject` is true for an object.
+- R (`Bajtlamer/titan-gathered-forever-v3`, `plans/plan-herb-sparkle.md`): asking a nameplate for its edges raises an error. **So nothing that hangs on a plate may be measured.**
+
+## What was gathered
+
+- C, the client's tables SpellEffect and SpellName, build 71619: the spells that open such a lock are 2366, 2368, 2369, 2371, 3570, 11993 and 1312650 (Cultivation) for herbs, and 2575 to 2579, 3564, 10248 and 1264639 for ore. Herbs and ore out of a **corpse** have spells of their own, 1235236 and 1235230, with the effect of skinning.
+- C, W `profession.lua:138-193`: `UNIT_SPELLCAST_SENT` told "player", "Copper Vein", an ID and 2576. 3.4 seconds later `GetLootSourceInfo(1)` gave the vein. Each hit on a vein is a cast and a loot of its own. The target of the event is nil for a spell without one.
+- C (`timemir/pagle-addon`, `probes/fishing-signals/results/2026-10-11-build70338-report.md`): `LOOT_READY` came for each of 15 catches, `LOOT_OPENED` only for 2.
+
+## Fishing pools
+
+From `jPee2k/wow-addon__one-key-fishing` (MIT), `docs/research/fishing-pools-research.md`, looks in the game on 2026-11-06 and 2026-12-17:
+
+- C: the loot of a pool has the bobber as its source, object 35591, like open water. Pagle's 15 catches say the same.
+- C: the Interact Key never picks a pool, only the bobber. That settles the "one source" above.
+- C: **the only thing that names a pool is the tooltip under the mouse.** `C_TooltipInfo.GetWorldCursor()` gave type 4, one line, "Oily Blackmouth School", without a number, at the event `WORLD_CURSOR_TOOLTIP_UPDATE`, before the cast and while fishing.
+- C: `UnitPosition("player")` gave -6846.10, -4874.30, 0, 1 in Tanaris, in yards. The pool lay 16.0 yards in front of the character.
+- Items that come from pools, by that file: 21071, 21153, 7070, 7080, 7079, 20708, 21113, 21150, 21228, 20709, 21114, 21151, 3820, 19807 nearly only from them, and 6358, 6359, 13422, 6522 from open water too. 251524 is the fish of a pool that is new in this client. All 19 are in the client's table ItemSparse.
+
+## Pin, tracking and settings
+
+- C [1]: a height that is set with a pin is stored and read back, and the marker ignores it.
+- C [7] `SuperTrackedFrame.lua:71-90`: the game's own marker has no brightness in the states Invalid and Disabled. C [3]: since 71037 the state is always Invalid. So the game draws nothing of its own at our place.
+- C [7] `SuperTrackedFrame.lua:285-291`: at `NAVIGATION_DESTINATION_REACHED` the game writes "Reached destination" and ends the tracking of a map pin. C [1]: standing on the node the event did not come.
+- C [7] `QuestUtils.lua:426-443`: the game tracks a new quest by itself only while nothing is tracked.
+- C [7] `Accessibility.lua:190-207`: the option "Interact Key Icons" writes `SoftTargetIconGameObject` too. C `Blizzard_Gamepad/Core.lua:15-31`: with the interface for gamepads the game sets all these settings for the time being, by `SetTempCVar`.
+- C [1]: from an addon the three settings could be written at logout, and events about it came late, also in the next login before `PLAYER_LOGIN`.
+
+## Nodes with something expensive in them
+
+- C, two public collections for this client, both MIT, that agree: `byWulf/wow-should-i-grab`, `tools/veins.txt` and `herbs.txt`, read by its author from Wowhead's pages for Forever on 2026-12-26, and `ATTWoWAddon/AllTheThings`, `.contrib/.db/forever/professions/mining.lua:413-520, 719`. "In 100" is for one loot. A vein is looted several times.
+
+| Node | Number | Finds |
+|---|---|---|
+| Black Lotus | 176589 | The lotus itself, 13468 |
+| Rich Thorium Vein | 175404 | Arcane Crystal, 12363: 3.3 in 100, of 44,363 |
+| Ooze Covered Rich Thorium Vein | 177388 | The same. It is counted with the row above |
+| Heavy Thorium Vein, new in this client, Mount Hyjal | 566779 | Fel Crystal, 248819: 2.7 in 100. Torbernite, 248820: 2.2 in 100, of 4,782 |
+| Small Thorium Vein, Ooze Covered Thorium Vein | 324, 150082, 176643, 123848 | **No Arcane Crystal,** in neither collection. The first leaves out what is below 0.2 in 100. In other versions of the game these veins do give it |
+| Dark Iron Deposit | 165658 | Blood of the Mountain: 0.6 in 100 |
+
+- C: all numbers of the table exist for Forever in Wowhead's service for tooltips, read on 2026-12-28.
+- C, Blizzard's hotfixes of 2026-12-17: Gromsblood, Golden Sansam, Dreamfoil, Mountain Silversage, Plaguebloom, Icecap, Black Lotus, Demonsage and Marefoil "have a 1-3% chance to also contain 1 bonus Black Lotus" ([forum](https://us.forums.blizzard.com/en/wow/p/31374554), read in excerpts).
+- R: Demonsage and Marefoil gave Death Lotus, 248822, in 8 of 100, by the wiki only with an enchantment on the gloves. It is a part of flasks.
+- **U: what any of this costs on a realm.** No source for prices was read. That Black Lotus and Arcane Crystal are expensive is the owner's word, that Fel Crystal is comes from its part in the same kind of recipe (O).
+- U: how long a Black Lotus takes to come back on this client.
+
+## Cost
+
+Our own measurement on a PC, LuaJIT without its compiler, whole list each time: finding the nearest of 1,000 places takes 0.02 ms, of 5,000 0.08 ms, of 26,000 0.4 ms. The game's Lua is slower. 5,000 places as texts are about 255 KB.
