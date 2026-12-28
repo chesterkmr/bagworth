@@ -17,7 +17,7 @@ Ready to copy, for tasks 3.1 and 3.2. They need no code, so both can also be don
 
 **Under "Defaults the owner has not confirmed", at the end:**
 
-- `split-sessions-at-dungeons`, "Assumptions to confirm": 27, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, for the same reason. Numbers 1 to 20 are what the player loses or is not told. The main ones: there is no common sum any more for an evening through several dungeons, no switch and no way back (1). The first dungeon after the open world begins a new session too (2). A second run of the same dungeon stays in the same session (4). Every dungeon takes one of the 20 places for loot lists (5). A session with nothing counted is dropped without a word (6).
+- `split-sessions-at-dungeons`, "Assumptions to confirm": 27, and with them the design in `mockup.html` and `build-sheet.md`. Settled without asking, for the same reason. Numbers 1 to 20 are what the player loses or is not told. The main ones: there is no common sum any more for an evening through several dungeons, no switch and no way back (1). The first dungeon after the open world begins a new session too (2). A second run of the same dungeon stays in the same session (4). Every dungeon takes one of the 20 places for loot lists (5). A session with nothing counted is dropped, and only the tracker says so, for five minutes (6).
 
 **Under "Archiving",** in the first paragraph: `save-unpriced-sessions` as the twentieth, "and `split-sessions-at-dungeons` as the twenty-first and last", and "By the last of them all twenty-one were archived in this order in a throwaway copy on 2026-12-28, and the result was valid in strict mode." After the table of `save-unpriced-sessions`, before "By hand after archiving":
 

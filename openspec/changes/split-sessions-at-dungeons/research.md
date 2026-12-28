@@ -45,7 +45,7 @@ No complaints were found in forums, only one ticket of Skada about it breaking a
 - `StaticPopup_Show` has no check for a fight (seen, `StaticPopup.lua:309-440`). It shows nothing during a cinematic (`:1055`), nor to the dead without `whileDead` (`GameDialog.lua:907`), and there are four boxes. Blizzard's file guards against what boxes of addons leave behind (`:94-104`, seen). One addon page lists the call as a common cause of taint (reported).
 - At a hearthstone within Kalimdor `GetInstanceInfo()` answered at `PLAYER_ENTERING_WORLD`, and `ZONE_CHANGED_NEW_AREA` came 0.15 seconds later (recorded, build 70425, https://github.com/DomenikIrrgang/wowlua, `crates/wowlua-engine/tests/client/scenarios/hearth.lua:186-490`). That does not show whether the name is new after a dungeon.
 - forever-run-tracker reads it there without a delay (seen). Others wait 0.5 seconds (Nova, Nibbelz) or ask again after 5 seconds (Recount).
-- **The text of the zone can be old for up to three seconds** (recorded, `research.md` of `count-dungeon-runs`, "Old text of the zone"). An old reading can only delay a cut and never cause a false one, because the old place is the last dungeon or outside (concluded).
+- **The text of the zone can be old for up to three seconds** (recorded, `research.md` of `count-dungeon-runs`, "Old text of the zone"). While a session runs, an old reading can only delay a cut and never cause a false one, because the old place is the last dungeon or outside (concluded). For a click on "Start" in a pause that does not hold, see decision 4 in `design.md`.
 
 ## Loot around the change
 
