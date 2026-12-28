@@ -1,3 +1,11 @@
+## v0.0.18-alpha (unreleased)
+
+Baggregate now asks the game less often for items that are still loading, both in your bags and in the gold tracker.
+
+Coming from v0.0.17-alpha, `/reload` is enough. From anything older, restart the game.
+
+[How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth#report-a-problem).
+
 ## v0.0.17-alpha
 
 Reset in the gold tracker now saves a session of at least one minute even if no vendor buys anything you looted, for example only quest items. Before, it was thrown away together with its loot list. Sessions you've already lost that way can't be brought back.
@@ -8,8 +16,6 @@ Reset in the gold tracker now saves a session of at least one minute even if no 
 - If a session is paused after you log in and its tracker is closed, the chat message now tells you which command opens it.
 
 Coming from v0.0.16-alpha, `/reload` is enough. From anything older, restart the game.
-
-[How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth#report-a-problem).
 
 Pricing data from TradeSkillMaster (https://tradeskillmaster.com).
 
