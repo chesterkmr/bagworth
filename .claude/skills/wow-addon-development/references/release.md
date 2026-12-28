@@ -76,7 +76,7 @@ Everything else on GitHub is done with `gh`, not by clicking on github.com, as t
 
 ## Each release
 
-1. `writer` writes or finishes the section for the version at the top of `CHANGELOG.md`, by the skill `wow-addon-writing`, and takes "unreleased" out of its heading. The brief names the version, the commits since the last tag, and what the owner decided. The section links to "Install" and "Report a problem" in README.md in place of sections of its own. The first release after `v0.0.16-alpha` takes "Install" and "Problems" out of the section of that version, because the whole file is the release text and they name the old zip. Sections older than about ten versions can go.
+1. `writer` writes or finishes the section for the version at the top of `CHANGELOG.md`, by the skill `wow-addon-writing`, and takes "unreleased" out of its heading. The brief names the version, the commits since the last tag, and what the owner decided. In place of sections of its own it has the links to "Install" and "Report a problem" in README.md. They move there from the section before, because only the newest one has them. Sections older than about ten versions can go.
 2. Only for the first release: let "Install" in README.md point to the zip on the Releases page.
 3. Run `luacheck .` and every test in `tests/`.
 4. The user completes the smoke test. List anything untested, and name each open in-game check that concerns the player's amounts or data. Both go to the user only.

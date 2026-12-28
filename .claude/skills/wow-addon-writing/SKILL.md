@@ -11,7 +11,7 @@ Read [references/examples.md](references/examples.md) before the first draft. It
 
 One developer tells other players what's new. The text is short and specific, and the player can do something with it. Before you keep a sentence, ask whether you would say it in guild chat to somebody who wants to know what the update does.
 
-Our older texts are correct and far too long. The release text of v0.0.16-alpha takes 1,037 words for a new label and a tooltip. Better wording doesn't fix that. Most of it shouldn't be there.
+Our older texts were correct and far too long. In CHANGELOG.md up to commit 163ecdb, the release text of v0.0.16-alpha took 1,037 words for a new label and a tooltip. Better wording wouldn't have fixed that, because most of it shouldn't have been there. The file was rewritten on 2026-12-28.
 
 ## Decide what stays out, before writing
 
@@ -39,7 +39,7 @@ They come from the brief, the diff, the specs or the code, and from nowhere else
 
 Start a bullet with what the player sees, or with Fixed, Added, "X now" or "X no longer". One fact per bullet is enough. If there's a second sentence, it gives a reason or tells the player what to do.
 
-Don't start bullets in bold. All 186 in CHANGELOG.md up to v0.0.16-alpha do, and you notice it before you've read a word. Use bold at most once per release section, for something that breaks or gets lost.
+Don't start bullets in bold. In CHANGELOG.md up to commit 163ecdb all 186 did, and you noticed it before you'd read a word. That was corrected on 2026-12-28. Use bold at most once per release section, for something that breaks or gets lost.
 
 Leave out headings while a section has fewer than eight bullets, and never put one above fewer than about four. Contractions are fine. Write whole sentences and keep the because, so and when in them, since a row of fragments is harder to follow than one long sentence. Let one bullet have five words and the next one thirty if that's what they need. Don't vary them just to vary them.
 
@@ -73,7 +73,9 @@ One hit of anything above may stand. Act when it repeats. If a text is already g
 
 ### Changelog and release text
 
-The first sentence is the biggest change for the player, then come the bullets. Every section ends with a line on updating (`/reload` or restart, from which version) and links to "Install" and "Report a problem" in README.md, as full addresses (it isn't in the zip). The lengths are a guide: never cut a warning about a loss.
+The first sentence is the biggest change for the player, then come the bullets. Every section ends with a line on updating (`/reload` or restart, from which version). The lengths are a guide: never cut a warning about a loss.
+
+Only the newest section has the links to "Install" and "Report a problem" in README.md, because the whole file is shown on one page. Whoever writes the next section moves them there. They are full addresses, since README.md isn't in the zip.
 
 Leave released sections as they are unless the brief says otherwise.
 

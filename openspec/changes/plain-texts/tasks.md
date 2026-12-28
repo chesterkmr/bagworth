@@ -14,10 +14,10 @@
 
 ## 2. The docs of the project
 
-- [ ] 2.1 `.claude/skills/wow-addon-design/SKILL.md`, "Prices from another addon": pointing at "Auction" says what the price is, that the cut of the auction house is not taken off, and where it comes from, in place of "that it is no promise". `references/ui-templates.md` there: "This Character's Trackers". Verify neither quotes an old text any more
-- [ ] 2.2 `.claude/skills/wow-addon-development/references/in-game-test.md`: line 34 with text 13, line 54 with text 3. Verify a search for the old texts finds nothing in `.claude/`
-- [ ] 2.3 "Ten" becomes "seven" for the lines that may name TradeSkillMaster: in CLAUDE.md at `tests/own_frames.lua`, and in `.claude/skills/wow-addon-coding/SKILL.md` under "Tests", where the list is then also from `texts.md` of this change. Verify the number is that of the list
-- [ ] 2.4 `openspec/open-points.md`. Verify each part is there:
+- [x] 2.1 `.claude/skills/wow-addon-design/SKILL.md`, "Prices from another addon": pointing at "Auction" says what the price is, that the cut of the auction house is not taken off, and where it comes from, in place of "that it is no promise". `references/ui-templates.md` there: "This Character's Trackers". Verify neither quotes an old text any more
+- [x] 2.2 `.claude/skills/wow-addon-development/references/in-game-test.md`: line 34 with text 13, line 54 with text 3. Verify a search for the old texts finds nothing in `.claude/`
+- [ ] 2.3 "Ten" becomes "seven" for the lines that may name TradeSkillMaster: in CLAUDE.md at `tests/own_frames.lua`, and in `.claude/skills/wow-addon-coding/SKILL.md` under "Tests", where the list is then also from `texts.md` of this change. Verify the number is that of the list. The word in CLAUDE.md is still open, because it is left to the owner
+- [x] 2.4 `openspec/open-points.md`. Verify each part is there:
   - Under "What comes next" a point 12 for this change: ordered on 2026-12-28, what it is in two sentences, that groups 1 and 2 are built, and that group 3 waits for a release
   - Below it, as found by the audit and not part of this change: `ns.toEntry` (`Earnings.lua:437-440`) goes only by the vendor price. If nothing that was looted has one, Reset throws the session and its loot list away with "Not saved: nothing was counted.", even while "Auction" shows gold. Found by reading, tried by nobody
   - Under "Defaults the owner has not confirmed" a line for the 12 assumptions of this change, with 1 to 8 as what a player no longer reads

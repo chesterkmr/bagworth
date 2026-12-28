@@ -1,6 +1,6 @@
 # Examples from our own texts
 
-The "before" lines are real, with the place they come from. The "after" lines were written on 2026-12-28 and are not in those files.
+The "before" lines are real, with the place they come from. Whatever is quoted or counted from `CHANGELOG.md` in here is from its version of commit 163ecdb, before it was rewritten on 2026-12-28. The "after" lines were written on the same day. The ones for v0.0.16-alpha and for README.md are in those files word for word, the others need not be.
 
 ## A whole release: v0.0.16-alpha
 
