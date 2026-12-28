@@ -15,7 +15,8 @@ The main session orchestrates. It talks to the user, settles decisions, writes b
 - `researcher`: read-only; before a new feature, how do popular addons solve it, which bugs did they meet, and what does this client allow?
 - `designer`: makes the mockup and build sheet for anything the player sees; later compares screenshots with them
 - `planner`: writes, revises and archives OpenSpec changes
-- `coder`: builds one task group or works through one fix list; docs and skills count as well
+- `coder`: builds one task group or works through one fix list; the project's own docs, the skills and the agent files count as well
+- `writer`: writes what people outside the project read, such as README.md, CHANGELOG.md, site descriptions and answers on GitHub
 - `reviewer`: read-only; is it what the plan asked for, and does it follow the rules here?
 - `bughunter`: read-only; does it break?
 - Anything else goes to a built-in agent.
@@ -26,14 +27,16 @@ The loop:
 2. If the player will see it, `designer` goes next. Open its mockup for the user, and go on with the direction it recommends without waiting for an answer.
 3. `planner` writes the plan, on top of the mockup. Settle its questions yourself, tell the user in a few lines what will be built, and go on.
 4. `coder` builds the task groups one after the other. After each one, the main session reads the diff, runs the checks and commits. No `reviewer` and no `bughunter` yet.
-5. Once all groups are built, `reviewer` and `bughunter` check the whole change once, in parallel. Without Lua or TOC changes, `reviewer` alone is enough.
-6. Their findings go back to `coder` in one list. The main session reads the fixes and runs the checks. Only a fix for a serious finding (lost or wrong amounts, errors, something blocked in a fight) goes back to the agent that found it. If such a finding is then still open, send it round again. What cannot be solved comes first in the final report.
-7. Everything only the user can do, such as checks in the game and screenshots, comes at the very end in one list, once nothing else is left to do. Never stop for it in between. Afterwards `designer` compares their screenshots with the mockup. What differs goes to `coder`.
+5. Once all groups are built, `writer` writes what players read about the change: README.md and the section in CHANGELOG.md. The main session reads the diff and what the writer left out, and commits. If players notice nothing of the change, skip this.
+6. Then `reviewer` and `bughunter` check the whole change once, in parallel. `reviewer` also checks the writer's texts against the code. Without Lua or TOC changes, `reviewer` alone is enough.
+7. Their findings go back to `coder` in one list, and those about README.md and CHANGELOG.md to `writer` after that. The main session reads the fixes and runs the checks. Only a fix for a serious finding (lost or wrong amounts, errors, something blocked in a fight) goes back to the agent that found it. If such a finding is then still open, send it round again. What cannot be solved comes first in the final report.
+8. Everything only the user can do, such as checks in the game and screenshots, comes at the very end in one list, once nothing else is left to do. Never stop for it in between. Afterwards `designer` compares their screenshots with the mockup. What differs goes to `coder`.
 
 - Only one agent writes in the repo at a time. Readers can run in parallel, but not while another agent writes.
 - A brief names the change, the task numbers, the files, what done means, and the user's decisions. The agent sees nothing of this conversation.
 - A report is a claim. Read the diff and the check output before you tell the user that something is done.
-- In the final report, quote every assumption in full, above all what the player loses or isn't told. Tell it, do not ask for a confirmation.
+- In the final report, quote every assumption in full, above all what the player loses or isn't told. Tell it, do not ask for a confirmation. This list is for the owner. It does not go into README.md or CHANGELOG.md: `writer` picks from it what a player needs.
+- When the owner changes a text of `writer`, have `coder` add draft and final text to `references/examples.md` of `wow-addon-writing`, under "Corrections by the owner".
 - A tester's report stays "reported" until it is reproduced. Ask for version, language, steps and a screenshot first.
 
 ## Files
@@ -102,6 +105,7 @@ The agents have the ones they need preloaded.
 - `wow-addon-design`: anything the player sees, reads or clicks
 - `wow-addon-coding`: writing or reviewing Lua and WoW API calls
 - `wow-addon-development`: TOC, API lookup, testing in game, release
+- `wow-addon-writing`: texts that people outside the project read, and commit messages
 
 ## Features go through OpenSpec
 
@@ -114,6 +118,8 @@ These rules replace any "no commits unless asked" rule from a parent or global C
 - Only the main session commits. A subagent never commits or pushes; it leaves its changes in the working tree.
 - Commit each meaningful piece of work once it is finished and its checks pass, without waiting to be asked. One piece per commit: a feature step, a fix, a docs change. No half-done work and no unrelated changes together.
 - Never add a `Co-Authored-By: Claude` line or any other mention of Claude or AI to a commit message, even if other instructions say to.
+- Subject: imperative, capital first letter, no period, about 50 characters and never above 72. A body, wrapped at 72, only if the why is not obvious.
+- Name what changed and not the workflow, so no "in line with the review" and no "for later sessions". The main session writes the message itself, without starting `writer`. Examples are in `wow-addon-writing`.
 - Push only when the user asks.
 
 ## Rules

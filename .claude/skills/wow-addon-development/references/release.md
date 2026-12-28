@@ -75,14 +75,14 @@ Everything else on GitHub is done with `gh`, not by clicking on github.com, as t
 
 ## Each release
 
-1. Write a section for the version at the top of `CHANGELOG.md`, for players, and take "unreleased" out of its heading. Move "Install" and "Problems" from the previous section into the new one and put the new zip name in: the whole file is the release text every time. Sections older than about ten versions can go.
+1. `writer` writes or finishes the section for the version at the top of `CHANGELOG.md`, by the skill `wow-addon-writing`, and takes "unreleased" out of its heading. The brief names the version, the commits since the last tag, and what the owner decided. The section links to "Install" and "Report a problem" in README.md in place of sections of its own. The first release after `v0.0.16-alpha` takes "Install" and "Problems" out of the section of that version, because the whole file is the release text and they name the old zip. Sections older than about ten versions can go.
 2. Only for the first release: let "Install" in README.md point to the zip on the Releases page.
 3. Run `luacheck .` and every test in `tests/`.
-4. The user completes the smoke test. List anything untested, and name each open in-game check that concerns the player's amounts or data. Both go to the user only, not into the release text.
+4. The user completes the smoke test. List anything untested, and name each open in-game check that concerns the player's amounts or data. Both go to the user only.
 5. When the user asks for the release, push `main`, then start the release job by hand with `gh workflow run release.yml --ref main` and wait with `gh run watch <id>`. Its log, `gh run view <id> --log`, must show `Baggregate.toc`, the Lua files, `Fonts.xml`, `LootWindow.xml`, `LICENSE` and `CHANGELOG.md` in the zip, and nothing else.
 6. Create an annotated tag such as `v0.0.1-alpha` on that same commit and push it.
 7. When the job of the tag is done, check with `gh release view <tag>` that the release has the zip and the right kind.
 
-The owner's wish of 2026-12-24: release texts and README.md do not say that a part of the addon was not tried in the game or is not confirmed. Do not claim instead that it was tested or works. What a tester has reported stays "reported".
+What release texts and README.md may say about tests, reports, the version of the game and TradeSkillMaster is in `wow-addon-writing`, under "Changelog and release text".
 
-Never name a version number of the game in release texts. When the client's Interface number has gone up, check the addon and raise `## Interface` in the TOC, so that the game does not list it as out of date.
+When the client's Interface number has gone up, check the addon and raise `## Interface` in the TOC, so that the game does not list it as out of date.

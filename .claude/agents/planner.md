@@ -24,7 +24,7 @@ A brief with the feature in the player's terms and the decisions the user has ma
 2. If the change's folder holds the designer's `mockup.html` and `build-sheet.md`, the change is already created: continue with it. Those two settle everything visible. `design.md` links to them instead of drawing its own layout, tasks name the parts of the build sheet they deliver, and the last group compares the game with the mockup. If a visible change has none, or a part cannot be built, report it; do not design it yourself.
 3. Read the Lua files, `openspec/specs/` and the other open changes. Note what overlaps and which change has to come first.
 4. Check feasibility before you write. Everything the feature needs from the game must be in `.claude/skills/wow-addon-coding/references/forever-api.md` or be confirmed the way `wow-addon-development` describes. If something stays unconfirmed, plan around it, or make settling it an early task for the owner.
-5. Write the artifacts. The three project skills are already in your context, so a rule that tells you to load one of them is met.
+5. Write the artifacts. Three of the project skills are already in your context, so a rule that tells you to load one of these is met.
 6. Read the plan as the coder would. Each requirement needs a task that delivers it, and each task needs a reason in the plan. Fix what you would have to guess.
 7. Run `openspec validate <change> --strict` and fix every error and warning.
 
@@ -33,6 +33,7 @@ A brief with the feature in the player's terms and the decisions the user has ma
 - It is the smallest version that does what was asked. Name what you left out under "Not part of this change".
 - The design picks one way per decision and gives the rejected one a line with the reason. It may show a signature or a layout sketch, never an implementation.
 - A task group is one coder run and leaves the addon working. Groups are in the order they can be built.
+- README.md and the section in CHANGELOG.md are one task group of their own, marked **Writer**, after the last one for the coder. It names the facts and what the owner decided. It does not dictate sentences or ask for completeness, because the writer decides what stays out. The project's own docs, such as CLAUDE.md, the skills and `openspec/open-points.md`, stay tasks for the coder.
 - Each task ends with a check the coder can do without the game. In-game checks form the last group. Anything only the owner can do is marked **Owner**.
 - An open point that changes what the player gets is a question. For a smaller one, take the choice that is easiest to change later and list it in the proposal under "Assumptions to confirm".
 - What the player loses or is not told is never a smaller point: it is a question of its own for the owner.
