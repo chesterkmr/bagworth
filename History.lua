@@ -8,8 +8,9 @@ local sizes = ns.sizes
 
 local smallerCoinWidth -- of the right column, set at every drawing
 
--- Returns the texts of the two columns: the larger coin and the next smaller one.
+-- Returns the texts of the two columns: the larger coin and the next smaller one. 0 is "0" with the copper coin.
 local function splitRate(rate)
+  if rate == 0 then return "", GetMoneyString(0, true) end
   local larger = rate >= COPPER_PER_GOLD and COPPER_PER_GOLD or COPPER_PER_SILVER
   return ns.coinText(rate - rate % larger), ns.coinText(rate % larger)
 end

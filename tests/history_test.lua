@@ -35,6 +35,19 @@ local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
 end
 
+-- What the addon gets as math. In LuaJIT math.max drops a value that is no number, such as 0 / 0, so a bar with such a
+-- share would look right in this test. In plain Lua 5.1 it stays no number, and in the game very likely too. So here it
+-- stops the test.
+local strictMath = {}
+for name, value in pairs(math) do strictMath[name] = value end
+function strictMath.max(...)
+  for index = 1, select("#", ...) do
+    local value = select(index, ...)
+    assert(value == value, "math.max gets a value that is no number")
+  end
+  return math.max(...)
+end
+
 -- day: of December 2026
 local function newEntry(day, zone, seconds, character, copper, isIncomplete)
   return {
@@ -142,7 +155,7 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
   local tooltipGlobals, tooltip = standIns.newTooltip(gold)
   local slashCommands, specialFrames = {}, {}
   local globals = {
-    ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
+    ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = strictMath,
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = function() return 1000 end, GetServerTime = function() return 0 end,
     UnitName = function() return "Anna" end, GetRealZoneText = function() return "Westfall" end,
@@ -2271,6 +2284,118 @@ for _, case in ipairs({
   expectEqual("the place in the list" .. at, game.distance(), case.distance)
   assert(game.BaggregateHistory.width < width, "the window did not get narrower" .. at)
   game.expectFit("after a deletion" .. at)
+end
+
+-- Sessions with 0 copper per hour: "Only sessions with 0 copper per hour" and "Less than 1 copper per hour in a row"
+
+local TEXT_SIZES = { small = 0.8571, medium = 1, large = 1.1429, extraLarge = 1.4286, huge = 1.7143, gigantic = 2 }
+-- Two items that no vendor buys, one without its price, and 1 copper in two hours. The one started last comes first.
+local function worthlessEntries()
+  local entries = {
+    newEntry(23, "Westfall", 1200, "Anna", 0), newEntry(22, "Duskwood", 300, "Anna", 0, true),
+    newEntry(21, "Tanaris", 7200, "Berta", 1),
+  }
+  for index, line in ipairs({ "0 30000 2 item:1", "? - 1 item:1", "1" }) do
+    entries[index].lines = { entries[index].startedAt .. " " .. line }
+    entries[index].secondMore = index == 1 and 30000 or 0
+  end
+  return entries
+end
+local ZERO_ROWS = {
+  "Westfall |  | 0c | 12/23/26 00:20:00 Anna | gold 3%",
+  "Duskwood |  | 0c | 12/22/26 00:05:00 Anna Incomplete | gold 3%",
+  "Tanaris |  | 0c | 12/21/26 02:00:00 Berta | gold 3%",
+}
+-- color: of the bars, "gray" beside a better session. first, last: which of the three, all if left out
+local function getZeroRows(color, first, last)
+  return (table.concat(ZERO_ROWS, "\n", first, last):gsub("gold", color))
+end
+
+do -- nothing else is saved
+  local game = open(worthlessEntries())
+  for size, scale in pairs(TEXT_SIZES) do
+    for _, isColorblind in ipairs({ false, true }) do
+      local at = (", Text Size %s%s"):format(size, isColorblind and ", colorblind mode" or "")
+      local rows = getZeroRows("gold")
+      game.choose(size)
+      game.set("isColorblind", isColorblind)
+      expectEqual("only 0 copper, title" .. at, game.title(), "Best Gold per Hour")
+      expectEqual("only 0 copper, best session" .. at, game.best(),
+        (isColorblind and "0 copper" or "0c") .. " | Westfall | 12/23/26 00:20:00 Anna")
+      expectEqual("only 0 copper, rows" .. at, game.rows(), isColorblind and rows:gsub("0c", "0 copper") or rows)
+      expectEqual("only 0 copper, sentence" .. at, game.sentence(), "")
+      game.expectFit("only 0 copper" .. at, scale)
+    end
+  end
+end
+
+for _, hasUsual in ipairs({ false, true }) do -- with coins: the 0 ends where the bar ends, and the number in the middle
+  local entries = worthlessEntries()
+  if hasUsual then table.insert(entries, newEntry(20, "Felwood", 3600, "Anna", 888800)) end
+  local game = newGame(entries)
+  game.hasCoins = true
+  game.press("History")
+  for size in pairs(TEXT_SIZES) do
+    game.choose(size)
+    local at = (", Text Size %s%s"):format(size, hasUsual and ", beside a usual session" or "")
+    expectEqual("0 copper with coins" .. at, game.rows():match("^Westfall |  | (.-) | %d"), "0" .. standIns.COINS[3])
+    expectEqual("0 copper with coins, the middle and the end" .. at,
+      game.sums():gsub("%-0%.000", "0.000"):match("^%S+ %S+"), "0.000 0.000")
+  end
+end
+
+do -- "Only sessions with 0 copper per hour", with a usual one beside them until that is deleted
+  local entries = worthlessEntries()
+  table.insert(entries, 2, newEntry(22, "Felwood", 3600, "Anna", 500))
+  local game = open(entries)
+  expectEqual("beside a usual one, best session", game.best(), "5s | Felwood | 12/22/26 01:00:00 Anna")
+  expectEqual("beside a usual one, rows", game.rows(), getZeroRows("gray", 1, 1)
+    .. "\nFelwood | 5s |  | 12/22/26 01:00:00 Anna | gold 100%\n" .. getZeroRows("gray", 2, 3))
+  game.askToDelete(2)
+  game.box.press("Delete")
+  expectEqual("the usual one is deleted, best session", game.best(), "0c | Westfall | 12/23/26 00:20:00 Anna")
+  expectEqual("the usual one is deleted, rows", game.rows(), getZeroRows("gold"))
+
+  -- The question, and one after the other goes.
+  for index, case in ipairs({
+    { "Westfall, 12/23/26", "0c | Duskwood | 12/22/26 00:05:00 Anna Incomplete" },
+    { "Duskwood, 12/22/26", "0c | Tanaris | 12/21/26 02:00:00 Berta" },
+    { "Tanaris, 12/21/26", "-- |  | no facts | no light" },
+  }) do
+    game.askToDelete(1)
+    expectEqual("the question about 0 copper", game.box.text,
+      "Delete this session and its loot list?\n" .. case[1] .. ", 0c per hour")
+    game.box.press("Delete")
+    expectEqual("best session after deleting " .. index, game.best(), case[2])
+    expectEqual("rows after deleting " .. index, game.rows(), index < 3 and getZeroRows("gold", index + 1) or "")
+  end
+  expectEqual("the last one is deleted, sentence", game.sentence(), NOTHING_SAVED)
+end
+
+-- The tooltip: only with auction prices it has "Auction Value per Hour".
+for _, tsm in ipairs({ "on", "off", "not installed" }) do
+  local game = open(worthlessEntries(), nil, nil, nil, nil, nil, tsm ~= "not installed" and tsm or nil)
+  local function expectTooltip(row, value, notes)
+    game.point(row)
+    expectEqual(("the tooltip of 0 copper, row %d, auction prices %s"):format(row, tsm), game.tooltip(),
+      (tsm == "on" and "Auction Value per Hour: " .. value .. " (gold)\n\n" .. notes .. CREDIT or notes) .. CLICK)
+  end
+  expectTooltip(1, "9g", "")
+  expectTooltip(2, "0c", WHY_INCOMPLETE .. "\n\n")
+  expectTooltip(3, "0c", "")
+end
+
+for _, isFirst in ipairs({ true, false }) do -- Reset with the history open
+  local game = open(isFirst and {} or worthlessEntries(), {
+    coins = 0, lines = { newEntry(24).startedAt .. " 0 - 1 item:1" }, listed = 0,
+  })
+  game.press("Reset")
+  local at = isFirst and ", the first session" or ""
+  expectEqual("0 copper at Reset, tracker" .. at, game.note(), "Saved to the history.")
+  expectEqual("0 copper at Reset, best session" .. at, game.best(), "0c | Duskwood | 12/24/26 00:30:00 Anna")
+  expectEqual("0 copper at Reset, rows" .. at, game.rows(), "Duskwood |  | 0c | 12/24/26 00:30:00 Anna | gold 3%"
+    .. (isFirst and "" or "\n" .. getZeroRows("gold")))
+  expectEqual("0 copper at Reset lights up" .. at, game.flashes(), "Duskwood")
 end
 
 print("history_test: ok")

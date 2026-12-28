@@ -1551,6 +1551,38 @@ do
     "11:00:00 Coins, your share | 10s")
 end
 
+-- "Only loot that no vendor buys", and beside it an item without its price: played, saved and clicked in the history
+for _, hasTSM in ipairs({ false, true }) do
+  for _, isPriceMissing in ipairs({ false, true }) do
+    local at = (hasTSM and ", with TSM" or "") .. (isPriceMissing and ", a price is missing" or "")
+    local game = newGame({ hasTSM = hasTSM, unloaded = { SILK } })
+    game.press("Start")
+    game.loot(EAR)
+    game.pass(1)
+    game.loot(DUST, 2)
+    game.pass(1)
+    if isPriceMissing then game.loot(SILK) end
+    game.pass(598)
+    game.press("Reset")
+    expectEqual("what Reset tells" .. at, game.readTracker():match("[^|]+$"), " Saved to the history.")
+    game.openHistory()
+    game.openSaved(1)
+    expectState("loot that no vendor buys" .. at, game, "0c | " .. (hasTSM and "Auction 60s | " or "")
+      .. "Westfall | 12/21/26 00:10:00 Anna" .. (isPriceMissing and " Incomplete" or ""), "", "",
+      (isPriceMissing and "12:00:02 Loading... | --" .. (hasTSM and " | --" or "") .. "\n" or "")
+      .. "12:00:01 Strange Dust x2 | No sell price" .. (hasTSM and " | 60s" or "")
+      .. "\n12:00:00 Raptor Ear | No sell price" .. (hasTSM and " | No price" or ""))
+    expectEqual("its heads" .. at, game.heads(), hasTSM and "Vendor | Auction" or "Sell Price")
+    expectEqual("its row in the history" .. at, game.litSaved(), "Westfall")
+    if isPriceMissing then -- "A price that was missing at Reset is never filled in later"
+      game.arrive(SILK)
+      expectEqual("the item arrives later" .. at, game.row(1),
+        "12:00:02 Silk Cloth | --" .. (hasTSM and " | --" or ""))
+      expectEqual("the sum after that" .. at, game.top():match("^%w+"), "0c")
+    end
+  end
+end
+
 -- Saved without a list: "Loot from before the update", "Lists of the last 20 sessions", "Damaged list in the history"
 
 for name, case in pairs({
@@ -2647,6 +2679,18 @@ for name, case in pairs({
     "Delete this session and its loot list?")
   game.openSaved(case.place)
   expectEqual("the new one has its list, " .. name, game.rows(), "12:00:00 Coins | 7s")
+end
+do -- One with nothing but loot that no vendor buys counts for the 20 like any other.
+  local game = openHistoryWith(twentyLists())
+  game.press("Start")
+  game.loot(EAR)
+  game.pass(60)
+  game.press("Reset")
+  expectEqual("sessions after one that is worth nothing", #game.history(), 21)
+  expectEqual("lists after one that is worth nothing", countLists(game), 20)
+  expectEqual("the oldest one has lost its list", game.entry(21).isDropped, true)
+  game.openSaved(1)
+  expectEqual("the one that is worth nothing", game.rows(), "12:00:00 Raptor Ear | No sell price")
 end
 do -- "One in between is deleted": the 25 of the scenario, of which 20 have a list
   local game = openHistoryWith(twentyLists(25))

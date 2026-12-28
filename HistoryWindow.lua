@@ -516,7 +516,8 @@ function ns.createHistory(kind)
     if isCompared then
       local color = rate == bestRate and NORMAL_FONT_COLOR or OTHER_COLOR
       row.bar:SetStatusBarColor(color.r, color.g, color.b)
-      row.bar:SetValue(math.max(rate / bestRate, MIN_SHARE)) -- never glides, or it would while the player scrolls
+      local share = bestRate > 0 and rate / bestRate or 0 -- 0 / 0 is no number
+      row.bar:SetValue(math.max(share, MIN_SHARE)) -- never glides, or it would while the player scrolls
     end
     row.flash:Stop()
   end

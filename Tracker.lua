@@ -34,7 +34,6 @@ local COINS = "Coins"
 local INCOMPLETE = "Some loot could not be counted."
 local ONLY_COINS = "Not counted in this language"
 local GROUP_SHARE = "Coins include your group share."
-local TOO_LITTLE = "Not saved: under 1 copper per hour." -- the others are in ns.AFTER_RESET
 
 local reader = ns.createReader(_G) -- the client keeps its texts there under their names
 
@@ -216,7 +215,7 @@ local function layOut()
   local names = { COINS, ITEMS, TOTAL }
   local notes = {
     ns.FIRST_MINUTE, INCOMPLETE, GROUP_SHARE,
-    ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing, TOO_LITTLE,
+    ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing,
   }
   local plainRows = { totalRow }
   if showsSecond then
@@ -552,7 +551,7 @@ resetButton:SetScript("OnClick", function()
   local finished = session
   session = nil
   BaggregateCharacterDB.session = nil
-  afterReset = ns.AFTER_RESET[entry and "saved" or reason] or TOO_LITTLE
+  afterReset = ns.AFTER_RESET[entry and "saved" or reason]
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()

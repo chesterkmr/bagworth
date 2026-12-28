@@ -11,8 +11,8 @@ local toc = standIns.readToc()
 
 local SCREEN_WIDTH, SCREEN_HEIGHT = 1600, 900
 local SIZE = "252 254" -- of the window, from the build sheet
--- 352 is from the build sheet. At 200% the longest note is the widest part, with the letters of this test.
-local SIZE_AT_200 = 32 + 350 .. " 352"
+-- 352 is from the build sheet. At 200% the three buttons are the widest part, with the letters of this test.
+local SIZE_AT_200 = 32 + 324 .. " 352"
 local FIRST_CORNER = "16 577" -- 16 from the left, in the middle: 900 / 2 + 254 / 2
 local LETTER_WIDTH = 0.5 -- of the height of the font
 
@@ -26,7 +26,7 @@ local FIRST_MINUTE, INCOMPLETE = "Shown after one minute.", "Some loot could not
 local SECOND_MISSED = "Auction prices were off for some loot."
 local GROUP_SHARE = "Coins include your group share."
 local SAVED, TOO_SHORT = "Saved to the history.", "Not saved: under one minute."
-local NOTHING_COUNTED, TOO_LITTLE = "Not saved: nothing was counted.", "Not saved: under 1 copper per hour."
+local NOTHING_COUNTED = "Not saved: nothing was counted."
 local LOADING = "Retrieving item information"
 local ONLY_COINS = "Not counted in this language"
 local NOTHING = "-- | -- | -- | -- | --"
@@ -1276,7 +1276,7 @@ do
 end
 
 -- "More than 88,888 gold". A letter of a sum is 14 wide at 200%, and a coin column needs 1.4 x 28 / 15 more. So with
--- "1,234,567g" the row is 24 + 8 + 60 + 16 + 143 + 8 + 45 + 8 + 45 = 357 wide. With "88,888g" the longest note, 350.
+-- "1,234,567g" the row is 24 + 8 + 60 + 16 + 143 + 8 + 45 + 8 + 45 = 357 wide. With "88,888g" the buttons, 324.
 do
   local FIFTH = 12345670000 / 5
   local saved = savedSession({ activeSeconds = 7200, coins = 2, runningSince = 7 })
@@ -1416,7 +1416,7 @@ end
 
 -- The small form. Where it goes on the screen is in tests/xp_test.lua, for both trackers.
 
-local SMALL_SIZE, SMALL_SIZE_AT_200 = "252 84", 32 + 350 .. " 122" -- 84 and 122 are from the build sheet
+local SMALL_SIZE, SMALL_SIZE_AT_200 = "252 84", 32 + 324 .. " 122" -- 84 and 122 are from the build sheet
 
 local function openSmall(...)
   local game = newGame(...)
@@ -1472,7 +1472,7 @@ for _, scale in ipairs({ 1, 2 }) do
   -- The box of the title, arrow, X, the box of the clock, "Paused" and play button
   expectEqual("places in the small form" .. at, places, scale == 1
     and "58 1 142 0, 196 -3 28 28, 224 -3 28 28, 100 54 56 16, 164 56 36 12, 12 33 32 32"
-    or "58 1 272 0, 326 -3 28 28, 354 -3 28 28, 137 78 112 30, 257 84 54 18, 12 52 32 32")
+    or "58 1 246 0, 300 -3 28 28, 328 -3 28 28, 124 78 112 30, 244 84 54 18, 12 52 32 32")
 end
 
 do -- after login, with loot and with a price that is missing
@@ -1490,7 +1490,7 @@ do
   game.set("scale", 0.8)
   expectEqual("never lower than the corners of the frame need", game.BaggregateTracker.height, 80)
 end
-for letters, width in pairs({ [11] = 32 + 350, [20] = 32 + 112 + 2 * (8 + 180) }) do
+for letters, width in pairs({ [10] = 32 + 324, [20] = 32 + 112 + 2 * (8 + 180) }) do
   local game = newGame(nil, 1000, "login", { QUEUED_STATUS_SUSPENDED = ("x"):rep(letters) })
   game.type("tracker")
   game.set("scale", 2)
@@ -2832,7 +2832,7 @@ end
 
 -- The second value in the window: the line "Auction" below the number, and in the large form the row "Auction" below
 -- Total. The heights are from the build sheet. The widths are those without TSM until its note needs more: that has 38
--- letters, the longest other one 35. At 200% they are 38 x 10 = 380 wide here.
+-- letters, the longest other one 31. At 200% they are 38 x 10 = 380 wide here.
 
 local SIZE_WITH_TSM, SMALL_SIZE_WITH_TSM = "252 294", "252 100"
 local SIZE_WITH_TSM_AT_200, SMALL_SIZE_WITH_TSM_AT_200 = 32 + 380 .. " 418", 32 + 380 .. " 152"
@@ -3887,9 +3887,9 @@ for name, case in pairs({
   ["just long enough"] = { 60, SAVED, function(game) game.lootCoins(5, 0) end },
   ["too short and nothing counted"] = { 10, TOO_SHORT, function() end },
   ["no loot"] = { 20 * 60, NOTHING_COUNTED, function() end },
-  ["only loot without its price"] = { 5 * 60, NOTHING_COUNTED, function(game) game.lootItem(SWORD) end },
+  ["only loot without its price"] = { 5 * 60, SAVED, function(game) game.lootItem(SWORD) end },
   ["only hidden loot"] = { 5 * 60, NOTHING_COUNTED, function(game) game.fire("CHAT_MSG_LOOT", HIDDEN) end },
-  ["less than 1 copper per hour"] = { 8 * 3600, TOO_LITTLE, function(game) game.lootCoins(0, 4) end },
+  ["less than 1 copper per hour"] = { 8 * 3600, SAVED, function(game) game.lootCoins(0, 4) end },
 }) do
   local game = newGame(nil, 1000, "login")
   game.type("tracker")
@@ -3901,6 +3901,60 @@ for name, case in pairs({
   expect("Reset tells: " .. name, game, NOTHING, case[2] .. " | Sell Price | Start", "no Reset")
   expectEqual("Reset tells: " .. name .. ", whether it is in the history", game.history() ~= "", case[2] == SAVED)
   expectEqual("Reset tells: " .. name .. ", size and places", game.layout(), layout)
+end
+
+-- "The same loot with and without auction prices": Reset tells the same and saves the same row each time.
+for name, case in pairs({
+  -- how many seconds, what is looted, and what Reset tells. For a session that is saved also the row from the length
+  -- on, a line without auction prices and one with them, how many of it, and how much more all are by these prices
+  ["only loot that no vendor buys"] = { 20 * 60, function(game)
+    for _ = 1, 3 do game.lootItem(CLOTH) end
+  end, SAVED, "1200 0", { "0 - 1 " .. CLOTH_PART, "0 10000 1 " .. CLOTH_PART, 3 }, "30000" },
+  ["only loot that no vendor buys, just long enough"] = { 60, function(game) game.lootItem(CLOTH) end, SAVED, "60 0",
+    { "0 - 1 " .. CLOTH_PART, "0 10000 1 " .. CLOTH_PART, 1 }, "10000" },
+  ["only loot without its price"] = { 5 * 60, function(game) game.lootItem(SWORD) end, SAVED, "300 0 incomplete",
+    { "? - 1 " .. SWORD_PART, "? - 1 " .. SWORD_PART, 1 }, "0" },
+  ["less than 1 copper per hour"] = { 8 * 3600, function(game) game.lootCoins(0, 4) end, SAVED, "28800 4",
+    { "4", "4", 1 }, "0" },
+  ["too short with loot that no vendor buys"] = { 59, function(game) game.lootItem(CLOTH) end, TOO_SHORT },
+  ["no loot"] = { 20 * 60, function() end, NOTHING_COUNTED },
+}) do
+  local seconds, loot, told, row, lines, more = unpack(case, 1, 6)
+  for prices, market in pairs({
+    ["without auction prices"] = function() end, ["with auction prices"] = sellAll,
+    ["while they keep failing"] = function(tsm)
+      sellAll(tsm)
+      tsm.isBroken = true
+    end,
+  }) do
+    local at = (", %s, %s"):format(name, prices)
+    local isOn = market == sellAll
+    local game = newMarket({ market = market }, { [CLOTH] = 0 })
+    loot(game)
+    game.pass(seconds)
+    game.press("Reset")
+    expectEqual("what Reset tells" .. at, game.words(), told .. " | Sell Price | Start")
+    expectEqual("the history" .. at, game.history(), row and TUESDAY .. " Duskwood Anna " .. row or "")
+    expectEqual("the session" .. at, game.session(), nil)
+    if row then
+      local expected = {}
+      for index = 1, lines[3] do expected[index] = { 0, lines[isOn and 2 or 1] } end
+      expectIncomes("the entry" .. at, game.lines(1), unpack(expected))
+      expectEqual("more by the auction prices" .. at, game.second(1), isOn and more or "nil")
+    end
+  end
+end
+
+do -- "Damaged list and only loot that no vendor buys"
+  local game = newMarket(nil, { [CLOTH] = 0 })
+  game.lootItem(CLOTH)
+  game.pass(20 * 60)
+  local saved = game.leave()
+  saved.character.session.lines = { 5, "text" }
+  game = newGame(saved, 1000, "login")
+  game.press("Reset")
+  expectEqual("a damaged list, what Reset tells", game.words(), NOTHING_COUNTED .. " | Sell Price | Start")
+  expectEqual("a damaged list, the history", game.history(), "")
 end
 
 do
@@ -4161,7 +4215,6 @@ for sentence, act in pairs({
   [SAVED] = function(game) game.lootCoins(100, 0) game.pass(60) end,
   [TOO_SHORT] = function(game) game.pass(59) end,
   [NOTHING_COUNTED] = function(game) game.pass(60) end,
-  [TOO_LITTLE] = function(game) game.lootCoins(0, 4) game.pass(8 * 3600) end,
 }) do
   local game = newGame(nil, 1000, "login")
   game.type("tracker")

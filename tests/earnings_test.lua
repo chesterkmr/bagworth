@@ -258,12 +258,96 @@ expectNoEntry("too short and nothing counted", startInWestfall(0), 10, "tooShort
 expectEqual("just long enough", toEntry(startInWestfall(5 * SILVER), 60).seconds, 60)
 expectEqual("a saved session has no reason", select("#", toEntry(startInWestfall(5 * SILVER), 60)), 1)
 expectNoEntry("no loot", startInWestfall(0), 20 * MINUTE, "nothing")
-expectNoEntry("1 copper in two hours", startInWestfall(1), 2 * HOUR, "tooLittle")
-expectNoEntry("less than 1 copper per hour", startInWestfall(4), 8 * HOUR, "tooLittle")
+
+-- "Sessions that are not saved": whatever was looted saves a session, also if it makes 0 copper per hour.
+local function expectEntry(name, session, seconds, copper, isIncomplete)
+  local entry, reason = toEntry(session, seconds)
+  expectEqual(name .. ", reason", reason, nil)
+  expectEqual(name, ("%s copper, %s seconds, incomplete %s"):format(entry.copper, entry.seconds,
+    tostring(entry.isIncomplete)), ("%s copper, %s seconds, incomplete %s"):format(copper, seconds,
+    tostring(isIncomplete)))
+  expectEqual(name .. ", gold per hour", ns.getRate(entry.copper, entry.seconds), 0)
+  return entry
+end
+
+expectEntry("1 copper in two hours", startInWestfall(1), 2 * HOUR, 1, false)
+expectEntry("less than 1 copper per hour", startInWestfall(4), 8 * HOUR, 4, false)
 do
   local session = startInWestfall(0)
   session.items = 4
-  expectNoEntry("less than 1 copper per hour, only items", session, 8 * HOUR, "tooLittle")
+  expectEntry("less than 1 copper per hour, only items", session, 8 * HOUR, 4, false)
+end
+
+-- Three items that no vendor buys. price, isOff: what the second prices say, as countWaiting gets it
+for name, case in pairs({
+  ["with a second price"] = { 5 * GOLD, nil, 15 * GOLD }, ["with second prices, but none for it"] = {},
+  ["without second prices"] = { nil, true },
+}) do
+  local price, isOff, more = unpack(case, 1, 3)
+  name = "only loot that no vendor buys, " .. name
+  local session = startInWestfall(0)
+  for index = 1, 3 do ns.addItem(session, "letter", 1, LOOTED_AT + index) end
+  ns.countWaiting(session, lookup({ letter = 0 }), function() return price, isOff end)
+  expectEqual(name .. ", what waits", next(session.waiting), nil)
+  expectNoEntry(name .. ", too short", session, 59, "tooShort")
+  local entry = expectEntry(name, session, 20 * MINUTE, 0, false)
+  expectEqual(name .. ", more by the second price", entry.secondMore, more)
+  ns.moveLines(entry, session)
+  expectEqual(name .. ", its lines", #entry.lines, 3)
+end
+
+do -- an item that waits, without a line if an older version has looted it
+  local session = startInWestfall(0)
+  session.waiting.sword = 1
+  expectNoEntry("only an item that waits without a line, too short", session, 59, "tooShort")
+  expectEntry("only an item that waits without a line", session, 5 * MINUTE, 0, true)
+end
+do
+  local session = startInWestfall(0)
+  session.isIncomplete = true
+  expectNoEntry("only hidden loot", session, 5 * MINUTE, "nothing")
+  expectNoEntry("only hidden loot, too short", session, 59, "tooShort")
+end
+expectNoEntry("1 copper, too short", startInWestfall(1), 59, "tooShort")
+
+-- Until then only a session with at least 1 copper per hour was saved. That condition is written out here: whatever it
+-- has let through still gets the same fields with the same values.
+do
+  local count = 0
+  local function compare(coins, items, seconds, more, hasMissed)
+    if seconds < 60 or math.floor((coins + items) * 3600 / seconds) == 0 then return end
+    for number = 0, 15 do
+      local isHidden, waits = number % 2 > 0, number % 4 > 1
+      local onlyCoins, isOn = number % 8 > 3, number > 7
+      local session = startInWestfall(coins)
+      session.items, session.secondMore, session.secondMissed = items, more, hasMissed
+      session.isIncomplete = isHidden
+      if waits then session.waiting.sword = 2 end
+      local expectedMore = more or isOn and 0 or nil
+      local expected = {
+        startedAt = STARTED_AT, zone = "Westfall", zones = "Westfall " .. seconds, character = "Anna",
+        seconds = seconds, copper = coins + items, isIncomplete = isHidden or waits or onlyCoins,
+        secondMore = expectedMore, secondMissed = expectedMore and hasMissed,
+      }
+      local name = ("as before, %s and %s in %s seconds, case %d"):format(coins, items, seconds, number)
+      local entry, reason = ns.toEntry(session, START + seconds, FINISHED_AT, "Anna", onlyCoins, isOn)
+      expectEqual(name .. ", reason", reason, nil)
+      entry.zones = standIns.listZones(entry.zones)
+      expectEqual(name, standIns.listFields(entry), standIns.listFields(expected))
+      count = count + 1
+    end
+  end
+  for _, coins in ipairs({ 0, 1, 2, 7, 59, 60, 99, 100, 3599, 9999, 10000, 10099, 1234567, 123456789012 }) do
+    for _, items in ipairs({ 0, 1, 99, 10000, 88888888 }) do
+      for _, seconds in ipairs({ 0, 59.9, 60, 60.5, 3599, 3600, 3601, 7200, 8 * HOUR, 100 * HOUR, 5000 * HOUR }) do
+        compare(coins, items, seconds)
+        compare(coins, items, seconds, nil, true)
+        compare(coins, items, seconds, 500, true)
+        compare(coins, items, seconds, -1)
+      end
+    end
+  end
+  assert(count > 20000, "too few were compared: " .. count)
 end
 
 do
@@ -279,7 +363,7 @@ do
   expectEqual("price still missing at the end, incomplete", entry.isIncomplete, true)
   expectEqual("price still missing at the end, amount", entry.copper, 10 * SILVER)
   session.coins = 0
-  expectNoEntry("only loot without its price", session, 5 * MINUTE, "nothing")
+  expectEntry("only loot without its price", session, 5 * MINUTE, 0, true)
 end
 
 expectEqual("only coins counted", toEntry(startInWestfall(10 * SILVER), 5 * MINUTE, true).isIncomplete, true)
@@ -702,6 +786,24 @@ for index, case in ipairs({
     "1163 3600 false")
   ns.moveLines(entry, session)
   expectEqual(name .. ", the last line", entry.lines[#entry.lines], "1700000700 100")
+end
+
+-- "Damaged list and only loot that no vendor buys": without a line nothing tells of it. One that can be read is enough.
+for index, case in ipairs({
+  { nil }, { 5 }, { "text" }, { {} }, { { 5, "text", {}, "1700000600 y - 1 letter" } },
+  { { 5, "1700000600 0 - 1 letter", {} }, true },
+}) do
+  local name = "a damaged list and only loot that no vendor buys, case " .. index
+  local session = startInWestfall(0)
+  ns.addItem(session, "letter", 1, 1700000600)
+  ns.countWaiting(session, lookup({ letter = 0 }), getNoSecond)
+  ns.closeSession(session, START + 20 * MINUTE)
+  session = login(name, session, function(saved) saved.lines = copy(case[1]) end)
+  if case[2] then
+    expectEntry(name, session, 20 * MINUTE, 0, false)
+  else
+    expectNoEntry(name, session, 0, "nothing")
+  end
 end
 
 -- Should reading the saved lines raise an error, a session with a damaged list goes on with an empty one.

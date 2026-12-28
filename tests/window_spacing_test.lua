@@ -1002,6 +1002,10 @@ local function playHistories(game, language)
       newXPEntry(2500, "Grimhollow", NEAR_60, nil, DUNGEON), newXPEntry(1, "Al", FAR, 60, RAID),
       newXPEntry(8888888, "Thornwick", { 59, 59 }, 59 * 60, OPEN), newXPEntry(99, "Al", { 59, 59 }, nil, OPEN),
     } },
+    { "three sessions of 0 copper per hour", {
+      newEntry(0, "Grimhollow", true, nil, PLUS, VISIT), newEntry(0, "Al", false, nil, DUNGEON),
+      newEntry(1, "Thornwick", true, 100 * 3600, OPEN),
+    }, { newXPEntry(12345, "Grimhollow", NEAR_60, nil, PLUS, VISIT) } },
     { "none is compared", { newEntry(gold(8, 8), "Al", false, nil, OPEN) },
       { newXPEntry(12345, "Al", FAR, nil, OPEN), newXPEntry(888888, "Grimhollow", FAR, nil, DUNGEON) } },
   }
@@ -1020,6 +1024,8 @@ local function playHistories(game, language)
         row.scripts.OnEnter(row)
         case.what = ("%s, pointing at row %d"):format(list[1], index)
         assert(row.delete:IsVisible(), "a row without its X")
+        assert(window[1] ~= game.history or row.largerCoin.text .. row.smallerCoin.text ~= "",
+          "a row without its amount")
         measure(game, window[1], window.parts, window[2], hasScrollBar)
         row.scripts.OnLeave(row)
       end

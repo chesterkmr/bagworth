@@ -430,14 +430,15 @@ local function listZones(session, now)
 end
 
 -- Returns the session as an entry of the history, or nil and the reason: "tooShort" with less than a minute, else
--- "nothing" without coins and items, else "tooLittle" with less than 1 copper per hour.
+-- "nothing" if nothing was looted. What the loot is worth does not matter. Only its line tells of an item that no
+-- vendor buys. One that waits may have no line, if an older version has looted it.
 -- finishedAt, also in seconds since 1970, stands in for a missing startedAt.
 -- onlyCoins: whether items are not counted in the language of the game.
 -- isSecondOn: whether the second value is on. Then an entry has one also if no item had a second price.
 function ns.toEntry(session, now, finishedAt, character, onlyCoins, isSecondOn)
-  local perHour, copper = ns.getPerHour(session, now), session.coins + session.items
-  if not perHour then return nil, "tooShort" end
-  if perHour == 0 then return nil, copper == 0 and "nothing" or "tooLittle" end
+  if not ns.getPerHour(session, now) then return nil, "tooShort" end
+  local copper, isWaiting = session.coins + session.items, next(session.waiting) ~= nil
+  if copper == 0 and not session.lines[1] and not isWaiting then return nil, "nothing" end
   local zone, zones = listZones(session, now)
   local secondMore = session.secondMore
   if secondMore == nil and isSecondOn then
@@ -449,7 +450,7 @@ function ns.toEntry(session, now, finishedAt, character, onlyCoins, isSecondOn)
     character = character,
     seconds = session.activeSeconds, -- up to now, because of listZones
     copper = copper,
-    isIncomplete = session.isIncomplete or onlyCoins or next(session.waiting) ~= nil,
+    isIncomplete = session.isIncomplete or onlyCoins or isWaiting,
     secondMore = secondMore,
     secondMissed = secondMore ~= nil and session.secondMissed or nil,
   }
