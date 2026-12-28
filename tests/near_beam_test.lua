@@ -1018,6 +1018,9 @@ do
   expectEqual("note without a profession", game.ns.getNearBeamState(), "noSkill")
   game.skills = { MINING }
   expectEqual("note with it again", game.ns.getNearBeamState(), "keyOff")
+  game.hasGamepad = true -- a note about the player's own change, which has nothing to do with it
+  expectEqual("note with a gamepad, while off", game.ns.getNearBeamState(), "keyOff")
+  game.hasGamepad = false
   game.logout()
   game = login(disk)
   game.pass(6)
@@ -1029,6 +1032,26 @@ do
     game.ns.switchNearBeam(isOn)
     expectEqual("note after a click", game.ns.getNearBeamState(), isOn and "on" or nil)
   end
+end
+
+-- "Interface for gamepads": nothing is borrowed, so the Interact Key is not on because of us, and the note does not say
+-- so. Turned on before it or with it, and turned off again.
+do
+  local game = start()
+  game.hasGamepad = true
+  expectEqual("note with a gamepad", game.ns.getNearBeamState(), nil)
+  expectEqual("the switch with a gamepad", game.ns.isNearBeamOn(), true)
+  game.skills = {}
+  expectEqual("note with a gamepad, without a profession", game.ns.getNearBeamState(), "noSkill")
+  game.skills = { MINING }
+  game.hasGamepad = false
+  expectEqual("note without the gamepad again", game.ns.getNearBeamState(), "on")
+
+  game = login(world.newDisk(), { hasGamepad = true })
+  game.pass(6)
+  game.ns.switchNearBeam(true)
+  expectEqual("note, switched on with a gamepad", game.ns.getNearBeamState(), nil)
+  expectEqual("switched on with a gamepad, writes", #game.writes, 0)
 end
 
 -- A character that gathers nothing changes the Interact Key for itself. The others have to keep to that.
@@ -1257,45 +1280,17 @@ do
   end
 end
 
--- The parts of the world that the hollow beam and the places need act as recorded.
+-- What the places need of the world acts as recorded.
 do
   local game = start()
   local heard = {}
   local frame = game.globals.CreateFrame("Frame")
-  for _, event in ipairs({ "USER_WAYPOINT_UPDATED", "SUPER_TRACKING_CHANGED", "LOOT_READY", "UNIT_SPELLCAST_SENT" }) do
-    frame:RegisterEvent(event)
-  end
+  frame:RegisterEvent("LOOT_READY")
+  frame:RegisterEvent("UNIT_SPELLCAST_SENT")
   frame:SetScript("OnEvent", function(_, event) table.insert(heard, event) end)
-  local function takeHeard()
-    local text = table.concat(heard, " ")
-    heard = {}
-    return text
-  end
-  local map, track, marker = game.globals.C_Map, game.globals.C_SuperTrack, game.globals.C_Navigation
-  game.track(55)
-  game.pass(0.1)
-  takeHeard()
-  local position = game.globals.CreateVector2D(game.globals.UnitPosition("player"))
-  local id, point = map.GetMapPosFromWorldPos(1, position)
-  local pin = game.globals.UiMapPoint.CreateFromVector2D(id, point, 7161.5)
-  expectEqual("the pin is set", map.SetUserWaypoint(pin), true)
-  expectEqual("the event of a pin comes at once", takeHeard(), "USER_WAYPOINT_UPDATED")
-  expectEqual("the height of a pin is kept", map.GetUserWaypoint().z, 7161.5)
-  track.SetSuperTrackedUserWaypoint(true)
-  expectEqual("the event of tracking does not", takeHeard(), "")
-  expectEqual("the quest is not tracked any more", track.GetSuperTrackedQuestID(), nil)
-  game.pass(0.1)
-  expectEqual("the event of tracking comes later", takeHeard(), "SUPER_TRACKING_CHANGED")
-  expectEqual("the marker has a position", marker.HasValidScreenPosition(), true)
-  map.ClearUserWaypoint()
-  expectEqual("without its pin it is still tracked", track.IsSuperTrackingAnything(), true)
-  game.setOwnPin(0.5, 0.5)
-  expectEqual("the player's pin is not tracked", track.IsSuperTrackingUserWaypoint(), false)
-  game.pass(0.1)
-  takeHeard()
   game.cast(2576, "Copper Vein")
   game.loot({ 2770 }, "GameObject-0-6783-1-5-1731-00004D2F6B", false, true)
-  expectEqual("loot comes twice", takeHeard(), "UNIT_SPELLCAST_SENT LOOT_READY LOOT_READY")
+  expectEqual("loot comes twice", table.concat(heard, " "), "UNIT_SPELLCAST_SENT LOOT_READY LOOT_READY")
   game.instance = { "Dire Maul", "party" }
   expectEqual("no position in an instance", game.globals.UnitPosition("player"), nil)
 end

@@ -1,6 +1,6 @@
--- Draws the light beams that mark herbs and ore veins in the world: a full one on the plant or vein right by the
--- player, with a ring on the ground, its name below it, and rays if it can give a rare find. Also the same beam and the
--- rays as they stand on the page Gathering of the options, where nothing of them moves.
+-- Draws the light beam that marks a herb or an ore vein in the world, the full beam: it stands on the plant or vein
+-- right by the player, with a ring on the ground, its name below it, and rays if it can give a rare find. Also the same
+-- beam and the rays as they stand on the page Gathering of the options, where nothing of them moves.
 -- What gets a beam and when is decided in NearBeam.lua. This file only asks the game for frames and for the time.
 --
 -- The full beam hangs on a nameplate of the game. Never ask the plate, the beam on it or any part of the beam for an
@@ -55,7 +55,7 @@ local AT_ONCE = 0.01 -- seconds
 
 local fullBeam -- made when it is needed for the first time
 local ruler -- a text that is never seen, for measuring
-local openedAt -- when the rays of any beam opened last, nil for not yet since the login
+local openedAt -- when the rays of the beam opened last, nil for not yet since the login
 
 local function createFrame(parent)
   local frame = CreateFrame("Frame", nil, parent)

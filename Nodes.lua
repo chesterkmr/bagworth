@@ -1,7 +1,7 @@
 -- Asks the game about herbs, ore veins and fishing pools: what an object is, what the character can gather, and where
 -- the player has gathered. The only file that does. It draws nothing: NearBeam.lua knows when to ask about an object.
--- The places are saved all the time, also while no beam is switched on, in dungeons and battlegrounds never. How the
--- list looks and what counts as one place is in Gathering.lua.
+-- The places are saved all the time, also while both switches of the page Gathering are off, in dungeons and
+-- battlegrounds never. How the list looks and what counts as one place is in Gathering.lua.
 
 local _, ns = ...
 

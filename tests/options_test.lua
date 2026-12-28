@@ -3516,6 +3516,19 @@ do -- without a profession that fits: gray with its tick, and a click does nothi
   end
 end
 
+do -- "Interface for gamepads": the switch is on, and the note does not say that the Interact Key is on too.
+  local game = openGatheringPage()
+  game.click(NEAR_BEAM)
+  game.hasGamepad = true
+  game.options.showAnother() -- the choice of the interface stands on a page of the game
+  game.options.show(game.options.gatheringPage)
+  expectEqual("with a gamepad", game.readBeam(), "on")
+  game.options.showAnother()
+  game.hasGamepad = false
+  game.options.show(game.options.gatheringPage)
+  expectEqual("without it again", game.readBeam(), KEY_IS_ON)
+end
+
 -- "Turned off in the game's options", with the page open and at another one, until the next click or login
 for _, isOpen in ipairs({ true, false }) do
   local game = openGatheringPage()

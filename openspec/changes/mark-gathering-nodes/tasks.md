@@ -54,9 +54,9 @@ Each group also puts its calls and events with their sources from decision 22 an
 
 ## 5. The hollow beam goes
 
-- [ ] 5.1 `tools/draw_beams.lua`: `BeamHollow` goes with `rails` and its strengths, and `images/BeamHollow.tga` with it. `RadarRing` comes, 64 by 64 for 32 units, in its own colors: inside black .55, the line of 2 in gray .8 at 13 from the middle, the black edge of 5 at .7 below it (decision 20, sheet "Parts of the radar"). `tests/images_test.lua` follows. Verify `luajit tools/draw_beams.lua write` gives three files, the ring is the same after a quarter turn, and `grep -rn "BeamHollow" --include=*.lua .` finds nothing
-- [ ] 5.2 `tests/world.lua`: pin, tracked quest and marker go, and what was only for them, also the last part of `tests/near_beam_test.lua` that checks these stand-ins. What it checks of the places stays. The heads of `Beams.lua`, `Gathering.lua`, `Nodes.lua` and `NearBeam.lua` and the comments in them speak of one beam. Verify `grep -rniE "hollow beam|BeamHollow|waypoint|super_\?track|C_Navigation" --include=*.lua .` finds nothing, and that all checks pass
-- [ ] 5.3 `NearBeam.lua`: with the interface for gamepads `ns.getNearBeamState()` does not return "on". Verify "Interface for gamepads" in `tests/near_beam_test.lua` and `tests/options_test.lua`
+- [x] 5.1 `tools/draw_beams.lua`: `BeamHollow` goes with `rails` and its strengths, and `images/BeamHollow.tga` with it. `RadarRing` comes, 64 by 64 for 32 units, in its own colors: inside black .55, the line of 2 in gray .8 at 13 from the middle, the black edge of 5 at .7 below it (decision 20, sheet "Parts of the radar"). `tests/images_test.lua` follows. Verify `luajit tools/draw_beams.lua write` gives three files, the ring is the same after a quarter turn, and `grep -rn "BeamHollow" --include=*.lua .` finds nothing
+- [x] 5.2 `tests/world.lua`: pin, tracked quest and marker go, and what was only for them, also the last part of `tests/near_beam_test.lua` that checks these stand-ins. What it checks of the places stays. The heads of `Beams.lua`, `Gathering.lua`, `Nodes.lua` and `NearBeam.lua` and the comments in them speak of one beam. Verify `grep -rniE "hollow beam|BeamHollow|waypoint|super_\?track|C_Navigation" --include=*.lua .` finds nothing, and that all checks pass
+- [x] 5.3 `NearBeam.lua`: with the interface for gamepads `ns.getNearBeamState()` does not return "on". Verify "Interface for gamepads" in `tests/near_beam_test.lua` and `tests/options_test.lua`
 
 ## 6. The rules of the radar
 

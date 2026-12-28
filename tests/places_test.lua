@@ -481,12 +481,12 @@ for name, places in pairs({
   ["nonsense"] = { 1, false, {}, "x", "herb,1617,1" }, ["holes"] = { [3] = "x", [7] = 7 },
 }) do
   local disk = world.newDisk()
-  disk.saved = { places = places, history = { { coins = 5 } }, textSize = "large", farBeam = true }
+  disk.saved = { places = places, history = { { coins = 5 } }, textSize = "large", radar = true }
   local game = login(disk)
   gather(game, HERB, "Peacebloom", PEACEBLOOM)
   expectEqual(name, readPlaces(game), PLACE)
   local saved = game.getSaved()
-  expectEqual(name .. ", the rest", saved.history[1].coins .. saved.textSize .. tostring(saved.farBeam), "5largetrue")
+  expectEqual(name .. ", the rest", saved.history[1].coins .. saved.textSize .. tostring(saved.radar), "5largetrue")
 end
 do
   local disk = world.newDisk()

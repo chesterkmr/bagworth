@@ -35,11 +35,11 @@ function ns.isNearBeamOn()
 end
 
 -- For the note beside the switch. Returns the first that applies: "noSkill" while the character gathers neither herbs
--- nor ore, "on" while the switch is on, "keyOff" after it went off with the Interact Key, until the next click or
--- login, and nil for nothing to say.
+-- nor ore, "on" while the switch is on and the Interact Key with it, "keyOff" after it went off with the Interact Key,
+-- until the next click or login, and nil for nothing to say. With the interface for gamepads nothing is borrowed.
 function ns.getNearBeamState()
   if not next(ns.getGatherSkills()) then return "noSkill" end
-  if ns.isNearBeamOn() then return "on" end
+  if ns.isNearBeamOn() then return not InputUtil.IsGamepadUIEnabled() and "on" or nil end
   return isKeyTurnedOff and "keyOff" or nil
 end
 

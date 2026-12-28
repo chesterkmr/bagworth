@@ -1,8 +1,9 @@
 -- Run from the repo root: luajit tests/images_test.lua
 -- Checks the pictures in images/: that the game can load them, that they are what tools/draw_beams.lua draws now, how
--- strong the columns are from top to foot, and that nothing is cut off at an edge.
--- Sizes and strengths are written out here from build-sheet.md of the change mark-gathering-nodes, "Parts in the
--- world" and "Own images". Never take one from the script: a wrong number there has to be found here.
+-- strong the column is from top to foot, the colors of the ring on the radar from its middle outward, and that nothing
+-- is cut off at an edge.
+-- Sizes and strengths are written out here from build-sheet.md of the change mark-gathering-nodes, "Parts of the
+-- radar" and "The full beam, as built". Never take one from the script: a wrong number there has to be found here.
 
 local HEADER_LENGTH, POINT_LENGTH = 18, 4
 
@@ -11,10 +12,16 @@ local PICTURES = {
     width = 64, height = 256, strengths = { [0] = 0, [40] = 0.55, [68] = 1, [80] = 0.85, [100] = 0.14 },
     emptyRows = { "top" },
   },
-  BeamHollow = {
-    width = 64, height = 256, strengths = { [0] = 1, [50] = 0.85, [82] = 0.35, [100] = 0 }, emptyRows = { "bottom" },
-  },
   BeamRing = { width = 128, height = 64, strengths = {}, emptyRows = { "top", "bottom" } },
+  -- colors: units from the middle, where two points are one unit, gray and alpha. The hole is black at 0.55 and ends
+  -- below the line. The edge, black at 0.7, is 5 wide and lies over the hole, and the line of 2 over both.
+  RadarRing = {
+    width = 64, height = 64, strengths = {}, emptyRows = { "top", "bottom" },
+    colors = {
+      { 0.25, 0, 0.55 }, { 5.25, 0, 0.55 }, { 9.75, 0, 0.55 }, { 11.25, 0, 0.55 + 0.45 * 0.7 }, { 12.25, 0.8, 1 },
+      { 13.75, 0.8, 1 }, { 14.75, 0, 0.7 }, { 15.75, 0, 0 },
+    },
+  },
 }
 
 local drawings = dofile("tools/draw_beams.lua")
@@ -51,6 +58,29 @@ for name, picture in pairs(PICTURES) do
     local actual = getStrongest(math.floor(percent / 100 * (height - 1) + 0.5)) / 255
     assert(math.abs(actual - strength) < 0.01,
       ("%s: at %d%% expected %.2f, got %.3f"):format(name, percent, strength, actual))
+  end
+
+  if picture.colors then
+    -- As four bytes: blue, green, red and alpha
+    local function getPoint(column, row)
+      local from = HEADER_LENGTH + (row * width + column) * POINT_LENGTH
+      return data:sub(from + 1, from + POINT_LENGTH)
+    end
+    for _, color in ipairs(picture.colors) do
+      local units, gray, alpha = unpack(color)
+      local blue, green, red, actual = getPoint(width / 2 + math.floor(units * 2), height / 2):byte(1, 4)
+      for part, pair in pairs({ blue = { blue, gray }, green = { green, gray }, red = { red, gray },
+        alpha = { actual, alpha } }) do
+        assert(math.abs(pair[1] / 255 - pair[2]) < 0.01, ("%s: %s at %g units from the middle: expected %.2f, got %.3f")
+          :format(name, part, units, pair[2], pair[1] / 255))
+      end
+    end
+    for row = 0, height - 1 do
+      for column = 0, width - 1 do
+        assert(getPoint(column, row) == getPoint(height - 1 - row, column),
+          ("%s: another picture after a quarter turn, column %d, row %d"):format(name, column, row))
+      end
+    end
   end
 
   for row = 0, height - 1 do

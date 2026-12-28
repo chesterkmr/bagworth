@@ -1,10 +1,10 @@
--- Stand-ins for the world around the character, for the tests of the light beams: the object that the Interact Key
--- would use with its nameplate, the settings of the game that decide about it, the professions, fights, what is
--- gathered and looted, the map with its pin, what is tracked, and the marker that the game moves with the camera. They
--- act as it was recorded in the game or as it stands in the client's own code, see research.md of mark-gathering-nodes.
+-- Stand-ins for the world around the character, for the tests of the light beam and of the places where the player has
+-- gathered: the object that the Interact Key would use with its nameplate, the settings of the game that decide about
+-- it, the professions, fights, and what is gathered and looted. They act as it was recorded in the game or as it stands
+-- in the client's own code, see research.md of mark-gathering-nodes.
 -- Stops the test when the addon measures a nameplate or anything on one, writes a field of a plate, hooks it, touches a
 -- value that the game hides, writes another setting than the four that it borrows, or a protected one in a fight.
--- Loads the shared files of the addon with it, so that the beams are drawn with the real functions of UI.lua and
+-- Loads the shared files of the addon with it, so that the beam is drawn with the real functions of UI.lua and
 -- Signs.lua. Not a test of its own.
 
 local standIns = dofile("tests/own_frames.lua")
@@ -139,9 +139,9 @@ function world.addProfessions(game, globals)
   end
 end
 
--- The parts of the game that groups 4 and 5 of the change need: what is gathered and looted, the map, the pin, what is
--- tracked and the marker
-local function addJourney(game, globals, after)
+-- What the places need of the game: where the character is, its spells, the loot, what the mouse points at, and what is
+-- in the main hand
+local function addGathering(game, globals)
   -- Where the character is, in yards on a continent. The game gives them as x, y, height and continent, and nothing in
   -- an instance. game.position: nil if the game does not tell
   game.position = { x = -6846.1, y = -4874.3, continent = 1 }
@@ -225,93 +225,6 @@ local function addJourney(game, globals, after)
   globals.C_Item.GetItemInfoInstant = function(item)
     local classes = assert(ITEMS[item], "an item that this test does not know")
     return item, "Weapon", "", "INVTYPE_2HWEAPON", 1, classes[1], classes[2]
-  end
-
-  -- The map: one for each continent, 20,000 yards wide and high. game.noPin: a map that takes no pin
-  local pin, tracked -- tracked: "pin", the number of a quest, or a text for anything else
-  game.quests = {}
-  globals.CreateVector2D = function(x, y)
-    return { x = x, y = y, GetXY = function(self) return self.x, self.y end }
-  end
-  globals.UiMapPoint = strict("UiMapPoint", {
-    CreateFromVector2D = function(map, position, z) return { uiMapID = map, position = position, z = z } end,
-  })
-  -- The one about the pin comes while it is set. The one about tracking comes later or never, and may be joined.
-  local isTold = true
-  local function tellTracking()
-    if not isTold or game.tellsNoTracking then return end
-    isTold = false
-    after(0, function()
-      isTold = true
-      game.fire("SUPER_TRACKING_CHANGED")
-    end)
-  end
-  local function track(what)
-    if tracked == what then return end
-    tracked = what
-    tellTracking()
-  end
-  local function setPin(point)
-    pin = point
-    game.fire("USER_WAYPOINT_UPDATED")
-  end
-  globals.C_Map = strict("C_Map", {
-    GetBestMapForUnit = function(unit)
-      assert(unit == "player")
-      return game.position.continent
-    end,
-    GetMapPosFromWorldPos = function(continent, position, map)
-      map = map or continent
-      local x, y = 0.5 - position.y / 20000, 0.5 - position.x / 20000
-      if map == continent and x >= 0 and x <= 1 and y >= 0 and y <= 1 then return map, globals.CreateVector2D(x, y) end
-    end,
-    CanSetUserWaypointOnMap = function() return not game.noPin end,
-    HasUserWaypoint = function() return pin ~= nil end,
-    GetUserWaypoint = function() return copy(pin) end,
-    SetUserWaypoint = function(point)
-      assert(point.uiMapID and point.position, "no point")
-      if game.noPin then return false end
-      setPin(copy(point))
-      return true
-    end,
-    ClearUserWaypoint = function() if pin then setPin(nil) end end, -- what is tracked stays, although nothing is there
-  })
-  globals.C_SuperTrack = strict("C_SuperTrack", {
-    GetSuperTrackedQuestID = function() return type(tracked) == "number" and tracked or nil end,
-    IsSuperTrackingAnything = function() return tracked ~= nil end,
-    IsSuperTrackingQuest = function() return type(tracked) == "number" end,
-    IsSuperTrackingUserWaypoint = function() return tracked == "pin" end,
-    SetSuperTrackedQuestID = function(quest)
-      assert(type(quest) == "number")
-      track(quest ~= 0 and quest or nil)
-    end,
-    SetSuperTrackedUserWaypoint = function(isTracked)
-      assert(type(isTracked) == "boolean")
-      if isTracked then track("pin") elseif tracked == "pin" then track(nil) end
-    end,
-  })
-  globals.C_QuestLog = strict("C_QuestLog", {
-    GetLogIndexForQuestID = function(quest) return game.quests[quest] and 1 or nil end,
-  })
-  -- What the player does with the map and with the list of quests. what: as tracked above
-  function game.setOwnPin(x, y)
-    setPin({ uiMapID = game.position.continent, position = globals.CreateVector2D(x, y) })
-    if tracked == "pin" then track(nil) end -- recorded: a new pin of the player is not tracked
-  end
-  function game.track(what) track(what) end
-  function game.getPin() return pin end
-  function game.getTracked() return tracked end
-
-  -- The marker. Its frame comes about two seconds after something is tracked, and nothing says when it has a position.
-  game.marker = { hasPosition = true, isClamped = false }
-  globals.C_Navigation = strict("C_Navigation", {
-    GetFrame = function() return game.marker.frame end,
-    HasValidScreenPosition = function() return tracked ~= nil and game.marker.hasPosition end,
-    WasClampedToScreen = function() return game.marker.isClamped end,
-  })
-  function game.showMarker(frame)
-    game.marker.frame = frame
-    game.fire(frame and "NAVIGATION_FRAME_CREATED" or "NAVIGATION_FRAME_DESTROYED")
   end
 end
 
@@ -642,7 +555,7 @@ function world.login(disk, character)
 
   world.addProfessions(game, globals)
   local settings, late = world.addSettings(game, globals, disk.settings, updatePlate)
-  addJourney(game, globals, after)
+  addGathering(game, globals)
   globals.C_Item = strict("C_Item", globals.C_Item)
 
   -- Loading

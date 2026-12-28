@@ -1,6 +1,6 @@
--- What the light beams know about herbs, ore and fishing pools: which picture of the cursor and which spell belongs to
--- which kind, the number in the game's name of an object, which nodes can give a rare find, when their rays may open,
--- what is typical of a pool, and the list of the places where the player has gathered.
+-- What the addon knows about herbs, ore and fishing pools: which picture of the cursor and which spell belongs to
+-- which kind, the number in the game's name of an object, which nodes can give a rare find, when the rays of the light
+-- beam may open, what is typical of a pool, and the list of the places where the player has gathered.
 -- "Node" means a herb or a vein that can be gathered. The kinds are "herb" and "ore", and "pool" for a place only.
 -- Pure Lua: no WoW globals here, so that all of it can be tested outside the game.
 --
