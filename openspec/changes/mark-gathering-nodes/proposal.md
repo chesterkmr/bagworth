@@ -8,21 +8,19 @@ The owner on 2026-12-28: "sometimes its hard to see resources in wow forever, su
 - **A hollow beam over the nearest place where you gathered before,** up to 200 yards away. It is there for herbs and ore, and for fishing pools while a fishing pole is in hand.
 - **Places are remembered by themselves,** for all characters together, from the first herb on.
 - **A third options page, "Gathering",** with two switches. Both are off at first.
-- **Herbs and veins that can give something expensive stand out** in both beams: Black Lotus, Rich Thorium Veins and Heavy Thorium Veins. Added by the owner while this plan was written: "we want special highlight for resources that drop expensive stuff, such as arcanite crystal or balck lotus".
+- **Herbs and veins that can give something expensive have rays** around their sign, in both beams: Black Lotus, Rich Thorium Veins and Heavy Thorium Veins. Added by the owner while this plan was written: "we want special highlight for resources that drop expensive stuff, such as arcanite crystal or balck lotus".
 - **Borrowed from the game, and given back:** four settings around the Interact Key, the map pin and the tracked quest.
 
 **The game marks one object at a time, and the highlight cannot change that.** Up to 15 yards the beam stands on the one object that the Interact Key would use. If that is a Peacebloom, a Black Lotus beside it gets no beam and no highlight. Far away there is one marker, so one beam.
-
-**Still open:** how the highlight looks. `designer` adds it to the build sheet after this plan. Group 7 of the tasks waits for it, and nothing else does.
 
 Not part of this change:
 - A ready-made list of places. Its license is open. Such a list could later feed the same search, see decision 4.
 - A button that deletes places, a list of them, dots on the map or on the minimap, and an arrow.
 - A choice of look, color, size, distance or kinds, and an amount from which something counts as expensive.
 - Beams over chests, quest objects, corpses and the bobber, and sounds.
-- README.md and CHANGELOG.md are the writer's, group 9 of the tasks.
+- README.md and CHANGELOG.md are the writer's, group 8 of the tasks.
 
-**The design:** [mockup.html](mockup.html) and [build-sheet.md](build-sheet.md), seen by the owner on 2026-12-28: "Yes, build it". What is known of this client is in [research.md](research.md).
+**The design:** [mockup.html](mockup.html) and [build-sheet.md](build-sheet.md), seen by the owner on 2026-12-28: "Yes, build it". The section "Rare finds" came after that, on the owner's wish above, with the look that `designer` recommends. What is known of this client is in [research.md](research.md).
 
 ## Capabilities
 
@@ -56,8 +54,8 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 1. **After a crash the game may keep what was borrowed until the next login with this addon.** The Interact Key then stays on, for all characters. If the addon is removed before that login, it stays on for good, and only the game's own option "Enable Interact Key" turns it off. The same goes for a disconnect or a logout in the middle of a fight, because the game refuses the change there.
 2. **If the game crashes in the very session in which the first switch was turned on, the player's own four values are lost.** The next login recognizes that and sets the game's defaults. Only if the player had the range higher than ours before, nothing is recognized, and the Interact Key stays on until the player turns it off in the game's options. Nothing says so.
 3. **After a crash the tracked quest does not come back,** because nothing was saved. Our map pin is recognized and removed. Should the game not keep the mark in it, it counts as the player's own: the hollow beam then waits, and the page says "Waiting until you remove your map pin."
-4. **If the newest version of the game gives no position for the marker, there is no hollow beam at all.** The addon notices after 10 seconds, gives pin and quest back and tries again only after the next login or `/reload`. Until `designer` has a text for it, nothing says so.
-5. **Only pools are remembered that you point at with the mouse,** with a fishing pole in hand, and in which you catch within two minutes and ten yards one of 19 things that are typical of pools. The game names a pool nowhere else. A pool of another kind, such as an unknown one of this version, is never remembered. Nothing says so.
+4. **If the newest version of the game gives no position for the marker, there is no hollow beam at all.** The addon notices after 10 seconds, gives pin and quest back and tries again only after the next login or `/reload`. The page says "The game gives no position. Type /reload to try again.", and in the world nothing does.
+5. **Only pools are remembered that you point at with the mouse,** with a fishing pole in hand, and in which you catch within two minutes and ten yards one of 19 things that are typical of pools. The game names a pool nowhere else. The tooltip of the switch says to point at a pool before fishing in it. It does not say that a pool of another kind, such as an unknown one of this version, is never remembered.
 6. **Now and then something else than a pool is remembered as one,** such as a mailbox on a pier that you pointed at before a typical catch. It cannot be deleted.
 7. **Quest objects that ask for Herbalism or Mining count as herbs and ore,** because the game opens them in the same way. Corpses do not: they have a way of their own.
 8. **At most 5,000 places are kept, for all characters together.** Then the one that was not gathered for the longest time goes. Nothing says so.
@@ -70,7 +68,7 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 15. If the player tracks something else than a quest, such as a point on the map, the hollow beam waits, and the note says "Waiting until you remove your map pin."
 16. If the player removes our pin from the map, the beam leaves this place out for 10 minutes and goes on to the next.
 17. **The full beam also stands on herbs and veins that your skill is too low for.** Nothing says so.
-18. **The full beam goes at once and does not fade,** because it hangs on a frame that the game takes away. The build sheet has .15 seconds.
+18. **The full beam goes at once and does not fade,** because it hangs on a frame that the game takes away.
 19. If another addon changes one of the borrowed settings, its value stays, and the full beam may stop. Only for the Interact Key itself the page has a note.
 20. With another addon for the same purpose, such as Lueur or NodeGlint, both draw.
 21. A character without Herbalism and Mining borrows nothing: the Interact Key is then as the player has it, although the switch is on for the account. With the game's interface for gamepads nothing is borrowed either. Whether the full beam comes there by itself is not known.
@@ -85,13 +83,18 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 27. **It says "can give", not "gives".** A Rich Thorium Vein gave an Arcane Crystal in about 3 of 100 loots.
 28. **Prices play no part,** also not with TradeSkillMaster. The list is the same for everybody. What becomes expensive later, or a node that the game adds, comes with a new version of the addon.
 29. **From far only places count where you have gathered such a node yourself.** The hollow beam never leads to a Black Lotus that you have never picked.
-30. **An expensive place goes before a nearer ordinary one only up to 100 yards, and only if it is at most twice as far.** When it was found empty, it has no such right for an hour, because a Black Lotus has many possible places and is rarely there. It also never pulls the beam away from a place that it already leads to. So one that is 110 yards away can be missed for a Peacebloom.
+30. **An expensive place goes before a nearer ordinary one only up to 100 yards, and only if it is at most twice as far.** When it was found empty, it has no such right for an hour, because a Black Lotus has many possible places and is rarely there. It also never pulls the beam away from a place that it already leads to. So one that is 110 yards away can be missed for a Peacebloom. The tooltip of the switch only says that such a place "may go first".
 31. **"Valuable" has one meaning in this project, and this is not it.** The idea `signal-valuable-loot` means a line of loot that is worth more than an amount the player has set. It is not built, and it judges things that are looted and have a price. A node has neither. So this list is called "rare finds" in code and docs. If that idea is built, nothing here has to change.
+32. **Only one line in the preview on the page explains the rays.** Whoever does not open the page sees them without a word.
+33. **The page does not list the four kinds.** So nobody is told that Small Thorium Veins and the eight other herbs are left out.
+34. **The rays open at most once a minute, for both beams together.** Those of a second rare node within that minute are there at once, without the movement that catches the eye. The same after a fight, and when the full beam takes over from a hollow one with rays.
+35. **A node whose number the game hides or does not tell looks ordinary,** also a Black Lotus. Nothing says so.
+36. There is no sound for a rare find.
 
 **How it works**
 
-32. The kind of a node is read from the picture of the cursor that the game has for it. Should that fail, the numbers of nodes that were gathered before tell it. Then the first of each kind has no full beam, and nothing says so.
-33. The page has no way of its own from the page Baggregate, only the list of the game's options. That page has room for one more row, and this one does not take it.
-34. Both switches count for the account, like the places.
-35. The pictures are drawn by a script in Lua, because LuaJIT is the one tool that is on both computers.
-36. The Interact range is set to 20.25 and not to 20, so that the addon knows its own value again after a crash.
+37. The kind of a node is read from the picture of the cursor that the game has for it. Should that fail, the numbers of nodes that were gathered before tell it. Then the first of each kind has no full beam, and nothing says so.
+38. The page has no way of its own from the page Baggregate, only the list of the game's options. That page has room for one more row, and this one does not take it.
+39. Both switches count for the account, like the places.
+40. The pictures are drawn by a script in Lua, because LuaJIT is the one tool that is on both computers.
+41. The Interact range is set to 20.25 and not to 20, so that the addon knows its own value again after a crash.

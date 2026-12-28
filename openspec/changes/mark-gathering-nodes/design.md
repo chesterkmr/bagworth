@@ -1,8 +1,8 @@
 ## Context
 
-See [proposal.md](proposal.md) for the reason. **How everything looks and what it says is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html).** Where this plan leaves the sheet, the table "Where this leaves the build sheet" says so. What is known of this client, with sources and marks (C, R, U, O), is in [research.md](research.md) ("research").
+See [proposal.md](proposal.md) for the reason. **How everything looks and what it says is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html).** The sheet follows this plan since the rays were added. The one difference left is in decision 18. What is known of this client, with sources and marks (C, R, U, O), is in [research.md](research.md) ("research").
 
-**Nothing in here was run in the game by us.** Two things carry the change and are the first looks of group 10: that the picture of the cursor tells the kind of a node, and that the marker still has a position on build 71619.
+**Nothing in here was run in the game by us.** Two things carry the change and are the first looks of group 9: that the picture of the cursor tells the kind of a node, and that the marker still has a position on build 71619.
 
 `UI.lua`, `Tracker.lua` and `XP.lua` need no change. `Options.lua` holds 95 of 200 locals, the new page adds about 15.
 
@@ -28,7 +28,7 @@ See [proposal.md](proposal.md) for the reason. **How everything looks and what i
 |---|---|---|
 | `Gathering.lua` | No WoW API: kinds, spells, numbers of rare finds, the list of places, the nearest one, the guide of decision 8, sizes and the oval | after `RowLayout.lua` |
 | `Nodes.lua` | The only file that asks the game about nodes, professions, the fishing pole and the position in yards. Hears what is gathered and saves the places | after `Zones.lua` |
-| `Beams.lua` | Draws both beams, for the world and for the preview. Knows no game function but those of frames | after `Signs.lua`, for `ns.createCircle` |
+| `Beams.lua` | Draws both beams, for the world and for the preview. Knows no game function but those of frames, and `GetTime` for decision 18 | after `Signs.lua`, for `ns.createCircle` |
 | `NearBeam.lua` | The first switch: the borrowed settings and the plate | after `Beams.lua` |
 | `FarBeam.lua` | The second switch: pin, quest and marker | after `NearBeam.lua` |
 
@@ -117,9 +117,16 @@ So skinning, chests, quest rewards and an interrupted attempt never get in. Not 
 | **The rule of `signal-valuable-loot`** | It is an idea and not built. Its amount is for one line of loot that has a price. A node has none before it is gathered. To have one meaning of the word, ours is "rare find" in code and docs, and `designer` avoids "valuable" in texts |
 | Learned from what the player looted | The first Rich Thorium Vein would have no highlight, and most of the next ones neither |
 
-The look is not decided here. `Beams.lua` gets `hasRareFind` with each drawing from group 2 on and does nothing with it until group 7. In a place without a number, and where the number is hidden, there is no highlight.
+`Beams.lua` gets `hasRareFind` with each drawing. For a place without a number, and where the number is hidden, it is false, so there are no rays.
 
 **13. What goes first.** `ns.findNearest` compares distances. A place with a rare find counts as half as far, if it is at most 100 yards away and was not found empty in the last hour. *Rejected:* always the rare one first: with many possible places for a Black Lotus the beam would mostly lead to empty ones. Only the look and no right of way: it would be passed by for a Peacebloom 5 yards nearer. While the beam leads, nothing pulls it away, as the sheet has it for every place.
+
+**18. The rays** (sheet, "Parts in the world" and "Motion and sound"). **They are built together with their beam, in groups 2, 3 and 5, and not in a group of their own:** the frame of each beam has to hold them from the start, and its tests draw them anyway.
+- One function in `Beams.lua` makes and draws every star: a frame with three textures of `Beam` for each ray, all black ones below all gold ones, and these below all white ones. It gets the angles, the length and the width. The full beam has 4 rays. The frame of the hollow one has 7, of which the beam shows 5 and the sign at the edge all, turned with the arrow. The preview has 8 small ones that never move.
+- Each drawing sets all of them, also to hidden, because the frames are used again.
+- **The opening** is one `Scale` animation of the star's frame around its middle, from .3 to 1. So the rays also get wider, where the sheet only names their length. *Rejected:* a new length in each frame. It would need a second `OnUpdate`.
+- **The minute is one time for both beams,** a local of `Beams.lua`: when rays opened last. It is not saved, so after `/reload` the next ones open. `ns.mayRaysOpen(openedAt, now, isAfterFight)` in `Gathering.lua` says yes if there was none yet or 60 seconds have passed, and always no after a fight. Rays that are there at once do not start a new minute. *Rejected:* a minute for each node: a row of rich veins would open one after another, and we would have to remember nodes that have no place yet.
+- **A beam comes** when its column was not there before, also when a place comes back from the edge of the screen. The sign at the edge never opens its rays. `NearBeam.lua` and `FarBeam.lua` say with each drawing whether it is the first one after a fight.
 
 ### What goes back, and when
 
@@ -144,7 +151,9 @@ At a login, 5 seconds after entering, for each setting: is it the own value, wri
 - `tests/toc_test.lua` also looks at `images/`: each picture that a Lua file names is there, and each one there is named.
 - LuaJIT is the one tool that is on both computers. *Rejected:* Python, which is not on the Windows PC, and a browser.
 
-**16. The page** stands in `Options.lua`, with `createPage`, `addHeading` and `addSwitch` as they are. Only the box with the preview is new. Its beams are made by `Beams.lua` with a factor for the size. In a release before group 6 the page has one switch and the full beam in its preview, and the question of Defaults ends after its first sentence.
+**16. The page** stands in `Options.lua`, with `createPage`, `addHeading` and `addSwitch` as they are. Only the box with the preview is new. Its beams are made by `Beams.lua` with a factor for the size. In a release before group 6 the page has one switch, and the full beam and the line about the rays in its preview, and the question of Defaults ends after its first sentence.
+
+The notes of the second switch come from `ns.getFarBeamState()`, which returns the first that applies: no profession, no position, a pin of the player, another addon. The one about the position stays until the next login or `/reload`, also if the player sets a pin meanwhile, but only while the switch is on.
 
 **17. Asked for hidden values, protected calls and fights.** `Docs/` is the folder of the generated docs, build 71619.
 
@@ -174,28 +183,15 @@ At a login, 5 seconds after entering, for each setting: is it the own value, wri
 
 Dungeon, raid and battleground come from `ns.getZone()`. If it gives no name, there is no beam and no place is saved.
 
-## Where this leaves the build sheet
-
-| Sheet | Here | Why |
-|---|---|---|
-| Any beam fades in .15 seconds | The full one goes at once | Its frame hangs on the plate, which the game takes away. Its last place cannot be read |
-| `SoftTargetInteractRange` 20 | 20.25, and never lower than the player's own | Decision 14 |
-| The settings are written while the switch is on | Not for a character without Herbalism and Mining, and not with the gamepad interface | They would only cost there |
-| Own sign "if the game shows none" | If the game's setting for the icon is off | The icon may not be looked at |
-| All three images white | The ring has its own colors | Decision 15 |
-| "This one is left out for 10 minutes" | And all places within 10 yards | Kinds that grow in turns at one spot |
-| "Fishing pool" as a place like the others | Only with the mouse and a typical catch | Decision 4 |
-| Nothing said about a client without a position | Gives up after 10 seconds. **A text for the note is missing** | Decision 10, for `designer` |
-| Pin of the player | Also anything else tracked than a quest | It is the player's choice too |
-
 ## Risks / Trade-offs
 
-- [The cursor's picture cannot be read back on 71619] → The numbers of gathered nodes take over, except for the first of a kind. Look 10.2 tells, before any release.
+- [The cursor's picture cannot be read back on 71619] → The numbers of gathered nodes take over, except for the first of a kind. Look 9.2 tells, before any release.
 - [The marker has no position on 71619] → Decision 10. Groups 1 to 4 are of use without it.
 - [Two addons borrow the same settings] → Each value goes back only if ours is still there. What the player has in the end depends on who is last, and is never worse than the Interact Key staying on.
 - [The game does not keep the height of a pin over a login] → After a crash our pin counts as the player's. The beam waits, and the page says for what.
-- [A healing spell lands on somebody else] → In the tooltip of the switch. Look 10.9.
+- [A healing spell lands on somebody else] → In the tooltip of the switch. Look 9.9.
 - [A wrong pool cannot be deleted] → Decision 4 keeps most out. The way to delete is not part of this change.
+- [The client cuts a turned picture off, or turns it another way] → Look 9.11 tells. Then the rays are only at 0, 90 and 180 degrees, with `SetTexCoord` (sheet). If the opening looks bad, they fade in.
 - [`OnUpdate` costs time] → It runs only while a far beam is shown, with two questions to the game and one point. Blizzard's own marker does more in each frame.
 
 ## Migration Plan

@@ -158,31 +158,70 @@ While the hollow beam leads somewhere, it uses the game's map pin and the marker
 - **WHEN** the player has set a pin, and another addon keeps taking the marker
 - **THEN** the hollow beam waits for both, and the page names the pin
 
-### Requirement: Silent without a position
-If the game gives no position for the marker, no hollow beam, no error and no pin SHALL stay. The full beam SHALL work as before.
+### Requirement: No position from the game
+If the game gives no position for the marker, no hollow beam, no error and no pin SHALL stay, and the page SHALL say so. The full beam SHALL work as before.
 
 #### Scenario: The game gives nothing
 - **WHEN** the switch is on, a place is 100 yards away, and the game gives no position for 10 seconds
 - **THEN** map pin and quest are as before, nothing is drawn, and nothing is tried again until the next login or `/reload`
 
 ### Requirement: Nodes with a rare find stand out
-A Black Lotus, a Rich Thorium Vein, an Ooze Covered Rich Thorium Vein and a Heavy Thorium Vein SHALL look different from other herbs and veins in both beams, so that it can be told without color. Nothing in it SHALL promise that the find is there. No addon with prices SHALL be needed for it.
+A Black Lotus, a Rich Thorium Vein, an Ooze Covered Rich Thorium Vein and a Heavy Thorium Vein SHALL have rays in both beams, a star of light around the picture of its kind, so that it can be told from other herbs and veins without color. Column, ring, name and question mark SHALL be as without them. Nothing SHALL promise that the find is there: no word and no sound comes with the rays. No addon with prices SHALL be needed for them. A pool SHALL never have rays, and "Looks empty" none either. If the game does not tell which node it is, it SHALL look like any other.
 
 #### Scenario: Rich vein right by the player
 - **WHEN** the game picks a Rich Thorium Vein
-- **THEN** the full beam stands on it with the highlight
+- **THEN** the full beam stands on it, with rays around the game's icon
 
 #### Scenario: Small vein
 - **WHEN** the game picks a Small Thorium Vein
-- **THEN** the full beam stands on it as on any vein
+- **THEN** the full beam stands on it without rays
 
 #### Scenario: Black Lotus beside another herb
 - **WHEN** a Black Lotus stands beside a Dreamfoil, and the Interact Key would use the Dreamfoil
-- **THEN** the beam stands on the Dreamfoil without the highlight
+- **THEN** the beam stands on the Dreamfoil without rays
 
 #### Scenario: From far
 - **WHEN** the hollow beam leads to a place where the player has mined a Rich Thorium Vein
-- **THEN** it has the highlight, and the name still ends with a question mark
+- **THEN** its sign has rays, and the name still ends with a question mark
+
+#### Scenario: Rare one behind the player
+- **WHEN** such a place is out of view
+- **THEN** the sign at the edge of the screen has rays too, with room for the arrow
+
+#### Scenario: Rare one looks empty
+- **WHEN** the player stands at the place of a Black Lotus, and the game picks nothing
+- **THEN** "Looks empty" stands there without rays
+
+#### Scenario: The game hides which node it is
+- **WHEN** the game picks a Black Lotus and hides which object it is
+- **THEN** the full beam stands on it without rays, and no error comes
+
+#### Scenario: From a rare node to an ordinary one
+- **WHEN** the beam goes from a Black Lotus to a Dreamfoil
+- **THEN** nothing of the rays is left
+
+### Requirement: The rays open once
+When a beam with rays comes, the rays SHALL open once, within 0.3 seconds, and then stand still. This SHALL happen at most once a minute, for both beams together. Otherwise, and when a beam only comes back after a fight, the rays SHALL be there at once. The sign at the edge of the screen SHALL never have the movement.
+
+#### Scenario: First rare node
+- **WHEN** the full beam comes on a Black Lotus, and no rays have opened in the last minute
+- **THEN** the rays open once and then stand still
+
+#### Scenario: Second one within a minute
+- **WHEN** a second rare node gets its beam 30 seconds later
+- **THEN** its rays are there at once
+
+#### Scenario: From far to near
+- **WHEN** the rays of a hollow beam have opened, and the player reaches the vein 40 seconds later
+- **THEN** the full beam has its rays at once
+
+#### Scenario: The Interact Key changes its mind
+- **WHEN** the Interact Key goes from a Black Lotus to a herb beside it and back, several times within a minute
+- **THEN** the rays come and go with the beam and open only the first time
+
+#### Scenario: After a fight
+- **WHEN** no rays have opened for ten minutes, and a fight ends beside a Black Lotus
+- **THEN** the rays are there at once, together with the beam
 
 ### Requirement: Which place goes first
 When the hollow beam looks for its next place, the nearest SHALL go first. A place with a rare find SHALL go before a nearer ordinary one if it is at most 100 yards away and at most twice as far. For an hour after such a place was found empty it SHALL count as an ordinary one.
