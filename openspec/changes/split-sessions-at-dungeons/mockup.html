@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: split-sessions-at-dungeons, mockup to try</title>
+<style>
+/* One CSS pixel is one UI unit. */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 32px 48px; width: 1500px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 0 0 2px; } p { margin: 0 0 10px; max-width: 960px; }
+section { margin-top: 38px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.stage { background: linear-gradient(170deg, #5f7a63, #4a5a48 45%, #6e5e44); border-radius: 6px; padding: 20px; display: flex; flex-wrap: wrap; gap: 28px 26px; align-items: flex-start; }
+.stage + .stage { margin-top: 12px; }
+figure { margin: 0; }
+figcaption { font: 600 13px/1.35 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-bottom: 10px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; }
+svg { display: block; overflow: visible; user-select: none; }
+svg text { white-space: pre; } svg * { pointer-events: none; } svg [data-act] { pointer-events: all; }
+.friz { font-family: "Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif; font-weight: 600; }
+.num { font-family: "Arial Narrow", "Liberation Sans Narrow", "Helvetica Neue", Arial, sans-serif; font-weight: 700; }
+.flash { animation: fade .3s ease-out both; } @keyframes fade { from { opacity: 1; } to { opacity: 0; } }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 10px; align-items: center; font: 600 13px system-ui, sans-serif; }
+.controls span { display: inline-flex; gap: 4px; align-items: center; }
+.controls button { font: inherit; padding: 5px 10px; border: 1px solid #a79f92; background: #fff; color: #2a2520; border-radius: 4px; cursor: pointer; }
+.controls button[aria-pressed=true] { background: #2a4d63; border-color: #2a4d63; color: #fff; }
+button:focus-visible { outline: 3px solid #27bfff; }
+#live { min-height: 620px; gap: 8px; cursor: default; }
+.slots { display: flex; gap: 5px; } .slots i { width: 37px; height: 37px; background: #131211; box-shadow: inset 0 0 0 1px #4b463f; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="metal" x1="0" y1="0" x2="0" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5a5854"/><stop offset=".6" stop-color="#34322f"/><stop offset="1" stop-color="#262422"/></linearGradient>
+  <linearGradient id="redUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3221a"/><stop offset=".45" stop-color="#7a130d"/><stop offset="1" stop-color="#4e0805"/></linearGradient>
+  <linearGradient id="redOver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d23b2d"/><stop offset=".45" stop-color="#9c1c14"/><stop offset="1" stop-color="#6b0d08"/></linearGradient>
+  <linearGradient id="redDown" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c0503"/><stop offset="1" stop-color="#651009"/></linearGradient>
+  <linearGradient id="grayUp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5a5a"/><stop offset="1" stop-color="#2b2b2b"/></linearGradient>
+  <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".35" stop-color="#000" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity=".52"/></linearGradient>
+  <linearGradient id="lit" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".02" stop-color="#fff" stop-opacity=".2"/><stop offset=".98" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b9a77c" stop-opacity="0"/><stop offset=".2" stop-color="#b9a77c"/><stop offset=".8" stop-color="#b9a77c"/><stop offset="1" stop-color="#b9a77c" stop-opacity="0"/></linearGradient>
+  <linearGradient id="thumb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f8a80"/><stop offset=".4" stop-color="#cfc9bb"/><stop offset="1" stop-color="#77726a"/></linearGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#ffdea0" stop-opacity=".42"/><stop offset=".6" stop-color="#d6be92" stop-opacity=".17"/><stop offset="1" stop-color="#d6be92" stop-opacity="0"/></radialGradient>
+  <linearGradient id="coing" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff0a0"/><stop offset=".45" stop-color="#f2b81f"/><stop offset="1" stop-color="#a96a08"/></linearGradient>
+  <linearGradient id="coins" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#b9c0c7"/><stop offset="1" stop-color="#6d757d"/></linearGradient>
+
+<header>
+  <h1>Baggregate: a new dungeon is a new session</h1>
+  <p>Change <code>split-sessions-at-dungeons</code>. Walk into another dungeon or raid while a tracker runs: it saves the session, as Reset does, and starts a new one. Nothing asks and nothing pops up. A line in the chat and one line in the tracker say where the old amounts are. The exact numbers are in <code>build-sheet.md</code>. One pixel here is one UI unit.</p>
+  <p class="warn"><b>This is an approximation.</b> The game's frame, icons and fonts are not copied here. They are redrawn by hand, so fonts, art and colors differ in the game. Texts have the widths that were measured in the game or worked out from them. Characters, loot and prices are made up, and all sums are added up from the lines.</p>
+</header>
+
+<section>
+  <h2>Try it</h2>
+  <p>Both trackers run in Stratholme. Loot a little and walk into Scholomance. Then pause, walk on, and look at what the button says. Open the list with the small button in front of "Total", rest the mouse on it and change the dungeon: the list waits until the mouse is gone. The arrows, Reset and History work too. Time runs 20 times as fast.</p>
+  <div class="controls" id="controls"></div>
+  <div class="stage" id="live"></div>
+</section>
+<main id="page"></main>
+<script>
+// Money: height 15, Arial Narrow with an outline. Words: height 10, Friz Quadrata.
+const DIGIT = 7.5, BLANK = 4.1, COIN = 17.75, COIN_AT = 4.1, COIN_W = 12.8, COIN_H = 12, DIGIT_H = 10.8; // BLANK: also a comma, a colon, a dash
+const WIDER = 1.4; // for each coin: its sum is drawn that much wider than the client tells
+const UNIT = { g: 7.5, s: 6.8, c: 6.8 };
+const LETTERS = { " ": 278, "\"": 355, "'": 191, "(": 333, ")": 333, ",": 278, "-": 333, ".": 278, ":": 278, "/": 278, A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611, c: 500, f: 278, i: 222, j: 222, k: 500, l: 222, m: 833, r: 333, s: 500, t: 278, v: 500, w: 722, x: 500, y: 500, z: 500 };
+const up = value => Math.ceil(value - .01);
+const friz = (text, size) => [...text].reduce((sum, sign) => sum + (LETTERS[sign] ?? 580), 0) / 1000 * size * (/^[A-Z]+$/.test(text) ? 1.03 : 1.1);
+const digits = (text, size) => [...text].reduce((sum, sign) => sum + (/\d/.test(sign) ? DIGIT : /[ ,.:-]/.test(sign) ? BLANK : (LETTERS[sign] ?? 580) / 1000 * .9 * 15), 0) * size / 15;
+
+// A sum as the game writes it: its glyphs, how wide it is drawn, and how wide the client says it is.
+// only: "g", "s" or "c" for the part of one coin column, which is empty for none.
+const sumOf = (copper, height, cb, only) => {
+  let parts = [[Math.floor(copper / 10000), "g"], [Math.floor(copper / 100) % 100, "s"], [copper % 100, "c"]].filter(([value, unit]) => value || !copper && unit === "c");
+  if (only) parts = parts.filter(([, unit]) => unit === only);
+  const k = height / 15, glyphs = [];
+  let x = 0;
+  parts.forEach(([value, unit], index) => {
+    if (index) x += BLANK * k;
+    const written = value.toLocaleString("en-US");
+    glyphs.push({ s: written + (cb ? unit : ""), x, w: digits(written, height) + (cb ? UNIT[unit] * k : 0) }); x += glyphs[glyphs.length - 1].w;
+    if (!cb) { glyphs.push({ coin: unit, x: x + COIN_AT * k, w: COIN_W * k, h: COIN_H * k }); x += COIN * k; }
+  });
+  const coins = cb ? 0 : parts.length;
+  return { k, glyphs, coins, drawn: x, told: up(x - WIDER * k * coins) };
+};
+
+// ==== parts of a plan: everything a window draws, with its place in UI units from the upper left corner of the frame ====
+const GOLD = "#ffd100", WHITE = "#ffffff", OTHER = "#b3b3b3", OFF = "#808080", GREEN = "#1eff00";
+const QUALITY = ["#9d9d9d", "#ffffff", "#1eff00", "#0070dd", "#a335ee", "#ff8000"];
+const newPlan = (w, h) => ({ w, h, parts: [] });
+const put = (plan, part) => (plan.parts.push(part), part);
+let group = 0; // glyphs of one text or one sum belong together
+const word = (plan, s, x, y, size, o = {}) => { // y: the middle of its line. a: "l", "c" or "r"
+  const w = o.f === "num" ? digits(s, size) : friz(s, size);
+  return put(plan, { k: "t", s, x: o.a === "r" ? x - w : o.a === "c" ? x - w / 2 : x, y, w, size, c: o.c ?? WHITE, f: o.f ?? "friz", al: o.al ?? 1, id: o.id ?? s, g: ++group });
+};
+const money = (plan, copper, x, y, size, o = {}) => {
+  const m = sumOf(copper, size, o.cb, o.only), g = ++group;
+  const left = o.a === "c" ? x - m.drawn / 2 : o.a === "l" ? x : x - m.drawn;
+  for (const glyph of m.glyphs) {
+    if (glyph.coin) put(plan, { k: "coin", u: glyph.coin, x: left + glyph.x, y: y - glyph.h / 2, w: glyph.w, h: glyph.h, al: o.al ?? 1, id: o.id ?? "sum", g });
+    else put(plan, { k: "t", s: glyph.s, x: left + glyph.x, y, w: glyph.w, size, c: WHITE, f: "num", al: o.al ?? 1, id: o.id ?? "sum", g });
+  }
+  return left;
+};
+const rect = (plan, x, y, w, h, c, o = {}) => put(plan, { k: "r", x, y, w, h, c, ...o });
+const art = (plan, name, x, y, w, h, o = {}) => put(plan, { k: "art", name, x, y, w, h, ...o });
+const hit = (plan, x, y, w, h, act) => put(plan, { k: "hit", x, y, w, h, act });
+const strip = (plan, x, y, w, h, o = {}) => art(plan, "strip", x, y, w, h, o);
+const button = (plan, s, x, y, w, h, t, o = {}) => {
+  art(plan, "red", x, y, w, h, { look: o.look ?? "", id: `button ${s}`, solid: true });
+  const down = o.look === "down" || o.look === "open";
+  word(plan, s, x + w / 2 + (down ? 1 : 0), y + h / 2 + (down ? 1 : 0), 12 * t, { a: "c", c: o.look === "off" ? OFF : o.look === "over" ? WHITE : GOLD, id: "inside" });
+  if (o.act) hit(plan, x, y - 1, w, h + 2, o.act);
+};
+const titleSize = t => 12 * (1 + (t - 1) / 2);
+const windowFrame = (plan, title, t, o = {}) => {
+  plan.parts.unshift({ k: "art", name: "frame", x: 4, y: 0, w: plan.w - 4, h: plan.h });
+  word(plan, title, (plan.w + 6) / 2, 11, titleSize(t), { a: "c", c: GOLD, id: "title" });
+  art(plan, "close", plan.w - 28, -3, 28, 28, { look: o.over === "close" ? "over" : "" });
+  if (o.act) hit(plan, plan.w - 28, -3, 28, 28, `${o.act}-close`);
+  if (o.arrow) { art(plan, o.arrow, plan.w - 56, -3, 28, 28, { look: o.over === "arrow" ? "over" : "" }); if (o.act) hit(plan, plan.w - 56, -3, 28, 28, `${o.act}-form`); }
+};
+const wrap = (s, size, room) => s.split("\n").flatMap(line => line.split(" ").reduce((lines, next) => {
+  const last = lines[lines.length - 1];
+  if (last && friz(`${last} ${next}`, size) > room) lines.push(next); else lines[Math.max(lines.length - 1, 0)] = last ? `${last} ${next}` : next;
+  return lines;
+}, []));
+
+// ==== numbers of the windows ====
+const LEFT = 18, RIGHT = 14, BOTTOM = 14, TITLE = 20;
+const PLAY_ROOM = 26, FROM_PLAY = 8, FROM_PLAY_TO_CLOCK = 12;
+const NUMBER = 24, AMOUNT = 14, NAME = 12, NOTE = 10;
+const NAME_TO_SUM = 6; // from "Auction" to its sum in the line below the number, times the letters
+const LOADING = .65;
+const W = { // the client's words of these windows, and ours
+  coins: "Coins", items: "Items", total: "Total", start: "Start", pause: "Pause", resume: "Resume", reset: "Reset", history: "History", sell: "Sell Price", loading: "Retrieving item information", paused: "Paused",
+  vendor: "Vendor", second: "Auction", noSell: "No sell price", noPrice: "No price", wait: "Loading...", incomplete: "Incomplete", pm: "PM",
+};
+const SAY = {
+  // New
+  last: "Your last session was saved.", first: "Start saves this session first.",
+  // As they are
+  minute: "Shown after one minute.", lost: "Some loot could not be counted.", share: "Coins include your group share.", part: "Auction prices were off for some loot.",
+  saved: "Saved to the history.", short: "Not saved: under one minute.", none: "Not saved: nothing was counted.", little: "Not saved: under 1 XP per hour.",
+  nothing: "Nothing looted yet.", noSession: "No session. Press Start in the gold tracker.",
+};
+// The line in the chat. what: "gold", "XP" or "both", only for sessions that were saved. place: the dungeon just entered
+const chatLine = (what, place) => what === "both" ? `Baggregate: Your gold and XP sessions were saved to the history. New ones started in ${place}.` : `Baggregate: Your ${what} session was saved to the history. A new one started in ${place}.`;
+const clock = seconds => [seconds / 3600, seconds / 60 % 60, seconds % 60].map(part => String(Math.floor(part)).padStart(2, "0")).join(":");
+const perHour = (copper, seconds) => { if (seconds < 60) return null; const exact = Math.floor(copper * 3600 / seconds); return exact < 10000 ? exact : exact - exact % 100; };
+
+// ==== the gold tracker ====
+// o: { t, cb, tsm, small, words, session: null or { coins, items, tsmItems, seconds, isPaused, isLoading }, note, mainWord, listOpen, historyOpen, over, act }
+// tsm: whether there are auction prices. mainWord: the word on the first button, left out for the usual one
+const trackerPlan = o => {
+  const t = o.t ?? 1, s = o.session, w = { ...W, ...o.words }, cb = o.cb, wider = cb ? 0 : WIDER * AMOUNT * t / 15;
+  const names = [w.coins, w.items, w.total, ...(o.tsm ? [w.second] : [])];
+  const col = { name: up(Math.max(...names.map(name => friz(name, NAME * t)))), g: Math.max(sumOf(888880000, AMOUNT * t, cb, "g").told, ...(!s ? [] : [s.coins + s.items, ...(o.tsm ? [s.coins + s.tsmItems] : [])]).map(sum => sumOf(sum, AMOUNT * t, cb, "g").told)) + wider, s: sumOf(8800, AMOUNT * t, cb, "s").told + wider, c: sumOf(88, AMOUNT * t, cb, "c").told + wider };
+  const red = words => up(Math.max(...words.map(each => friz(each, NAME * t)))) + 28, mainW = red([w.start, w.pause, w.resume]), resetW = red([w.reset]), historyW = red([w.history]);
+  const notes = [SAY.minute, SAY.lost, SAY.share, SAY.saved, SAY.short, SAY.none, SAY.last, SAY.first, ...(o.tsm ? [SAY.part] : [])];
+  const written = s ? clock(s.seconds) : "--", clockW = up(digits(s && s.seconds >= 360000 ? "000:00:00" : "00:00:00", AMOUNT * t));
+  const side = Math.max(PLAY_ROOM + FROM_PLAY_TO_CLOCK, 8 + friz(w.paused, titleSize(t)));
+  const content = Math.ceil(Math.max(220, 24 + 8 + col.name + 16 + col.g + 8 + col.s + 8 + col.c, mainW + 8 + resetW + 16 + historyW, ...notes.map(note => friz(note, NOTE * t)), 32 + Math.max(...[w.sell, w.loading].map(note => friz(note, NOTE * t))), clockW + 2 * side));
+  const plan = newPlan(LEFT + content + RIGHT, 0), x0 = LEFT, xr = LEFT + content, middle = LEFT + content / 2, al = s?.isLoading ? LOADING : 1;
+  const running = s && !s.isPaused, rate = s ? perHour(s.coins + s.items, s.seconds) : null, tsmRate = s && o.tsm ? perHour(s.coins + s.tsmItems, s.seconds) : null;
+  const numberH = NUMBER * t + 2, lineH = AMOUNT * t + 2, topH = numberH + (o.tsm ? lineH : 0) + lineH;
+
+  let y = TITLE + 8;
+  if (running) art(plan, "light", x0, y - 3, content, topH + 6);
+  if (rate === null) word(plan, "--", middle, y + numberH / 2, NUMBER * t, { f: "num", a: "c", id: "number" });
+  else { // smaller only where it would come nearer than 8 to the button of the small form
+    const room = content - 2 * (PLAY_ROOM + FROM_PLAY), size = Math.min(NUMBER * t, NUMBER * t * room / sumOf(rate, NUMBER * t, cb).drawn);
+    money(plan, rate, middle, y + numberH / 2, size, { a: "c", cb, al, id: "number" });
+  }
+  y += numberH;
+  if (o.tsm) {
+    const size = AMOUNT * t, name = friz(w.second, NAME * t), sum = tsmRate === null ? digits("--", size) : sumOf(tsmRate, size, cb).drawn, left = middle - (name + NAME_TO_SUM * t + sum) / 2;
+    word(plan, w.second, left, y + lineH / 2, NAME * t, { c: GOLD, id: "Auction beside" });
+    if (tsmRate === null) word(plan, "--", left + name + NAME_TO_SUM * t, y + lineH / 2, size, { f: "num", id: "Auction sum" }); else money(plan, tsmRate, left + name + NAME_TO_SUM * t, y + lineH / 2, size, { a: "l", cb, al, id: "Auction sum" });
+    y += lineH;
+  }
+  word(plan, written, s ? middle - clockW / 2 : middle, y + lineH / 2, AMOUNT * t, { f: "num", a: s ? "l" : "c", id: "clock" });
+  y += lineH;
+
+  if (o.small) {
+    art(plan, running ? "pause" : "play", x0 - 6, TITLE + 8 + topH / 2 - 16, 32, 32, { look: o.over === "main" ? "over" : "", id: "play button", solid: true });
+    if (o.act) hit(plan, x0 - 6, TITLE + 8 + topH / 2 - 16, 32, 32, "main");
+    if (s?.isPaused) word(plan, w.paused, middle + clockW / 2 + 8, y - lineH / 2, titleSize(t), { id: "Paused" });
+    plan.h = TITLE + Math.max(8 + topH, 46) + BOTTOM;
+    windowFrame(plan, "Gold per Hour", t, { arrow: "larger", over: o.over, act: o.act && "tracker" });
+    return plan;
+  }
+
+  // The bar goes by the vendor price
+  const all = s ? s.coins + s.items : 0, share = all ? Math.min(Math.max(s.coins / all, s.coins ? .03 : 0), s.items ? .97 : 1) : 0;
+  art(plan, "groove", x0 - 4, y, content + 8, 29);
+  const barW = content - 4;
+  if (all) { art(plan, "bar", x0 + 2, y + 7, barW, 15, { c: OTHER, dark: s.isPaused }); if (share) art(plan, "bar", x0 + 2, y + 7, barW * share, 15, { c: GOLD, dark: s.isPaused, edge: share < 1 }); }
+  if (s?.isPaused) word(plan, w.paused, middle, y + 14.5, titleSize(t), { a: "c", id: "in the bar" });
+  y += 29;
+  if (o.note) word(plan, o.note, middle, y + NOTE * t / 2, NOTE * t, { a: "c", id: "note" });
+  y += NOTE * t + 4;
+
+  const right = { c: xr, s: xr - col.c - 8, g: xr - col.c - 8 - col.s - 8 };
+  const row = (name, copper, height, extra = {}) => {
+    const mid = y + height / 2;
+    if (extra.flash) strip(plan, x0 - 6, y, content + 12, height, { flash: true });
+    if (extra.icon) art(plan, extra.icon, x0, mid - 12, 24, 24, { c: extra.color, id: "icon", solid: true });
+    word(plan, name, x0 + 32, mid, NAME * t, { c: GOLD });
+    if (copper === null) word(plan, "--", xr, mid, AMOUNT * t, { f: "num", a: "r", id: "sum" });
+    else for (const unit of ["g", "s", "c"]) money(plan, copper, right[unit], mid, AMOUNT * t, { only: unit, cb, al: extra.dims ? al : 1, id: `column ${unit}` });
+    return mid;
+  };
+  const rowH = Math.max(28, AMOUNT * t + 8), plainH = Math.max(24, AMOUNT * t + 8);
+  row(w.coins, s ? s.coins : null, rowH, { icon: "coin", color: GOLD, flash: o.flash === "coins" }); y += rowH;
+  const itemsMid = row(w.items, s ? s.items : null, rowH, { icon: "bag", color: OTHER, dims: true, flash: o.flash === "items" });
+  y = itemsMid + NAME * t / 2 + 3;
+  word(plan, s?.isLoading ? w.loading : w.sell, x0 + 32, y + NOTE * t / 2, NOTE * t, { id: "line under Items" });
+  y += NOTE * t + 6;
+  art(plan, "divider", x0, y, content, 1); y += 2;
+  const totalMid = row(w.total, s ? s.coins + s.items : null, plainH, { dims: true }); y += plainH;
+  {
+    art(plan, "list", x0 + 2, totalMid - 10, 20, 20, { look: o.listOpen ? "open" : o.over === "list" ? "over" : "", id: "list button", solid: true });
+    if (o.act) hit(plan, x0, totalMid - 12, 24, 24, "list");
+  }
+  if (o.tsm) { row(w.second, s ? s.coins + s.tsmItems : null, plainH, { dims: true }); y += plainH; }
+  y += 12;
+  const buttonH = Math.max(22, NAME * t + 8);
+  button(plan, o.mainWord ?? (running ? w.pause : s ? w.resume : w.start), x0, y, mainW, buttonH, t, { look: o.over === "main" ? "over" : "", act: o.act && "main" });
+  button(plan, w.reset, x0 + mainW + 8, y, resetW, buttonH, t, { look: !s ? "off" : o.over === "reset" ? "over" : "", act: o.act && s && "reset" });
+  button(plan, w.history, xr - historyW, y, historyW, buttonH, t, { look: o.historyOpen ? "open" : o.over === "history" ? "over" : "", act: o.act && "history" });
+  plan.h = y + buttonH + BOTTOM;
+  plan.content = content; plan.columns = right; plan.totalMid = totalMid;
+  windowFrame(plan, "Gold per Hour", t, { arrow: "smaller", over: o.over, act: o.act && "tracker" });
+  return plan;
+};
+
+// ==== the loot of one session ====
+const ROWS = 10, ICON = 20, TIME_TO_ICON = 10, ICON_TO_NAME = 6, NAME_ROOM = 150, NAME_TO_VALUE = 12, VALUE_TO_VALUE = 16;
+const FROM_TSM = 4, THIN = 8;
+const timeOf = (seconds, h12) => { const at = ((Math.floor(seconds) % 86400) + 86400) % 86400, h = Math.floor(at / 3600), rest = clock(at).slice(2); return h12 ? `${String(h % 12 || 12).padStart(2, "0")}${rest} ${h < 12 ? "AM" : W.pm}` : String(h).padStart(2, "0") + rest; };
+const vendorOf = line => line.isLoading ? 0 : line.copper ?? line.item.v * line.n;
+const tsmOf = line => line.isLoading ? 0 : line.copper ?? (line.item.m ?? line.item.v) * line.n;
+const fitName = (s, size, room) => { if (friz(s, size) <= room) return s; let cut = s; while (friz(`${cut}...`, size) > room) cut = cut.slice(0, -1); return `${cut.trimEnd()}...`; };
+// o: { t, cb, h12, tsm, words, lines (the newest first), total, tsmTotal, head: { title, sign, facts: [texts], incomplete }, offset, point, waiting, sentence, note, over, act, flash }
+const listPlan = o => {
+  const t = o.t ?? 1, w = { ...W, ...o.words }, cb = o.cb, lines = o.lines ?? [], two = o.tsm, small = NOTE * t;
+  const timeW = up(friz(o.h12 ? `00:00:00 ${w.pm}` : "00:00:00", small)), nameW = up(NAME_ROOM * (1 + (t - 1) / 2));
+  const wide = values => up(Math.max(sumOf(888888, AMOUNT * t, cb).drawn, ...values.map(value => sumOf(value, AMOUNT * t, cb).drawn), ...[w.noSell, w.noPrice, w.wait, w.sell, w.vendor].map(each => friz(each, small))));
+  const vendorW = wide(lines.filter(line => !line.day).map(vendorOf)), tsmW = two ? wide(lines.filter(line => !line.day).map(tsmOf)) : 0;
+  const head = o.head ?? { title: "", facts: [] }, factsW = head.facts.reduce((sum, fact) => sum + friz(fact, small) + 8 * t, 0);
+  const R = Math.ceil(Math.max(256, timeW + TIME_TO_ICON + ICON + ICON_TO_NAME + nameW + NAME_TO_VALUE + vendorW + (two ? VALUE_TO_VALUE + tsmW : 0), factsW, friz("Session Loot", titleSize(t)) + 6, ...[SAY.part].map(note => friz(note, small))));
+  const plan = newPlan(LEFT + R + 18 + 12, 0), x0 = LEFT, xr = LEFT + R, middle = LEFT + (R + 18) / 2, vendorR = two ? xr - tsmW - VALUE_TO_VALUE : xr;
+  const numberH = NUMBER * t + 2, lineH = AMOUNT * t + 2, titleH = NAME * t + 4, factsH = small + 4, has = o.total !== undefined && o.total !== null, al = lines.some(line => line.isLoading) ? LOADING : 1;
+
+  let y = TITLE + 8;
+  if (has) art(plan, "light", x0, y - 3, R + 18, numberH + (two ? lineH + FROM_TSM : 0) + titleH + factsH + 6);
+  if (has) money(plan, o.total, middle, y + numberH / 2, Math.min(NUMBER * t, NUMBER * t * R / sumOf(o.total, NUMBER * t, cb).drawn), { a: "c", cb, al, id: "number" });
+  else word(plan, "--", middle, y + numberH / 2, NUMBER * t, { f: "num", a: "c", id: "number" });
+  y += numberH;
+  if (two) {
+    const name = friz(w.second, NAME * t), sum = has ? sumOf(o.tsmTotal, AMOUNT * t, cb).drawn : digits("--", AMOUNT * t), left = middle - (name + NAME_TO_SUM * t + sum) / 2;
+    word(plan, w.second, left, y + lineH / 2, NAME * t, { c: GOLD, id: "Auction beside" });
+    if (has) money(plan, o.tsmTotal, left + name + NAME_TO_SUM * t, y + lineH / 2, AMOUNT * t, { a: "l", cb, al, id: "Auction sum" }); else word(plan, "--", left + name + NAME_TO_SUM * t, y + lineH / 2, AMOUNT * t, { f: "num", id: "Auction sum" });
+    y += lineH + FROM_TSM;
+  }
+  if (head.title) {
+    const sign = head.sign ? 21 * t : 0, width = friz(head.title, NAME * t) + sign;
+    if (sign) art(plan, head.sign, middle - width / 2, y + titleH / 2 - 9 * t, 18 * t, 18 * t, { id: "zone sign", solid: true });
+    word(plan, head.title, middle - width / 2 + sign, y + titleH / 2, NAME * t, { c: GOLD, id: "place" });
+  }
+  y += titleH;
+  { const gap = 8 * t, width = factsW - gap + (head.incomplete ? gap + 15 + friz(w.incomplete, small) : 0); let x = middle - width / 2;
+    for (const fact of head.facts) { word(plan, fact, x, y + factsH / 2, small, { id: "facts" }); x += friz(fact, small) + gap; }
+    if (head.incomplete) { art(plan, "warn", x, y + factsH / 2 - 6, 12, 12, { id: "warn", solid: true }); word(plan, w.incomplete, x + 15, y + factsH / 2, small, { id: "facts" }); } }
+  y += factsH + 8;
+
+  const headH = small + 8, headY = y + headH / 2; // the names of the columns, and what waits to come in
+  if (lines.length) word(plan, two ? w.vendor : w.sell, vendorR, headY, small, { a: "r", c: GOLD, id: "head" });
+  if (lines.length && two) word(plan, w.second, xr, headY, small, { a: "r", c: GOLD, id: "head" });
+  if (o.waiting) {
+    const say = `${o.waiting} new`, width = 17 + 5 + friz(say, small), over = o.over === "new";
+    if (over) strip(plan, x0 - 6, headY - headH / 2, width + 12, headH);
+    art(plan, "up", x0, headY - 5.5, 17, 11, { look: over ? "over" : "", id: "arrow", solid: true });
+    word(plan, say, x0 + 22, headY, small, { c: over ? WHITE : GOLD, id: "new" });
+    if (o.act) hit(plan, x0 - 6, headY - 12, width + 12, 24, "new");
+  }
+  y += headH;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN;
+
+  const rowH = Math.max(24, Math.ceil(AMOUNT * t + 8)), listTop = y, offset = o.offset ?? 0;
+  if (o.act) hit(plan, x0 - 6, y, R + 12, ROWS * rowH, "rows");
+  lines.slice(offset, offset + ROWS).forEach((line, index) => {
+    const top = y + index * rowH, mid = top + rowH / 2;
+    if (line.day) { word(plan, line.day, x0, mid, NAME * t, { c: GOLD, id: "day" }); return; }
+    if (o.point === index) strip(plan, x0 - 6, top, R + 12, rowH);
+    if (o.flash > index) strip(plan, x0 - 6, top, R + 12, rowH, { flash: true });
+    word(plan, timeOf(line.at, o.h12), x0, mid, small, { id: "time" });
+    const iconX = x0 + timeW + TIME_TO_ICON, nameX = iconX + ICON + ICON_TO_NAME, isCoins = line.copper !== undefined;
+    art(plan, isCoins ? "coin" : line.item.art, iconX, mid - ICON / 2, ICON, ICON, { c: isCoins ? GOLD : line.noName ? OTHER : QUALITY[line.item.q], id: "icon", solid: true });
+    const count = !isCoins && line.n > 1 ? `x${line.n}` : "", countW = count ? friz(count, NAME * t) + 4 * t : 0;
+    const name = fitName(isCoins ? line.isShare ? "Coins, your share" : w.coins : line.noName ? w.wait : line.item.name, NAME * t, nameW - countW);
+    word(plan, name, nameX, mid, NAME * t, { c: line.noName || o.point === index ? WHITE : isCoins ? GOLD : QUALITY[line.item.q], al: line.noName ? LOADING : 1, id: "name" });
+    if (count) word(plan, count, nameX + friz(name, NAME * t) + 4 * t, mid, NAME * t, { id: "count" });
+    const value = (copper, right, none) => {
+      if (line.isLoading) word(plan, w.wait, right, mid, small, { a: "r", al: LOADING, id: "value" });
+      else if (!copper) word(plan, none, right, mid, small, { a: "r", id: "value" });
+      else money(plan, copper, right, mid, AMOUNT * t, { cb, id: "value" });
+    };
+    value(vendorOf(line), vendorR, w.noSell);
+    if (two) value(tsmOf(line), xr, w.noPrice);
+    if (o.act) hit(plan, x0 - 6, top, R + 12, rowH, `row:${index}`);
+  });
+  if (o.sentence) { const said = wrap(o.sentence, NAME * t, Math.min(R, 240 * t)); said.forEach((line, index) => word(plan, line, middle, y + ROWS * rowH / 2 + (index - (said.length - 1) / 2) * 14 * t, NAME * t, { a: "c", id: "sentence" })); }
+  if (lines.length > ROWS) { const tall = ROWS * rowH, room = tall - 38, thumb = Math.max(23, room * ROWS / lines.length); art(plan, "scroll", xr + 10, y, 8, tall, { thumbAt: 19 + (room - thumb) * offset / (lines.length - ROWS), thumb, id: "scroll bar", solid: true }); }
+  y += ROWS * rowH;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN + 2;
+  if (o.note) word(plan, o.note, middle, y + small / 2, small, { a: "c", id: "note" });
+  plan.h = y + small + BOTTOM; plan.rowTop = index => listTop + index * rowH; plan.R = R;
+  windowFrame(plan, "Session Loot", t, { over: o.over, act: o.act && "loot" });
+  return plan;
+};
+
+// ==== the gold history: as it is, with rows that can be clicked ====
+const HISTORY_ROWS = 5;
+const KIND_SIGN = { party: "dungeon", raid: "raid" };
+// o: { t, cb, words, entries: [{ zone, kind, day, seconds, who, copper, isIncomplete }], point, open (an entry), overX, act }
+const historyPlan = o => {
+  const t = o.t ?? 1, w = { ...W, ...o.words }, cb = o.cb, small = NOTE * t, entries = o.entries, gap = 8 * t, wider = cb ? 0 : WIDER * AMOUNT * t / 15;
+  const rateOf = entry => perHour(entry.copper, entry.seconds), best = entries.reduce((top, entry) => !top || rateOf(entry) > rateOf(top) ? entry : top, null);
+  const dayW = up(Math.max(0, ...entries.map(entry => friz(entry.day, small)))), lengthW = up(Math.max(0, ...entries.map(entry => friz(clock(entry.seconds), small))));
+  const signW = entry => entry.kind ? 21 * t : 0, factsW = entry => dayW + lengthW + 2 * gap + friz(entry.who, small) + (entry.isIncomplete ? gap + 15 + friz(w.incomplete, small) : 0);
+  const smallerW = Math.max(sumOf(8800, AMOUNT * t, cb).told, sumOf(88, AMOUNT * t, cb).told) + wider, coinsOf = rate => rate >= 10000 ? ["g", "s"] : ["s", "c"];
+  const R = Math.ceil(Math.max(256, best ? sumOf(rateOf(best), NUMBER * t, cb).drawn : 0, ...entries.map(entry => Math.max(signW(entry) + friz(entry.zone, NAME * t) + 16 + sumOf(rateOf(entry), AMOUNT * t, cb, coinsOf(rateOf(entry))[0]).told + wider + 8 + smallerW, factsW(entry) + 24))));
+  const plan = newPlan(LEFT + R + 18 + 12, 0), x0 = LEFT, xr = LEFT + R, middle = LEFT + (R + 18) / 2, numberH = NUMBER * t + 2, zoneH = NAME * t + 4, factsH = small + 4;
+  const zone = (entry, left, mid) => { if (entry.kind) art(plan, KIND_SIGN[entry.kind], left, mid - 9 * t, 18 * t, 18 * t, { id: "zone sign", solid: true }); word(plan, entry.zone, left + signW(entry), mid, NAME * t, { c: GOLD, id: "place" }); };
+  const facts = (entry, left, mid) => {
+    word(plan, entry.day, left, mid, small, { id: "facts" }); word(plan, clock(entry.seconds), left + dayW + gap, mid, small, { id: "facts" }); word(plan, entry.who, left + dayW + lengthW + 2 * gap, mid, small, { id: "facts" });
+    if (entry.isIncomplete) { const x = left + dayW + lengthW + 3 * gap + friz(entry.who, small); art(plan, "warn", x, mid - 6, 12, 12, { id: "warn", solid: true }); word(plan, w.incomplete, x + 15, mid, small, { id: "facts" }); }
+  };
+  let y = TITLE + 8;
+  if (best) {
+    art(plan, "light", x0, y - 3, R + 18, numberH + zoneH + factsH + 6);
+    money(plan, rateOf(best), middle, y + numberH / 2, NUMBER * t, { a: "c", cb, id: "number" });
+    zone(best, middle - (signW(best) + friz(best.zone, NAME * t)) / 2, y + numberH + zoneH / 2); facts(best, middle - factsW(best) / 2, y + numberH + zoneH + factsH / 2);
+  }
+  y += numberH + zoneH + factsH + 8;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN;
+  const zoneTall = AMOUNT * t, rowH = Math.ceil(5 + zoneTall + 2 + small + 6 + 8 + 5 - .001), listTop = y;
+  entries.slice(0, HISTORY_ROWS).forEach((entry, index) => {
+    const top = y + index * rowH, mid = top + 5 + zoneTall / 2, factsMid = top + 5 + zoneTall + 2 + small / 2, rate = rateOf(entry), [larger, smaller] = coinsOf(rate);
+    if (o.point === index || o.open === entry) strip(plan, x0 - 6, top, R + 12, rowH);
+    zone(entry, x0, mid); facts(entry, x0, factsMid);
+    money(plan, rate, xr, mid, AMOUNT * t, { only: smaller, cb, id: "column small" }); money(plan, rate, xr - smallerW - 8, mid, AMOUNT * t, { only: larger, cb, id: "column large" });
+    art(plan, "thinbar", x0, top + rowH - 13, R, 8, { share: Math.max(rate / rateOf(best), .03), c: entry === best ? GOLD : OTHER, id: "bar", solid: true });
+    if (o.act) hit(plan, x0 - 6, top, R + 12, rowH, `entry:${index}`);
+    if (o.point === index) { const size = 12; art(plan, "delete", xr - size, factsMid - size / 2 + .5, size, size, { look: o.overX ? "over" : "", id: "X", solid: true }); if (o.act) hit(plan, xr - 19, factsMid - 12, 24, 24, `delete:${index}`); }
+  });
+  if (entries.length > HISTORY_ROWS) { const tall = HISTORY_ROWS * rowH, room = tall - 38; art(plan, "scroll", xr + 10, y, 8, tall, { thumbAt: 19, thumb: Math.max(23, room * HISTORY_ROWS / entries.length), id: "scroll bar", solid: true }); }
+  y += HISTORY_ROWS * rowH;
+  art(plan, "thin", x0, y, R + 18, THIN); y += THIN;
+  plan.h = y + BOTTOM; plan.rowTop = index => listTop + index * rowH; plan.R = R;
+  windowFrame(plan, "Best Gold per Hour", t, { over: o.over, act: o.act && "history" });
+  return plan;
+};
+
+// ==== the game's tooltip and its box for questions ====
+// lines: a text, { l, c, size }, { l, r, c } for two columns, or null for a gap
+const tipPlan = (lines, room = 250) => {
+  const plan = newPlan(0, 0); let y = 10, width = 0; const late = [];
+  lines.forEach((line, index) => {
+    if (!line) { y += 10; return; }
+    const one = typeof line === "string" ? { l: line } : line, size = one.size ?? (index ? 12 : 14);
+    if (one.r !== undefined) {
+      word(plan, one.l, 10, y + 6, size, { c: one.c ?? GOLD, id: "tip" });
+      const drawn = typeof one.r === "number" ? sumOf(one.r, 12, one.cb).drawn : friz(one.r, 12), mid = y + 6;
+      late.push(right => typeof one.r === "number" ? money(plan, one.r, right, mid, 12, { cb: one.cb, id: "tip sum" }) : word(plan, one.r, right, mid, 12, { a: "r", id: "tip sum" }));
+      width = Math.max(width, friz(one.l, size) + 24 + drawn); y += size + 2;
+    } else for (const part of wrap(one.l, size, room)) { word(plan, part, 10, y + size / 2, size, { c: one.c ?? WHITE, id: "tip" }); width = Math.max(width, friz(part, size)); y += size + 2; }
+  });
+  late.forEach(place => place(10 + width));
+  plan.w = width + 20; plan.h = y + 8;
+  plan.parts.unshift({ k: "art", name: "tip", x: 0, y: 0, w: plan.w, h: plan.h });
+  return plan;
+};
+// ==== how the parts are drawn. The shapes are ours, the build sheet names the game's art ====
+const bg = color => `<rect width="32" height="32" fill="${color}"/>`, fill = (d, color) => `<path d="${d}" fill="${color}"/>`, ln = (d, color, width) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`, dot = (x, y, r, color) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`, oval = (x, y, rx, ry, color) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${color}"/>`;
+const ICONS = {
+  coin: bg("#1a130a") + [[10, 21], [21, 22], [15, 12]].map(([x, y]) => dot(x, y, 7.5, "#6b4a10") + dot(x, y - 1, 6.8, "#e9b32a") + dot(x - 1.5, y - 2.5, 3, "#fff0a8")).join(""),
+  bag: bg("#0f0a07") + fill("M7 12C9 6 23 6 25 12L28 24C28 29 4 29 4 24Z", "#b9803a") + fill("M6 13L26 13L23 20L9 20Z", "#8a5820") + dot(16, 20, 2, "#e3d3a4"),
+  cloth: bg("#10161c") + oval(16, 9, 9, 4, "#e9e6da") + fill("M7 9L25 9L24 26L8 26Z", "#c9c4b2") + oval(16, 9, 4, 1.8, "#77725f") + ln("M8 16L24 19", "#8f8a78", 1.4),
+  hide: bg("#241309") + fill("M6 5L12 8L20 8L26 5L25 14L28 26L20 24L16 28L12 24L4 26L7 14Z", "#a55f33"),
+  fang: bg("#2c3a1c") + fill("M7 5C17 4 25 13 24 28C15 22 8 15 7 5Z", "#efe3c4") + ln("M11 8C17 12 20 17 22 24", "#a08c6c", 1.5),
+  sword: bg("#12342e") + fill("M28 2L27 9L14 22L10 18L22 5Z", "#dfe9ee") + ln("M6 16L16 26", "#e0b050", 3) + ln("M10 22L4 28", "#8a5a2c", 3.4),
+  blade: bg("#0a0c14") + fill("M4 3L13 6L25 22L21 26L6 13Z", "#8fa3cf") + fill("M4 3L25 22L21 26Z", "#dde7fa") + ln("M20 27L27 20", "#c39a3e", 2.6),
+  pants: bg("#0c1016") + fill("M7 3L25 3L28 29L18 29L16 13L14 29L4 29Z", "#5b83b6") + fill("M7 3L25 3L26 8L6 8Z", "#9a9aa2"),
+  cloak: bg("#0b1424") + fill("M9 4L23 4L28 28L18 25L4 28Z", "#4a62a8") + fill("M12 6L20 6L21 26L12 25Z", "#1b2446") + dot(16, 6, 2.6, "#d9c27a"),
+  letter: bg("#140d08") + fill("M9 7L26 3L30 20L13 25Z", "#e6d6ac") + ln("M13 11L24 8M14 15L26 12M15 19L24 17", "#8d7a50", 1.3),
+  paper: bg("#101a1c") + fill("M7 4L25 6L24 28L6 26Z", "#b8d8d4") + ln("M10 10L21 11M10 15L21 16M10 20L18 21", "#4a7a78", 1.6),
+  helm: bg("#10240f") + fill("M6 27L6 14C6 7 10 4 16 4C22 4 26 7 26 14L26 27L19 27L19 18L13 18L13 27Z", "#a9b3a2") + ln("M16 4L16 16", "#5c6a56", 2),
+  potion: bg("#160506") + fill("M13 4L19 4L19 12C25 15 26 19 26 22C26 27 22 29 16 29C10 29 6 27 6 22C6 19 7 15 13 12Z", "#e8c9c4") + fill("M8 19L24 19C26 25 22 27 16 27C10 27 6 25 8 19Z", "#c0161c"),
+  ear: bg("#1c120c") + fill("M10 28C6 18 10 6 20 3C27 8 24 17 18 20C17 25 15 28 10 28Z", "#8ba36a") + ln("M14 21C13 14 16 9 20 8", "#4f6338", 2),
+  skull: bg("#171310") + fill("M16 4C25 4 28 11 26 18L22 21L22 27L10 27L10 21L6 18C4 11 7 4 16 4Z", "#d8cfb4") + dot(12, 15, 3, "#1b130c") + dot(20, 15, 3, "#1b130c"),
+};
+const box = (p, color, more = "") => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${color}" ${more}/>`;
+const inset = (p, by, color, width, r) => `<rect x="${p.x + by}" y="${p.y + by}" width="${Math.max(0, p.w - 2 * by)}" height="${Math.max(0, p.h - 2 * by)}" rx="${r}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+const PAINT = {
+  frame: p => box(p, "#0f0e0d", `rx="3" fill-opacity=".97"`) + `<g transform="translate(${p.x} ${p.y})"><rect width="${p.w}" height="19" rx="3" fill="url(#metal)"/><rect y="19" width="${p.w}" height="1" fill="#0b0a0a"/></g>` + inset(p, -.5, "#000", 1, 3) + inset(p, .5, "#a09a8e", 1, 3) + inset(p, 2, "#55524d", 2, 2) + inset(p, 3.5, "#0b0a0a", 1, 1),
+  tip: p => box(p, "#090c18", `rx="5" fill-opacity=".95"`) + inset(p, -.5, "#000", 1, 5) + inset(p, .5, "#8d8a84", 1, 5) + inset(p, 1.5, "#23252c", 1, 4),
+  ask: p => box(p, "#0e0d0c", `rx="7" fill-opacity=".97"`) + inset(p, 1, "#8f8878", 2, 6) + inset(p, 4, "#57524a", 2, 4),
+  page: p => box(p, "#0c0b0b") + inset(p, -.5, "#4d4942", 1, 0),
+  close: p => red(p, p.look === "over" ? "url(#redOver)" : "url(#redUp)") + ln(`M${p.x + 9} ${p.y + 9}l10 10m0-10l-10 10`, "#ffd77a", 2.6),
+  smaller: p => red(p, p.look === "over" ? "url(#redOver)" : "url(#redUp)") + ln(`M${p.x + 10} ${p.y + 19}h8`, "#ffd77a", 2.6) + ln(`M${p.x + 14} ${p.y + 8}v7m-4-3.5l4 4l4-4`, "#ffd77a", 2.2),
+  larger: p => red(p, p.look === "over" ? "url(#redOver)" : "url(#redUp)") + ln(`M${p.x + 9} ${p.y + 19}v-10h10v10z`, "#ffd77a", 2.2),
+  light: p => `<ellipse cx="${p.x + p.w / 2}" cy="${p.y + p.h / 2}" rx="${p.w / 2}" ry="${p.h * .6}" fill="url(#glow)"/>`,
+  red: p => red(p, p.look === "off" ? "url(#grayUp)" : p.look === "over" ? "url(#redOver)" : p.look === "open" || p.look === "down" ? "url(#redDown)" : "url(#redUp)", 3),
+  list: p => { // our own picture: three lines with a dot, in the gold of the buttons
+    const down = p.look === "open" || p.look === "down" ? 1 : 0, color = p.look === "over" ? "#fff" : "#ffd100";
+    return red(p, p.look === "over" ? "url(#redOver)" : down ? "url(#redDown)" : "url(#redUp)", 3) + [5, 9, 13].map(y => `<rect x="${p.x + 4 + down}" y="${p.y + y + down}" width="2" height="2" fill="${color}"/><rect x="${p.x + 8 + down}" y="${p.y + y + down}" width="8" height="2" fill="${color}"/>`).join("") + (p.look === "open" ? inset(p, .5, "#ffd66b", 1.6, 3) : "");
+  },
+  play: p => `<circle cx="${p.x + 17}" cy="${p.y + 16}" r="10.5" fill="${p.look === "over" ? "#5b4a2c" : "#2f2619"}" stroke="#a98a4e" stroke-width="1.5"/>` + fill(`M${p.x + 14} ${p.y + 10}l8 6l-8 6z`, "#ffd100"),
+  pause: p => `<circle cx="${p.x + 17}" cy="${p.y + 16}" r="10.5" fill="${p.look === "over" ? "#5b4a2c" : "#2f2619"}" stroke="#a98a4e" stroke-width="1.5"/><rect x="${p.x + 12.5}" y="${p.y + 11}" width="3.4" height="10" fill="#ffd100"/><rect x="${p.x + 18.2}" y="${p.y + 11}" width="3.4" height="10" fill="#ffd100"/>`,
+  groove: p => `<rect x="${p.x + 2}" y="${p.y + 5}" width="${p.w - 4}" height="${p.h - 10}" rx="5" fill="#060505" stroke="#7b756a"/>`,
+  bar: p => `<g ${p.dark ? `style="filter:brightness(.32)"` : ""}>${box(p, p.c, `rx="2"`)}${box(p, "url(#shade)", `rx="2"`)}</g>${p.edge ? `<rect x="${p.x + p.w - 2}" y="${p.y}" width="2" height="${p.h}" fill="#000"/>` : ""}`,
+  divider: p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="1" fill="url(#line)" opacity=".7"/>`,
+  thin: p => `<rect x="${p.x}" y="${p.y + 3.5}" width="${p.w}" height="1" fill="url(#line)" opacity=".85"/>`,
+  strip: p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="url(#lit)" ${p.flash ? `class="flash"` : ""} opacity="${p.al ?? 1}"/>`,
+  dungeon: p => swirl(p, "#5c9fa9"), raid: p => swirl(p, "#41a02c"),
+  warn: p => fill(`M${p.x + 6} ${p.y + .5}l6 11h-12z`, "#ffd23c") + `<rect x="${p.x + 5.3}" y="${p.y + 4}" width="1.5" height="4" fill="#000"/><rect x="${p.x + 5.3}" y="${p.y + 9}" width="1.5" height="1.5" fill="#000"/>`,
+  up: p => fill(`M${p.x + 8.5} ${p.y + 2}l5 7h-10z`, p.look === "over" ? "#fff" : "#c9c3b5"),
+  scroll: p => `<rect x="${p.x + .5}" y="${p.y + 19}" width="7" height="${p.h - 38}" rx="3.5" fill="#1c1b19" stroke="#4a463f"/><rect x="${p.x}" y="${p.y + p.thumbAt}" width="8" height="${p.thumb}" rx="4" fill="url(#thumb)" stroke="#000" stroke-width=".8"/>` + fill(`M${p.x + 4} ${p.y + 2}l5 7h-10z`, "#c9c3b5") + fill(`M${p.x + 4} ${p.y + p.h - 2}l5-7h-10z`, "#c9c3b5"),
+  thinbar: p => box({ x: p.x - 1, y: p.y - 1, w: p.w + 2, h: p.h + 2 }, "#050404", `stroke="#4a463f" stroke-width=".7"`) + `<rect x="${p.x}" y="${p.y}" width="${p.w * p.share}" height="${p.h}" fill="${p.c}"/><rect x="${p.x}" y="${p.y}" width="${p.w * p.share}" height="${p.h}" fill="url(#shade)"/>`,
+  delete: p => `<g opacity="${p.look === "over" ? 1 : .5}">${ln(`M${p.x + 1.5} ${p.y + 1.5}L${p.x + p.w - 1.5} ${p.y + p.h - 1.5}M${p.x + p.w - 1.5} ${p.y + 1.5}L${p.x + 1.5} ${p.y + p.h - 1.5}`, "#3a0402", 4.6)}${ln(`M${p.x + 2} ${p.y + 2}L${p.x + p.w - 2} ${p.y + p.h - 2}M${p.x + p.w - 2} ${p.y + 2}L${p.x + 2} ${p.y + p.h - 2}`, "#f0392a", 3)}</g>`,
+  check: p => `<g ${p.gray ? `style="filter:grayscale(1) brightness(.6)"` : ""}><rect x="${p.x + 5}" y="${p.y + 4}" width="20" height="20" rx="3" fill="#12100f" stroke="#8f8672"/>${p.isOn ? ln(`M${p.x + 9} ${p.y + 14}l5 5l9-13`, "#ffd100", 3) : ""}</g>`,
+  dropdown: p => { const one = (x, w) => `<rect x="${x + .5}" y="${p.y + .5}" width="${w - 1}" height="${p.h - 1}" rx="4" fill="#24221f" stroke="#6f695e"/>`; return one(p.x, 26) + one(p.x + 31, 220) + one(p.x + 255, 26) + fill(`M${p.x + 8} ${p.y + 12.5}l8-5v10z`, "#e8c04a") + fill(`M${p.x + 273} ${p.y + 12.5}l-8-5v10z`, "#e8c04a"); },
+};
+const red = (p, look, r = 5) => box(p, look, `rx="${r}"`) + inset(p, -.5, "#000", 1, r) + inset(p, .5, p.look === "off" ? "#777" : "#b9846a", 1, r) + inset(p, 1.5, p.look === "off" ? "#1c1c1c" : "#3a0402", 1, r - 1);
+const swirl = (p, color) => { const s = p.w / 18; return `<g transform="translate(${p.x} ${p.y}) scale(${s})">${dot(9, 9, 8.2, "#14100b")}<circle cx="9" cy="9" r="4.7" fill="none" stroke="${color}" stroke-width="4.6"/>${[0, 72, 144, 216, 288].map(turn => `<path d="M9.6 2C12.2 3.4 12.6 5.8 11 7.7" fill="none" stroke="#0c0b09" stroke-opacity=".6" stroke-width="1.3" transform="rotate(${turn} 9 9)"/>`).join("")}${dot(9, 9, 2.3, "#0c0b09")}</g>`; };
+const safe = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const paint = p => {
+  if (p.k === "t") {
+    const isNum = p.f === "num", y = p.y + (isNum ? .36 : .43) * p.size, common = `class="${p.f}" font-size="${p.size}" textLength="${p.w}" lengthAdjust="spacingAndGlyphs"`;
+    const body = isNum ? `<text x="${p.x}" y="${y}" ${common} fill="${p.c}" stroke="#000" stroke-width="${p.size * .13}" paint-order="stroke" stroke-linejoin="round">${safe(p.s)}</text>`
+      : `<text x="${p.x + 1}" y="${y + 1}" ${common} fill="#000">${safe(p.s)}</text><text x="${p.x}" y="${y}" ${common} fill="${p.c}">${safe(p.s)}</text>`;
+    return p.al === 1 ? body : `<g opacity="${p.al}">${body}</g>`;
+  }
+  if (p.k === "coin") return `<ellipse cx="${p.x + p.w / 2}" cy="${p.y + p.h / 2}" rx="${p.w / 2 - .4}" ry="${p.h / 2 - .2}" fill="url(#coin${p.u})" stroke="#000" stroke-width=".9" opacity="${p.al}"/>`;
+  if (p.k === "r") return box(p, p.c, `opacity="${p.al ?? 1}"`);
+  if (p.k === "hit") return `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="transparent" data-act="${p.act}"/>`;
+  if (ICONS[p.name]) return `<svg x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" viewBox="0 0 32 32" style="overflow:hidden">${ICONS[p.name]}</svg>` + inset(p, 1, p.c, 2, 0) + inset(p, -.4, "#000", .8, 0);
+  return PAINT[p.name](p);
+};
+// placed: list of [plan, x, y]. crop: { x, y, w, h } of the whole
+const picture = (placed, { zoom = 1, crop, attr = "" } = {}) => {
+  const all = crop ?? placed.reduce((b, [plan, x, y]) => { const right = Math.max(b.x + b.w, x + plan.w), low = Math.max(b.y + b.h, y + plan.h), left = Math.min(b.x, x), top = Math.min(b.y, y - 4); return { x: left, y: top, w: right - left, h: low - top }; }, { x: 0, y: -4, w: 0, h: 4 });
+  return `<svg ${attr} width="${all.w * zoom}" height="${all.h * zoom}" viewBox="${all.x} ${all.y} ${all.w} ${all.h}" ${crop ? `style="overflow:hidden;border-radius:3px"` : ""}>${placed.map(([plan, x, y]) => `<g transform="translate(${x} ${y})">${plan.parts.map(paint).join("")}</g>`).join("")}</svg>`;
+};
+const shown = []; // every picture of the page, so that a script can go over it without a browser
+const fig = (title, more, placed, o = {}) => { shown.push({ title, placed, o }); const width = Math.max(200, (o.crop ? o.crop.w * (o.zoom ?? 1) : Math.max(...placed.map(([plan, x]) => x + plan.w)))); return `<figure><figcaption style="max-width:${Math.round(width)}px">${title}${more ? `<small>${more}</small>` : ""}</figcaption>${picture(placed, o)}</figure>`; };
+const section = (title, text, ...stages) => `<section><h2>${title}</h2><p>${text}</p>${stages.map(figures => `<div class="stage">${figures.join("")}</div>`).join("")}</section>`;
+// ==== the XP tracker, as it is ====
+const BLUE = "#3f74d8", XP_MAX = 209800;
+const bigNumber = value => value.toLocaleString("en-US");
+const inMinutes = minutes => minutes === null ? "--" : minutes < 1 ? "< 1 minute" : minutes < 60 ? `${minutes} Min` : `${Math.floor(minutes / 60)} Hr${minutes % 60 ? ` ${minutes % 60} Min` : ""}`;
+const xpOf = s => s.kills + s.quests + s.other;
+const xpRate = s => { if (s.seconds < 60) return null; const exact = Math.floor(xpOf(s) * 3600 / s.seconds), unit = 10 ** Math.max(0, String(exact).length - 3); return exact - exact % unit; };
+// o: { t, small, session: null or { kills, quests, other, seconds, isPaused, xp, inLevel }, rested, note, mainWord, over, act }
+const xpPlan = o => {
+  const t = o.t ?? 1, s = o.session, rate = s ? xpRate(s) : null, value = text => digits(text, AMOUNT * t);
+  const nameW = up(Math.max(...["Kills", "Quests", "Other", "Total"].map(name => friz(name, NAME * t)), friz("To next level", NAME * t) - 32));
+  const red = words => up(Math.max(...words.map(each => friz(each, NAME * t)))) + 28, mainW = red([W.start, W.pause, W.resume]), resetW = red([W.reset]), historyW = red([W.history]);
+  const clockW = up(value("00:00:00")), side = Math.max(PLAY_ROOM + FROM_PLAY_TO_CLOCK, 8 + friz(W.paused, titleSize(t)));
+  const content = Math.ceil(Math.max(220, 32 + nameW + 16 + Math.max(value("88 Hr 88 Min"), value("8,888,888")), mainW + 8 + resetW + 16 + historyW, ...[SAY.minute, SAY.saved, SAY.short, SAY.none, SAY.little, SAY.last, SAY.first].map(note => friz(note, NOTE * t)), clockW + 2 * side));
+  const plan = newPlan(LEFT + content + RIGHT, 0), x0 = LEFT, xr = LEFT + content, middle = LEFT + content / 2, running = s && !s.isPaused, numberH = NUMBER * t + 2, lineH = AMOUNT * t + 2, topH = numberH + lineH;
+  let y = TITLE + 8;
+  if (running) art(plan, "light", x0, y - 3, content, topH + 6);
+  word(plan, rate === null ? "--" : bigNumber(rate), middle, y + numberH / 2, NUMBER * t, { f: "num", a: "c", id: "number" }); y += numberH;
+  word(plan, s ? clock(s.seconds) : "--", s ? middle - clockW / 2 : middle, y + lineH / 2, AMOUNT * t, { f: "num", a: s ? "l" : "c", id: "clock" }); y += lineH;
+  if (o.small) {
+    art(plan, running ? "pause" : "play", x0 - 6, TITLE + 8 + topH / 2 - 16, 32, 32, { look: o.over === "main" ? "over" : "", id: "play button", solid: true });
+    if (o.act) hit(plan, x0 - 6, TITLE + 8 + topH / 2 - 16, 32, 32, "main");
+    if (s?.isPaused) word(plan, W.paused, middle + clockW / 2 + 8, y - lineH / 2, titleSize(t), { id: "Paused" });
+    plan.h = TITLE + Math.max(8 + topH, 46) + BOTTOM;
+    windowFrame(plan, "XP per Hour", t, { arrow: "larger", over: o.over, act: o.act && "tracker" });
+    return plan;
+  }
+  const barW = content - 4, xp = s ? s.xp : 84310, before = s ? s.xp - s.inLevel : xp, rested = o.rested ?? 31200, of = part => barW * Math.min(1, part / XP_MAX);
+  art(plan, "groove", x0 - 4, y, content + 8, 29);
+  art(plan, "bar", x0 + 2, y + 12, of(xp + rested), 5, { c: BLUE, dark: s?.isPaused });
+  art(plan, "bar", x0 + 2, y + 7, of(xp), 15, { c: BLUE, dark: s?.isPaused });
+  art(plan, "bar", x0 + 2, y + 7, of(before), 15, { c: "#203b6e", dark: s?.isPaused, edge: true });
+  for (let tenth = 1; tenth < 10; tenth++) rect(plan, x0 + 2 + barW * tenth / 10 - .5, y + 7, 1, 15, "#000", { al: .6 });
+  if (s?.isPaused) word(plan, W.paused, middle, y + 14.5, titleSize(t), { a: "c", id: "in the bar" });
+  y += 29;
+  if (o.note) word(plan, o.note, middle, y + NOTE * t / 2, NOTE * t, { a: "c", id: "note" });
+  y += NOTE * t + 4;
+  const row = (name, text, height, icon, isPlain) => {
+    const mid = y + height / 2;
+    if (icon) art(plan, icon, x0, mid - 12, 24, 24, { c: OTHER, id: "icon", solid: true });
+    word(plan, name, isPlain ? x0 : x0 + 32, mid, NAME * t, { c: GOLD }); word(plan, text, xr, mid, AMOUNT * t, { f: "num", a: "r", id: "sum" });
+    y += height;
+  };
+  const rowH = Math.max(28, AMOUNT * t + 8), plainH = Math.max(24, AMOUNT * t + 8), amount = key => s ? bigNumber(s[key]) : "--";
+  row("To next level", inMinutes(rate ? Math.floor((XP_MAX - s.xp) * 60 / rate) : null), plainH, null, true); row("Rested", bigNumber(rested), plainH, null, true); y += 8;
+  row("Kills", amount("kills"), rowH, "skull"); row("Quests", amount("quests"), rowH, "letter"); row("Other", amount("other"), rowH, "potion");
+  y += 6; art(plan, "divider", x0, y, content, 1); y += 2;
+  row(W.total, s ? bigNumber(xpOf(s)) : "--", plainH); y += 12;
+  const buttonH = Math.max(22, NAME * t + 8);
+  button(plan, o.mainWord ?? (running ? W.pause : s ? W.resume : W.start), x0, y, mainW, buttonH, t, { look: o.over === "main" ? "over" : "", act: o.act && "main" });
+  button(plan, W.reset, x0 + mainW + 8, y, resetW, buttonH, t, { look: !s ? "off" : o.over === "reset" ? "over" : "", act: o.act && s && "reset" });
+  button(plan, W.history, xr - historyW, y, historyW, buttonH, t, { look: o.over === "history" ? "over" : "", act: o.act && "history" });
+  plan.h = y + buttonH + BOTTOM; plan.content = content;
+  windowFrame(plan, "XP per Hour", t, { arrow: "smaller", over: o.over, act: o.act && "tracker" });
+  return plan;
+};
+
+// ==== the chat of the game. lines: texts of ours, or { s, c } for others ====
+const SYSTEM = "#ffff00", LOOT = "#00aa00";
+const chatPlan = (lines, width = 430) => {
+  const plan = newPlan(width, 0); let y = 8;
+  for (const line of lines) for (const part of wrap(line.s ?? line, 13, width - 16)) { word(plan, part, 8, y + 8, 13, { c: line.c ?? SYSTEM, id: "chat" }); y += 16; }
+  plan.h = y + 8; plan.parts.unshift({ k: "art", name: "chat", x: 0, y: 0, w: width, h: plan.h });
+  return plan;
+};
+PAINT.chat = p => box(p, "#000", `rx="3" fill-opacity=".45"`);
+
+// ==== the sessions in the pictures. v: vendor price of one, m: its auction price, missing for none ====
+const X = {
+  rune: { name: "Runecloth", q: 1, v: 400, m: 1150, art: "cloth" }, orb: { name: "Righteous Orb", q: 2, v: 10000, m: 412000, art: "potion" }, fang: { name: "Plague Rat Tail", q: 0, v: 663, art: "fang" }, skull: { name: "Cracked Skull", q: 0, v: 412, art: "skull" },
+  helm: { name: "Dented Plate Helm", q: 0, v: 3127, art: "helm" }, cloak: { name: "Cloak of the Owl", q: 2, v: 8814, m: 19500, art: "cloak" }, blade: { name: "Chipped Greatsword", q: 2, v: 21630, m: 34000, art: "blade" }, pants: { name: "Pathfinder Trousers", q: 2, v: 9240, m: 12800, art: "pants" }, note: { name: "Torn Page", q: 1, v: 0, art: "paper" },
+};
+const START = 20 * 3600 + 15 * 60 + 19, DOOR = START + 2832;
+const L = (at, item, n = 1) => ({ at, item: X[item], n }), C = (at, copper) => ({ at, copper, isShare: true });
+const STRAT = [C(64, 811), L(64, "rune", 2), L(131, "skull"), C(208, 1240), L(208, "rune", 3), L(290, "fang", 2), C(377, 932), L(377, "helm"), C(512, 1518), L(640, "rune", 4), C(702, 1105), L(702, "cloak"), L(815, "note"), C(960, 1377), L(960, "skull", 2), C(1144, 986), L(1144, "rune", 2), C(1310, 1621), L(1310, "blade"), C(1502, 1203), L(1502, "fang", 3), C(1733, 1466), L(1733, "rune", 3), C(1960, 1092), L(1960, "pants"), C(2204, 1734), L(2204, "orb"), C(2451, 1318), L(2451, "rune", 2), C(2607, 2210), L(2610, "helm")].map(line => ({ ...line, at: START + line.at })).reverse();
+const SCHOLO = [C(74, 944), L(74, "rune", 2), L(150, "skull"), C(188, 1306), L(188, "fang"), C(271, 1127), L(271, "rune", 3)].map(line => ({ ...line, at: DOOR + line.at })).reverse();
+const add = (list, of) => list.reduce((sum, line) => sum + of(line), 0);
+const sumUp = list => ({ coins: add(list, line => line.copper ?? 0), items: add(list, line => line.copper === undefined ? vendorOf(line) : 0), tsmItems: add(list, line => line.copper === undefined ? tsmOf(line) : 0) });
+const totals = list => ({ total: add(list, vendorOf), tsmTotal: add(list, tsmOf) });
+const goldSession = (lines, seconds, more = {}) => ({ ...sumUp(lines), seconds, ...more });
+const xpSession = (kills, quests, other, seconds, more = {}) => ({ kills, quests, other, seconds, xp: 84310 + kills + quests + other, inLevel: kills + quests + other, ...more });
+const headAt = (at, title = "Running") => ({ title, facts: [`Started 12/28/26, ${timeOf(at)}`] });
+const entry = (zone, day, seconds, who, copper, more = {}) => ({ zone, day, seconds, who, copper, ...more });
+const SAVED = entry("Stratholme", "12/28/26", 2832, "Thornwick", totals(STRAT).total, { kind: "party", tsm: totals(STRAT).tsmTotal, lines: STRAT });
+const PAST = [entry("Western Plaguelands", "12/28/26", 1910, "Thornwick", 61240), entry("Dire Maul", "12/27/26", 3544, "Thornwick", 98120, { kind: "party" }), entry("Molten Core", "12/26/26", 9120, "Thornwick", 402310, { kind: "raid" }), entry("Winterspring", "12/24/26", 4470, "Mossbeard", 112080), entry("Felwood", "12/22/26", 2102, "Mossbeard", 38520)];
+const headOf = saved => ({ title: saved.zone, sign: saved.kind && KIND_SIGN[saved.kind], facts: [saved.day, clock(saved.seconds), saved.who], incomplete: saved.isIncomplete });
+const goldTip = (s, notes = [], second) => tipPlan([{ l: W.total, r: s.coins + s.items, c: WHITE, size: 14 }, ...(second ? [{ l: W.second, r: s.coins + s.tsmItems }] : []), { l: W.coins, r: s.coins }, { l: W.items, r: s.items }, ...(notes.length ? [null, ...notes] : [])]);
+const xpTip = (s, notes = []) => { const rate = xpRate(s); return tipPlan([{ l: "To next level", r: inMinutes(rate ? Math.floor((XP_MAX - s.xp) * 60 / rate) : null), c: WHITE, size: 14 }, { l: "Rested", r: "31,200" }, null, { l: W.total, r: bigNumber(xpOf(s)) }, { l: "Kills", r: bigNumber(s.kills) }, { l: "Quests", r: bigNumber(s.quests) }, { l: "Other", r: bigNumber(s.other) }, ...(notes.length ? [null, ...notes] : [])]); };
+
+// ==== the page ====
+const page = () => {
+  const old = goldSession(STRAT, 2832), fresh = goldSession([], 14), later = goldSession(SCHOLO, 312), resting = { ...old, isPaused: true };
+  const oldXP = xpSession(38460, 6600, 0, 2832), freshXP = { ...xpSession(0, 0, 0, 14), xp: oldXP.xp, inLevel: 0 }, restingXP = { ...oldXP, isPaused: true };
+  const bare = { coins: 0, items: 0, tsmItems: 0 }, short = goldSession(SCHOLO.slice(-2), 41);
+  const other = [{ s: "You receive loot: [Runecloth]x2.", c: LOOT }], chat = what => [[chatPlan([chatLine(what, "Scholomance")]), 0, 0]];
+  const buttons = ["", "over", "down", "off"].map((look, index) => { const plan = newPlan(84, 26); button(plan, W.start, 4, 2, 76, 22, 1, { look }); return [plan, index * 90, 0]; });
+  return section("At the door", "The amounts are gone from the tracker, so the first thing it says is where they are. The line under the bar was empty or held a smaller note. It is always there, so no window grows and nothing moves.",
+    [fig("In Stratholme", "47 minutes, all counted", [[trackerPlan({ session: old, note: SAY.share }), 0, 0]]), fig("In Scholomance, 14 seconds later", "The old session is in the history, a new one runs. No click, no sound, no motion", [[trackerPlan({ session: fresh, note: SAY.last }), 0, 0]]), fig("After five counted minutes", "The line goes, and what else there is to say has its place again", [[trackerPlan({ session: later, note: SAY.share }), 0, 0]]), fig("In the chat, three seconds after the loading screen", "One line, also while the windows are closed", [[chatPlan([chatLine("gold", "Scholomance"), ...other]), 0, 0]])])
+  + section("The XP tracker does the same for itself", "If both cut at one door, the chat still has one line. It names only sessions that were saved.",
+    [fig("Behind the door", "The bar shows the level. All of it is from before now, so it is dark", [[xpPlan({ session: freshXP, note: SAY.last }), 0, 0]]), fig("Both trackers", "", chat("both")), fig("Only the XP tracker", "Gold was turned off, paused, under a minute, or had nothing counted", chat("XP")), fig("Both, with a long name", "The name is that of the new dungeon, so one name fits both", [[chatPlan([chatLine("both", "The Temple of Atal'Hakkar")]), 0, 0]])])
+  + section("The small trackers", "They have no line for notes, so number and time only start anew, and the chat tells the rest. Pointing at one shows every note in its tooltip.",
+    [fig("Gold, 14 seconds in", "", [[trackerPlan({ session: fresh, small: true }), 0, 0]]), fig("Pointing at it", "The new note comes first", [[trackerPlan({ session: fresh, small: true }), 0, 0], [goldTip(fresh, [SAY.last, SAY.minute]), 4, 88]]), fig("XP, the same", "", [[xpPlan({ session: freshXP, small: true }), 0, 0], [xpTip(freshXP, [SAY.last, SAY.minute]), 4, 88]])])
+  + section("Paused, and now in another dungeon", "A paused session waits at the door. But here Resume could not go on with it, so the button does not say that. It says Start, and the line under the bar says what happens to these amounts, before the click.",
+    [fig("In Stratholme, or outside", "As today: the session goes on", [[trackerPlan({ session: resting, note: SAY.share }), 0, 0]]), fig("In Scholomance", "The same session, the same amounts. Only word and line differ", [[trackerPlan({ session: resting, note: SAY.first, mainWord: W.start }), 0, 0]]), fig("Pointing at Start", "", [[trackerPlan({ session: resting, note: SAY.first, mainWord: W.start, over: "main" }), 0, 0]]), fig("After the click", "And the line in the chat, at once", [[trackerPlan({ session: { ...fresh, seconds: 1 }, note: SAY.last }), 0, 0]])],
+    [fig("The small one, pointing at its button", "The tooltip says the whole sentence in place of one word", [[trackerPlan({ session: resting, small: true, over: "main" }), 0, 0], [tipPlan([SAY.first]), 4, 88]]), fig("Pointing at the window", "", [[trackerPlan({ session: resting, small: true }), 0, 0], [goldTip(resting, [SAY.first, SAY.share]), 4, 88]]), fig("XP", "", [[xpPlan({ session: restingXP, note: SAY.first, mainWord: W.start }), 0, 0]])],
+    [fig("Start: at rest, pointed at, pressed, disabled", "The game's red button, as before. Disabled only in the XP tracker at the highest level", buttons, { zoom: 1.5 }), `<figure><figcaption>The real size<small>Empty bag slots are 37 wide</small></figcaption><div class="slots"><i></i><i></i><i></i></div></figure>`])
+  + section("What is not saved, and what is not cut", "Neither gets a line of its own. The first two lose nothing. The last one loses its XP.",
+    [fig("Under one minute at the door", "Not cut: the session goes on in the new dungeon, with its loot and its time", [[trackerPlan({ session: { ...short, seconds: 55 }, note: SAY.minute }), 0, 0]]), fig("A minute or more, but nothing counted: before", "", [[trackerPlan({ session: { ...bare, seconds: 750 } }), 0, 0]]), fig("The same, behind the door", "The time starts anew. No line in the chat, and not \"saved\"", [[trackerPlan({ session: { ...bare, seconds: 4 }, note: SAY.minute }), 0, 0]])],
+    [fig("Paused under one minute", "Resume goes on with it, also in another dungeon", [[trackerPlan({ session: { ...short, isPaused: true }, note: SAY.minute }), 0, 0]]), fig("Paused with nothing counted", "Start begins anew. There is nothing to save, so nothing says so", [[trackerPlan({ session: { ...bare, seconds: 750, isPaused: true }, mainWord: W.start }), 0, 0]]), fig("XP under 1 per hour", "Lost at the door: 3 XP in four hours. After Reset the line under the bar says so, here nothing does", [[xpPlan({ session: xpSession(3, 0, 0, 14400) }), 0, 0]])])
+  + section("Windows that are open at that moment", "The history gets its new row, as after Reset. The list of loot belongs to the tracker beside it, so it goes on with the new session. After Reset it stays with the old one, because then no other runs.",
+    [fig("The gold history", "The new session on top, lit for 0.3 seconds", [[historyPlan({ entries: [SAVED, ...PAST], open: SAVED }), 0, 0]]), fig("The list of loot, nobody reads", "Empty and running, like the tracker", [[listPlan({ total: 0, head: headAt(DOOR), sentence: SAY.nothing }), 0, 0]]), fig("Somebody reads in it", "The mouse is on it, or it is scrolled down. Nothing moves: it keeps the old loot, and what is looted now waits. It changes when the mouse leaves at the top, or at a click on \"2 new\"", [[listPlan({ lines: STRAT, ...totals(STRAT), head: headAt(START), offset: 5, point: 3, waiting: 2 }), 0, 0]])],
+    [fig("It shows a saved session", "Not touched at all", [[listPlan({ lines: STRAT, ...totals(STRAT), head: headOf(SAVED) }), 0, 0]])])
+  + section("Auction prices, large text, colorblind mode", "Both new notes are shorter than the longest old one, so no window is wider than today, in no language and at no Text Size.",
+    [fig("With auction prices", "", [[trackerPlan({ session: fresh, tsm: true, note: SAY.last }), 0, 0]]), fig("Colorblind mode", "Letters in place of coins", [[trackerPlan({ session: resting, cb: true, note: SAY.first, mainWord: W.start }), 0, 0]]), fig("Small, 200%, with its tooltip", "The game's tooltip does not follow our Text Size", [[trackerPlan({ session: fresh, small: true, t: 2 }), 0, 0], [goldTip(fresh, [SAY.last, SAY.minute]), 4, 126]])],
+    [fig("Text Size 200%", "", [[trackerPlan({ session: fresh, t: 2, note: SAY.last }), 0, 0]]), fig("Paused in another dungeon, 200%", "", [[trackerPlan({ session: resting, t: 2, note: SAY.first, mainWord: W.start }), 0, 0]]), fig("XP, 200%", "", [[xpPlan({ session: freshXP, t: 2, note: SAY.last }), 0, 0]])]);
+};
+const PAGE = page();
+if (typeof document !== "undefined") {
+  document.getElementById("page").innerHTML = PAGE;
+  // ==== the windows to try. The rules are those of the build sheet ====
+  const PLACES = { "Western Plaguelands": null, Stratholme: "party", Scholomance: "party", "Molten Core": "raid", "Warsong Gulch": "pvp" }, isCut = place => ["party", "raid"].includes(PLACES[place]);
+  const S = { t: 1, place: "Stratholme", now: DOOR, over: "", down: "", offset: 0, list: false, kept: null, history: false, entries: [...PAST], chat: [], fresh: 0,
+    gold: { small: false, note: "", session: goldSession(STRAT, 2832, { lines: [...STRAT], last: "Stratholme", startedAt: START }) }, xp: { small: false, note: "", session: xpSession(38460, 6600, 0, 2832, { last: "Stratholme" }) } };
+  const stage = document.getElementById("live"), bar = document.getElementById("controls"), pool = ["rune", "skull", "fang", "cloak", "helm", "note", "pants"];
+  const hasLoot = (kind, s) => kind === "gold" ? s.lines.length > 0 : xpRate(s) > 0;
+  const isElsewhere = s => isCut(S.place) && s.last !== S.place && s.seconds >= 60;
+  const begin = (kind, was) => kind === "gold" ? goldSession([], 0, { lines: [], startedAt: S.now, last: isCut(S.place) ? S.place : null }) : { ...xpSession(0, 0, 0, 0), xp: was ? was.xp : 84310, last: isCut(S.place) ? S.place : null };
+  const isReading = () => S.offset > 0 || S.over === "rows" || S.over.startsWith("row:");
+  const save = (kind, s) => { if (s.seconds < 60 || !hasLoot(kind, s)) return false; if (kind === "gold") S.entries.unshift(entry(s.last ?? "Western Plaguelands", "12/28/26", Math.floor(s.seconds), "Thornwick", s.coins + s.items, { kind: s.last ? PLACES[s.last] : undefined, tsm: s.coins + s.tsmItems, lines: s.lines })); return true; };
+  const cut = kind => { // returns whether there was something to save
+    const s = S[kind].session, isSaved = save(kind, s);
+    if (kind === "gold" && S.list && s.lines.length && isReading()) S.kept ??= s;
+    S[kind].session = begin(kind, s); S[kind].session.isAfterCut = isSaved; S[kind].note = "";
+    return isSaved;
+  };
+  const tell = saved => { if (saved.length) S.chat.unshift(chatLine(saved.length > 1 ? "both" : saved[0] === "xp" ? "XP" : "gold", S.place)); S.chat.length = Math.min(S.chat.length, 4); };
+  const go = place => {
+    S.place = place; S.now += 12;
+    const saved = [];
+    for (const kind of ["gold", "xp"]) { const s = S[kind].session; if (!s || s.isPaused) continue; if (isElsewhere(s)) { if (cut(kind)) saved.push(kind); } else if (isCut(place)) s.last = place; }
+    setTimeout(() => { tell(saved); draw(); }, saved.length ? 1000 : 0);
+  };
+  const loot = () => {
+    const g = S.gold.session, x = S.xp.session;
+    if (g && !g.isPaused) { const line = Math.random() < .4 ? C(S.now, 700 + Math.floor(Math.random() * 1200)) : L(S.now, pool[Math.floor(Math.random() * pool.length)], 1 + Math.floor(Math.random() * 3)); g.lines = [line, ...g.lines]; Object.assign(g, sumUp(g.lines)); S.fresh++; }
+    if (x && !x.isPaused) { const gain = 280 + Math.floor(Math.random() * 60); x.kills += gain; x.xp += gain; x.inLevel += gain; }
+  };
+  const noteOf = kind => {
+    const { session: s, note } = S[kind];
+    if (!s) return note;
+    if (s.isPaused && isElsewhere(s)) return hasLoot(kind, s) ? SAY.first : "";
+    return s.isAfterCut && s.seconds < 300 ? SAY.last : s.seconds < 60 ? SAY.minute : kind === "gold" && s.coins ? SAY.share : "";
+  };
+  const press = kind => {
+    const s = S[kind].session;
+    if (!s) { S[kind].session = begin(kind); S[kind].note = ""; } else if (!s.isPaused) s.isPaused = true;
+    else if (isElsewhere(s)) { if (cut(kind)) tell([kind]); } else { s.isPaused = false; if (isCut(S.place)) s.last = S.place; }
+  };
+  const reset = kind => { const s = S[kind].session; S[kind].note = s.seconds < 60 ? SAY.short : save(kind, s) ? SAY.saved : SAY.none; S[kind].session = null; };
+  const settle = () => { if (S.kept && !isReading()) { S.kept = null; S.offset = 0; } if (!S.kept || !S.list) S.fresh = 0; };
+  const tipOf = (kind, mine) => { // of the small form
+    const { session: s, small, note } = S[kind];
+    if (!small || mine !== "window" && mine !== "main") return null;
+    const first = s?.isPaused && isElsewhere(s), told = s ? [...new Set([noteOf(kind), ...(s.seconds < 60 ? [SAY.minute] : []), ...(kind === "gold" && s.coins ? [SAY.share] : [])])].filter(Boolean) : [note].filter(Boolean);
+    if (mine === "main") return tipPlan([first ? noteOf(kind) || W.start : !s ? W.start : s.isPaused ? W.resume : W.pause]);
+    return !s ? tipPlan(["No session", ...told]) : kind === "gold" ? goldTip(s, told) : xpTip(s, told);
+  };
+  const draw = () => {
+    settle();
+    const { t, over } = S, wordOf = s => s?.isPaused && isElsewhere(s) ? W.start : undefined, windows = [];
+    const both = { gold: trackerPlan, xp: xpPlan };
+    for (const kind of ["gold", "xp"]) { const s = S[kind].session, mine = over.startsWith(`${kind}:`) ? over.slice(kind.length + 1) : ""; windows.push([kind, both[kind]({ t, small: S[kind].small, session: s, note: noteOf(kind), mainWord: wordOf(s), listOpen: S.list, historyOpen: S.history, over: mine === "tracker-close" ? "close" : mine === "tracker-form" ? "arrow" : mine, act: true }), tipOf(kind, mine)]); }
+    if (S.list) { const s = S.kept ?? S.gold.session; windows.push(["", listPlan(s ? { t, lines: s.lines, ...totals(s.lines), head: headAt(s.startedAt, s.isPaused ? W.paused : "Running"), offset: S.offset, point: over.startsWith("row:") ? +over.slice(4) : undefined, waiting: S.kept ? S.fresh : 0, sentence: s.lines.length ? "" : SAY.nothing, over, act: true } : { t, sentence: SAY.noSession, act: true })]); }
+    if (S.history) windows.push(["", historyPlan({ t, entries: S.entries, act: true, over: over === "history-close" ? "close" : "" })]);
+    windows.push(["", chatPlan(S.chat.length ? [...S.chat].reverse() : [{ s: "The chat of the game", c: "#a8a8a8" }], 400)]);
+    stage.innerHTML = windows.map(([kind, plan, tip]) => picture([[kind ? { ...plan, parts: [...(S[kind].small ? [{ k: "hit", x: 4, y: 0, w: plan.w - 4, h: plan.h, act: "window" }] : []), ...plan.parts].map(part => part.k === "hit" ? { ...part, act: `${kind}:${part.act}` } : part) } : plan, 0, 0], ...(tip ? [[tip, 4, plan.h + 4]] : [])])).join("");
+  };
+  const target = event => event.target.closest?.("[data-act]")?.getAttribute("data-act") ?? "";
+  stage.addEventListener("mousemove", event => { const over = target(event); if (over !== S.over) { S.over = over; draw(); } });
+  stage.addEventListener("mouseleave", () => { S.over = ""; draw(); });
+  stage.addEventListener("mousedown", event => { S.down = target(event); });
+  stage.addEventListener("mouseup", event => {
+    const name = target(event), [kind, what] = name.split(":"); if (!name || name !== S.down) return;
+    if (name === "new") { S.offset = 0; S.over = ""; S.kept = null; } else if (name === "loot-close") { S.list = false; S.kept = null; } else if (name === "history-close" || what === "history") S.history = !S.history;
+    else if (what === "main") press(kind); else if (what === "reset") reset(kind); else if (what === "tracker-form") S[kind].small = !S[kind].small; else if (what === "list") { S.list = !S.list; S.offset = 0; S.kept = null; }
+    draw();
+  });
+  stage.addEventListener("wheel", event => { if (!S.list || !isReading()) return; event.preventDefault(); const lines = (S.kept ?? S.gold.session)?.lines ?? []; S.offset = Math.max(0, Math.min(S.offset + Math.sign(event.deltaY) * 2, lines.length - ROWS)); draw(); }, { passive: false });
+  const controls = () => {
+    const one = (label, on, act) => { const b = document.createElement("button"); b.textContent = label; if (on !== null) b.setAttribute("aria-pressed", on); b.addEventListener("click", () => { act(); controls(); draw(); }); return b; };
+    const many = (label, ...buttons) => { const span = document.createElement("span"); span.append(label, ...buttons); return span; };
+    bar.replaceChildren(many("Walk into ", ...Object.keys(PLACES).map(place => one(place, S.place === place, () => { if (S.place !== place) go(place); }))), many("", one("Loot and kill", null, loot)), many("Text Size ", ...[.8571, 1, 1.4286, 2].map(t => one(`${Math.round(t * 100)}%`, S.t === t, () => { S.t = t; }))));
+  };
+  controls(); draw();
+  setInterval(() => { S.now += 20; for (const kind of ["gold", "xp"]) { const s = S[kind].session; if (s && !s.isPaused) s.seconds += 20; } draw(); }, 1000);
+}
+</script>
+</body>
+</html>
