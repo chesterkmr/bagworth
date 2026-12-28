@@ -367,7 +367,7 @@ local function newGame(saved, now, arrival, texts, prices)
   end
   function game.arrive(link, price)
     game.prices[link] = price
-    game.fire("GET_ITEM_INFO_RECEIVED", 1, true)
+    game.fire("GET_ITEM_INFO_RECEIVED", tonumber(link:match("|Hitem:(%d+)")), true)
   end
 
   -- What the addon listens to beyond logging in and out
@@ -2115,7 +2115,7 @@ do
   expect("other loot leaves the note", game, "-- | 00:00:01 | 3s 8c | 13c | 3s 21c",
     FIRST_MINUTE .. " | " .. LOADING .. " | Pause", "light, dimmed")
   game.arrive(SWORD, 200)
-  game.fire("GET_ITEM_INFO_RECEIVED", 2, true)
+  game.arrive(SWORD, 200)
   expectEqual("counts for two events in one frame", game.nextFrame(), 1)
   expect("price after the tick", game, "-- | 00:00:01 | 3s 8c | 4s 13c | 7s 21c",
     FIRST_MINUTE .. " | Sell Price | Pause", "light")
@@ -2180,7 +2180,7 @@ end
 do
   local game = newWaiting()
   local asked = game.asked
-  game.fire("GET_ITEM_INFO_RECEIVED", 1, false)
+  game.fire("GET_ITEM_INFO_RECEIVED", 2488, false)
   expectEqual("counts after a failed load", game.nextFrame(), 0)
   expectEqual("price calls after a failed load", game.asked, asked)
   game.wait(1)
@@ -2188,6 +2188,66 @@ do
   game.prices[SWORD] = 200
   game.lootItem(CLOTH)
   expectEqual("asked again with the next item", game.values(), "-- | 00:00:01 | 0c | 4s 13c | 4s 13c")
+end
+
+-- Items that other addons ask for. A waiting item is not asked for again because of them, and its own event still
+-- counts it, also after a failed load. how: what happened to the session before
+for how, change in pairs({
+  ["running"] = function(game) return game end,
+  ["paused and closed"] = function(game)
+    game.press("Pause")
+    game.close()
+    return game
+  end,
+  ["after a login"] = function(game) return newGame(game.leave(), 1000, "login") end,
+  ["after a reload"] = function(game) return newGame(game.leave(), 1000, "reload") end,
+}) do
+  local game = change(newWaiting())
+  game.pass(5) -- what Leftovers.lua waits for after a login, as in newWaiting
+  for _ = 1, 2 do game.nextFrame() end
+  local asked = game.asked
+  for number = 1, 100 do
+    game.fire("GET_ITEM_INFO_RECEIVED", number, true)
+    expectEqual("counts because of another item, " .. how, game.nextFrame(), 0)
+  end
+  expectEqual("price calls because of other items, " .. how, game.asked, asked)
+
+  game.fire("GET_ITEM_INFO_RECEIVED", 2488, false)
+  game.arrive(SWORD, 200)
+  game.nextFrame()
+  expectEqual("the item itself after them, " .. how, game.session().items, 400)
+  expectEqual("its price calls, " .. how, game.asked, asked + 1)
+  expectEqual("its line, " .. how, game.lines():match("%S+ %S+ %S+ %S+"), TUESDAY .. " 400 - 2")
+end
+
+do -- Two items wait, and the second arrives inside the question for the first.
+  local game = newWaiting()
+  local knife = SWORD:gsub("2488", "2092")
+  game.lootItem(knife)
+  function game.onAsk(link)
+    if link == SWORD then
+      game.onAsk = nil
+      game.arrive(knife, 100)
+    end
+  end
+  game.fire("GET_ITEM_INFO_RECEIVED", 2488, true) -- without a price, so the sword goes on waiting
+  for _ = 1, 2 do game.nextFrame() end
+  expectEqual("an item that arrives inside the question for another one", game.session().items, 100)
+  game.arrive(SWORD, 200)
+  game.nextFrame()
+  expectEqual("the other one after it", game.session().items, 500)
+  expectEqual("listens to after both", game.listens(), "LOOT MONEY")
+end
+
+do -- A saved link that names no number: nobody can tell which event is its own, so each one counts.
+  local game = newGame(savedSession({ waiting = { ["a damaged link"] = 3 } }), 1000, "login")
+  game.fire("GET_ITEM_INFO_RECEIVED", 7, true)
+  game.nextFrame()
+  expectEqual("a damaged link without a price", game.session().items, 0)
+  game.prices["a damaged link"] = 5
+  game.fire("GET_ITEM_INFO_RECEIVED", 7, true)
+  game.nextFrame()
+  expectEqual("a damaged link with a price", game.session().items, 15)
 end
 
 do
@@ -3368,7 +3428,7 @@ for name, act in pairs({
 }) do
   local game = newWaiting()
   act(game)
-  game.fire("GET_ITEM_INFO_RECEIVED", 1, true)
+  game.fire("GET_ITEM_INFO_RECEIVED", 2488, true)
   game.nextFrame()
   expect("a price " .. name, game, "-- | 00:00:00 | 0c | 4s | 4s", FIRST_MINUTE .. " | Sell Price | Resume",
     "Paused, dark bars")

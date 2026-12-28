@@ -10,12 +10,35 @@ local scanQueued = false
 -- Item IDs, both emptied by each scan: those that the game had not loaded, and those that arrived since it began.
 local missing, arrived = {}, {}
 
+-- [item link] = GetTime() of the frame in which the game was asked for the item and told nothing. For
+-- ns.getBagItemInfo.
+local unanswered = {}
+
 local queueScan
 
 -- Returns the price of one item in copper, nil while it is still loading, 0 when there is none, its quality, and how
 -- it binds, as Enum.ItemBind has it.
 function ns.getVendorPrice(link)
   local _, _, quality, _, _, _, _, _, _, _, price, _, _, bindType = C_Item.GetItemInfo(link)
+  return price, quality, bindType
+end
+
+-- The same for an item in the bags. The scan, the marks of the price row and the signs all want to know it in the same
+-- frame. While the game has not loaded it, only the first of them asks, and the others are told the same: nothing.
+-- The next change in the bags asks again, also after a failed load: another addon may have made the game load the item
+-- in a way that GET_ITEM_INFO_RECEIVED does not tell of.
+function ns.getBagItemInfo(link)
+  local now = GetTime() -- inferred: the same during a whole frame. If it is not, only more is asked.
+  if unanswered[link] == now then return end
+  -- Only while the bags are watched, because only then does the event end it. And before the call, because the event
+  -- may fire inside it.
+  if next(watchers) then
+    unanswered[link] = now
+  end
+  local price, quality, bindType = ns.getVendorPrice(link)
+  if price then
+    unanswered[link] = nil
+  end
   return price, quality, bindType
 end
 
@@ -34,7 +57,7 @@ function ns.readSlot(bag, slot)
   local link, quality = slotInfo.hyperlink, slotInfo.quality
   local _, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
   if not (classID and quality) then
-    local _, _, loadedQuality = C_Item.GetItemInfo(link) -- also makes the game load the item
+    local _, loadedQuality = ns.getBagItemInfo(link) -- also makes the game load the item
     quality = quality or loadedQuality
   end
   -- The place where an item is worn is the same for every character, so plate in a mage's bag is still armor.
@@ -70,7 +93,7 @@ local function scan()
       local item = ns.readSlot(bag, slot)
       if item then
         -- Asked for an item without value too, because the answer also tells whether the game has loaded the item.
-        local price, quality = ns.getVendorPrice(item.link)
+        local price, quality = ns.getBagItemInfo(item.link)
         if not price then
           missing[item.itemID] = true
         elseif not item.classID then -- loaded just now, inside ns.readSlot, which came too early for the type
@@ -117,6 +140,7 @@ eventFrame:SetScript("OnEvent", function(_, event, itemID, success)
   if event == "BAG_UPDATE" then
     queueScan()
   elseif success then
+    unanswered = {}
     arrived[itemID] = true
     if missing[itemID] then
       queueScan()
@@ -143,6 +167,7 @@ function ns.stopBagWatch(owner)
   watchers[owner] = nil
   if not next(watchers) then
     scanQueued = false
+    unanswered = {}
     eventFrame:UnregisterAllEvents()
   end
 end

@@ -450,6 +450,16 @@ local function countWaiting()
   ns.followLoot(changed)
 end
 
+-- Whether an item with this number waits for its price. Looks at the waiting list itself, so that those of a saved
+-- session count too. A link without a number may be any item.
+local function isWaitingFor(itemID)
+  for link in pairs(session.waiting) do
+    local waitingID = tonumber(link:match("|Hitem:(%d+)"))
+    if not waitingID or waitingID == itemID then return true end
+  end
+  return false
+end
+
 local countQueued = false
 
 -- Joins all prices that arrive in one frame into one count on the next. Never counts at once, because a price may
@@ -702,8 +712,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
       ns.closeSession(session, GetTime())
     end
   elseif event == "GET_ITEM_INFO_RECEIVED" then
-    local _, success = ...
-    if success then
+    local itemID, success = ...
+    if success and isWaitingFor(itemID) then -- not for every item that another addon asks for
       queueCount()
     end
   else

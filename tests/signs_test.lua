@@ -221,7 +221,11 @@ local function newGame(bags, case)
   for quality, color in pairs(COLORS) do
     game.colors[quality] = { r = color[1], g = color[2], b = color[3] }
   end
-  local after, nextFrame = standIns.newAfter(function() return now end)
+  local after, callBack = standIns.newAfter(function() return now end)
+  local function nextFrame()
+    now = now + 0.001 -- the clock of the client stands still only during a frame, as far as we know
+    return callBack()
+  end
   local hook, runHooks = standIns.newHooks()
   local signGlobals, tellContext, quests = standIns.newSignGlobals()
   local callbacks = {}
@@ -1627,6 +1631,56 @@ do
   game.ns.switchSigns(true)
   game.open(BACKPACK, BAG_1)
   expectEqual("the slots say the same", game.look(), EXPECTED)
+end
+
+-- An item that the game has not loaded, while the signs, the scan of the bags and the marks of the price row all want
+-- to know it: it is asked for once at each change in the bags. It gets its sign, its mark and its price whenever and
+-- however it comes, and whoever asks first.
+for _, unknown in ipairs({ "quality", "type", "bind" }) do
+  for _, areSignsFirst in ipairs({ true, false }) do
+    for _, how in ipairs({ "inside the call", "later", "with its event", "without an event" }) do
+      local at = (", %s unknown, signs %s, told %s"):format(unknown, areSignsFirst and "first" or "last", how)
+      local case = {}
+      local game = newGame({ [0] = "u-" }, case)
+      game.unknown.u = unknown
+      local list
+      game.ns.startBagWatch("test", function(items)
+        list = items
+        game.ns.sumUpBags(items) -- as the price row does
+      end)
+      game.open(BACKPACK)
+      local LOOK = unknown == "bind" and "0:W_" or "0:__"
+      game.takeQuestions()
+      local function change()
+        if areSignsFirst then game.ns.redrawSigns() end -- whoever is first in line for the next frame asks first
+        game.change({ [0] = "u-" })
+      end
+      for number = 1, 100 do
+        change()
+        if number == 50 then game.answer("u", false) end
+        expectEqual("calls for one change" .. at, game.takeQuestions():match("GetItemInfo (%d+)"), "1")
+      end
+      expectEqual("the look meanwhile" .. at, game.look(), LOOK)
+      expectEqual("the price meanwhile" .. at, list[1].price, nil)
+
+      if how == "with its event" then
+        game.answer("u", true)
+      elseif how == "without an event" then
+        game.unknown.u = nil
+        change()
+      else
+        case.answers = how == "later" and "later" or "inside"
+        change()
+      end
+      for _ = 1, FRAMES_TO_PLAY do game.nextFrame() end
+      expectEqual("the look once it is there" .. at, game.look(), "0:W+_")
+      expectEqual("the price once it is there" .. at, list[1].price, 10)
+      expectEqual("the mark for the price row once it is there" .. at, list[1].mark, "boe")
+      game.takeQuestions()
+      for _ = 1, FRAMES_TO_PLAY do game.nextFrame() end
+      expectEqual("nothing goes on without end" .. at, game.takeQuestions(), "")
+    end
+  end
 end
 
 -- The names of the signs

@@ -28,6 +28,7 @@ end
 local function newGame(bags, items, respond)
   local game = { lists = {}, bagsRead = {}, listsForTSM = {} }
   local ns, frames, timers, lateEvents = {}, {}, {}, {}
+  local now = 1000 -- stands still during a frame, as the clock of the client does as far as we know
   -- The stand-in for TSM.lua. The mark on a list tells the test that it came here before it was handed on.
   function ns.addTSMPrices(list)
     table.insert(game.listsForTSM, list)
@@ -42,6 +43,7 @@ local function newGame(bags, items, respond)
   end
 
   function game.nextFrame()
+    now = now + 0.01
     local dueEvents, dueTimers = lateEvents, timers
     lateEvents, timers = {}, {}
     for _, event in ipairs(dueEvents) do event() end
@@ -161,7 +163,7 @@ local function newGame(bags, items, respond)
       BagIndex = strict("Enum.BagIndex", { Backpack = 0 }),
       ItemClass = strict("Enum.ItemClass", { Armor = 4 }),
     }),
-    CreateFrame = createFrame,
+    CreateFrame = createFrame, GetTime = function() return now end,
     C_Container = strict("C_Container", {
       GetContainerNumSlots = function(bag)
         table.insert(game.bagsRead, bag)
@@ -325,11 +327,18 @@ expectScans("item event after every call, one price missing",
 expectScans("two stacks of one item, event during the first call",
   newGame(bagsWith(CLOTH, CLOTH), { cloth = cloth(false) }, missingDuringCall), "nil 13", "13 13", 2)
 
-expectScans("two stacks of one item, event during the second call",
-  newGame(bagsWith(CLOTH, CLOTH), { cloth = cloth(false) }, missingDuringSecondCall), "nil nil", "13 13", 2)
-
 expectScans("two stacks of one item, event after the calls",
   newGame(bagsWith(CLOTH, CLOTH), { cloth = cloth(false) }, missingLater), "nil nil", "13 13", 2)
+
+do -- One call is enough for a frame, so the second one comes with the next change in the bags.
+  local items = { cloth = cloth(false) }
+  local game = newGame(bagsWith(CLOTH, CLOTH), items, missingDuringSecondCall)
+  expectScans("two stacks of one item, no event yet", game, "nil nil", "nil nil", 1)
+  expectEqual("two stacks of one item, calls for a scan", items.cloth.calls, 1)
+  game.fire("BAG_UPDATE", 0)
+  game.play()
+  expectEqual("two stacks of one item, event during the second call", pricesOf(game.lists[#game.lists]), "13 13")
+end
 
 -- An item without value is worth 0 from the start. How it binds, and with it its mark, is only known once it is loaded.
 for name, case in pairs({
@@ -522,7 +531,7 @@ for name, case in pairs({
     id = 300, quality = 1, slotQuality = 1, price = 0, hasNoValue = true, class = 15, loaded = true,
   }, WITH_QUALITY },
   ["an item of which the game knows nothing"] = { { id = 400 },
-    "GetContainerItemInfo GetContainerItemQuestInfo GetItemInfo GetItemInfo GetItemInfoInstant" },
+    WITH_QUALITY },
 }) do
   local game = newGame(bagsWith(case[1] and CLOTH or false), { cloth = case[1] })
   game.start()
@@ -541,6 +550,75 @@ do
   expectEqual("the same item afterwards", game.readSlot(0, 2).quality, 1)
   game.play()
   expectEqual("reading a slot does not make the watched bags scan", #game.lists, 1)
+end
+
+-- How often the game is asked for an item that it has not loaded: once in a frame, whoever wants to know it, and anew
+-- with each change in the bags. So the item gets its price whenever and however it comes.
+
+local function unknownLimb() -- neither its type nor its quality is known before it is loaded
+  return { id = 268580, quality = 1, price = 5, class = 12, isTypeLate = true, calls = 0 }
+end
+
+for name, respond in pairs({
+  ["no answer"] = function() end,
+  ["a failed load inside the call"] = function(item, answer) if not item.loaded then answer(false) end end,
+  ["a failed load after the call"] = function(item, _, later) if not item.loaded then later(false) end end,
+}) do
+  for _, hasEvent in ipairs({ true, false }) do
+    local at = ", " .. name .. (hasEvent and ", then its event" or ", then loaded without an event")
+    local limb = unknownLimb()
+    local game = newGame(bagsWith({ link = "limb", count = 1 }, CLOTH, { link = "limb", count = 2 }),
+      { limb = limb, cloth = cloth(true) }, respond)
+    game.start()
+    for _ = 1, 100 do
+      game.fire("BAG_UPDATE", 0)
+      game.nextFrame()
+      expectEqual("what the signs see of it" .. at, game.readSlot(0, 1).quality, nil) -- in the same frame
+    end
+    expectEqual("calls for the first scan and 100 changes" .. at, limb.calls, 101)
+    expectEqual("the prices meanwhile" .. at, pricesOf(game.lists[#game.lists]), "nil 13 nil")
+
+    limb.loaded = true
+    if hasEvent then
+      game.fire(ITEM_EVENT, limb.id, true)
+      expectEqual("what the signs see in the frame of the event" .. at, game.readSlot(0, 1).quality, 1)
+    else
+      game.fire("BAG_UPDATE", 0)
+    end
+    game.nextFrame()
+    expectEqual("the prices once it is there" .. at, pricesOf(game.lists[#game.lists]), "5 13 5")
+    expectEqual("its type then" .. at, game.lists[#game.lists][3].classID, 12)
+  end
+end
+
+do -- The item arrives inside the question of the signs, right after a scan has asked in vain.
+  local limb, isArriving = unknownLimb(), false
+  local game = newGame(bagsWith({ link = "limb", count = 1 }), { limb = limb },
+    function(_, answer) if isArriving then answer(true) end end)
+  game.start()
+  game.nextFrame()
+  isArriving = true
+  game.readSlot(0, 1)
+  expectEqual("arrived inside the question of the signs, asked once more", game.readSlot(0, 1).quality, 1)
+  game.nextFrame()
+  expectEqual("arrived inside the question of the signs, price", pricesOf(game.lists[#game.lists]), "5")
+end
+
+do -- What nobody heard of is not remembered.
+  local limb = unknownLimb()
+  local game = newGame(bagsWith({ link = "limb", count = 1 }), { limb = limb })
+  game.readSlot(0, 1)
+  game.readSlot(0, 1)
+  expectEqual("calls while nobody watches", limb.calls, 2)
+  game.start()
+  expectEqual("calls with a watch that starts in the same frame", limb.calls, 3)
+  game.getVendorPrice("limb")
+  expectEqual("calls for a looted item in the same frame", limb.calls, 4)
+  game.stop()
+  limb.loaded = true
+  game.fire(ITEM_EVENT, limb.id, true)
+  game.start()
+  expectEqual("arrived between two watches in one frame", pricesOf(game.lists[2]), "5")
 end
 
 -- Bag changes, stopping and starting

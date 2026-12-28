@@ -42,7 +42,7 @@ for bag = Enum.BagIndex.Backpack, NUM_TOTAL_EQUIPPED_BAG_SLOTS do
   for slot = 1, C_Container.GetContainerNumSlots(bag) do
     local item = ns.readSlot(bag, slot)
     if item then
-      local price, quality = ns.getVendorPrice(item.link) -- returns 11 and 3 of C_Item.GetItemInfo, then 14 for looted items
+      local price, quality = ns.getBagItemInfo(item.link) -- returns 11, 3 and 14 of C_Item.GetItemInfo
       if not price then
         missing[item.itemID] = true -- see "Items that are still loading"
       elseif not item.classID then -- loaded just now, too late for the type
@@ -75,6 +75,8 @@ ns.addTSMPrices(items) -- once for each scan, right before the list goes to thos
 - Keep two sets of item IDs and empty both when a scan starts: `missing`, those whose call gave no price, and `arrived`, those the event reported with `success`. One item ID can fill several slots, so never count slots.
 - The handler puts the ID into `arrived` and queues a scan if it is in `missing`. A scan queues another at its end if an ID is in both: `GET_ITEM_INFO_RECEIVED` is marked synchronous, so it might fire inside the call, before the ID is in `missing`.
 - The same call starts the load. `GET_ITEM_INFO_RECEIVED` reports the end with `itemID, success`. Do not also call `C_Item.RequestLoadItemDataByID`: it answers with a different event.
+- **What lies in the bags is asked for with `ns.getBagItemInfo(link)`,** by the scan, the marks and the signs alike. While the game has not loaded an item, only the first question in a frame reaches the game. `GET_ITEM_INFO_RECEIVED` ends that at once, and so does the next frame. Never remember a failed load for longer: another addon can make the game load the item without this event, and then only the next question finds it. A looted item is asked for with `ns.getVendorPrice(link)`, which always asks.
+- `Tracker.lua` counts only at the event of an item that waits (`isWaitingFor`), not at those of other addons. It goes by the waiting list of the session and keeps no list of its own, so a saved session needs nothing more.
 - Never scan in the handler itself: it might be running inside a scan.
 - Do not rescan when `success` is false. The rescan would ask for the same item again and could repeat forever. Leave the item pending.
 - `Signs.lua` keeps two sets of its own in the same way, for items whose type or quality is missing. Their slot has no sign until then, never a guessed one. An unbound weapon or piece of armor of which the game does not know how it binds counts as loading too, although its sign is there: only its mark is missing.

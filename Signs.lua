@@ -230,7 +230,7 @@ end
 function ns.getMark(item, kind)
   if kind ~= "weapon" and kind ~= "armor" or item.count > 1 then return end
   if item.isBound then return "bound" end
-  local _, _, _, _, _, _, _, _, _, _, _, _, _, bindType = C_Item.GetItemInfo(item.link)
+  local _, _, bindType = ns.getBagItemInfo(item.link)
   return bindType == Enum.ItemBind.OnEquip and "boe" or nil, bindType == nil
 end
 
