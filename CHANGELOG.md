@@ -2,8 +2,8 @@
 
 Many tooltips and notes in the game have new wording, and a few names have changed.
 
-- The loot list is now titled "Session Loot" instead of "Loot of This Session". In the options, "Trackers of This Character" is now "This Character's Trackers", and "Quest items left over" is "Leftover quest items".
-- If a session is still paused after you log in and its tracker is closed, the line in the chat now tells you which command opens it.
+- The loot list is now titled "Session Loot" instead of "Loot of This Session". In the options, "Trackers of This Character" is now "This Character's Trackers", and "Quest items left over" is "Leftover quest items". The price row calls that sign "Leftover" instead of "Left over".
+- If a session is paused after you log in and its tracker is closed, the chat message now tells you which command opens it.
 - The tooltips of "Auction" now say that it's the market value before the auction house takes its cut. The price itself is the same.
 
 Coming from v0.0.16-alpha, `/reload` is enough. From anything older, restart the game.
@@ -31,8 +31,8 @@ The gold tracker now keeps a list of every coin and item you loot, with the time
 - To open the loot list, click the small button in front of "Total" in the large tracker. For a finished session, click it in the gold history.
 - While your mouse is on the list or you've scrolled down, new loot waits so that nothing moves. "3 new" above the list tells you how much is waiting.
 - Only your last 20 sessions keep their loot list, all characters together, and a list holds 1,000 lines at most. Older lists and lines are deleted for good, but the totals still count everything.
-- If Reset doesn't save a session, for example because it's under one minute, its list is lost too. If the game crashes, you lose the lines since your last login or `/reload`.
-- Sessions you saved before the update have no list and no "TSM" value. One that's running or paused while you update goes on, but what you looted before isn't in its list and counts at its vendor price.
+- If Reset doesn't save a session, for example because it's under one minute, its list is lost too. If the game crashes, everything since your last login or `/reload` is lost, not only the list.
+- Sessions you saved before the update have no list and no "TSM" value. One that's running or paused while you update keeps its time and amounts, but what you looted before isn't in its list and counts at its vendor price.
 - "TSM" is what you'd get if you sold everything with a TSM price at the auction house, before its cut, and the rest to a vendor. Soulbound and gray items count at their vendor price. You need TSM's desktop app for it.
 - Each item keeps the price it had when you looted it. Whatever you loot while TSM is off, has no prices or is switched off in our options counts at its vendor price for good.
 - To hide the second value, untick "TradeSkillMaster (TSM)" below "Gold tracker" in the options. That counts only for the character you're playing.
@@ -46,7 +46,7 @@ Pricing data from TradeSkillMaster (https://tradeskillmaster.com).
 
 Fixed parts of the price row touching each other. In v0.0.13-alpha, coins could lie over the rings and signs could stick out of the row.
 
-- The row is higher now and covers more of what's above your bags. At normal size, the 12 signs it has at first now take two lines above combined bags. With the game's interface at 100%, the row reaches the minimap from about 61 slots on instead of about 72.
+- The row is higher and covers more of what's above your bags. Above combined bags, the 12 default signs now need two lines at normal size. With the game's interface at 100%, the row reaches the minimap once you have about 61 slots. Before, it was about 72.
 - The price row has a new background, flat and dark with a thin bronze border.
 - "TradeSkillMaster (TSM)", the switch for the second price, is now directly below "Size" on the page Price Row in the options.
 
@@ -96,7 +96,7 @@ Weapons and armor in your open bags now show "BoE" if they bind when you equip t
 - If a piece shows neither, it doesn't bind when you equip it, or the game hasn't told the addon yet. A "BoE" that's missing for that reason appears by itself.
 - Weapons and armor that start a quest or are left over from one have no mark.
 - The lock doesn't say whether boss loot can still be traded to your group for a while. Only the item's own tooltip does.
-- Both marks come and go with "Item signs" on the page Baggregate in the options. You can't switch them off alone.
+- Both marks come and go with "Item signs" on the page Baggregate in the options. You can't switch them off separately.
 
 Coming from v0.0.9-alpha, `/reload` is enough. From anything older, restart the game.
 
@@ -106,7 +106,7 @@ Every item in your open bags now has a small round sign for its type, such as a 
 
 - To see what each sign means, open the page Baggregate in the game's options and point at "Item signs". A click there switches all of them off, the check too.
 - Point at an item with a check, and the end of its tooltip tells you why it has one.
-- Quests you handed in before this update leave no check, except on items that start one of them.
+- Items left from quests you handed in before this update don't get a check, unless the item itself starts one of those quests.
 - Some items never get a check, for example those that several quests use, or what's left from a quest you can repeat.
 - The types are the game's own, so a few may surprise you. Juju Power counts as a quest item, and the Silver Skeleton Key has the vial of potions and food.
 - There are no signs in the bank or in addons that replace the game's bags.
@@ -137,7 +137,7 @@ Restart the game after the update.
 When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, neither could be seen.
 
 - A small button with a gold coin at the top of your bags, left of the X, now opens and closes the bag panel.
-- What you click there counts until you close the last bag. The next time, "Open with the bags" decides again. If you want the panel to stay closed, switch that option off.
+- If you open or close the panel with the coin, it stays that way until you close your last bag. After that, "Open with the bags" applies again, so switch that option off if you want the panel to stay closed.
 - With separate bags the coin is only on the backpack, and with an addon that replaces the game's bags there is none. The sticks of a controller skip it. `/baggregate` works in all of these cases.
 - The panel stays open or closed, as you left it, when you swap a bag or switch between combined and separate bags.
 - If no side of the bags has room, for example with the bank open, the panel still covers their top, but the coin and the X usually stay free now. If it does cover the coin, close it with Escape or `/baggregate`.
@@ -148,7 +148,7 @@ Restart the game after the update.
 
 Baggregate has its own page in the game's options now, under AddOns. A right-click on Baggregate at the minimap opens it, and no longer the XP tracker. To open that, use the XP button on the bag panel or `/baggregate xp`.
 
-- `/baggregate options` and the last entry in the menu of Filter open the page too.
+- `/baggregate options` and the last entry in the Filter menu open the page too.
 - You can stop the bag panel from opening with your bags, choose how items stand out when you point at a row, and set the text size of the panel, the trackers and the history.
 - You can switch off each tracker for the character you're playing. What you loot or gain in XP during that time is never added later. A session you had is paused and kept, and once the tracker is on again, it waits for you to press Resume.
 - Reset Position puts the windows back to where they stood at first. It asks first, because the places you chose are lost.

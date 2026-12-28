@@ -14,7 +14,7 @@ Baggregate is still in development. Its own texts are in English, whatever langu
 
 ## The price row
 
-The signs with a picture are item types and the colored rings are item quality, so a green sword counts for two of them. The gear at the right end opens the trackers and the options. At first the row has 12 of its 19 signs. You can add the others, such as keys and bags, in the [options](#options).
+The signs with a picture are item types and the colored rings are item quality, so a green sword counts for two of them. The gear at the right end opens the trackers and the options. By default, the row shows 12 of its 19 signs. You can add the others, such as keys and bags, in the [options](#options).
 
 - The price counts all the bags you carry, but not the bank and the keyring. Only items in an open bag can light up.
 - You can't move the row while a bag is open. If it's in your way, close it with the coin at the top of your backpack, or turn off "Open with the bags" in the options.
@@ -38,7 +38,7 @@ Open it with the gear on the price row or with `/baggregate tracker`, and press 
 
 - Only loot counts, and that includes what you get out of containers or by disenchanting. Quest rewards, purchases, sales, crafted items, mail, trades and auctions don't.
 - In Korean only coins count, because the game uses the same message for looted and bought items.
-- The session goes on when you close the window. When you log out it's paused, and nothing counts until you press Resume.
+- The session keeps running when you close the window. When you log out it's paused, and nothing counts until you press Resume.
 - If the game crashes, everything since your last login or `/reload` is lost, including the sessions you saved in that time.
 
 The History button shows the saved sessions of all your characters, each named after the place where you spent the most time. Click one for its loot list, with every coin and item. The small button in front of "Total" opens the list of the running session.
@@ -64,7 +64,7 @@ If you have TradeSkillMaster and its desktop app, the price row and the gold tra
 
 ## Options
 
-Baggregate has two pages in the game's options, under AddOns. `/baggregate options` opens the first one, and Options in the menu of the gear opens the second.
+Baggregate has two pages in the game's options, under AddOns. `/baggregate options` opens the first one, and Options in the gear menu opens the second.
 
 - Baggregate: text size, the signs on your items, how items light up, switches for both trackers and for the auction prices in the gold tracker, and Reset Position for windows you've moved.
 - Price Row: the size of the row, its signs, its auction prices, and whether it opens with your bags.
