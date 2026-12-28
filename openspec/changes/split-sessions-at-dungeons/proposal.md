@@ -7,7 +7,7 @@ A tester ran a tracker in Stratholme and then went into the next dungeon without
 - **Another dungeon or raid begins a new session.** The old one is saved to the history, exactly as Reset does. No question, no click, no sound, for each tracker on its own. This also holds for the first dungeon after the open world.
 - **One run stays one session.** Dying and walking back, leaving, a battleground and the same dungeon again never end one. A session of less than a minute goes on, because it could not be saved.
 - **A paused tracker waits.** In another dungeon its button says "Start" in place of "Resume", and the line under the bar says "Start saves this session first."
-- **Two texts say what happened:** one line in the chat for both trackers, and "Your last session was saved." in the tracker for its next five minutes.
+- **Two texts say what happened:** one line in the chat for both trackers, and "Your last session was saved." in the tracker for its next five minutes. If there was nothing to save, the tracker says why in the same place, as after Reset, and the chat says nothing.
 - **An open loot list goes on with the new session,** and waits with it while the player reads.
 - **The place is asked again one and three seconds after a loading screen,** in case the game still tells the old one. The places in both histories get more exact by it too.
 
@@ -75,14 +75,14 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 3. **After the dungeon nothing is split.** Whoever leaves and quests outside with the tracker running has dungeon and questing in one session, named after the place with the most time, as today.
 4. **A second run of the same dungeon stays in the same session,** also in a fresh copy, because the game does not tell it from a walk back after a death. The same holds for the wings of the Scarlet Monastery and of Dire Maul, which have one name each. Nothing says so.
 5. **Loot lists go sooner.** Only the last 20 sessions of all characters keep theirs, and now every dungeon makes one. Nothing says so when an old one goes.
-6. **A session of a minute or more with nothing counted is dropped without a word,** and with it the mark that some loot could not be counted. So is an XP session under 1 XP per hour, which Reset at least names.
+6. **A session of a minute or more with nothing counted is dropped,** and with it the mark that some loot could not be counted. So is an XP session under 1 XP per hour. Only the tracker says so, in the words of Reset and until five minutes are counted in the new one: "Not saved: nothing was counted." or "Not saved: under 1 XP per hour." Nothing comes in the chat.
 7. **The way to the next dungeon and the loading screen count for the old session** and lower its gold and XP per hour.
 8. **Loot from less than a minute before the door counts for the new dungeon,** if Start was pressed that shortly before.
 9. **An item whose price the game has not told at the door is missing in the saved sum for good.** The entry is marked as incomplete, and its list has the item with "--", as with Reset today.
 10. **An item that was won in the old dungeon and arrives only after the loading screen counts for the new one.** Whether that happens is not known.
 11. More short sessions make it easier for a lucky one to become the best gold per hour. The best XP per hour still needs 10 minutes, so more rows of the XP history have no bar.
 12. Whoever looks at the tracker only after five counted minutes finds the reason in the chat or in the history.
-13. **In these five minutes the large tracker shows no other note.** The number is "--" for the first minute without its reason, and "Some loot could not be counted.", "Auction prices were off for some loot." and "Coins include your group share." come later. The small tracker tells all of them on pointing.
+13. **In these five minutes the large tracker shows no other note** than what became of the last session, saved or not. The number is "--" for the first minute without its reason, and "Some loot could not be counted.", "Auction prices were off for some loot." and "Coins include your group share." come later. The small tracker tells all of them on pointing.
 14. `/reload` within three seconds of the door drops the line in the chat, as after a login. The session is saved all the same.
 15. **If the game hides the name of a dungeon, no new session begins,** and nothing says why. The old one goes on, as today.
 16. **A new session can begin up to about three seconds late,** if the game tells the new place that late. What is looted in these seconds counts for the old one.
@@ -99,4 +99,4 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 24. A click on "Start" in a paused tracker saves and begins at once, without a question. The sentence above says so before the click.
 25. Gold and XP go apart if they were started at different times: one can begin anew at a door at which the other goes on, because it has less than a minute.
 26. The line in the chat names the dungeon that was entered, not the one that was saved.
-27. If the game still tells the old place after a loading screen, the button of a paused tracker says "Resume" for up to three seconds before it says "Start". Whoever clicks it in that moment gets the new session a moment later all the same.
+27. If the game still tells the old place after a loading screen, the button of a paused tracker says "Resume" for up to three seconds before it says "Start". Whoever clicks it in that moment gets the new session a moment later all the same. **The other way round a click can split one run:** paused in Stratholme, brought straight back from Scholomance, and "Start" clicked while the game still says Scholomance. Stratholme is then saved, and its run goes on in a new session. It needs a click within three seconds and an old name of a dungeon, which nobody has recorded.

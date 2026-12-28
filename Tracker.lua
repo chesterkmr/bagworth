@@ -264,8 +264,8 @@ end
 -- The note about what became of the last session, nil once the player presses Start. In no saved table, so it is gone
 -- after a reload.
 local afterReset
--- Whether this session has begun in another dungeon, where the last one was saved. In no saved table either.
-local isLastSaved = false
+-- The note about what became of the last session, if this one has begun in another dungeon. In no saved table either.
+local lastNote
 
 local shownTens, showsLoading -- what the last drawing went by: the tens of the counted seconds, the loading note
 local savesFirst = false -- and whether a click on "Start" saves the paused session first, see isElsewhere
@@ -276,8 +276,8 @@ local function getNotes(now)
   local notes = {}
   if savesFirst then
     table.insert(notes, ns.START_SAVES)
-  elseif isLastSaved and ns.getSeconds(session, now) < ns.LAST_SAVED_SECONDS then
-    table.insert(notes, ns.LAST_SAVED)
+  elseif lastNote and ns.getSeconds(session, now) < ns.LAST_SAVED_SECONDS then
+    table.insert(notes, lastNote)
   end
   if session.isIncomplete then
     table.insert(notes, INCOMPLETE)
@@ -567,8 +567,8 @@ end
 -- Another dungeon: ends the session as Reset does and begins a new one there. name, kind: from ns.getZone
 -- isClick: true if the player has clicked "Start" in a paused session, left out at the door
 local function split(now, name, kind, isClick)
-  local entry, _, finished = finish(now, ns.startSession(now, GetServerTime(), name, kind))
-  afterReset, isLastSaved = nil, entry ~= nil
+  local entry, reason, finished = finish(now, ns.startSession(now, GetServerTime(), name, kind))
+  afterReset, lastNote = nil, entry and ns.LAST_SAVED or ns.AFTER_RESET[reason]
   if isClick then
     PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
   end
@@ -584,8 +584,9 @@ local function split(now, name, kind, isClick)
 end
 
 -- For every moment in which the character may be somewhere else. It may come several times for one door, and also while
--- the game still tells the old place. That only makes the new session begin later: the old place is the last dungeon
--- of the session, or none at all. A paused session stays as it is, but what its button does goes by the place.
+-- the game still tells the old place. While a session runs, that only makes the new one begin later: the old place is
+-- its last dungeon, or none at all. A paused session stays as it is, but what its button does goes by the place, for
+-- some seconds maybe by an old one (decision 4 of split-sessions-at-dungeons).
 local function followZone()
   if not session then return end
   if not session.runningSince then
@@ -612,7 +613,7 @@ local function startOrPause()
   if not session then
     session = ns.startSession(now, GetServerTime(), ns.getZone())
     BaggregateCharacterDB.session = session
-    afterReset, isLastSaved = nil, false
+    afterReset, lastNote = nil, nil
   elseif session.runningSince then
     ns.pauseSession(session, now)
   else

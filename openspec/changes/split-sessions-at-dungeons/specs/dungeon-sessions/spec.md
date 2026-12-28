@@ -108,19 +108,20 @@ A session with less than one minute of counted time SHALL go on in another dunge
 - **THEN** it goes on and shows 00:00:30
 
 ### Requirement: Nothing to save
-If a session has at least one minute, but Reset would not save it because nothing or too little was counted, a new one SHALL begin all the same, and nothing SHALL be saved. Neither the tracker nor the chat SHALL say that the old one is gone.
+If a session has at least one minute, but Reset would not save it because nothing or too little was counted, a new one SHALL begin all the same, and nothing SHALL be saved. The tracker SHALL say why, in the words that it has for it after Reset: "Not saved: nothing was counted.", or for less than 1 XP per hour "Not saved: under 1 XP per hour." The chat SHALL say nothing.
 
 #### Scenario: Nothing looted on the way
 - **WHEN** a gold session has run for 10 minutes without loot, and the player enters a dungeon
-- **THEN** a new session begins at 00:00:00, the history does not change, the tracker says "Shown after one minute.", and no line comes in the chat
+- **THEN** a new session begins at 00:00:00, the history does not change, the tracker says "Not saved: nothing was counted.", and no line comes in the chat
 
 #### Scenario: Gold but no XP
 - **WHEN** both sessions have run for 10 minutes in Stratholme, one with loot and the other without XP, and the player enters Scholomance
 - **THEN** both begin anew, only the gold history has a new entry, and the line in the chat names only the gold session
+- **AND** the gold tracker says "Your last session was saved.", and the XP tracker "Not saved: nothing was counted."
 
 #### Scenario: Under 1 XP per hour
 - **WHEN** an XP session has 02:30:00 with 2 XP, and the player enters another dungeon
-- **THEN** a new one begins, and nothing is saved and nothing said
+- **THEN** a new one begins, nothing is saved, the tracker says "Not saved: under 1 XP per hour.", and no line comes in the chat
 
 ### Requirement: Paused in another dungeon
 Entering another dungeon SHALL change nothing in a paused session, and nothing SHALL count until the player clicks. While the character is in another dungeon and the paused session has at least one minute, its button SHALL say "Start" and not "Resume", also after a login there. A click on it SHALL save the session as Reset does, unless there is nothing to save, and begin a new one there, with the one sound of Start. If there is something to save, the tracker SHALL say before the click: "Start saves this session first." Word and sentence SHALL follow the place by themselves after each loading screen. The click SHALL go by where the character is at that moment. In every other place, with less than one minute, and at the highest level in the XP tracker, the button SHALL say what it says today and do the same.
@@ -149,6 +150,7 @@ Entering another dungeon SHALL change nothing in a paused session, and nothing S
 #### Scenario: Paused with nothing to save
 - **WHEN** a session of 10 minutes without loot is paused, and the player walks into another dungeon
 - **THEN** the button says "Start" without the sentence, and a click begins a new session and saves nothing
+- **AND** after the click the tracker says "Not saved: nothing was counted."
 
 #### Scenario: XP during the pause
 - **WHEN** an XP session of level 57 is paused in Stratholme, the character reaches level 58 during the pause, and the player clicks "Start" in Scholomance
@@ -163,7 +165,7 @@ Entering another dungeon SHALL change nothing in a paused session, and nothing S
 - **THEN** the session was not touched, and the button says "Start"
 
 ### Requirement: What the tracker says about it
-After a session was saved in one of these two ways, the tracker SHALL say "Your last session was saved." in the line under its bar until five minutes are counted in the new one, and the small form while the player points at it. In that line "Start saves this session first." SHALL come first, then this sentence, and only then every other note, also the one that gold or XP per hour is shown after one minute. The small form SHALL tell all notes that apply, but never both of these two. A pause SHALL keep the sentence. Reset, a session begun with nothing to save, a login and `/reload` SHALL take it away. Neither of the two SHALL change the size of a window.
+After a session was saved in one of these two ways, the tracker SHALL say "Your last session was saved." in the line under its bar until five minutes are counted in the new one, and the small form while the player points at it. If there was nothing to save, the reason from "Nothing to save" SHALL stand in its place, just as long. In that line "Start saves this session first." SHALL come first, then what became of the last session, and only then every other note, also the one that gold or XP per hour is shown after one minute. The small form SHALL tell all notes that apply, but never the first of these together with the second. A pause SHALL keep the sentence about the last session. Reset, a login and `/reload` SHALL take it away, and another new session SHALL replace it. None of these sentences SHALL change the size of a window.
 
 #### Scenario: The first five minutes
 - **WHEN** a new session has begun because the player entered another dungeon
@@ -176,6 +178,11 @@ After a session was saved in one of these two ways, the tracker SHALL say "Your 
 #### Scenario: Paused in a third dungeon
 - **WHEN** the line says "Your last session was saved.", and the player pauses after 2 minutes with loot and walks into another dungeon
 - **THEN** the line and the small form say "Start saves this session first." in its place
+
+#### Scenario: The last session had nothing to save
+- **WHEN** a new session has begun in another dungeon 30 seconds ago, and nothing was counted in the last one
+- **THEN** the line says "Not saved: nothing was counted.", and the small form says this and "Shown after one minute.", in this order
+- **AND** once five minutes are counted the sentence goes within 10 seconds
 
 #### Scenario: Reset within the five minutes
 - **WHEN** the line says "Your last session was saved.", and the player presses Reset after 3 minutes with loot
@@ -190,11 +197,15 @@ After a session was saved in one of these two ways, the tracker SHALL say "Your 
 - **THEN** both are readable in full, nothing touches, and the window keeps its size
 
 ### Requirement: The line in the chat
-When a session was saved because the player entered another dungeon, one line SHALL come in the chat about three seconds later: "Baggregate: Your gold session was saved to the history. A new one started in Scholomance.", with "XP" in place of "gold" for the XP tracker, and for both "Baggregate: Your gold and XP sessions were saved to the history. New ones started in Scholomance." It SHALL name the dungeon that was entered, and only trackers whose session was saved. Both trackers SHALL share one line at one door. After a click on "Start" the line SHALL come at once. It SHALL come with every form of the window and with closed windows.
+When a session was saved because the player entered another dungeon, one line SHALL come in the chat about three seconds later: "Baggregate: Your gold session was saved to the history. A new one started in Scholomance.", with "XP" in place of "gold" for the XP tracker, and for both "Baggregate: Your gold and XP sessions were saved to the history. New ones started in Scholomance." It SHALL name the dungeon that was entered, and only trackers whose session was saved. Both trackers SHALL share one line at one door. If they begin anew at two doors within these three seconds, each SHALL have its own line with its own dungeon. After a click on "Start" the line SHALL come at once. It SHALL come with every form of the window and with closed windows.
 
 #### Scenario: Both trackers at one door
 - **WHEN** both sessions are saved because the player enters Scholomance, one of them up to two seconds after the other
 - **THEN** one line comes and names both
+
+#### Scenario: Two doors within three seconds
+- **WHEN** the gold session is saved because the player enters Scholomance, the XP session goes on there with 59 seconds, and is saved two seconds later because the player enters Molten Core
+- **THEN** one line says that the new gold session started in Scholomance, and another one that the new XP session started in Molten Core
 
 #### Scenario: Nothing was saved
 - **WHEN** a new session begins at a door and nothing was saved

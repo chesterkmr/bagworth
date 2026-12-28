@@ -45,7 +45,7 @@ While a session runs, Total SHALL grow by exactly the XP the character gains, wh
 
 #### Scenario: Loading screen into another dungeon
 - **WHEN** an XP session of 40 minutes runs in Stratholme with 5,000 XP, 60 more come during the loading screen, the player enters Scholomance and gains 300 there
-- **THEN** both sessions together have 5,360 XP, also if the 60 brought a new level: the 60 are in the saved one if the game has told them when the new one begins, and otherwise in the new one
+- **THEN** both sessions together have 5,360 XP, also if the 60 brought a new level: the 60 are in the saved one if the game has reported them before the new one begins, and otherwise in the new one, even if the game's own bar already shows them at the door
 
 ### Requirement: Pausing an XP session
 The player SHALL be able to pause and resume the session. Neither time nor XP SHALL count while it is paused. In another dungeon the button of a paused session SHALL say Start and not Resume, as `dungeon-sessions` describes. While the game does not say how much XP the level needs, neither of the two SHALL do anything. Pause SHALL always work.

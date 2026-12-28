@@ -17,7 +17,7 @@ The line in the chat **names only sessions that were saved,** so with gold saved
 | Moment | Tracker | Chat |
 |---|---|---|
 | At the door, running, one minute or more, **something to save** | New session, note `last` | One line for both trackers together, 3 seconds after the loading screen (`SECONDS_BEFORE_CHAT`) |
-| The same, **nothing to save** | New session. Note "Shown after one minute.", as after Start | Nothing |
+| The same, **nothing to save** | New session. Note: the reason that Reset would show, "Not saved: nothing was counted.", in the XP tracker also "Not saved: under 1 XP per hour." | Nothing |
 | At the door, running, **under one minute** | Goes on, nothing changes | Nothing |
 | At the door, **paused** | Stays paused. One minute or more: word "Start", note `first` | Nothing |
 | Click on that "Start" | As at the door | The same line, at once |
@@ -40,7 +40,7 @@ Widths are those of the note font at Text Size 100% and 200%, by the letters of 
 ## The note line
 Place, font and color as today: `window.note`, `BaggregateFontHighlightSmall`, white, centered, below the bar box, in the line that is always reserved. It touches nothing new, so no least distance changes. **The large form has room for one. The first that applies:**
 1. `first`, while paused elsewhere with one minute or more **and something to save**. It takes the place of `last`, in the tooltip too
-2. `last`, until **five minutes are counted** in the new session. It goes with the next drawing, at most 10 seconds later. No timer of its own. A pause keeps it, Reset takes it away, and it is in no saved table, so `/reload` does too
+2. `last`, until **five minutes are counted** in the new session. It goes with the next drawing, at most 10 seconds later. No timer of its own. A pause keeps it, Reset takes it away, and it is in no saved table, so `/reload` does too. **If nothing was saved, the reason from the table above stands in its place,** with the same rank and just as long
 3. As today: "Some loot could not be counted.", "Shown after one minute.", "Auction prices were off for some loot.", "Coins include your group share."
 
 Hidden loot sets its note by itself today (`markIncomplete`): it has to keep to this order. The tooltip of the small form lists all that apply, in this order. The XP one too, below its amounts.
@@ -66,7 +66,7 @@ Word and note go by the place at each drawing. **Draw a paused tracker anew afte
 All of this comes last, after the old session is saved and the new one runs, as in Reset.
 
 ## Assumptions, first what the player loses or is not told
-1. **Loot lists go sooner.** Only the last 20 sessions keep theirs, and now every dungeon makes one. Nothing says so when an old one goes. 2. **No common sum any more** for an evening through several dungeons, no switch, no way back. 3. A session of a minute or more with nothing counted is dropped without a word, and with it the mark that some loot could not be counted. So is an XP session under 1 XP per hour, which Reset at least names. 4. The way to the next dungeon and the loading screen count for the old session and lower its gold per hour. 5. Loot from the minute before the door counts for the new dungeon. 6. Two runs of one dungeon stay one session, and so do the wings of the Scarlet Monastery and of Dire Maul: the game has one name for each. 7. More short sessions make it easier for a lucky one to become the best gold per hour. 8. Whoever looks at the tracker only after five minutes finds the reason in the chat or in the history. 9. `/reload` within three seconds of the door drops the chat line, as after a login. 10. The number is "--" for the first minute, and in the large form `last` stands where the reason for that would be.
+1. **Loot lists go sooner.** Only the last 20 sessions keep theirs, and now every dungeon makes one. Nothing says so when an old one goes. 2. **No common sum any more** for an evening through several dungeons, no switch, no way back. 3. A session of a minute or more with nothing counted is dropped, and with it the mark that some loot could not be counted. So is an XP session under 1 XP per hour. Only the tracker says so, for five counted minutes. 4. The way to the next dungeon and the loading screen count for the old session and lower its gold per hour. 5. Loot from the minute before the door counts for the new dungeon. 6. Two runs of one dungeon stay one session, and so do the wings of the Scarlet Monastery and of Dire Maul: the game has one name for each. 7. More short sessions make it easier for a lucky one to become the best gold per hour. 8. Whoever looks at the tracker only after five minutes finds the reason in the chat or in the history. 9. `/reload` within three seconds of the door drops the chat line, as after a login. 10. The number is "--" for the first minute, and in the large form `last` stands where the reason for that would be.
 
 ## To look at in the game
 | What | How to see it | If it fails |

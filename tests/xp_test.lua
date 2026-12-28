@@ -2596,13 +2596,16 @@ end
 -- and both sessions with kills/quests/other and their levels. "nothing" is an event that nobody hears.
 for name, case in pairs({
   ["60 XP, told at once"] = { { "PLAYER_XP_UPDATE", { xp = 360 } }, nil, "0/0/160 20-20", "0/0/30 20" },
-  ["60 XP, not told until the door"] = { { "nothing", { xp = 360 } }, nil, "0/0/160 20-20", "0/0/30 20" },
+  ["60 XP, not told until the door"] = { { "nothing", { xp = 360 } }, nil, "0/0/100 20-20", "0/0/90 20" },
   ["60 XP, told after the door"] = { nil, { xp = 360 }, "0/0/100 20-20", "0/0/90 20" },
   ["0 of 0 at the door"] = { { "nothing", { xp = 0, xpMax = 0 } }, { xp = 360, xpMax = 1000 },
     "0/0/100 20-20", "0/0/90 20" },
   ["0 of 0 at the door, and a new level"] = { { "nothing", { xp = 0, xpMax = 0 } },
     { level = 21, xp = 50, xpMax = 2000 }, "0/0/100 20-20", "0/0/780 20" },
-  ["a new level"] = { { "nothing", { level = 21, xp = 50, xpMax = 2000 } }, nil, "0/0/850 20-21", "0/0/30 21" },
+  ["a new level, told at once"] = { { "PLAYER_XP_UPDATE", { level = 21, xp = 50, xpMax = 2000 } }, nil,
+    "0/0/850 20-21", "0/0/30 21" },
+  ["a new level, not told until the door"] = { { "nothing", { level = 21, xp = 50, xpMax = 2000 } }, nil,
+    "0/0/100 20-20", "0/0/780 20" },
   ["half of a new level, the maximum first"] = { { "nothing", { xpMax = 2000 } }, { level = 21, xp = 50 },
     "0/0/100 20-20", "0/0/780 20" },
   ["half of a new level, the XP first"] = { { "nothing", { xp = 50 } }, { level = 21, xpMax = 2000 },
@@ -2627,6 +2630,25 @@ for name, case in pairs({
     expectEqual("XP at a door, the new session, " .. name, ("%d/%d/%d %d"):format(session.kills, session.quests,
       session.other, session.startLevel), case[4])
   end
+end
+
+-- XP that the game has told nobody about, together with a new level. At the door nothing reads the bar: with other XP
+-- beside it, half of a new level looks like a whole one, and a level that ends at just the XP of the door like half of
+-- one. Each case: what is gained before, the bar at the door, the event after it, and the XP of both sessions
+for name, case in pairs({
+  ["the new maximum is there first"] = { 100, { xp = 400, xpMax = 1100 }, { level = 21, xp = 5 }, 100, 705 },
+  ["the new level ends at the XP of the door"] = { 10, { xp = 250 }, { level = 21, xp = 250, xpMax = 1100 }, 10, 1040 },
+}) do
+  local game = startAt(STRATHOLME) -- at 200 of 1,000 XP
+  game.gain(case[1])
+  game.pass(600)
+  game.fire("PLAYER_LEAVING_WORLD")
+  game.change("nothing", case[2])
+  arriveAt(SCHOLOMANCE, game)
+  game.change("PLAYER_XP_UPDATE", case[3])
+  game.wait(5)
+  expectEqual("XP told by nobody at a door, " .. name, game.sessions(),
+    ("Stratholme 600 %d | Scholomance 5 %d"):format(case[4], case[5]))
 end
 
 do -- "XP without a name yet", and a name whose XP comes only after the door
@@ -2717,13 +2739,13 @@ do
         local before, known = #game.xpEntries(), random(4)
         if known == 1 then game.change("nothing", { xp = 0, xpMax = 0 }) end
         if known == 2 then
-          -- Not with XP that nobody has told as well: with other XP beside it, half of a level looks like a whole one.
-          game.change("PLAYER_XP_UPDATE", bar)
+          -- Never the second new level that nobody was told about: between two readings only one counts.
+          if bar.xpMax ~= game.session().xpMax then game.change("PLAYER_XP_UPDATE", bar) end
           game.change("nothing", { xpMax = bar.xpMax + 100 })
         end
         game.goTo(places[random(#places)], lates[random(#lates)])
-        if known == 2 then -- the level that the maximum has told, never with the same XP as before it
-          local xp = bar.xp == 7 and 8 or 7
+        if known == 2 then -- the level that the maximum has told, never with the XP of the last reading
+          local xp = game.session().xp == 7 and 8 or 7
           gained, bar.level, bar.xp, bar.xpMax = gained + bar.xpMax - bar.xp + xp, bar.level + 1, xp, bar.xpMax + 100
         end
         game.change("PLAYER_XP_UPDATE", bar)
@@ -2804,14 +2826,32 @@ do -- the small form, and at the highest level nothing
 end
 
 do -- "Under 1 XP per hour", and nothing at all
-  for xp, hours in pairs({ [0] = 1, [2] = 2.5 }) do
-    local game = startAt(STRATHOLME)
-    game.gain(xp)
-    game.pass(hours * 3600)
-    game.goTo(SCHOLOMANCE)
-    expectEqual(xp .. " XP, sessions", game.sessions(), " | Scholomance 3 0")
-    expectEqual(xp .. " XP, words", game.words(), FIRST_MINUTE .. " |  | Pause | light")
-    expectEqual(xp .. " XP, chat", #game.chat, 0)
+  for xp, case in pairs({ [0] = { 1, NOTHING_COUNTED }, [2] = { 2.5, TOO_LITTLE } }) do
+    for _, scale in ipairs({ 1, 2 }) do
+      local game = startAt(STRATHOLME)
+      game.setScale(scale)
+      game.gain(xp)
+      game.pass(case[1] * 3600)
+      local size, note = game.size(), case[2]
+      game.goTo(SCHOLOMANCE)
+      expectEqual(xp .. " XP, sessions", game.sessions(), " | Scholomance 3 0")
+      expectEqual(xp .. " XP, words", game.words(), note .. " |  | Pause | light")
+      expectEqual(xp .. " XP, chat", #game.chat, 0)
+      expectEqual(xp .. " XP, size", game.size(), size)
+      game.clickArrow("Minimize")
+      game.pointAt("window")
+      expectEqual(xp .. " XP, small", game.tooltip():match("Other: 0 %(gold%)(.*)$"),
+        "\n\n" .. note .. " (white)\n" .. FIRST_MINUTE .. " (white)")
+      game.pointAt()
+      game.clickArrow("Maximize")
+      game.wait(296)
+      expectEqual(xp .. " XP, 299 seconds", game.words(), note .. " |  | Pause | light")
+      game.wait(1)
+      expectEqual(xp .. " XP, five minutes", game.words(), " |  | Pause | light")
+      game.press("Reset")
+      game.press("Start")
+      expectEqual(xp .. " XP, Start after Reset", game.words(), FIRST_MINUTE .. " |  | Pause | light")
+    end
   end
 end
 
@@ -2960,7 +3000,7 @@ for _, form in ipairs({ "large", "small" }) do
     expectPaused(xp .. " XP", game, form, "Start", "")
     clickButton(game, form, "Start")
     expectEqual(xp .. " XP, sessions", game.sessions(), " | Scholomance 0 0")
-    expectEqual(xp .. " XP, words", game.words(), FIRST_MINUTE .. " |  | Pause | light")
+    expectEqual(xp .. " XP, words", game.words(), (xp == 0 and NOTHING_COUNTED or TOO_LITTLE) .. " |  | Pause | light")
     game.wait(5)
     expectEqual(xp .. " XP, lines in the chat", #game.chat, 0)
   end
@@ -3150,6 +3190,72 @@ do -- What waits is written once, also when the trackers report two seconds apar
   expectEqual("at once", game.chat[3], SAVED_LINES.xp:format("100% Stratholme"))
   game.wait(10)
   expectEqual("at once, lines", #game.chat, 3)
+end
+
+-- Two doors within three seconds: one tracker has its new session at the first, the other one only at the second,
+-- because it had less than a minute, or because it was paused and is started there with a click. Each line names its
+-- own dungeon, none is lost, and none comes twice.
+for _, isGoldFirst in ipairs({ true, false }) do
+  for _, isClick in ipairs({ false, true }) do
+    local at = (", gold first: %s, click: %s"):format(tostring(isGoldFirst), tostring(isClick))
+    local game = open({ zone = STRATHOLME[1], instance = { STRATHOLME[2], STRATHOLME[3] } })
+    game.type("tracker")
+    local first, second = game.tracker, nil -- nil: the XP window
+    local firstLine, secondLine = SAVED_LINES.gold, SAVED_LINES.xp
+    if not isGoldFirst then
+      first, second, firstLine, secondLine = second, first, secondLine, firstLine
+    end
+    game.press("Start", first)
+    game.pass(600)
+    game.press("Start", second)
+    lootSilver(game, 5)
+    game.gain(100)
+    game.pass(isClick and 60 or 59)
+    if isClick then game.press("Pause", second) end
+    arriveAt(SCHOLOMANCE, game)
+    game.pass(1)
+    game.pass(1)
+    expectChat("two doors, before the second" .. at, game, "")
+    arriveAt(standIns.places.CORE, game)
+    if isClick then game.press("Start", second) end
+    local one = firstLine:format("Scholomance")
+    local both = one .. "\n" .. secondLine:format("Molten Core")
+    expectChat("two doors, at the second" .. at, game, isClick and both or one)
+    game.pass(1) -- three seconds after the first door
+    game.pass(1.9)
+    expectChat("two doors, before three seconds" .. at, game, isClick and both or one)
+    game.pass(0.1)
+    expectChat("two doors" .. at, game, both)
+    game.wait(10)
+    expectEqual("two doors, lines" .. at, #game.chat, 2)
+    expectEqual("two doors, entries" .. at, #game.history() .. " " .. #game.xpEntries(), "1 1")
+  end
+end
+
+do -- One door, and XP two seconds after gold, because its history could not take the entry before: one line for both
+  local game = startAt(STRATHOLME, { account = { xpHistory = {
+    { zone = "Duskwood", character = "Anna", seconds = 60, kills = 100, quests = 0, other = 0, level = 20 },
+  } } })
+  game.type("tracker")
+  game.press("Start", game.tracker)
+  lootSilver(game, 5)
+  game.gain(100)
+  game.pass(600)
+  game.zone, game.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  expectEqual("the first event", pcall(game.fire, "PLAYER_ENTERING_WORLD", false, false), false)
+  expectEqual("a second later", pcall(game.pass, 1), false)
+  expectEqual("the second event", pcall(game.fire, "ZONE_CHANGED_NEW_AREA"), false)
+  game.xpEntries()[1].startedAt = 5
+  expectEqual("one door, only gold", game.sessions(true) .. ", " .. #game.xpEntries(),
+    "Stratholme 600 500 | Scholomance 1 0, 1")
+  game.pass(1)
+  expectEqual("one door, XP two seconds later", game.sessions(),
+    "Duskwood 60 100, Stratholme 602 100 | Scholomance 0 0")
+  expectChat("one door, two seconds apart, before three seconds", game, "")
+  game.pass(1)
+  expectChat("one door, two seconds apart", game, SAVED_LINES.both:format("Scholomance"))
+  game.wait(10)
+  expectEqual("one door, two seconds apart, lines", #game.chat, 1)
 end
 
 -- "Running during the update" in a dungeon, with a session that v0.0.7-alpha has started, which notes no zone, and one

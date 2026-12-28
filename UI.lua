@@ -90,7 +90,8 @@ ns.AUCTION_OF_LOOT = { -- for ns.explainAuction
 ns.LOOT_TITLE = "Session Loot" -- of the list of loot
 ns.FIRST_MINUTE = "Shown after one minute."
 -- Before every other note of a tracker: that another dungeon has ended and saved the last session, for as many counted
--- seconds, and that a click on "Start" does the same with a paused one
+-- seconds, and that a click on "Start" does the same with a paused one. If there was nothing to save, the reason from
+-- AFTER_RESET stands in place of the first for as long.
 ns.LAST_SAVED, ns.LAST_SAVED_SECONDS = "Your last session was saved.", 300
 ns.START_SAVES = "Start saves this session first."
 ns.NO_SESSION = "No session"
@@ -1317,26 +1318,33 @@ do -- so that the names in here are not in the way of the rest of the file
     xp = "Baggregate: Your XP session was saved to the history. A new one started in %s.",
     both = "Baggregate: Your gold and XP sessions were saved to the history. New ones started in %s.",
   }
-  local waiting = {} -- [key] = true for each tracker whose line has not been written yet
-  local dungeon -- its name
+  local waiting -- the line that has not been written yet, { dungeon, gold, xp }, nil for none
 
   local function tell()
-    local key = waiting.gold and waiting.xp and "both" or next(waiting)
-    if not key then return end
-    waiting = {}
-    ChatFrameUtil.DisplaySystemMessageInPrimary(SAVED[key]:format(dungeon))
+    local key = waiting.gold and waiting.xp and "both" or waiting.gold and "gold" or "xp"
+    local line = SAVED[key]:format(waiting.dungeon)
+    waiting = nil
+    ChatFrameUtil.DisplaySystemMessageInPrimary(line)
   end
 
   -- Says in the chat that a session was saved because a new one has begun in another dungeon. Both trackers get to the
-  -- same door, so the line waits for the other one, and never comes twice.
+  -- same door, so the line waits for the other one, and never comes twice. If the other one comes from the door of a
+  -- third dungeon, there are two lines, each with its own dungeon.
   -- key: "gold" or "xp". name: of the dungeon that the player has entered. isAtOnce: true after a click
   function ns.tellSplit(key, name, isAtOnce)
-    local isFirst = next(waiting) == nil
-    waiting[key], dungeon = true, name
+    if waiting and waiting.dungeon ~= name then
+      tell()
+    end
+    local isFirst = waiting == nil
+    waiting = waiting or { dungeon = name }
+    waiting[key] = true
     if isAtOnce then
       tell()
     elseif isFirst then
-      C_Timer.After(SECONDS_BEFORE_CHAT, tell)
+      local line = waiting
+      C_Timer.After(SECONDS_BEFORE_CHAT, function()
+        if waiting == line then tell() end -- it may have been written already, and another one may wait by now
+      end)
     end
   end
 end

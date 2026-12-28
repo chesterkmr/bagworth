@@ -19,7 +19,7 @@ The gold tracker shows what was paid for repairs in this session, beside the tot
 - **What counts is what leaves your own purse for a repair at a vendor,** one piece or all.
 - **A repair is recognized by two signs together:** the price of a repair goes down, and the money goes down with it. If the guild pays a part, only your part counts.
 - If both do not fit together, for example because something was sold in the same moment, the amount is taken from the price of the repair, and only if money was paid at all. If even that is unclear, nothing is counted, and a note says that a repair is missing.
-- It counts from Start to Reset, also during a pause (question 1).
+- It counts from Start until the session ends, with Reset or at another dungeon, also during a pause (question 1).
 - **The line comes only after the first repair.** Before that nothing speaks of repairs, also not a zero.
 - "After repairs" is Total without the repairs, for the same time as the large number. If the repairs were higher than Total, it says so in words and shows no amount below zero.
 - The best session, the bars, and what the history shows in its rows go by Total, as before.
@@ -31,7 +31,7 @@ Not part of this change: any other cost, what is earned by sales, repairs that s
 ## What the player loses or is not told
 
 - **The first repair of a session also pays for what was broken before it.** The game tells the price only at a vendor, so nobody can take that part off (question 2).
-- **Who presses Reset and then repairs has no costs in that session** (question 3).
+- **Who repairs only after the session has ended has no costs in it** (question 3), whether it has ended with Reset or because another dungeon has begun a new one. In the second case the repair counts for the new one.
 - With the gold tracker switched off, and before Start, no repair is counted.
 - Sessions from before the update have no repairs, and nothing says whether there were none or whether they were not counted.
 
@@ -76,7 +76,7 @@ One new file for the vendor, `Earnings.lua`, `Tracker.lua`, `HistoryWindow.lua` 
 
 ## Assumptions to confirm
 
-1. A repair at another smith on the way counts too, as long as the session is not reset.
+1. A repair at another smith on the way counts too, as long as the session has not ended, with Reset or at another dungeon.
 2. In colorblind mode and with large text both lines follow the rules of the other rows.
 
 ## For the designer

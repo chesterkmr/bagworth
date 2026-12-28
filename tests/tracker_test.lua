@@ -5153,6 +5153,23 @@ do -- "The first five minutes", with hidden loot and a share in them
   expectNote("five minutes", "24s", "00:05:00", "2s", INCOMPLETE)
 end
 
+do -- "Share right after another dungeon", without anything else to tell
+  local game = enterScholomance("large")
+  game.wait(120)
+  game.shareCoins(2)
+  expectEqual("a share alone", game.words(), LAST_SAVED .. " | Sell Price | Pause")
+  game.clickArrow("Minimize")
+  game.pointAt("window")
+  local two = BELOW .. "Total: 2s\nCoins: 2s (gold)\nItems: 0c (gold)\n"
+  expectTooltip("a share alone, small", game, two .. white(LAST_SAVED, GROUP_SHARE))
+  game.pointAt()
+  game.clickArrow("Maximize")
+  game.wait(179)
+  expectEqual("a share alone, just before five minutes", game.words(), LAST_SAVED .. " | Sell Price | Pause")
+  game.wait(1)
+  expectEqual("a share alone, five minutes", game.words(), GROUP_SHARE .. " | Sell Price | Pause")
+end
+
 for _, isOpened in ipairs({ false, true }) do -- "Small form", also opened only afterwards
   local game = enterScholomance(isOpened and "closed" or "small")
   if isOpened then
@@ -5195,18 +5212,42 @@ do -- "Reload within the five minutes"
   expectEqual("a reload within the five minutes", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
 end
 
-do -- "Nothing looted on the way", and then with a sentence from the door before
+do -- "Nothing looted on the way", and then after a session that was saved
   local game = enterScholomance("large", 0)
-  expectEqual("nothing to save", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+  expectEqual("nothing to save", game.words(), NOTHING_COUNTED .. " | Sell Price | Pause")
   passSlowly(game, 5)
   expectEqual("nothing to save, chat", #game.chat, 0)
   expectEqual("nothing to save, sessions", game.sessions(), " | 0 Scholomance 5 0")
+  game.shareCoins(2)
+  game.wait(294)
+  expectEqual("nothing to save, 299 seconds", game.words(), NOTHING_COUNTED .. " | Sell Price | Pause")
+  game.wait(1)
+  expectEqual("nothing to save, five minutes", game.words(), GROUP_SHARE .. " | Sell Price | Pause")
 
   game = enterScholomance("large")
   game.pass(120)
   game.goTo(STRATHOLME)
-  expectEqual("nothing to save after a session that was", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+  expectEqual("nothing to save after a session that was", game.words(), NOTHING_COUNTED .. " | Sell Price | Pause")
   expectEqual("nothing to save after a session that was, chat", #game.chat, 1)
+  game.press("Reset")
+  game.press("Start")
+  expectEqual("nothing to save, then Reset and Start", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+
+  game = relogAt(SCHOLOMANCE, enterScholomance("large", 0), "reload")
+  expectEqual("nothing to save, then a reload", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+
+  game = enterScholomance("small", 0)
+  game.pointAt("window")
+  expectTooltip("nothing to save, small", game, BELOW .. "Total: 0c\nCoins: 0c (gold)\nItems: 0c (gold)\n"
+    .. white(NOTHING_COUNTED, FIRST_MINUTE))
+
+  game = startAt(STRATHOLME, "large")
+  game.set("scale", 2)
+  game.pass(600)
+  local size = game.size()
+  arriveAt(SCHOLOMANCE, game)
+  expectEqual("nothing to save, the size at the largest Text Size", game.size() .. " " .. game.words(),
+    size .. " " .. NOTHING_COUNTED .. " | Sell Price | Pause")
 end
 
 -- "Paused in another dungeon", in both forms. The click is that on the button of the form.
@@ -5382,7 +5423,14 @@ for _, form in ipairs({ "large", "small" }) do
   expectEqual("nothing to save, sounds", table.concat(game.sounds, " ", sounds + 1), "on")
   expectEqual("nothing to save, chat", #game.chat, 0)
   clickMain(game, form, "Pause")
-  expectPaused("nothing to save, the new session", game, form, 0, "Resume", FIRST_MINUTE)
+  expectPaused("nothing to save, the new session", game, form, 0, "Resume", NOTHING_COUNTED, FIRST_MINUTE)
+  clickMain(game, form, "Resume")
+  game.lootCoins(5, 0)
+  game.pass(60)
+  clickMain(game, form, "Pause")
+  expectPaused("nothing to save, after a minute", game, form, 5, "Resume", NOTHING_COUNTED)
+  game.goTo(standIns.places.CORE)
+  expectPaused("nothing to save, then a third dungeon", game, form, 5, "Start", START_SAVES)
 
   -- "Tracker switched off", with a session that runs until then
   game = startAt(STRATHOLME, form)

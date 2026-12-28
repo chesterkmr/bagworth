@@ -23,7 +23,7 @@ The player SHALL be able to pause and resume a session. Neither time nor loot SH
 - **THEN** the window says so in words and offers Resume, or Start where `dungeon-sessions` says so
 
 ### Requirement: Why coins grow when others loot
-From the first share of group coins that is counted until the session ends, the tracker SHALL say "Coins include your group share." in the line under its bar. While one of the two notes of `dungeon-sessions` applies, that note SHALL stand there instead, otherwise, while some loot could not be counted, the note about that, otherwise during the first minute the note about the first minute, and otherwise, while the second value of `tracker-tsm` is shown and some items were counted without TSM, the note about that. In a session in which no share was counted the line MUST NOT appear.
+From the first share of group coins that is counted until the session ends, the tracker SHALL say "Coins include your group share." in the line under its bar. While a note of `dungeon-sessions` applies, that note SHALL stand there instead, otherwise, while some loot could not be counted, the note about that, otherwise during the first minute the note about the first minute, and otherwise, while the second value of `tracker-tsm` is shown and some items were counted without TSM, the note about that. In a session in which no share was counted the line MUST NOT appear.
 
 #### Scenario: First share
 - **WHEN** a session has run for 5 minutes and the first share of group coins is counted
@@ -62,7 +62,7 @@ From the first share of group coins that is counted until the session ends, the 
 - **THEN** the large form says so until five minutes are counted and explains the share only then, and the small form tells both when the player points at it
 
 ### Requirement: Hidden or unreadable loot messages
-When the game keeps a loot message from the addon during a running session, or the amount in the player's own coin message cannot be read or comes with a second amount, the tracker SHALL mark the session as incomplete. The mark SHALL stay until the session ends, by Reset or in another dungeon as `dungeon-sessions` describes. In the large form the two notes of `dungeon-sessions` SHALL stand in front of the one about it.
+When the game keeps a loot message from the addon during a running session, or the amount in the player's own coin message cannot be read or comes with a second amount, the tracker SHALL mark the session as incomplete. The mark SHALL stay until the session ends, by Reset or in another dungeon as `dungeon-sessions` describes. In the large form the notes of `dungeon-sessions` SHALL stand in front of the one about it.
 
 #### Scenario: Hidden message in a dungeon
 - **WHEN** a session runs in a dungeon and the game hides one loot message from the addon

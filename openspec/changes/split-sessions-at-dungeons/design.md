@@ -64,7 +64,8 @@ An entry of the history gets no new field.
 `followZone()` reads `ns.getZone()` once and does one of four things: nothing without a session, draw a paused tracker that is in sight (decision 8), cut if the session runs and `ns.isSplitAt` says yes, and otherwise `ns.enterZone`.
 **`ns.askZoneAgain(callback)` in `Zones.lua`** starts two `C_Timer.After`, with 1 and 3 seconds. The file still keeps nothing and listens to nothing.
 - **Why it is worth its lines:** the text of the zone was recorded as old for up to three seconds after a loading screen (`research.md`). Whether that holds for the name of the dungeon is not known, and neither is whether the second event comes at every door. If both went wrong, the reported fault would still be there, and only an evening in the game would show it. Today it also puts a few seconds under a wrong place.
-- **An old reading can only delay a cut.** The old place of a running session is its last dungeon, or no dungeon at all. Neither cuts.
+- **While a session runs, an old reading can only delay a cut.** The old place is its last dungeon, or no dungeon at all. Neither cuts.
+- **A click can go by an old name.** Paused in Stratholme, on into Scholomance and brought straight back: if "Start" is clicked while the game still says Scholomance, Stratholme is saved, and one run becomes two sessions. It needs a click within three seconds and an old name of a dungeon, which nobody has recorded. Accepted (assumption 27).
 - **The timers need no owner and no number.** They ask "where is the character now", which is right for whatever session there is by then: none, a paused one, a new one. Recorded at three loading screens: no timer runs before they end (`forever-api.md`, end of "Bags and items").
 - **The order in the gold tracker changes:** the zone comes after `reopenLines`, because a cut at `/reload` calls `ns.toEntry`, which reads `session.lines`, and those of an older version are only made there. Should `reopenLines` fail, the timer enters the zone a second later. The window and the listening still come before it.
 
@@ -91,17 +92,20 @@ An entry of the history gets no new field.
 *Rejected:* carrying waiting items into the new session. They would count for the wrong dungeon.
 
 **6. XP is counted by the last reading, so no gain gets lost or counted twice.**
-- **At the door:** `takeReading()` first, so that XP from the loading screen is in the old session. That can stop the session at the highest level: then nothing is cut, `listen()` and the drawing of a paused session follow. Otherwise the new session starts from `session.level`, `session.xp` and `session.xpMax` of the old one, which are the last reading.
-- **This replaces the condition "never while `UnitXPMax` is 0".** While the client does not know the XP, `ns.readXP` takes nothing over, both sessions meet at the last reading that was good, and what came since counts in the new one. The same holds for half of a new level. A cut that waited for the XP would have to be remembered. Tried: 0 at the door, XP during the loading screen and a new level during it each add up.
+- **At the door the bar is not read.** The old session is saved as the events have left it, and the new one starts from its `session.level`, `session.xp` and `session.xpMax`, which are the last reading. XP that the game has told nobody about by then counts in the new one. A `/reload` reads the bar before it asks for the place, as at every reload.
+- **The one exception is the highest level:** if `isHighest()` is true at the door, nothing is cut. `follow()` takes the reading, the session stops by itself, and it is drawn as a paused one.
+- **What the bar says at that moment does not matter,** so there is no condition "never while `UnitXPMax` is 0". While the client does not know the XP, or tells only half of a new level, both sessions meet at the last reading that was good, and what came since counts in the new one. A cut that waited for the XP would have to be remembered. Tried: 0 at the door, XP during the loading screen and a new level during it each add up.
 - **At the click on "Start":** no reading for the old one, because nothing counts during a pause and its last level has to stay. The new one starts from `UnitLevel`, `UnitXP` and `UnitXPMax`, as Start does. While `UnitXPMax` is 0 the click does nothing, as today.
 - `ns.toXPEntry` gives unnamed XP to Other. What a message has named and the bar has not brought yet is dropped with the old session, as at Reset.
+
+*Built first, taken back after the review:* reading the bar at the door, so that XP from the loading screen is in the old session. See "Found by the review".
 
 ### What the player sees
 
 **7. The notes.** Sheet, "Texts" and "The note line".
 - `ns.LAST_SAVED` and `ns.START_SAVES` stand in `UI.lua` beside `ns.FIRST_MINUTE`, and with them the 300 seconds, because both trackers need all three.
-- A local of each tracker, in no saved table, says that the last session was saved by a cut. The cut sets it to whether there was an entry, Start sets it back.
-- `getNotes` of `Tracker.lua` puts the first or the second of the two in front. `XP.lua` gets a `getNotes` too, with "Shown after one minute." as its last, and nothing at the highest level. Large form and tooltip of the small one both go by it, in the XP tracker through `ns.addNotes` below the amounts.
+- A local of each tracker, in no saved table, holds the note about the session that a cut has ended: `ns.LAST_SAVED` with an entry, and without one the reason that Reset would show, from `ns.AFTER_RESET`, in the XP tracker also `TOO_LITTLE`. The cut sets it, Start takes it away. Both kinds have the same rank and the same 300 seconds.
+- `getNotes` of `Tracker.lua` puts `ns.START_SAVES` or this note in front. `XP.lua` gets a `getNotes` too, with "Shown after one minute." as its last, and nothing at the highest level. Large form and tooltip of the small one both go by it, in the XP tracker through `ns.addNotes` below the amounts.
 - **`markIncomplete` writes the first of `getNotes`** and no longer `INCOMPLETE` itself.
 - Both texts go into the lists that `layOut` measures. Tried: no window changes its size, and `tests/window_spacing_test.lua` still passes.
 
@@ -112,7 +116,7 @@ An entry of the history gets no new field.
 - **The click asks again** and goes by that, whatever the button says. Elsewhere it cuts, otherwise it resumes. It makes the sound of Start and no other.
 - So `ns.getZone()` is now also asked while a session is paused, but only by a drawing or a click.
 
-**9. One line in the chat for both.** `ns.tellSplit(key, name, isAtOnce)` in `UI.lua`, beside the line after a login. `key`: `"gold"` or `"xp"`. The first report starts one `C_Timer.After(SECONDS_BEFORE_CHAT, ...)`, a second one within that time joins it, and one line is written. `isAtOnce`, for the click, writes everything that waits now, and the timer then finds nothing. Called only with an entry. If the place came late, the line comes three seconds after the cut and not after the loading screen.
+**9. One line in the chat for both.** `ns.tellSplit(key, name, isAtOnce)` in `UI.lua`, beside the line after a login. `key`: `"gold"` or `"xp"`. The first report starts one `C_Timer.After(SECONDS_BEFORE_CHAT, ...)`, a second one within that time joins it, and one line is written. If the second one names another dungeon, the line that waits is written first, and the new one waits for its own three seconds. `isAtOnce`, for the click, writes everything that waits now, and the timer then finds nothing. Called only with an entry. If the place came late, the line comes three seconds after the cut and not after the loading screen.
 
 **10. The list of loot follows with `ns.drawLoot(true)`, and one thing in it has to change.** Read in `LootWindow.lua` and tried with nobody reading, with the mouse on a line and scrolled down:
 - **It can follow.** `isCurrent()` compares the session itself, so another session counts as outdated. If nobody reads, `draw()` shows the new one. If somebody reads, `isOutdated` is set, nothing moves, and `letIn()` later draws the new session as a whole. `drawSums()` goes by `amounts`, the old session, so its sum stays, and `shown` stays nil, so the button stays pressed in.
@@ -136,11 +140,13 @@ An entry of the history gets no new field.
 | Resume within three seconds of a loading screen, by an old reading | The session runs, and the timer cuts |
 | The place is still old at 59 seconds and new at 61 | It cuts. With the name at the event it would have gone on |
 | `/reload` between event and timer | The reading after the reload cuts |
-| The XP session cannot start because it is at the highest level | It has stopped, so it is paused, and the button stays disabled |
+| The highest level is there at the door | Nothing is cut. The reading that is taken only then stops the XP session, so it is paused, and the button stays disabled |
+| XP at the door that the game has told nobody about, also with a new level | It counts in the new session, at the next event |
 | Start in Stratholme within three seconds of leaving another dungeon, by an old reading | The other one is noted as its last. The timer enters the right one, under a minute |
 | The open zone Blackrock Depths and the dungeon of that name | The kind tells them apart: from the zone into the dungeon cuts |
 | The language of the game changes during a session | The same dungeon has another name and cuts once. Accepted |
-| Gold and XP cut two seconds apart | One line in the chat |
+| Gold and XP cut two seconds apart at one door | One line in the chat |
+| Gold cuts at one door, and XP within three seconds at the next one, because it had less than a minute at the first | Two lines, each with its own dungeon |
 
 A session that is named after an open zone and lists a raid and a dungeon can now only come from before the update, or from two short visits in the first minute. Sign, plus and tooltip of `mark-dungeons` stay as they are for it.
 
@@ -169,6 +175,15 @@ Tried: these fail, and no other test does. `tests/spacing_test.lua` was not play
 
 - **`ns.whyNotSaved` takes a session without lines, and one with a damaged list.** A login draws the window in `openSaved`, before `reopenLines`, and a session of v0.0.14-alpha or older has no lines then. With neither coins nor items it would have raised an error there, and the login would have stopped. Such a session counts as one without a line until `reopenLines` has drawn it anew.
 - **Decision 8, one question for word and click:** `isElsewhere` in each tracker says whether the paused session ends where the character is, for the drawing and for the click. Whether there is something to save is kept from the last drawing, so that button, note and tooltip never say different things. It cannot change in a pause.
+
+## Found by the review
+
+`reviewer` and `bughunter` checked the whole change on 2026-12-28 and found nothing serious.
+
+- **Decision 6, XP at the door.** The bar was read there first. `ns.readXP` has two older limits, and this reading brought them into plays in which they did not happen before. Last reading 300 of 1,000, then 400 of 1,100 at the door, which is 100 XP without an event and the maximum of the new level: it counted 1,100 XP. Last reading 210 of 1,000, 250 of 1,000 at the door, and a level that ends at exactly 250 of 1,100: 1,000 XP were missing until the next gain. Now the bar is not read there. `ns.readXP` stays as it is.
+- **Decision 9, the wrong dungeon in the chat.** Gold cut at one door and XP within three seconds at the next one: one line said that both began in the second dungeon. Now there are two lines.
+- **Decision 7, a session with nothing counted** began anew without a word. Now the tracker gives the reason that Reset would show. The chat still says nothing.
+- **Accepted:** a click on "Start" can go by an old name (decision 4).
 
 ## Risks / Trade-offs
 
