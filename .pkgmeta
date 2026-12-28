@@ -5,6 +5,7 @@ manual-changelog:
 
 ignore:
   - tests
+  - tools
   - openspec
   - page
   - README.md

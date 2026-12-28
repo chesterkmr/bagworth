@@ -20,9 +20,9 @@ Each group also puts its calls and events with their sources from decision 17 an
 
 ## 1. The three pictures
 
-- [ ] 1.1 `tools/draw_beams.lua` (decision 15): `Beam`, `BeamHollow` and `BeamRing`, shapes as `bell` and `rails` in the script of the mockup, strengths and lines as in the sheet. Writes only with the word "write", else returns its functions. Head of the file: what it is for and how to run it. Verify `luajit tools/draw_beams.lua write` makes three files in `images/`, 64 by 256, 64 by 256 and 128 by 64
-- [ ] 1.2 `tests/images_test.lua`: each file has the right header and length, is the same as what the script gives now, and has the strengths of the sheet at 0, 40, 68, 80 and 100% of the full column and at 0, 50, 82 and 100% of the hollow one. No picture has a visible point at its left or right edge, and `Beam` none at its top, or a line would show when it is stretched or turned. Verify it fails after one changed byte
-- [ ] 1.3 `.pkgmeta` leaves out `tools`. `tests/toc_test.lua`: each picture that a Lua file names is in `images/`, each one there is named, and `.pkgmeta` leaves out `tools` and not `images`. Until group 2 names them, the script is what names them. Verify the test fails for a missing file, a file too many, and `images` in the list
+- [x] 1.1 `tools/draw_beams.lua` (decision 15): `Beam`, `BeamHollow` and `BeamRing`, shapes as `bell` and `rails` in the script of the mockup, strengths and lines as in the sheet. Writes only with the word "write", else returns its functions. Head of the file: what it is for and how to run it. Verify `luajit tools/draw_beams.lua write` makes three files in `images/`, 64 by 256, 64 by 256 and 128 by 64
+- [x] 1.2 `tests/images_test.lua`: each file has the right header and length, is the same as what the script gives now, and has the strengths of the sheet at 0, 40, 68, 80 and 100% of the full column and at 0, 50, 82 and 100% of the hollow one. No picture has a visible point at its left or right edge, and `Beam` none at its top, or a line would show when it is stretched or turned. Verify it fails after one changed byte
+- [x] 1.3 `.pkgmeta` leaves out `tools`. `tests/toc_test.lua`: each picture that a Lua file names is in `images/`, each one there is named, and `.pkgmeta` leaves out `tools` and not `images`. Until group 2 names them, the script is what names them. Verify the test fails for a missing file, a file too many, and `images` in the list
 
 ## 2. The full beam
 
