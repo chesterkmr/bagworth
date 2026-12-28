@@ -17,6 +17,7 @@ Baggregate is still in development. Its own texts are in English, whatever langu
 The signs with a picture are item types and the colored rings are item quality, so a green sword counts for two of them. The gear at the right end opens the trackers and the options. By default, the row shows 12 of its 19 signs. You can add the others, such as keys and bags, in the [options](#options).
 
 - The price counts all the bags you carry, but not the bank and the keyring. Only items in an open bag can light up.
+- The vendor prices here and in the gold tracker come from the game, which may list one for an item that no vendor buys, so try selling a single piece before you buy more to resell.
 - You can't move the row while a bag is open. If it's in your way, close it with the coin at the top of your backpack, or turn off "Open with the bags" in the options.
 - If another addon replaces the game's bags, type `/baggregate` to open the row. You get the prices, but nothing lights up, and your items have no signs.
 
