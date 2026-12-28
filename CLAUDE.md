@@ -17,6 +17,7 @@ The main session orchestrates. It talks to the user, settles decisions, writes b
 - `planner`: writes, revises and archives OpenSpec changes
 - `coder`: builds one task group or works through one fix list; the project's own docs, the skills and the agent files count as well
 - `writer`: writes what people outside the project read, such as README.md, CHANGELOG.md, site descriptions and answers on GitHub
+- `marketer`: plans the page on an addon site such as CurseForge, lists the screenshots that the owner has to take, gets them ready and makes the logo
 - `reviewer`: read-only; is it what the plan asked for, and does it follow the rules here?
 - `bughunter`: read-only; does it break?
 - Anything else goes to a built-in agent.
@@ -31,6 +32,16 @@ The loop:
 6. Then `reviewer` and `bughunter` check the whole change once, in parallel. `reviewer` also checks the writer's texts against the code. Without Lua or TOC changes, `reviewer` alone is enough.
 7. Their findings go back to `coder` in one list, and those about README.md and CHANGELOG.md to `writer` after that. The main session reads the fixes and runs the checks. Only a fix for a serious finding (lost or wrong amounts, errors, something blocked in a fight) goes back to the agent that found it. If such a finding is then still open, send it round again. What cannot be solved comes first in the final report.
 8. Everything only the user can do, such as checks in the game and screenshots, comes at the very end in one list, once nothing else is left to do. Never stop for it in between. Afterwards `designer` compares their screenshots with the mockup. What differs goes to `coder`.
+
+The page on an addon site is no OpenSpec change and has an order of its own:
+
+1. `marketer` writes `page/plan.md`: pitch, order of the page, shot list, logo. The brief says whether the game is closed.
+2. `writer` writes `page/curseforge.md` around the same pitch, and `reviewer` checks both against README.md and the code.
+3. The owner takes the screenshots by the shot list, copies them into a folder and names it. No agent does this: software that controls the game could cost the owner the account.
+4. `marketer` gets them ready, or says what to take again.
+5. Only the owner creates the project and uploads. When a release changes something that a picture shows, that picture has to be taken again.
+
+For both orders:
 
 - Only one agent writes in the repo at a time. Readers can run in parallel, but not while another agent writes.
 - A brief names the change, the task numbers, the files, what done means, and the user's decisions. The agent sees nothing of this conversation.
@@ -87,6 +98,7 @@ The loop:
 - `tests/xp_history_test.lua`: checks what the XP history shows and compares, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
 - `tests/options_test.lua`: checks what our two pages in the options show, save and ask, and the ways to them, and that every place with a price from TradeSkillMaster has the credit, with the stand-ins of `tests/own_frames.lua`
 - `tests/own_frames.lua`: the stand-ins that several tests share; also checks every text that the addon draws: none says "TSM", and only the ten lines listed there name TradeSkillMaster; no test of its own
+- `page/`: the page on addon sites, comes with the first run of `marketer`: `plan.md`, `curseforge.md` with the text, and `images/`; not in the zip
 - `openspec/open-points.md`: what comes next, known small bugs that were accepted, and what is still open with testers and in the game
 
 ## Checks
@@ -106,6 +118,7 @@ The agents have the ones they need preloaded.
 - `wow-addon-coding`: writing or reviewing Lua and WoW API calls
 - `wow-addon-development`: TOC, API lookup, testing in game, release
 - `wow-addon-writing`: texts that people outside the project read, and commit messages
+- `wow-addon-page`: the page on addon sites, its pictures and the rules of CurseForge
 
 ## Features go through OpenSpec
 

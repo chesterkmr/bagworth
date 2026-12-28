@@ -42,6 +42,7 @@ Needed only for CurseForge, later:
 
 - [ ] **The user creates the CurseForge project.** Its ID goes in the TOC as `## X-Curse-Project-ID`.
 - [ ] **The user stores a CurseForge API token** as the GitHub Actions secret `CF_API_TOKEN` and adds it to the release job. Never ask for it in chat and never write it to a file.
+- [ ] **The first full release.** A project needs at least one file of the type "Release" before CurseForge syncs it to its app, and alpha and beta files do not reach players there by default ([Creating and submitting a project](https://support.curseforge.com/en/support/solutions/articles/9000197241-creating-and-submitting-a-project), read on 2026-12-28). All our tags so far are alphas, so this needs a tag without `-alpha` or `-beta`. When that happens is the owner's decision, and the point about vendor prices above should be settled first. Not found out: whether a project with only alphas appears in the search of the site.
 
 Blizzard's [add-on policy](https://us.forums.blizzard.com/en/wow/t/ui-add-on-development-policy/24534) requires addons to be free, without paid extras, and their code to be readable.
 

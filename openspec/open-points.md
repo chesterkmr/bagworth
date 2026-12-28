@@ -56,7 +56,10 @@ Last brought up to date: 2026-12-28. Whoever settles or finds a point changes it
    - **That a credit on pointing is enough is our reading of the terms** (assumption 19 there). If they want it in plain sight beside the prices, its build sheet has the place in tracker and list, under "What the terms call for". The price row has no room for it.
    - Still to come after the release: the owner's looks 5.1 to 5.11 in the game, with the designer's comparison in 5.10. Five can change something: 5.1, whether 0.3 seconds are right in the price row, 5.4, whether a drag that begins on "Auction" moves the window, 5.6, whether the tooltip finds its place with large text, 5.9, whether the tooltip of the small tracker is too long for a glance, and 5.11, whether an error comes in a fight.
 
-Without a place in this order: publishing on CurseForge or Wago. Never decided. What it needs is in `release.md` of the skill `wow-addon-development`.
+Without a place in this order:
+
+- **A page on CurseForge that gets players interested.** The owner asked for it on 2026-12-28. The agent `marketer` and the skill `wow-addon-page` exist since that day. Still to do: the plan with the shot list (`marketer`), the text (`writer`), the screenshots, the project and the token (owner), and the first full release, whose time the owner decides. What the project, the token and that release need is in `release.md` of the skill `wow-addon-development`.
+- **Publishing on Wago.** Never decided. What it needs is in the same file.
 
 ## Ideas, planned roughly
 

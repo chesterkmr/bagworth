@@ -66,7 +66,7 @@ One hit of anything above may stand. Act when it repeats. If a text is already g
 | Changelog, normal release | 40 to 150 words, 3 to 8 bullets | See below |
 | Changelog, new window or other large feature | up to about 300 words | The same |
 | README.md | aim below 1,500 words | What it does, what it looks like in use, install and update, commands, how to report a problem, license |
-| Addon site, GitHub | one sentence as the summary, then a short page | What the player gets, most used first, then commands and what it needs |
+| Addon site, GitHub | one sentence as the summary, then a short page | What the player gets, most used first, then what it needs and the commands. The whole order for an addon site is in `wow-addon-page` |
 | TOC note | one short sentence | Without the name of the addon, as now |
 | Commit message | subject about 50 characters, never above 72 | See below |
 | Issue or pull request | as short as the question allows | The answer first, then what happens next |
@@ -90,7 +90,7 @@ README.md is for somebody who decides whether to install the addon, or who has j
 
 However short it gets, README.md keeps two credits. The one for the item numbers of `GuardList.lua` (Efficient Games, CC BY 4.0, with both links and what was changed) is there because the license asks for it. The one for TradeSkillMaster comes with the sentence that Baggregate is neither from TradeSkillMaster nor endorsed by it, because its terms ask for the credit and forbid looking endorsed.
 
-CurseForge wants a changelog with every file. It also wants a visible note on a showcase image that was made or edited with AI and could mislead (checked 2026-12-28, https://support.curseforge.com/en/support/solutions/articles/9000197279). It had no rule about texts, but other sites have begun to ask for a disclosure. Check the rules of the site again before the first upload, and leave the decision to the owner.
+For an addon site, read `.claude/skills/wow-addon-page/SKILL.md` and `page/plan.md` first. They have the pitch, the order of the page and the rules of the site, also those about AI.
 
 ### Commit messages
 

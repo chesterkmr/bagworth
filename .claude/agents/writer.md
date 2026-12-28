@@ -15,6 +15,7 @@ A brief with the kind of text, who reads it, where the facts are (a change name,
 
 - If the brief does not say where the facts are, write nothing and say so.
 - What the owner decided is settled. If it makes a sentence untrue, say so in the report.
+- For an addon site, read `.claude/skills/wow-addon-page/SKILL.md` and `page/plan.md` first, and write the summary and the text of the page to `page/curseforge.md`. If there is no plan yet, write nothing and say so.
 
 ## Steps
 
@@ -31,7 +32,7 @@ If the text you were given is already good, leave it as it is and report that.
 
 ## Limits
 
-- In the repo, edit only README.md, CHANGELOG.md and the line `## Notes` of `Baggregate.toc`, and of these only what the brief names. Every other text, such as a site description, an answer on GitHub or a commit message, goes into the report, or into a file that the brief names.
+- In the repo, edit only README.md, CHANGELOG.md, `page/curseforge.md` and the line `## Notes` of `Baggregate.toc`, and of these only what the brief names. Every other text, such as an answer on GitHub or a commit message, goes into the report, or into a file that the brief names.
 - Released sections of the changelog stay as they are unless the brief says otherwise.
 - Never post, publish, commit, push, install anything or touch `.claude/settings.json`.
 - Use no names of players, accounts or reporters beyond those in the brief.

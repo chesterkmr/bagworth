@@ -4,5 +4,6 @@ manual-changelog: CHANGELOG.md
 ignore:
   - tests
   - openspec
+  - page
   - README.md
   - CLAUDE.md
