@@ -3,7 +3,9 @@
 --
 -- The settings belong to the player and count for the whole account, so they are only borrowed. The player's own values
 -- are in BaggregateDB.ownInteract from before the first one is written until the last one is back. So what a crash or a
--- logout in a fight has left goes back at the next login. Write these settings only in borrow and giveBack.
+-- logout in a fight has left goes back at the next login. Its field isBack is true once nothing of ours was left: what
+-- stands in the settings after that was chosen by the player, also if it is the same as ours, unless our mark in the
+-- range tells of a crash. Write these settings only in borrow and giveBack.
 
 local _, ns = ...
 
@@ -26,9 +28,19 @@ local isReady = false -- whether the settings may be touched: from some seconds 
 -- "borrowed" while the settings are ours, "returned" while they are the player's. nil while that is still open: before
 -- the first look after a login, and after something could not be put back
 local state
+local isKeyTurnedOff = false -- whether the switch went off because the player turned the Interact Key off
 
 function ns.isNearBeamOn()
   return BaggregateDB.nearBeam == true
+end
+
+-- For the note beside the switch. Returns the first that applies: "noSkill" while the character gathers neither herbs
+-- nor ore, "on" while the switch is on, "keyOff" after it went off with the Interact Key, until the next click or
+-- login, and nil for nothing to say.
+function ns.getNearBeamState()
+  if not next(ns.getGatherSkills()) then return "noSkill" end
+  if ns.isNearBeamOn() then return "on" end
+  return isKeyTurnedOff and "keyOff" or nil
 end
 
 -- With the switch off nothing is heard but the login, and a logout or the end of a fight while something is borrowed.
@@ -57,16 +69,22 @@ end
 
 -- After a login: opens the player's own values, if something can still be ours from before.
 local function openOwn()
-  local own = BaggregateDB.ownInteract
+  local own, isMarked = BaggregateDB.ownInteract, isSame(C_CVar.GetCVar(RANGE), OURS[RANGE])
   if type(own) ~= "table" then
     -- Our mark without them: the game crashed in the session in which the switch was turned on, so nothing was saved.
-    own = isSame(C_CVar.GetCVar(RANGE), OURS[RANGE]) and {} or nil
+    own = isMarked and {} or nil
   end
   BaggregateDB.ownInteract = own
   if not own then return end
+  -- Everything had gone back, and there is no mark: whatever has changed since then is the player's choice, such as the
+  -- Interact Key turned on while the addon was disabled. With an own range above ours there never is a mark. So a crash
+  -- looks the same there, and what stands in the settings wins too.
+  local isAllOwn = own.isBack and not isMarked
   for name, ours in pairs(OURS) do
-    if not tonumber(own[name]) then -- lost, and the game's default is the best that is left
-      local value = C_CVar.GetCVar(name)
+    local value = C_CVar.GetCVar(name)
+    if isAllOwn then
+      own[name] = value
+    elseif not tonumber(own[name]) then -- lost, and the game's default is the best that is left
       own[name] = isSame(value, ours) and C_CVar.GetCVarDefault(name) or value
     end
   end
@@ -80,6 +98,7 @@ local function borrow()
     -- over by a crash or a fight if the own one is known, and otherwise the player has the same.
     if own[name] == nil or not isSame(value, ours) then own[name] = value end
   end
+  own.isBack = nil
   BaggregateDB.ownInteract, state = own, "borrowed" -- before the first is written: the game tells of it at once
   for name, ours in pairs(OURS) do
     if name ~= RANGE or (tonumber(own[RANGE]) or 0) < tonumber(ours) then write(name, ours) end
@@ -91,13 +110,14 @@ end
 local function giveBack()
   local own, isDone = BaggregateDB.ownInteract, true
   state = nil -- before the first is written, or it would look as if the player turned the Interact Key off
-  if type(own) == "table" then
+  if own then
     for name, ours in pairs(OURS) do
-      if tonumber(own[name]) and not isSame(own[name], ours) and isSame(C_CVar.GetCVar(name), ours) then
+      if not isSame(own[name], ours) and isSame(C_CVar.GetCVar(name), ours) then
         write(name, own[name])
         isDone = isDone and not isSame(C_CVar.GetCVar(name), ours)
       end
     end
+    own.isBack = isDone or nil
   end
   if isDone then state = "returned" end
   return isDone
@@ -132,6 +152,8 @@ local function onSettingChanged(changed)
       if state == "borrowed" and isSame(value, ours) then return end
       if state == "borrowed" and name == INTERACT then
         ns.switchNearBeam(false) -- the player has turned the Interact Key off, and that counts
+        isKeyTurnedOff = true
+        ns.drawOptions()
       elseif BaggregateDB.ownInteract then -- missing if the switch was turned on in a fight that still goes on
         -- So that the one before is not put back over it, neither here nor by the next character that borrows
         BaggregateDB.ownInteract[name] = value
@@ -163,6 +185,7 @@ end
 -- The switch "Herbs and ore nearby", for all characters. Works in a fight too: the settings follow after it.
 function ns.switchNearBeam(isOn)
   BaggregateDB.nearBeam = isOn or nil
+  isKeyTurnedOff = false
   isFighting = false -- what happens in a fight is heard only while the switch is on. InCombatLockdown tells the rest
   if not isOn then
     unit = nil
@@ -185,7 +208,9 @@ end
 
 function handlers.PLAYER_LOGOUT() -- also before a reload
   isReady = false -- nothing that is still heard while the interface closes may borrow them again
-  if state ~= "returned" and not InputUtil.IsGamepadUIEnabled() and giveBack() and not ns.isNearBeamOn() then
+  if state == "returned" or InputUtil.IsGamepadUIEnabled() then return end
+  if not state then openOwn() end
+  if giveBack() and not ns.isNearBeamOn() then
     BaggregateDB.ownInteract = nil
   end
 end

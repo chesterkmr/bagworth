@@ -1,12 +1,13 @@
 -- Run from the repo root: luajit tests/options_test.lua
--- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, opens the two pages of
+-- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, opens the three pages of
 -- the addon in the game's options, clicks and points at what is on them, answers their questions, and looks at what
--- they show and save and at what becomes of the other windows. Also at the ways to the pages, and in all windows and on
--- both pages at whether each place with a price from TradeSkillMaster says where that comes from. And at the tooltips
--- of these windows while the game hides their size and while something is dragged. What the TOC lets the game save is
--- copied from one login to the next. The stand-ins stop the test at any global name they do not have.
+-- they show and save and at what becomes of the other windows. Also at the ways to the pages, and in all windows and
+-- on the first two pages at whether each place with a price from TradeSkillMaster says where that comes from. And at
+-- the tooltips of these windows while the game hides their size and while something is dragged. What the TOC lets the
+-- game save is copied from one login to the next. The stand-ins stop the test at any global name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
+local world = dofile("tests/world.lua")
 local strict = standIns.strict
 local toc = standIns.readToc()
 
@@ -26,6 +27,7 @@ local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "
 local SLOT_SIZE = 37
 local TSM = "Auction prices" -- the label of its switch on the page of the price row
 local TRACKER_TSM = "Gold tracker, " .. TSM -- the one on the first page, which has the same label
+local NEAR_BEAM = "Herbs and ore nearby" -- the switch on the page Gathering
 -- Where its prices come from: beside a switch that can be used, and at the end of both explanations
 local CREDIT = "Pricing data from TradeSkillMaster (tradeskillmaster.com)"
 local CREDIT_BELOW = "\n\nPricing data from TradeSkillMaster\ntradeskillmaster.com"
@@ -73,12 +75,14 @@ local function newXPSession(fields)
   return session
 end
 
--- saved: { account, character }, the two saved tables. arrival: "login", also if left out, or "reload".
+-- saved: { account, character, settings }, the two saved tables and the settings of the game that the beam borrows, as
+-- in tests/world.lua. arrival: "login", also if left out, or "reload".
 -- fields: what differs from a character of level 20 with 500 of 1,000 XP. texts: texts of the client that differ.
 -- The bags hold one Uncommon item with a vendor price, in the first of two slots, until a test calls game.changeBags.
 -- TradeSkillMaster is not installed until a test changes game.tsm, which newTSMGlobals describes.
 local function newGame(saved, arrival, fields, texts)
   local game = { sounds = {}, chat = {}, scale = 1, isColorblind = false, isBagOpen = false }
+  game.skills = { 182, 186 } -- Herbalism and Mining
   local now = 1000
   local function getTime() return now end
   local after, callBack = standIns.newAfter(getTime)
@@ -239,6 +243,8 @@ local function newGame(saved, arrival, fields, texts)
   }) do
     for name, value in pairs(values) do globals[name] = value end
   end
+  local settings = world.addSettings(game, globals, saved and saved.settings)
+  world.addProfessions(game, globals)
 
   -- Loading. The saved tables are there only when the files have run, and nothing may ask for them before.
 
@@ -286,6 +292,7 @@ local function newGame(saved, arrival, fields, texts)
     return {
       account = toc.account.BaggregateDB and copy(globals.BaggregateDB),
       character = toc.character.BaggregateCharacterDB and copy(globals.BaggregateCharacterDB),
+      settings = copy(settings),
     }
   end
   -- The tables themselves
@@ -478,7 +485,7 @@ local function newGame(saved, arrival, fields, texts)
 
   -- The pages
 
-  local mainPage, rowPage = game.options.page, game.options.rowPage
+  local mainPage, rowPage, gatheringPage = game.options.page, game.options.rowPage, game.options.gatheringPage
 
   local function find(what, accepts)
     for _, object in ipairs(created) do
@@ -487,8 +494,10 @@ local function newGame(saved, arrival, fields, texts)
     error("there is no " .. what)
   end
   -- rawget: what lies over a bag slot hangs on a window of the game, where the walk ends
-  local function pageOf(object) -- nil outside of both
-    while object ~= nil and object ~= mainPage and object ~= rowPage do object = rawget(object, "parent") end
+  local function pageOf(object) -- nil outside of all
+    while object ~= nil and object ~= mainPage and object ~= rowPage and object ~= gatheringPage do
+      object = rawget(object, "parent")
+    end
     return object
   end
   -- label: of the row, or for the previews "Item highlight" and "Text Size" with "Preview " before it
@@ -496,7 +505,8 @@ local function newGame(saved, arrival, fields, texts)
     local above = label:match("^Preview (.+)")
     local function isLabel(object, text)
       local page = object.font ~= nil and object.parent ~= nil and object.parent.parent
-      return object.text == text and (page == mainPage and label ~= TSM or page == rowPage and label ~= TRACKER_TSM)
+      return object.text == text and (page == mainPage and label ~= TSM or page == rowPage and label ~= TRACKER_TSM
+        or page == gatheringPage)
     end
     local row = find("row " .. label, function(object)
       return isLabel(object, above or label == TRACKER_TSM and TSM or label)
@@ -576,6 +586,16 @@ local function newGame(saved, arrival, fields, texts)
       if sign.box.isChecked then table.insert(names, sign.name.text) end
     end
     return ("%s, %s, %s"):format(readBox("Open with the bags"), game.list("Size").read(), table.concat(names, "/"))
+  end
+
+  -- The switch on the page Gathering, with "gray" before it while the player cannot use it
+  function game.readBeam()
+    local box = game.box(NEAR_BEAM)
+    local isGray = box.isDisabled
+    expectEqual("color of the label of the beam", game.label(NEAR_BEAM).textColor,
+      isGray and "0.5 0.5 0.5" or "1 0.8 0")
+    expectEqual("how much color the box of the beam has lost", box.desaturation, isGray and 1 or 0)
+    return (isGray and "gray, " or "") .. readBox(NEAR_BEAM)
   end
 
   -- The boxes for the signs of the price row, from top to bottom and from left to right, each { box, sign, name }
@@ -989,6 +1009,53 @@ do
     local top = page:GetTop() - frame:GetTop()
     assert(top > lastBottom, name .. " stands above what comes before it")
     lastBottom = page:GetTop() - frame:GetBottom()
+  end
+end
+
+-- The page Gathering, from the build sheet of mark-gathering-nodes. Its heading stands 16 below the 221 where its part
+-- of the page begins, and its texts by their middle: from the mockup, a third of their height above their base line.
+do
+  local game = newGame()
+  local page = game.options.gatheringPage
+  game.options.show(page)
+  expectHead(game, page, "Gathering")
+  expectHeading(game, page, "Light Beams", 237)
+  expectRows(game, page, { [NEAR_BEAM] = 275 }, { [NEAR_BEAM] = 275 }, {})
+  local _, lowest = game.measureAll(page)
+  expectEqual("the lowest edge of the page Gathering", lowest, 275 - 1.5 + 29) -- that of the box, which is not a row
+
+  local box = game.textIn("Full: it's here", page).parent
+  expectEqual("frame of the preview of the beam", box.template, "TooltipBackdropTemplate")
+  expectEqual("place of the preview of the beam", game.measure(box), "17 62 630 150")
+  local boxLeft, boxRight, boxTop, boxBottom = game.edgesOf(box)
+  local texts, frames = {}, {}
+  for _, object in ipairs(game.created) do
+    if object.parent == box and object.font then
+      local left, right, top, bottom = game.edgesOf(object)
+      assert(left > boxLeft and right < boxRight and top < boxTop and bottom > boxBottom, object.text .. " is too long")
+      table.insert(texts, ("%s: %s, %g %g"):format(object.text, object.font, left - boxLeft,
+        boxTop - (top + bottom) / 2))
+    elseif object.parent == box and object.frameType then
+      local x, _, y = game.edgesOf(object)
+      table.insert(frames, ("%g %g"):format(x + 0.5 - boxLeft, boxTop - y + 0.5))
+      expectEqual("something in the preview takes the mouse", object.takesMouse, nil)
+    end
+  end
+  expectEqual("texts of the preview of the beam", table.concat(texts, "\n"), table.concat({
+    "Full: it's here: GameFontNormal, 128 62",
+    "On the herb or vein right by you,: GameFontHighlightSmall, 128 80",
+    "up to about 15 yards away.: GameFontHighlightSmall, 128 94",
+    "With rays: it can give a rare find, such as an Arcane Crystal.: GameFontHighlightSmall, 188 134",
+  }, "\n"))
+  expectEqual("the foot of the beam and the middle of the rays", table.concat(frames, ", "), "62 122, 172 134")
+
+  -- The way to the beam further away is not on the page yet.
+  for _, object in ipairs(game.created) do
+    if object.text and object:IsVisible() then
+      for _, word in ipairs({ "ollow", "lace", "ishing" }) do
+        assert(not object.text:find(word, 1, true), "the page speaks of what is not there: " .. object.text)
+      end
+    end
   end
 end
 
@@ -1449,6 +1516,11 @@ local EXPLANATIONS = {
   ["Text Size"] = "Sets the text size in the price row, the trackers, the histories and the loot list. "
     .. '"Same as the game" uses the game\'s Text Scale setting under Accessibility.',
   ["Window positions"] = NOTHING_MOVED,
+  -- Letter for letter as NEAR_TIP in the mockup of mark-gathering-nodes
+  [NEAR_BEAM] = "Puts a full beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a "
+    .. "time: the one your Interact Key would use.\n\nWhile this is on, the game's Interact Key is on too and reaches "
+    .. "further, for all your characters. Without a target, a healing spell can then land on a player near you instead "
+    .. "of yourself.\n\nTurning this off brings your own settings back.",
 }
 -- What the tooltip of a row says. Both switches for TradeSkillMaster have the same name.
 local function explain(label)
@@ -1466,7 +1538,8 @@ for label in pairs(EXPLANATIONS) do
     for name, part in pairs({ ["the label"] = half, ["the control"] = control }) do
       local at = ("%s, %s, %s"):format(label, name, way)
       local strip = rawget(part, "HoverBackground") or half.parent.strip
-      game.options.show(isOnRowPage and game.options.rowPage or nil)
+      game.options.show(isOnRowPage and game.options.rowPage or label == NEAR_BEAM and game.options.gatheringPage
+        or nil)
       expectEqual("strip before, " .. at, strip:IsVisible(), false)
       game.pointAt(part)
       local text, place, owner = game.options.readTooltip()
@@ -1492,7 +1565,8 @@ end
 -- for the title, 2 below it, and 12 for a line. The game breaks the lines, here at 230 wide, less than it takes.
 for label, top in pairs({
   ["Text Size"] = 62, ["Window positions"] = 159, ["Price row"] = 248, ["Item highlight"] = 318,
-  ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539, [TSM] = 279, -- the last one on the other page
+  ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539,
+  [TSM] = 279, [NEAR_BEAM] = 275, -- on the two other pages
 }) do
   local lines = 0
   for part in ((label == "Window positions" and MOVES or EXPLANATIONS[label]) .. "\n"):gmatch("(.-)\n") do
@@ -1707,15 +1781,17 @@ end
 
 do -- a page that is not in sight costs nothing
   local game = newGame()
-  local mainPage, rowPage = game.options.page, game.options.rowPage
+  local mainPage, rowPage, gatheringPage = game.options.page, game.options.rowPage, game.options.gatheringPage
   local function expectListening(name, page)
     expectEqual("the first page listens " .. name, game.isPageListening(mainPage), page == mainPage)
     expectEqual("the page of the row listens " .. name, game.isPageListening(rowPage), page == rowPage)
+    expectEqual("the page Gathering listens " .. name, game.isPageListening(gatheringPage), page == gatheringPage)
     expectEqual("hears of a new level " .. name, game.isHeard("PLAYER_LEVEL_CHANGED"), page == mainPage)
+    expectEqual("hears of a new profession " .. name, game.isHeard("SKILL_LINES_CHANGED"), page == gatheringPage)
   end
   expectListening("before it was shown", nil)
   for _, leave in ipairs({ game.options.close, game.options.showAnother }) do
-    for _, page in ipairs({ mainPage, rowPage, mainPage }) do -- also from one to the other
+    for _, page in ipairs({ mainPage, rowPage, gatheringPage, mainPage }) do -- also from one to the other
       game.options.show(page)
       expectListening("while a page is shown", page)
     end
@@ -2862,11 +2938,15 @@ local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker settings 
   .. "Window positions, sessions, histories and loot lists are kept."
 local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
   .. 'Size, signs, "Auction prices" and "Open with the bags" go back to their defaults.'
+local GATHERING_DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe beam is turned off."
 -- word: of the button that asks. page: the field of game.options with the page it is on
 local QUESTIONS = {
   ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT, word = "Reset Position", page = "page" },
   Defaults = { "BAGGREGATE_DEFAULTS", DEFAULTS_TEXT, word = "Defaults", page = "page" },
   ["Defaults of the row"] = { "BAGGREGATE_ROW_DEFAULTS", ROW_DEFAULTS_TEXT, word = "Defaults", page = "rowPage" },
+  ["Defaults of Gathering"] = {
+    "BAGGREGATE_GATHERING_DEFAULTS", GATHERING_DEFAULTS_TEXT, word = "Defaults", page = "gatheringPage",
+  },
 }
 -- Goes to the page with this button, if it is not there yet, and presses it.
 local function askFor(game, name)
@@ -2920,7 +3000,7 @@ for name, case in pairs(QUESTIONS) do
   local game = openChanged(true)
   local function read() return game.read() .. ", " .. game.readRow() end
   local page = game.options[case.page]
-  game.options.show(page == game.options.page and game.options.rowPage or game.options.page) -- each is drawn once
+  game.options.show(game.options.rowPage) -- each of the two that read looks at is drawn once
   local places, windows = game.places(), game.openWindows()
   local account, character = copy(game.account()), copy(game.character())
   local box, before = game.boxes[case[1] ], nil
@@ -3249,7 +3329,7 @@ for name, way in pairs(WAYS) do
   local game = newPlayer()
   local windows = game.openWindows()
   local function expectPage(at, isOpen)
-    for _, field in ipairs({ "page", "rowPage" }) do
+    for _, field in ipairs({ "page", "rowPage", "gatheringPage" }) do
       expectEqual(("%s, %s, %s"):format(name, at, field), game.options[field]:IsVisible(),
         isOpen and field == way.page)
     end
@@ -3367,6 +3447,190 @@ do -- the same with everything on the page of the row, beside open bags
   game.boxes.BAGGREGATE_ROW_DEFAULTS.press("Reset")
   expectEqual("Defaults of the row in a fight", game.readRow(), ROW_AT_FIRST)
   expectEqual("the page of the row in a fight", game.options.rowPage:IsVisible(), true)
+end
+
+-- The page Gathering with its switch. The four settings of the game as game.readSettings() says them, and those that
+-- the beam needs. What becomes of them in every other case is in tests/near_beam_test.lua.
+
+local OWN_SETTINGS, BEAM_SETTINGS = "1 0 10 0", "3 1 20.25 2"
+local KEY_IS_ON = "on (The game's Interact Key is on too.)"
+local KEY_OFF = "off (Off, because the Interact Key was turned off.)"
+
+-- Logs in, waits until the addon looks at the settings, and opens the page. skills: numbers of the professions
+local function openGatheringPage(saved, arrival, skills)
+  local game = newGame(saved, arrival)
+  game.skills = skills or game.skills
+  game.fire("PLAYER_LOGIN")
+  game.pass(6)
+  game.options.show(game.options.gatheringPage)
+  game.takeSounds()
+  return game
+end
+
+do -- "After the update", and a click on the box and on the label
+  local game = openGatheringPage()
+  expectEqual("the beam after the update", game.readBeam(), "off")
+  expectEqual("saved after the update", game.account().nearBeam, nil)
+  game.leave()
+  expectEqual("settings after the update", game.readSettings(), OWN_SETTINGS)
+  expectEqual("writes after the update", #game.writes, 0)
+  for _, act in ipairs({ "click", "clickLabel" }) do
+    game = openGatheringPage()
+    game[act](NEAR_BEAM)
+    expectEqual(act .. ", on", game.readBeam(), KEY_IS_ON)
+    expectEqual(act .. ", on, settings", game.readSettings(), BEAM_SETTINGS)
+    expectEqual(act .. ", on, saved", game.account().nearBeam, true)
+    expectEqual(act .. ", on, sound", game.takeSounds(), "on")
+    game[act](NEAR_BEAM)
+    expectEqual(act .. ", off", game.readBeam(), "off")
+    expectEqual(act .. ", off, settings", game.readSettings(), OWN_SETTINGS)
+    expectEqual(act .. ", off, saved", game.account().nearBeam, nil)
+    expectEqual(act .. ", off, sound", game.takeSounds(), "off")
+  end
+end
+
+do -- without a profession that fits: gray with its tick, and a click does nothing
+  for _, isOn in ipairs({ false, true }) do
+    local game = openGatheringPage({ account = { nearBeam = isOn or nil } }, nil, { 393 })
+    local gray = "gray, " .. (isOn and "on" or "off") .. " (Needs Herbalism or Mining.)"
+    expectEqual("without a profession", game.readBeam(), gray)
+    game.click(NEAR_BEAM)
+    game.clickLabel(NEAR_BEAM)
+    expectEqual("without a profession, after two clicks", game.readBeam(), gray)
+    expectEqual("without a profession, sounds", game.takeSounds(), "")
+    expectEqual("without a profession, saved", game.account().nearBeam, isOn or nil)
+    expectEqual("without a profession, settings", game.readSettings(), OWN_SETTINGS)
+    game.pointAt(game.box(NEAR_BEAM))
+    expectEqual("without a profession, tooltip", game.options.readTooltip(), explain(NEAR_BEAM))
+    game.pointAt(nil)
+
+    -- "Learning a profession", with the page open, and forgetting it
+    game.skills = { 393, 186 }
+    game.fire("SKILL_LINES_CHANGED")
+    expectEqual("a profession is learned", game.readBeam(), isOn and KEY_IS_ON or "off")
+    expectEqual("a profession is learned, settings", game.readSettings(), isOn and BEAM_SETTINGS or OWN_SETTINGS)
+    game.skills = { 393 }
+    game.fire("SKILL_LINES_CHANGED")
+    expectEqual("a profession is forgotten", game.readBeam(), gray)
+    expectEqual("a profession is forgotten, settings", game.readSettings(), OWN_SETTINGS)
+  end
+end
+
+-- "Turned off in the game's options", with the page open and at another one, until the next click or login
+for _, isOpen in ipairs({ true, false }) do
+  local game = openGatheringPage()
+  game.click(NEAR_BEAM)
+  if not isOpen then game.options.showAnother() end
+  game.set("SoftTargetInteract", "1")
+  if not isOpen then game.options.show(game.options.gatheringPage) end
+  expectEqual("the Interact Key was turned off", game.readBeam(), KEY_OFF)
+  expectEqual("the Interact Key was turned off, settings", game.readSettings(), OWN_SETTINGS)
+  game.options.close()
+  game.options.show(game.options.gatheringPage)
+  expectEqual("the Interact Key was turned off, the page again", game.readBeam(), KEY_OFF)
+  local saved = game.leave()
+  expectEqual("the Interact Key was turned off, after a login", openGatheringPage(saved).readBeam(), "off")
+  game.click(NEAR_BEAM)
+  expectEqual("the Interact Key was turned off, a click", game.readBeam(), KEY_IS_ON)
+  game.click(NEAR_BEAM)
+  expectEqual("the Interact Key was turned off, another click", game.readBeam(), "off")
+end
+
+-- "Defaults", and "All Settings" on this page, on our two others, on one of the game and with the options closed, each
+-- outside a fight and in one. In a fight the settings follow after it, and nothing is blocked.
+for name, act in pairs({
+  Defaults = function(game)
+    game.pressPage("Defaults", game.options.gatheringPage)
+    expectEqual("the question of the page Gathering", readQuestions(game), "Defaults of Gathering")
+    game.boxes.BAGGREGATE_GATHERING_DEFAULTS.press("Cancel")
+    expectEqual("the beam after Cancel", game.readBeam(), KEY_IS_ON)
+    game.pressPage("Defaults", game.options.gatheringPage)
+    game.boxes.BAGGREGATE_GATHERING_DEFAULTS.press("Reset")
+  end,
+  ["All Settings"] = function(game) game.options.resetAll() end,
+  ["All Settings on the first page"] = function(game)
+    game.options.show()
+    game.options.resetAll()
+  end,
+  ["All Settings on the page of the row"] = function(game)
+    game.options.show(game.options.rowPage)
+    game.options.resetAll()
+  end,
+  ["All Settings on another page"] = function(game)
+    game.options.showAnother()
+    game.options.resetAll()
+  end,
+  ["All Settings with the options closed"] = function(game)
+    game.options.close()
+    game.options.resetAll()
+  end,
+}) do
+  for _, isInFight in ipairs({ false, true }) do
+    local at = name .. (isInFight and " in a fight" or "")
+    local game = openGatheringPage({ account = { opensWithBags = false } })
+    game.click(NEAR_BEAM)
+    local function setFight(isFighting)
+      if not isInFight then return end
+      if isFighting then game.fire("PLAYER_REGEN_DISABLED") end
+      game.options.isInFight = isFighting
+      if not isFighting then game.fire("PLAYER_REGEN_ENABLED") end
+    end
+    setFight(true)
+    act(game)
+    expectEqual(at .. ", saved", game.account().nearBeam, nil)
+    expectEqual(at .. ", settings", game.readSettings(), isInFight and BEAM_SETTINGS or OWN_SETTINGS)
+    setFight(false)
+    expectEqual(at .. ", settings after it", game.readSettings(), OWN_SETTINGS)
+    expectEqual(at .. ", own settings", game.account().ownInteract, nil)
+    expectEqual(at .. ", blocked", game.blocked, 0)
+    game.options.show(game.options.gatheringPage)
+    expectEqual(at .. ", the page", game.readBeam(), "off")
+    expectEqual(at .. ", are the other pages kept", game.account().opensWithBags == false, name == "Defaults")
+  end
+end
+for _, page in ipairs({ "page", "rowPage" }) do -- Defaults of the others leave the beam alone.
+  local game = openGatheringPage()
+  game.click(NEAR_BEAM)
+  game.options.show(game.options[page])
+  game.pressPage("Defaults", game.options[page])
+  game.boxes[page == "page" and "BAGGREGATE_DEFAULTS" or "BAGGREGATE_ROW_DEFAULTS"].press("Reset")
+  expectEqual("the beam after Defaults of another page", game.account().nearBeam, true)
+  expectEqual("settings after Defaults of another page", game.readSettings(), BEAM_SETTINGS)
+end
+
+do -- "Click in a fight", with the page open
+  local game = openGatheringPage()
+  game.fire("PLAYER_REGEN_DISABLED")
+  game.options.isInFight = true
+  game.click(NEAR_BEAM)
+  expectEqual("switched on in a fight", game.readBeam(), KEY_IS_ON)
+  expectEqual("switched on in a fight, settings", game.readSettings(), OWN_SETTINGS)
+  game.options.isInFight = false
+  game.fire("PLAYER_REGEN_ENABLED")
+  expectEqual("switched on in a fight, settings after it", game.readSettings(), BEAM_SETTINGS)
+  game.options.isInFight = true
+  game.clickLabel(NEAR_BEAM)
+  expectEqual("switched off in a fight", game.readBeam(), "off")
+  expectEqual("switched off in a fight, settings", game.readSettings(), BEAM_SETTINGS)
+  game.options.isInFight = false
+  game.fire("PLAYER_REGEN_ENABLED")
+  expectEqual("switched off in a fight, settings after it", game.readSettings(), OWN_SETTINGS)
+  expectEqual("in a fight, blocked", game.blocked, 0)
+end
+
+-- Kept after a login and a reload, and for every character. An earlier version leaves the field as it is, so it changes
+-- nothing. Anything but true counts as off.
+for _, arrival in ipairs({ "login", "reload" }) do
+  local game = openGatheringPage()
+  game.click(NEAR_BEAM)
+  local saved = game.leave()
+  saved.character = nil -- another one
+  game = openGatheringPage(saved, arrival)
+  expectEqual("the beam after a " .. arrival, game.readBeam(), KEY_IS_ON)
+  expectEqual("settings after a " .. arrival, game.readSettings(), BEAM_SETTINGS)
+end
+for _, value in ipairs({ false, "true", 1, {} }) do
+  expectEqual("the beam with a strange value", openGatheringPage({ account = { nearBeam = value } }).readBeam(), "off")
 end
 
 -- "An earlier version in between": it plays with a session, and leaves in the file what it does not know.

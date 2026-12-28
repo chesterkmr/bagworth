@@ -1965,7 +1965,7 @@ local function newQuestions()
   local boxes, known = {}, {}
   for _, name in ipairs({
     "BAGGREGATE_DELETE_SESSION", "BAGGREGATE_DELETE_XP_SESSION", "BAGGREGATE_RESET_POSITION", "BAGGREGATE_DEFAULTS",
-    "BAGGREGATE_ROW_DEFAULTS",
+    "BAGGREGATE_ROW_DEFAULTS", "BAGGREGATE_GATHERING_DEFAULTS",
   }) do
     boxes[name], known[name] = { isOpen = false, count = 0 }, true
   end
@@ -2389,9 +2389,9 @@ function standIns.newTSMGlobals()
 end
 
 -- Everything of the game that only the options pages need, for the globals of a test. The words are those of the
--- English client. game.options is the game's window of options: page and rowPage, our two frames in it, isInFight,
--- which a test can change, show for one of the two, the first if left out, showAnother and close, which the player can
--- do in any fight, resetAll and readTooltip.
+-- English client. game.options is the game's window of options: page, rowPage and gatheringPage, our three frames in
+-- it, isInFight, which a test can change, show for one of the three, the first if left out, showAnother and close,
+-- which the player can do in any fight, resetAll and readTooltip.
 -- game: what the test looks at. createFrame, uiParent: as for newFrames and addPlaces.
 function standIns.newOptionsGlobals(game, createFrame, uiParent)
   local options = { isInFight = false }
@@ -2451,7 +2451,8 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
   function options.close() window:Hide() end
   function options.isOpen() return window ~= nil and window:IsVisible() end
 
-  -- The pages of the addon by the ID of their category: options.page, and below it in the list options.rowPage
+  -- The pages of the addon by the ID of their category: options.page, and below it in the list options.rowPage and
+  -- options.gatheringPage
   local pages, isRegistered = {}, false
   local function addPage(frame)
     assert(not frame.shown and not frame.parent and not frame.width, "the game places and shows the page")
@@ -2480,7 +2481,13 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
       end,
       RegisterCanvasLayoutSubcategory = function(parentCategory, frame, name)
         assert(parentCategory == category, "the page belongs below ours")
-        options.rowPage, options.rowName = frame, name
+        if name == "Price Row" then
+          options.rowPage, options.rowName = frame, name
+        elseif name == "Gathering" then
+          options.gatheringPage = frame
+        else
+          error("a page that the tests do not know: " .. tostring(name))
+        end
         return addPage(frame)
       end,
       RegisterAddOnCategory = function(registered)

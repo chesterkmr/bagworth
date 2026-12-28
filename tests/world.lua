@@ -71,6 +71,71 @@ function world.newDisk(settings)
   return disk
 end
 
+-- The settings of the game, for the globals of a test. The event about a change comes while it is written, and can come
+-- once more much later.
+-- game: needs fire, and gets set, sendLate, readSettings, getSetting, blocked, writes, asked and refuses. It can have
+-- hasGamepad and beforeWrite. globals: needs InCombatLockdown. onChange: runs after each change, nil for nothing
+-- Returns the settings, and the names of those that have changed, for sendLate.
+function world.addSettings(game, globals, saved, onChange)
+  local settings, late = copy(saved or DEFAULTS), {}
+  game.blocked, game.writes, game.asked, game.refuses = 0, {}, {}, {}
+
+  local function find(name) return assert(NAMES[name:lower()], "the addon asks for another setting: " .. name) end
+  function game.getSetting(name)
+    if game.hasGamepad then return GAMEPAD[name] end
+    return settings[name]
+  end
+  function game.set(name, value) -- by the player, another addon or the game itself
+    settings[name] = value
+    game.fire("CVAR_UPDATE", name:gsub("^S", "s"), value)
+    table.insert(late, name)
+    if onChange then onChange() end
+  end
+  function game.sendLate() -- the events of all changes once more
+    local names = copy(late)
+    for index = #late, 1, -1 do late[index] = nil end
+    for _, name in ipairs(names) do game.fire("CVAR_UPDATE", name, settings[name]) end
+  end
+  function game.readSettings()
+    return ("%g %g %g %g"):format(settings.SoftTargetInteract, settings.SoftTargetIconGameObject,
+      settings.SoftTargetInteractRange, settings.SoftTargetInteractArc)
+  end
+  globals.C_CVar = strict("C_CVar", {
+    GetCVar = function(name)
+      table.insert(game.asked, name)
+      return game.getSetting(find(name))
+    end,
+    GetCVarBool = function(name) return game.getSetting(find(name)) == "1" end,
+    GetCVarDefault = function(name) return DEFAULTS[find(name)] end,
+    SetCVar = function(name, value)
+      name = find(name)
+      assert(name ~= "SoftTargetIconInteract", "the addon changes a setting that it does not borrow")
+      assert(type(value) == "string", "a setting is a text")
+      table.insert(game.writes, name .. " " .. value)
+      if game.beforeWrite then game.beforeWrite(name, value, settings[name]) end
+      if IS_PROTECTED[name] and globals.InCombatLockdown() then
+        game.blocked = game.blocked + 1
+        return
+      end
+      if game.refuses[name] then return end
+      if settings[name] ~= value then game.set(name, value) end
+      return true
+    end,
+  })
+  globals.InputUtil = strict("InputUtil", { IsGamepadUIEnabled = function() return game.hasGamepad or false end })
+  return settings, late
+end
+
+-- The professions, for the globals of a test: two of the first kind and three others, any of which can be missing. The
+-- seventh value is the number of the skill. game.skills: list of those numbers, which a test can change
+function world.addProfessions(game, globals)
+  function globals.GetProfessions() return game.skills[1] and 6, game.skills[2] and 7, nil, 9, nil end
+  function globals.GetProfessionInfo(index)
+    local skill = assert(({ [6] = game.skills[1], [7] = game.skills[2], [9] = 356 })[index], "no such profession")
+    return "Profession " .. index, 1, 75, 150, 1, 1, skill, 0
+  end
+end
+
 -- The parts of the game that groups 4 and 5 of the change need: what is gathered and looted, the map, the pin, what is
 -- tracked and the marker
 local function addJourney(game, globals, after)
@@ -209,11 +274,10 @@ end
 function world.login(disk, character)
   character = character or {}
   local game = {
-    sounds = {}, errors = {}, blocked = 0, writes = {}, asked = {}, refuses = {}, now = 1000, zone = "The Barrens",
+    sounds = {}, now = 1000, zone = "The Barrens",
     isInFight = character.isInFight or false, hasGamepad = character.hasGamepad or false,
     skills = character.skills or { 182, 186 },
   }
-  local settings = copy(disk.settings)
   local function getTime() return game.now end
   local after, callBack = standIns.newAfter(getTime)
 
@@ -365,15 +429,11 @@ function world.login(disk, character)
     return unpack(edges)
   end
 
-  local function getSetting(name)
-    if game.hasGamepad then return GAMEPAD[name] end
-    return settings[name]
-  end
   local function hasPlate(object)
-    local isOn = tonumber(getSetting("SoftTargetInteract")) == (game.hasGamepad and 1 or 3)
-    return object and isOn and tonumber(getSetting("SoftTargetIconGameObject")) == 1
-      and object.yards <= math.min(PLATE_YARDS, tonumber(getSetting("SoftTargetInteractRange")))
-      and (not object.isBehind or tonumber(getSetting("SoftTargetInteractArc")) == 2)
+    local isOn = tonumber(game.getSetting("SoftTargetInteract")) == (game.hasGamepad and 1 or 3)
+    return object and isOn and tonumber(game.getSetting("SoftTargetIconGameObject")) == 1
+      and object.yards <= math.min(PLATE_YARDS, tonumber(game.getSetting("SoftTargetInteractRange")))
+      and (not object.isBehind or tonumber(game.getSetting("SoftTargetInteractArc")) == 2)
   end
   local shown -- the token of the plate of the picked object
   local nextPlate = 1
@@ -482,15 +542,6 @@ function world.login(disk, character)
     end,
     GetRealZoneText = function() return game.zone end,
 
-    -- Professions: two of the first kind and three others, any of which can be missing. The seventh value is the skill.
-    GetProfessions = function()
-      return game.skills[1] and 6, game.skills[2] and 7, nil, 9, nil
-    end,
-    GetProfessionInfo = function(index)
-      local skill = assert(({ [6] = game.skills[1], [7] = game.skills[2], [9] = 356 })[index], "no such profession")
-      return "Profession " .. index, 1, 75, 150, 1, 1, skill, 0
-    end,
-
     UnitIsGameObject = function(unit) return not objectOf(unit).isPerson end,
     UnitName = function(unit) return hide("name", objectOf(unit).name), nil end,
     UnitGUID = function(unit)
@@ -519,7 +570,6 @@ function world.login(disk, character)
       local id = FILE_IDS[path:match("^Interface\\Cursor\\(%a+)$")]
       return assert(id, "the game has no file " .. path)
     end,
-    InputUtil = strict("InputUtil", { IsGamepadUIEnabled = function() return game.hasGamepad end }),
   }
   -- What the texture shows of the last cursor, until another picture is set
   local function readCursor(as, get)
@@ -538,38 +588,8 @@ function world.login(disk, character)
     globals[name] = name
   end
 
-  -- The settings. The event about a change comes while it is written, and can come once more much later.
-  local late = {}
-  local function setSetting(name, value)
-    settings[name] = value
-    game.fire("CVAR_UPDATE", name:gsub("^S", "s"), value)
-    table.insert(late, name)
-    updatePlate()
-  end
-  local function find(name) return assert(NAMES[name:lower()], "the addon asks for another setting: " .. name) end
-  globals.C_CVar = strict("C_CVar", {
-    GetCVar = function(name)
-      table.insert(game.asked, name)
-      return getSetting(find(name))
-    end,
-    GetCVarBool = function(name) return getSetting(find(name)) == "1" end,
-    GetCVarDefault = function(name) return DEFAULTS[find(name)] end,
-    SetCVar = function(name, value)
-      name = find(name)
-      assert(name ~= "SoftTargetIconInteract", "the addon changes a setting that it does not borrow")
-      assert(type(value) == "string", "a setting is a text")
-      table.insert(game.writes, name .. " " .. value)
-      if game.beforeWrite then game.beforeWrite(name, value, settings[name]) end
-      if IS_PROTECTED[name] and game.isInFight then
-        game.blocked = game.blocked + 1
-        return
-      end
-      if game.refuses[name] then return end
-      if settings[name] ~= value then setSetting(name, value) end
-      return true
-    end,
-  })
-
+  world.addProfessions(game, globals)
+  local settings, late = world.addSettings(game, globals, disk.settings, updatePlate)
   addJourney(game, globals, after)
 
   -- Loading
@@ -579,7 +599,7 @@ function world.login(disk, character)
   local environment = strict("_G", globals, writable)
   globals._G = environment
   game.textScale = character.textScale or 1
-  local ns = { startPriceRow = doNothing }
+  local ns = { startPriceRow = doNothing, drawOptions = doNothing }
   game.ns, game.globals = ns, globals
   standIns.loadFiles(game, { files = character.files or {
     "Zones.lua", "Nodes.lua", "Gathering.lua", "UI.lua", "Signs.lua", "Beams.lua", "NearBeam.lua",
@@ -604,17 +624,6 @@ function world.login(disk, character)
     globals.EventRegistry:TriggerEvent("TextSizeManager.OnTextScaleUpdated")
   end
 
-  -- The player, another addon or the game itself changes a setting.
-  function game.set(name, value) setSetting(name, value) end
-  function game.sendLate() -- the events of all changes once more
-    local names = late
-    late = {}
-    for _, name in ipairs(names) do game.fire("CVAR_UPDATE", name, settings[name]) end
-  end
-  function game.readSettings()
-    return ("%g %g %g %g"):format(settings.SoftTargetInteract, settings.SoftTargetIconGameObject,
-      settings.SoftTargetInteractRange, settings.SoftTargetInteractArc)
-  end
   -- The end of the event comes after the game allows everything again.
   function game.startFight()
     game.fire("PLAYER_REGEN_DISABLED")

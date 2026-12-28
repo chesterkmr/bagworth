@@ -40,10 +40,10 @@ Each group also puts its calls and events with their sources from decision 17 an
 
 ## 3. The page with the first switch
 
-- [ ] 3.1 `tests/own_frames.lua`, `newOptionsGlobals`: `options.rowPage` is found by the name of the page and no longer the last one below ours, and there is `options.gatheringPage`. Verify `tests/options_test.lua` passes unchanged
-- [ ] 3.2 `Options.lua`: the page "Gathering" with heading, "Herbs and ore nearby", its notes, tooltip and Defaults (decision 16, sheet "The page Gathering"; tooltip letter for letter as `NEAR_TIP` in the mockup). The comments and the head that speak of two pages. Verify in `tests/options_test.lua`: "The page Gathering", "Notes beside the switches for the beams" and "Defaults of the page Gathering", what is about the first switch, also in a fight and with "All Settings"
-- [ ] 3.3 The preview with the full beam and below it the line about the rays with its small sign of 8 rays (sheet), drawn by `Beams.lua`. Verify places and text, that nothing in it moves or takes the mouse, that opening the page starts no minute for the rays, and that the page ends at the height of the sheet
-- [ ] 3.4 Verify all checks. **From here on the full beam can go out alone**
+- [x] 3.1 `tests/own_frames.lua`, `newOptionsGlobals`: `options.rowPage` is found by the name of the page and no longer the last one below ours, and there is `options.gatheringPage`. Verify `tests/options_test.lua` passes unchanged
+- [x] 3.2 `Options.lua`: the page "Gathering" with heading, "Herbs and ore nearby", its notes, tooltip and Defaults (decision 16, sheet "The page Gathering"; tooltip letter for letter as `NEAR_TIP` in the mockup). The comments and the head that speak of two pages. Verify in `tests/options_test.lua`: "The page Gathering", "Notes beside the switches for the beams" and "Defaults of the page Gathering", what is about the first switch, also in a fight and with "All Settings"
+- [x] 3.3 The preview with the full beam and below it the line about the rays with its small sign of 8 rays (sheet), drawn by `Beams.lua`. Verify places and text, that nothing in it moves or takes the mouse, that opening the page starts no minute for the rays, and that the page ends at the height of the sheet
+- [x] 3.4 Verify all checks. **From here on the full beam can go out alone**
 
 ## 4. The places
 

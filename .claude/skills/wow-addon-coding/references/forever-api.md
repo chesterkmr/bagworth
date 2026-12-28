@@ -475,6 +475,7 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | Atlases `questlog-questtypeicon-dungeon`, `questlog-questtypeicon-raid`, `questlog-questtypeicon-pvp`, 18 by 18, sharp up to 36 | `Blizzard_FrameXMLBase/Constants.lua:525, 531, 528`; size from the client dump, `AtlasInfo.lua:20413, 20424, 20421`, with twice the pixels `:20447, 20460, 20457` |
 | Atlas `QuestNormal` | `Blizzard_SharedMapDataProviders/QuestOfferDataProvider.xml:18` |
 | Atlases of the signs: `Crosshair_Attack_32`, `Warfronts-BaseMapIcons-Empty-Armory`, `Mobile-Alchemy`, `Mobile-Herbalism`, `Crosshair_WorkOrders_32`, `Crosshair_buy_32`. How they look at 16 was drawn from the art files, not seen in the game | client dump, `AtlasInfo.lua:4696, 25795, 10667, 10675, 5059, 4732` |
+| Atlases of the light beams: `Mobile-Herbalism`, `Mobile-Mining`, and for the picture on the page Gathering `Cursor_GatherHerbs_32`, the game's cursor over a herb | client dump, `AtlasInfo.lua:10675, 10683, 5630` |
 | Atlases of the signs too: `checkmark-minimal`, `gamepad-radial-icon-bags`, `bags-junkcoin` | `Blizzard_UIPanels_Game/Camelot/ReputationFrame.xml:315`, `Blizzard_Gamepad/UI/Radials/GamepadRadial.lua:622`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:139` |
 | Atlas `common-dropdown-bg`, 68 by 68, the background of the game's menus, which reaches 10 beyond them on the left and right and 3 above and below. The price row had it until v0.0.13-alpha. Its clear margins change with its height, see `visual-means.md` of the skill `wow-addon-design` | `Blizzard_Menu/Mainline/MenuTemplates.lua:53-60`; size from the client dump, `AtlasInfo.lua:3473` |
 | Atlas `common-dropdown-a-button-settings-shadowless`, 27 by 27, a gear. Also with `-hover`, `-pressed`, `-pressedhover` and `-open` in front of `-shadowless` | `Blizzard_DamageMeter/DamageMeterSettingsDropdownButton.xml:6-10`; size from the client dump, `AtlasInfo.lua:3619-3624` |
@@ -529,6 +530,7 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - How far `GetServerTime()`, which we write with `date` in the time of the player's computer, is from the clock at the minimap. That one shows the time of the realm unless the player has changed it (client dump, `CVars.lua:1621`). See check 10.14 of `extend-gold-tracker`.
 - That the picture of the cursor tells a herb from a vein on build 71619, and in which of the three forms. See look 9.2 of `mark-gathering-nodes`.
 - That a frame of ours on a nameplate lies behind the game's icon, with the size and the brightness of the interface. See look 9.3 of `mark-gathering-nodes`.
+- That the game's icon over a herb is the picture `Cursor_GatherHerbs_32`, as the page Gathering shows it, and not that of the other style, `Crosshair_GatherHerbs_32`. See look 9.3 of `mark-gathering-nodes`.
 - That a turned picture is not cut off, and that a frame with turned pictures keeps its shape while a `Scale` motion runs. See look 9.11 of `mark-gathering-nodes`.
 
 The client dump is `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`, folder `Resources/`, build 1.60.1 (71139), slightly older than the source above.

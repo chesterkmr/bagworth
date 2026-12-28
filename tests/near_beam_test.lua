@@ -424,6 +424,72 @@ do
   expectEqual("a lotus without a number starts no minute", areRaysOpening(hidden), true)
 end
 
+-- What stands on the page of the options: a full beam at 0.7 of its size, and a sign of 9 with 8 rays, 10 long and 3
+-- wide. Nothing of it moves, and it starts no minute for the rays of a real beam.
+do
+  local game = start()
+  local box = game.globals.CreateFrame("Frame", nil, game.uiParent)
+  box:SetSize(630, 150)
+  box:SetPoint("TOPLEFT", game.uiParent, "TOPLEFT", 100, -100)
+  box:SetFrameLevel(10)
+  local function readParts(sample)
+    local parts, count = {}, 0
+    for _, object in ipairs(game.created) do
+      local root = object.parent
+      while root and root ~= sample do root = root.parent end
+      if root and object.isRegion and object:IsVisible() then
+        local what = (object.file or object.atlas):match("[^\\]+$") .. " " .. (object.tint or "")
+        if object.rotation then what = what .. (" %.0f"):format(math.deg(object.rotation) + 90) end
+        assert(not parts[what], what .. " is there twice")
+        local left, right, top, bottom = game.see(object)
+        parts[what], count = ("%.2f %.2f %.2f %.2f"):format((left + right) / 2 - 100, 668 - (top + bottom) / 2,
+          right - left, top - bottom), count + 1
+        assert(object.parent:GetFrameLevel() > box:GetFrameLevel(), what .. " may lie behind the ground of its box")
+        assert(not object.parent.takesMouse, what .. " takes the mouse")
+      end
+    end
+    return parts, count
+  end
+  -- expected: [picture, tint and angle] = its middle from the upper left corner of the box, its width and its height
+  local function expectParts(name, sample, expected)
+    local parts, count = readParts(sample)
+    for what, place in pairs(expected) do
+      expectEqual(name .. ", " .. what, parts[what], place)
+      count = count - 1
+    end
+    expectEqual(name .. ", other parts", count, 0)
+  end
+
+  local full = game.ns.createFullSample(box, 0.7)
+  full:SetPoint("CENTER", box, "TOPLEFT", 62, -122)
+  expectParts("full beam on the page", full, {
+    ["Beam 0 0 0 0.55"] = "62.00 69.50 30.10 105.00", ["Beam 1 0.82 0 0.95"] = "62.00 69.50 16.80 105.00",
+    ["Beam 1 1 1 0.95"] = "62.00 69.50 7.00 105.00", ["BeamRing "] = "62.00 122.00 56.00 28.00",
+    ["Cursor_GatherHerbs_32 "] = "62.00 82.10 16.80 16.80",
+  })
+
+  local sample = game.ns.createRaysSample(box)
+  sample:SetPoint("CENTER", box, "TOPLEFT", 172, -134)
+  local expected = {
+    ["TempPortraitAlphaMask 0 0 0 0.75"] = "172.00 134.00 9.98 9.98",
+    ["TempPortraitAlphaMask 1 0.82 0"] = "172.00 134.00 9.00 9.00",
+    ["TempPortraitAlphaMask 0.043 0.039 0.031"] = "172.00 134.00 7.69 7.69",
+    ["Mobile-Herbalism "] = "172.00 134.00 5.73 5.73",
+  }
+  for _, light in ipairs({ { "0 0 0 0.6", 5.4 }, { "1 0.82 0 0.95", 3 }, { "1 1 1 0.95", 1.26 } }) do
+    for angle = 0, 315, 45 do
+      local radians = math.rad(angle)
+      expected[("Beam %s %.0f"):format(light[1], angle)] = ("%.2f %.2f %.2f 10.00"):format(
+        172 + math.cos(radians) * 5, 134 - math.sin(radians) * 5, light[2])
+    end
+  end
+  expectParts("rays on the page", sample, expected)
+
+  expectEqual("nothing moves on the page", readMotion(game), "")
+  game.pick(LOTUS)
+  expectEqual("the rays of a beam after the page", areRaysOpening(game), true)
+end
+
 -- The settings. "3 1 20.25 2" is ours: the Interact Key, icons on objects, the range and the arc.
 
 local DEFAULTS, OURS = "1 0 10 0", "3 1 20.25 2"
@@ -453,7 +519,8 @@ do
   end
 end
 
--- What the player had before, as { name, settings, all four, ours beside it }
+-- What the player had before, as { name, settings, all four, ours beside it }. With a range above ours the addon leaves
+-- no mark in it. So after a crash nothing tells our settings from a choice of the player, and they stay.
 local OWN = {
   { "defaults", {}, DEFAULTS, OURS },
   { "the Interact Key on", { [INTERACT] = "3" }, "3 0 10 0", OURS },
@@ -463,25 +530,27 @@ local OWN = {
   { "all as ours", { [INTERACT] = "3", [ICON] = "1", [RANGE] = "45", [ARC] = "2" }, "3 1 45 2", "3 1 45 2" },
 }
 
--- What can happen to a session in which the switch is on. Each gets the disk, the game and what the settings were
--- before, and ends the session. What the game keeps after it is in the last column: true for the own values.
+-- What can happen to a session in which the switch is on: each gets the game and what crashes it. true: afterwards the
+-- game has the own values.
 local ENDS = {
   { "a logout", function(game) game.logout() end, true },
   { "a logout in a fight", function(game)
     game.startFight()
     game.logout()
   end },
-  { "a crash", function(game) game.crash() end },
-  { "a crash that loses the settings too", function(game) game.crash(true) end, true },
-  { "a crash in a fight", function(game)
+  { "a crash", function(_, crash) crash() end },
+  { "a crash that loses the settings too", function(_, crash) crash(true) end, true },
+  { "a crash in a fight", function(game, crash)
     game.startFight()
-    game.crash()
+    crash()
   end },
   { "a logout right after the login", nil, nil },
 }
 
 for _, own in ipairs(OWN) do
   local ownName, settings, before, ours = unpack(own)
+  local hasMark = (tonumber(settings[RANGE]) or 10) < 20.25
+  local atFirst = before
 
   -- On, off, on and off, without an end
   local game = login(world.newDisk(settings))
@@ -507,7 +576,13 @@ for _, own in ipairs(OWN) do
     for _, nextName in ipairs({ "off at once", "stays on", "off in a fight", "a login in a fight", "another character",
       "with a gamepad", "off before it is ready", "a crash again" }) do
       local name = ("%s, %s, then %s"):format(ownName, endName, nextName)
+      before = atFirst
       local disk = world.newDisk(settings)
+      local function crash(losesSettings)
+        game.crash(losesSettings)
+        -- What a logout has left is noted, so there a crash changes nothing.
+        if not hasMark and not losesSettings and disk.saved.ownInteract.isBack then before = ours end
+      end
       game = login(disk)
       game.pass(6)
       game.ns.switchNearBeam(true)
@@ -521,7 +596,7 @@ for _, own in ipairs(OWN) do
       if finish then
         game.pass(1)
         expectEqual(name .. ", ready", game.readSettings(), ours)
-        finish(game)
+        finish(game, crash)
       else
         game.logout()
       end
@@ -577,7 +652,7 @@ for _, own in ipairs(OWN) do
         game = login(disk)
         game.pass(6)
         expectEqual(name .. ", back to the first one", game.readSettings(), ours)
-        game.crash() -- so only what the other character has saved is known
+        crash() -- so only what the other character has saved is known
         game = login(disk)
         game.pass(6)
         game.ns.switchNearBeam(false)
@@ -599,7 +674,7 @@ for _, own in ipairs(OWN) do
       else
         game = login(disk)
         game.pass(6)
-        game.crash()
+        crash()
         game = login(disk)
         game.pass(6)
         expectEqual(name .. ", on after two crashes", game.readSettings(), ours)
@@ -616,6 +691,133 @@ for _, own in ipairs(OWN) do
       game.pass(6)
       expectEqual(name .. ", the time after", game.readSettings(), before)
       expectEqual(name .. ", writes after", #game.writes, 0)
+    end
+  end
+end
+
+-- While the addon is disabled or removed the player changes something, also to what we would set. That is a choice, and
+-- nothing of ours may undo it: neither at once nor later. before: how the last session with the addon ended
+do
+  local function read4(settings)
+    return ("%g %g %g %g"):format(settings[INTERACT], settings[ICON], settings[RANGE], settings[ARC])
+  end
+  local CHANGES = {
+    { [INTERACT] = "3" }, { [INTERACT] = "3", [ICON] = "1" }, { [INTERACT] = "3", [ICON] = "1", [ARC] = "2" },
+    { [ICON] = "1" }, { [ARC] = "2" }, { [RANGE] = "15" }, { [INTERACT] = "3", [RANGE] = "45" },
+    { [INTERACT] = "0", [ICON] = "0", [ARC] = "0", [RANGE] = "10.000000" }, {},
+  }
+  local LAST = {
+    ["a logout"] = function(game) game.logout() end,
+    ["a crash that loses the settings"] = function(game) game.crash(true) end,
+    ["a character that gathers nothing"] = function(game, disk)
+      game.logout()
+      game = login(disk, { skills = { SKINNING } })
+      game.pass(6)
+      game.logout()
+    end,
+    ["a short login"] = function(game, disk)
+      game.logout()
+      game = login(disk)
+      game.pass(1)
+      game.logout()
+    end,
+  }
+  local NEXT = {
+    ["off at once"] = function(game) game.ns.switchNearBeam(false) end,
+    ["two more sessions"] = function(game, disk, ours)
+      expectEqual("on again after a change", game.readSettings(), ours)
+      game.logout()
+      game = login(disk)
+      game.pass(6)
+      expectEqual("on once more after a change", game.readSettings(), ours)
+      game.ns.switchNearBeam(false)
+      return game
+    end,
+  }
+  for _, own in ipairs({ OWN[1], OWN[2], OWN[3] }) do
+    for lastName, finish in pairs(LAST) do
+      for _, change in ipairs(CHANGES) do
+        for nextName, go in pairs(NEXT) do
+          for _, character in ipairs({ {}, { skills = { SKINNING } }, { isInFight = true } }) do
+            local disk = world.newDisk(own[2])
+            local game = login(disk)
+            game.pass(6)
+            game.ns.switchNearBeam(true)
+            game.logout()
+            game = login(disk)
+            game.pass(6)
+            finish(game, disk)
+            for name, value in pairs(change) do disk.settings[name] = value end
+            local chosen = read4(disk.settings)
+            local range = tonumber(disk.settings[RANGE])
+            local ours = range < 20.25 and OURS or ("3 1 %g 2"):format(range)
+
+            game = login(disk, character)
+            game.pass(6)
+            if character.isInFight then
+              expectEqual("a change, in a fight", game.readSettings(), chosen)
+              game.endFight()
+            end
+            local name = ("%s, %s, changed to %s, %s"):format(own[1], lastName, chosen, nextName)
+            if character.skills then
+              expectEqual(name .. ", another character", game.readSettings(), chosen)
+              game.logout()
+              expectEqual(name .. ", another character, its logout", game.readSettings(), chosen)
+              game = login(disk)
+              game.pass(6)
+            end
+            game = go(game, disk, ours) or game
+            expectEqual(name, game.readSettings(), chosen)
+            expectEqual(name .. ", saved", game.getSaved().ownInteract, nil)
+            expectEqual(name .. ", blocked", game.blocked, 0)
+          end
+        end
+      end
+    end
+  end
+
+  -- One case is lost: such a change, then a session that crashes. Only a logout writes to the disk, so the values from
+  -- before the change are all that is known.
+  local disk = world.newDisk()
+  local game = login(disk)
+  game.pass(6)
+  game.ns.switchNearBeam(true)
+  game.logout()
+  disk.settings[INTERACT] = "3"
+  game = login(disk)
+  game.pass(6)
+  game.crash()
+  game = login(disk)
+  game.pass(6)
+  game.ns.switchNearBeam(false)
+  expectEqual("a change, and a crash in the next session", game.readSettings(), DEFAULTS)
+
+  -- After a crash or a logout in a fight ours are still there. What the player has changed since then stays, and the
+  -- rest goes back.
+  for _, way in ipairs({ "crash", "fight" }) do
+    for _, case in ipairs({
+      { { [INTERACT] = "0" }, "0 0 10 0" }, { { [ARC] = "1" }, "1 0 10 1" },
+      { { [INTERACT] = "1", [ICON] = "0" }, "1 0 10 0" }, { {}, DEFAULTS },
+    }) do
+      disk = world.newDisk()
+      game = login(disk)
+      game.pass(6)
+      game.ns.switchNearBeam(true)
+      game.logout()
+      game = login(disk)
+      game.pass(6)
+      if way == "crash" then
+        game.crash()
+      else
+        game.startFight()
+        game.logout()
+      end
+      for name, value in pairs(case[1]) do disk.settings[name] = value end
+      game = login(disk)
+      game.pass(6)
+      expectEqual("changed after a " .. way .. ", on", game.readSettings(), OURS)
+      game.ns.switchNearBeam(false)
+      expectEqual("changed after a " .. way, game.readSettings(), case[2])
     end
   end
 end
@@ -737,6 +939,41 @@ do
   game.pass(5)
   expectEqual("written by the game after the login", game.readSettings(), OURS)
   expectEqual("written by the game after the login, switch", game.ns.isNearBeamOn(), true)
+end
+
+-- What the page of the options says beside the switch
+do
+  local disk = world.newDisk()
+  local game = login(disk)
+  expectEqual("note at first", game.ns.getNearBeamState(), nil)
+  game.pass(6)
+  game.ns.switchNearBeam(true)
+  expectEqual("note while on", game.ns.getNearBeamState(), "on")
+  local draws = 0
+  function game.ns.drawOptions() draws = draws + 1 end
+  game.set(ARC, "1")
+  expectEqual("note after another setting changed", game.ns.getNearBeamState(), "on")
+  game.set(INTERACT, "1")
+  expectEqual("note after the Interact Key was turned off", game.ns.getNearBeamState(), "keyOff")
+  expectEqual("the page hears of that", draws, 1)
+  game.startFight()
+  game.endFight()
+  expectEqual("note after a fight", game.ns.getNearBeamState(), "keyOff")
+  game.skills = {}
+  expectEqual("note without a profession", game.ns.getNearBeamState(), "noSkill")
+  game.skills = { MINING }
+  expectEqual("note with it again", game.ns.getNearBeamState(), "keyOff")
+  game.logout()
+  game = login(disk)
+  game.pass(6)
+  expectEqual("note after a login", game.ns.getNearBeamState(), nil)
+  for _, isOn in ipairs({ true, false }) do
+    game.ns.switchNearBeam(true)
+    game.set(INTERACT, "0")
+    expectEqual("note once more", game.ns.getNearBeamState(), "keyOff")
+    game.ns.switchNearBeam(isOn)
+    expectEqual("note after a click", game.ns.getNearBeamState(), isOn and "on" or nil)
+  end
 end
 
 -- A character that gathers nothing changes the Interact Key for itself. The others have to keep to that.
@@ -878,12 +1115,15 @@ for _, refused in ipairs({ INTERACT, ICON, RANGE, ARC }) do
   end
 end
 
--- The interface for gamepads is turned on and off while the settings are borrowed.
-do
-  local disk = world.newDisk()
+-- The interface for gamepads is turned on and off while the settings are borrowed, also with an own range above ours.
+for _, own in ipairs({ OWN[1], OWN[3] }) do
+  local disk = world.newDisk(own[2])
   local game = login(disk)
   game.pass(6)
   game.ns.switchNearBeam(true)
+  game.logout() -- from here on it is saved that everything was given back, which is not so after the next logout
+  game = login(disk)
+  game.pass(6)
   local count = #game.writes
   game.hasGamepad = true
   game.fire("CVAR_UPDATE", INTERACT, "1")
@@ -896,9 +1136,9 @@ do
   expectEqual("gamepad, writes at the logout", #game.writes, count)
   game = login(disk)
   game.pass(6)
-  expectEqual("without it again", game.readSettings(), OURS)
+  expectEqual("without it again", game.readSettings(), own[4])
   game.ns.switchNearBeam(false)
-  expectEqual("without it again, off", game.readSettings(), DEFAULTS)
+  expectEqual("without it again, off", game.readSettings(), own[3])
 end
 
 -- A long play of everything that happens, for each of the own values. Whenever the switch is off and nothing waits,
@@ -940,7 +1180,8 @@ do
       end,
       function()
         if disk.saved and disk.saved.ownInteract then
-          game.crash(pick(2) == 1)
+          -- With a range above ours a crash keeps them, see OWN.
+          game.crash(pick(2) == 1 or (tonumber(settings[RANGE]) or 10) > 20.25)
           enter()
         end
       end,

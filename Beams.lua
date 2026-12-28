@@ -1,5 +1,6 @@
 -- Draws the light beams that mark herbs and ore veins in the world: a full one on the plant or vein right by the
--- player, with a ring on the ground, its name below it, and rays if it can give a rare find.
+-- player, with a ring on the ground, its name below it, and rays if it can give a rare find. Also the same beam and the
+-- rays as they stand on the page Gathering of the options, where nothing of them moves.
 -- What gets a beam and when is decided in NearBeam.lua. This file only asks the game for frames and for the time.
 --
 -- The full beam hangs on a nameplate of the game. Never ask the plate, the beam on it or any part of the beam for an
@@ -42,6 +43,11 @@ local RAY = { -- widths as parts of that of the ray
 
 local PICTURES = { herb = "Mobile-Herbalism", ore = "Mobile-Mining" }
 
+-- On the page of the options
+local GAME_ICON, GAME_ICON_SIZE = "Cursor_GatherHerbs_32", 24 -- what the game shows over a herb
+local SAMPLE_ANGLES = { 0, 45, 90, 135, 180, 225, 270, 315 }
+local SAMPLE_RAY_LENGTH, SAMPLE_RAY_WIDTH, SAMPLE_SIGN_SIZE = 10, 3, 9
+
 local GROW_SECONDS, OPEN_SECONDS, OPEN_DELAY = 0.3, 0.3, 0.15
 local OPEN_FROM = 0.3 -- of the size of the rays
 local ALMOST_NOTHING = 0.01 -- of its height, from which the column grows
@@ -79,13 +85,16 @@ local function addMotion(group, kind, seconds, delay)
   return motion
 end
 
--- Returns a frame with rays around its middle, and in its field opening the motion with which they open.
--- count: how many it can show at most
+-- Returns a frame with rays around its middle. count: how many it can show at most
 local function createStar(parent, count)
   local star = createFrame(parent)
   star.rays = {}
   for index = 1, count do star.rays[index] = createLight(star, "BACKGROUND", RAY) end
+  return star
+end
 
+-- Gives a star, in its field opening, the motion with which its rays open.
+local function addOpening(star)
   star.opening = star:CreateAnimationGroup()
   star.opening:SetToFinalAlpha(true) -- see openStar
   local grow = addMotion(star.opening, "Scale", OPEN_SECONDS, OPEN_DELAY)
@@ -96,7 +105,6 @@ local function createStar(parent, count)
   appear:SetEndDelay(OPEN_SECONDS - AT_ONCE) -- it lasts as long as the other one, so that the rays stay
   appear:SetFromAlpha(0)
   appear:SetToAlpha(1)
-  return star
 end
 
 -- Sets every ray each time, also those that are not needed, because the star may have shown others before.
@@ -173,6 +181,29 @@ local function drawLabel(label, name)
   end
 end
 
+-- Returns the column, with its foot on the middle of the parent.
+local function createColumn(parent)
+  local column = createFrame(parent)
+  for index, texture in ipairs(createLight(column, "ARTWORK", COLUMN)) do
+    texture:SetSize(COLUMN[index].width, COLUMN_HEIGHT)
+    texture:SetPoint("BOTTOM", column, "BOTTOM", 0, 0)
+  end
+  column:SetSize(COLUMN[1].width, COLUMN_HEIGHT)
+  column:SetPoint("BOTTOM", parent, "CENTER", 0, 0)
+  return column
+end
+
+-- Returns a frame with the ring, both around the middle of the parent.
+local function createGround(parent)
+  local ground = createFrame(parent)
+  ground:SetPoint("CENTER", parent, "CENTER", 0, 0)
+  local ring = ground:CreateTexture(nil, "BORDER")
+  ring:SetTexture(RING_FILE)
+  ring:SetSize(RING_WIDTH, RING_HEIGHT)
+  ring:SetPoint("CENTER", ground, "CENTER", 0, 0)
+  return ground
+end
+
 local function createFullBeam()
   local beam = createFrame(UIParent)
   beam:Hide()
@@ -181,14 +212,9 @@ local function createFullBeam()
 
   beam.star = createStar(beam, #RAY_ANGLES)
   beam.star:SetPoint("CENTER", beam, "CENTER", 0, SIGN_ABOVE_FOOT)
+  addOpening(beam.star)
 
-  beam.column = createFrame(beam)
-  for index, texture in ipairs(createLight(beam.column, "ARTWORK", COLUMN)) do
-    texture:SetSize(COLUMN[index].width, COLUMN_HEIGHT)
-    texture:SetPoint("BOTTOM", beam.column, "BOTTOM", 0, 0)
-  end
-  beam.column:SetSize(COLUMN[1].width, COLUMN_HEIGHT)
-  beam.column:SetPoint("BOTTOM", beam, "CENTER", 0, 0)
+  beam.column = createColumn(beam)
   beam.growth = beam.column:CreateAnimationGroup()
   local grow = addMotion(beam.growth, "Scale", GROW_SECONDS)
   grow:SetOrigin("BOTTOM", 0, 0)
@@ -198,12 +224,7 @@ local function createFullBeam()
   -- All that fades in while the column grows
   beam.rest = createFrame(beam)
   beam.rest:SetPoint("CENTER", beam, "CENTER", 0, 0)
-  beam.ground = createFrame(beam.rest)
-  beam.ground:SetPoint("CENTER", beam.rest, "CENTER", 0, 0)
-  local ring = beam.ground:CreateTexture(nil, "BORDER")
-  ring:SetTexture(RING_FILE)
-  ring:SetSize(RING_WIDTH, RING_HEIGHT)
-  ring:SetPoint("CENTER", beam.ground, "CENTER", 0, 0)
+  beam.ground = createGround(beam.rest)
   beam.sign = createSign(beam.ground)
   beam.sign:SetPoint("CENTER", beam.ground, "CENTER", 0, SIGN_ABOVE_FOOT)
   beam.label = createLabel(beam.rest)
@@ -256,4 +277,40 @@ function ns.hideFullBeam()
   fullBeam:Hide()
   fullBeam:ClearAllPoints()
   fullBeam:SetParent(UIParent)
+end
+
+-- For the options. Each returns a frame whose middle counts for its place, and neither ever moves nor changes.
+
+-- Not with createFrame: on the level of the box around it, the ground of that box could lie over the sample.
+local function createSample(parent)
+  local sample = CreateFrame("Frame", nil, parent)
+  sample:SetSize(1, 1)
+  return sample
+end
+
+-- A full beam over an ordinary herb, with the game's icon. The middle is its foot. factor: its size, 1 for that in the
+-- world on a screen that is 768 high
+function ns.createFullSample(parent, factor)
+  local sample = createSample(parent)
+  createColumn(sample):SetScale(factor)
+  local ground = createGround(sample)
+  ground:SetScale(factor)
+  local icon = ground:CreateTexture(nil, "OVERLAY")
+  icon:SetAtlas(GAME_ICON)
+  icon:SetSize(GAME_ICON_SIZE, GAME_ICON_SIZE)
+  icon:SetPoint("CENTER", ground, "CENTER", 0, SIGN_ABOVE_FOOT)
+  return sample
+end
+
+-- A small sign with rays on all sides
+function ns.createRaysSample(parent)
+  local sample = createSample(parent)
+  local star = createStar(sample, #SAMPLE_ANGLES)
+  star:SetPoint("CENTER", sample, "CENTER", 0, 0)
+  drawStar(star, SAMPLE_ANGLES, SAMPLE_RAY_LENGTH, SAMPLE_RAY_WIDTH)
+  local sign = createSign(sample)
+  sign:SetPoint("CENTER", sample, "CENTER", 0, 0)
+  sign:SetScale(SAMPLE_SIGN_SIZE / SIGN_SIZE)
+  sign.picture:SetAtlas(PICTURES.herb)
+  return sample
 end

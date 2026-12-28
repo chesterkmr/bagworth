@@ -1,5 +1,5 @@
--- Our two pages in the game's options, Baggregate and below it Price Row: the settings with their previews, the
--- questions of Reset Position and of both Defaults, and the functions that open the pages.
+-- Our three pages in the game's options, Baggregate and below it Price Row and Gathering: the settings with their
+-- previews, the questions of Reset Position and of all Defaults, and the functions that open the first two pages.
 -- Shows what is saved and writes what the player chooses. What the settings do is in the files of the windows.
 
 local addonName, ns = ...
@@ -27,13 +27,22 @@ local SLOT_SIZE, GAP_BETWEEN_SLOTS = 37, 5
 local SAMPLE_PADDING = 14
 local SAMPLE_AMOUNT = 42000
 
+local WIDE_BOX_LEFT, WIDE_BOX_WIDTH = 17, 630 -- of a preview that stands first on its page
+
 -- On the page of the price row
-local ROW_BOX_LEFT, ROW_BOX_WIDTH, ROW_BOX_HEIGHT = 17, 630, 84
+local ROW_BOX_HEIGHT = 84
 local MAX_ROW_HEIGHT = 80 -- with its plate. A higher row gets smaller, so that it fits into its box
 local SIGNS_LEFT, SIGN_COLUMN_WIDTH, SIGN_LINE_HEIGHT = 47, 208, 29
 local SIGNS_IN_COLUMN = 7
 local SIGN_LEFT, SIGN_SCALE = 34, 21 / 24 -- from its box. In the row a sign is 24 wide, and here 21
 local SIGN_NAME_LEFT, SIGN_NAME_WIDTH = 61, 143 -- from the box too
+
+-- In the preview of the page Gathering, from the upper left corner of its box. Those of texts are their left end and
+-- their middle. The right half stays free: the beam over places further away gets it.
+local BEAM_BOX_HEIGHT = 150
+local FULL_BEAM_X, FULL_BEAM_Y, FULL_BEAM_SIZE = 62, 122, 0.7 -- of its foot
+local FULL_TEXT_X, BEAM_HEAD_Y, BEAM_LINE_Y, BEAM_LINE_HEIGHT = 128, 62, 80, 14
+local RAYS_X, RAYS_TEXT_X, RAYS_Y = 172, 188, 134
 
 local ICONS = "Interface\\Icons\\"
 
@@ -69,7 +78,7 @@ end
 
 local RESET_QUESTION = "BAGGREGATE_RESET_POSITION"
 
-local pages = {} -- both, from createPage
+local pages = {} -- all, from createPage
 
 -- Call this after everything that changes what the pages show. Does nothing while none of them is visible.
 function ns.drawOptions()
@@ -329,6 +338,14 @@ local function addButton(page, name, explanation, word, click)
   return row, button
 end
 
+-- Returns the box for a preview that stands first on its page.
+local function addWideBox(page, height)
+  local box = CreateFrame("Frame", nil, page, "TooltipBackdropTemplate")
+  box:SetSize(WIDE_BOX_WIDTH, height)
+  box:SetPoint("TOPLEFT", page, "TOPLEFT", WIDE_BOX_LEFT, -takeRoom(page, height))
+  return box
+end
+
 -- Returns the box for the preview of the setting above.
 local function addPreview(page)
   local row = addRow(page, PREVIEW, PREVIEW_HEIGHT, true)
@@ -536,9 +553,7 @@ local bagItems = {} -- the last list from the bags, for the preview
 
 -- The price row with what is in the bags now, drawn by the same functions as the one above the bags.
 local function addRowPreview()
-  local box = CreateFrame("Frame", nil, rowPage, "TooltipBackdropTemplate")
-  box:SetSize(ROW_BOX_WIDTH, ROW_BOX_HEIGHT)
-  box:SetPoint("TOPLEFT", rowPage, "TOPLEFT", ROW_BOX_LEFT, -takeRoom(rowPage, ROW_BOX_HEIGHT))
+  local box = addWideBox(rowPage, ROW_BOX_HEIGHT)
   local row = ns.createPriceRow(box)
   row:SetPoint("CENTER", box, "CENTER", 0, 0)
 
@@ -626,11 +641,64 @@ rowPage:HookScript("OnHide", function()
   ns.stopBagWatch(rowPage)
 end)
 
+-- The page Gathering from top to bottom
+
+local GATHERING_PAGE = "Gathering"
+local gatheringPage = createPage(GATHERING_PAGE, "BAGGREGATE_GATHERING_DEFAULTS", "The beam is turned off.",
+  function() ns.switchNearBeam(false) end)
+
+-- What the beam looks like and what it means. Nothing in it moves or changes.
+local function addBeamPreview()
+  local box = addWideBox(gatheringPage, BEAM_BOX_HEIGHT)
+  ns.createFullSample(box, FULL_BEAM_SIZE):SetPoint("CENTER", box, "TOPLEFT", FULL_BEAM_X, -FULL_BEAM_Y)
+  ns.createRaysSample(box):SetPoint("CENTER", box, "TOPLEFT", RAYS_X, -RAYS_Y)
+
+  local function addText(font, x, y, text)
+    local fontString = box:CreateFontString(nil, "OVERLAY", font)
+    fontString:SetPoint("LEFT", box, "TOPLEFT", x, -y)
+    fontString:SetText(text)
+  end
+  addText("GameFontNormal", FULL_TEXT_X, BEAM_HEAD_Y, "Full: it's here")
+  addText("GameFontHighlightSmall", FULL_TEXT_X, BEAM_LINE_Y, "On the herb or vein right by you,")
+  addText("GameFontHighlightSmall", FULL_TEXT_X, BEAM_LINE_Y + BEAM_LINE_HEIGHT, "up to about 15 yards away.")
+  addText("GameFontHighlightSmall", RAYS_TEXT_X, RAYS_Y,
+    "With rays: it can give a rare find, such as an Arcane Crystal.")
+end
+
+-- By what ns.getNearBeamState returns
+local NEAR_BEAM_NOTES = {
+  noSkill = "Needs Herbalism or Mining.",
+  on = "The game's Interact Key is on too.",
+  keyOff = "Off, because the Interact Key was turned off.",
+}
+
+addBeamPreview()
+addHeading(gatheringPage, "Light Beams")
+addSwitch(gatheringPage, "Herbs and ore nearby",
+  "Puts a full beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a time: the one "
+    .. "your Interact Key would use.\n\n"
+    .. "While this is on, the game's Interact Key is on too and reaches further, for all your characters. Without a "
+    .. "target, a healing spell can then land on a player near you instead of yourself.\n\n"
+    .. "Turning this off brings your own settings back.",
+  function()
+    local state = ns.getNearBeamState()
+    return ns.isNearBeamOn(), NEAR_BEAM_NOTES[state], state == "noSkill"
+  end,
+  ns.switchNearBeam)
+
+gatheringPage:SetScript("OnEvent", ns.drawOptions)
+gatheringPage:HookScript("OnShow", function()
+  gatheringPage:RegisterEvent("SKILL_LINES_CHANGED") -- the character learns or forgets a profession
+  ns.drawOptions()
+end)
+gatheringPage:HookScript("OnHide", function() gatheringPage:UnregisterEvent("SKILL_LINES_CHANGED") end)
+
 -- The ways to the pages
 
 -- Never the page with a list that the game offers: lists of addons break the search of the options on Forever.
 local mainCategory = Settings.RegisterCanvasLayoutCategory(mainPage, addonName)
 local rowCategory = Settings.RegisterCanvasLayoutSubcategory(mainCategory, rowPage, ROW_PAGE)
+Settings.RegisterCanvasLayoutSubcategory(mainCategory, gatheringPage, GATHERING_PAGE)
 Settings.RegisterAddOnCategory(mainCategory)
 
 -- In a fight the game blocks this for addons, so the chat says it instead. Returns nothing, so that the menu of the
