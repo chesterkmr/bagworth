@@ -32,6 +32,10 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 `v0.0.16-alpha` goes out on the owner's order of 2026-12-27 with "Auction" in place of "TSM" and the source of the prices (looks 5.1 to 5.11 of `name-auction-prices`), and what is open from the earlier versions, not yet confirmed in the game.
 
+`v0.0.17-alpha` goes out on the owner's order of 2026-12-28 with plainer words for the texts in the game (looks 3.1 to 3.6 of `plain-texts`), the saving of sessions whose loot no vendor buys (looks 3.1 to 3.3 of `save-unpriced-sessions`), and what is open from the earlier versions, not yet confirmed in the game.
+
+`v0.0.18-alpha` goes out on the owner's order of 2026-12-28 with the new session at another dungeon (looks 5.1 to 5.4 of `split-sessions-at-dungeons`), and what is open from the earlier versions, not yet confirmed in the game.
+
 ## Blockers before the first release
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), tell `writer`, who decides whether README.md says it.

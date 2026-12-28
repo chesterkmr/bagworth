@@ -1,4 +1,4 @@
-## v0.0.18-alpha (unreleased)
+## v0.0.18-alpha
 
 If you enter another dungeon or raid while a tracker is running, your session is now saved to the history and a new one starts. Before, both dungeons ended up in one session under the name of only one of them, unless you pressed Reset in between.
 
@@ -144,29 +144,5 @@ Reset in the XP tracker now saves your session to a history instead of throwing 
 - Waiting counts too. After an hour in a city and 40 minutes in a dungeon, the session is named after the city. Point at it to see up to three places with their times.
 - Sessions from before the update have no signs and no places. That includes one that's running or paused while you update.
 - If the game crashes, the sessions you saved since your last login or `/reload` are lost, in both histories.
-
-Restart the game after the update.
-
-## v0.0.7-alpha
-
-When you point at a row of the bag panel, its items now stand out in your open bags and the other slots go dark. Before, neither could be seen.
-
-- A small button with a gold coin at the top of your bags, left of the X, now opens and closes the bag panel.
-- If you open or close the panel with the coin, it stays that way until you close your last bag. After that, "Open with the bags" applies again, so switch that option off if you want the panel to stay closed.
-- With separate bags the coin is only on the backpack, and with an addon that replaces the game's bags there is none. The sticks of a controller skip it. `/baggregate` works in all of these cases.
-- The panel stays open or closed, as you left it, when you swap a bag or switch between combined and separate bags.
-- If no side of the bags has room, for example with the bank open, the panel still covers their top, but the coin and the X usually stay free now. If it does cover the coin, close it with Escape or `/baggregate`.
-
-Restart the game after the update.
-
-## v0.0.6-alpha
-
-Baggregate has its own page in the game's options now, under AddOns. A right-click on Baggregate at the minimap opens it, and no longer the XP tracker. To open that, use the XP button on the bag panel or `/baggregate xp`.
-
-- `/baggregate options` and the last entry in the Filter menu open the page too.
-- You can stop the bag panel from opening with your bags, choose how items stand out when you point at a row, and set the text size of the panel, the trackers and the history.
-- You can switch off each tracker for the character you're playing. What you loot or gain in XP during that time is never added later. A session you had is paused and kept, and once the tracker is on again, it waits for you to press Resume.
-- Reset Position puts the windows back to where they stood at first. It asks first, because the places you chose are lost.
-- When you close the game's options, the game also closes your bags, the bag panel and the history.
 
 Restart the game after the update.
