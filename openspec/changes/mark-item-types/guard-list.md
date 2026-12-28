@@ -10,6 +10,8 @@ Item numbers that never count as left over, whatever rule A, B or C says (decisi
 
 **Credit,** also in the file and in README.md: "Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0. Reduced to the numbers of items that several quests name, or that start a daily or weekly quest."
 
+**License,** read on 2026-12-28 in `README.md`, section "License", and in `LICENSE` of that repository: CC BY 4.0. The data may be used for anything, also commercially and in closed source, with the credit "Data from Efficient Games, licensed under CC BY 4.0". Whoever changed the data has to say so.
+
 **Added by hand, 5 numbers** that the count does not find and that are needed all the same: 6766 Flayed Demon Skin (drops for one quest and starts another, which only the client's item table tells), 9240 Mallet of Zul'Farrak, 11000 Shadowforge Key, 16309 Drakefire Amulet and 21100 Coin of Ancestry (needed without a quest that names them twice).
 
 | Rule | Items it could mark, by the client's item tables | Of these in this group |

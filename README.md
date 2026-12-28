@@ -111,8 +111,8 @@ luacheck .
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE), except for the item numbers in `GuardList.lua`.
+
+Those numbers are data from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They come from [this dataset](https://github.com/JIVESCORP/eg-link-output-wowf) and were reduced to items that several quests name or that start a daily or weekly quest, and five numbers were added by hand.
 
 The auction prices are [pricing data from TradeSkillMaster](https://tradeskillmaster.com). Baggregate is neither from TradeSkillMaster nor endorsed by it.
-
-The item numbers in `GuardList.lua` are data from [Efficient Games](https://efficient.games), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They were reduced to items that several quests name or that start a daily or weekly quest, and five numbers were added by hand.

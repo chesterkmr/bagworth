@@ -5,7 +5,7 @@
 --
 -- Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0
 -- (https://creativecommons.org/licenses/by/4.0/). Reduced to the numbers of items that several quests name, or that
--- start a daily or weekly quest.
+-- start a daily or weekly quest. The dataset: https://github.com/JIVESCORP/eg-link-output-wowf
 
 local _, ns = ...
 
