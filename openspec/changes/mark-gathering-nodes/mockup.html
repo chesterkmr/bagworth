@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: mark-gathering-nodes, mockup to try</title>
+<style>
+/* One CSS pixel is one UI unit, except in a picture that is wider than the window. */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 20px 48px; max-width: 1500px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 0 0 2px; } p { margin: 0 0 10px; max-width: 980px; }
+section { margin-top: 40px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.deal { display: flex; gap: 26px; margin-top: 16px; } .deal div { flex: 1; background: #fff; border-radius: 6px; padding: 12px 16px; } .deal h3 { font-size: 15px; margin: 0 0 4px; } .deal ul { margin: 0; padding-left: 18px; } .deal li { margin: 3px 0; }
+.stage { background: #3f4a41; border-radius: 6px; padding: 14px; display: flex; flex-wrap: wrap; gap: 24px 16px; align-items: flex-start; }
+.stage.scene { display: block; max-width: 1393px; }
+#screen { overflow: hidden; } #screen.real { overflow-x: auto; } #live { width: 100%; aspect-ratio: 1365 / 768; } #screen.real #live { width: 1365px; max-width: none; }
+figure { margin: 0; max-width: 100%; } canvas { display: block; max-width: 100%; }
+figcaption { font: 600 13px/1.35 system-ui, sans-serif; color: #fff; margin-top: 8px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; color: #e6e9e2; }
+.guess { font-style: normal; color: #ffd98a; }
+.pair { display: flex; gap: 8px; align-items: flex-start; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 10px; align-items: center; font: 600 13px system-ui, sans-serif; }
+.controls span { display: inline-flex; gap: 4px; align-items: center; }
+.controls button { font: inherit; padding: 5px 10px; border: 1px solid #a79f92; background: #fff; color: #2a2520; border-radius: 4px; cursor: pointer; }
+.controls button[aria-pressed=true] { background: #2a4d63; border-color: #2a4d63; color: #fff; }
+.far-near { max-width: 1365px; margin: 12px 14px; } .far-near output { font: 700 22px system-ui, sans-serif; }
+.far-near input { display: block; width: 100%; margin: 6px 0 2px; accent-color: #2a4d63; }
+.zones { display: flex; font: 600 12px/1 system-ui, sans-serif; text-align: center; } .zones b { padding: 6px 0; min-width: 0; overflow: hidden; white-space: nowrap; }
+.zones .full { background: #ffd100; } .zones .hollow { background: repeating-linear-gradient(90deg, #ffe88a 0 8px, #f6eecb 8px 16px); } .zones .none { background: #cfc8bc; }
+#says { min-height: 66px; background: #fff; padding: 10px 14px; margin: 10px 0 0; max-width: 1393px; font-size: 15px; }
+.size { display: flex; gap: 12px; align-items: center; margin: 0 0 10px; min-height: 30px; } .size p { margin: 0; font-weight: 400; }
+.gray canvas { filter: grayscale(1); }
+.over { position: relative; width: 920px; max-width: 100%; } .over button { position: absolute; border: 0; padding: 0; background: none; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid #27bfff; }
+.col { display: flex; flex: 1 1 290px; flex-wrap: wrap; gap: 22px 16px; }
+.notes li { margin: 4px 0; max-width: 1000px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Baggregate: light beams for herbs, ore and fishing pools</h1>
+  <p>Change <code>mark-gathering-nodes</code>. This page shows what you would see in the game, from how far, and what you would not get. The exact numbers are in <code>build-sheet.md</code>, the sources in <code>research.md</code>. One pixel here is one unit of the interface. Only a picture that is wider than your window is shrunk. The large scene, a whole Full HD screen, says by how much, and a button shows it in real size.</p>
+  <p class="warn"><b>This is an approximation, drawn by hand.</b> The game's world, art, icons and fonts look different. Nothing here was tried in the game. What is only a guess is marked <b>Guess</b> beside the picture. Cyan lines and words are notes of this page and never appear in the game.</p>
+  <div class="deal">
+    <div><h3>What you get</h3><ul>
+      <li><b>A full beam, up to about 15 yards:</b> it stands exactly on the herb or ore vein, on slopes too.</li>
+      <li><b>A hollow beam, from there up to 200 yards:</b> it hangs over a place where something grew before.</li>
+      <li>One beam at a time, and the name of what it means.</li></ul></div>
+    <div><h3>What you don't get</h3><ul>
+      <li>A radar. The game keeps the dots of the minimap to itself since November. Whether a far herb is up, no addon can know.</li>
+      <li>Beams over everything in sight, the exact height from far away, or a beam close to a fishing pool.</li>
+      <li>Anything far away on the first day. The hollow beam needs places, and you collect them by gathering.</li></ul></div>
+  </div>
+</header>
+
+<section>
+  <h2>Try it</h2>
+  <p>Drag the distance, or let the character walk there. Watch the switch at about 15 yards. Then change the ground, or let somebody else pick the herb first.</p>
+  <div class="far-near">
+    <output id="yards" for="distance"></output>
+    <input id="distance" type="range" min="0" max="1000" step="1" aria-label="Distance to the place in yards">
+    <div class="zones" id="zones"></div>
+  </div>
+  <div class="controls" id="controls"></div>
+  <div class="controls size"><p id="size"></p><button type="button" id="real"></button></div>
+  <div class="stage scene"><div id="screen"><canvas id="live" role="img" aria-label="The scene in the game at the chosen distance"></canvas></div></div>
+  <p id="says" aria-live="polite"></p>
+</section>
+<main id="page"></main>
+
+<script>
+"use strict";
+const SHARP = Math.min(globalThis.devicePixelRatio || 1, 2); // pixels of the screen for one unit
+// ==== the camera: guesses, apart from the 90 degrees, which are the client's default (cameraFov) ====
+const W = 1365, H = 768, MID = W / 2, FOCUS = MID, HORIZON = 250; // FOCUS: 90 degrees across
+const BACK = 11.6, EYE = 4.9; // how far the camera is behind the character and above its feet, in yards
+// ==== the rules of the beams, in yards ====
+const FULL_TO = 15.5, HOLLOW_TO = 200, POOL_FROM = 20, SLOPE = .13;
+
+const GOLD = [255, 209, 0], WHITE = [255, 255, 255], BLACK = [0, 0, 0], NOTE = "#5ff2ff";
+const hex = text => [1, 3, 5].map(at => parseInt(text.slice(at, at + 2), 16));
+const mix = (a, b, t) => a.map((value, index) => value + (b[index] - value) * t);
+const css = (c, a = 1) => `rgba(${c.map(Math.round).join(",")},${+a.toFixed(3)})`;
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const chance = (a, b, salt = 0) => { let t = Math.imul(a + 911, 374761393) + Math.imul(b + 577, 668265263) + Math.imul(salt + 3, 1274126177) | 0; t = Math.imul(t ^ t >>> 13, 1274126177); return ((t ^ t >>> 16) >>> 0) / 4294967296; };
+
+// ==== text, as wide as in the game: widths from the screenshots measured for the other mockups ====
+const LETTERS = { " ": 278, "\"": 355, "'": 191, "(": 333, ")": 333, ",": 278, "-": 333, ".": 278, ":": 278, "/": 278, A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611, c: 500, f: 278, i: 222, j: 222, k: 500, l: 222, m: 833, r: 333, s: 500, t: 278, v: 500, w: 722, x: 500, y: 500, z: 500 };
+const wide = (text, size) => [...text].reduce((sum, sign) => sum + (LETTERS[sign] ?? 580), 0) / 1000 * size * 1.1;
+const FONT = '"Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif';
+// y: the base line. a: "l", "c" or "r"
+function say(c, text, x, y, o = {}) {
+  const size = o.size ?? 12, w = wide(text, size), left = o.a === "c" ? x - w / 2 : o.a === "r" ? x - w : x;
+  c.save(); c.font = `600 ${size}px ${FONT}`; c.textAlign = "left"; c.textBaseline = "alphabetic";
+  c.translate(left, y); c.scale(w / c.measureText(text).width, 1);
+  c.fillStyle = "#000"; c.fillText(text, 1, 1); c.fillStyle = o.color ?? "#fff"; c.fillText(text, 0, 0); c.restore();
+  return w;
+}
+function wrap(text, size, width) {
+  const lines = [];
+  text.split("\n").forEach(part => { let line = ""; part.split(" ").forEach(word => { const longer = line ? line + " " + word : word; if (wide(longer, size) > width && line) { lines.push(line); line = word; } else line = longer; }); lines.push(line); });
+  return lines;
+}
+
+// ==== shapes ====
+const shape = (c, points, fill) => { c.beginPath(); points.forEach(([x, y], index) => index ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); };
+const blob = (c, x, y, rx, ry, fill) => { c.beginPath(); c.ellipse(x, y, Math.max(rx, .3), Math.max(ry, .3), 0, 0, 7); c.fillStyle = fill; c.fill(); };
+const box = (c, x, y, w, h, fill) => { c.fillStyle = fill; c.fillRect(x, y, w, h); };
+const edge = (c, x, y, w, h, color, thick = 1) => { c.strokeStyle = color; c.lineWidth = thick; c.strokeRect(x + thick / 2, y + thick / 2, w - thick, h - thick); };
+const line = (c, points, color, thick, dash = []) => { c.beginPath(); points.forEach(([x, y], index) => index ? c.lineTo(x, y) : c.moveTo(x, y)); c.setLineDash(dash); c.strokeStyle = color; c.lineWidth = thick; c.lineCap = "round"; c.lineJoin = "round"; c.stroke(); c.setLineDash([]); };
+const down = (c, y0, y1, stops) => { const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach(([at, color]) => g.addColorStop(at, color)); return g; };
+const across = (c, x0, x1, stops) => { const g = c.createLinearGradient(x0, 0, x1, 0); stops.forEach(([at, color]) => g.addColorStop(at, color)); return g; };
+
+// ==== the land ====
+const land = (sky, peaks, near, far, tree, tuft, haze) => ({ sky, peaks: peaks.map(hex), near: hex(near), far: hex(far), tree: tree.map(hex), tuft: tuft.map(hex), haze: hex(haze) });
+const LANDS = {
+  meadow: land(["#6f9fc4", "#b9d0d6", "#e3e5d2"], ["#91a9b6", "#7f9a92"], "#59763a", "#98a87c", ["#33522b", "#4b7038", "#6a8d47"], ["#75994a", "#4c6b33", "#8cab5a"], "#a9b9ad"),
+  sand: land(["#7eb0d0", "#cfdcd5", "#f1e3c0"], ["#b49a80", "#c0a47c"], "#c49a5c", "#dcc395", ["#5d6b35", "#77853f", "#98a352"], ["#a58145", "#8f8a45", "#d7b679"], "#dccfb0"),
+  snow: land(["#8fb0c9", "#cfdde6", "#eef2f4"], ["#a9bccb", "#bccbd6"], "#dfe8ee", "#edf2f5", ["#33504a", "#4c6b62", "#dbe6ea"], ["#c3d1da", "#f7fafc", "#a9bac6"], "#dfe8ee"),
+  dusk: land(["#4a4f7d", "#a8718a", "#efb37c"], ["#6d5b7c", "#5f5a70"], "#4c5636", "#7d7565", ["#262f2a", "#3b4633", "#595c3c"], ["#626b3c", "#3c452c", "#7c7c4a"], "#94808a"),
+  night: land(["#0b1430", "#1a2a4d", "#2c4162"], ["#1b2a45", "#18263c"], "#16261f", "#22364a", ["#0b1716", "#12231f", "#1c332a"], ["#1f3529", "#11201a", "#2a4636"], "#1f3049"),
+};
+
+// The place is at 0, 0 of the world, the character d yards before it, a little to the left of the straight way.
+// o: d, kind, land, ground, yaw, grown, lake, town, trees (more of them), things (what else stands there)
+function look(o) {
+  const lat = 3.2 + .06 * o.d, px = -lat, pz = -Math.sqrt(Math.max(o.d * o.d - lat * lat, 1)), yaw = o.yaw ?? 0, sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const height = (x, z) => {
+    let h = .2 * Math.sin(x * .13 + 1.3) * Math.cos(z * .09) + 19 * smooth((z - 140) / 190) * (.75 + .25 * Math.sin(x * .021 + 2));
+    if (o.ground === "up") h += SLOPE * clamp(z, -260, 60);
+    if (o.ground === "hill") h += 9 * Math.exp(-(((z + 34) / 12) ** 2)) * (.88 + .12 * Math.cos(x * .05));
+    if (o.lake && z > -14 && z < 105) h = -.35;
+    return h;
+  };
+  const foot = height(px, pz), eye = Math.max(foot + EYE, height(px - sin * BACK, pz - cos * BACK) + 2.4);
+  const see = (x, z, h) => { const dx = x - px, dz = z - pz, depth = dx * sin + dz * cos + BACK, side = dx * cos - dz * sin, s = FOCUS / depth; return { x: MID + side * s, y: HORIZON + (eye - h) * s, s, depth }; };
+  const at = (side, depth) => { const ahead = depth - BACK; return [px + side * cos + ahead * sin, pz - side * sin + ahead * cos]; };
+  return { px, pz, foot, eye, height, see, at, isWater: (x, z) => o.lake && z > -14 && z < 105 };
+}
+
+function drawLand(c, o, part) {
+  const L = LANDS[o.land ?? "meadow"], v = look(o), hazy = (color, depth, most = .8) => mix(color, L.haze, most * (1 - Math.exp(-depth / 170)));
+  box(c, 0, 0, W, H, down(c, 0, HORIZON + 24, [[0, L.sky[0]], [.62, L.sky[1]], [1, L.sky[2]]]));
+  L.peaks.forEach((color, row) => { const top = []; for (let x = -20; x <= W + 20; x += 35) top.push([x, HORIZON - (row ? 34 : 62) + Math.sin(x * (row ? .011 : .007) + row * 2 + (o.yaw ?? 0) * 3) * (row ? 13 : 26) + Math.sin(x * .031 + row) * 7]); shape(c, [...top, [W + 20, H], [-20, H]], css(color)); });
+
+  const things = [], add = (depth, draw) => things.push({ depth, draw });
+  const inSight = (p, room) => p.depth > 5.5 && p.x > part.x - room && p.x < part.x + part.w + room;
+  for (let gx = -13; gx <= 13; gx++) for (let gz = -18; gz <= 12; gz++) { // trees, never on the way to the place
+    const x = gx * 16 + (chance(gx, gz, 1) - .5) * 13, z = gz * 16 + (chance(gx, gz, 2) - .5) * 13, way = z < 6 ? -(3.2 - .06 * z) : 0;
+    if (chance(gx, gz, 3) > .42 || Math.abs(x - way) < 11 + Math.max(0, -z) * .05 || v.isWater(x, z) || o.town && Math.abs(x) < 45) continue;
+    const p = v.see(x, z, v.height(x, z) - .2); if (inSight(p, 8 * p.s)) add(p.depth, () => tree(c, p.x, p.y, p.s, chance(gx, gz, 4), L.tree.map(color => hazy(color, p.depth))));
+  }
+  (o.trees ?? []).forEach(([x, z, size = 1], index) => { const p = v.see(x, z, v.height(x, z) - .2); add(p.depth, () => tree(c, p.x, p.y, p.s * size, .3 + index * .2, L.tree.map(color => hazy(color, p.depth)))); });
+  const [cx, cz] = v.at(0, 60);
+  for (let gx = -14; gx <= 14; gx++) for (let gz = -10; gz <= 16; gz++) { // light and dark patches
+    const ix = Math.round(cx / 13) + gx, iz = Math.round(cz / 13) + gz, x = ix * 13 + chance(ix, iz, 5) * 11, z = iz * 13 + chance(ix, iz, 6) * 11, r = 3 + 5 * chance(ix, iz, 7);
+    const p = v.see(x, z, v.height(x, z)), a = v.see(x, z - r * .6, v.height(x, z - r * .6)), b = v.see(x, z + r * .6, v.height(x, z + r * .6));
+    if (a.depth < 5.5 || !inSight(p, r * p.s)) continue;
+    const light = chance(ix, iz, 8) > .5, wet = v.isWater(x, z);
+    add(a.depth, () => blob(c, p.x, (a.y + b.y) / 2, r * p.s, Math.max(.5, (a.y - b.y) / 2), css(wet ? WHITE : light ? L.tuft[2] : L.tuft[1], (wet ? .07 : .26) * Math.exp(-p.depth / 190))));
+  }
+  const [nx, nz] = v.at(0, 24);
+  for (let gx = -24; gx <= 24; gx++) for (let gz = -14; gz <= 18; gz++) { // grass
+    const ix = Math.round(nx / 1.7) + gx, iz = Math.round(nz / 1.7) + gz, x = (ix + chance(ix, iz, 9)) * 1.7, z = (iz + chance(ix, iz, 10)) * 1.7;
+    if (o.town || v.isWater(x, z) || chance(ix, iz, 12) > .7) continue;
+    const p = v.see(x, z, v.height(x, z)), s = p.s * (.3 + .4 * chance(ix, iz, 11)); if (p.depth > 44 || !inSight(p, 20)) continue;
+    add(p.depth, () => { const lean = chance(ix, iz, 13) - .5; [-1, 0, 1].forEach(side => line(c, [[p.x + side * s * .12, p.y], [p.x + side * s * .42 + lean * s * .3, p.y - s * (side ? .62 : .9)]], css(hazy(L.tuft[side + 1], p.depth), .85), clamp(s * .09, .6, 2.4))); });
+  }
+  const put = (x, z, draw) => { const p = v.see(x, z, v.height(x, z)); if (p.depth > 5.5) add(p.depth, () => draw(p)); };
+  if (o.grown !== false && o.d <= 340) put(0, 0, p => NODES[o.kind ?? "herb"](c, p.x, p.y, p.s, hazy, p.depth));
+  (o.things ?? []).forEach(([what, x, z]) => put(x, z, p => (NODES[what] ?? OTHERS[what])(c, p.x, p.y, p.s, hazy, p.depth)));
+
+  things.sort((a, b) => b.depth - a.depth);
+  const columns = []; for (let x = Math.max(part.x - 10, -10); x < part.x + part.w + 62; x += 52) columns.push(x);
+  const edgeAt = depth => columns.map(x => { const [wx, wz] = v.at((x - MID) * depth / FOCUS, depth), h = v.height(wx, wz); return [x, HORIZON + (v.eye - h) * FOCUS / depth]; });
+  let next = 0, far = edgeAt(430);
+  for (let depth = 430; depth > 5.6; depth /= 1.055) { // from far to near, so that hills hide what is behind them
+    const nearer = depth / 1.055, near = edgeAt(nearer), [mx, mz] = v.at(0, (depth + nearer) / 2), rise = (v.height(...v.at(0, depth + 1)) - v.height(...v.at(0, depth - 1))) / 2;
+    const wet = v.isWater(mx, mz), ground = o.town ? hex("#8a8072") : mix(L.near, L.far, 1 - Math.exp(-depth / 120)), color = wet ? mix(hex("#2f6480"), L.haze, .75 * (1 - Math.exp(-depth / 90))) : mix(ground, rise > 0 ? WHITE : BLACK, clamp(Math.abs(rise) * .55, 0, .34));
+    shape(c, [...far, ...near.map(([x, y], index) => [x, Math.max(y, far[index][1]) + 2]).reverse()], css(color)); far = near;
+    while (next < things.length && things[next].depth >= nearer) things[next++].draw();
+  }
+  while (next < things.length) things[next++].draw();
+  const you = v.see(v.px, v.pz, v.foot); hero(c, you.x, you.y, you.s);
+  return v;
+}
+
+function tree(c, x, y, s, seed, [dark, middle, light]) {
+  const h = (10.5 + 5 * seed) * s, r = (3.1 + 1.3 * seed) * s, lean = (seed - .5) * s;
+  if (s > 1.6) shape(c, [[x - .42 * s, y + .1 * s], [x - .2 * s + lean, y - h * .6], [x + .2 * s + lean, y - h * .6], [x + .45 * s, y + .1 * s]], css(mix(dark, [92, 66, 44], .6)));
+  const crown = [[0, -.5, 1.02], [-.72, -.52, .7], [.74, -.55, .72], [-.38, -.76, .78], [.42, -.78, .74], [0, -.9, .62]];
+  crown.forEach(([dx, dy, k]) => blob(c, x + lean + dx * r, y + dy * h, k * r, k * r * .86, css(dark)));
+  if (s < 1.2) return;
+  crown.forEach(([dx, dy, k]) => blob(c, x + lean + (dx - .1) * r, y + dy * h - .12 * r, k * r * .78, k * r * .62, css(middle)));
+  crown.slice(1).forEach(([dx, dy, k]) => blob(c, x + lean + (dx - .22) * r, y + dy * h - .3 * r, k * r * .44, k * r * .3, css(light, .9)));
+}
+
+// What grows. s: units for one yard
+const NODES = {
+  herb(c, x, y, s) {
+    const g = [58, 104, 44], leaf = (a, l) => { const tx = x + Math.cos(a) * l * s, ty = y - Math.sin(a) * l * s * .8; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (tx - x) * .4 - (ty - y) * .3, y + (ty - y) * .8, tx, ty); c.quadraticCurveTo(x + (tx - x) * .7 + (ty - y) * .22, y + (ty - y) * .3, x, y); c.fillStyle = css(mix(g, [120, 160, 80], Math.sin(a) * .6)); c.fill(); };
+    if (s > 7) [.25, .7, 1.3, 1.9, 2.5, 2.9].forEach((a, i) => leaf(a, i % 2 ? .5 : .62)); else blob(c, x, y - .2 * s, .5 * s, .3 * s, css(g));
+    [[-.36, .72], [.02, .95], [.36, .66], [.18, .5]].forEach(([dx, dy]) => { const fx = x + dx * s, fy = y - dy * s, r = Math.max(.13 * s, .7);
+      if (s > 7) { line(c, [[x + dx * s * .3, y - .1 * s], [fx, fy]], css(g), Math.max(.6, s * .035)); for (let i = 0; i < 5; i++) blob(c, fx + Math.cos(i * 1.257) * r * .8, fy + Math.sin(i * 1.257) * r * .7, r * .62, r * .55, "#f7f1e6"); blob(c, fx, fy, r * .42, r * .38, "#eebf3f"); } else blob(c, fx, fy, r, r, "#f3eee2"); });
+  },
+  ore(c, x, y, s) {
+    const at = list => list.map(([dx, dy]) => [x + dx * s, y - dy * s]);
+    blob(c, x, y, 1.25 * s, .22 * s, "rgba(0,0,0,.25)");
+    shape(c, at([[-1.1, 0], [-1, .6], [-.5, 1.15], [.1, 1.4], [.65, 1.1], [1.1, .5], [1.15, 0]]), "#6f6a64"); shape(c, at([[-1, .6], [-.5, 1.15], [.1, 1.4], [-.1, .7], [-.6, .35]]), "#918b82"); shape(c, at([[.1, 1.4], [.65, 1.1], [1.1, .5], [.35, .45], [-.1, .7]]), "#7d776f");
+    [[-.6, .62, .16], [-.15, 1, .2], [.3, .75, .15], [.62, .42, .18], [-.35, .3, .13], [.1, .32, .12]].forEach(([dx, dy, r]) => { blob(c, x + dx * s, y - dy * s, r * s, r * s * .7, "#c8743c"); blob(c, x + (dx - .03) * s, y - (dy + .04) * s, r * s * .5, r * s * .3, "#f0b27a"); });
+  },
+  pool(c, x, y, s) {
+    const flat = clamp(4.9 * s / FOCUS, .1, .4); blob(c, x, y, 2.6 * s, Math.max(1.4, 2.6 * s * flat), "rgba(190,226,232,.5)"); blob(c, x, y, 1.9 * s, Math.max(1, 1.9 * s * flat), "rgba(36,92,118,.6)");
+    if (s > 4) [[-1, .1], [.7, -.3], [.1, .5]].forEach(([dx, dy]) => shape(c, [[x + (dx - .35) * s, y + dy * s * flat * 2], [x + dx * s, y + dy * s * flat * 2 - .32 * s], [x + (dx + .3) * s, y + dy * s * flat * 2 - .05 * s]], "#cfe3e6"));
+  },
+};
+const OTHERS = {
+  cactus(c, x, y, s) { [[0, .5, .42, .55], [-.4, 1.05, .32, .42], [.42, 1.1, .34, .45], [.05, 1.4, .28, .36]].forEach(([dx, dy, rx, ry]) => { blob(c, x + dx * s, y - dy * s, rx * s, ry * s, "#49703c"); blob(c, x + (dx - .08) * s, y - (dy + .08) * s, rx * s * .6, ry * s * .6, "#6b9350"); }); [[-.5, 1.5], [.35, 1.6], [.6, 1.45], [.05, 1.8]].forEach(([dx, dy]) => blob(c, x + dx * s, y - dy * s, .1 * s, .13 * s, "#c8344a")); },
+  boar(c, x, y, s) { blob(c, x, y, 1.1 * s, .2 * s, "rgba(0,0,0,.3)"); [-.6, -.3, .35, .62].forEach(dx => box(c, x + dx * s - .08 * s, y - .5 * s, .17 * s, .5 * s, "#3d2b22")); blob(c, x, y - .72 * s, .95 * s, .46 * s, "#5b4131"); blob(c, x - .85 * s, y - .72 * s, .4 * s, .33 * s, "#4d3629"); shape(c, [[x - 1.15 * s, y - .62 * s], [x - 1.36 * s, y - .86 * s], [x - 1.05 * s, y - .7 * s]], "#efe6cf"); shape(c, [[x - .7 * s, y - 1.12 * s], [x + .5 * s, y - 1.3 * s], [x + .8 * s, y - 1 * s]], "#38271f"); blob(c, x - .98 * s, y - .8 * s, .045 * s, .045 * s, "#ff5d3a"); },
+  house(c, x, y, s) { const at = list => list.map(([dx, dy]) => [x + dx * s, y - dy * s]); shape(c, at([[-4, 0], [-4, 4.2], [4, 4.2], [4, 0]]), "#c9b490"); [-4, -1.4, 1.2, 3.7].forEach(dx => shape(c, at([[dx, 0], [dx, 4.2], [dx + .3, 4.2], [dx + .3, 0]]), "#5a3e28")); shape(c, at([[-.9, 0], [-.9, 2.4], [.9, 2.4], [.9, 0]]), "#4a2f1c"); shape(c, at([[2, 1.6], [2, 2.9], [3.2, 2.9], [3.2, 1.6]]), "#f0c25c"); shape(c, at([[-4.9, 4], [-2.6, 8], [2.6, 8], [4.9, 4]]), "#8a3d2b"); shape(c, at([[-4.9, 4], [-4.6, 4.5], [4.6, 4.5], [4.9, 4]]), "#6b2c20"); },
+};
+function hero(c, x, y, s) {
+  const at = list => list.map(([dx, dy]) => [x + dx * s, y - dy * s]);
+  blob(c, x, y, .62 * s, .16 * s, "rgba(0,0,0,.32)");
+  shape(c, at([[-.27, 0], [-.24, .75], [-.03, .75], [-.05, 0]]), "#3b2c22"); shape(c, at([[.05, 0], [.03, .75], [.24, .75], [.28, 0]]), "#33261d");
+  shape(c, at([[-.33, 1.5], [-.55, 1.15], [-.53, .82], [-.4, .82], [-.3, 1.2]]), "#5d4a37"); shape(c, at([[.33, 1.5], [.55, 1.15], [.53, .82], [.4, .82], [.3, 1.2]]), "#4f3f2f");
+  shape(c, at([[-.36, 1.55], [-.47, .42], [-.15, .36], [.16, .38], [.46, .43], [.36, 1.55]]), "#74322b"); shape(c, at([[-.36, 1.55], [-.47, .42], [-.22, .37], [-.08, 1.58]]), "#8d4136"); shape(c, at([[-.38, 1.45], [-.2, 1.63], [.2, 1.63], [.38, 1.45], [0, 1.36]]), "#8c7f6c");
+  blob(c, x, y - 1.8 * s, .17 * s, .2 * s, "#5a3a20"); blob(c, x - .03 * s, y - 1.85 * s, .11 * s, .11 * s, "#77512f");
+}
+
+// ==== pictures inside the signs, drawn by hand. The game's art is named in the build sheet. r: half their size ====
+const PICTURES = {
+  leaf(c, x, y, r) { c.beginPath(); c.moveTo(x - r * .75, y + r * .8); c.quadraticCurveTo(x - r * .9, y - r * .6, x + r * .8, y - r * .85); c.quadraticCurveTo(x + r * .85, y + r * .75, x - r * .45, y + r * .55); c.closePath(); c.fillStyle = "#8fd05c"; c.fill(); line(c, [[x - r * .85, y + r * .9], [x + r * .45, y - r * .5]], "#2f5a25", Math.max(.9, r * .16)); },
+  pick(c, x, y, r) { line(c, [[x - r * .7, y + r * .85], [x + r * .4, y - r * .45]], "#b98549", Math.max(1.6, r * .28)); c.beginPath(); c.moveTo(x - r * .7, y - r * .55); c.quadraticCurveTo(x + r * .4, y - r * 1.15, x + r * .95, y + r * .6); c.quadraticCurveTo(x + r * .35, y - r * .35, x - r * .7, y - r * .55); c.fillStyle = "#dfe5ea"; c.fill(); },
+  fish(c, x, y, r) { blob(c, x - r * .15, y, r * .72, r * .42, "#8fc6e6"); shape(c, [[x + r * .4, y], [x + r * .95, y - r * .5], [x + r * .95, y + r * .5]], "#8fc6e6"); blob(c, x - r * .5, y - r * .1, r * .1, r * .1, "#0d2230"); },
+  gear(c, x, y, r) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line(c, [[x + Math.cos(a) * r * .5, y + Math.sin(a) * r * .5], [x + Math.cos(a) * r * .9, y + Math.sin(a) * r * .9]], "#d9b45a", r * .32); } blob(c, x, y, r * .62, r * .62, "#d9b45a"); blob(c, x, y, r * .26, r * .26, "#33260f"); },
+};
+const KINDS = { herb: { name: "Peacebloom", picture: "leaf", word: "herb" }, ore: { name: "Copper Vein", picture: "pick", word: "vein" }, pool: { name: "Oily Blackmouth School", picture: "fish", word: "pool" } };
+
+// ==== the beams, drawn as one stretched soft picture would look in the game ====
+// profile: how strong it is from the middle (0) to the edge (1). stops: strength from top to bottom
+function light(c, x, top, w, h, color, alpha, profile, stops) {
+  const { a: sharp, e: from } = c.getTransform(), n = Math.ceil(w * sharp), step = 1 / sharp, left = (Math.round((x - w / 2) * sharp + from) - from) / sharp; // one strip for each pixel, or seams would show
+  c.save(); c.fillStyle = down(c, top, top + h, stops.map(([at, a]) => [at, css(color, a)]));
+  for (let i = 0; i < n; i++) { const a = alpha * profile(Math.abs((i + .5) / n * 2 - 1)); if (a > .01) { c.globalAlpha = Math.min(1, a); c.fillRect(left + i * step, top, step, h); } }
+  c.restore();
+}
+const bell = u => (1 - u * u) ** 1.5, rails = u => Math.exp(-(((u - .74) / .17) ** 2)) + (u < .74 ? .1 : 0);
+const RISING = [[0, 0], [.4, .55], [.68, 1], [.8, .85], [1, .14]], HANGING = [[0, 1], [.5, .85], [.82, .35], [1, 0]];
+const oval = (c, x, y, rx, ry, color, thick) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.strokeStyle = color; c.lineWidth = thick; c.stroke(); };
+const star = (c, x, y, r, a) => { shape(c, [[x, y - r], [x + r * .2, y - r * .2], [x + r, y], [x + r * .2, y + r * .2], [x, y + r], [x - r * .2, y + r * .2], [x - r, y], [x - r * .2, y - r * .2]], css([255, 236, 160], a)); };
+
+const hollowHeight = d => clamp(8400 / (d + 12), 48, 150), hollowWidth = d => clamp(hollowHeight(d) * .16, 10, 22);
+const FULL_HEIGHT = 150, FULL_WIDTH = 24;
+
+// grow: 0 to 1 while it comes. time: seconds, only for the sparks
+function fullBeam(c, style, x, y, grow = 1, k = 1, time = 0) {
+  const h = FULL_HEIGHT * k * grow, w = FULL_WIDTH * k;
+  c.save(); c.globalAlpha = clamp(grow * 2, 0, 1);
+  if (style !== "sparks") { oval(c, x, y, 36 * k, 13 * k, "rgba(0,0,0,.5)", 6 * k); blob(c, x, y, 33 * k, 11.5 * k, css(GOLD, .16)); oval(c, x, y, 34 * k, 12 * k, css(GOLD), 3 * k); oval(c, x, y, 34 * k, 12 * k, css(WHITE, .85), 1.2 * k); }
+  c.restore();
+  if (style === "column") { light(c, x, y - h, w * 1.8, h, BLACK, .55, bell, RISING); light(c, x, y - h, w, h, GOLD, .95, bell, RISING); light(c, x, y - h, w * .42, h, WHITE, .95, bell, RISING); }
+  if (style === "thread") { light(c, x, y - h, 8 * k, h, BLACK, .6, bell, RISING); light(c, x, y - h, 3 * k, h, GOLD, 1, () => 1, RISING); }
+  if (style === "sparks") for (let i = 0; i < 16; i++) { const turn = (chance(i, 1) + time * .35) % 1; star(c, x + ((i * .618 + .3) % 1 - .5) * 62 * k, y - turn * 92 * k * grow - 4, (4 + 5 * chance(i, 3)) * k, Math.sin(turn * Math.PI) * .95 + .05); }
+}
+function hollowBeam(c, style, x, y, d, picture, shown = 1, k = 1, time = 0) {
+  const h = hollowHeight(d) * k, w = hollowWidth(d) * k, top = y - h;
+  c.save(); c.globalAlpha = shown;
+  if (style === "column") { light(c, x, top, w + 9 * k, h, BLACK, .62 * shown, u => u < .8 ? .8 : (1 - u) * 4, HANGING); light(c, x, top, w, h, mix(GOLD, WHITE, .25), shown, rails, HANGING); }
+  if (style === "thread") line(c, [[x, top + 12], [x, y - 2]], css(GOLD, shown), 2, [5, 6]);
+  if (style === "sparks") for (let i = 0; i < 6; i++) { const turn = (chance(i, 4) + time * .35) % 1; star(c, x + ((i * .618 + .3) % 1 - .5) * w * 2.2, y - turn * h, (1.8 + 2.4 * chance(i, 6)) * clamp(h / 90, .6, 1.4), (Math.sin(turn * Math.PI) * .8 + .1) * shown); }
+  if (style !== "sparks") sign(c, x, top, 11 * k, picture, shown);
+  c.restore();
+}
+function sign(c, x, y, r, picture, shown = 1) { c.save(); c.globalAlpha = shown; blob(c, x, y, r + 1.2, r + 1.2, "rgba(0,0,0,.75)"); blob(c, x, y, r, r, css(GOLD)); blob(c, x, y, r - 1.6, r - 1.6, "#0b0a08"); PICTURES[picture](c, x, y, r * .62); c.restore(); }
+// One line on a dark strip that fades at both ends. t: Text Size
+function label(c, x, top, name, more, t = 1, shown = 1) {
+  const size = 12 * t, a = wide(name, size), b = more ? wide(more, size) + 8 : 0, w = a + b, h = 18 * t, left = x - w / 2;
+  c.save(); c.globalAlpha = shown;
+  box(c, left - 18, top, w + 36, h, across(c, left - 18, left + w + 18, [[0, "rgba(0,0,0,0)"], [18 / (w + 36), "rgba(0,0,0,.68)"], [1 - 18 / (w + 36), "rgba(0,0,0,.68)"], [1, "rgba(0,0,0,0)"]]));
+  say(c, name, left, top + 13 * t, { size, color: more === null ? "#fff" : css(GOLD) }); if (more) say(c, more, left + a + 8, top + 13 * t, { size }); c.restore();
+  return { x: left, y: top, w, h };
+}
+
+// ==== which beam there is ====
+function decide(o) {
+  if (o.fight) return "fight";
+  if (o.town) return "town";
+  if (o.kind === "pool") { if (Math.round(o.d) <= POOL_FROM) return "poolNear"; } else if (o.d <= FULL_TO) return o.grown === false ? "empty" : o.taken ? "taken" : "full";
+  return Math.round(o.d) > HOLLOW_TO ? "tooFar" : o.pin ? "pin" : "hollow";
+}
+const round5 = d => d < 20 ? Math.round(d) : Math.round(d / 5) * 5;
+function drawBeam(c, v, o, state = decide(o), shown = 1) {
+  const kind = KINDS[o.kind ?? "herb"], style = o.style ?? "column", t = o.t ?? 1;
+  const here = v.see(0, 0, v.height(0, 0)), mark = v.see(0, 0, v.foot); // mark: at the height of the character, as the game does it
+  if (state === "full") { fullBeam(c, style, here.x, here.y, shown, 1, o.time); gameIcon(c, here.x, here.y - 57, kind.picture, shown); label(c, here.x, here.y + 20, kind.name, "", t, shown); }
+  if (state === "empty") label(c, mark.x, mark.y + 6, "Looks empty", null, t, shown);
+  if (state === "hollow") {
+    if (mark.depth < 1 || mark.x < 12 || mark.x > W - 12 || mark.y > H - 12) return atEdge(c, v, kind);
+    hollowBeam(c, style, mark.x, mark.y, o.d, kind.picture, shown, 1, o.time); label(c, mark.x, mark.y + 6, kind.name + "?", `${round5(o.d)} yds`, t, shown);
+  }
+  return { here, mark };
+}
+// The game's own icon over what it has picked: a cursor picture without a ring, 24 by 24
+function gameIcon(c, x, y, picture, shown = 1) { c.save(); c.globalAlpha = shown; blob(c, x, y, 12.5, 12.5, "rgba(20,14,4,.62)"); PICTURES[picture](c, x, y, 10.5); c.restore(); }
+function edgeSign(c, x, y, a, picture) { const at = (r, turn) => [x + Math.cos(a + turn) * r, y + Math.sin(a + turn) * r]; sign(c, x, y, 11, picture); shape(c, [at(27, 0), at(16.5, .55), at(16.5, -.55)], "#000"); shape(c, [at(25, 0), at(17.5, .43), at(17.5, -.43)], css(GOLD)); }
+// As Blizzard's own marker does it: on an oval of 500 by 200 around the middle of the screen, with an arrow
+function atEdge(c, v, kind) {
+  const [side, ahead] = [v.see(0, 0, v.foot).x - MID, v.see(0, 0, v.foot).depth], dx = ahead < 1 ? -side : side, dy = ahead < 1 ? Math.abs(dx) * .35 : 60, k = 100000 / Math.hypot(500 * dy, 200 * dx), x = MID + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx);
+  edgeSign(c, x, y, Math.atan2(dy, dx), kind.picture);
+  return { edge: [x, y] };
+}
+
+// ==== the game's interface around it, for the size ====
+function bagSlots(c, x, y, n) { for (let i = 0; i < n; i++) { box(c, x + i * 42, y, 37, 37, "#131211"); edge(c, x + i * 42, y, 37, 37, "#6a6359"); } }
+function minimap(c, x, y, r, o) {
+  blob(c, x, y, r + 7, r + 7, "#1a1713"); blob(c, x, y, r + 5, r + 5, "#8d7a55"); blob(c, x, y, r + 1, r + 1, "#1a1713"); blob(c, x, y, r, r, "#5b7348"); blob(c, x - r * .35, y + r * .3, r * .4, r * .3, "#6d8453"); blob(c, x + r * .4, y - r * .35, r * .35, r * .28, "#4c643e"); line(c, [[x - r * .7, y + r * .6], [x - r * .1, y + r * .1], [x + r * .2, y - r * .85]], "#a8976b", r * .06);
+  (o.dots ?? []).forEach(([dx, dy]) => { blob(c, x + dx * r, y + dy * r, 4.5, 4.5, "#2b1f04"); blob(c, x + dx * r, y + dy * r, 3.3, 3.3, "#eabe1c"); });
+  if (o.pin) { const px = x + o.pin[0] * r, py = y + o.pin[1] * r; shape(c, [[px, py - 9], [px + 6.5, py], [px, py + 9], [px - 6.5, py]], "#241a02"); shape(c, [[px, py - 7], [px + 4.8, py], [px, py + 7], [px - 4.8, py]], css(GOLD)); }
+  shape(c, [[x, y - 7], [x + 5, y + 6], [x, y + 3], [x - 5, y + 6]], "#fff");
+}
+const callout = (c, part, x, y, dx, dy, text) => { // turns to the other side where it would be cut
+  if (x + dx + 8 + wide(text, 12) > part.x + part.w - 4) dx = -Math.abs(dx); else if (x + dx - 8 - wide(text, 12) < part.x + 4) dx = Math.abs(dx);
+  const l = Math.hypot(dx, dy); oval(c, x, y, 11, 11, NOTE, 1.5); line(c, [[x + dx / l * 11, y + dy / l * 11], [x + dx, y + dy]], NOTE, 1.5); say(c, text, x + dx + (dx < 0 ? -5 : 5), y + dy + 4, { a: dx < 0 ? "r" : "l", color: NOTE });
+};
+
+// ==== the options page, in the places of Options.lua ====
+const REST = { near: false, far: false, places: 0 };
+const NEAR_TIP = "Puts a full beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a time: the one your Interact Key would use.\n\nWhile this is on, the game's Interact Key is on too and reaches further, for all your characters. Without a target, a healing spell can then land on a player near you instead of yourself.\n\nTurning this off brings your own settings back.";
+const FAR_TIP = "Shows a hollow beam over the nearest place where you gathered before, up to 200 yards away. The game doesn't say whether anything is there now. For fishing pools, hold a fishing pole.\n\nWhile it leads you, it uses your map pin and the tracked quest. You get both back. It never touches a pin that you set yourself.\n\nBaggregate remembers places even while this is off.";
+function notes(s) {
+  if (s.noSkill) return [["Needs Herbalism or Mining.", true], ["Needs Herbalism, Mining or Fishing.", true]];
+  const places = s.list ? `Places from a list, and ${s.places} of your own.` : s.places ? `${s.places} places remembered.` : "No places yet. They come when you gather.";
+  return [[s.near ? "The game's Interact Key is on too." : s.lost ? "Off, because the Interact Key was turned off." : ""], [s.far && s.pin ? "Waiting until you remove your map pin." : s.far && s.guide ? "Waiting. Another addon keeps setting its own target." : places]];
+}
+function redButton(c, x, y, w, h, text, state) { box(c, x, y, w, h, "#000"); box(c, x + 1, y + 1, w - 2, h - 2, state === "over" ? "#d58a6a" : "#b9846a"); box(c, x + 2, y + 2, w - 4, h - 4, down(c, y, y + h, state === "over" ? [[0, "#d23b2d"], [1, "#6b0d08"]] : [[0, "#a3221a"], [.45, "#7a130d"], [1, "#4e0805"]])); say(c, text, x + w / 2, y + h / 2 + 4, { a: "c", color: state === "over" ? "#fff" : css(GOLD) }); }
+function tickBox(c, x, y, on, state) { // 30 by 29, its picture 20 by 20
+  const off = state === "gray"; box(c, x + 4, y + 3, 22, 22, "#000"); box(c, x + 5, y + 4, 20, 20, off ? "#5c5a55" : state === "over" ? "#d9c98f" : "#8f8672"); box(c, x + 6.5, y + 5.5, 17, 17, state === "down" ? "#050505" : "#15130f");
+  if (on) { line(c, [[x + 10, y + 14], [x + 14, y + 19], [x + 22, y + 6]], "#000", 5); line(c, [[x + 10, y + 14], [x + 14, y + 19], [x + 22, y + 6]], off ? "#8a8a8a" : state === "down" ? "#b39200" : css(GOLD), 3); }
+}
+const ROWS = [["near", "Herbs and ore nearby"], ["far", "Places further away"]];
+function drawRow(c, y, name, on, [note, gray], state) { // y: its upper edge. x as on the page
+  if (state) box(c, 0, y, 640, 26, "rgba(255,255,255,.1)");
+  say(c, name, 47, y + 17, { color: gray ? "#808080" : css(GOLD) }); tickBox(c, 247.5, y - 1.5, on, gray ? "gray" : state); if (note) say(c, note, 286, y + 16.5, { size: 10 });
+}
+const ROW_TOP = [275, 310];
+const dark = (c, x, y, w, h) => { box(c, x, y, w, h, "#000"); box(c, x + 1, y + 1, w - 2, h - 2, "#8d8a84"); box(c, x + 2, y + 2, w - 4, h - 4, "#0b0e19"); };
+function drawPreview(c, x, y) {
+  dark(c, x, y, 630, 150);
+  fullBeam(c, "column", x + 62, y + 122, 1, .7); gameIcon(c, x + 62, y + 76, "leaf"); hollowBeam(c, "column", x + 372, y + 126, 70, "leaf", 1, .92);
+  [[128, "Full: it's here", ["On the herb or vein right by you,", "up to about 15 yards away."]], [430, "Hollow: it may be here", ["Where you gathered before,", "up to 200 yards away."]]].forEach(([dx, head, lines]) => { say(c, head, x + dx, y + 66, { color: css(GOLD) }); lines.forEach((text, i) => say(c, text, x + dx, y + 84 + i * 14, { size: 10 })); });
+}
+function drawPage(c, s) {
+  say(c, "Gathering", 7, 38, { size: 20 }); redButton(c, 533, 16, 96, 22, "Defaults", s.over === "defaults" ? "over" : ""); box(c, 17, 50, 630, 1, across(c, 17, 647, [[0, "rgba(139,128,105,0)"], [.12, "#8b8069"], [.88, "#8b8069"], [1, "rgba(139,128,105,0)"]]));
+  drawPreview(c, 17, 62); say(c, "Light Beams", 17, 250, { size: 16 });
+  const text = notes(s); ROWS.forEach(([key, name], i) => drawRow(c, ROW_TOP[i], name, s[key], text[i], s.over === key ? s.isDown ? "down" : "over" : ""));
+}
+function drawWindow(c, s) { // the game's options, 920 by 724, the page at 233, 76
+  box(c, 0, 0, 920, 724, "#000"); box(c, 1, 1, 918, 722, "#a09a8e"); box(c, 2, 2, 916, 720, "#3b3935"); box(c, 5, 5, 910, 714, "#0f0e0d"); box(c, 5, 5, 910, 16, "#34322f"); say(c, "Options", 460, 17, { a: "c", color: css(GOLD) }); box(c, 890, 0, 26, 24, "#7a130d"); line(c, [[897, 7], [908, 17]], "#ffd77a", 3); line(c, [[908, 7], [897, 17]], "#ffd77a", 3);
+  box(c, 17, 64, 886, 618, "#4d4942"); box(c, 18, 65, 884, 616, "#080807"); box(c, 224, 65, 1, 616, "#3a3732");
+  [["Game", 40, 90], ["AddOns", 134, 86]].forEach(([text, x, w], i) => { box(c, x, 38, w, 26, i ? "#9b8f78" : "#57524a"); box(c, x + 1, 39, w - 2, 25, i ? "#453f35" : "#1f1d1a"); say(c, text, x + w / 2, 56, { a: "c", color: i ? "#fff" : css(GOLD) }); });
+  [["Baggregate", 0], ["Price Row", 1], ["Gathering", 1]].forEach(([text, deep], i) => { const y = 78 + i * 22; if (i === 2) box(c, 22, y, 190, 20, across(c, 22, 212, [[0, "rgba(196,160,84,.55)"], [1, "rgba(196,160,84,.12)"]])); say(c, text, 54 + deep * 14, y + 14, { size: deep ? 11 : 12, color: i === 2 ? "#fff" : css(GOLD) }); });
+  redButton(c, 808, 686, 96, 22, "Close"); c.save(); c.translate(233, 76); drawPage(c, s); c.restore();
+}
+const tipLines = text => wrap(text, 12, 270);
+const tipHeight = text => 37 + tipLines(text).reduce((sum, row) => sum + (row ? 15 : 8), 0);
+function drawTip(c, x, y, head, text) { dark(c, x, y, 290, tipHeight(text)); say(c, head, x + 10, y + 23, { size: 14 }); let at = y + 40; tipLines(text).forEach(row => { if (row) say(c, row, x + 10, at, { color: css(GOLD) }); at += row ? 15 : 8; }); }
+
+// ==== the page ====
+const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const el = (tag, set = {}, ...inside) => { const node = Object.assign(document.createElement(tag), set); inside.forEach(part => node.append(part)); return node; };
+const waiting = new Map(), watch = typeof IntersectionObserver === "function" ? new IntersectionObserver(seen => seen.forEach(entry => { if (entry.isIntersecting) { watch.unobserve(entry.target); waiting.get(entry.target)(); } }), { rootMargin: "300px" }) : null;
+// A picture is drawn once, when it comes near the window.
+function picture(w, h, draw) {
+  const canvas = el("canvas"); canvas.style.width = w + "px"; canvas.style.aspectRatio = `${w} / ${h}`; // so that it can shrink
+  const paint = () => { canvas.width = w * SHARP; canvas.height = h * SHARP; const c = canvas.getContext("2d"); c.scale(SHARP, SHARP); draw(c); };
+  if (watch) { waiting.set(canvas, paint); watch.observe(canvas); } else paint();
+  canvas.repaint = paint; return canvas;
+}
+// A cut from the screen. at: its middle, or a function that says so. zoom: 1 for the size in the game
+function cut(w, h, o, more = {}) {
+  return picture(w, h, c => { const zoom = more.zoom ?? 1, v0 = look(o), p = v0.see(0, 0, v0.foot), part = { w: w / zoom, h: h / zoom }; part.x = more.x ?? clamp(Math.round(MID + (p.x - MID) * (more.focus ?? .5) - part.w / 2), 0, W - part.w); part.y = more.y ?? 118;
+    c.scale(zoom, zoom); c.translate(-part.x, -part.y); const v = drawLand(c, o, part); const where = more.noBeam ? null : drawBeam(c, v, o); more.after?.(c, v, part, where); });
+}
+const figure = (canvas, head, text = "", guess = "", width = canvas.style.width) => { const caption = el("figcaption", {}, head); if (text) caption.append(el("small", { textContent: text })); if (guess) caption.append(el("small", { className: "guess", textContent: "Guess: " + guess })); return el("figure", { style: `width:${width}` }, canvas, caption); };
+const section = (head, text, ...stages) => { const node = el("section", {}, el("h2", { textContent: head }), el("p", { textContent: text })); stages.forEach(stage => node.append(stage)); document.getElementById("page").append(node); return node; };
+const stage = (...figures) => { const node = el("div", { className: "stage" }); figures.forEach(item => node.append(item)); return node; };
+
+// ---- try it ----
+const live = { p: 0, d: 0, kind: "herb", style: "column", ground: "flat", grown: true };
+const toYards = p => 5 * 50 ** (p / 1000), toSlider = d => Math.round(Math.log(d / 5) / Math.log(50) * 1000);
+const canvas = document.getElementById("live"), slider = document.getElementById("distance"), PART = { x: 0, y: 0, w: W, h: H };
+let behind = null, view = null, state = "", changed = 0, frame = 0, walk = null, sparks = 0;
+const screenBox = document.getElementById("screen"), realButton = document.getElementById("real");
+let isReal = false, shrunk = 0; // shrunk: the size of the scene on the page, 1 for the real one
+// Returns whether the size has changed.
+function fit() {
+  const now = (canvas.clientWidth || W) / W; if (now === shrunk) return false;
+  shrunk = now; const isFull = shrunk > .995;
+  document.getElementById("size").textContent = isReal ? "The scene has its real size now. Scroll it sideways to see the rest." : isFull ? "The scene has its real size." : `The scene is shrunk to ${Math.round(shrunk * 100)}% of its real size. Only the words on the beam are drawn larger, so that you can read them.`;
+  realButton.textContent = isReal ? "Fit to the window" : "Show in real size"; realButton.hidden = isFull && !isReal; return true;
+}
+function refit() { if (fit()) { paintLand(); again(); } }
+realButton.addEventListener("click", () => { isReal = !isReal; screenBox.className = isReal ? "real" : ""; shrunk = 0; refit(); if (isReal) screenBox.scrollLeft = view.see(0, 0, view.foot).x - screenBox.clientWidth / 2; });
+if (typeof ResizeObserver === "function") new ResizeObserver(refit).observe(screenBox);
+const options = () => ({ ...live, lake: live.kind === "pool", ground: live.kind === "pool" ? "flat" : live.ground });
+function paintLand() {
+  behind = behind ?? el("canvas"); const w = Math.round(W * shrunk * SHARP), h = Math.round(H * shrunk * SHARP);
+  [behind, canvas].forEach(item => { if (item.width !== w || item.height !== h) { item.width = w; item.height = h; } });
+  const c = behind.getContext("2d"); c.setTransform(w / W, 0, 0, h / H, 0, 0); view = drawLand(c, options(), PART);
+}
+function paintLive(now = 0) {
+  const c = canvas.getContext("2d"), o = options(), shown = still ? 1 : clamp((now - changed) / 300, 0, 1); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(behind, 0, 0); c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  drawBeam(c, view, { ...o, time: sparks, t: Math.max(1, 11.5 / 12 / shrunk) }, state, 1 - (1 - shown) ** 2);
+  const pin = state === "hollow" || state === "poolNear" ? [clamp(.06 * o.d / 40, .03, .2), -clamp(o.d / 233, .05, .9)] : null; minimap(c, W - 116, 122, 99, { pin }); bagSlots(c, MID - 250, H - 45, 12);
+  return shown < 1;
+}
+const wrongBy = up => Math.abs(up) < 1 ? "" : ` The game gives no height, so the beam stands ${Math.round(Math.abs(up))} ${Math.abs(up) < 1.5 ? "yard" : "yards"} too ${up > 0 ? "high" : "low"} here.`;
+const SAYS = {
+  full: o => "Full beam: it is here. The game itself has picked this " + KINDS[o.kind].word + ", so the beam stands right on it, on a slope too. The size of the beam never changes, because the game doesn't tell how far away it is.",
+  hollow: o => `Hollow beam: a ${KINDS[o.kind].word} was here before. ` + (o.grown ? "Whether one is there now, the game doesn't say." : "Right now there is nothing, because somebody was faster. From here you can't tell.") + (o.kind === "pool" ? " This beam is from a list of places. One of your own would stand on the shore, where you stood while you fished." : "") + (o.ground === "hill" && o.d > 50 ? " A hill is in the way. The beam is drawn over it, as if it stood on this side." : "") + wrongBy(view.foot - view.height(0, 0)),
+  empty: () => "You are there, and the game picks nothing. The hollow beam goes, \"Looks empty\" stands there for three seconds, and then the beam moves on to the next place.",
+  poolNear: () => "Within 20 yards of a pool there is no beam. The game never picks pools, so nothing could stand right on it, and a beam would only hide the ripples.",
+  tooFar: () => "Too far. The hollow beam begins at 200 yards. The game has no limit that we know of, so this number can change.",
+};
+const SHORT = { full: "full beam", hollow: "hollow beam", empty: "nothing there", poolNear: "no beam", tooFar: "no beam" };
+function refresh(isNew) {
+  live.d = toYards(live.p); const o = options(), next = decide(o); if (next !== state || isNew) { state = next; changed = performance.now(); }
+  paintLand(); // first, because the words need the new view
+  document.getElementById("yards").textContent = `${Math.round(o.d)} yards: ${SHORT[state]}`; slider.value = live.p; slider.setAttribute("aria-valuetext", `${Math.round(o.d)} yards`); const words = SAYS[state](o), says = document.getElementById("says"); if (says.textContent !== words) says.textContent = words;
+  document.getElementById("zones").replaceChildren(...(o.kind === "pool" ? [["none", 0, POOL_FROM, "No beam"], ["hollow", POOL_FROM, HOLLOW_TO, "Hollow beam: it may be here"], ["none", HOLLOW_TO, 250, "None"]] : [["full", 5, FULL_TO, "Full beam: it's here"], ["hollow", FULL_TO, HOLLOW_TO, "Hollow beam: it may be here"], ["none", HOLLOW_TO, 250, "None"]]).map(([name, from, to, text]) => el("b", { className: name, textContent: text, style: `flex:${toSlider(to) - toSlider(Math.max(from, 5))} 0 0` })));
+  again();
+}
+function again() { if (!frame) frame = requestAnimationFrame(tick); }
+function tick(now) {
+  frame = 0;
+  if (document.hidden || !isVisible) { walk = null; sparksUntil = 0; }
+  if (walk) { const part = clamp((now - walk.from) / 9000, 0, 1); live.p = walk.start * (1 - part); if (now - walk.last > 32) { walk.last = now; refresh(); } if (part === 1) { walk = null; refresh(); } else again(); }
+  if (sparksUntil > now) { sparks = now / 1000; again(); }
+  if (paintLive(now)) again();
+}
+let sparksUntil = 0, isVisible = true; // nothing moves while the picture is out of sight
+if (watch) new IntersectionObserver(seen => { isVisible = seen[seen.length - 1].isIntersecting; }).observe(canvas);
+const buttons = [];
+function choice(name, key, list) {
+  const node = el("span", { textContent: name + " " });
+  list.forEach(([value, text]) => { const button = el("button", { type: "button", textContent: text }); button.addEventListener("click", () => { live[key] = value; walk = null; press(); refresh(true); }); buttons.push([button, key, value]); node.append(button); });
+  document.getElementById("controls").append(node);
+}
+const press = () => buttons.forEach(([button, key, value]) => button.setAttribute("aria-pressed", String(live[key] === value)));
+choice("What", "kind", [["herb", "Herb"], ["ore", "Ore vein"], ["pool", "Fishing pool"]]);
+choice("Look", "style", [["column", "Column (recommended)"], ["thread", "Thread"], ["sparks", "Sparks"]]);
+choice("Ground", "ground", [["flat", "Flat"], ["up", "Uphill"], ["hill", "Hill in between"]]);
+choice("Is it there?", "grown", [[true, "Yes"], [false, "Gone"]]);
+const walkButton = el("button", { type: "button", textContent: "Walk there" }), playButton = el("button", { type: "button", textContent: "Play the motion again" });
+walkButton.addEventListener("click", () => { if (still) { live.p = toSlider(12); refresh(true); return; } live.p = live.p < 700 ? toSlider(215) : live.p; const now = performance.now(); walk = { from: now, last: 0, start: live.p }; again(); });
+playButton.addEventListener("click", () => { changed = performance.now(); if (live.style === "sparks" && !still) sparksUntil = changed + 3000; again(); });
+document.getElementById("controls").append(el("span", {}, walkButton, playButton));
+slider.addEventListener("input", () => { walk = null; live.p = +slider.value; refresh(); });
+live.p = toSlider(60); fit(); press(); refresh(true); paintLive(1e9);
+
+// ---- fixed distances ----
+const tall = d => Math.round(FOCUS / (d + BACK) * .95);
+section("The same herb from four distances", "Cut out of the screen, in the size you would see. Left the back of your character, for the scale. On flat ground, with a herb that is really there.",
+  stage(...[[10, "full beam", "The herb is easy to miss in the grass, the beam is not. The small leaf in it is the game's own icon."], [40, "hollow beam", "The beam hangs from its sign and fades before it reaches the ground, because its height is not known."], [100, "hollow beam", "From here on you see the beam and no longer the herb."], [200, "hollow beam", "The furthest. The beam stays 48 high, so that you still find it. It shows a direction more than a place."]].map(([d, what, text]) =>
+    figure(cut(328, 440, { d }, { after: (c, v, part) => { const p = v.see(0, 0, v.height(0, 0)); if (d >= 40) callout(c, part, p.x, p.y - tall(d) / 2, -58, 66, `the herb, ${tall(d)} high`); } }), `${d} yards: ${what}`, text, d === 200 ? "in one test a herb was gone from view at 114 yards. Then only the beam would be there." : d === 10 ? "how bright and how wide it should be." : ""))));
+
+// ---- kinds ----
+const NARROW = [189, 250]; // near and far, side by side
+const pair = (canvases, head, text, guess, width = "447px") => figure(el("div", { className: "pair" }, ...canvases), head, text, guess, width);
+section("Herb, ore, fishing pool", "The picture and the name tell them apart. The light has the same gold for all three on purpose: a green beam over grass and a blue one over water would get lost.",
+  stage(...[["herb", 12, 60, "Herb", "Leaf. Left at 12 yards, right at 60."], ["ore", 12, 60, "Ore vein", "Pickaxe. Left at 12 yards, right at 60."], ["pool", 19, 60, "Fishing pool", "Fish. Left at 19 yards: no beam, watch for the ripples. Right at 60. With places of your own, the beam stands where you stood when you fished there, so on the shore. Only a list knows the spot on the water."]].map(([kind, near, far, head, text]) => pair([cut(NARROW[0], 380, { d: near, kind, lake: kind === "pool" }, { focus: .7 }), cut(NARROW[1], 380, { d: far, kind, lake: kind === "pool" }, { focus: 1 })], head, text))),
+  (() => { const node = stage(...["herb", "ore", "pool"].map(kind => { const item = figure(cut(250, 200, { d: 60, kind, lake: kind === "pool" }, { y: 140, focus: 1 }), "Without color: " + KINDS[kind].word); item.classList.add("gray"); return item; }), figure(cut(318, 200, { d: 60, t: 2 }, { y: 150, focus: 1 }), "Text Size 200%", "Only the words grow, not the beam."),
+    figure(picture(222, 200, c => { box(c, 0, 0, 222, 200, "#59763a"); [["#3fae3a", "green"], ["#ffd100", "gold"]].forEach(([color, name], i) => { const x = 62 + i * 98; light(c, x, 14, 38, 150, BLACK, .55, bell, RISING); light(c, x, 14, 24, 150, hex(color), .95, bell, RISING); say(c, name, x, 184, { a: "c" }); }); }), "Why not green", "On this grass green has a contrast of 1.8 to 1, gold 3.5.")); node.style.marginTop = "12px"; return node; })());
+
+// ---- looks ----
+const styles = (style, head, text, guess) => pair([cut(NARROW[0], 380, { d: 12, style }, { focus: .7 }), cut(NARROW[1], 380, { d: 100, style }, { focus: 1 })], head, text, guess);
+section("Three looks to compare", "Each at 12 and at 100 yards. In all three, full means that it is here, and hollow, dashed or sparse that it may be here.",
+  stage(styles("column", "Column (recommended)", "Easiest to see from far, and full or hollow is clear at a glance. It stands still, so it costs next to nothing. Price: it covers the most of what is behind it."),
+    styles("thread", "Thread", "Covers the least and suits those who want a quiet screen. Price: a line of 3 gets lost between trunks and grass."),
+    styles("sparks", "Sparks", "The prettiest up close, and what other addons do. Price: it has to move all the time, and from far it is only specks. The author of NodeRadar saw exactly that at 140 yards.", "in the game the sparks rise. Here they stand still, except after \"Play the motion again\" above.")));
+
+// ---- ground ----
+section("On every ground", "Left the full beam at 12 yards, right the hollow one at 80. A dark edge around the gold keeps it visible on sand and snow.",
+  (() => { const node = stage(...["meadow", "sand", "snow", "dusk", "night"].map((name, i) => { const box = pair([cut(100, 300, { d: 12, land: name }, { y: 200, focus: 1 }), cut(152, 300, { d: 80, land: name }, { y: 130, focus: 1 })], ["Grass", "Sand", "Snow", "Evening", "Night"][i], "", "", "260px"); return box; })); node.style.gap = "14px"; return node; })());
+
+// ---- limits ----
+const S = 447;
+section("What it can't do", "These are no bugs that somebody could fix later. They follow from what the game tells an addon.",
+  stage(
+    figure(cut(S, 300, { d: 60, grown: false }, { after: (c, v, part) => { const p = v.see(0, 0, v.foot); callout(c, part, p.x, p.y, 66, 60, "nothing here"); } }), "Nothing there", "Somebody else was faster, or it hasn't grown back. From far this looks exactly like a place with a herb."),
+    figure(cut(S, 300, { d: 9, grown: false }, { y: 268 }), "You arrive, and nothing there", "The hollow beam goes. These two words stay for three seconds, then the beam moves to the next place. This one is left out for ten minutes."),
+    figure(cut(S, 300, { d: 60, ground: "up" }, { y: 110, after: (c, v, part) => { const p = v.see(0, 0, v.height(0, 0)); callout(c, part, p.x, p.y - 5, 70, -34, "the herb is up here"); } }), "Uphill: too low", "The game gives the place, but no height. Here the ground rises by 8 yards. Downhill the beam floats too high. Within 15 yards the full beam is right again."),
+    figure(cut(S, 300, { d: 70, ground: "hill" }, { y: 110, after: (c, v, part) => { const p = v.see(0, 0, v.height(0, 0)); callout(c, part, p.x, p.y, -66, 64, "the herb is behind the hill"); } }), "Behind a hill", "The beam is drawn over the world, so the hill doesn't cover it. That shows the way, but it looks as if the herb were on this side."),
+    figure(cut(S, 300, { d: 60, trees: [[-3.1, -24, .95], [9, -32, .9]] }, { y: 110 }), "Behind a tree", "The same: the beam lies over the tree. It also lies over other players and over your own character."),
+    figure(cut(S, 300, { d: 70, things: [["herb", -16, -26], ["herb", 4, -36], ["herb", 9, 6]] }, { y: 110, after: (c, v, part) => [[-16, -26, 30, 46], [4, -36, 34, 46], [9, 6, 40, -50]].forEach(([x, z, dx, dy]) => { const p = v.see(x, z, v.height(x, z)); callout(c, part, p.x, p.y - p.s * .5, dx, dy, "no beam"); }) }), "Only one at a time", "Four herbs, one beam: the nearest place you know. The others get nothing, and herbs at places you don't know get nothing at all."),
+    figure(cut(S, 300, { d: 11, things: [["herb", -7.5, 2.5]] }, { y: 256, after: (c, v, part) => { const p = v.see(-7.5, 2.5, v.height(-7.5, 2.5)); callout(c, part, p.x, p.y - 12, 26, -62, "no beam"); } }), "One at a time up close, too", "The game picks one thing, and only that one has a beam. After you gather it, the next one follows."),
+    figure(cut(S, 300, { d: 12, land: "sand", taken: true, things: [["cactus", -4.4, -5]] }, { y: 256, after: (c, v, part) => { const q = v.see(-4.4, -5, v.height(-4.4, -5)); gameIcon(c, q.x, q.y - 92, "gear"); const p = v.see(0, 0, v.height(0, 0)); callout(c, part, p.x, p.y - 12, 50, 44, "no beam"); } }), "Something else is in the way", "Here the game has picked a cactus fruit instead of the herb, and it only puts its icon on it. One step to the side, and the beam comes."),
+    figure(cut(S, 251.5, { d: 60, yaw: -1.75 }, { zoom: S / W, x: 0, y: 0, after: (c, v, part, where) => { minimap(c, W - 116, 122, 99, { pin: [.2, .16] }); bagSlots(c, MID - 250, H - 45, 12); const k = W / S; oval(c, where.edge[0], where.edge[1], 48, 48, NOTE, 4); c.translate(12 * k, 148 * k); c.scale(k, k); box(c, 0, 0, 112, 84, "rgba(0,0,0,.6)"); edgeSign(c, 52, 34, .34, "leaf"); say(c, "in real size", 56, 74, { a: "c", size: 11, color: NOTE }); } }), "The place is behind you", "The whole screen, a third of its size. No beam at the edge, because it would look like a place. Only the sign with an arrow, where the game's own marker would stand. Turn that way until the beam appears.")));
+
+// ---- not now ----
+section("When it can't work", "In the world the beam then simply isn't there. Nothing pops up, and no message comes. The options page says why, in the row of the setting.",
+  stage(
+    figure(cut(258, 300, { d: 60 }, { y: 130, noBeam: true }), "The first days", "A herb 60 yards away, and no beam: you never gathered here, so Baggregate doesn't know this place. Pick it once, and next time there is a hollow beam."),
+    figure(cut(258, 300, { d: 14, fight: true, things: [["boar", -1.7, -9.4]] }, { y: 262, focus: .6 }), "In a fight", "Both beams are gone from the first blow until the fight is over. You need to see what hits you. The game also blocks changes to its settings now."),
+    figure(cut(258, 300, { d: 60, town: true, grown: false, things: [["house", -12, -26], ["house", 3, -18], ["house", -4, 8]] }, { y: 210, focus: .2 }), "In a town", "Where you rest, there is no hollow beam, and map pin and quest are yours again. The full beam only knows herbs and veins, so no mailbox gets one."),
+    figure(cut(258, 300, { d: 60, pin: true }, { y: 130, after: (c, v, part) => minimap(c, part.x + part.w - 78, part.y + 78, 62, { pin: [-.5, -.45], dots: [] }) }), "You set a map pin yourself", "Yours always wins. No hollow beam until you remove it. The full beam goes on."),
+    figure(cut(258, 300, { d: 12 }, { y: 256, focus: .6, after: (c, v) => { const p = v.see(0, 0, v.height(0, 0)); fullBeam(c, "sparks", p.x, p.y, 1); } }), "Another addon marks herbs", "Both draw, one over the other. Turn one of them off. If the other one also needs the map pin, ours waits and the options say so."),
+  ));
+
+// ---- side effects ----
+section("What else changes while it is on", "This is why both are off at first.",
+  stage(
+    figure(picture(328, 230, c => { box(c, 0, 0, 328, 230, "#2e3a30"); minimap(c, 164, 116, 99, { pin: [.28, -.5], dots: [[.28, -.5], [-.4, -.2], [-.15, .55]] }); }), "Your map pin", "While the hollow beam leads you, the game's map pin lies on that place, on the minimap and on the world map. The dots are the game's own. You see them, but Baggregate can't read them."),
+    figure(picture(328, 230, c => { box(c, 0, 0, 328, 230, "#2e3a30"); [["Before and after", 40, true], ["While the beam leads you", 134, false]].forEach(([head, y, on]) => { say(c, head, 24, y - 6, { size: 10, color: NOTE }); blob(c, 38, y + 18, 13, 13, "#1c1405"); blob(c, 38, y + 18, 11.5, 11.5, on ? css(GOLD) : "#5b4c1c"); say(c, "?", 38, y + 23, { a: "c", size: 14, color: on ? "#2b1f04" : "#c9b67a" }); say(c, "The Lost Shipment", 60, y + 15, { color: css(GOLD) }); say(c, "- 3/8 Crates found", 60, y + 31, { size: 11, color: "#ccc" }); }); }), "Your tracked quest", "The game can only point at one thing. So the quest you follow is not highlighted while the beam leads you, and is again afterwards.", "how the quest looks in the list."),
+    figure(picture(328, 230, c => { box(c, 0, 0, 328, 230, "#2e3a30"); const s = 58; hero(c, 90, 190, s); hero(c, 236, 190, s); [[-10, -96], [8, -70], [-4, -40], [12, -110]].forEach(([dx, dy]) => star(c, 236 + dx, 190 + dy, 7, .95)); line(c, [[118, 96], [150, 78], [182, 78], [208, 96]], css(GOLD), 2, [5, 5]); shape(c, [[204, 88], [215, 101], [200, 100]], css(GOLD)); say(c, "you", 90, 214, { a: "c" }); say(c, "someone near you", 236, 214, { a: "c" }); say(c, "healing without a target", 164, 40, { a: "c", size: 11 }); }), "The Interact Key", "The full beam needs the game's Interact Key switched on. Some players report that a healing spell without a target then lands on somebody near them. It is on for all your characters until you turn the beam off."),
+    figure(picture(328, 230, c => { box(c, 0, 0, 328, 230, "#59763a"); [["Planned", 88, false], ["If the icon can't stand there", 240, true]].forEach(([head, x, own]) => { NODES.herb(c, x, 178, 25); fullBeam(c, "column", x, 178); if (own) sign(c, x, 178 - 57, 11, "leaf"); else gameIcon(c, x, 178 - 57, "leaf"); label(c, x, 198, "Peacebloom", ""); say(c, head, x, 20, { a: "c", size: 11, color: NOTE }); }); }), "The game's own icon", "The game already hangs an icon over what it has picked. We leave it alone and put the beam behind it. If the game shows none, our own sign takes its place.", "where exactly the icon hangs, and that it lies over the beam.")));
+
+// ---- options ----
+const set = { ...REST, over: "", isDown: false };
+const optionsPicture = picture(920, 724, c => drawWindow(c, set)), over = el("div", { className: "over" }, optionsPicture);
+ROWS.forEach(([key, name], i) => { const button = el("button", { type: "button", style: `left:${233 / 9.2}%;top:${(76 + ROW_TOP[i]) / 7.24}%;width:${285 / 9.2}%;height:${26 / 7.24}%` }), show = on => { set.over = on ? key : ""; if (!on) set.isDown = false; optionsPicture.repaint(); }; button.setAttribute("aria-label", name); button.setAttribute("aria-pressed", "false");
+  button.addEventListener("click", () => { set[key] = !set[key]; button.setAttribute("aria-pressed", String(set[key])); optionsPicture.repaint(); }); button.addEventListener("pointerdown", () => { set.isDown = true; optionsPicture.repaint(); }); button.addEventListener("pointerup", () => { set.isDown = false; optionsPicture.repaint(); });
+  button.addEventListener("pointerenter", () => show(true)); button.addEventListener("pointerleave", () => show(false)); button.addEventListener("focus", () => show(true)); button.addEventListener("blur", () => show(false)); over.append(button); });
+const tipFigure = (head, text, caption) => figure(picture(290, tipHeight(text), c => drawTip(c, 0, 0, head, text)), caption);
+const rowsFigure = (s, head, text) => figure(picture(665, 85, c => { box(c, 0, 0, 665, 85, "#0c0b0b"); const words = notes(s); ROWS.forEach(([key, name], i) => drawRow(c, 12 + i * 35, name, s[key], words[i], s.over === key ? s.look : "")); }), head, text);
+section("The settings", "A third page under Baggregate in the game's options, because the first has room for one row only. Two switches and nothing else. Both are off at first, also after the update. You can click them here.",
+  stage(over, el("div", { className: "col" }, tipFigure(ROWS[0][1], NEAR_TIP, "Pointing at the first"), tipFigure(ROWS[1][1], FAR_TIP, "Pointing at the second"))),
+  (() => { const node = stage(
+    rowsFigure({ ...REST }, "As installed", "Both off, and no place known yet."),
+    rowsFigure({ near: true, far: true, places: 0 }, "First day, both on", "In the world only the full beam comes. The hollow one starts with the first herb you pick."),
+    rowsFigure({ near: true, far: true, places: 41 }, "After a while", "The number grows with every new place."),
+    rowsFigure({ near: true, far: true, places: 41, list: true }, "With a list of places, if we add one", "The same beams from the first day. Whether we may ship such a list is open."),
+    rowsFigure({ near: true, far: true, places: 41, pin: true }, "You set a map pin yourself", ""),
+    rowsFigure({ near: true, far: true, places: 41, guide: true }, "Another addon wants the pin or the quest", "A levelling guide, for example. We try twice and then leave it to the other one."),
+    rowsFigure({ near: false, far: true, places: 41, lost: true }, "The Interact Key was turned off in the game's options", "Your word there counts. The beam goes, and the box loses its tick."),
+    rowsFigure({ ...REST, noSkill: true }, "A character without these professions", "Gray, and a click does nothing."),
+    rowsFigure({ near: true, far: false, places: 41, over: "near", look: "over" }, "Pointed at", ""),
+    rowsFigure({ near: true, far: false, places: 41, over: "far", look: "down" }, "Pressed", "")); node.style.marginTop = "12px"; return node; })());
+
+// ---- guesses ----
+document.getElementById("page").append(el("section", {}, el("h2", { textContent: "What is a guess here" }), el("ul", { className: "notes" }, ...[
+  "How bright, wide and high the beams should be. The beams of other authors were seen in the game at 90 and at 144 yards, ours never. One author's was too large at 90 yards, so ours gets smaller with the distance.",
+  "The camera: 12 yards behind the character. Zoomed in or out, herb and character change their size, the beams hardly do.",
+  "The hollow beam on the newest version of the game, 1.60.1.71619. The last test by somebody else is from an older one, and the game has hidden its own marker since.",
+  "How the game's own icon looks in the full beam, and how quickly the full beam comes when you run past.",
+  "By its default the game only picks what is right in front of you. We ask it to look to all sides. That worked for another author in one run.",
+  "What the game does with the full beam in a fight. We hide it, so it should not matter.",
+].map(text => el("li", { textContent: text })))));
+</script>
+</body>
+</html>
