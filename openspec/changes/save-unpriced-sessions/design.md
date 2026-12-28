@@ -6,10 +6,10 @@ All of this was tried in a throwaway copy of commit 6a9af9e on 2026-12-28.
 
 ## Decisions
 
-**1. A session is saved from its first minute on if one of three holds:** `coins + items` is above 0, `session.lines` has a line, or something is in `session.waiting`. Otherwise the reason is `"nothing"`. The first minute is asked first, as today, and everything below that stays, so an entry that was saved before is the same field by field. The sum is asked besides the lines because an older version counts without lines, and `waiting` because its items can wait without one. `isIncomplete` alone is no loot.
+**1. A session is saved from its first minute on if one of four holds:** `coins + items` is above 0, `session.lines` has a line, something is in `session.waiting`, or `session.isUnlisted` is set. Otherwise the reason is `"nothing"`. The first minute is asked first, as today, and everything below that stays, so an entry that was saved before is the same field by field. The sum is asked besides the lines because an older version counts without lines, and `waiting` because its items can wait without one. `isUnlisted` is for such an item once it is counted at 0: it waits no longer and never gets a line. `ns.reopenLines` sets that mark only where an older version has counted an amount above 0, or where something waits without a line, so a session without loot never has it. `isIncomplete` alone is no loot.
 *Rejected:* a new saved field for "something was looted". It would help only with a damaged list, and older versions would not write it. Also `secondMore` and `secondMissed`: both depend on TradeSkillMaster.
 
-**2. No amount comes from the lines, as before.** Only whether there is one is asked. It is the one thing that depends on the list, and `loot-list` says so.
+**2. No amount comes from the lines, as before.** Only whether there is one is asked, or the mark that one is missing. It is the one thing that depends on the list, and `loot-list` says so.
 
 **3. The gold tracker loses `TOO_LITTLE`** and its place among the texts that `layOut` measures. `XP.lua` keeps its own, and `ns.AFTER_RESET` does not change. In `UI.lua` only the comment there does.
 

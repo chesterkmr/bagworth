@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Sessions that are not saved
-The addon MUST NOT save a session with less than one minute of counted time, or one in which nothing was looted. It SHALL save every other one, whatever its loot is worth: with coins, with an item, also one that no vendor buys, or with an item whose price is still missing. Loot that could not be counted at all, such as that of a hidden message, SHALL NOT count as looted here. Auction prices SHALL play no part in it. An item that no vendor buys is known only from the list of loot. Without a line of it, because v0.0.14-alpha or an older version has counted it or the saved list was damaged, it SHALL NOT count as looted either. Reset SHALL clear a session that is not saved and say why it was not saved.
+The addon MUST NOT save a session with less than one minute of counted time, or one in which nothing was looted. It SHALL save every other one, whatever its loot is worth: with coins, with an item, also one that no vendor buys, or with an item whose price is still missing. Loot that could not be counted at all, such as that of a hidden message, SHALL NOT count as looted here. Auction prices SHALL play no part in it. An item that no vendor buys is known only from the list of loot: from its line, or, if v0.0.14-alpha or an older version has looted it and left it waiting for its price, from the mark that loot from before the update is not listed. Without either, because such a version has counted it or the saved list was damaged, it SHALL NOT count as looted. Reset SHALL clear a session that is not saved and say why it was not saved.
 
 #### Scenario: Too short
 - **WHEN** a session has 00:00:59 of counted time and 5 silver, and the player presses Reset
@@ -37,6 +37,14 @@ The addon MUST NOT save a session with less than one minute of counted time, or 
 #### Scenario: Only loot that no vendor buys
 - **WHEN** a session has 00:20:00 of counted time, the player has looted three items that no vendor buys and no coins, and presses Reset
 - **THEN** the history has a new entry with 0 copper per hour, its loot has the three lines, and the tracker says "Saved to the history."
+
+#### Scenario: An older version left an item waiting
+- **WHEN** v0.0.14-alpha has looted only an item that no vendor buys and left it waiting for its price, the player updates, and presses Reset after 00:20:00 of counted time
+- **THEN** the history has a new entry with 0 copper per hour, its loot says that loot from before the update is not listed, and the tracker says "Saved to the history."
+
+#### Scenario: Nothing looted before the update
+- **WHEN** a session of v0.0.14-alpha has 00:20:00 of counted time and nothing was looted in it, the player updates and presses Reset
+- **THEN** the history does not change, and the tracker says "Not saved: nothing was counted."
 
 #### Scenario: The same loot with and without auction prices
 - **WHEN** that session is played without auction prices, with them, and while they keep failing

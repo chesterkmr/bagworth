@@ -431,14 +431,14 @@ end
 
 -- Returns the session as an entry of the history, or nil and the reason: "tooShort" with less than a minute, else
 -- "nothing" if nothing was looted. What the loot is worth does not matter. Only its line tells of an item that no
--- vendor buys. One that waits may have no line, if an older version has looted it.
+-- vendor buys. If an older version has looted it and left it waiting, it has none, and isUnlisted tells of it.
 -- finishedAt, also in seconds since 1970, stands in for a missing startedAt.
 -- onlyCoins: whether items are not counted in the language of the game.
 -- isSecondOn: whether the second value is on. Then an entry has one also if no item had a second price.
 function ns.toEntry(session, now, finishedAt, character, onlyCoins, isSecondOn)
   if not ns.getPerHour(session, now) then return nil, "tooShort" end
   local copper, isWaiting = session.coins + session.items, next(session.waiting) ~= nil
-  if copper == 0 and not session.lines[1] and not isWaiting then return nil, "nothing" end
+  if copper == 0 and not session.lines[1] and not isWaiting and not session.isUnlisted then return nil, "nothing" end
   local zone, zones = listZones(session, now)
   local secondMore = session.secondMore
   if secondMore == nil and isSecondOn then

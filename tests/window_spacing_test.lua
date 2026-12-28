@@ -941,7 +941,7 @@ local function playTrackers(game)
   play("a sum too high", newSecondSession(3600, false, 1, 2e12, { coins = 1, isIncomplete = true }))
   for what, session in pairs({
     ["saved"] = newSecondSession(3600, false, AMOUNTS[2], AMOUNTS[3]), ["too short"] = newSession(59),
-    ["nothing"] = newSession(3600), ["too little"] = newSession(3600 * 24, false, { coins = 1 }),
+    ["nothing"] = newSession(3600), ["0 copper per hour"] = newSession(3600 * 24, false, { coins = 1 }),
   }) do
     game.playSessions(session)
     game.press(game.tracker.resetButton)

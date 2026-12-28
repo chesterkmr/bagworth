@@ -75,7 +75,7 @@ The client's words: `START`, `RESET`, `ITEMS`, `TOTAL`, `SELL_PRICE`, `RETRIEVIN
 | Sale, buyback, gold from mail, bank | no message | no | Recorded (W `vendor.lua`, `mail2.lua`, `bank.lua`) |
 
 Anything that matches none of the counted texts is ignored, also `LOOT_ITEM_BONUS_ROLL_SELF` (13867, "You receive bonus loot"): whether this client has bonus rolls is not known. What is [Unverified] here is looked at in tasks 9.3, 9.4 and 9.7. If a text differs there, that loot is missing from the sums.
-**Whatever the game reports as "You receive loot" counts,** also what comes out of a container or an item that was counted before. That counts a little twice: a clam is worth a few copper, and the enchanting materials looked up have no vendor price. No code for it.
+**Whatever the game reports as "You receive loot" counts,** also what comes out of a container or an item that was counted before. That counts a little twice: a clam is worth a few copper, and the enchanting materials looked up have no vendor price (no source for that: the item table of build 1.60.1.71619 says 1 copper, read on 2026-12-28, not seen in the game). No code for it.
 *Rejected:*
 - Watching the player's money, alone or beside the messages. It cannot tell loot from sales, repairs, mail or quests.
 - Comparing the bags. Moving, buying, mail and the bank look the same as loot.

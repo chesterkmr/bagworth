@@ -1,6 +1,6 @@
 ## Why
 
-Reset throws away gold sessions that have loot. Whether a session is saved goes only by the vendor price, so whoever loots nothing but items that no vendor buys, for example by disenchanting, reads "Not saved: nothing was counted." and loses the session with its loot list, even while "Auction" shows gold. The same happens if the only item still waits for its price, and with a few copper in many hours. The audit of the texts found it, and it was confirmed on 2026-12-28 by playing the real files outside the game. The owner on that day, asked whether it should be fixed before the release: "Fix it first".
+Reset throws away gold sessions that have loot. Whether a session is saved goes only by the vendor price, so whoever loots nothing but items that no vendor buys, for example quest items, reads "Not saved: nothing was counted." and loses the session with its loot list, even while "Auction" shows gold. The same happens if the only item still waits for its price, and with a few copper in many hours. The audit of the texts found it, and it was confirmed on 2026-12-28 by playing the real files outside the game. The owner on that day, asked whether it should be fixed before the release: "Fix it first".
 
 ## What Changes
 
@@ -60,7 +60,7 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 2. **The history gets sessions with 0 copper per hour,** for example after a minute in which only quest items were looted. Each takes a row and one of the 20 places for loot lists, so an older session can lose its list sooner. It can be deleted like any other.
 3. **Nothing says why such a session has 0 copper.** Its loot list has "No sell price" at every item.
 4. **Loot that could not be counted at all still saves nothing:** hidden messages, and in Korean every item. Reset then says "Not saved: nothing was counted.", as today.
-5. **What v0.0.14-alpha or an older version has counted leaves no trace if no vendor buys it.** A session that was paused in between and has nothing else is still lost at Reset. The same goes for one whose saved list was damaged.
+5. **What v0.0.14-alpha or an older version has counted leaves no trace if no vendor buys it.** A session that was paused in between and has nothing else is still lost at Reset. The same goes for one whose saved list was damaged. An item that such a version left waiting for its price is known, and saves the session.
 6. **"Sessions under a minute or with nothing counted aren't saved."** stays at Reset and in the history, because both trackers share it. An item that no vendor buys now counts as something there.
 7. **Back in v0.0.16-alpha or older** such a session is still in the history, but its row has no amount, and if the history has nothing else, its bar gets a value that is no number. Whether the game reports an error for that is not known.
 

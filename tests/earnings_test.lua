@@ -806,6 +806,43 @@ for index, case in ipairs({
   end
 end
 
+-- "An older version left an item waiting": no vendor buys it, and this version counts it. It never gets a line, so only
+-- the mark for loot without one tells of it, also after the next login.
+for _, seconds in ipairs({ 59, 20 * MINUTE }) do
+  local name = "left waiting by an older version, " .. seconds .. " seconds"
+  local session = login(name, {
+    activeSeconds = seconds, coins = 0, items = 0, waiting = { letter = 2 }, isIncomplete = false,
+    startedAt = STARTED_AT, zone = "Westfall",
+  })
+  expectPass(name, session, lookup({ letter = 0 }), false, 0)
+  expectEqual(name .. ", what waits", next(session.waiting), nil)
+  for _, at in ipairs({ name, name .. ", the next login" }) do
+    expectLines(at, session)
+    if seconds < 60 then
+      expectNoEntry(at, session, 0, "tooShort")
+    else
+      ns.moveLines(expectEntry(at, session, seconds, 0, false), session)
+    end
+    session = login(name, session)
+  end
+end
+
+-- That mark never comes without loot, whatever is damaged. Each case: the fields that differ after the update
+for index, fields in ipairs({
+  {}, { listed = 0 }, { listed = 5 }, { listed = "text" }, { listed = 0 / 0 }, { lines = {} }, { lines = 5 },
+  { lines = { 5, "text" } }, { isUnlisted = 5 }, { isUnlisted = "true" }, { isUnlisted = false }, { isUnlisted = {} },
+  { secondMore = "text" }, { secondMore = -5 }, { secondMissed = true }, { isIncomplete = true },
+}) do
+  local name = "no loot before the update, case " .. index
+  local session = { activeSeconds = 1800, coins = 0, items = 0, waiting = {}, isIncomplete = false }
+  for field, value in pairs(fields) do session[field] = value end
+  for _ = 1, 2 do
+    session = login(name, session)
+    ns.countWaiting(session, lookup({}), getNoSecond)
+    expectNoEntry(name, session, 0, "nothing")
+  end
+end
+
 -- Should reading the saved lines raise an error, a session with a damaged list goes on with an empty one.
 do
   local readLine, saved = ns.readLine, newListed()

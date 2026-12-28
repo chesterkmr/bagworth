@@ -33,6 +33,6 @@
 
 After the release, with `/console scriptErrors 1`.
 
-- [ ] 3.1 **Owner:** press Start, loot for more than a minute only items whose tooltip says "No sell price", such as quest items or what you get from disenchanting, and press Reset: "Saved to the history." Its row in the history says 0 with the copper coin, and a click shows its loot
+- [ ] 3.1 **Owner:** press Start, loot for more than a minute only items whose tooltip says "No sell price", such as quest items, and press Reset: "Saved to the history." Its row in the history says 0 with the copper coin, and a click shows its loot
 - [ ] 3.2 **Owner, with TradeSkillMaster:** the same with an item that has an auction price. Point at the row: the tooltip has "Auction Value per Hour" with an amount
 - [ ] 3.3 **Owner, with an empty history if you have one:** such a session as the only one. It stands on top with 0 and has a short bar, and no error comes

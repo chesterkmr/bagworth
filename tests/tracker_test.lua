@@ -3957,6 +3957,17 @@ do -- "Damaged list and only loot that no vendor buys"
   expectEqual("a damaged list, the history", game.history(), "")
 end
 
+do -- "An older version left an item waiting", and no vendor buys it: this version counts it at the login.
+  local game = newGame(savedSession({ activeSeconds = 1200, waiting = { [CLOTH] = 1 }, startedAt = TUESDAY,
+    zone = "Westfall" }), 1000, "login", nil, { [CLOTH] = 0 })
+  expectEqual("left waiting, what waits after the login", next(game.session().waiting), nil)
+  game.press("Reset")
+  expectEqual("left waiting, what Reset tells", game.words(), SAVED .. " | Sell Price | Start")
+  expectEqual("left waiting, the history", game.history(), TUESDAY .. " Westfall Anna 1200 0")
+  expectEqual("left waiting, its lines", game.lines(1), "none")
+  expectEqual("left waiting, loot without a line", game.entry(1).isUnlisted, true)
+end
+
 do
   local game = newGroup(20)
   game.shareCoins(2)
