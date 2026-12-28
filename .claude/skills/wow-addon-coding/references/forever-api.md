@@ -57,6 +57,10 @@ After a loading screen the client loads all bags in one frame, with one `BAG_UPD
 | `SKILL_LINES_CHANGED` | none. A profession or its skill has changed. It comes often | `Docs/SkillInfoDocumentation.lua:105` |
 | `CVAR_UPDATE` | `eventName, value`: the name of a setting, whose capital letters can differ from ours. See "Settings of the game" | `Docs/ConsoleDocumentation.lua:176` |
 | `NAME_PLATE_UNIT_ADDED`, `NAME_PLATE_UNIT_REMOVED` | `unitToken`, such as "nameplate3". See "Nodes and nameplates" | `Docs/NamePlateManagerDocumentation.lua:120, 141` |
+| `UNIT_SPELLCAST_SENT` | `unitTarget, target, castGUID, spellID`. `target` is the name of what the spell is for, nil if there is none (recorded). See "What was gathered" | `Docs/UnitDocumentation.lua:4805` |
+| `UNIT_SPELLCAST_INTERRUPTED`, `UNIT_SPELLCAST_FAILED` | `unitTarget, castGUID, spellID`, and more that we do not use | same file, `:4744, 4716` |
+| `UNIT_SPELLCAST_CHANNEL_START`, `UNIT_SPELLCAST_CHANNEL_STOP` | `unitTarget, castGUID, spellID`, and more. Fishing is such a spell, for 30 seconds or until something bites | same file, `:4615, 4629` |
+| `WORLD_CURSOR_TOOLTIP_UPDATE` | `anchorType`, 0 when the mouse leaves. The mouse has come to something in the world, or left it | `Docs/CursorDocumentation.lua:52` |
 | `PLAYER_LOGOUT` | none. Also before a reload, just before the saved tables are written, according to the wiki | `Docs/SystemDocumentation.lua:159` |
 | `CHAT_MSG_LOOT`, `CHAT_MSG_MONEY` | `text` comes first. Items in the first, coins in the second, see "Loot messages" | `Docs/ChatInfoDocumentation.lua:1816, 1843` |
 | `CHAT_MSG_COMBAT_XP_GAIN` | `text` comes first. For kills, but also for quests, see "XP" | `Docs/ChatInfoDocumentation.lua:1458` |
@@ -228,6 +232,26 @@ Read in the source and the client dump of build 71619. "Measured" is from `githu
 - **Never write a field of a plate, hook it or give it a script.** `SetParent` and `SetPoint` on a frame of ours write nothing to it.
 - **Levels:** the frame with name and health keeps to the level of its plate, and the icon is one above it (`Blizzard_NamePlates.xml:93, 261`). A child of the plate would be on the level of the icon, and which of the two lies on top is not settled. `frame:SetUsingParentLevel(true)` keeps ours on that of the plate, as the game does with its parts, and then the layers decide (`Docs/SimpleFrameAPIDocumentation.lua:1518`).
 - **Scale and brightness of a plate change,** and a new one is faint at first (measured). `frame:SetIgnoreParentScale(true)` and `SetIgnoreParentAlpha(true)` keep them away from ours (same file, `:1374, 1364`). Then set the scale to `UIParent:GetEffectiveScale()`.
+
+### What was gathered
+
+Only `Nodes.lua` asks. Read in the source of build 71619 on 2026-12-28. W is the recording named under "Loot messages", here `profession.lua`. P is another one, `github.com/timemir/pagle-addon`, `probes/fishing-signals/results/2026-10-11-build70338-report.md`, and F is `github.com/jPee2k/wow-addon__one-key-fishing`, `docs/research/fishing-pools-research.md`. Only facts are taken from them. The line numbers of W are those of the file.
+
+| Name | Facts | Source |
+|---|---|---|
+| `frame:RegisterUnitEvent(event, unit)` | Hears the event only for this unit. The game itself listens to the spells of the player like that | `Docs/SimpleFrameAPIDocumentation.lua:1064`; `Blizzard_ChatFrameBase/Shared/CastSequenceManager.lua:134-138` |
+| `GetNumLootItems()`, `GetLootSlotLink(slot)` | The slots of the loot from 1 on, and the link of an item. Inferred: nil for coins | client dump, `GlobalAPI.lua:5674, 5575`. No docs |
+| `GetLootSourceInfo(slot)` | What the loot is from, as the game's own name of it, and how many. More pairs may follow. Recorded for a vein: the object (W 89). For a catch: the bobber, object 35591, also in a pool (P, F) | same file, `:5577`. No docs |
+| `IsFishingLoot()` | True for a catch, from a pool or not (P) | same file, `:6071`. No docs; used in `Blizzard_UIPanels_Game/Mainline/LootFrame.lua:138` |
+| `UnitPosition("player")` | x, y, height and the number of the continent, in yards. -6846.10, -4874.30, 0, 1 in Tanaris (F). Nothing in an instance (wiki) | `Docs/UnitDocumentation.lua:2714` |
+| `GetInventoryItemID("player", INVSLOT_MAINHAND)` | The number of the item, nil for none. The slot is 16 | client dump, `GlobalAPI.lua:5506`; `Blizzard_FrameXMLBase/Constants.lua:151` |
+| `Enum.ItemWeaponSubclass.Fishingpole` | 20, of the class Weapon. All five poles that were looked up in the client's table [Item](https://wago.tools/db2/Item?build=1.60.1.71619) have it, and all are worn in both hands | client dump, `LuaEnum.lua:5267` |
+| `C_TooltipInfo.GetWorldCursor()` | What the mouse points at in the world: a table with `type`, for an object 4, `Enum.TooltipDataType.Object`, and `lines` with `leftText`. May return nothing. For a pool there is one line with the name, and nothing else tells of it (F) | `Docs/TooltipInfoDocumentation.lua:1345`; used in `Blizzard_GameTooltip/Mainline/GameTooltip.lua:979`, whose comment says that lines can be hidden |
+
+- **The spells of others are hidden, and so are those of the player if the game has flagged the spell** (`SecretWhenUnitSpellCastRestricted`, `Docs/SecretPredicatesDocumentation.lua:115`). So listen for the player only, and still ask `issecretvalue` about the number before it is used as a key, and about the name.
+- **All events about one cast have the same `castGUID`** (W 28, 29, 53). `UNIT_SPELLCAST_FAILED` also comes for a cast that the game refuses at once, with a name of its own and without `UNIT_SPELLCAST_SENT` before it (`combat.lua:598`, `auradeath.lua:1463-1755` of the same recordings). Concluded: also for a second click while the first cast goes on. The game's cast bar compares the names too (`Blizzard_UIPanels_Game/Shared/CastingBarFrame.lua:541`).
+- **`LOOT_READY` comes twice:** in the frame in which the spell ends, and 0.27 seconds later with `LOOT_OPENED` (W 53, 55, 84, 92). The source was asked for only at the second one.
+- A creature that is looted has its events at the same time as everything else, so one of them can come after the player has begun with a herb (concluded).
 
 ## Other addons
 
@@ -532,5 +556,8 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That a frame of ours on a nameplate lies behind the game's icon, with the size and the brightness of the interface. See look 9.3 of `mark-gathering-nodes`.
 - That the game's icon over a herb is the picture `Cursor_GatherHerbs_32`, as the page Gathering shows it, and not that of the other style, `Crosshair_GatherHerbs_32`. See look 9.3 of `mark-gathering-nodes`.
 - That a turned picture is not cut off, and that a frame with turned pictures keeps its shape while a `Scale` motion runs. See look 9.11 of `mark-gathering-nodes`.
+- That the first of the two `LOOT_READY` of a herb already knows the source, and that the source is not hidden. Our code takes the number from the second one too. Without it a place has no number, so no rays from far. See look 9.5 of `mark-gathering-nodes`.
+- That herbs out of a corpse have the creature as their source. If not, they still have spells of their own.
+- That the end of one fishing line comes before the start of the next when the player casts again at once. If not, the bobber could count as a pool. See look 9.6 of `mark-gathering-nodes`.
 
 The client dump is `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`, folder `Resources/`, build 1.60.1 (71139), slightly older than the source above.

@@ -47,10 +47,10 @@ Each group also puts its calls and events with their sources from decision 17 an
 
 ## 4. The places
 
-- [ ] 4.1 `Gathering.lua`, second part: the text of a place, `ns.openPlaces`, `ns.addPlace` and `ns.POOL_ITEMS` with its source (decisions 4 and 5). Verify in `tests/gathering_test.lua`: "One spot is one place" and "The list has an end and survives damage", each scenario. Names with commas, umlauts and Chinese letters. 9.9 and 10.1 yards. The same spot on two continents. 5,000 places and one more
-- [ ] 4.2 `Nodes.lua`, second part: hears herbs and ore (decision 3) and pools (decision 4), and saves. Verify in `tests/places_test.lua`: "Places come from own gathering" and "Fishing pools are remembered where the player stood", each scenario. Also `LOOT_READY` twice, a hidden and a missing source, a hidden name, an object looted without a spell after an interrupted attempt, herbs out of a corpse, no position, a dungeon, and a pool pointed at 121 seconds or 11 yards ago
-- [ ] 4.3 The numbers of saved places feed the second way of decision 2. Verify in `tests/near_beam_test.lua` with a cursor that says nothing: no beam on the first Mageroyal, one on the second
-- [ ] 4.4 Verify all checks, and that nothing of this shows on the page yet
+- [x] 4.1 `Gathering.lua`, second part: the text of a place, `ns.openPlaces`, `ns.addPlace` and `ns.POOL_ITEMS` with its source (decisions 4 and 5). Verify in `tests/gathering_test.lua`: "One spot is one place" and "The list has an end and survives damage", each scenario. Names with commas, umlauts and Chinese letters. 9.9 and 10.1 yards. The same spot on two continents. 5,000 places and one more
+- [x] 4.2 `Nodes.lua`, second part: hears herbs and ore (decision 3) and pools (decision 4), and saves. Verify in `tests/places_test.lua`: "Places come from own gathering" and "Fishing pools are remembered where the player stood", each scenario. Also `LOOT_READY` twice, a hidden and a missing source, a hidden name, an object looted without a spell after an interrupted attempt, herbs out of a corpse, no position, a dungeon, and a pool pointed at 121 seconds or 11 yards ago
+- [x] 4.3 The numbers of saved places feed the second way of decision 2. Verify in `tests/near_beam_test.lua` with a cursor that says nothing: no beam on the first Mageroyal, one on the second
+- [x] 4.4 Verify all checks, and that nothing of this shows on the page yet
 
 ## 5. The hollow beam
 

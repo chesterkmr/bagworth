@@ -21,13 +21,16 @@ local LETTER_WIDTH = 0.5 -- of the height of the font
 world.LETTER_WIDTH = LETTER_WIDTH
 world.SCREEN_WIDTH, world.SCREEN_HEIGHT = 1365, 768 -- in the units in which the client counts at UI scale 1
 
--- A text that the game hides. For type it is a text, as in the client. Whatever else touches it gets an error.
+-- A text and a number that the game hides. For type they are a text and a number, as in the client. Whatever else
+-- touches one gets an error.
 local function stop() error("the addon looks into a hidden value", 2) end
-local HIDDEN = require("ffi").metatype("struct { int unused; }", {
+local newHidden = require("ffi").metatype("struct { int unused; }", {
   __eq = stop, __lt = stop, __le = stop, __index = stop, __len = stop, __concat = stop, __call = stop,
   __tostring = stop,
-})()
-world.HIDDEN = HIDDEN
+})
+local HIDDEN, HIDDEN_NUMBER = newHidden(), newHidden()
+world.HIDDEN, world.HIDDEN_NUMBER = HIDDEN, HIDDEN_NUMBER
+local function isHidden(value) return rawequal(value, HIDDEN) or rawequal(value, HIDDEN_NUMBER) end
 
 -- The settings of the game, with their defaults from the client dump, CVars.lua:1452-1463
 local DEFAULTS = {
@@ -140,44 +143,88 @@ end
 -- tracked and the marker
 local function addJourney(game, globals, after)
   -- Where the character is, in yards on a continent. The game gives them as x, y, height and continent, and nothing in
-  -- an instance.
+  -- an instance. game.position: nil if the game does not tell
   game.position = { x = -6846.1, y = -4874.3, continent = 1 }
   function globals.UnitPosition(unit)
     assert(unit == "player")
-    if not game.instance then return game.position.x, game.position.y, 0, game.position.continent end
+    if game.position and not game.instance then return game.position.x, game.position.y, 0, game.position.continent end
   end
 
-  -- Gathering and looting. Recorded: the target of the spell comes with the event, the source of the loot seconds
-  -- later, and LOOT_READY comes up to twice. The source of what was fished is always the bobber.
+  -- Spells. Recorded: all events about one cast have its name, and a spell without a target has none in the event. A
+  -- cast that the game refuses at once has only the event about that, with a name of its own. The game hides the casts
+  -- of others, and those of the player for some spells (docs).
+  local casts = 0
+  local function newCast()
+    casts = casts + 1
+    return ("Cast-3-1-1-1-1-%010d"):format(casts)
+  end
+  local lastCast, lastSpell
+  function game.cast(spell, target) -- target: a name, HIDDEN, or nil for none
+    lastCast, lastSpell = newCast(), spell
+    game.fire("UNIT_SPELLCAST_SENT", "player", target, lastCast, spell)
+  end
+  function game.interrupt() game.fire("UNIT_SPELLCAST_INTERRUPTED", "player", lastCast, lastSpell, "") end
+  function game.fail() game.fire("UNIT_SPELLCAST_FAILED", "player", lastCast, lastSpell) end
+  function game.refuse(spell) game.fire("UNIT_SPELLCAST_FAILED", "player", newCast(), spell) end
+  function game.castByOther()
+    game.fire("UNIT_SPELLCAST_SENT", HIDDEN, HIDDEN, HIDDEN, HIDDEN_NUMBER)
+    for _, event in ipairs({ "INTERRUPTED", "FAILED", "CHANNEL_START", "CHANNEL_STOP" }) do
+      game.fire("UNIT_SPELLCAST_" .. event, HIDDEN, HIDDEN, HIDDEN_NUMBER)
+    end
+  end
+  -- Fishing: the line stays in the water for 30 seconds or until something bites, and the loot comes after that.
+  function game.startLine(spell)
+    game.cast(spell or 7620, nil)
+    game.fire("UNIT_SPELLCAST_CHANNEL_START", "player", lastCast, lastSpell)
+  end
+  function game.endLine() game.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", lastCast, lastSpell, "") end
+
+  -- Looting. Recorded: the source of the loot comes seconds after the spell, and LOOT_READY up to twice. The source of
+  -- what was fished is always the bobber.
   local loot
   local function getSlot(slot)
     assert(loot and loot.items[slot], "the addon asks for a slot that has no loot")
     return loot.items[slot]
   end
   globals.GetNumLootItems = function() return loot and #loot.items or 0 end
-  globals.GetLootSlotLink = function(slot) return ("|Hitem:%d::::|h[Item]|h"):format(getSlot(slot)) end
+  globals.GetLootSlotLink = function(slot)
+    local item = getSlot(slot)
+    if rawequal(item, HIDDEN) then return HIDDEN end
+    if item ~= "coins" then return ("|cnIQ1:|Hitem:%d::::::::15:::::::::|h[Item]|h|r"):format(item) end
+  end
   globals.GetLootSourceInfo = function(slot)
     getSlot(slot)
-    return loot.source, 1
+    if loot.source then return loot.source, 1 end
   end
   globals.IsFishingLoot = function() return loot ~= nil and loot.isFished or false end
-  function game.cast(spell, target) game.fire("UNIT_SPELLCAST_SENT", "player", target, "Cast-3-1-1-1-1-1", spell) end
-  -- items: list of item numbers. source: the game's name of the object, HIDDEN, or nil for none
+  -- items: list of item numbers, HIDDEN and "coins". source: the game's name of the object, HIDDEN, or nil for none
   function game.loot(items, source, isFished, isTwice)
     loot = { items = items, source = source, isFished = isFished }
     game.fire("LOOT_READY", true)
     if isTwice then game.fire("LOOT_READY", true) end
     loot = nil
   end
-  -- What the mouse points at in the world. A text is all that the game tells of a pool.
+
+  -- What the mouse points at in the world. A text is all that the game tells of a pool. kind: a number of
+  -- Enum.TooltipDataType, 4 for an object if left out
   globals.C_TooltipInfo = strict("C_TooltipInfo", {
-    GetWorldCursor = function()
-      if game.pointed then return { type = 4, lines = { { leftText = game.pointed } } } end
-    end,
+    GetWorldCursor = function() return game.pointed end,
   })
-  function game.point(text)
-    game.pointed = text
-    game.fire("WORLD_CURSOR_TOOLTIP_UPDATE")
+  function game.point(text, kind)
+    game.pointed = text and { type = kind or 4, lines = { { leftText = text } } }
+    game.fire("WORLD_CURSOR_TOOLTIP_UPDATE", text and 1 or 0)
+  end
+  -- What the character has in its main hand, slot 16: a number of ITEMS, nil for nothing. Fishing poles are weapons of
+  -- their own kind (the client's table Item).
+  local ITEMS = { [6256] = { 2, 20 }, [6365] = { 2, 20 }, [2361] = { 2, 5 } }
+  globals.INVSLOT_MAINHAND = 16
+  globals.GetInventoryItemID = function(unit, slot)
+    assert(unit == "player" and slot == 16, "the addon asks for another slot")
+    return game.mainHand
+  end
+  globals.C_Item.GetItemInfoInstant = function(item)
+    local classes = assert(ITEMS[item], "an item that this test does not know")
+    return item, "Weapon", "", "INVTYPE_2HWEAPON", 1, classes[1], classes[2]
   end
 
   -- The map: one for each continent, 20,000 yards wide and high. game.noPin: a map that takes no pin
@@ -309,6 +356,7 @@ function world.login(disk, character)
     self.gradient = ("%s %s %s"):format(orientation, from.a, to.a)
   end
   function Own:SetAlpha(alpha) self.alpha = alpha end
+  function Own:RegisterUnitEvent(event, unit) self.events[event] = unit end -- hears it only for this unit
   function Own:SetIgnoreParentAlpha(ignores) self.ignoresAlpha = ignores end
   function Own:SetIgnoreParentScale(ignores) self.ignoresScale = ignores end
   function Own:SetUsingParentLevel(uses) self.usesParentLevel = uses end
@@ -494,9 +542,10 @@ function world.login(disk, character)
     local plate = assert(tokens[unit], "the addon asks about a unit that this test does not know")
     return assert(plate.object, "the addon asks about a unit that is gone")
   end
-  -- Texts as the client gives them: a text for type, but nothing may touch a hidden one.
+  -- Values as the client gives them: type tells what they are, but nothing may touch a hidden one.
   local function getType(value)
     if rawequal(value, HIDDEN) then return "string" end
+    if rawequal(value, HIDDEN_NUMBER) then return "number" end
     return type(value)
   end
   local function hide(what, text)
@@ -523,13 +572,16 @@ function world.login(disk, character)
     CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end,
     issecretvalue = function(value)
       standIns.refuseNil(value)
-      return rawequal(value, HIDDEN)
+      return isHidden(value)
     end,
 
     -- What UI.lua and Signs.lua want to know while they load
     ContainerFrameCombinedBags = bagWindow, NUM_CONTAINER_FRAMES = 0,
-    Enum = strict("Enum", { ItemClass = { Key = 13 }, TooltipDataType = { Item = 0 } }),
-    C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
+    Enum = strict("Enum", {
+      ItemClass = { Weapon = 2, Key = 13 }, ItemWeaponSubclass = { Fishingpole = 20 },
+      TooltipDataType = { Item = 0, Object = 4 },
+    }),
+    C_Item = { GetItemClassInfo = standIns.getItemClassInfo },
     TooltipDataProcessor = { AddTooltipPostCall = doNothing }, hooksecurefunc = doNothing,
     ItemButtonUtil = { Event = {}, RegisterCallback = doNothing },
 
@@ -591,6 +643,7 @@ function world.login(disk, character)
   world.addProfessions(game, globals)
   local settings, late = world.addSettings(game, globals, disk.settings, updatePlate)
   addJourney(game, globals, after)
+  globals.C_Item = strict("C_Item", globals.C_Item)
 
   -- Loading
 
@@ -604,11 +657,19 @@ function world.login(disk, character)
   standIns.loadFiles(game, { files = character.files or {
     "Zones.lua", "Nodes.lua", "Gathering.lua", "UI.lua", "Signs.lua", "Beams.lua", "NearBeam.lua",
   } }, environment, ns)
+  -- The client allows no hidden value as a key, and a plain table would only have nothing for it.
+  for _, name in ipairs({ "GATHER_SPELLS", "FISHING_SPELLS", "POOL_ITEMS" }) do
+    setmetatable(ns[name], {
+      __index = function(_, key) assert(not isHidden(key), "the addon looks up a hidden value") end,
+    })
+  end
 
   function game.fire(event, ...)
+    local unit = ...
     for index = 1, #created do
       local frame = created[index]
-      if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
+      local heard = frame.events[event]
+      if heard == true or heard and rawequal(heard, unit) then frame.scripts.OnEvent(frame, event, ...) end
     end
   end
   -- Lets time pass, in steps of a tenth of a second

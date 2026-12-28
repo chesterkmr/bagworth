@@ -145,6 +145,60 @@ for _, as in ipairs({ "number", "path", "atlas", "nothing" }) do
   end
 end
 
+-- The game never tells a picture. Then the numbers of what was gathered before say what is a herb or a vein.
+do
+  local function gather(game, spell, node)
+    game.cast(spell, node.name)
+    game.loot({ 785 }, ("GameObject-0-6783-1-5-%d-00004D2F6B"):format(node.id), false, true)
+    game.pick(nil)
+  end
+  local function see(game, node)
+    game.pick(nil)
+    game.pick(node)
+    game.pass(1)
+    return read(game)
+  end
+  local disk = world.newDisk()
+  local game = login(disk)
+  game.cursorAs = "nothing"
+  game.pass(6)
+  game.ns.switchNearBeam(true)
+  expectEqual("the first Mageroyal", see(game, MAGEROYAL), "none")
+  gather(game, 2366, MAGEROYAL)
+  expectEqual("the second Mageroyal", see(game, MAGEROYAL), "Mageroyal")
+  expectEqual("another herb", see(game, DREAMFOIL), "none")
+  expectEqual("a mailbox", see(game, MAILBOX), "none")
+  expectEqual("the first rich vein", see(game, RICH_VEIN), "none")
+  gather(game, 2575, RICH_VEIN)
+  expectEqual("the second rich vein", see(game, RICH_VEIN), "Rich Thorium Vein, 4 rays")
+  game.hides = "name"
+  expectEqual("the third Mageroyal, name hidden", see(game, MAGEROYAL), "no name")
+  game.hides = "number"
+  expectEqual("the third Mageroyal, number hidden", see(game, MAGEROYAL), "none")
+  game.hides = nil
+  expectEqual("a node without a number", see(game, { name = "Mageroyal", cursor = "GatherHerbs" }), "none")
+
+  -- The numbers are those of the saved places, so they are there after a login, for each character that can gather it.
+  game.logout()
+  for _, case in ipairs({
+    { { HERBALISM }, "Mageroyal", "none" }, { { MINING }, "none", "Rich Thorium Vein, 4 rays" },
+  }) do
+    game = login(disk, { skills = case[1] })
+    game.cursorAs = "nothing"
+    game.pass(6)
+    expectEqual("a Mageroyal after a login", see(game, MAGEROYAL), case[2])
+    expectEqual("a rich vein after a login", see(game, RICH_VEIN), case[3])
+    game.logout()
+  end
+
+  -- A place whose number was hidden helps nobody.
+  game = start()
+  game.cursorAs = "nothing"
+  game.cast(2366, "Mageroyal")
+  game.loot({ 785 }, HIDDEN)
+  expectEqual("gathered with a hidden number", see(game, MAGEROYAL), "none")
+end
+
 -- Only what the professions gather
 for _, case in ipairs({
   { { HERBALISM }, "Mageroyal", "none" }, { { MINING }, "none", "Copper Vein" },
@@ -512,7 +566,8 @@ do
   expectOffPlates("switch off", game)
   expectEqual("switch off, saved", game.getSaved().ownInteract, nil)
   for _, frame in ipairs(game.created) do
-    for event in pairs(frame.events) do
+    local isOfPlaces = frame.events.WORLD_CURSOR_TOOLTIP_UPDATE -- Nodes.lua hears what is gathered all the time
+    for event in pairs(isOfPlaces and {} or frame.events) do
       assert(event == "PLAYER_LOGIN" or event == "ADDON_LOADED" or event == "PLAYER_ENTERING_WORLD",
         "heard with the switch off: " .. event)
     end

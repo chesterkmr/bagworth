@@ -33,9 +33,26 @@ Written by `coder`, group by group. `planner` works it into the plan before the 
 11. **Sheet, texts in the preview.** It gives only their left edges. Their middles are at 62, 80 and 94 of the box, and at 134 for the line about the rays, taken from the mockup.
 12. **Decision 16, `ns.getFarBeamState()`.** The first switch has the same: `ns.getNearBeamState()` returns "noSkill", "on", "keyOff" or nothing, the first that applies.
 
+## Group 4
+
+13. **Decision 3, "and so do `UNIT_SPELLCAST_INTERRUPTED` and `UNIT_SPELLCAST_FAILED`".** Only if they are about the same cast. `UNIT_SPELLCAST_FAILED` was recorded for casts that the game refuses at once, each with a name of its own. So a second click on the same herb would very likely have lost the place.
+14. **Decision 3, "Then the note is cleared".** It stays in two cases, for the rest of the 10 seconds:
+    - The loot is that of a creature. Its second `LOOT_READY` can come after the player has begun with a herb.
+    - The loot has no source at all. Nobody has recorded what the first `LOOT_READY` of a herb knows, and the second may bring the number.
+15. **Decision 17, "Not for the player".** By the docs the game also hides a spell of the player if it is flagged. So its number is asked for with `issecretvalue`. The events are heard for the player only, because those of others are hidden.
+16. **Decision 5, "joins one of the same kind and name within 10 yards: it takes the new spot and number".**
+    - All of them within 10 yards are joined, because the new spot can lie between two old ones.
+    - A number that is known is not lost if the game hides it the next time.
+    - The same number counts like the same name. Otherwise a place would never lose its old name after a change of language, as assumption 22 says, but get a second one beside it. **New limit for assumption 22:** pools have no number, so there the old name stays, and the new one is a second place.
+17. **Decision 4, "No line in the water".** After 32 seconds a line counts as gone, also without `UNIT_SPELLCAST_CHANNEL_STOP`, such as at a loading screen.
+18. **"With both switches off the addon asks the game nothing new until something is gathered."** Decision 4 needs one question: at each thing under the mouse the addon asks what the character has in the main hand. Without a fishing pole that is all.
+19. **Decision 5, for group 5:** `ns.openPlaces` returns the list to search, with the parts of each text. It is there from the login on, also with both switches off. With 5,000 places it takes about 2 MB of memory, calculated and not measured.
+
+**New limit, for assumption 6:** the bobber of another player counts as an object like any other. If the mouse comes to one after the pool and before the line is out, the place is saved as "Fishing Bobber".
+
 ## Still missing, by plan
 
-- Task 4.3: the second way of decision 2. If the cursor says nothing, there is no full beam.
+- If the cursor says nothing, a vein has no full beam after its first hit, but from the next nameplate on.
 - Task 5.3: `ns.isNearBeamShown()`, and the call of `ns.drawFarBeam()`.
 - Sheet, "What we borrow", and assumption 21: while the interface for gamepads is on, the note still says "The game's Interact Key is on too.", although nothing is borrowed.
 - If a node already has its nameplate when the switch is turned on, the beam comes with the next node.

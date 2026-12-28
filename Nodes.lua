@@ -1,5 +1,7 @@
--- Asks the game about herbs and ore veins: what an object is, and what the character can gather. The only file that
--- does. It draws nothing and listens to nothing: NearBeam.lua knows when to ask.
+-- Asks the game about herbs, ore veins and fishing pools: what an object is, what the character can gather, and where
+-- the player has gathered. The only file that does. It draws nothing: NearBeam.lua knows when to ask about an object.
+-- The places are saved all the time, also while no beam is switched on, in dungeons and battlegrounds never. How the
+-- list looks and what counts as one place is in Gathering.lua.
 
 local _, ns = ...
 
@@ -31,18 +33,26 @@ local function readKind(unit)
   return ns.getKindByCursor(picture:GetTextureFilePath()) or ns.getKindByCursor(picture:GetAtlas())
 end
 
--- Returns the text, nil for an empty one and for one that the game hides. A hidden one may not even be compared.
-local function read(text)
-  if type(text) == "string" and not issecretvalue(text) and text ~= "" then return text end
+-- Whether the value is of this type and the game does not hide it. A hidden one may not even be compared.
+local function isPlain(value, valueType)
+  return type(value) == valueType and not issecretvalue(value)
 end
+
+-- Returns the text, nil for an empty one and for one that the game hides.
+local function read(text)
+  if isPlain(text, "string") and text ~= "" then return text end
+end
+
+-- [number of an object] = its kind, for those that were gathered before
+local kindsByNumber = {}
 
 -- unit: of an object of the game, such as "nameplate3"
 -- Returns nil if it is no herb and no vein, or the game does not tell. Otherwise { kind, name, hasRareFind }. name is
 -- nil if the game hides it. Then it may hide the number of the object too, and the node looks ordinary.
 function ns.readNode(unit)
-  local kind = readKind(unit)
-  if not kind then return end
   local number = ns.readObjectID(read(UnitGUID(unit)))
+  local kind = readKind(unit) or kindsByNumber[number] -- if the picture says nothing, what was gathered before does
+  if not kind then return end
   return { kind = kind, name = read(UnitName(unit)), hasRareFind = ns.hasRareFind(number) }
 end
 
@@ -56,3 +66,133 @@ function ns.getGatherSkills()
   end
   return skills
 end
+
+-- The places
+
+local SECONDS_UNTIL_LOOT = 10 -- at most, from the start of gathering
+local SECONDS_OF_LINE = 30 -- as long as the game leaves the line in the water
+local SECONDS_OF_BOBBER = 2 -- how long the bobber may still be there after that
+local SECONDS_UNTIL_CATCH = 120 -- at most, after the player has pointed at a pool
+
+local places = {} -- the list to search, from ns.openPlaces
+local gathering -- what the player has begun to gather: { kind, name, cast, time }, nil for nothing
+local pointed -- the last thing under the mouse that can be a pool: { name, time, continent, x, y }, nil for nothing
+local bobberUntil = 0 -- until then the thing under the mouse can be the bobber
+
+-- Returns { continent, x, y }, nil where no place is remembered or the game does not tell.
+local function getSpot()
+  local zone, kind = ns.getZone()
+  if not zone or kind then return end -- a dungeon, a raid or a battleground
+  local x, y, _, continent = UnitPosition("player")
+  return x and { continent = continent, x = x, y = y }
+end
+
+-- number: of the object, nil if it is not known
+local function remember(kind, name, number, spot)
+  if type(BaggregateDB.places) ~= "table" then BaggregateDB.places = {} end
+  ns.addPlace(BaggregateDB.places, places,
+    { kind = kind, number = number or 0, continent = spot.continent, x = spot.x, y = spot.y, name = name })
+  if number then kindsByNumber[number] = kind end
+end
+
+local function hasFishingPole()
+  local item = GetInventoryItemID("player", INVSLOT_MAINHAND)
+  if not item then return false end
+  local _, _, _, _, _, class, subclass = C_Item.GetItemInfoInstant(item)
+  return class == Enum.ItemClass.Weapon and subclass == Enum.ItemWeaponSubclass.Fishingpole
+end
+
+local function hasPoolItem()
+  for slot = 1, GetNumLootItems() do
+    local link = read(GetLootSlotLink(slot)) -- nil for coins
+    if link and ns.POOL_ITEMS[tonumber(link:match("item:(%d+)"))] then return true end
+  end
+  return false
+end
+
+local handlers = {}
+
+function handlers.PLAYER_LOGIN() -- comes after ADDON_LOADED, so UI.lua has seen to the saved table by then
+  places = ns.openPlaces(BaggregateDB.places)
+  for _, place in ipairs(places) do
+    if place.number ~= 0 then kindsByNumber[place.number] = place.kind end
+  end
+end
+
+-- The spell says what is gathered, and its target the name. Any other spell ends the wait for the loot, because some
+-- objects are looted without one.
+function handlers.UNIT_SPELLCAST_SENT(_, target, cast, spell)
+  local kind = isPlain(spell, "number") and ns.GATHER_SPELLS[spell]
+  local name = kind and read(target)
+  gathering = name and { kind = kind, name = name, cast = read(cast), time = GetTime() } or nil
+end
+
+-- Comes for another spell too, such as a second click on the same herb. Then the first one goes on.
+local function onSpellFailed(_, cast)
+  if gathering and read(cast) == gathering.cast then gathering = nil end
+end
+handlers.UNIT_SPELLCAST_INTERRUPTED = onSpellFailed
+handlers.UNIT_SPELLCAST_FAILED = onSpellFailed
+
+local function takeGathered()
+  if GetTime() - gathering.time > SECONDS_UNTIL_LOOT then
+    gathering = nil
+    return
+  end
+  local source
+  if GetNumLootItems() > 0 then source = GetLootSourceInfo(1) end
+  local plainSource = read(source)
+  local number = ns.readObjectID(plainSource)
+  if plainSource and not number then return end -- the loot of a creature, and that of the herb is still to come
+  local spot = getSpot()
+  if spot then remember(gathering.kind, gathering.name, number, spot) end
+  -- The event can come twice. Nobody has recorded what the first one knows: if it has no source, the second may still
+  -- bring the number.
+  if type(source) ~= "nil" then gathering = nil end
+end
+
+-- The game does not say whether a catch is from a pool. So the player has to have pointed at one before, from about
+-- the same spot, and the catch has to be typical.
+local function takeCatch()
+  if GetTime() - pointed.time > SECONDS_UNTIL_CATCH then
+    pointed = nil
+  elseif IsFishingLoot() and hasPoolItem() then
+    local spot = getSpot()
+    if spot and ns.isOneSpot(spot, pointed) then remember("pool", pointed.name, nil, spot) end
+  end
+end
+
+function handlers.LOOT_READY()
+  if gathering then takeGathered() end
+  if pointed then takeCatch() end
+end
+
+local function onLine(seconds)
+  return function(_, _, spell)
+    if isPlain(spell, "number") and ns.FISHING_SPELLS[spell] then bobberUntil = GetTime() + seconds end
+  end
+end
+handlers.UNIT_SPELLCAST_CHANNEL_START = onLine(SECONDS_OF_LINE + SECONDS_OF_BOBBER)
+handlers.UNIT_SPELLCAST_CHANNEL_STOP = onLine(SECONDS_OF_BOBBER)
+
+-- Nothing but the name under the mouse tells of a pool.
+function handlers.WORLD_CURSOR_TOOLTIP_UPDATE()
+  if GetTime() < bobberUntil or not hasFishingPole() then return end
+  local data = C_TooltipInfo.GetWorldCursor()
+  if not data or not isPlain(data.type, "number") or data.type ~= Enum.TooltipDataType.Object then return end
+  local name = data.lines[1] and read(data.lines[1].leftText)
+  local spot = name and getSpot()
+  if spot then
+    pointed = { name = name, time = GetTime(), continent = spot.continent, x = spot.x, y = spot.y }
+  end
+end
+
+local eventFrame = CreateFrame("Frame")
+for event in pairs(handlers) do
+  if event:find("^UNIT_") then
+    eventFrame:RegisterUnitEvent(event, "player") -- those of others come often, and the game hides what they say
+  else
+    eventFrame:RegisterEvent(event)
+  end
+end
+eventFrame:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)
