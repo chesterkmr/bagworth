@@ -30,21 +30,17 @@ function standIns.strict(label, members, writable)
   })
 end
 
--- The only lines of the addon that may name TradeSkillMaster: where its prices come from, why there are none, and what
--- the two switches do. Written out from the build-sheet.md of name-auction-prices and never read from the addon.
+-- The only lines of the addon that may name TradeSkillMaster: where its prices come from, and why there are none.
+-- Written out from the build-sheet.md of name-auction-prices and texts.md of plain-texts and never read from the addon.
 local NAMES_TRADESKILLMASTER = {}
 for _, line in ipairs({
   "Pricing data from TradeSkillMaster",
   "Pricing data from TradeSkillMaster (tradeskillmaster.com)", -- beside a switch
   "Needs the addon TradeSkillMaster, which is not installed.",
-  "TradeSkillMaster is switched off in the game's addon list.",
-  "The game has not loaded TradeSkillMaster. Its addon list says why.",
+  "TradeSkillMaster is turned off in the game's addon list.",
+  "TradeSkillMaster didn't load. The game's addon list says why.",
   "TradeSkillMaster has no prices. They come from its desktop app.",
   "TradeSkillMaster keeps failing. Type /reload to try again.",
-  'Adds a second line, "Auction", to the price row: the market value of your items, from the addon TradeSkillMaster.',
-  'Adds a second value, "Auction", to the gold tracker, its history and the list of loot: what your loot brings if you '
-    .. "sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.",
-  "The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload.",
 }) do
   NAMES_TRADESKILLMASTER[line] = true
 end

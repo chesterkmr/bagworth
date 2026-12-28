@@ -33,7 +33,7 @@ local LIST_MOVES = 1 -- how far the picture goes to the right and down while the
 local COINS = "Coins"
 local INCOMPLETE = "Some loot could not be counted."
 local ONLY_COINS = "Not counted in this language"
-local GROUP_SHARE = "Coins: your share, whoever loots."
+local GROUP_SHARE = "Coins include your group share."
 local TOO_LITTLE = "Not saved: under 1 copper per hour." -- the others are in ns.AFTER_RESET
 
 local reader = ns.createReader(_G) -- the client keeps its texts there under their names
@@ -157,7 +157,7 @@ do -- so that the names in here are not in the way of the rest of the file
   listButton:SetScript("OnClick", function() ns.toggleLoot(tracker) end) -- from LootWindow.lua, which loads later
   ns.addTooltip(listButton, hangOnTracker, function()
     GameTooltip_SetTitle(GameTooltip, ns.LOOT_TITLE)
-    GameTooltip_AddNormalLine(GameTooltip, "Every coin and item, with the time on your computer's clock.")
+    GameTooltip_AddNormalLine(GameTooltip, "Every coin and item you've looted, and when.")
     GameTooltip_AddInstructionLine(GameTooltip, isOpen and "<Click to hide>" or "<Click to show>")
   end)
 end

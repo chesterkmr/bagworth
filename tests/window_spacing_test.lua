@@ -1031,10 +1031,11 @@ end
 -- TSM, and the heights without and with it. The widths there are those of colorblind mode, with letters in place of
 -- coins. With coins each column is wider, because "88 88 88" is: three coins of 17.75 instead of the letters of 7.5,
 -- 6.8 and 6.8, times 14 / 15, so 99.35 instead of 69.35, which is 30 more at 100% and 60 at 200%. There without TSM the
--- letters leave the width to the longest note, 541.7 + 48. With coins it is 89 + 10 + 20 + 6 + 225 + 12 + 199 + 48.
+-- letters leave the width to the longest note, 522.1 + 48, with 24 hours, and to the columns, 540 + 48, with 12 hours.
+-- With coins it is 89 + 10 + 20 + 6 + 225 + 12 + 199 + 48.
 local LOOT_SIZES = {
   medium = { letters = { 361, 380, 447, 466 }, coins = { 391, 410, 507, 526 }, heights = { 392, 412 } },
-  gigantic = { letters = { 590, 590, 704, 743 }, coins = { 609, 648, 824, 863 }, heights = { 578, 612 } },
+  gigantic = { letters = { 571, 588, 704, 743 }, coins = { 609, 648, 824, 863 }, heights = { 578, 612 } },
 }
 local EGG, PATTERN, UNKNOWN_ITEM = "item:1::::::::20:1491", "item:2::::::::20:1491", "item:3::::::::20:1491"
 local LOOTED_AT = 1797854400 -- 21 December 2026

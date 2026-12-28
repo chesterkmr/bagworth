@@ -836,7 +836,7 @@ local function openRowPage(...)
 end
 
 local PAUSED = "Your session is paused."
-local KEPT, HISTORY_KEPT = "Your session is paused and kept, and so is the history.", "The history is kept."
+local KEPT, HISTORY_KEPT = "Your session is paused, and the history is kept.", "The history is kept."
 local AT_FIRST = "on, Glow >, on, on, Same as the game >, gray" -- as game.read() says it
 local RARITIES = "Poor/Common/Uncommon/Rare/Epic/Legendary"
 local SIGNS_AT_FIRST = "Weapons/Armor/Consumables/Reagents/Recipes/Quest Items/" .. RARITIES
@@ -909,7 +909,7 @@ do
   expectHead(game, page, "Baggregate")
   -- Each heading stands 16 below the 194 and 415 where its part of the page begins.
   expectHeading(game, page, "Bags", 210)
-  expectHeading(game, page, "Trackers of This Character", 431)
+  expectHeading(game, page, "This Character's Trackers", 431)
   local headings = 0
   for _, object in ipairs(game.created) do
     if object.font == "GameFontHighlightLarge" and object.parent == page then headings = headings + 1 end
@@ -942,7 +942,7 @@ end
 -- The names of the signs on the page of the price row, column by column. The sheet: from 368 on, 29 from line to line
 local FIRST_SIGN_TOP = 368
 local COLUMNS = {
-  [47] = { "Weapons", "Armor", "Consumables", "Reagents", "Recipes", "Quest Items", "Quest items left over" },
+  [47] = { "Weapons", "Armor", "Consumables", "Reagents", "Recipes", "Quest Items", "Leftover quest items" },
   [255] = { "Key", "Bags", "Other gray items", "Everything else", "Binds when equipped", "Soulbound" },
   [463] = { "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" },
 }
@@ -1068,7 +1068,7 @@ do
     expectShown("rowSigns", value, "on", "< 100% >", SIGNS_AT_FIRST)
   end
   expectShown("rowSigns", { recipe = false, boe = true, leftover = true, [0] = false }, "on", "< 100% >",
-    "Weapons/Armor/Consumables/Reagents/Quest Items/Quest items left over/Binds when equipped/"
+    "Weapons/Armor/Consumables/Reagents/Quest Items/Leftover quest items/Binds when equipped/"
       .. "Common/Uncommon/Rare/Epic/Legendary")
 end
 for _, value in ipairs({ true, false, "true", 1, {} }) do
@@ -1390,23 +1390,23 @@ end
 
 -- The tooltips and the light strip
 
-local MOVES = "Moves the price row and this character's trackers, histories and list of loot back to where they stood "
-  .. "at first."
-local NOTHING_MOVED = "You have not moved any window."
-local SIGNS_EXPLAINED = "Shows in your bags what each item is. The ring has the color of its quality."
+local MOVES = "Moves the price row and this character's other windows back to their default positions."
+local NOTHING_MOVED = "You haven't moved any windows."
+local SIGNS_EXPLAINED = "Puts a small sign on each item in your bags. The picture shows its type and the ring its "
+  .. "quality."
 local function white(text) return " |cffffffff" .. text .. "|r" end
 local EXPLANATIONS = {
-  ["Open with the bags"] = "The price row opens and closes together with your bags. When this is off, open it with "
-    .. "the coin at the top of your backpack or with /baggregate.",
-  Size = "Makes the whole price row larger or smaller, signs and letters. It never gets wider than your bags, so the "
-    .. "signs may stand in more lines. Where there is no room above the bags, it is smaller than this. For the letters "
-    .. "alone, use Text Size.",
-  [TSM] = 'Adds a second line, "Auction", to the price row: the market value of your items, from the addon '
-    .. "TradeSkillMaster.\n\n"
-    .. "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken "
-    .. "off.\n\nThe prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload."
+  ["Open with the bags"] = "Opens the price row when you open your bags. If this is off, click the coin at the "
+    .. "top of your backpack or type /baggregate.",
+  Size = "Changes the size of the whole price row. It never gets wider than your bags, so its signs may need more "
+    .. "lines, and without room above the bags it can be smaller than you chose. To change only the text, use Text "
+    .. "Size.",
+  [TSM] = 'Adds a second price, "Auction", to the price row: the market value of your items, before the auction '
+    .. "house takes its cut.\n\n"
+    .. '"Auction" leaves out soulbound and gray items, and items without an auction price. New prices count after '
+    .. "you log in or type /reload."
     .. CREDIT_BELOW,
-  ["Price row"] = "Its signs, its prices, its size and whether it opens with the bags are on a page of their own.",
+  ["Price row"] = "Opens the settings for the price row, such as its size, signs and auction prices.",
   ["Item signs"] = table.concat({
     SIGNS_EXPLAINED,
     "<Crosshair_Attack_32 14x14>" .. white("Weapons"),
@@ -1415,7 +1415,7 @@ local EXPLANATIONS = {
     "<Mobile-Herbalism 14x14>" .. white("Reagents"),
     "<Crosshair_WorkOrders_32 14x14>" .. white("Recipes"),
     "<QuestNormal 14x14>" .. white("Quest Items"),
-    "<checkmark-minimal 14x14>" .. white("Quest items left over"),
+    "<checkmark-minimal 14x14>" .. white("Leftover quest items"),
     "<Interface\\Icons\\INV_Misc_Key_14 14x14, 3 60 3 60 of 64x64>" .. white("Key"),
     "<gamepad-radial-icon-bags 14x14>" .. white("Bags"),
     "<bags-junkcoin 14x14>" .. white("Other gray items"),
@@ -1423,21 +1423,17 @@ local EXPLANATIONS = {
     "<communities-icon-lock 11x14>" .. white("Soulbound"),
     "|cffffffffBoE: Binds when equipped|r",
   }, "\n"),
-  ["Item highlight"] = "How items stand out in your bags while you point at a sign of the price row.",
-  ["Gold tracker"] = "Counts the gold you farm. When this is off, nothing is counted, and its entry in the menu of "
-    .. "the gear, its window, its history, its list of loot and its part of the minimap entry are gone. A running "
-    .. "session is paused and kept.",
-  [TRACKER_TSM] = 'Adds a second value, "Auction", to the gold tracker, its history and the list of loot: what your '
-    .. "loot brings if you sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a "
-    .. "vendor.\n\n"
-    .. "Soulbound items, gray items and items without such a price count at their vendor price. The auction house cut "
-    .. "is not taken off.\n\nEach price is kept as it was when you looted the item. The best session always goes by "
-    .. "the vendor price." .. CREDIT_BELOW,
-  ["XP tracker"] = "Counts the XP you gain. When this is off, nothing is counted, and its entry in the menu of the "
-    .. "gear, its window, its history and its part of the minimap entry are gone. A running session is paused and "
-    .. "kept.",
-  ["Text Size"] = "For the letters in the price row, the trackers, both histories and the list of loot. The game's own "
-    .. "setting is Text Scale under Accessibility.",
+  ["Item highlight"] = "How items light up in your bags when you point at a sign in the price row.",
+  ["Gold tracker"] = "Shows how much gold you make per hour from loot. Turning it off pauses a running session and "
+    .. "hides the tracker, its history and its loot list. Nothing is deleted.",
+  [TRACKER_TSM] = 'Adds a second value, "Auction", to the gold tracker, its history and the loot list: the market '
+    .. "value of your loot, before the auction house takes its cut.\n\n"
+    .. "Soulbound and gray items, and items without an auction price, count at their vendor price. The best session in "
+    .. "the history is still picked by vendor price." .. CREDIT_BELOW,
+  ["XP tracker"] = "Shows how much XP you make per hour. Turning it off pauses a running session and hides the tracker "
+    .. "and its history. Nothing is deleted.",
+  ["Text Size"] = "Sets the text size in the price row, the trackers, the histories and the loot list. "
+    .. '"Same as the game" uses the game\'s Text Scale setting under Accessibility.',
   ["Window positions"] = NOTHING_MOVED,
 }
 -- What the tooltip of a row says. Both switches for TradeSkillMaster have the same name.
@@ -1501,7 +1497,7 @@ for _, open in ipairs({ openPage, openRowPage }) do
   game.pointAt(button)
   local text, place, owner = game.options.readTooltip()
   expectEqual("tooltip of Defaults", text,
-    "Defaults (white)\nSets everything on this page back to how it was at first. (gold)")
+    "Defaults (white)\nResets the settings on this page to their defaults. (gold)")
   expectEqual("place of the tooltip of Defaults", place, "ANCHOR_BOTTOM 0 0")
   expectEqual("owner of the tooltip of Defaults", owner, button)
   game.pointAt(nil)
@@ -1558,8 +1554,8 @@ do -- the words come from the client, ours stay English
     "Same as the game, Klein, Mittel, Gross, Sehr gross, Riesig, Gigantisch")
   game.pointAt(game.half("Schrift"))
   expectEqual("the tooltip in another language", game.options.readTooltip(), "Schrift (white)\n"
-    .. "For the letters in the price row, the trackers, both histories and the list of loot. The game's own setting is "
-    .. "Skala under Zugang. (gold)")
+    .. "Sets the text size in the price row, the trackers, the histories and the loot list. "
+    .. '"Same as the game" uses the game\'s Skala setting under Zugang. (gold)')
   for _, text in ipairs({ "Standard", "Position", "Vorschau", "Gegenstände" }) do game.textIn(text) end
   game.pointAt(game.half("Item signs"))
   expectEqual("the list of signs in another language", game.options.readTooltip(), table.concat({
@@ -1571,7 +1567,7 @@ do -- the words come from the client, ours stay English
     "<Mobile-Herbalism 14x14>" .. white("Reagenzien"),
     "<Crosshair_WorkOrders_32 14x14>" .. white("Rezepte"),
     "<QuestNormal 14x14>" .. white("Questgegenstände"),
-    "<checkmark-minimal 14x14>" .. white("Quest items left over"),
+    "<checkmark-minimal 14x14>" .. white("Leftover quest items"),
     "<Interface\\Icons\\INV_Misc_Key_14 14x14, 3 60 3 60 of 64x64>" .. white("Schlüssel"),
     "<gamepad-radial-icon-bags 14x14>" .. white("Taschen"),
     "<bags-junkcoin 14x14>" .. white("Other gray items"),
@@ -1792,14 +1788,14 @@ do -- "Another language": a name that is too long for one line stands in two
   expectEqual("sizes in another language", game.list("Größe").readEntries(), "80 %, 90 %, 100 %, 110 %, 125 %, 150 %")
   for name, place in pairs({
     Waffen = "108 376.5 143 12", ["Schlüssel"] = "316 376.5 143 12", Schlecht = "524 376.5 143 12",
-    ["Verbrauchbare Gegenstände"] = "108 428.5 143 24", ["Quest items left over"] = "108 550.5 143 12",
+    ["Verbrauchbare Gegenstände"] = "108 428.5 143 24", ["Leftover quest items"] = "108 550.5 143 12",
     ["Wird beim Anlegen gebunden"] = "316 486.5 143 24", Seelengebunden = "316 521.5 143 12",
   }) do
     expectEqual("place of " .. name, game.measure(game.signBox(name).name), place)
   end
   game.button("Standard", game.options.rowPage)
   game.pointAt(game.half("Größe"))
-  assert(game.options.readTooltip():find("For the letters alone, use Schrift. (gold)", 1, true),
+  assert(game.options.readTooltip():find("To change only the text, use Schrift. (gold)", 1, true),
     "the client's word for Text Size is missing")
 end
 
@@ -1948,10 +1944,10 @@ local ONE_PRICE, TWO_PRICES = "Sell Price 44s 60c", "Sell Price Vendor 44s 60c A
 -- How the game has TSM while it cannot give prices, and the note for it
 local TSM_GONE = {
   ["not installed"] = { {}, "Needs the addon TradeSkillMaster, which is not installed." },
-  ["switched off"] = { { isInstalled = true }, "TradeSkillMaster is switched off in the game's addon list." },
+  ["switched off"] = { { isInstalled = true }, "TradeSkillMaster is turned off in the game's addon list." },
   ["not loaded"] = {
     { isInstalled = true, isSwitchedOn = true },
-    "The game has not loaded TradeSkillMaster. Its addon list says why.",
+    "TradeSkillMaster didn't load. The game's addon list says why.",
   },
   ["without prices"] = {
     { isInstalled = true, isSwitchedOn = true, isLoaded = true },
@@ -2480,12 +2476,12 @@ end
 -- pointing what that is and where it comes from, and where there is no such price, nothing says a word about it. If one
 -- of them loses its credit, the message names it.
 
-local PRICE_OF_BAGS = "The market value of your items at the auction house, not a promise. (gold)\n"
-  .. "Soulbound, gray and unpriced items are left out. (gold)\n\n"
-local PRICE_OF_LOOT = "The market value of your loot at the auction house, not a promise. (gold)\n"
-  .. "Soulbound, gray and unpriced items count at their vendor price. (gold)\n\n"
-local PRICE_IN_SHORT = "\n\nAuction is a market value, not a promise. Loot without one counts at its vendor price. "
-  .. "(gold)\n"
+local PRICE_OF_BAGS = "The market value of your items, before the auction house takes its cut. (gold)\n"
+  .. "Leaves out soulbound and gray items, and items without an auction price. (gold)\n\n"
+local PRICE_OF_LOOT = "The market value of your loot, before the auction house takes its cut. (gold)\n"
+  .. "Soulbound and gray items, and items without an auction price, count at their vendor price. (gold)\n\n"
+local PRICE_IN_SHORT = "\n\nAuction is the market value before the auction house cut. Loot without an auction price "
+  .. "counts at its vendor price. (gold)\n"
 local IN_TOOLTIP = "Pricing data from TradeSkillMaster (white)\ntradeskillmaster.com (white)"
 
 local function isIn(object, window) -- rawget: a frame can lie in a window of the game, where the walk ends
@@ -2538,7 +2534,7 @@ local PLACES = {
       end
     end },
   { name = "a session of the gold history", value = "tracker",
-    says = PRICE_IN_SHORT .. IN_TOOLTIP .. "\n\n<Click for its loot> (green)",
+    says = PRICE_IN_SHORT .. IN_TOOLTIP .. "\n\n<Click to show loot> (green)",
     go = function(game)
       return openWindow(game.BaggregateHistory, function() game.press("History", game.BaggregateTracker) end)
         .list.getRows()[1]
@@ -2846,12 +2842,12 @@ end
 
 -- The questions
 
-local RESET_TEXT = "Reset the window positions?\n\nThe places you chose for the price row, the trackers, both "
-  .. "histories and the list of loot are lost."
-local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker switches are reset for this character only. "
-  .. "Window positions, sessions, both histories and the lists of loot stay."
-local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\nPrices, signs, size and opening with the bags go back "
-  .. "to how they were at first."
+local RESET_TEXT = "Reset the window positions?\n\nThe price row, both trackers, both histories and the loot list go "
+  .. "back to their default positions."
+local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker settings are reset for this character only. "
+  .. "Window positions, sessions, histories and loot lists are kept."
+local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
+  .. 'Size, signs, "Auction prices" and "Open with the bags" go back to their defaults.'
 -- word: of the button that asks. page: the field of game.options with the page it is on
 local QUESTIONS = {
   ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT, word = "Reset Position", page = "page" },

@@ -83,14 +83,14 @@ ns.SECOND_MISSED = "Auction prices were off for some loot."
 -- Letter for letter as the terms of TradeSkillMaster ask for it. Every place that shows one of its prices has it.
 ns.CREDIT = { "Pricing data from TradeSkillMaster", "tradeskillmaster.com" }
 ns.AUCTION_OF_LOOT = { -- for ns.explainAuction
-  "The market value of your loot at the auction house, not a promise.",
-  "Soulbound, gray and unpriced items count at their vendor price.",
+  "The market value of your loot, before the auction house takes its cut.",
+  "Soulbound and gray items, and items without an auction price, count at their vendor price.",
 }
-ns.LOOT_TITLE = "Loot of This Session" -- of the list of loot
+ns.LOOT_TITLE = "Session Loot" -- of the list of loot
 ns.FIRST_MINUTE = "Shown after one minute."
 ns.NO_SESSION = "No session"
 ns.GOLD_PER_HOUR, ns.XP_PER_HOUR = "Gold per Hour", "XP per Hour" -- the titles of the trackers
-ns.LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
+ns.LEFT_OUT = "Sessions under a minute or with nothing counted aren't saved."
 ns.AFTER_RESET = { -- saved, or the reason from ns.toEntry and ns.toXPEntry. Each tracker has its own for tooLittle.
   saved = "Saved to the history.",
   tooShort = "Not saved: under one minute.",
@@ -100,18 +100,19 @@ ns.GRAY = { r = 0.7, g = 0.7, b = 0.7 } -- of borders and bars that say nothing 
 
 local BLACK = { r = 0, g = 0, b = 0 }
 
-local AUCTION_IN_SHORT = "Auction is a market value, not a promise. Loot without one counts at its vendor price."
+local AUCTION_IN_SHORT = "Auction is the market value before the auction house cut. Loot without an auction price "
+  .. "counts at its vendor price."
 local COINS = { "gold", "silver", "copper" }
 local PAUSE, RESUME = "Pause", "Resume"
-local GOES_ON, KEPT = "The session goes on.", "The session is kept." -- while the player points at the X
-local REOPEN = "Open the window again with the gear on the price row."
+local GOES_ON, KEPT = "Your session keeps running.", "Your session is kept." -- while the player points at the X
+local REOPEN = "Reopen this window with the gear on the price row."
 local PLAY_ART, PAUSE_ART = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-", "Interface\\TimeManager\\PauseButton"
 local PAUSE_PRESSED = 0.6 -- brightness, because the game has no picture of it pressed
 local SECONDS_BEFORE_CHAT = 3 -- after a login, as the game waits before a line of its own
 local PAUSED = { -- in the chat
-  gold = "Baggregate: Your gold session is paused. Open it with the gear on the price row.",
-  xp = "Baggregate: Your XP session is paused. Open it with the gear on the price row.",
-  both = "Baggregate: Your gold and XP sessions are paused. Open them with the gear on the price row.",
+  gold = "Baggregate: Your gold session is paused. Type /baggregate tracker to open it.",
+  xp = "Baggregate: Your XP session is paused. Type /baggregate xp to open it.",
+  both = "Baggregate: Your gold and XP sessions are paused. Type /baggregate tracker or /baggregate xp to open them.",
 }
 
 -- The parts that every window of the addon draws alike. Never hand them a frame of the game.
@@ -1428,7 +1429,7 @@ SlashCmdList.BAGGREGATE = function(text)
     ns.togglePriceRow()
   elseif status.isOff then
     ChatFrameUtil.DisplaySystemMessageInPrimary(
-      ("Baggregate: The %s tracker is switched off. Switch it on again with /baggregate options."):format(name))
+      ("Baggregate: The %s tracker is turned off. Turn it back on with /baggregate options."):format(name))
   else
     toggle()
   end

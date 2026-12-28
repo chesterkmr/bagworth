@@ -23,18 +23,18 @@ local SENTENCE_WIDTH = 240 -- at most. Grows with the Text Size.
 local COIN_ICON = "Interface\\Icons\\inv_misc_coin_01"
 local ARROW = "minimal-scrollbar-small-arrow-top" -- at rest
 local COINS, COINS_SHARE = "Coins", "Coins, your share"
-local NO_SECOND_PRICE = "No auction price: counted at its vendor price."
+local NO_SECOND_PRICE = "No auction price, so it counts at its vendor price."
 local RUNNING, STARTED = "Running", "Started %s, %s" -- day and time
 local NEW = "%d new"
 
 -- In the middle of a list without lines
 local NOTHING_YET = "Nothing looted yet."
-local NO_SESSION = "No session. Start in the gold tracker begins one."
-local SAVED_WITHOUT = "No list for this session. It was saved before Baggregate kept one."
-local DROPPED = "No list any more. Only the last 20 sessions keep theirs. The sum stays."
+local NO_SESSION = "No session. Press Start in the gold tracker."
+local SAVED_WITHOUT = "This session was saved before Baggregate kept loot lists."
+local DROPPED = "This loot list was deleted. Only your last 20 sessions keep theirs."
 -- Below the list, the second also in its middle
-local CUT = "Only the last 1,000 are listed. The sum counts all."
-local UNLISTED = "Loot before the update is not listed. The sum counts it."
+local CUT = "Only the last 1,000 are kept, but all loot counts."
+local UNLISTED = "Loot from before the update isn't listed, but it counts."
 
 local MORNING, HALF_DAY = 1e9, 12 * 3600 -- any time, and as many seconds later it has the other one of AM and PM
 local USUAL_SUM = 888888 -- in copper. There is always room for 88 of each coin.

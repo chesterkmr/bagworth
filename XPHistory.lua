@@ -22,7 +22,7 @@ local history = ns.createHistory({
   name = "BaggregateXPHistory",
   question = "BAGGREGATE_DELETE_XP_SESSION",
   questionText = "Delete this session?\n%s, %s XP per hour",
-  nothingSaved = "No sessions yet. Reset in the XP tracker saves one.",
+  nothingSaved = "No sessions yet. Press Reset to end and save one.",
   columns = { { name = "levels", textOf = function(entry)
     return formatLevels(UNIT_LEVEL_TEMPLATE, MEETINGSTONE_LEVEL, entry.startLevel, entry.level)
   end } },
@@ -35,7 +35,7 @@ local history = ns.createHistory({
     return title, ns.getBestXP(entries, level)
   end,
   sayNothingCompared = function()
-    return "No session to compare yet.", formatLevels("It needs 10 minutes or more at level %d.",
+    return "No best session yet.", formatLevels("It needs 10 minutes or more at level %d.",
       "It needs 10 minutes or more at levels %d-%d.", ns.getLowestNear(level), level)
   end,
   isCompared = function(entry)
@@ -65,10 +65,10 @@ local history = ns.createHistory({
     local isNear, isLong = ns.compareXP(entry, level)
     local reasons = {}
     if not isNear then
-      table.insert(reasons, ("Not compared: level %d, you are level %d."):format(entry.level, level))
+      table.insert(reasons, ("Ended at level %d and you're level %d, so it isn't compared."):format(entry.level, level))
     end
     if not isLong then
-      table.insert(reasons, "Not compared: under 10 minutes.")
+      table.insert(reasons, "Too short to compare: under 10 minutes.")
     end
     ns.addNotes(reasons)
   end,

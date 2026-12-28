@@ -1419,9 +1419,9 @@ end
 
 local CHECK = "<checkmark-minimal 15x15 at 0 -2> "
 local LEFT = CHECK .. "Left over from |cffffcc00Wolves Across the Border|r (white)"
-local STARTS = CHECK .. "Starts |cffffcc00The Lost Caravan|r, which you have done. (white)"
-local UNNAMED = CHECK .. "Starts a quest that you have done. (white)"
-local BELONGS = CHECK .. "Belongs to |cffffcc00The Burning Cellar|r, which you have done. (white)\n"
+local STARTS = CHECK .. "Starts |cffffcc00The Lost Caravan|r, which you've already done. (white)"
+local UNNAMED = CHECK .. "Starts a quest you've already done. (white)"
+local BELONGS = CHECK .. "Belongs to |cffffcc00The Burning Cellar|r, which you've already done. (white)\n"
   .. "A later quest may still ask for it. (white)"
 
 do
@@ -1505,7 +1505,7 @@ do
   expectEqual("tooltip without the name of the quest", game.explain(0, 1), UNNAMED)
   QUESTS[CARAVAN].title = "100% %s" -- not a pattern
   expectEqual("tooltip with an odd name", game.explain(0, 1),
-    CHECK .. "Starts |cffffcc00100% %s|r, which you have done. (white)")
+    CHECK .. "Starts |cffffcc00100% %s|r, which you've already done. (white)")
   QUESTS[CARAVAN].title = title
 end
 
@@ -1635,7 +1635,7 @@ do
   for kind in pairs(PICTURES) do assert(names[kind], "a sign without a name: " .. kind) end
   for kind in pairs(names) do assert(PICTURES[kind], "a name without a sign: " .. kind) end
   expectEqual("names", table.concat({ names.weapon, names.leftover, names.key, names.junk }, ", "),
-    "Weapons, Quest items left over, Key, Other gray items")
+    "Weapons, Leftover quest items, Key, Other gray items")
 end
 
 -- The bags work as without signs

@@ -18,15 +18,17 @@ local FONT_HEIGHTS = {
   GameFontHighlightSmall = 10, GameFontDisable = 12, NumberFontNormalRight = 14,
 }
 
-local NOTHING_SAVED = "No sessions yet. Reset in the gold tracker saves one."
-local LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
+local NOTHING_SAVED = "No sessions yet. Press Reset to end and save one."
+local LEFT_OUT = "Sessions under a minute or with nothing counted aren't saved."
 -- In the tooltip of a row, the last line of each, and the notes
-local CLICK, HIDE = "<Click for its loot> (green)", "<Click to hide> (green)"
+local CLICK, HIDE = "<Click to show loot> (green)", "<Click to hide loot> (green)"
 local ON_LEFT = "ANCHOR_LEFT " -- in front of them if the tooltip hangs there, see game.tooltip
 local WHY_INCOMPLETE = "Incomplete: some loot was not counted. (white)"
 local SECOND_MISSED = "Auction prices were off for some loot. (white)"
--- What it says of a second value, from the build sheet of name-auction-prices, with the gap below it
-local CREDIT = "Auction is a market value, not a promise. Loot without one counts at its vendor price. (gold)\n"
+-- What it says of a second value, from texts.md of plain-texts, the credit from the build sheet of name-auction-prices,
+-- with the gap below it
+local CREDIT = "Auction is the market value before the auction house cut. Loot without an auction price counts at its "
+  .. "vendor price. (gold)\n"
   .. "Pricing data from TradeSkillMaster (white)\ntradeskillmaster.com (white)\n\n"
 
 local function expectEqual(name, actual, expected)
@@ -2122,7 +2124,7 @@ for _, shown in ipairs({ 0, 1, 2 }) do -- the row whose loot is open, 0 for none
     "Delete this session?\nTanaris, 12/21/26, 25g per hour")
   game.askToDelete(2)
   expectEqual("the question with a list" .. at, game.box.text,
-    "Delete this session and its list of loot?\nWestfall, 12/22/26, 100g per hour")
+    "Delete this session and its loot list?\nWestfall, 12/22/26, 100g per hour")
   expectEqual("the loot while the game asks" .. at, game.loot(), ({ [0] = "", "50g", "100g" })[shown])
   game.box.press("Delete")
   expectEqual("the loot after it" .. at, game.loot(), shown == 1 and "50g" or "")
@@ -2210,7 +2212,7 @@ do -- a login with the tracker off
   expectEqual("the tracker after a login with it off", game.BaggregateTracker:IsShown(), false)
   expectEqual("the history after a login with the tracker off", game.isOpen(), false)
   game.toggleTracker()
-  assert(game.lastLine:find("switched off", 1, true), "the chat does not answer the command")
+  assert(game.lastLine:find("turned off", 1, true), "the chat does not answer the command")
   expectEqual("the tracker after its command", game.BaggregateTracker:IsShown(), false)
   expectEqual("the history after the command", game.isOpen(), false)
   expectEqual("saved after a login with the tracker off", zonesIn(entries), "Felwood, Westfall, Tanaris")

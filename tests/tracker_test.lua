@@ -24,19 +24,20 @@ local FONT_HEIGHTS = {
 
 local FIRST_MINUTE, INCOMPLETE = "Shown after one minute.", "Some loot could not be counted."
 local SECOND_MISSED = "Auction prices were off for some loot."
-local GROUP_SHARE = "Coins: your share, whoever loots."
+local GROUP_SHARE = "Coins include your group share."
 local SAVED, TOO_SHORT = "Saved to the history.", "Not saved: under one minute."
 local NOTHING_COUNTED, TOO_LITTLE = "Not saved: nothing was counted.", "Not saved: under 1 copper per hour."
 local LOADING = "Retrieving item information"
 local ONLY_COINS = "Not counted in this language"
 local NOTHING = "-- | -- | -- | -- | --"
--- What pointing at the prices from TradeSkillMaster says, letter for letter from the build sheet of
--- name-auction-prices: in the large form, and at the end of the tooltip of the small one
+-- What pointing at the prices from TradeSkillMaster says, letter for letter from texts.md of plain-texts, the credit
+-- from the build sheet of name-auction-prices: in the large form, and at the end of the tooltip of the small one
 local CREDIT = "Pricing data from TradeSkillMaster (white)\ntradeskillmaster.com (white)"
-local AUCTION_HINT = "Auction\nThe market value of your loot at the auction house, not a promise. (gold)\n"
-  .. "Soulbound, gray and unpriced items count at their vendor price. (gold)\n\n" .. CREDIT
+local AUCTION_HINT = "Auction\nThe market value of your loot, before the auction house takes its cut. (gold)\n"
+  .. "Soulbound and gray items, and items without an auction price, count at their vendor price. (gold)\n\n" .. CREDIT
 local AUCTION_NOTE = "\n\n"
-  .. "Auction is a market value, not a promise. Loot without one counts at its vendor price. (gold)\n" .. CREDIT
+  .. "Auction is the market value before the auction house cut. Loot without an auction price counts at its vendor "
+  .. "price. (gold)\n" .. CREDIT
 
 local ENGLISH, RUSSIAN, KOREAN = standIns.texts.English, standIns.texts.Russian, standIns.texts.Korean
 local CLOTH = "|cnIQ1:|Hitem:2589::::::::1:1491:::::::::|h[Linen Cloth]|h|r"
@@ -3271,7 +3272,7 @@ end
 
 -- Switched off and on
 
-local OFF_LINE = "Baggregate: The gold tracker is switched off. Switch it on again with /baggregate options."
+local OFF_LINE = "Baggregate: The gold tracker is turned off. Turn it back on with /baggregate options."
 
 -- While the tracker is off, there is no window, no tick and nothing that listens to loot. waits: whether an item still
 -- waits for its price.
@@ -3956,7 +3957,7 @@ end
 
 do
   local EXPLANATION = "ANCHOR_BOTTOMRIGHT Ends the session and saves it to the history.\n"
-    .. "Not saved: sessions under one minute or with nothing counted. (gold)"
+    .. "Sessions under a minute or with nothing counted aren't saved. (gold)"
   local game = newGame(nil, 1000, "login")
   game.type("tracker")
   game.pointAtReset()

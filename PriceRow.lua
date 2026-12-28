@@ -48,8 +48,8 @@ local BAGS_ARE_EMPTY, NONE_IN_BAGS = "Bags are empty", "None in your bags"
 -- the rest. Only a wrong price from TSM gets there.
 local MAX_SUM = 2 ^ 53
 local AUCTION_OF_BAGS = { -- what the price from TSM is, for ns.explainAuction
-  "The market value of your items at the auction house, not a promise.",
-  "Soulbound, gray and unpriced items are left out.",
+  "The market value of your items, before the auction house takes its cut.",
+  "Leaves out soulbound and gray items, and items without an auction price.",
 }
 local GEAR_ART = "common-dropdown-a-button-settings-%sshadowless" -- %s: how it is used at the moment, "" at rest
 
@@ -653,7 +653,7 @@ local function explainNoHighlight(key)
   else
     GameTooltip:SetPoint("TOP" .. edge, priceRow, "BOTTOM" .. edge, 0, -HINT_GAP)
   end
-  GameTooltip_SetTitle(GameTooltip, "Highlighting works only in the game's own bag windows.", NORMAL_FONT_COLOR)
+  GameTooltip_SetTitle(GameTooltip, "Open the game's own bags to see these items light up.", NORMAL_FONT_COLOR)
   GameTooltip:Show()
 end
 

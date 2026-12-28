@@ -52,7 +52,7 @@ local function writeTooltip(entry, isBelowPlaces)
     ns.addAuctionNote()
   end
   beginPart()
-  GameTooltip_AddInstructionLine(GameTooltip, ns.isLootOpen(entry) and "<Click to hide>" or "<Click for its loot>")
+  GameTooltip_AddInstructionLine(GameTooltip, ns.isLootOpen(entry) and "<Click to hide loot>" or "<Click to show loot>")
 end
 
 -- HistoryWindow.lua says what each field is for.
@@ -61,9 +61,9 @@ local history = ns.createHistory({
   question = "BAGGREGATE_DELETE_SESSION",
   questionText = "%s, %s per hour",
   ask = function(entry)
-    return entry.lines and "Delete this session and its list of loot?" or "Delete this session?"
+    return entry.lines and "Delete this session and its loot list?" or "Delete this session?"
   end,
-  nothingSaved = "No sessions yet. Reset in the gold tracker saves one.",
+  nothingSaved = "No sessions yet. Press Reset to end and save one.",
   columns = {},
   marksIncomplete = true,
   setButton = ns.setHistoryButton,

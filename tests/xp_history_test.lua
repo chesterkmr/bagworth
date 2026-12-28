@@ -21,12 +21,12 @@ local FONT_HEIGHTS = {
   GameFontHighlightSmall = 10, GameFontDisable = 12, NumberFontNormalRight = 14,
 }
 
-local NOTHING_SAVED = "No sessions yet. Reset in the XP tracker saves one."
-local LEFT_OUT = "Not saved: sessions under one minute or with nothing counted."
+local NOTHING_SAVED = "No sessions yet. Press Reset to end and save one."
+local LEFT_OUT = "Sessions under a minute or with nothing counted aren't saved."
 local EMPTY_TOP = "-- |  | no facts |  |  | no light" -- as game.top() says it
 
 local function nothingToCompare(levels)
-  return "-- |  | no facts | No session to compare yet. | It needs 10 minutes or more at " .. levels .. ". | no light"
+  return "-- |  | no facts | No best session yet. | It needs 10 minutes or more at " .. levels .. ". | no light"
 end
 
 local function expectEqual(name, actual, expected)
@@ -759,12 +759,12 @@ end
 -- Pointing at a row
 
 local FELWOOD = "ANCHOR_RIGHT Total: 31,600\nKills: 20,000 (gold)\nQuests: 11,000 (gold)\nOther: 600 (gold)\n\n"
-  .. "Not compared: level 52, you are level 23. (white)"
+  .. "Ended at level 52 and you're level 23, so it isn't compared. (white)"
 local DUSKWOOD = "ANCHOR_RIGHT Total: 14,000\nKills: 10,000 (gold)\nQuests: 3,000 (gold)\nOther: 1,000 (gold)"
 local LOCH_MODAN = "ANCHOR_RIGHT Total: 5,000\nKills: 5,000 (gold)\nQuests: 0 (gold)\nOther: 0 (gold)\n\n"
-  .. "Not compared: level 20, you are level 23. (white)"
+  .. "Ended at level 20 and you're level 23, so it isn't compared. (white)"
 local REDRIDGE = "ANCHOR_RIGHT Total: 1,900\nKills: 1,900 (gold)\nQuests: 0 (gold)\nOther: 0 (gold)\n\n"
-  .. "Not compared: under 10 minutes. (white)"
+  .. "Too short to compare: under 10 minutes. (white)"
 
 for _, leavesAtOnce in ipairs({ true, false }) do
   local at = leavesAtOnce and ", what is hidden loses the mouse at once" or ", what is hidden loses the mouse later"
@@ -786,8 +786,9 @@ for _, leavesAtOnce in ipairs({ true, false }) do
   expectPointed("another level", "Felwood 0.5", FELWOOD)
   game.point(1)
   expectPointed("both reasons", "Silithus 0.5", "ANCHOR_RIGHT Total: 6,000\nKills: 4,000 (gold)\n"
-    .. "Quests: 1,500 (gold)\nOther: 500 (gold)\n\nNot compared: level 52, you are level 23. (white)\n"
-    .. "Not compared: under 10 minutes. (white)")
+    .. "Quests: 1,500 (gold)\nOther: 500 (gold)\n\n"
+    .. "Ended at level 52 and you're level 23, so it isn't compared. (white)\n"
+    .. "Too short to compare: under 10 minutes. (white)")
   game.scroll(2)
   game.point(5)
   expectPointed("over two levels, the last one counts", "Loch Modan 0.5", LOCH_MODAN)
@@ -904,8 +905,8 @@ end
 -- Pointing at an entry with zones, for a character of level 23. Each case: its length, its last level, the lines about
 -- zones with the blank one below them, the reasons with the blank one above them, its zones
 local AMOUNTS = "Total: 6,000%s\nKills: 4,000 (gold)\nQuests: 1,500 (gold)\nOther: 500 (gold)"
-local OTHER_LEVEL = "Not compared: level 52, you are level 23. (white)"
-local SHORT = "Not compared: under 10 minutes. (white)"
+local OTHER_LEVEL = "Ended at level 52 and you're level 23, so it isn't compared. (white)"
+local SHORT = "Too short to compare: under 10 minutes. (white)"
 for name, case in pairs({
   ["compared, one open zone"] = { 3600, 23, "", "", { "Westfall", 3600 } },
   ["both reasons, one open zone"] = { 300, 52, "", "\n\n" .. OTHER_LEVEL .. "\n" .. SHORT, { "Silithus", 300 } },
@@ -1225,7 +1226,7 @@ do
   expectEqual("the tracker after a login with it off", game.BaggregateXP:IsShown(), false)
   expectEqual("the history after a login with the tracker off", game.isOpen(), false)
   game.type("xp")
-  assert(game.lastLine:find("switched off", 1, true), "the chat does not answer the command")
+  assert(game.lastLine:find("turned off", 1, true), "the chat does not answer the command")
   expectEqual("the history after the command", game.isOpen(), false)
   expectEqual("saved after a login with the tracker off", zonesIn(entries), "Felwood, Westfall, Tanaris")
   expectEqual("History while off works", pcall(game.press, "History"), false)

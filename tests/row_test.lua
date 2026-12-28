@@ -2324,7 +2324,7 @@ do
   expectPointed("a bag opens", game, 1, "Common | 1() 20[]", "0:c 1:. 2:ch")
 
   -- "Replacement bag addon"
-  local ONLY_GAME_WINDOWS = "Highlighting works only in the game's own bag windows. (gold) | left above 6"
+  local ONLY_GAME_WINDOWS = "Open the game's own bags to see these items light up. (gold) | left above 6"
   game = newRow({ bags = { [0] = "c" } })
   game.typeCommand()
   game.pointAt("material")
@@ -2353,7 +2353,7 @@ for name, case in pairs({
   for key, edge in pairs({ weapon = "left", [3] = "right" }) do
     game.pointAt(key)
     expectEqual(("tooltip %s, sign of %s"):format(name, key), game.hint(),
-      ("Highlighting works only in the game's own bag windows. (gold) | %s %s 6"):format(edge, case[2]))
+      ("Open the game's own bags to see these items light up. (gold) | %s %s 6"):format(edge, case[2]))
   end
   game.pointAt("armor")
   expectEqual("a sign without items, tooltip " .. name, game.hint(), "")
@@ -2998,9 +2998,9 @@ end
 local IN_THE_MIDDLE = { 467.67, 328, 430, 58 } -- 1365.33 / 2 - 215, and 768 - 440
 local TO_MOVE, RESET = "BOTTOM at TOP 0 6 Drag to move", "\n<Right-click to reset> (green)"
 -- What the second price is and where it comes from, with the first line as a title or below other lines
-local AUCTION_LINES = "\nThe market value of your items at the auction house, not a promise. (gold)\n"
-  .. "Soulbound, gray and unpriced items are left out. (gold)\n\nPricing data from TradeSkillMaster (white)\n"
-  .. "tradeskillmaster.com (white)"
+local AUCTION_LINES = "\nThe market value of your items, before the auction house takes its cut. (gold)\n"
+  .. "Leaves out soulbound and gray items, and items without an auction price. (gold)\n\n"
+  .. "Pricing data from TradeSkillMaster (white)\ntradeskillmaster.com (white)"
 local AUCTION_HINT, AUCTION_BELOW = "Auction" .. AUCTION_LINES, "\n\nAuction (white)" .. AUCTION_LINES
 local MOVE_CURSOR = "UI_MOVE_CURSOR"
 local WIDE_SUM = "g" -- needs a second line for 11 signs, see "The signs make room for the price"
@@ -4195,7 +4195,7 @@ do
   local game = pageGame()
   local LONG_NAMES = {
     weapon = "Weapons", armor = "Armor", usable = "Consumables", material = "Reagents", recipe = "Recipes",
-    quest = "Quest Items", leftover = "Quest items left over", key = "Key", bag = "Bags", junk = "Other gray items",
+    quest = "Quest Items", leftover = "Leftover quest items", key = "Key", bag = "Bags", junk = "Other gray items",
     other = "Everything else", boe = "Binds when equipped", bound = "Soulbound", [0] = "Poor", "Common", "Uncommon",
     "Rare", "Epic", "Legendary",
   }

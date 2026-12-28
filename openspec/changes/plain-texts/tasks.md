@@ -8,9 +8,9 @@
 
 ## 1. The texts in the game
 
-- [ ] 1.1 Texts 1 to 27 in `UI.lua`, `Tracker.lua`, `History.lua`, `XPHistory.lua` and `LootWindow.lua`, pasted from `texts.md`, with the lines that quote them in `tests/` ("Tests that quote old texts"), and the widths of decision 3 with their comment in `tests/window_spacing_test.lua`. Verify `tests/tracker_test.lua`, `loot_test.lua`, `history_test.lua`, `xp_test.lua`, `xp_history_test.lua` and `window_spacing_test.lua` pass
-- [ ] 1.2 Texts 28 to 54 in `Options.lua`, `PriceRow.lua` and `Signs.lua`, with the lines that quote them in `tests/`, and the list in `tests/own_frames.lua` with its comment: seven lines in place of ten (decision 4). Verify `tests/options_test.lua`, `row_test.lua`, `highlight_test.lua` and `signs_test.lua` pass
-- [ ] 1.3 Verify that no old text of `texts.md` is left in any `.lua` file, tests included, that the diff of the addon's files changes nothing but texts, and that all checks pass
+- [x] 1.1 Texts 1 to 27 in `UI.lua`, `Tracker.lua`, `History.lua`, `XPHistory.lua` and `LootWindow.lua`, pasted from `texts.md`, with the lines that quote them in `tests/` ("Tests that quote old texts"), and the widths of decision 3 with their comment in `tests/window_spacing_test.lua`. Verify `tests/tracker_test.lua`, `loot_test.lua`, `history_test.lua`, `xp_test.lua`, `xp_history_test.lua` and `window_spacing_test.lua` pass
+- [x] 1.2 Texts 28 to 54 in `Options.lua`, `PriceRow.lua` and `Signs.lua`, with the lines that quote them in `tests/`, and the list in `tests/own_frames.lua` with its comment: seven lines in place of ten (decision 4). Verify `tests/options_test.lua`, `row_test.lua`, `highlight_test.lua` and `signs_test.lua` pass
+- [x] 1.3 Verify that no old text of `texts.md` is left in any `.lua` file, tests included, that the diff of the addon's files changes nothing but texts, and that all checks pass
 
 ## 2. The docs of the project
 

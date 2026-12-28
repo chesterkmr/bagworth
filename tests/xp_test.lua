@@ -1561,9 +1561,10 @@ end
 
 -- The chat line about a paused session whose window stays closed
 
-local GOLD_LINE = "Baggregate: Your gold session is paused. Open it with the gear on the price row."
-local XP_LINE = "Baggregate: Your XP session is paused. Open it with the gear on the price row."
-local BOTH_LINE = "Baggregate: Your gold and XP sessions are paused. Open them with the gear on the price row."
+local GOLD_LINE = "Baggregate: Your gold session is paused. Type /baggregate tracker to open it."
+local XP_LINE = "Baggregate: Your XP session is paused. Type /baggregate xp to open it."
+local BOTH_LINE = "Baggregate: Your gold and XP sessions are paused. Type /baggregate tracker or /baggregate xp to "
+  .. "open them."
 
 -- A character with a paused session in both trackers. isGoldOpen, isXPOpen: how the windows were left
 local function pausedCharacter(isGoldOpen, isXPOpen)
@@ -1726,8 +1727,8 @@ end
 -- Switched off and on
 
 local OFF_LINES = {
-  Gold = "Baggregate: The gold tracker is switched off. Switch it on again with /baggregate options.",
-  XP = "Baggregate: The XP tracker is switched off. Switch it on again with /baggregate options.",
+  Gold = "Baggregate: The gold tracker is turned off. Turn it back on with /baggregate options.",
+  XP = "Baggregate: The XP tracker is turned off. Turn it back on with /baggregate options.",
 }
 
 local function expectOff(name, game)
@@ -2704,7 +2705,7 @@ end
 
 do
   local EXPLANATION = "ANCHOR_BOTTOMRIGHT Ends the session and saves it to the history.\n"
-    .. "Not saved: sessions under one minute or with nothing counted. (gold)"
+    .. "Sessions under a minute or with nothing counted aren't saved. (gold)"
   local game = open()
   game.pointAtReset()
   expectEqual("pointing at Reset without a session", game.tooltip(), "")
@@ -3100,7 +3101,7 @@ end
 for _, case in ipairs({
   { frame = "BaggregateTracker", command = "tracker" }, { frame = "BaggregateXP", command = "xp" },
 }) do
-  local reopen = "Open the window again with the gear on the price row."
+  local reopen = "Reopen this window with the gear on the price row."
   for _, isSmall in ipairs({ false, true }) do
     local game = newGame()
     local frame = game[case.frame]
@@ -3116,11 +3117,11 @@ for _, case in ipairs({
 
     expectHint("no session")
     clickMain()
-    expectHint("running", "The session goes on.")
+    expectHint("running", "Your session keeps running.")
     clickMain()
-    expectHint("paused", "The session is kept.")
+    expectHint("paused", "Your session is kept.")
     clickMain()
-    expectHint("resumed", "The session goes on.")
+    expectHint("resumed", "Your session keeps running.")
     frame.resetButton.scripts.OnClick(frame.resetButton, "LeftButton", false)
     expectHint("after Reset")
   end
@@ -3129,7 +3130,7 @@ end
 -- Pointing at arrow, play button and the small window
 
 local BELOW = "TOPLEFT at BOTTOMLEFT 4 -4 " -- where the tooltip hangs. The other places are further down.
-local X_KEPT = "ANCHOR_RIGHT The session is kept.\nOpen the window again with the gear on the price row. (gold)"
+local X_KEPT = "ANCHOR_RIGHT Your session is kept.\nReopen this window with the gear on the price row. (gold)"
 
 do
   local game = open()
@@ -3211,7 +3212,7 @@ do
         game.pointAt("play")
         expectDetails("the disabled play button", "")
         game.pointAt("X")
-        expectDetails("X at the highest level", "ANCHOR_RIGHT Open the window again with the gear on the price row.")
+        expectDetails("X at the highest level", "ANCHOR_RIGHT Reopen this window with the gear on the price row.")
       end
     end
   end

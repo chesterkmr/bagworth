@@ -49,7 +49,7 @@ ns.signNames = {
   material = BAG_FILTER_REAGENTS,
   recipe = AUCTION_CATEGORY_RECIPES,
   quest = BAG_FILTER_QUEST_ITEMS,
-  leftover = "Quest items left over",
+  leftover = "Leftover quest items",
   key = C_Item.GetItemClassInfo(Enum.ItemClass.Key),
   bag = HUD_EDIT_MODE_BAGS_LABEL,
   junk = "Other gray items",
@@ -328,10 +328,10 @@ ItemButtonUtil.RegisterCallback(ItemButtonUtil.Event.ItemContextChanged, ns.redr
 -- By the kind of ns.getLeftover. %s is the name of the quest.
 local REASONS = {
   surplus = "Left over from %s",
-  starter = "Starts %s, which you have done.",
-  handedOut = "Belongs to %s, which you have done.",
+  starter = "Starts %s, which you've already done.",
+  handedOut = "Belongs to %s, which you've already done.",
 }
-local UNNAMED_REASON = "Starts a quest that you have done." -- only a starter can have a quest without a name
+local UNNAMED_REASON = "Starts a quest you've already done." -- only a starter can have a quest without a name
 
 -- This is the game's own way for addons to add lines, so nothing is hooked. It runs for every tooltip of an item, and
 -- several times a second while the player points at one.

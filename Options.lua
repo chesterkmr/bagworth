@@ -149,7 +149,7 @@ local function createPage(name, question, text, reset)
   defaultsButton:SetScript("OnClick", function() ask(question) end)
   defaultsButton:HookScript("OnEnter", function()
     SettingsTooltip:SetOwner(defaultsButton, "ANCHOR_BOTTOM")
-    Settings.InitTooltip(SETTINGS_DEFAULTS, "Sets everything on this page back to how it was at first.")
+    Settings.InitTooltip(SETTINGS_DEFAULTS, "Resets the settings on this page to their defaults.")
     SettingsTooltip:Show()
   end)
   defaultsButton:HookScript("OnLeave", function() SettingsTooltip:Hide() end) -- when the page hides, its rows do this
@@ -399,8 +399,8 @@ local TSM_SWITCH = "Auction prices"
 -- Why there are no prices from it now, by what ns.getTSMState returns
 local TSM_NOTES = {
   notInstalled = "Needs the addon TradeSkillMaster, which is not installed.",
-  switchedOff = "TradeSkillMaster is switched off in the game's addon list.",
-  notLoaded = "The game has not loaded TradeSkillMaster. Its addon list says why.",
+  switchedOff = "TradeSkillMaster is turned off in the game's addon list.",
+  notLoaded = "TradeSkillMaster didn't load. The game's addon list says why.",
   noPrices = "TradeSkillMaster has no prices. They come from its desktop app.",
   failed = "TradeSkillMaster keeps failing. Type /reload to try again.",
 }
@@ -417,8 +417,8 @@ end
 -- The page Baggregate from top to bottom
 
 local mainPage = createPage(addonName, "BAGGREGATE_DEFAULTS",
-  "The tracker switches are reset for this character only. Window positions, sessions, both histories and the lists of "
-    .. "loot stay.",
+  "The tracker settings are reset for this character only. Window positions, sessions, histories and loot lists are "
+    .. "kept.",
   function()
     BaggregateDB.highlight, BaggregateDB.textSize = nil, nil
     ns.applyTextSize()
@@ -429,8 +429,8 @@ local mainPage = createPage(addonName, "BAGGREGATE_DEFAULTS",
   end)
 
 addList(mainPage, HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE,
-  ("For the letters in the price row, the trackers, both histories and the list of loot. The game's own setting is %s "
-    .. "under %s."):format(ACCESSIBILITY_FONT_SIZE_LABEL, ACCESSIBILITY_LABEL),
+  ('Sets the text size in the price row, the trackers, the histories and the loot list. "Same as the game" uses the '
+    .. "game's %s setting under %s."):format(ACCESSIBILITY_FONT_SIZE_LABEL, ACCESSIBILITY_LABEL),
   TEXT_SIZES, ns.getTextSize,
   function(word)
     BaggregateDB.textSize = word
@@ -439,8 +439,8 @@ addList(mainPage, HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE,
 addSample(mainPage)
 
 addQuestion(RESET_QUESTION,
-  "Reset the window positions?\n\nThe places you chose for the price row, the trackers, both histories and the list of "
-    .. "loot are lost.",
+  "Reset the window positions?\n\nThe price row, both trackers, both histories and the loot list go back to their "
+    .. "default positions.",
   function()
     ns.resetPlaces()
     ns.drawOptions()
@@ -448,9 +448,8 @@ addQuestion(RESET_QUESTION,
 local places, resetButton = addButton(mainPage, "Window positions",
   function()
     return ns.hasMovedWindow()
-      and "Moves the price row and this character's trackers, histories and list of loot back to where they stood at "
-        .. "first."
-      or "You have not moved any window."
+      and "Moves the price row and this character's other windows back to their default positions."
+      or "You haven't moved any windows."
   end,
   RESET_POSITION, function() ask(RESET_QUESTION) end)
 resetButton:SetMotionScriptsWhileDisabled(true) -- so that its tooltip can say why it is gray
@@ -465,15 +464,16 @@ resetButton:HookScript("OnEnter", drawResetButton)
 
 addHeading(mainPage, "Bags")
 addButton(mainPage, "Price row",
-  "Its signs, its prices, its size and whether it opens with the bags are on a page of their own.",
+  "Opens the settings for the price row, such as its size, signs and auction prices.",
   OPTIONS, function() ns.openRowOptions() end)
 addSwitch(mainPage, "Item signs",
   function()
-    return "Shows in your bags what each item is. The ring has the color of its quality.\n" .. ns.getSignLegend()
+    return "Puts a small sign on each item in your bags. The picture shows its type and the ring its quality.\n"
+      .. ns.getSignLegend()
   end,
   ns.areSignsOn, ns.switchSigns)
 addList(mainPage, "Item highlight",
-  "How items stand out in your bags while you point at a sign of the price row.",
+  "How items light up in your bags when you point at a sign in the price row.",
   LOOKS, ns.getHighlight, function(word) BaggregateDB.highlight = word end)
 addSlots(mainPage)
 
@@ -481,28 +481,26 @@ addSlots(mainPage)
 -- status: from ns.getGoldStatus or ns.getXPStatus
 local function getNote(status)
   if status.isOff then
-    return status.hasSession and "Your session is paused and kept, and so is the history." or "The history is kept."
+    return status.hasSession and "Your session is paused, and the history is kept." or "The history is kept."
   end
   -- At the highest level an XP session has stopped by itself, and Resume does nothing.
   return status.isPaused and not status.isHighest and "Your session is paused." or nil
 end
 
-addHeading(mainPage, "Trackers of This Character")
+addHeading(mainPage, "This Character's Trackers")
 addSwitch(mainPage, "Gold tracker",
-  "Counts the gold you farm. When this is off, nothing is counted, and its entry in the menu of the gear, its window, "
-    .. "its history, its list of loot and its part of the minimap entry are gone. A running session is paused and "
-    .. "kept.",
+  "Shows how much gold you make per hour from loot. Turning it off pauses a running session and hides the tracker, its "
+    .. "history and its loot list. Nothing is deleted.",
   function()
     local status = ns.getGoldStatus()
     return not status.isOff, getNote(status)
   end,
   ns.switchTracker)
 addSwitch(mainPage, TSM_SWITCH,
-  'Adds a second value, "Auction", to the gold tracker, its history and the list of loot: what your loot brings if you '
-    .. "sell at the auction house what has a price in the addon TradeSkillMaster, and the rest to a vendor.\n\n"
-    .. "Soulbound items, gray items and items without such a price count at their vendor price. The auction house cut "
-    .. "is not taken off.\n\n"
-    .. "Each price is kept as it was when you looted the item. The best session always goes by the vendor price."
+  'Adds a second value, "Auction", to the gold tracker, its history and the loot list: the market value of your loot, '
+    .. "before the auction house takes its cut.\n\n"
+    .. "Soulbound and gray items, and items without an auction price, count at their vendor price. The best session in "
+    .. "the history is still picked by vendor price."
     .. CREDIT_BELOW,
   function()
     if ns.getGoldStatus().isOff then
@@ -512,8 +510,8 @@ addSwitch(mainPage, TSM_SWITCH,
   end,
   ns.switchTrackerTSM, true)
 addSwitch(mainPage, "XP tracker",
-  "Counts the XP you gain. When this is off, nothing is counted, and its entry in the menu of the gear, its window, "
-    .. "its history and its part of the minimap entry are gone. A running session is paused and kept.",
+  "Shows how much XP you make per hour. Turning it off pauses a running session and hides the tracker and its history. "
+    .. "Nothing is deleted.",
   function()
     local status = ns.getXPStatus()
     return not status.isOff, getNote(status)
@@ -532,7 +530,7 @@ mainPage:HookScript("OnHide", function() mainPage:UnregisterEvent("PLAYER_LEVEL_
 
 local ROW_PAGE = "Price Row"
 local rowPage = createPage(ROW_PAGE, "BAGGREGATE_ROW_DEFAULTS",
-  "Prices, signs, size and opening with the bags go back to how they were at first.", ns.resetRowSettings)
+  'Size, signs, "Auction prices" and "Open with the bags" go back to their defaults.', ns.resetRowSettings)
 
 local bagItems = {} -- the last list from the bags, for the preview
 
@@ -589,8 +587,8 @@ end
 
 addRowPreview()
 addSwitch(rowPage, "Open with the bags",
-  "The price row opens and closes together with your bags. When this is off, open it with the coin at the top of "
-    .. "your backpack or with /baggregate.",
+  "Opens the price row when you open your bags. If this is off, click the coin at the top of your backpack or type "
+    .. "/baggregate.",
   function() return BaggregateDB.opensWithBags ~= false end,
   function(isOn)
     if isOn then
@@ -600,18 +598,17 @@ addSwitch(rowPage, "Open with the bags",
     end
   end)
 addList(rowPage, HUD_EDIT_MODE_SETTING_MINIMAP_SIZE,
-  ("Makes the whole price row larger or smaller, signs and letters. It never gets wider than your bags, so the signs "
-    .. "may stand in more lines. Where there is no room above the bags, it is smaller than this. For the letters "
-    .. "alone, use %s."):format(HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE),
+  ("Changes the size of the whole price row. It never gets wider than your bags, so its signs may need more lines, and "
+    .. "without room above the bags it can be smaller than you chose. To change only the text, use %s.")
+    :format(HUD_EDIT_MODE_SETTING_DAMAGE_METER_TEXT_SIZE),
   ROW_SIZES, ns.getRowSize, ns.setRowSize)
 
 addHeading(rowPage, "Prices in the Row")
 addSwitch(rowPage, TSM_SWITCH,
-  'Adds a second line, "Auction", to the price row: the market value of your items, from the addon '
-    .. "TradeSkillMaster.\n\n"
-    .. "Left out are soulbound items, gray items and items without such a price. The auction house cut is not taken "
-    .. "off.\n\n"
-    .. "The prices come from TradeSkillMaster's desktop app. New ones count after you log in or /reload."
+  'Adds a second price, "Auction", to the price row: the market value of your items, before the auction house takes '
+    .. "its cut.\n\n"
+    .. '"Auction" leaves out soulbound and gray items, and items without an auction price. New prices count after you '
+    .. "log in or type /reload."
     .. CREDIT_BELOW,
   function() return readTSMSwitch(ns.isTSMOn()) end,
   ns.switchTSM)

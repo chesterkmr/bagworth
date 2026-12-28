@@ -1,7 +1,7 @@
 -- Run from the repo root: luajit tests/loot_test.lua
 -- Loads the files of Baggregate.toc, except Bags.lua, with stand-ins for the game's functions, loots coins and items in
 -- whole sessions, opens the list of loot from the tracker and from the history, points, scrolls, drags, changes the
--- settings, logs in and out, and looks at what the window "Loot of This Session" shows, how large it is, where it
+-- settings, logs in and out, and looks at what the window "Session Loot" shows, how large it is, where it
 -- stands, what moves in it while the player reads, and how much work it does. The stand-ins stop the test at any global
 -- name they do not have.
 -- The rules of a line are in tests/earnings_test.lua, the way from a message to the amounts in tests/tracker_test.lua,
@@ -20,17 +20,18 @@ local FONT_HEIGHTS = {
   GameFontHighlightSmall = 10, GameFontDisable = 12, NumberFontNormalRight = 14,
 }
 
-local TITLE = "Loot of This Session"
-local NOTHING_YET, NO_SESSION = "Nothing looted yet.", "No session. Start in the gold tracker begins one."
-local SAVED_WITHOUT = "No list for this session. It was saved before Baggregate kept one."
-local DROPPED = "No list any more. Only the last 20 sessions keep theirs. The sum stays."
-local CUT = "Only the last 1,000 are listed. The sum counts all."
-local UNLISTED = "Loot before the update is not listed. The sum counts it."
+local TITLE = "Session Loot"
+local NOTHING_YET, NO_SESSION = "Nothing looted yet.", "No session. Press Start in the gold tracker."
+local SAVED_WITHOUT = "This session was saved before Baggregate kept loot lists."
+local DROPPED = "This loot list was deleted. Only your last 20 sessions keep theirs."
+local CUT = "Only the last 1,000 are kept, but all loot counts."
+local UNLISTED = "Loot from before the update isn't listed, but it counts."
 local SECOND_MISSED = "Auction prices were off for some loot."
-local NO_SECOND_PRICE = "No auction price: counted at its vendor price."
--- What pointing at the prices from TradeSkillMaster says, letter for letter from the sheet of name-auction-prices
-local AUCTION_HINT = "Auction\nThe market value of your loot at the auction house, not a promise. (gold)\n"
-  .. "Soulbound, gray and unpriced items count at their vendor price. (gold)\n\n"
+local NO_SECOND_PRICE = "No auction price, so it counts at its vendor price."
+-- What pointing at the prices from TradeSkillMaster says, letter for letter from texts.md of plain-texts, the credit
+-- from the sheet of name-auction-prices
+local AUCTION_HINT = "Auction\nThe market value of your loot, before the auction house takes its cut. (gold)\n"
+  .. "Soulbound and gray items, and items without an auction price, count at their vendor price. (gold)\n\n"
   .. "Pricing data from TradeSkillMaster (white)\ntradeskillmaster.com (white)"
 
 local NOON = 1797854400 -- 21 December 2026, 12:00:00, in seconds since 1970
@@ -1213,7 +1214,7 @@ do
   expectEqual("the button at rest", game.button(), "Up, gold, moved by 0")
   expectEqual("the tracker is as wide and high as before", game.place(game.BaggregateTracker), "16 to 268, 257 to 511")
   local HINT = "TOPLEFT at BOTTOMLEFT 4 -4 " .. TITLE
-    .. "\nEvery coin and item, with the time on your computer's clock. (gold)\n"
+    .. "\nEvery coin and item you've looted, and when. (gold)\n"
   game.pointAtList(true)
   expectEqual("the button pointed at", game.button(), "Up, white, moved by 0")
   expectEqual("its tooltip", game.tooltip(), HINT .. "<Click to show> (green)")
@@ -2643,7 +2644,7 @@ for name, case in pairs({
   expectEqual("the question about it, " .. name, game.box.text:match("^[^\n]+"), "Delete this session?")
   game.askToDeleteSaved(case.place)
   expectEqual("the question about the new one, " .. name, game.box.text:match("^[^\n]+"),
-    "Delete this session and its list of loot?")
+    "Delete this session and its loot list?")
   game.openSaved(case.place)
   expectEqual("the new one has its list, " .. name, game.rows(), "12:00:00 Coins | 7s")
 end
