@@ -1087,6 +1087,19 @@ for name, case in pairs({
   expectEqual("the new entry lights up, " .. name, game.flashes(), "Wetlands")
 end
 
+do -- "History open": the session is saved because the player enters another dungeon, and the tracker goes on.
+  local game = open(savedEntries(), { session = { zones = { { name = "Wetlands", seconds = 1800 } },
+    zonedSeconds = 1800 } })
+  game.press("Resume")
+  game.scroll(2)
+  game.instance = { "Scholomance", "party" }
+  game.fire("ZONE_CHANGED_NEW_AREA")
+  expectEqual("another dungeon while open", game.rows():match("^[^\n]+"),
+    "Wetlands | 6,000 | 12/24/26 00:30:00 Level 22-23 Anna | gray 43%")
+  expectEqual("the entry of the last dungeon lights up", game.flashes(), "Wetlands")
+  expectEqual("the last dungeon, best session", game.top(), BEST)
+end
+
 do -- "Until the next Start", whatever happens to the entry
   local entries = {}
   local game = open(entries)

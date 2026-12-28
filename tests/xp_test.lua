@@ -270,6 +270,27 @@ local function newGame(saved, arrival, fields, texts)
   function game.xpEntries() return globals.BaggregateDB.xpHistory end
   -- The zones of the saved XP session that was started last
   function game.savedZones() return standIns.listZones(game.xpEntries()[1].zones) end
+  -- All sessions in words, the first one first: zone, seconds, amount. Behind "|" the one that has not ended, with the
+  -- zone where it has begun. isGold: true for those of the gold tracker
+  function game.sessions(isGold)
+    local entries, session, status = game.xpEntries(), game.session(), ns.getXPStatus()
+    if isGold then
+      entries, session, status = game.history(), globals.BaggregateCharacterDB.session, ns.getGoldStatus()
+    end
+    local function getAmount(from)
+      if isGold then return from.copper or from.coins + from.items end
+      return from.kills + from.quests + from.other
+    end
+    local lines = {}
+    for _, entry in ipairs(entries) do
+      table.insert(lines, 1, ("%s %g %d"):format(tostring(entry.zone), entry.seconds, getAmount(entry)))
+    end
+    local text = table.concat(lines, ", ")
+    if not session then return text end
+    return ("%s | %s %g %d%s"):format(text, tostring(session.zone), status.seconds, getAmount(session),
+      status.isPaused and " paused" or "")
+  end
+  game.tellSplit = ns.tellSplit
   -- The saved XP sessions in words: start, zone, character, seconds, Kills/Quests/Other, first and last level
   function game.xpHistory()
     local entries = {}
@@ -2365,6 +2386,7 @@ end
 -- Started in Westfall at level 20. Everything after that happens in Duskwood.
 do
   local game = open()
+  game.pass(3) -- until nothing asks for the place any more, because the character moves without an event here
   game.zone, game.serverTime = "Westfall", 4000
   game.press("Start")
   game.gain(100)
@@ -2431,9 +2453,13 @@ end
 
 do -- "Highest level in a dungeon"
   local game = start(nil, "login", { level = 59 })
-  game.pass(60)
+  game.pass(40)
   game.travel(15, "The Barrens", "Wailing Caverns", "party")
-  game.pass(300)
+  game.pass(200)
+  game.travel(0, "Duskwood")
+  game.pass(20)
+  game.travel(0, "The Barrens", "Wailing Caverns", "party")
+  game.pass(100)
   game.reachLevel(0, 2000)
   expectEqual("highest level in a dungeon, zone events", game.zoneEvents(), "")
   game.pass(1200)
@@ -2445,22 +2471,419 @@ do -- "Highest level in a dungeon"
 end
 
 do -- "Started at different places": each tracker notes the zones of its own session.
-  local game = open()
-  game.zone = "The Barrens"
+  local game = open({ zone = "The Barrens", instance = { "Wailing Caverns", "party" } })
   game.type("tracker")
   game.press("Start", game.tracker)
   game.fire("CHAT_MSG_MONEY", "You loot 50 Silver")
   game.pass(480)
-  game.travel(20, "The Barrens", "Wailing Caverns", "party")
+  game.travel(20, "The Barrens")
   game.pass(600)
   game.press("Start")
   game.gain(100)
   game.pass(1200)
   game.press("Reset")
   game.press("Reset", game.tracker)
-  expectEqual("started at different places, zones of XP", game.savedZones(), "Wailing Caverns party 1200")
+  expectEqual("started at different places, zones of XP", game.savedZones(), "The Barrens 1200")
   expectEqual("started at different places, zones of gold", standIns.listZones(game.history()[1].zones),
-    "Wailing Caverns party 1800, The Barrens 480")
+    "The Barrens 1800, Wailing Caverns party 480")
+end
+
+-- Another dungeon begins a new session of both trackers. The rule is tested in tests/earnings_test.lua, and the gold
+-- tracker alone in tests/tracker_test.lua.
+
+local STRATHOLME, SCHOLOMANCE = standIns.places.STRATHOLME, standIns.places.SCHOLOMANCE
+local LAST_SAVED = "Your last session was saved."
+local SAVED_LINES = { -- in the chat
+  gold = "Baggregate: Your gold session was saved to the history. A new one started in %s.",
+  xp = "Baggregate: Your XP session was saved to the history. A new one started in %s.",
+  both = "Baggregate: Your gold and XP sessions were saved to the history. New ones started in %s.",
+}
+
+-- Presses Start at a place. saved, ...: more for newGame
+local function startAt(place, saved, ...)
+  saved = saved or {}
+  saved.zone, saved.instance = place[1], place[2] and { place[2], place[3] }
+  return start(saved, ...)
+end
+local function lootSilver(game, silver) game.fire("CHAT_MSG_MONEY", ("You loot %d Silver"):format(silver)) end
+-- The two events of a door
+local function arriveAt(place, game)
+  game.zone, game.instance = place[1], place[2] and { place[2], place[3] }
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  game.fire("ZONE_CHANGED_NEW_AREA")
+end
+
+do -- the report of a tester on 2026-12-28: "Two dungeons without Reset", with both trackers
+  local game = startAt(STRATHOLME)
+  game.type("tracker")
+  game.press("Start", game.tracker)
+  lootSilver(game, 50)
+  game.gain(100)
+  game.wait(2400)
+  local sounds = #game.sounds
+  game.travel(10, unpack(SCHOLOMANCE))
+  expectEqual("two dungeons without Reset, XP", game.sessions(), "Stratholme 2410 100 | Scholomance 0 0")
+  expectEqual("two dungeons without Reset, gold", game.sessions(true), "Stratholme 2410 5000 | Scholomance 0 0")
+  expect("two dungeons without Reset", game, "-- | 00:00:00 | -- | 0 | 0 | 0 | 0 | 0",
+    LAST_SAVED .. " |  | Pause | light", "bright purple to 0.30 at 1, dark purple to 0.30 at 0.5")
+  expectEqual("two dungeons without Reset, motion", game.motion(), "")
+  expectEqual("two dungeons without Reset, sounds", #game.sounds, sounds)
+  lootSilver(game, 30)
+  game.gain(40)
+  game.wait(1200)
+  game.press("Reset")
+  game.press("Reset", game.tracker)
+  expectEqual("two dungeons, XP after Reset", game.sessions(), "Stratholme 2410 100, Scholomance 1200 40")
+  expectEqual("two dungeons, gold after Reset", game.sessions(true), "Stratholme 2410 5000, Scholomance 1200 3000")
+end
+
+-- Every door, in every form, and with the place told at once or late
+for name, door in pairs(standIns.newDoors(HIDDEN)) do
+  for _, form in ipairs({ "large", "small", "closed" }) do
+    for _, late in ipairs({ false, "second event", 1, 3 }) do
+      local at = ("XP, %s, window %s, place told late: %s"):format(name, form, tostring(late))
+      local game = startAt(door.stays[1][1])
+      if form == "small" then game.clickArrow("Minimize") end
+      if form == "closed" then game.close() end
+      local sounds = #game.sounds
+      standIns.playDoors(game, door.stays, late, function(amount) game.gain(amount) end)
+      game.pass(0) -- so that a line of the chat that is due now is there
+
+      local expected, chat = "", {}
+      for index, session in ipairs(door.sessions) do
+        expected = expected .. (index == #door.sessions and " | " or index > 1 and ", " or "") .. session
+        if index > 1 then table.insert(chat, SAVED_LINES.xp:format(session:match("^(.-) %d"))) end
+      end
+      local actual = game.sessions()
+      if late == 1 or late == 3 then -- only the length of the sessions may be another one
+        actual, expected = actual:gsub("%d+ (%d+)", "%1"), expected:gsub("%d+ (%d+)", "%1")
+      end
+      expectEqual(at, actual, expected)
+      expectEqual(at .. ", chat", table.concat(game.chat, "\n"), table.concat(chat, "\n"))
+      expectEqual(at .. ", sounds", #game.sounds, sounds)
+      expectEqual(at .. ", whether it is open", game.isOpen(), form ~= "closed")
+      expectEqual(at .. ", what it listens to", game.zoneEvents(), "PLAYER_LEAVING_WORLD ZONE_CHANGED_NEW_AREA")
+    end
+  end
+end
+
+-- Between the events of a door and the second and third look at the place, which the game tells late here
+for name, case in pairs({
+  ["Reset"] = { function(game) game.press("Reset") end, "Stratholme 600 100" },
+  ["Pause"] = { function(game) game.press("Pause") end, " | Stratholme 600 100 paused" },
+  ["switched off"] = { function(game) game.switch(false) end, " | Stratholme 600 100 paused" },
+  ["a reload"] = { function(game)
+    local saved = game.leave()
+    saved.zone, saved.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+    return newGame(saved, "reload", { xp = 300 })
+  end, "Stratholme 600 100 | Scholomance 3 0" },
+  ["nothing"] = { function() end, "Stratholme 601 100 | Scholomance 2 0" },
+}) do
+  local game = startAt(STRATHOLME)
+  game.gain(100)
+  game.pass(600)
+  arriveAt(STRATHOLME, game) -- as the game still says
+  game = case[1](game) or game
+  game.zone, game.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  for _ = 1, 3 do game.pass(1) end
+  expectEqual("XP between event and timer, " .. name, game.sessions(), case[2])
+end
+
+-- XP around the loading screen. Before it the session has 100 XP at 300 of 1,000, after it 30 more come. Each case:
+-- what the client says during the loading screen, the event about XP that comes only after the door, if there is one,
+-- and both sessions with kills/quests/other and their levels. "nothing" is an event that nobody hears.
+for name, case in pairs({
+  ["60 XP, told at once"] = { { "PLAYER_XP_UPDATE", { xp = 360 } }, nil, "0/0/160 20-20", "0/0/30 20" },
+  ["60 XP, not told until the door"] = { { "nothing", { xp = 360 } }, nil, "0/0/160 20-20", "0/0/30 20" },
+  ["60 XP, told after the door"] = { nil, { xp = 360 }, "0/0/100 20-20", "0/0/90 20" },
+  ["0 of 0 at the door"] = { { "nothing", { xp = 0, xpMax = 0 } }, { xp = 360, xpMax = 1000 },
+    "0/0/100 20-20", "0/0/90 20" },
+  ["0 of 0 at the door, and a new level"] = { { "nothing", { xp = 0, xpMax = 0 } },
+    { level = 21, xp = 50, xpMax = 2000 }, "0/0/100 20-20", "0/0/780 20" },
+  ["a new level"] = { { "nothing", { level = 21, xp = 50, xpMax = 2000 } }, nil, "0/0/850 20-21", "0/0/30 21" },
+  ["half of a new level, the maximum first"] = { { "nothing", { xpMax = 2000 } }, { level = 21, xp = 50 },
+    "0/0/100 20-20", "0/0/780 20" },
+  ["half of a new level, the XP first"] = { { "nothing", { xp = 50 } }, { level = 21, xpMax = 2000 },
+    "0/0/100 20-20", "0/0/780 20" },
+}) do
+  for _, isClosed in ipairs({ false, true }) do
+    local game = startAt(STRATHOLME)
+    if isClosed then game.close() end
+    game.gain(100)
+    game.pass(600)
+    game.fire("PLAYER_LEAVING_WORLD")
+    if case[1] then game.change(case[1][1], case[1][2]) end
+    arriveAt(SCHOLOMANCE, game)
+    if case[2] then game.change("PLAYER_XP_UPDATE", case[2]) end
+    game.pass(5)
+    game.gain(30)
+    game.pass(5)
+    if isClosed then game.type("xp") end
+    game.press("Pause")
+    local session = game.session()
+    expectEqual("XP at a door, " .. name, game.xpHistory(), "5000 Stratholme Anna 600 " .. case[3])
+    expectEqual("XP at a door, the new session, " .. name, ("%d/%d/%d %d"):format(session.kills, session.quests,
+      session.other, session.startLevel), case[4])
+  end
+end
+
+do -- "XP without a name yet", and a name whose XP comes only after the door
+  local game = startAt(STRATHOLME)
+  game.pass(600)
+  game.gain(60)
+  game.say("Young Wolf dies, you gain 90 experience.")
+  arriveAt(SCHOLOMANCE, game)
+  expectEqual("XP without a name yet", game.xpHistory(), "5000 Stratholme Anna 600 60/0/0 20-20")
+  game.gain(30)
+  game.pass(2)
+  game.press("Pause")
+  expectEqual("XP whose name came before the door", game.amounts(), " 0 | 0 | 30 | 30")
+
+  game = startAt(STRATHOLME)
+  game.pass(600)
+  game.gain(60)
+  arriveAt(SCHOLOMANCE, game)
+  expectEqual("XP without a name", game.xpHistory(), "5000 Stratholme Anna 600 0/0/60 20-20")
+  expectEqual("XP without a name, the new session", game.amounts(), " 0 | 0 | 0 | 0")
+end
+
+for _, isClosed in ipairs({ false, true }) do -- the highest level reached in the loading screen: nothing is saved
+  local game = startAt(STRATHOLME, nil, "login", { level = 59 })
+  game.type("tracker")
+  game.press("Start", game.tracker)
+  if isClosed then game.close() end
+  lootSilver(game, 5)
+  game.gain(100)
+  game.pass(600)
+  game.fire("PLAYER_LEAVING_WORLD")
+  game.change("nothing", { level = 60, xp = 0, xpMax = 0 })
+  arriveAt(SCHOLOMANCE, game)
+  for _ = 1, 3 do game.pass(1) end
+  if isClosed then game.type("xp") end
+  expectEqual("the highest level at a door", game.sessions(), " | Stratholme 600 800 paused")
+  expectEqual("the highest level at a door, words", game.words(), " | Max Level | Resume disabled")
+  expectEqual("the highest level at a door, chat", table.concat(game.chat), SAVED_LINES.gold:format("Scholomance"))
+end
+
+-- A long random way with XP in fights and in loading screens, new levels, and a bar that is unknown or tells only half
+-- at the door. The XP of all sessions is what the bar has gained.
+do
+  local seed = 1
+  local function random(limit) -- from 1 to limit, and the same on every computer
+    seed = seed * 16807 % 2147483647
+    return seed % limit + 1
+  end
+  local places, lates, sessions = {}, { false, "second event", 1, 3 }, 0
+  for _, name in ipairs({ "PLAGUELANDS", "STRATHOLME", "SCHOLOMANCE", "MONASTERY", "CORE", "VALLEY" }) do
+    table.insert(places, standIns.places[name])
+  end
+  for round = 1, 20 do
+    local game = startAt(STRATHOLME)
+    local bar, gained = { level = 20, xp = 200, xpMax = 1000 }, 0
+    -- event: "PLAYER_XP_UPDATE", or "nothing" if the client tells nobody
+    local function gain(event)
+      local amount = random(300)
+      gained, bar.xp = gained + amount, bar.xp + amount
+      if bar.xp >= bar.xpMax then
+        bar.level, bar.xp, bar.xpMax = bar.level + 1, bar.xp - bar.xpMax, bar.xpMax + 100
+      end
+      game.change(event, bar)
+    end
+    for _ = 1, 60 do
+      local act = random(4)
+      if act == 1 then
+        gain("PLAYER_XP_UPDATE")
+        if random(2) == 1 then game.say(KILL) end
+      elseif act == 2 then
+        game.wait(random(50))
+      elseif act == 3 then
+        gain("nothing")
+        game.pass(random(3) - 1)
+      else
+        local before, known = #game.xpEntries(), random(4)
+        if known == 1 then game.change("nothing", { xp = 0, xpMax = 0 }) end
+        if known == 2 then game.change("nothing", { xpMax = bar.xpMax + 100 }) end
+        game.goTo(places[random(#places)], lates[random(#lates)])
+        if known == 2 then -- the level that the maximum has told
+          gained, bar.level, bar.xp, bar.xpMax = gained + bar.xpMax - bar.xp + 7, bar.level + 1, 7, bar.xpMax + 100
+        end
+        game.change("PLAYER_XP_UPDATE", bar)
+        assert(#game.xpEntries() - before <= 1, "two XP sessions at one door")
+      end
+    end
+    game.change("PLAYER_XP_UPDATE", bar)
+    game.press("Pause")
+    local session, sum = game.session(), 0
+    for _, entry in ipairs(game.xpEntries()) do sum = sum + entry.kills + entry.quests + entry.other end
+    expectEqual("XP added up, round " .. round, sum + session.kills + session.quests + session.other, gained)
+    sessions = sessions + #game.xpEntries()
+  end
+  assert(sessions > 60, "too little happens: " .. sessions)
+end
+
+-- "What the tracker says about it"
+
+local function enterScholomance(xp)
+  local game = startAt(STRATHOLME)
+  game.gain(xp or 50)
+  game.pass(600)
+  arriveAt(SCHOLOMANCE, game)
+  return game
+end
+
+do -- "The first five minutes", a pause, Reset and the next Start
+  local game = enterScholomance()
+  local size = game.size()
+  game.wait(70)
+  expectEqual("the last XP session was saved", game.words(), LAST_SAVED .. " |  | Pause | light")
+  game.press("Pause")
+  game.wait(900)
+  expectEqual("the last XP session was saved, paused", game.words(), LAST_SAVED .. " | Paused | Resume")
+  game.press("Resume")
+  game.wait(229)
+  expectEqual("the last XP session was saved, 299 seconds", game.words(), LAST_SAVED .. " |  | Pause | light")
+  game.wait(1)
+  expectEqual("the last XP session was saved, five minutes", game.words(), " |  | Pause | light")
+  expectEqual("the size with the sentence and without", game.size(), size)
+
+  game = enterScholomance()
+  game.gain(50)
+  game.wait(180)
+  game.press("Reset")
+  expectEqual("Reset of XP within the five minutes", game.words(), SAVED .. NO_SESSION)
+  game.press("Start")
+  expectEqual("the Start after it", game.words(), FIRST_MINUTE .. " |  | Pause | light")
+
+  game = enterScholomance()
+  local saved = game.leave()
+  saved.zone, saved.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  game = newGame(saved, "reload", { xp = 250 })
+  expectEqual("a reload within the five minutes", game.words(), FIRST_MINUTE .. " |  | Pause | light")
+end
+
+do -- the small form, and at the highest level nothing
+  local game = enterScholomance()
+  game.clickArrow("Minimize")
+  game.pointAt("window")
+  local function expectNotes(name, notes)
+    game.updateTooltip()
+    expectEqual(name, game.tooltip():match("Other: 0 %(gold%)(.*)$"), notes)
+  end
+  expectNotes("small XP tracker at the door", "\n\n" .. LAST_SAVED .. " (white)\n" .. FIRST_MINUTE .. " (white)")
+  game.wait(70)
+  expectNotes("small XP tracker after a minute", "\n\n" .. LAST_SAVED .. " (white)")
+  game.wait(230)
+  expectNotes("small XP tracker after five minutes", "")
+
+  game = startAt(STRATHOLME, nil, "login", { level = 59 })
+  game.gain(50)
+  game.pass(600)
+  arriveAt(SCHOLOMANCE, game)
+  game.wait(10)
+  game.reachLevel(0, 0)
+  expectEqual("the highest level after a door", game.words(), " | Max Level | Resume disabled")
+end
+
+do -- "Under 1 XP per hour", and nothing at all
+  for xp, hours in pairs({ [0] = 1, [2] = 2.5 }) do
+    local game = startAt(STRATHOLME)
+    game.gain(xp)
+    game.pass(hours * 3600)
+    game.goTo(SCHOLOMANCE)
+    expectEqual(xp .. " XP, sessions", game.sessions(), " | Scholomance 3 0")
+    expectEqual(xp .. " XP, words", game.words(), FIRST_MINUTE .. " |  | Pause | light")
+    expectEqual(xp .. " XP, chat", #game.chat, 0)
+  end
+end
+
+-- If saving fails at a door, the session goes on and counts, and the next look at the place tries again.
+do
+  local game = startAt(STRATHOLME, { account = { xpHistory = {
+    { zone = "Duskwood", character = "Anna", seconds = 60, kills = 100, quests = 0, other = 0, level = 20 },
+  } } })
+  game.gain(100)
+  game.pass(600)
+  game.zone, game.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  expectEqual("a door with a damaged history works", pcall(game.fire, "ZONE_CHANGED_NEW_AREA"), false)
+  game.gain(50)
+  game.xpEntries()[1].startedAt = 5
+  game.pass(1)
+  expectEqual("the next look saves the XP session", game.sessions(),
+    "Duskwood 60 100, Stratholme 601 150 | Scholomance 0 0")
+end
+
+-- "The line in the chat", with both trackers. Each case: XP and silver that are earned, how much later XP is started,
+-- and both kinds of sessions after the door, and the key of the line, nil for none
+for name, case in pairs({
+  ["Both trackers at one door"] = { 100, 5, 0, "Stratholme 1205 100 | Scholomance 3 0",
+    "Stratholme 1205 500 | Scholomance 3 0", "both" },
+  ["Gold but no XP"] = { 0, 5, 0, " | Scholomance 3 0", "Stratholme 1205 500 | Scholomance 3 0", "gold" },
+  ["XP but no gold"] = { 100, 0, 0, "Stratholme 1205 100 | Scholomance 3 0", " | Scholomance 3 0", "xp" },
+  ["Nothing was saved"] = { 0, 0, 0, " | Scholomance 3 0", " | Scholomance 3 0" },
+  ["Started at different times"] = { 100, 5, 1170, " | Stratholme 38 100", "Stratholme 1205 500 | Scholomance 3 0",
+    "gold" },
+  ["Only one tracker runs"] = { 0, 5, nil, "", "Stratholme 1205 500 | Scholomance 3 0", "gold" },
+}) do
+  for _, isOpen in ipairs({ true, false }) do
+    local game = open({ zone = STRATHOLME[1], instance = { STRATHOLME[2], STRATHOLME[3] } })
+    game.type("tracker")
+    game.press("Start", game.tracker)
+    game.pass(case[3] or 0)
+    if case[3] then game.press("Start") end
+    if case[1] > 0 then game.gain(case[1]) end
+    if case[2] > 0 then lootSilver(game, case[2]) end
+    game.pass(1200 - (case[3] or 0))
+    if not isOpen then
+      game.type("tracker")
+      game.type("xp")
+    end
+    game.fire("PLAYER_LEAVING_WORLD")
+    game.pass(5)
+    arriveAt(SCHOLOMANCE, game)
+    game.pass(1)
+    game.pass(1.9)
+    expectChat(name .. ", before three seconds", game, "")
+    game.pass(0.1)
+    expectChat(name, game, case[6] and SAVED_LINES[case[6]]:format("Scholomance") or "")
+    expectEqual(name .. ", XP", game.sessions(), case[4])
+    expectEqual(name .. ", gold", game.sessions(true), case[5])
+    game.wait(20)
+    expectEqual(name .. ", lines in the chat", #game.chat, case[6] and 1 or 0)
+  end
+end
+
+do -- "Reload right after the door"
+  local game = enterScholomance()
+  game.pass(2)
+  local saved = game.leave()
+  saved.zone, saved.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  game = newGame(saved, "reload", { xp = 250 })
+  game.wait(10)
+  expectChat("a reload right after the door", game, "")
+  expectEqual("a reload right after the door, sessions", game.sessions(), "Stratholme 600 50 | Scholomance 12 0")
+end
+
+do -- What waits is written once, also when the trackers report two seconds apart, or one of them after a click.
+  local game = newGame()
+  game.pass(10)
+  game.tellSplit("gold", "Scholomance")
+  game.pass(2)
+  game.tellSplit("xp", "Scholomance")
+  expectChat("two seconds apart, before three seconds", game, "")
+  game.pass(1)
+  expectChat("two seconds apart", game, SAVED_LINES.both:format("Scholomance"))
+  game.wait(10)
+  expectEqual("two seconds apart, lines", #game.chat, 1)
+
+  game.tellSplit("gold", "Stratholme")
+  game.pass(1)
+  game.tellSplit("xp", "Stratholme", true)
+  expectEqual("at once, with what waits", game.chat[2], SAVED_LINES.both:format("Stratholme"))
+  game.wait(10)
+  game.tellSplit("xp", "100% Stratholme", true)
+  expectEqual("at once", game.chat[3], SAVED_LINES.xp:format("100% Stratholme"))
+  game.wait(10)
+  expectEqual("at once, lines", #game.chat, 3)
 end
 
 -- "Running during the update" in a dungeon, with a session that v0.0.7-alpha has started, which notes no zone, and one

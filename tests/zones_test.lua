@@ -1,6 +1,7 @@
 -- Run from the repo root: luajit tests/zones_test.lua
 -- Loads Zones.lua with stand-ins for the game's functions and checks what it says about where the character is, also
--- when the game hides a part of it. The stand-ins stop the test at any name they do not have.
+-- when the game hides a part of it, and when it calls back whoever wants to ask again. The stand-ins stop the test at
+-- any name they do not have.
 
 local standIns = dofile("tests/own_frames.lua")
 
@@ -12,8 +13,9 @@ local HIDDEN = require("ffi").metatype("struct { int unused; }", {
 })()
 assert(not pcall(function() return HIDDEN == "" end), "a comparison with a hidden value passes")
 
--- instance: { name, kind } as GetInstanceInfo returns them. Returns what ns.getZone returns.
-local function getZone(instance, zoneText)
+-- instance: { name, kind } as GetInstanceInfo returns them. after: C_Timer.After, left out if nothing may ask for it
+-- Returns what ns.getZone returns, and then ns.
+local function getZone(instance, zoneText, after)
   local ns, unasked = {}, 0
   local function tell(value)
     if rawequal(value, HIDDEN) then unasked = unasked + 1 end
@@ -27,11 +29,12 @@ local function getZone(instance, zoneText)
       if isHidden then unasked = unasked - 1 end
       return isHidden
     end,
+    ipairs = ipairs, C_Timer = standIns.strict("C_Timer", { After = after }),
   })
   setfenv(assert(loadfile("Zones.lua")), environment)("Baggregate", ns)
   local zone, kind = ns.getZone()
   assert(unasked == 0, "the addon uses a hidden value without asking")
-  return zone, kind
+  return zone, kind, ns
 end
 
 -- { what GetInstanceInfo says, the text of the zone, expected name, expected kind }
@@ -61,6 +64,20 @@ for name, case in pairs({
   local zone, kind = getZone(case[1], case[2])
   assert(rawequal(zone, case[3]), ("%s, name: expected %s, got %s"):format(name, tostring(case[3]), tostring(zone)))
   assert(rawequal(kind, case[4]), ("%s, kind: expected %s, got %s"):format(name, tostring(case[4]), tostring(kind)))
+end
+
+do -- asking again
+  local now, calls = 100, {}
+  local after, callBack = standIns.newAfter(function() return now end)
+  local _, _, ns = getZone({ "Kalimdor", "none" }, "The Barrens", after)
+  ns.askZoneAgain(function(...) table.insert(calls, now - 100 .. " s, " .. select("#", ...) .. " values") end)
+  assert(#calls == 0, "it calls back at once")
+  for _ = 1, 40 do
+    now = now + 0.25
+    callBack()
+  end
+  calls = table.concat(calls, "; ")
+  assert(calls == "1 s, 0 values; 3 s, 0 values", "called back after " .. calls)
 end
 
 print("zones_test: ok")

@@ -1627,8 +1627,8 @@ function standIns.addNames(game, window, list, bestZone, created)
   end
 end
 
--- Lets a test move the character. game gets walk, travel and zoneEvents. It has fire and pass, and its GetRealZoneText
--- goes by the field zone. created: from newFrames.
+-- Lets a test move the character. game gets walk, travel, goTo and zoneEvents. It has fire and pass, and its
+-- GetRealZoneText goes by the field zone. created: from newFrames.
 function standIns.addTravel(game, created)
   -- Into another open zone, without a loading screen
   function game.walk(zone)
@@ -1643,6 +1643,23 @@ function standIns.addTravel(game, created)
     game.zone, game.instance = zone, name and { name, kind }
     game.fire("PLAYER_ENTERING_WORLD", false, false)
     game.fire("ZONE_CHANGED_NEW_AREA")
+  end
+  -- The same with a place as { zone, name, kind }, a loading screen of 5 seconds, and the 3 seconds after it in which
+  -- the trackers ask again. late: when the game tells the new place: nil at once, "second event", or 1 or 3 for just
+  -- before as many seconds are over
+  function game.goTo(place, late)
+    local function arrive() game.zone, game.instance = place[1], place[2] and { place[2], place[3] } end
+    game.fire("PLAYER_LEAVING_WORLD")
+    game.pass(5)
+    if not late then arrive() end
+    game.fire("PLAYER_ENTERING_WORLD", false, false)
+    if late == "second event" then arrive() end
+    game.fire("ZONE_CHANGED_NEW_AREA")
+    for second = 1, 3 do
+      if late == second then arrive() end
+      game.pass(1)
+      if game.nextFrame then game.nextFrame() end -- where pass does not call back by itself
+    end
   end
   -- What the trackers listen to, of the two events that come only with a change of zone
   function game.zoneEvents()
@@ -1671,18 +1688,21 @@ function standIns.newJourneys(hidden)
   local BARRENS, ORGRIMMAR = { "The Barrens" }, { "Orgrimmar" }
   local CAVERNS = { "The Barrens", "Wailing Caverns", "party" }
   return {
+    -- With a minute or more, the first dungeon ends the session, so the longer time outside comes after it.
     ["on the way to a dungeon"] = {
       play = function(game, earn)
         earn(game)
-        game.pass(480)
+        game.pass(40)
         game.travel(15, unpack(CAVERNS))
         earn(game)
         game.pass(3120)
+        game.travel(20, unpack(BARRENS))
+        game.pass(440)
         game.travel(20, unpack(ORGRIMMAR))
         game.pass(5)
         return game
       end,
-      seconds = 3640, zone = "Wailing Caverns", zones = "Wailing Caverns party 3120, The Barrens 480",
+      seconds = 3660, zone = "Wailing Caverns", zones = "Wailing Caverns party 3120, The Barrens 480",
     },
     ["a loading screen"] = {
       play = function(game, earn)
@@ -1721,14 +1741,16 @@ function standIns.newJourneys(hidden)
     ["reload inside"] = {
       play = function(game, earn, relog)
         earn(game)
-        game.pass(60)
+        game.pass(40)
         game.travel(15, unpack(CAVERNS))
         game.pass(300)
         game = relog(game, "reload", CAVERNS)
         game.pass(400)
+        game.travel(15, unpack(BARRENS))
+        game.pass(20)
         return game
       end,
-      seconds = 775, zone = "Wailing Caverns", zones = "Wailing Caverns party 700, The Barrens 60",
+      seconds = 790, zone = "Wailing Caverns", zones = "Wailing Caverns party 700, The Barrens 60",
     },
     ["logout inside"] = {
       start = CAVERNS, needsButtons = true,
@@ -1763,9 +1785,9 @@ function standIns.newJourneys(hidden)
       needsButtons = true,
       play = function(game, earn, relog)
         earn(game)
-        game.pass(600)
+        game.pass(50)
         game.travel(0, unpack(CAVERNS))
-        game.pass(900)
+        game.pass(1450)
         game = relog(game, "login", CAVERNS, function(session)
           session.activeSeconds = session.activeSeconds + 1200
         end)
@@ -1779,12 +1801,14 @@ function standIns.newJourneys(hidden)
       needsButtons = true,
       play = function(game, earn, relog)
         earn(game)
-        game.pass(600)
+        game.pass(50)
         game.travel(0, unpack(CAVERNS))
         game.pass(900)
         game = relog(game, "login", CAVERNS)
         game.press("Resume")
         game.pass(300)
+        game.travel(0, unpack(BARRENS))
+        game.pass(550)
         return game
       end,
       seconds = 1800, zone = "Wailing Caverns", zones = "Wailing Caverns party 1200, The Barrens 600",
@@ -1815,6 +1839,85 @@ function standIns.newJourneys(hidden)
       seconds = 2730, zone = "Ashenvale", zones = "Ashenvale 1800",
     },
   }
+end
+
+standIns.places = { -- as for game.goTo. Inside, the text of the zone is that of the zone in front of the door.
+  PLAGUELANDS = { "Eastern Plaguelands" }, TIRISFAL = { "Tirisfal Glades" },
+  STRATHOLME = { "Eastern Plaguelands", "Stratholme", "party" },
+  SCHOLOMANCE = { "Western Plaguelands", "Scholomance", "party" },
+  MONASTERY = { "Tirisfal Glades", "Scarlet Monastery", "party" },
+  DEPTHS = { "Blackrock Mountain", "Blackrock Depths", "party" },
+  CORE = { "Blackrock Mountain", "Molten Core", "raid" },
+  VALLEY = { "Alterac Valley", "Alterac Valley", "pvp" },
+}
+
+-- What happens at the doors of dungeons, for the tests of both trackers. The names are those of the scenarios in the
+-- spec dungeon-sessions. hidden: a value that the game hides. Returns [name] = {
+--   stays: the way of the character, each { place, seconds, amount }. The player presses Start at the first place. The
+--     amount is earned at the beginning, 3 seconds after the loading screen. Those 3 belong to the seconds, and the 5
+--     of the loading screen come after them.
+--   sessions: what has to come of it, each "name seconds amount". The last one still runs, and its name is the place
+--     where it has begun.
+-- }
+function standIns.newDoors(hidden)
+  local places = standIns.places
+  local PLAGUELANDS, TIRISFAL, STRATHOLME = places.PLAGUELANDS, places.TIRISFAL, places.STRATHOLME
+  local SCHOLOMANCE, MONASTERY, VALLEY = places.SCHOLOMANCE, places.MONASTERY, places.VALLEY
+  local doors = {
+    ["Two dungeons without Reset"] = {
+      { { STRATHOLME, 2400, 50 }, { PLAGUELANDS, 300, 0 }, { SCHOLOMANCE, 600, 30 } },
+      "Stratholme 2710 50", "Scholomance 600 30" },
+    ["From the open world"] = { { { PLAGUELANDS, 1500, 20 }, { STRATHOLME, 600, 10 } },
+      "Eastern Plaguelands 1505 20", "Stratholme 600 10" },
+    ["Straight from one dungeon into the other"] = { { { STRATHOLME, 1000, 10 }, { SCHOLOMANCE, 600, 5 } },
+      "Stratholme 1005 10", "Scholomance 600 5" },
+    ["Into a raid"] = { { { places.DEPTHS, 1000, 10 }, { places.CORE, 600, 5 } },
+      "Blackrock Depths 1005 10", "Molten Core 600 5" },
+    ["There and back"] = { { { STRATHOLME, 1200, 10 }, { SCHOLOMANCE, 1200, 20 }, { STRATHOLME, 1200, 30 } },
+      "Stratholme 1205 10", "Scholomance 1205 20", "Stratholme 1200 30" },
+
+    ["Dying and walking back"] = { { { STRATHOLME, 600, 10 }, { PLAGUELANDS, 240, 0 }, { STRATHOLME, 600, 10 } },
+      "Stratholme 1450 20" },
+    ["A new copy"] = { { { STRATHOLME, 600, 10 }, { PLAGUELANDS, 30, 0 }, { STRATHOLME, 600, 10 } },
+      "Stratholme 1240 20" },
+    ["Another wing"] = {
+      { { MONASTERY, 600, 10 }, { TIRISFAL, 30, 0 }, { MONASTERY, 600, 10 }, { MONASTERY, 600, 10 } },
+      "Scarlet Monastery 1845 30" },
+    ["Battleground in between"] = { { { STRATHOLME, 600, 10 }, { VALLEY, 900, 5 }, { STRATHOLME, 600, 10 } },
+      "Stratholme 2110 25" },
+    ["Battleground and then another dungeon"] = {
+      { { STRATHOLME, 600, 10 }, { VALLEY, 300, 5 }, { SCHOLOMANCE, 600, 10 } },
+      "Stratholme 910 15", "Scholomance 600 10" },
+    ["Questing after the dungeon"] = { { { STRATHOLME, 1800, 10 }, { PLAGUELANDS, 3600, 40 } }, "Stratholme 5405 50" },
+
+    ["Start at the entrance"] = { { { PLAGUELANDS, 40, 3 }, { STRATHOLME, 1200, 0 } }, "Eastern Plaguelands 1245 3" },
+    ["And then the next dungeon"] = { { { PLAGUELANDS, 40, 3 }, { STRATHOLME, 1200, 0 }, { SCHOLOMANCE, 600, 5 } },
+      "Stratholme 1250 3", "Scholomance 600 5" },
+    ["One full minute"] = { { { PLAGUELANDS, 55, 3 }, { STRATHOLME, 600, 5 } },
+      "Eastern Plaguelands 60 3", "Stratholme 600 5" },
+    ["Short and empty"] = { { { STRATHOLME, 30, 0 }, { SCHOLOMANCE, 100, 0 } }, "Stratholme 135 0" },
+    ["Two dungeons in the first minute, then the first one"] = {
+      { { STRATHOLME, 20, 4 }, { SCHOLOMANCE, 20, 0 }, { PLAGUELANDS, 300, 0 }, { STRATHOLME, 600, 5 } },
+      "Eastern Plaguelands 355 4", "Stratholme 600 5" },
+
+    ["Hidden name"] = { { { STRATHOLME, 600, 10 }, { { hidden, hidden, "party" }, 100, 10 }, { SCHOLOMANCE, 600, 5 } },
+      "Stratholme 710 20", "Scholomance 600 5" },
+    ["Hidden name, the zone is told"] = { { { STRATHOLME, 600, 10 }, { { "Dire Maul", hidden, "party" }, 100, 10 } },
+      "Stratholme 705 20" },
+    ["Hidden kind"] = { { { STRATHOLME, 600, 10 }, { { "Dire Maul", "Dire Maul", hidden }, 100, 10 } },
+      "Stratholme 705 20" },
+  }
+  for name, door in pairs(doors) do doors[name] = { stays = door[1], sessions = { unpack(door, 2) } } end
+  return doors
+end
+
+-- Plays one of them after Start. late: as for game.goTo. earn(amount) earns it.
+function standIns.playDoors(game, stays, late, earn)
+  for index, stay in ipairs(stays) do
+    if index > 1 then game.goTo(stay[1], late) end
+    if stay[3] > 0 then earn(stay[3]) end
+    game.pass(stay[2] - (index > 1 and 3 or 0))
+  end
 end
 
 -- The fields of a saved table in words, such as "isOpen true"

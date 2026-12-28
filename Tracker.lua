@@ -1,9 +1,10 @@
 -- The tracker window: the gold per hour of a farming session that the player starts, pauses and resets.
 -- Keeps and draws the session of this character and listens to the loot messages. Earnings.lua reads them and counts
 -- time and gold and writes a line for each income, and the parts that look as in the other windows come from UI.lua.
--- Reset saves the session to the history. Also decides when looted items get a second price from TSM.lua, and shows the
--- second value that comes of it in a line below the number and a row below Total. The button in front of Total opens
--- the list of the loot, whose window is in LootWindow.lua.
+-- Reset saves the session to the history, and so does another dungeon, where a new one begins at once. Also decides
+-- when looted items get a second price from TSM.lua, and shows the second value that comes of it in a line below the
+-- number and a row below Total. The button in front of Total opens the list of the loot, whose window is in
+-- LootWindow.lua.
 -- In this order: the amounts, then the second value and the lines, then the drawing, then the window with the list. So
 -- an error in a line costs what stands behind it, and never an amount.
 
@@ -214,7 +215,7 @@ end
 local function layOut()
   local names = { COINS, ITEMS, TOTAL }
   local notes = {
-    ns.FIRST_MINUTE, INCOMPLETE, GROUP_SHARE,
+    ns.START_SAVES, ns.LAST_SAVED, ns.FIRST_MINUTE, INCOMPLETE, GROUP_SHARE,
     ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing,
   }
   local plainRows = { totalRow }
@@ -263,17 +264,22 @@ end
 -- The note about what became of the last session, nil once the player presses Start. In no saved table, so it is gone
 -- after a reload.
 local afterReset
+-- Whether this session has begun in another dungeon, where the last one was saved. In no saved table either.
+local isLastSaved = false
 
 local shownTens, showsLoading -- what the last drawing went by: the tens of the counted seconds, the loading note
 
--- Returns every note about the session that applies now. The large form has room for the first one only.
--- perHour: nil in the first minute
-local function getNotes(perHour)
+-- Returns every note about the session that applies now. The large form has room for the first one only, and nothing
+-- else writes a note about a session there.
+local function getNotes(now)
   local notes = {}
+  if isLastSaved and ns.getSeconds(session, now) < ns.LAST_SAVED_SECONDS then
+    table.insert(notes, ns.LAST_SAVED)
+  end
   if session.isIncomplete then
     table.insert(notes, INCOMPLETE)
   end
-  if not perHour then
+  if not ns.getPerHour(session, now) then
     table.insert(notes, ns.FIRST_MINUTE)
   end
   if showsSecond and session.secondMissed then
@@ -322,7 +328,7 @@ local function drawAmounts(now)
   itemsNote:SetText(getItemsNote(showsLoading) or SELL_PRICE)
   local noteText = afterReset
   if session then
-    noteText = getNotes(perHour)[1]
+    noteText = getNotes(now)[1]
   end
   note:SetText(noteText or "")
 
@@ -488,7 +494,7 @@ end
 local function markIncomplete()
   session.isIncomplete = true
   if tracker:IsVisible() then
-    note:SetText(INCOMPLETE)
+    note:SetText(getNotes(GetTime())[1])
   end
 end
 
@@ -514,6 +520,65 @@ local function onLootMessage(event, text)
   end
 end
 
+-- The end of a session
+
+-- The only place that ends a session, for Reset and for another dungeon: saves it if there is something to save, and
+-- puts the new one in its place. Until the entry is in the history, nothing has happened to the session, so an error
+-- up to there does not lose it. After that nothing is left that can fail.
+-- new: made before, nil for Reset
+-- Returns the entry, or nil and the reason from ns.toEntry if nothing was saved. The third value is the session that
+-- has ended.
+local function finish(now, new)
+  -- A price that arrived in this frame would otherwise be counted only on the next one.
+  ns.countWaiting(session, ns.getVendorPrice, getSecondPrice)
+  local entry, reason = ns.toEntry(session, now, GetServerTime(), UnitName("player"), reader.onlyCoins,
+    ns.hasSecondValue())
+  if entry then
+    ns.addEntry(BaggregateDB.history, entry)
+  end
+  local finished = session
+  session, BaggregateCharacterDB.session = new, new
+  return entry, reason, finished
+end
+
+-- What an entry gets once it is saved. Comes after the drawing, so that an error in the lines or in another window
+-- cannot disturb the tracker. entry: may be nil. finished: its session
+local function completeEntry(entry, finished)
+  if not entry then return end
+  ns.moveLines(entry, finished)
+  ns.limitLists(BaggregateDB.history, entry)
+  ns.showSaved(entry)
+end
+
+-- Another dungeon: ends the running session as Reset does and begins a new one there. name, kind: from ns.getZone
+local function split(now, name, kind)
+  local entry, _, finished = finish(now, ns.startSession(now, GetServerTime(), name, kind))
+  afterReset, isLastSaved = nil, entry ~= nil
+  listen()
+  if entry then
+    ns.tellSplit("gold", name)
+  end
+  if tracker:IsVisible() then
+    draw()
+  end
+  completeEntry(entry, finished)
+  ns.drawLoot(true)
+end
+
+-- For every moment in which the character may be somewhere else. It may come several times for one door, and also while
+-- the game still tells the old place. That only makes the new session begin later: the old place is the last dungeon
+-- of the session, or none at all.
+local function followZone()
+  if not session or not session.runningSince then return end
+  local now = GetTime()
+  local name, kind = ns.getZone()
+  if ns.isSplitAt(session, now, name, kind) then
+    split(now, name, kind)
+  else
+    ns.enterZone(session, now, name, kind)
+  end
+end
+
 -- The buttons
 
 -- What Start, Pause and Resume do, and the button of the small form
@@ -522,7 +587,7 @@ local function startOrPause()
   if not session then
     session = ns.startSession(now, GetServerTime(), ns.getZone())
     BaggregateCharacterDB.session = session
-    afterReset = nil
+    afterReset, isLastSaved = nil, false
   elseif session.runningSince then
     ns.pauseSession(session, now)
   else
@@ -550,26 +615,12 @@ local function stop()
 end
 
 resetButton:SetScript("OnClick", function()
-  -- A price that arrived in this frame would otherwise be counted only on the next one.
-  ns.countWaiting(session, ns.getVendorPrice, getSecondPrice)
-  local entry, reason = ns.toEntry(session, GetTime(), GetServerTime(), UnitName("player"), reader.onlyCoins,
-    ns.hasSecondValue())
-  if entry then
-    ns.addEntry(BaggregateDB.history, entry)
-  end
-  -- Cleared only now, so that an error above does not lose the session.
-  local finished = session
-  session = nil
-  BaggregateCharacterDB.session = nil
+  local entry, reason, finished = finish(GetTime())
   afterReset = ns.AFTER_RESET[entry and "saved" or reason]
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
   draw()
-  if entry then -- last, so that an error in the lines or in another window cannot disturb the tracker
-    ns.moveLines(entry, finished)
-    ns.limitLists(BaggregateDB.history, entry)
-    ns.showSaved(entry)
-  end
+  completeEntry(entry, finished)
   ns.followReset(entry)
 end)
 
@@ -606,7 +657,7 @@ local function writeDetails()
   end
   addMoney(COINS, coinsAmount)
   addMoney(ITEMS, itemsAmount)
-  local notes = getNotes(ns.getPerHour(session, GetTime()))
+  local notes = getNotes(GetTime())
   notes[#notes + 1] = getItemsNote(showsLoading) -- may be nil
   ns.addNotes(notes)
   if showsSecond then
@@ -652,8 +703,9 @@ end
 
 -- A damaged session counts as none instead of raising an error. One from v0.0.1-alpha is not damaged: it only has no
 -- startedAt and no zone. One from v0.0.7-alpha or before has no zones, inZone and zonedSeconds, and one from
--- v0.0.14-alpha or before no lines, no second value and none of their marks: never ask for them here, or the update
--- would lose the session. ns.reopenLines sees to damaged ones.
+-- v0.0.14-alpha or before no lines, no second value and none of their marks, and one from v0.0.17-alpha or before no
+-- dungeon: never ask for them here, or the update would lose the session. ns.reopenLines and ns.reopenSession see to
+-- damaged ones.
 local function isUsable(saved)
   if type(saved) ~= "table" or type(saved.waiting) ~= "table" then return false end
   for link, count in pairs(saved.waiting) do
@@ -681,8 +733,8 @@ local function openSaved(isLogin, isReload)
 end
 
 -- The lines of the saved session, and only then the prices that have arrived meanwhile, because the lines have to be
--- as they were saved. Comes after everything else of a login, so that an error in a line costs neither the window, nor
--- the zone, nor what is looted from now on. An item that is not counted here goes on waiting.
+-- as they were saved. Comes after the window and the events, so that an error in a line costs neither of them, nor what
+-- is looted from now on. An item that is not counted here goes on waiting.
 local function reopenLines()
   ns.reopenLines(session)
   -- Not countWaiting: the window is open already, and nothing may light up.
@@ -697,14 +749,14 @@ eventFrame:RegisterEvent("PLAYER_LOGOUT") -- also before a reload
 eventFrame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_ENTERING_WORLD" then
     local isReopened = openSaved(...)
-    if session and session.runningSince then -- only now, because openSaved may have paused it
-      ns.enterZone(session, GetTime(), ns.getZone())
-    end
+    ns.askZoneAgain(followZone) -- before the lines: should they fail, the zone still comes a second later
     if isReopened then
       reopenLines()
     end
+    followZone() -- after the lines, because another dungeon saves the session with them
   elseif event == "ZONE_CHANGED_NEW_AREA" then
-    ns.enterZone(session, GetTime(), ns.getZone())
+    ns.askZoneAgain(followZone)
+    followZone()
   elseif event == "PLAYER_LEAVING_WORLD" then -- the time of a loading screen belongs to no zone
     ns.enterZone(session, GetTime())
   elseif event == "PLAYER_LOGOUT" then

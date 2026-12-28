@@ -23,6 +23,8 @@ local FONT_HEIGHTS = {
 }
 
 local FIRST_MINUTE, INCOMPLETE = "Shown after one minute.", "Some loot could not be counted."
+local LAST_SAVED = "Your last session was saved."
+local SAVED_LINE = "Baggregate: Your gold session was saved to the history. A new one started in %s." -- in the chat
 local SECOND_MISSED = "Auction prices were off for some loot."
 local GROUP_SHARE = "Coins include your group share."
 local SAVED, TOO_SHORT = "Saved to the history.", "Not saved: under one minute."
@@ -45,6 +47,9 @@ local SWORD = "|cnIQ2:|Hitem:2488::::::::1:1491:::::::::|h[Gladius]|h|r"
 
 local MONDAY = 1797854400 -- 21 December 2026, in seconds since 1970
 local TUESDAY = MONDAY + 24 * 3600
+
+local PLAGUELANDS, STRATHOLME = standIns.places.PLAGUELANDS, standIns.places.STRATHOLME
+local SCHOLOMANCE = standIns.places.SCHOLOMANCE
 
 -- A message that the game hides. Whoever looks into it gets an error.
 local HIDDEN = setmetatable({}, { __index = function() error("the addon looks into a hidden message", 2) end })
@@ -69,8 +74,9 @@ end
 
 -- saved: { character, account }, the two saved tables, scale, the game's Text Size, 1 if left out, zone and instance,
 -- where the character is, Duskwood if left out, hasCoins, true for a test that wants coins and not only letters,
--- broken, the name of a function of Earnings.lua that raises an error, and market, a function that gets the addon
--- TradeSkillMaster of standIns.newTSMGlobals before the login. Without it that addon is not installed.
+-- broken, the name of a function of Earnings.lua that raises an error, neverSplits, true if no dungeon may end a
+-- session, and market, a function that gets the addon TradeSkillMaster of standIns.newTSMGlobals before the login.
+-- Without it that addon is not installed.
 -- now: what GetTime starts at.
 -- arrival: "login", "reload", or "loading" for a game that is still behind its first loading screen.
 -- texts: texts of the client to use instead of the usual ones.
@@ -240,6 +246,10 @@ local function newGame(saved, now, arrival, texts, prices)
     assert(ns[broken], "there is no function " .. broken)
     ns[broken] = function() error("broken by the test") end
   end
+  if saved and saved.neverSplits then
+    assert(ns.isSplitAt)
+    ns.isSplitAt = function() return false end
+  end
 
   function game.fire(event, ...)
     for index = 1, #created do
@@ -280,6 +290,21 @@ local function newGame(saved, now, arrival, texts, prices)
 
   -- The session itself, for what only loot can change.
   function game.session() return globals.BaggregateCharacterDB.session end
+  -- All sessions in words, the first one first: start in seconds after MONDAY, zone, seconds, copper. Behind "|" the
+  -- one that has not ended, with the zone where it has begun
+  function game.sessions()
+    local lines, status = {}, ns.getGoldStatus()
+    for _, entry in ipairs(globals.BaggregateDB.history) do
+      table.insert(lines, 1, ("%d %s %g %d%s"):format(entry.startedAt - MONDAY, tostring(entry.zone), entry.seconds,
+        entry.copper, entry.isIncomplete and " incomplete" or ""))
+    end
+    local session = game.session()
+    if session then
+      table.insert(lines, ("%d %s %g %d%s"):format(session.startedAt - MONDAY, tostring(session.zone), status.seconds,
+        session.coins + session.items, status.isPaused and " paused" or ""))
+    end
+    return table.concat(lines, ", ", 1, session and #lines - 1 or #lines) .. (session and " | " .. lines[#lines] or "")
+  end
 
   function game.entry(place) return globals.BaggregateDB.history[place] end
   -- The lines of the session, or those of the entry at this place of the history. "none" if it has no list
@@ -2440,9 +2465,13 @@ for _, broken in ipairs({ false, "readLine", "moveLines", "limitLists" }) do
   game.lootCoins(3, 8)
   game.lootItem(CLOTH, 5)
   game.lootItem(SWORD, 2)
-  game.pass(100)
+  game.pass(50)
+  game.travel(0, "The Barrens", "Wailing Caverns", "party")
+  game.pass(50)
   game = relog(game, "reload") -- it goes on, and has to hear the next loot
-  game.pass(1000)
+  game.pass(1)
+  game.nextFrame() -- after an error in the lines the place comes only now
+  game.pass(999)
   game.shareCoins(2)
   game.lootItem(CLOTH)
   game.arrive(SWORD, 200)
@@ -2452,7 +2481,9 @@ for _, broken in ipairs({ false, "readLine", "moveLines", "limitLists" }) do
   game = relog(game, "login")
   game.press("Resume")
   game.lootCoins(10, 0)
-  game.pass(400)
+  game.pass(350)
+  game.travel(0, "Duskwood")
+  game.pass(50)
   game.prices[SWORD] = nil
   game.lootItem(SWORD)
   game.arrive(SWORD, 200)
@@ -2467,7 +2498,8 @@ for _, broken in ipairs({ false, "readLine", "moveLines", "limitLists" }) do
   assert(isWithoutError or message:find("broken by the test", 1, true), message)
   local entry = TUESDAY .. " Wailing Caverns Anna 1500 2186"
   expectEqual("history" .. at, game.history(), entry)
-  expectEqual("zones" .. at, game.savedZones(), "Wailing Caverns party 1400, Duskwood 100")
+  expectEqual("zones" .. at, game.savedZones(),
+    ("Wailing Caverns party %d, Duskwood 100"):format(broken == "readLine" and 1399 or 1400))
   expect("after Reset" .. at, game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
   expectEqual("listens to after Reset" .. at, game.listens(), "")
   expectEqual("the session after Reset" .. at, game.session(), nil)
@@ -2476,8 +2508,26 @@ for _, broken in ipairs({ false, "readLine", "moveLines", "limitLists" }) do
   game.lootCoins(5, 0)
   game.pass(60)
   pcall(game.press, "Reset")
-  expectEqual("the next session" .. at, game.history(), TUESDAY .. " Wailing Caverns Anna 60 500, " .. entry)
+  entry = TUESDAY .. " Duskwood Anna 60 500, " .. entry
+  expectEqual("the next session" .. at, game.history(), entry)
   expect("after the next Reset" .. at, game, NOTHING, SAVED .. " | Sell Price | Start", "no Reset")
+
+  -- Two doors with the same error: each session is saved, and none twice.
+  game.press("Start")
+  game.lootCoins(4, 0)
+  game.pass(60)
+  local errors = game.errors
+  game.goTo(SCHOLOMANCE)
+  game.lootCoins(3, 0)
+  game.pass(57)
+  game.goTo(STRATHOLME)
+  game.lootCoins(2, 0)
+  expectEqual("errors at two doors" .. at, game.errors - errors, isBrokenAtReset and 2 or 0)
+  expectEqual("history after two doors" .. at, game.history(),
+    TUESDAY .. " Scholomance Anna 65 300, " .. TUESDAY .. " Duskwood Anna 65 400, " .. entry)
+  expectEqual("the session after two doors" .. at, game.session().coins, 200)
+  game.tick()
+  expect("after two doors" .. at, game, "-- | 00:00:03 | 2s | 0c | 2s", LAST_SAVED .. " | Sell Price | Pause", "light")
 end
 
 -- The second value from the addon TradeSkillMaster, TSM for short. How it is worked out is in tests/earnings_test.lua,
@@ -3891,6 +3941,351 @@ do -- when it listens to changes of the zone
   expectEqual("zone events after Reset", game.zoneEvents(), "")
 end
 
+-- Another dungeon ends the session, saves it as Reset does, and begins a new one. The scenarios are those of the spec
+-- dungeon-sessions, and which place ends a session is tested in tests/earnings_test.lua.
+
+local FORMS = { "large", "small", "closed" }
+
+-- Presses Start at a place on MONDAY. form: of the window from then on. saved: more for newGame
+local function startAt(place, form, saved, ...)
+  saved = saved or {}
+  saved.zone, saved.instance = place[1], place[2] and { place[2], place[3] }
+  local game = newGame(saved, 1000, "login", ...)
+  if not game.isOpen() then game.type("tracker") end
+  game.serverTime = MONDAY
+  game.press("Start")
+  if form == "small" then game.clickArrow("Minimize") end
+  if form == "closed" then game.close() end
+  return game
+end
+local function relogAt(place, game, arrival, ...)
+  local saved = game.leave()
+  saved.zone, saved.instance = place[1], place[2] and { place[2], place[3] }
+  return newGame(saved, 5, arrival, ...)
+end
+-- The two events of a door, at a place that the game tells by now
+local function arriveAt(place, game)
+  game.zone, game.instance = place[1], place[2] and { place[2], place[3] }
+  game.fire("PLAYER_ENTERING_WORLD", false, false)
+  game.fire("ZONE_CHANGED_NEW_AREA")
+end
+-- As many seconds one by one, in which the trackers ask for the place again
+local function passSlowly(game, seconds)
+  for _ = 1, seconds do
+    game.pass(1)
+    game.nextFrame()
+  end
+end
+
+for name, door in pairs(standIns.newDoors(HIDDEN)) do
+  for _, form in ipairs(FORMS) do
+    for _, late in ipairs({ false, "second event", 1, 3 }) do
+      local at = ("%s, window %s, place told late: %s"):format(name, form, tostring(late))
+      local game = startAt(door.stays[1][1], form)
+      local sounds = #game.sounds
+      standIns.playDoors(game, door.stays, late, function(amount) game.lootCoins(0, amount) end)
+      game.nextFrame()
+
+      local expected, chat = "", {}
+      for index, session in ipairs(door.sessions) do
+        local isRunning = index == #door.sessions
+        expected = expected .. (isRunning and " | " or index > 1 and ", " or "") .. "0 " .. session
+        if index > 1 then table.insert(chat, SAVED_LINE:format(session:match("^(.-) %d"))) end
+      end
+      local actual = game.sessions()
+      if late == 1 or late == 3 then -- only the length of the sessions may be another one
+        actual, expected = actual:gsub("%d+ (%d+)", "%1"), expected:gsub("%d+ (%d+)", "%1")
+      end
+      expectEqual(at, actual, expected)
+      expectEqual(at .. ", chat", table.concat(game.chat, "\n"), table.concat(chat, "\n"))
+      expectEqual(at .. ", sounds", #game.sounds, sounds)
+      expectEqual(at .. ", whether it is open", game.isOpen(), form ~= "closed")
+      expectEqual(at .. ", what it listens to", game.zoneEvents(), "PLAYER_LEAVING_WORLD ZONE_CHANGED_NEW_AREA")
+    end
+  end
+end
+
+for _, form in ipairs(FORMS) do -- "Two dungeons without Reset", as all windows show it, and what each session has
+  local at = ", window " .. form
+  local game = startAt(STRATHOLME, form)
+  game.lootCoins(50, 0)
+  game.pass(2400)
+  game.goTo(PLAGUELANDS)
+  game.pass(297)
+  game.serverTime = MONDAY + 2710
+  game.goTo(SCHOLOMANCE)
+  game.tick()
+  if form == "small" then
+    expectEqual("the new session" .. at, game.small(), "-- | 00:00:03 | pause | light")
+    game.clickArrow("Maximize")
+  elseif form == "closed" then
+    game.type("tracker")
+  end
+  expect("the new session" .. at, game, "-- | 00:00:03 | 0c | 0c | 0c", LAST_SAVED .. " | Sell Price | Pause", "light")
+  expectEqual("the new session, bar" .. at, game.bar(), "0.00 0.00 no line")
+  expectEqual("the new session, motion" .. at, game.motion(), "")
+  expectEqual("both sessions" .. at, game.sessions(), "0 Stratholme 2710 5000 | 2710 Scholomance 3 0")
+  expectEqual("zones of the old one" .. at, game.savedZones(), "Stratholme party 2400, Eastern Plaguelands 300")
+  expectEqual("zones of the new one" .. at, standIns.listZones(game.session().zones), "Scholomance party 3")
+  expectEqual("lines of the old one" .. at, game.lines(1), MONDAY .. " 5000")
+  expectEqual("lines of the new one" .. at, game.lines(), "")
+  expectEqual("ticks" .. at, game.countTickers(), 1)
+  game.press("Reset")
+  expect("Reset under a minute" .. at, game, NOTHING, TOO_SHORT .. " | Sell Price | Start", "no Reset")
+  expectEqual("the history after it" .. at, game.sessions(), "0 Stratholme 2710 5000")
+end
+
+-- What happens between the events of a door and the second and third look at the place. isLate: whether the game tells
+-- Scholomance only afterwards. Until then a session of 10 minutes with 5 silver in Stratholme goes on.
+for name, case in pairs({
+  ["Reset"] = { function(game) game.press("Reset") end, "0 Stratholme 605 500", "0 Stratholme 605 500" },
+  ["Reset and Start"] = { function(game)
+    game.press("Reset")
+    game.press("Start")
+  end, "0 Stratholme 605 500 | 0 Scholomance 3 0", "0 Stratholme 605 500 | 0 Eastern Plaguelands 3 0" },
+  ["Pause"] = { function(game) game.press("Pause") end, "0 Stratholme 605 500 | 0 Scholomance 0 0 paused",
+    " | 0 Stratholme 605 500 paused" },
+  ["Pause and Resume"] = { function(game)
+    game.press("Pause")
+    game.press("Resume")
+  end, "0 Stratholme 605 500 | 0 Scholomance 3 0", "0 Stratholme 606 500 | 0 Scholomance 2 0" },
+  ["switched off"] = { function(game) game.switch(false) end, "0 Stratholme 605 500 | 0 Scholomance 0 0 paused",
+    " | 0 Stratholme 605 500 paused" },
+  ["a reload"] = { function(game) return relogAt(SCHOLOMANCE, game, "reload") end,
+    "0 Stratholme 605 500 | 0 Scholomance 3 0", "0 Stratholme 605 500 | 86400 Scholomance 3 0" }, -- on TUESDAY
+  ["a login"] = { function(game) return relogAt(SCHOLOMANCE, game, "login") end,
+    "0 Stratholme 605 500 | 0 Scholomance 0 0 paused", " | 0 Stratholme 605 500 paused" },
+  ["out of the door again"] = { function(game)
+    game.fire("PLAYER_LEAVING_WORLD")
+    arriveAt(PLAGUELANDS, game)
+    return game, true
+  end, "0 Stratholme 605 500 | 0 Scholomance 3 0", " | 0 Stratholme 608 500" },
+  ["back into Stratholme"] = { function(game)
+    game.fire("PLAYER_LEAVING_WORLD")
+    arriveAt(STRATHOLME, game)
+    return game, true
+  end, "0 Stratholme 605 500 | 0 Scholomance 3 0", " | 0 Stratholme 608 500" },
+}) do
+  for index, isLate in ipairs({ false, true }) do
+    local at = ("between event and timer, %s, place told late: %s"):format(name, tostring(isLate))
+    local game = startAt(STRATHOLME, "large")
+    game.lootCoins(5, 0)
+    game.pass(600)
+    game.fire("PLAYER_LEAVING_WORLD")
+    game.pass(5)
+    arriveAt(isLate and { "Eastern Plaguelands", "Stratholme", "party" } or SCHOLOMANCE, game)
+    if isLate and name == "Reset and Start" then game.zone, game.instance = "Eastern Plaguelands", nil end
+    local next, isElsewhere = case[1](game)
+    game = next or game
+    if isLate and not isElsewhere then
+      game.zone, game.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+    end
+    passSlowly(game, 3)
+    expectEqual(at, game.sessions(), case[index + 1])
+    passSlowly(game, 10)
+    expectEqual(at .. ", the last dungeon", game.session() and game.session().dungeon.name,
+      game.session() and (isLate and (isElsewhere or not game.session().runningSince) and "Stratholme"
+        or name == "back into Stratholme" and "Stratholme" or "Scholomance") or nil)
+  end
+end
+
+do -- The game tells the new place, then the old one, then the new one again.
+  local game = startAt(STRATHOLME, "large")
+  game.lootCoins(5, 0)
+  game.pass(600)
+  arriveAt(SCHOLOMANCE, game)
+  game.zone, game.instance = STRATHOLME[1], { STRATHOLME[2], STRATHOLME[3] }
+  passSlowly(game, 1)
+  game.zone, game.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  passSlowly(game, 60)
+  expectEqual("the old place in between", game.sessions(), "0 Stratholme 600 500 | 0 Scholomance 61 0")
+end
+
+-- "Login in the open world", and a login or a reload in another dungeon
+for arrival, expected in pairs({
+  login = " | 0 Stratholme 600 500 paused", reload = "0 Stratholme 600 500 | 0 Scholomance 3 0",
+}) do
+  local game = startAt(STRATHOLME, "large")
+  game.lootCoins(5, 0)
+  game.pass(600)
+  local saved = game.leave()
+  saved.zone = "Orgrimmar"
+  local later = newGame(saved, 5, arrival)
+  if arrival == "login" then later.press("Resume") end
+  passSlowly(later, 10)
+  later.goTo(SCHOLOMANCE)
+  later.serverTime = MONDAY
+  expectEqual("a " .. arrival .. " outside, then the next door", later.sessions():gsub("| %d+", "| 0"),
+    "0 Stratholme 615 500 | 0 Scholomance 3 0")
+
+  saved.zone, saved.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  later = newGame(saved, 5, arrival)
+  passSlowly(later, 3)
+  expectEqual("a " .. arrival .. " in the next dungeon", later.sessions():gsub("| %d+", "| 0"), expected)
+  later = newGame(later.leave(), 5, "reload")
+  passSlowly(later, 3)
+  expectEqual("a " .. arrival .. " in the next dungeon, entries after another reload", later.entry(2), nil)
+end
+
+-- "An item waits for its price", "Loot after the loading screen", and "The mark belongs to its session"
+for _, isKnownAtDoor in ipairs({ false, true }) do
+  local at = isKnownAtDoor and ", the price comes at the door" or ", the price comes later"
+  local game = startAt(STRATHOLME, "large", nil, nil, { [CLOTH] = 13 })
+  game.lootItem(CLOTH)
+  game.lootItem(SWORD, 2)
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  game.pass(600)
+  if isKnownAtDoor then game.arrive(SWORD, 200) end -- counted on the next frame, and the door comes first
+  arriveAt(SCHOLOMANCE, game)
+  game.arrive(SWORD, 200)
+  passSlowly(game, 3)
+  game.lootItem(CLOTH, 2) -- won in Stratholme
+  local cloth = TUESDAY .. " %d - %d " .. CLOTH_PART
+  expectEqual("an item that waits, sessions" .. at, game.sessions(),
+    ("0 Stratholme 600 %d incomplete | 0 Scholomance 3 26"):format(isKnownAtDoor and 413 or 13))
+  expectEqual("an item that waits, lines" .. at, game.lines(1), (cloth:format(13, 1) .. "\n" .. TUESDAY
+    .. (isKnownAtDoor and " 400" or " ?") .. " - 2 " .. SWORD_PART):gsub(TUESDAY, MONDAY))
+  expectEqual("an item that waits, new lines" .. at, game.lines(), (cloth:format(26, 2):gsub(TUESDAY, MONDAY)))
+  expectEqual("an item that waits, listens to" .. at, game.listens(), "LOOT MONEY")
+  expectEqual("an item that waits, the new session" .. at, game.session().isIncomplete, false)
+  expectEqual("an item that waits, words" .. at, game.words(), LAST_SAVED .. " | Sell Price | Pause")
+end
+
+-- Sessions of older versions, which run while the player types /reload in another dungeon or where they were. fields:
+-- what differs. Each: the zones of the session, the place of the reload, and all sessions afterwards
+for name, case in pairs({
+  ["v0.0.17-alpha, updated inside"] = { "Stratholme", STRATHOLME, " | 0 Stratholme 2537 34015" },
+  ["v0.0.17-alpha, updated in another dungeon"] = { "Stratholme", SCHOLOMANCE,
+    "0 Stratholme 2537 34015 | %d Scholomance 0 0" },
+  ["v0.0.17-alpha, already mixed"] = { "Stratholme Scholomance", SCHOLOMANCE, " | 0 Stratholme 2537 34015" },
+  ["v0.0.7-alpha"] = { nil, SCHOLOMANCE, " | 0 Stratholme 2537 34015" },
+}) do
+  local zones = case[1] and {}
+  for zone in (case[1] or ""):gmatch("%S+") do
+    table.insert(zones, { name = zone, kind = "party", seconds = zones[1] and 0 or 2537 })
+  end
+  local saved = farmed({ runningSince = 7, startedAt = MONDAY, zone = "Stratholme", zones = zones,
+    inZone = zones and 1, zonedSeconds = zones and 2537 })
+  saved.zone, saved.instance = case[2][1], { case[2][2], case[2][3] }
+  local game = newGame(saved, 1000, "reload")
+  expectEqual(name, game.sessions(), case[3]:format(TUESDAY - MONDAY))
+  if game.entry(1) then
+    expectEqual(name .. ", loot without a line", game.entry(1).isUnlisted, true)
+  else
+    game.goTo(case[2]) -- and out of the door and in again
+    expectEqual(name .. ", entries after the same dungeon", game.history(), "")
+    game.goTo(standIns.places.CORE)
+    expectEqual(name .. ", after a third dungeon", game.sessions():gsub("| %d+", "| 0"),
+      "0 Stratholme 2550 34015 | 0 Molten Core 3 0")
+  end
+end
+
+-- "A session of v0.0.14-alpha that is reloaded in another dungeon": what waits is counted first, and the entry has the
+-- lines, those of this version too. An error while the lines are read costs only a second.
+for _, broken in ipairs({ false, "reopenLines" }) do
+  local game = startAt(STRATHOLME, "large", nil, nil, { [CLOTH] = 13 })
+  game.lootCoins(3, 8)
+  game.lootItem(SWORD, 2)
+  game.pass(600)
+  local saved = game.leave()
+  saved.zone, saved.instance, saved.broken = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }, broken or nil
+  game = newGame(saved, 5, "reload", nil, { [SWORD] = 200 })
+  if broken then
+    expectEqual("reload in another dungeon with an error", game.sessions(), " | 0 Stratholme 600 308")
+    expectEqual("reload in another dungeon with an error, errors", game.errors, 1)
+    passSlowly(game, 1)
+  end
+  expectEqual("reload in another dungeon", game.sessions():gsub("| %d+", "| 0"),
+    ("0 Stratholme %d 708 | 0 Scholomance 0 0"):format(broken and 601 or 600))
+  expectEqual("reload in another dungeon, lines", game.lines(1),
+    ("%d 308\n%d 400 - 2 %s"):format(MONDAY, MONDAY, SWORD_PART))
+  expectEqual("reload in another dungeon, words", game.words(), LAST_SAVED .. " | Sell Price | Pause")
+end
+
+-- "Added up": a long random way through dungeons, zones and battlegrounds with loot, late prices, pauses and reloads,
+-- once as it is and once without a session ever ending at a door. Whatever was looted is in one of the sessions.
+do
+  local seed = 1
+  local function random(limit) -- from 1 to limit, and the same on every computer
+    seed = seed * 16807 % 2147483647
+    return seed % limit + 1
+  end
+  local places, lates = {}, { false, "second event", 1, 3 }
+  for _, name in ipairs({ "PLAGUELANDS", "STRATHOLME", "SCHOLOMANCE", "MONASTERY", "CORE", "VALLEY" }) do
+    table.insert(places, standIns.places[name])
+  end
+  local PRICES = { [CLOTH] = 13, [SWORD] = 200, [HERB] = 0 }
+  local steps = {}
+  for index = 1, 1500 do
+    local act = ({ "time", "time", "coins", "share", "known item", "late item", "price", "door", "pause", "reload" })[
+      random(10)]
+    steps[index] = { act = act, count = random(90), place = places[random(#places)], late = lates[random(#lates)],
+      link = ({ CLOTH, SWORD, HERB })[random(3)] }
+  end
+
+  -- Returns what was looted, and what all sessions have together, by both prices, and how many were saved.
+  local function play(neverSplits)
+    local saved = { market = function(tsm)
+      sellAll(tsm)
+      tsm.prices["i:" .. HERB] = 5
+    end, neverSplits = neverSplits }
+    local game, place, looted = startAt(STRATHOLME, "large", saved), STRATHOLME, 0
+    game.kinds = { [CLOTH] = { 2, 0 }, [SWORD] = { 2, 0 }, [HERB] = { 2, 0 } }
+    local function arriveAll()
+      for link, price in pairs(PRICES) do game.arrive(link, price) end
+      game.nextFrame()
+    end
+    for index, step in ipairs(steps) do
+      if step.act == "time" then
+        game.wait(step.count % 40)
+      elseif step.act == "coins" or step.act == "share" then
+        if step.act == "coins" then game.lootCoins(step.count, 7) else game.shareCoins(step.count) end
+        looted = looted + step.count * 100 + (step.act == "coins" and 7 or 0)
+      elseif step.act:find("item") then
+        game.prices[step.link] = step.act == "known item" and PRICES[step.link] or nil
+        game.lootItem(step.link, step.count)
+        looted = looted + PRICES[step.link] * step.count
+      elseif step.act == "price" then
+        game.arrive(step.link, PRICES[step.link])
+        game.nextFrame()
+      elseif step.act == "door" then
+        arriveAll() -- an item that waits at a door is missing in the old session, as at Reset
+        local before = #game.sessions():gsub("[^,]", "")
+        place = step.place
+        game.goTo(place, step.late)
+        local added = #game.sessions():gsub("[^,]", "") - before
+        assert(added <= 1, ("added up, step %d: %d sessions at one door"):format(index, added))
+      elseif step.act == "pause" then
+        game.press("Pause")
+        game.pass(step.count)
+        game.press("Resume")
+      else
+        local left = game.leave()
+        left.zone, left.instance = place[1], place[2] and { place[2], place[3] }
+        left.market, left.neverSplits = saved.market, neverSplits
+        game = newGame(left, 5, "reload")
+        game.kinds = { [CLOTH] = { 2, 0 }, [SWORD] = { 2, 0 }, [HERB] = { 2, 0 } }
+      end
+    end
+    arriveAll()
+    local session, count = game.session(), 0
+    local copper, more = session.coins + session.items, session.secondMore or 0
+    while game.entry(count + 1) do
+      count = count + 1
+      copper, more = copper + game.entry(count).copper, more + game.entry(count).secondMore
+    end
+    return looted, copper, more, count
+  end
+
+  local looted, copper, more, count = play(false)
+  local _, copperInOne, moreInOne, countInOne = play(true)
+  expectEqual("added up, by the vendor price", copper, looted)
+  expectEqual("added up in one session, by the vendor price", copperInOne, looted)
+  expectEqual("added up, by the second price", more, moreInOne)
+  expectEqual("added up in one session, how many were saved", countInOne, 0)
+  assert(count > 40 and looted > 1e6 and more ~= 0, "too little happens: " .. count .. " sessions, " .. looted)
+end
+
 -- What v0.0.1-alpha has saved
 do
   local game = newGame(farmed(), 1000, "login")
@@ -4711,6 +5106,118 @@ do -- the large window says nothing and takes the tooltip from nobody
   game.takeTooltip()
   game.pointAt("window")
   expectEqual("the tooltip of someone else at the large window", game.tooltip(), "Hearthstone")
+end
+
+-- "What the tracker says about it", after a session with 5 silver was saved at the door of Scholomance
+
+local function enterScholomance(form, silver)
+  local game = startAt(STRATHOLME, form)
+  if silver ~= 0 then game.lootCoins(silver or 5, 0) end
+  game.pass(600)
+  local size = game.size()
+  arriveAt(SCHOLOMANCE, game)
+  expectEqual("the size after a door, window " .. form, game.size(), size)
+  return game
+end
+
+do -- "The first five minutes", with hidden loot and a share in them
+  local game = enterScholomance("large")
+  local function expectNote(name, perHour, time, copper, sentence)
+    expect(name, game, ("%s | %s | %s | 0c | %s"):format(perHour, time, copper, copper),
+      sentence .. " | Sell Price | Pause", "light")
+  end
+  expectNote("at the door", "--", "00:00:00", "0c", LAST_SAVED)
+  game.wait(59)
+  expectNote("the first minute", "--", "00:00:59", "0c", LAST_SAVED)
+  game.wait(61)
+  expectNote("after a minute", "0c", "00:02:00", "0c", LAST_SAVED)
+  game.shareCoins(2)
+  expectNote("a share", "60s", "00:02:00", "2s", LAST_SAVED)
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  expectNote("hidden loot", "60s", "00:02:00", "2s", LAST_SAVED)
+  expectEqual("the saved session after hidden loot", game.entry(1).isIncomplete, false)
+  game.wait(179)
+  expectEqual("just before five minutes", game.words(), LAST_SAVED .. " | Sell Price | Pause")
+  game.wait(1)
+  expectNote("five minutes", "24s", "00:05:00", "2s", INCOMPLETE)
+end
+
+for _, isOpened in ipairs({ false, true }) do -- "Small form", also opened only afterwards
+  local game = enterScholomance(isOpened and "closed" or "small")
+  if isOpened then
+    game.type("tracker")
+    game.clickArrow("Minimize")
+  end
+  game.pointAt("window")
+  local at = isOpened and ", opened later" or ""
+  local none = BELOW .. "Total: 0c\nCoins: 0c (gold)\nItems: 0c (gold)\n"
+  local two = BELOW .. "Total: 2s\nCoins: 2s (gold)\nItems: 0c (gold)\n"
+  expectTooltip("small at the door" .. at, game, none .. white(LAST_SAVED, FIRST_MINUTE))
+  game.fire("CHAT_MSG_LOOT", HIDDEN)
+  expectTooltip("small with hidden loot" .. at, game, none .. white(LAST_SAVED, INCOMPLETE, FIRST_MINUTE))
+  game.wait(120)
+  game.shareCoins(2)
+  expectTooltip("small after two minutes" .. at, game, two .. white(LAST_SAVED, INCOMPLETE, GROUP_SHARE))
+  game.wait(180)
+  expectTooltip("small after five minutes" .. at, game, two .. white(INCOMPLETE, GROUP_SHARE))
+end
+
+do -- A pause keeps the sentence, whatever time passes in it. Reset and the next Start take it away.
+  local game = enterScholomance("large")
+  game.wait(180)
+  game.lootCoins(3, 0)
+  game.press("Pause")
+  game.pass(3600)
+  game.close()
+  game.type("tracker")
+  expectEqual("the sentence in a pause", game.words(), LAST_SAVED .. " | Sell Price | Resume")
+  game.press("Resume")
+  expectEqual("the sentence after a pause", game.words(), LAST_SAVED .. " | Sell Price | Pause")
+  game.press("Reset")
+  expectEqual("Reset within the five minutes", game.words(), SAVED .. " | Sell Price | Start")
+  game.press("Start")
+  expectEqual("the Start after it", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+end
+
+do -- "Reload within the five minutes"
+  local game = relogAt(SCHOLOMANCE, enterScholomance("large"), "reload")
+  expectEqual("a reload within the five minutes", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+end
+
+do -- "Nothing looted on the way", and then with a sentence from the door before
+  local game = enterScholomance("large", 0)
+  expectEqual("nothing to save", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+  passSlowly(game, 5)
+  expectEqual("nothing to save, chat", #game.chat, 0)
+  expectEqual("nothing to save, sessions", game.sessions(), " | 0 Scholomance 5 0")
+
+  game = enterScholomance("large")
+  game.pass(120)
+  game.goTo(STRATHOLME)
+  expectEqual("nothing to save after a session that was", game.words(), FIRST_MINUTE .. " | Sell Price | Pause")
+  expectEqual("nothing to save after a session that was, chat", #game.chat, 1)
+end
+
+-- If saving fails at a door, the session goes on and counts, and the next look at the place tries again.
+do
+  local game = startAt(STRATHOLME, "large", { account = { history = {
+    { zone = "Duskwood", character = "Anna", seconds = 60, copper = 100 }, -- the start is missing
+  } } })
+  game.lootCoins(5, 0)
+  game.pass(600)
+  game.zone, game.instance = SCHOLOMANCE[1], { SCHOLOMANCE[2], SCHOLOMANCE[3] }
+  for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+    expectEqual("a door with a damaged history works", pcall(game.fire, event, false, false), false)
+    game.lootCoins(1, 0)
+  end
+  expectEqual("the session after a failed door", game.session().coins, 700)
+  expectEqual("words after a failed door", game.words(), " | Sell Price | Pause")
+  game.pass(1)
+  pcall(game.nextFrame)
+  game.entry(1).startedAt = MONDAY - 5
+  passSlowly(game, 2)
+  expectEqual("the third look saves the session", game.sessions(),
+    "-5 Duskwood 60 100, 0 Stratholme 603 700 | 0 Scholomance 0 0")
 end
 
 -- If saving fails, here because of a file changed by hand, the session is not lost, and its note stays.

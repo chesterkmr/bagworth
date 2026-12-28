@@ -156,9 +156,11 @@ local LANGUAGES = {
 --   playHistories(gold, xp): both histories open with these entries
 --   openLoot(entry): the list of loot opens anew with this entry, nil for the session of the gold tracker
 --   lootCoins(): the running session gets 5 copper
+--   enter(name): the character goes into this dungeon, or out of it for nil
 --   has24Hours: how the clock of the game is set, for a test to change before openLoot
 -- } and in the fields tracker, xp, history, xpHistory and loot the five windows.
-local function newGame(language)
+-- isPlain: true for a game in which the trackers do not know their two notes about another dungeon
+local function newGame(language, isPlain)
   local game = { sounds = {}, isColorblind = false }
   local created, Own, createFrame = standIns.newFrames(game)
   local uiParent = createFrame()
@@ -325,6 +327,7 @@ local function newGame(language)
   local ns = { getVendorPrice = doNothing, startBagWatch = doNothing, stopBagWatch = doNothing }
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
   for _, object in ipairs(created) do addListener(object) end -- those that a template has given a handler
+  if isPlain then ns.LAST_SAVED, ns.START_SAVES = "", "" end
 
   local function fire(event, ...)
     for index = 1, #created do
@@ -376,6 +379,10 @@ local function newGame(language)
   end
   game.closeLoot = ns.closeLoot
   function game.lootCoins() fire("CHAT_MSG_MONEY", "You loot 5 Copper") end
+  function game.enter(name)
+    game.instance = name and { name, "party" }
+    fire("ZONE_CHANGED_NEW_AREA")
+  end
   function game.press(button) button.scripts.OnClick(button, "LeftButton", false) end
   return game
 end
@@ -858,7 +865,8 @@ local function newXPSession(seconds, isRunning, fields)
   return session
 end
 
-local function playTrackers(game)
+-- plain: the same game without the two notes about another dungeon
+local function playTrackers(game, plain, language)
   local windows = {
     { game.tracker, describeTracker(game, game.tracker), "gold tracker" },
     { game.xp, describeTracker(game, game.xp), "XP tracker" },
@@ -946,6 +954,42 @@ local function playTrackers(game)
     game.playSessions(session)
     game.press(game.tracker.resetButton)
     measureForms("no session after Reset, " .. what)
+  end
+
+  -- The two notes about another dungeon, without TSM and with it: right behind the door, and while a session is paused
+  -- there. Neither makes a window larger than it would be without them, large and small.
+  for _, hasTSM in ipairs({ false, true }) do
+    case.hasTSM = hasTSM or nil
+    for text, isRunning in pairs({
+      ["Your last session was saved."] = true, ["Start saves this session first."] = false,
+    }) do
+      local sizes = {}
+      for index, of in ipairs({ game, plain }) do
+        of.switchTSM(hasTSM)
+        of.playSessions(newSession(3600, isRunning, { coins = AMOUNTS[2], zones = {}, zonedSeconds = 3600 }),
+          newXPSession(3600, isRunning, { kills = XP_AMOUNTS[2], zones = {}, zonedSeconds = 3600 }))
+        if isRunning then of.enter(language.zones[2]) end
+        sizes[index] = ""
+        for _, window in ipairs({ of.tracker, of.xp }) do
+          if of == game and isRunning then
+            assert(window.note.text == text, "the note behind a door: " .. window.note.text)
+          end
+          for _, action in ipairs({ "Minimize", "Maximize" }) do
+            sizes[index] = sizes[index] .. ("%g by %g, "):format(window.width, window.height)
+            standIns.clickArrow(window, action)
+          end
+          if of == game and not isRunning then window.note:SetText(text) end
+        end
+      end
+      assert(sizes[1] == sizes[2], ("%s at %s: with the note %s, without it %s"):format(language.name, case.size,
+        sizes[1], sizes[2]))
+      measureForms('with "' .. text .. '"')
+      for _, of in ipairs({ game, plain }) do
+        of.press(of.tracker.resetButton)
+        of.press(of.xp.resetButton)
+        of.enter(nil)
+      end
+    end
   end
   for _, window in ipairs(windows) do expectAllKnown(game, window[1], window[2]) end
   game.playSessions()
@@ -1184,13 +1228,15 @@ local function playLoot(game, language)
 end
 
 for _, language in ipairs(LANGUAGES) do
-  local game = newGame(language)
+  local game, plain = newGame(language), newGame(language, true)
   for _, size in ipairs(SIZES) do
     for _, isColorblind in ipairs({ false, true }) do
-      game.setColorblind(isColorblind)
-      game.setSize(size)
+      for _, of in ipairs({ game, plain }) do
+        of.setColorblind(isColorblind)
+        of.setSize(size)
+      end
       case = { language = language.name, size = size, isColorblind = isColorblind }
-      playTrackers(game)
+      playTrackers(game, plain, language)
       playHistories(game, language)
       playLoot(game, language)
     end

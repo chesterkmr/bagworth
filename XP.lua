@@ -2,7 +2,8 @@
 -- how long the next level will take.
 -- Keeps and draws the XP session of this character, takes the readings of the game's XP bar and listens to the messages
 -- that name the source of XP. Earnings.lua reads them and does the counting, and the parts that look as in the other
--- windows come from UI.lua. Reset saves the session to the XP history, and a button opens it.
+-- windows come from UI.lua. Reset saves the session to the XP history, and so does another dungeon, where a new one
+-- begins at once. A button opens that history.
 
 local _, ns = ...
 local sizes = ns.sizes
@@ -152,7 +153,8 @@ local function layOut()
     window.mainButton:GetWidth() + sizes.GAP_BETWEEN_BUTTONS + window.resetButton:GetWidth()
       + sizes.GAP_BEFORE_HISTORY + historyButton:GetWidth(),
     ns.measureWidest(window.note, {
-      ns.FIRST_MINUTE, ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing, TOO_LITTLE,
+      ns.START_SAVES, ns.LAST_SAVED, ns.FIRST_MINUTE,
+      ns.AFTER_RESET.saved, ns.AFTER_RESET.tooShort, ns.AFTER_RESET.nothing, TOO_LITTLE,
     }),
     ns.measureWidest(word, { QUEUED_STATUS_SUSPENDED, GUILD_RECRUITMENT_MAXLEVEL }) + WORD_PADDING
   )
@@ -178,6 +180,8 @@ end
 -- The note about what became of the last session, nil once the player presses Start. In no saved table, so it is gone
 -- after a reload.
 local afterReset
+-- Whether this session has begun in another dungeon, where the last one was saved. In no saved table either.
+local isLastSaved = false
 
 -- What the last drawing went by: the tens of the counted seconds, and the maximum of the level. The amount that a row
 -- shows is in the field shown of its source.
@@ -187,6 +191,20 @@ local isHighest = GameRulesUtil.IsPlayerAtEffectiveMaxLevel
 
 local function isPaused()
   return session ~= nil and session.runningSince == nil
+end
+
+-- Returns every note about the session that applies now. The large form has room for the first one only, and nothing
+-- else writes a note about a session there.
+local function getNotes(now)
+  local notes = {}
+  if isHighest() then return notes end
+  if isLastSaved and ns.getSeconds(session, now) < ns.LAST_SAVED_SECONDS then
+    table.insert(notes, ns.LAST_SAVED)
+  end
+  if not ns.getXPPerHour(session, now) then
+    table.insert(notes, ns.FIRST_MINUTE)
+  end
+  return notes
 end
 
 -- Whether an amount is larger than what its row shows.
@@ -207,7 +225,7 @@ local function drawAmounts(now)
   ns.fitNumber(window, formatXP(perHour), window.numberRoom)
   local noteText = afterReset
   if session then
-    noteText = not perHour and not isHighest() and ns.FIRST_MINUTE
+    noteText = getNotes(now)[1]
   end
   window.note:SetText(noteText or "")
   -- At the highest level the session still holds the reading of the level before.
@@ -364,6 +382,60 @@ local function onXPMessage(text)
   end
 end
 
+-- The end of a session
+
+-- The only place that ends a session, for Reset and for another dungeon: saves it if there is something to save, and
+-- puts the new one in its place. Until the entry is in the history, nothing has happened to the session, so an error
+-- up to there does not lose it. After that nothing is left that can fail.
+-- new: made before, nil for Reset
+-- Returns the entry, or nil and the reason from ns.toXPEntry if nothing was saved.
+local function finish(now, new)
+  local entry, reason = ns.toXPEntry(session, now, GetServerTime(), UnitName("player"))
+  if entry then
+    ns.addEntry(BaggregateDB.xpHistory, entry)
+  end
+  session, BaggregateCharacterDB.xpSession = new, new
+  return entry, reason
+end
+
+-- Another dungeon: ends the running session as Reset does and begins a new one there. name, kind: from ns.getZone
+local function split(now, name, kind)
+  takeReading() -- first, so that XP from the loading screen is in the old session
+  if isPaused() then -- it was the highest level, and the session has stopped by itself
+    follow()
+    return
+  end
+  -- From the last reading and not from the bar, which can be ahead of it: while the client tells no XP or only half of
+  -- a new level, the reading stays. Both sessions meet there, and what has come since counts in the new one.
+  local new = ns.startXPSession(now, session.level, session.xp, session.xpMax, GetServerTime(), name, kind)
+  local entry = finish(now, new)
+  afterReset, isLastSaved = nil, entry ~= nil
+  listen()
+  if entry then
+    ns.tellSplit("xp", name)
+  end
+  if window:IsVisible() then
+    draw()
+  end
+  if entry then
+    ns.showSavedXP(entry) -- last, so that an error in the history window cannot disturb the tracker
+  end
+end
+
+-- For every moment in which the character may be somewhere else. It may come several times for one door, and also while
+-- the game still tells the old place. That only makes the new session begin later: the old place is the last dungeon
+-- of the session, or none at all.
+local function followZone()
+  if not session or not session.runningSince then return end
+  local now = GetTime()
+  local name, kind = ns.getZone()
+  if ns.isSplitAt(session, now, name, kind) then
+    split(now, name, kind)
+  else
+    ns.enterZone(session, now, name, kind)
+  end
+end
+
 -- The buttons
 
 -- XP that still waits for its name goes to Other, and nothing that comes later is named any more.
@@ -393,7 +465,7 @@ local function startOrPause()
     session = ns.startXPSession(now, UnitLevel("player"), UnitXP("player"), UnitXPMax("player"),
       GetServerTime(), ns.getZone())
     BaggregateCharacterDB.xpSession = session
-    afterReset = nil
+    afterReset, isLastSaved = nil, false
   elseif isRunning then
     pause(now)
   else
@@ -411,13 +483,7 @@ window.mainButton:SetScript("OnClick", startOrPause)
 window.playButton:SetScript("OnClick", startOrPause)
 
 window.resetButton:SetScript("OnClick", function()
-  local entry, reason = ns.toXPEntry(session, GetTime(), GetServerTime(), UnitName("player"))
-  if entry then
-    ns.addEntry(BaggregateDB.xpHistory, entry)
-  end
-  -- Cleared only now, so that an error above does not lose the session.
-  session = nil
-  BaggregateCharacterDB.xpSession = nil
+  local entry, reason = finish(GetTime())
   afterReset = ns.AFTER_RESET[entry and "saved" or reason] or TOO_LITTLE
   PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   listen()
@@ -463,9 +529,7 @@ local function writeDetails()
   for _, source in ipairs(sources) do
     addRow(source.row)
   end
-  if canLevel and not ns.getXPPerHour(session, GetTime()) then
-    ns.addNotes({ ns.FIRST_MINUTE })
-  end
+  ns.addNotes(getNotes(GetTime()))
 end
 
 -- Opening, closing and changed settings
@@ -504,8 +568,8 @@ end
 -- The saved session
 
 -- A damaged session counts as none instead of raising an error. unnamedSince may be missing, and so may startedAt,
--- zone, startLevel, zones, inZone and zonedSeconds, which v0.0.7-alpha did not know: never ask for them here, or the
--- update would lose the session.
+-- zone, startLevel, zones, inZone and zonedSeconds, which v0.0.7-alpha did not know, and dungeon, which v0.0.17-alpha
+-- did not know: never ask for them here, or the update would lose the session.
 local function isUsable(saved)
   if type(saved) ~= "table" then return false end
   for _, name in ipairs({ "activeSeconds", "kills", "quests", "other", "inLevel", "level", "xp", "xpMax" }) do
@@ -539,11 +603,11 @@ eventFrame:RegisterEvent("PLAYER_LOGOUT") -- also before a reload
 eventFrame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_ENTERING_WORLD" then
     openSaved(...)
-    if session and session.runningSince then -- only now, because openSaved may have paused it
-      ns.enterZone(session, GetTime(), ns.getZone())
-    end
+    ns.askZoneAgain(followZone)
+    followZone()
   elseif event == "ZONE_CHANGED_NEW_AREA" then
-    ns.enterZone(session, GetTime(), ns.getZone())
+    ns.askZoneAgain(followZone)
+    followZone()
   elseif event == "PLAYER_LEAVING_WORLD" then -- the time of a loading screen belongs to no zone
     ns.enterZone(session, GetTime())
   elseif event == "PLAYER_LOGOUT" then

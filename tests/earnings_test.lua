@@ -1,8 +1,8 @@
 -- Run from the repo root: luajit tests/earnings_test.lua
 -- Loads Earnings.lua the way the game does and checks the session time, gold per hour, the waiting list, the lines and
--- the second value of a session, the counting and splitting of XP, the time in each zone, what both histories keep and
--- compare, and the reading of loot and kill messages. For the second value it also loads TSM.lua, with a stand-in for
--- the addon TradeSkillMaster.
+-- the second value of a session, the counting and splitting of XP, the time in each zone, which dungeon ends a session,
+-- what both histories keep and compare, and the reading of loot and kill messages. For the second value it also loads
+-- TSM.lua, with a stand-in for the addon TradeSkillMaster.
 
 local standIns = dofile("tests/own_frames.lua")
 
@@ -16,6 +16,15 @@ local LOOTED_AT = 1700000300 -- the same, in seconds since 1970
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
+end
+
+-- A value in words, with everything that is in a table
+local function describe(value)
+  if type(value) ~= "table" then return tostring(value) end
+  local fields = {}
+  for key, member in pairs(value) do table.insert(fields, tostring(key) .. " = " .. describe(member)) end
+  table.sort(fields)
+  return "{ " .. table.concat(fields, ", ") .. " }"
 end
 
 -- Time
@@ -223,8 +232,23 @@ local function startInWestfall(coins)
   return session
 end
 
+-- ask: one of the two functions that say why a session cannot be saved. It has to give the same reason as Reset, and
+-- change nothing.
+local function expectReason(ask, session, seconds, reason)
+  local before = describe(session)
+  expectEqual("the reason without Reset", ask(session, START + seconds), reason)
+  expectEqual("the session after the question", describe(session), before)
+end
+
 local function toEntry(session, seconds, onlyCoins)
-  return ns.toEntry(session, START + seconds, FINISHED_AT, "Anna", onlyCoins or false)
+  local reason = ns.whyNotSaved(session, START + seconds)
+  expectReason(ns.whyNotSaved, session, seconds, reason)
+  local function check(...)
+    expectEqual("the reason of Reset", select(2, ...), reason)
+    expectEqual("whether there is an entry", ... ~= nil, reason == nil)
+    return ...
+  end
+  return check(ns.toEntry(session, START + seconds, FINISHED_AT, "Anna", onlyCoins or false))
 end
 
 do
@@ -1804,8 +1828,13 @@ local function startInDuskwood(level, amounts)
   return session
 end
 
+-- The reason is asked for afterwards, because XP that waits for its name counts only once Reset has settled it.
 local function toXPEntry(session, seconds)
-  return ns.toXPEntry(session, START + seconds, FINISHED_AT, "Anna")
+  local function check(...)
+    expectReason(ns.whyXPNotSaved, session, seconds, select(2, ...))
+    return ...
+  end
+  return check(ns.toXPEntry(session, START + seconds, FINISHED_AT, "Anna"))
 end
 
 do -- "Saving a running session"
@@ -2159,9 +2188,11 @@ for kindName, kind in pairs(KINDS) do
         ns.pauseSession(session, now)
       elseif act == 2 then
         ns.closeSession(session, now)
+        local hadDungeon = session.dungeon ~= nil
         session, now = saveAndLoad(session), math.random(2) == 1 and now + 5 or math.random()
         ns.reopenSession(session, now, math.random(2) == 1)
         assert(session.zones, name .. ": the list is lost")
+        expectEqual(name .. ", whether the last dungeon is known", session.dungeon ~= nil, hadDungeon)
       else
         ns.resumeSession(session, now)
       end
@@ -2207,6 +2238,179 @@ do -- "Highest level in a dungeon": the reading stops the session, and nothing a
   enter(session, 45 * MINUTE, BARRENS)
   expectZones("highest level in a dungeon", toXPEntry(session, HOUR), "Wailing Caverns",
     "Wailing Caverns party 1200, The Barrens 300")
+end
+
+-- Another dungeon
+
+local STRATHOLME, SCHOLOMANCE = { "Stratholme", "party" }, { "Scholomance", "party" }
+local CORE, VALLEY = { "Molten Core", "raid" }, { "Alterac Valley", "pvp" }
+local PLAGUELANDS = { "Eastern Plaguelands" }
+
+for kindName, kind in pairs(KINDS) do
+  -- Asks whether the session ends in this zone, and makes sure that the question changes nothing.
+  local function isSplitAt(session, seconds, zone)
+    local before = describe(session)
+    local isSplit = ns.isSplitAt(session, START + seconds, unpack(zone))
+    expectEqual("the session after the question, " .. kindName, describe(session), before)
+    return isSplit
+  end
+
+  -- { where the session was, where it goes, whether that ends it with a minute or more }
+  for name, case in pairs({
+    ["into another dungeon"] = { { STRATHOLME }, SCHOLOMANCE, true },
+    ["into a raid"] = { { STRATHOLME }, CORE, true },
+    ["from a raid into a dungeon"] = { { CORE }, STRATHOLME, true },
+    ["the first dungeon"] = { { PLAGUELANDS }, STRATHOLME, true },
+    ["the first raid"] = { { PLAGUELANDS }, CORE, true },
+    ["from an open zone into the dungeon of that name"] = { { { "Stratholme" } }, STRATHOLME, true },
+    ["from a dungeon into the raid of that name"] = { { STRATHOLME }, { "Stratholme", "raid" }, true },
+    ["the game told no name until now"] = { { NOWHERE }, STRATHOLME, true },
+    ["past a battleground"] = { { STRATHOLME, VALLEY }, SCHOLOMANCE, true },
+    ["from a battleground"] = { { VALLEY }, STRATHOLME, true },
+    ["into the one before the last"] = { { STRATHOLME, SCHOLOMANCE }, STRATHOLME, true },
+
+    ["the same dungeon"] = { { STRATHOLME }, STRATHOLME, false },
+    ["a walk back into it"] = { { STRATHOLME, PLAGUELANDS }, STRATHOLME, false },
+    ["back from a battleground"] = { { STRATHOLME, VALLEY }, STRATHOLME, false },
+    ["out of the dungeon"] = { { STRATHOLME }, PLAGUELANDS, false },
+    ["into the open zone of that name"] = { { STRATHOLME }, { "Stratholme" }, false },
+    ["into a battleground"] = { { STRATHOLME }, VALLEY, false },
+    ["from an open zone into a battleground"] = { { PLAGUELANDS }, VALLEY, false },
+    ["into another open zone"] = { { PLAGUELANDS }, BARRENS, false },
+    ["no name"] = { { STRATHOLME }, NOWHERE, false },
+    ["a kind without a name"] = { { STRATHOLME }, { nil, "party" }, false },
+  }) do
+    for _, isPaused in ipairs({ false, true }) do
+      local at = ("%s, %s, %s"):format(name, isPaused and "paused" or "running", kindName)
+      local session = kind.start(case[1][1])
+      for place = 2, #case[1] do enter(session, place, case[1][place]) end
+      if isPaused then
+        ns.pauseSession(session, START + 59.9)
+        expectEqual(at .. ", under a minute", isSplitAt(session, HOUR, case[2]), false)
+        ns.resumeSession(session, START + 59.9)
+        ns.pauseSession(session, START + 60)
+        expectEqual(at .. ", with a minute", isSplitAt(session, HOUR, case[2]), case[3])
+      else
+        expectEqual(at .. ", under a minute", isSplitAt(session, 59.9, case[2]), false)
+        expectEqual(at .. ", with a minute", isSplitAt(session, 60, case[2]), case[3])
+      end
+    end
+  end
+
+  -- Goes from one zone to the next as the trackers do, each time with this rule. stays: as for stay. Each session is
+  -- told by the zones that it has noted, in the order in which it entered them.
+  for name, case in pairs({
+    ["Two dungeons without Reset"] = { { { STRATHOLME, 2400 }, { PLAGUELANDS, 300 }, { SCHOLOMANCE, 600 } },
+      "Stratholme party 2400, Eastern Plaguelands 300 | Scholomance party 600" },
+    ["From the open world"] = { { { PLAGUELANDS, 1500 }, { STRATHOLME, 600 } },
+      "Eastern Plaguelands 1500 | Stratholme party 600" },
+    ["There and back"] = { { { STRATHOLME, 1200 }, { SCHOLOMANCE, 1200 }, { STRATHOLME, 1200 } },
+      "Stratholme party 1200 | Scholomance party 1200 | Stratholme party 1200" },
+    ["the same dungeon again"] = { { { STRATHOLME, 1200 }, { STRATHOLME, 1200 } }, "Stratholme party 2400" },
+    ["Dying and walking back"] = { { { STRATHOLME, 600 }, { PLAGUELANDS, 240 }, { STRATHOLME, 600 } },
+      "Stratholme party 1200, Eastern Plaguelands 240" },
+    ["Battleground in between"] = { { { STRATHOLME, 600 }, { VALLEY, 900 }, { STRATHOLME, 600 } },
+      "Stratholme party 1200, Alterac Valley pvp 900" },
+    ["Battleground and then another dungeon"] = { { { STRATHOLME, 600 }, { VALLEY, 900 }, { SCHOLOMANCE, 600 } },
+      "Stratholme party 600, Alterac Valley pvp 900 | Scholomance party 600" },
+    ["Start at the entrance, and then the next dungeon"] = {
+      { { PLAGUELANDS, 40 }, { STRATHOLME, 1200 }, { SCHOLOMANCE, 5 } },
+      "Eastern Plaguelands 40, Stratholme party 1200 | Scholomance party 5" },
+    -- Two dungeons in the first minute: the second is the last one, and only going back begins a new session.
+    ["two dungeons in the first minute, then the first"] = {
+      { { STRATHOLME, 20 }, { SCHOLOMANCE, 30 }, { PLAGUELANDS, 30 }, { STRATHOLME, 600 } },
+      "Stratholme party 20, Scholomance party 30, Eastern Plaguelands 30 | Stratholme party 600" },
+    ["two dungeons in the first minute, then the second"] = {
+      { { STRATHOLME, 20 }, { SCHOLOMANCE, 30 }, { PLAGUELANDS, 30 }, { SCHOLOMANCE, 600 } },
+      "Stratholme party 20, Scholomance party 630, Eastern Plaguelands 30" },
+  }) do
+    local session, seconds, sessions = nil, 0, {}
+    for _, visit in ipairs(case[1]) do
+      if not session then
+        session = kind.start(visit[1])
+      elseif isSplitAt(session, seconds, visit[1]) then
+        ns.pauseSession(session, START + seconds)
+        table.insert(sessions, standIns.listZones(session.zones))
+        session = kind.start(visit[1])
+        session.runningSince = START + seconds
+        expectEqual(name .. ", asked again at the same door", isSplitAt(session, seconds, visit[1]), false)
+      else
+        enter(session, seconds, visit[1])
+      end
+      seconds = seconds + visit[2]
+    end
+    ns.pauseSession(session, START + seconds)
+    table.insert(sessions, standIns.listZones(session.zones))
+    expectEqual(name .. ", " .. kindName, table.concat(sessions, " | "), case[2])
+  end
+
+  -- "Sessions from before the update". The session was in the Plaguelands and in Stratholme when it was saved.
+  -- Each case: change(saved), what an older version has made of it, or what is damaged, the last dungeon after the
+  -- login, and whether Stratholme and Scholomance then end it
+  local function dropField(saved) saved.dungeon = nil end
+  local function dropZones(saved) saved.dungeon, saved.zones, saved.inZone, saved.zonedSeconds = nil, nil, nil, nil end
+  local function countOn(saved) saved.activeSeconds = saved.activeSeconds + 600 end
+  for name, case in pairs({
+    ["this version"] = { function() end, "Stratholme", false, true },
+    ["v0.0.8-alpha to v0.0.17-alpha"] = { dropField, nil, false, true },
+    ["v0.0.7-alpha or older"] = { dropZones, nil, false, false },
+    ["v0.0.17-alpha has counted in between"] = { function(saved)
+      countOn(saved)
+      saved.zonedSeconds = saved.activeSeconds
+    end, nil, false, true },
+    ["v0.0.17-alpha has counted in between, in another dungeon"] = { function(saved)
+      countOn(saved)
+      saved.zonedSeconds = saved.activeSeconds
+      table.insert(saved.zones, { name = "Scholomance", kind = "party", seconds = 600 })
+    end, nil, false, false },
+    ["v0.0.7-alpha has counted in between"] = { countOn, nil, false, false },
+    ["a damaged field"] = { function(saved) saved.dungeon = "Scholomance" end, nil, false, true },
+    ["a damaged number in it"] = { function(saved) saved.dungeon.seconds = "text" end, nil, false, true },
+    ["no number in it"] = { function(saved) saved.dungeon.seconds = nil end, nil, false, true },
+    ["a damaged list"] = { function(saved) saved.zones = "text" end, "Stratholme", false, true },
+  }) do
+    for _, isReload in ipairs({ false, true }) do
+      local at = ("%s, after a %s, %s"):format(name, isReload and "reload" or "login", kindName)
+      local saved = stay(kind, { { PLAGUELANDS, 20 }, { STRATHOLME, 1200 } })
+      ns.closeSession(saved, START + 1220.123)
+      saved = saveAndLoad(saved)
+      case[1](saved)
+      local function reopen()
+        local session = saveAndLoad(saved)
+        ns.reopenSession(session, START + HOUR, isReload)
+        return session
+      end
+      local session = reopen()
+      expectEqual(at .. ", last dungeon", session.dungeon and session.dungeon.name, case[2])
+      expectEqual(at .. ", outside", isSplitAt(session, HOUR, PLAGUELANDS), false)
+      expectEqual(at .. ", in Stratholme", isSplitAt(session, HOUR, STRATHOLME), case[3])
+      expectEqual(at .. ", in Scholomance", isSplitAt(session, HOUR, SCHOLOMANCE), case[4])
+
+      -- The first dungeon that it enters becomes its last one, and any other ends it, also one that it has been in.
+      for _, first in ipairs({ STRATHOLME, SCHOLOMANCE }) do
+        if not isSplitAt(reopen(), HOUR, first) then
+          session = reopen()
+          ns.resumeSession(session, START + HOUR)
+          enter(session, HOUR, first)
+          enter(session, HOUR + 10, PLAGUELANDS)
+          local second = first == STRATHOLME and SCHOLOMANCE or STRATHOLME
+          expectEqual(at .. ", back in " .. first[1], isSplitAt(session, HOUR + 20, first), false)
+          expectEqual(at .. ", then in " .. second[1], isSplitAt(session, HOUR + 20, second), true)
+
+          -- And it is still known after the next login.
+          ns.closeSession(session, START + HOUR + 30)
+          session = saveAndLoad(session)
+          ns.reopenSession(session, 5, false)
+          expectEqual(at .. ", last dungeon after the next login", session.dungeon.name, first[1])
+        end
+      end
+    end
+  end
+end
+
+do -- An entry of a history gets nothing of it.
+  local entry = toEntry(stay(KINDS.gold, { { STRATHOLME, 600 } }))
+  expectEqual("the last dungeon in an entry", entry.dungeon, nil)
 end
 
 -- Loot messages

@@ -1,7 +1,7 @@
 -- The window with the list of loot: every coin and item of the running session or of a saved one, the newest first,
 -- each with its time, its count and what it is worth. While the second value is on, that stands beside it. If lines
 -- are missing in the list, the window says so. While the player reads in the list, nothing in it moves: what is looted
--- then waits, and "3 new" above the list says so.
+-- then waits, and "3 new" above the list says so. A new session that begins in another dungeon waits in the same way.
 -- Only reads sessions and entries and never writes one. The sums on top are those of the session and never come from
 -- the lines. Earnings.lua says what a line holds and reads it, Tracker.lua has the running session and calls this file
 -- last, so that an error in here costs no amount. The parts that look as in the other windows come from UI.lua, and
@@ -96,6 +96,7 @@ local dayCount, newestDay -- how many of the elements are days, and the day of t
 local loading -- list of the elements whose price was still missing when they came in
 local listedCount = 0 -- how many lines the tracker had written when the newest one came in, see ns.getGoldSession
 local isOutdated = false -- whether the list has to be drawn anew as soon as it may move
+local awaited -- the session of another dungeon that last had to wait for the player to stop reading, nil for none
 
 -- The clock of the player's computer, with 24 hours or with AM and PM as the player has set that of the game.
 local function formatTime(seconds)
@@ -810,15 +811,24 @@ function ns.followLoot(changed)
   end
 end
 
--- After Start, Pause and Resume and whenever the second value may have come or gone. Leaves the list as it is if that
--- changes nothing in it.
+-- After Start, Pause and Resume, after another dungeon, and whenever the second value may have come or gone. Leaves the
+-- list as it is if that changes nothing in it.
 -- mayWait: true if the player has clicked nothing. Then what changes in the list waits while the player reads.
 function ns.drawLoot(mayWait)
   if not window:IsVisible() then return end
   if isCurrent() then
-    drawAround()
+    if not shown then -- nothing around a saved session changes, also if it has just lost its lines
+      drawAround()
+    end
   elseif mayWait and isReading() then
     isOutdated = true
+    local session, lineCount = ns.getGoldSession()
+    if not shown and session ~= amounts and session ~= awaited then
+      -- Another dungeon: the list stays with the old session, and "3 new" counts only the loot of the new one from now
+      -- on. Once for each session, because this may come again for another reason while that loot waits.
+      awaited, listedCount = session, lineCount
+      drawSums()
+    end
   else
     draw()
   end

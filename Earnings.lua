@@ -1,13 +1,13 @@
 -- Counts what a farming session brought in: its time, its gold per hour and the items waiting for a price.
 -- Also decides what the history keeps of it, does the same for the XP of an XP session, counts how much of the time was
--- spent in which zone, says which sessions of the XP history are compared and which session of each history is the
--- best, and reads the messages in which the game reports loot and kills. For a farming session it also keeps a list
--- with one line for each income.
+-- spent in which zone, says whether another dungeon ends a session, which sessions of the XP history are compared and
+-- which session of each history is the best, and reads the messages in which the game reports loot and kills. For a
+-- farming session it also keeps a list with one line for each income.
 -- Pure Lua: no WoW globals here. Time, zones, prices and the client's texts are passed in, so all of it can be tested
 -- outside the game.
 --
 -- A session is { activeSeconds, runningSince, coins, items, waiting, isIncomplete, hasShare, startedAt, zone, zones,
--- inZone, zonedSeconds, lines, isCut, isUnlisted, listed, secondMore, secondMissed }.
+-- inZone, zonedSeconds, dungeon, lines, isCut, isUnlisted, listed, secondMore, secondMissed }.
 -- The game saves it, so it holds only plain values. Amounts are in copper.
 -- "now" is in seconds, may have fractions, and comes from a clock that only runs forward during one login.
 -- It is unrelated to the clock of the last login, so a saved runningSince is never compared with it.
@@ -16,8 +16,8 @@
 --   isIncomplete: true once some loot could not be counted
 --   hasShare: true once coins has a share of group coins, missing until then. A session from v0.0.3-alpha or before may
 --     have shares without it.
---   startedAt, zone: when and where the player pressed Start, in seconds since 1970 and in the language of the game.
---     A session from v0.0.1-alpha has neither.
+--   startedAt, zone: when and where the session began, with Start or in another dungeon, in seconds since 1970 and in
+--     the language of the game. A session from v0.0.1-alpha has neither.
 --   zones: list of { name, kind, seconds }, the one entered first comes first: where the counted time was spent. A
 --     zone is an open zone, a dungeon, a raid or a battleground. kind is "party", "raid" or "pvp", as the game calls
 --     the last three, and missing for an open zone. Name and kind tell two zones apart. Time for which the game told no
@@ -26,6 +26,10 @@
 --   zonedSeconds: activeSeconds at the last time that zones was brought up to date
 --     A session that was started with v0.0.7-alpha or before, or in which such a version has counted, has none of these
 --     three and never gets them: half a list would name the wrong zone.
+--   dungeon: { name, kind, seconds }, the dungeon or raid in which the session was last, missing for none. Another one
+--     ends the session, see isSplitAt. seconds: activeSeconds at the last time that this version counted. After a login
+--     another number tells that an older version has counted in between, and may have been in other dungeons.
+--     A session from v0.0.17-alpha or before gets it in the next dungeon that it enters, also one without zones.
 --   lines: one text for each income, the oldest first and at most 1,000. Their place is their order, never the time,
 --     because the clock of the game may go back. No amount ever comes from them.
 --       "<time> <copper>": coins, with " s" at the end for a share of group coins
@@ -47,7 +51,7 @@
 -- secondMissed, lines, isCut, isUnlisted, isDropped }, the last started first.
 --   zones: one to three of { name, kind, seconds }, as above, but the longest comes first
 --   zone: the name of the first of them. Both are missing if the game never told a name.
---     The entry of a session without zones has none either, and its zone is the one where the player pressed Start.
+--     The entry of a session without zones has none either, and its zone is the one where the session began.
 --   secondMore: as above, but 0 if no item had a second price while they were on, and missing if they never were
 --   secondMissed: as above, only beside secondMore
 --   lines, isCut, isUnlisted: as above, but lines is missing if there is none. Whoever shows the lines takes only what
@@ -56,8 +60,8 @@
 --   isDropped: true if its lines went because only 20 entries keep theirs
 --
 -- An XP session is { activeSeconds, runningSince, kills, quests, other, inLevel, level, xp, xpMax, unnamed,
--- unnamedSince, named, startedAt, zone, startLevel, zones, inZone, zonedSeconds }. It has the same clock, so
--- getSeconds, pauseSession, resumeSession, closeSession, reopenSession and enterZone take both kinds.
+-- unnamedSince, named, startedAt, zone, startLevel, zones, inZone, zonedSeconds, dungeon }. It has the same clock, so
+-- getSeconds, pauseSession, resumeSession, closeSession, reopenSession, enterZone and isSplitAt take both kinds.
 --   kills, quests, other: the XP of the session by source. Together they are its Total.
 --   inLevel: how much of xp was counted by this session, also what still waits in unnamed
 --   level: the one at which the session last counted. It stands still during a pause.
@@ -67,8 +71,8 @@
 --     unnamedSince is when the oldest of it came, and means nothing while unnamed is 0.
 --   named: list of { row, amount, since }, the last named last: XP that messages have named and the bar has not
 --     brought yet. row is "kills" or "quests".
---   startedAt, zone: as above. startLevel: the level at Start. A session from v0.0.7-alpha or before has none of them.
---   zones, inZone, zonedSeconds: as above
+--   startedAt, zone: as above. startLevel: the level then. A session from v0.0.7-alpha or before has none of them.
+--   zones, inZone, zonedSeconds, dungeon: as above
 --
 -- The XP history is a list of { startedAt, zone, character, seconds, kills, quests, other, startLevel, level, zones },
 -- the last started first. zone and zones are as above. startLevel is missing if it is not known.
@@ -83,6 +87,7 @@ local MAX_NAMED_SECONDS = 5 -- how long a message waits for its XP. The longest 
 local NEAR_LEVELS = 2 -- how far below the present level XP per hour is still compared, because it grows with the level
 local MIN_COMPARED_SECONDS = 600 -- with less, one large quest would often be the best session
 local MAX_LISTED_ZONES, MIN_LISTED_SECONDS = 3, 60 -- which zones an entry keeps. The longest needs no minute.
+local IS_DUNGEON = { party = true, raid = true } -- the kinds of a zone that can end a session. Not a battleground.
 local MAX_LINES, MAX_LISTS = 1000, 20 -- of a session, and how many entries of the gold history keep their lines
 local MAX_DIGITS = 14 -- a longer number is not written in full by ".."
 local MAX_TIME_DIGITS = 10 -- of the time in a line, up to the year 2286. From the year 3000 on there may be no date.
@@ -92,7 +97,7 @@ local MAX_PRICED_SUM = 1e12 -- 100,000,000 gold. A second price that would lift 
 -- exact only while 3,600 times the sum is below 2^53.
 local MAX_SECOND_SUM = 2e12
 
--- zone, kind: where the player presses Start, as enterZone takes them.
+-- zone, kind: where the session begins, as enterZone takes them.
 function ns.startSession(now, startedAt, zone, kind)
   local session = {
     activeSeconds = 0, runningSince = now, coins = 0, items = 0, waiting = {}, isIncomplete = false,
@@ -119,6 +124,9 @@ local function moveClock(session, now)
       zone.seconds = zone.seconds + (seconds - session.activeSeconds)
     end
     session.zonedSeconds = seconds
+  end
+  if session.dungeon then
+    session.dungeon.seconds = seconds
   end
   session.activeSeconds, session.runningSince = seconds, now
 end
@@ -147,23 +155,46 @@ function ns.reopenSession(session, now, isReload)
   if type(session.zones) ~= "table" or session.zonedSeconds ~= session.activeSeconds then
     session.zones, session.inZone, session.zonedSeconds = nil, nil, nil
   end
+  local dungeon = session.dungeon
+  if type(dungeon) ~= "table" or dungeon.seconds ~= session.activeSeconds then
+    session.dungeon = nil
+  end
+end
+
+-- Returns the place of a zone in the list, nil if it is not in there.
+local function findZone(zones, name, kind)
+  for index, zone in ipairs(zones) do
+    if zone.name == name and zone.kind == kind then return index end
+  end
 end
 
 -- From now on the time belongs to this zone. name: nil for none, during a loading screen or if the game does not tell.
 -- kind: nil for an open zone
 function ns.enterZone(session, now, name, kind)
+  if name and IS_DUNGEON[kind] then -- before the next line, because a session without zones has a last dungeon too
+    session.dungeon = { name = name, kind = kind, seconds = session.activeSeconds }
+  end
   if not session.zones then return end
   moveClock(session, now)
   session.inZone = nil
   if not name then return end
-  for index, zone in ipairs(session.zones) do
-    if zone.name == name and zone.kind == kind then
-      session.inZone = index
-      return
-    end
+  session.inZone = findZone(session.zones, name, kind)
+  if not session.inZone then
+    table.insert(session.zones, { name = name, kind = kind, seconds = 0 })
+    session.inZone = #session.zones
   end
-  table.insert(session.zones, { name = name, kind = kind, seconds = 0 })
-  session.inZone = #session.zones
+end
+
+-- Returns whether the session ends in this zone, so that a new one can begin: in another dungeon or raid than its last
+-- one, or in the first one. Changes nothing. name, kind: as for enterZone
+function ns.isSplitAt(session, now, name, kind)
+  if not name or not IS_DUNGEON[kind] then return false end
+  if ns.getSeconds(session, now) < MIN_SECONDS then return false end -- it could not be saved
+  local last = session.dungeon
+  if last then return last.name ~= name or last.kind ~= kind end
+  -- In no dungeon until now, or from an older version. Of such a session each dungeon among its zones counts as the
+  -- last one. If it notes no zones, nobody can tell whether it began in this one, and one run must not become two.
+  return session.zones ~= nil and not findZone(session.zones, name, kind)
 end
 
 -- Returns the amount per hour with its fractions, or nil in the first minute.
@@ -429,16 +460,23 @@ local function listZones(session, now)
   return sorted[1].name, listed
 end
 
--- Returns the session as an entry of the history, or nil and the reason: "tooShort" with less than a minute, else
--- "nothing" if nothing was looted. What the loot is worth does not matter. Only its line tells of an item that no
--- vendor buys. If an older version has looted it and left it waiting, it has none, and isUnlisted tells of it.
+-- Returns why the session cannot be saved, nil if it can: "tooShort" with less than a minute, else "nothing" if nothing
+-- was looted. What the loot is worth does not matter. Only its line tells of an item that no vendor buys. If an older
+-- version has looted it and left it waiting, it has none, and isUnlisted tells of it. Changes nothing.
+-- session: with its lines, so not before reopenLines
+function ns.whyNotSaved(session, now)
+  if not ns.getPerHour(session, now) then return "tooShort" end
+  local hasLoot = session.coins + session.items ~= 0 or session.lines[1] or next(session.waiting) or session.isUnlisted
+  if not hasLoot then return "nothing" end
+end
+
+-- Returns the session as an entry of the history, or nil and the reason from whyNotSaved.
 -- finishedAt, also in seconds since 1970, stands in for a missing startedAt.
 -- onlyCoins: whether items are not counted in the language of the game.
 -- isSecondOn: whether the second value is on. Then an entry has one also if no item had a second price.
 function ns.toEntry(session, now, finishedAt, character, onlyCoins, isSecondOn)
-  if not ns.getPerHour(session, now) then return nil, "tooShort" end
-  local copper, isWaiting = session.coins + session.items, next(session.waiting) ~= nil
-  if copper == 0 and not session.lines[1] and not isWaiting and not session.isUnlisted then return nil, "nothing" end
+  local reason = ns.whyNotSaved(session, now)
+  if reason then return nil, reason end
   local zone, zones = listZones(session, now)
   local secondMore = session.secondMore
   if secondMore == nil and isSecondOn then
@@ -449,8 +487,8 @@ function ns.toEntry(session, now, finishedAt, character, onlyCoins, isSecondOn)
     zone = zone, zones = zones,
     character = character,
     seconds = session.activeSeconds, -- up to now, because of listZones
-    copper = copper,
-    isIncomplete = session.isIncomplete or onlyCoins or isWaiting,
+    copper = session.coins + session.items,
+    isIncomplete = session.isIncomplete or onlyCoins or next(session.waiting) ~= nil,
     secondMore = secondMore,
     secondMissed = secondMore ~= nil and session.secondMissed or nil,
   }
@@ -631,13 +669,20 @@ function ns.getMinutesToLevel(session, perHour)
   return math.floor((session.xpMax - session.xp) * MINUTES_PER_HOUR / perHour)
 end
 
--- As toEntry, for the XP history: "nothing" without XP, "tooLittle" with less than 1 XP per hour.
--- XP that still waits for its name goes to other first, in the session too.
+-- As whyNotSaved, for the XP history: "nothing" without XP, "tooLittle" with less than 1 XP per hour. XP that still
+-- waits for its name does not count here.
+function ns.whyXPNotSaved(session, now)
+  local perHour = ns.getXPPerHour(session, now)
+  if not perHour then return "tooShort" end
+  if perHour == 0 then return getTotalXP(session) == 0 and "nothing" or "tooLittle" end
+end
+
+-- As toEntry, for the XP history, with the reason from whyXPNotSaved. XP that still waits for its name goes to other
+-- first, in the session too.
 function ns.toXPEntry(session, now, finishedAt, character)
   ns.settleXP(session)
-  local perHour = ns.getXPPerHour(session, now)
-  if not perHour then return nil, "tooShort" end
-  if perHour == 0 then return nil, getTotalXP(session) == 0 and "nothing" or "tooLittle" end
+  local reason = ns.whyXPNotSaved(session, now)
+  if reason then return nil, reason end
   local zone, zones = listZones(session, now)
   return {
     startedAt = session.startedAt or finishedAt,

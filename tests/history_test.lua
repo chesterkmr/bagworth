@@ -241,6 +241,14 @@ local function newGame(entries, session, texts, startScale, ourSize, trackerWind
     end
   end
 
+  function game.enter(name) -- a dungeon
+    game.instance = { name, "party" }
+    for index = 1, #created do
+      local frame = created[index]
+      if frame.events.ZONE_CHANGED_NEW_AREA then frame.scripts.OnEvent(frame, "ZONE_CHANGED_NEW_AREA") end
+    end
+  end
+
   local window, tracker = game.BaggregateHistory, game.BaggregateTracker
 
   local function find(what, accepts)
@@ -934,6 +942,17 @@ do
   expectEqual("the new entry lights up", game.flashes(), "Duskwood")
   game.scroll(3)
   expectEqual("the row does not light up for another entry", game.flashes(), "")
+end
+
+do -- "History open": the session is saved because the player enters another dungeon, and the tracker goes on.
+  local game = open(savedEntries(), { zones = { { name = "Duskwood", seconds = 1800 } }, zonedSeconds = 1800 })
+  game.press("Resume")
+  game.scroll(2)
+  game.enter("Scholomance")
+  expectEqual("another dungeon while open", game.rows():match("^[^\n]+\n[^\n]+"),
+    "Duskwood | 3g |  | 12/24/26 00:30:00 Anna | gray 3%\n" .. LINES[1])
+  expectEqual("the entry of the last dungeon lights up", game.flashes(), "Duskwood")
+  expectEqual("the tracker beside it", game.note(), "Your last session was saved.")
 end
 
 do

@@ -1,7 +1,8 @@
 -- The parts that the windows of the addon draw alike, their tooltips and where these hang, the word for the prices from
 -- the addon TradeSkillMaster and what pointing at it says, what both trackers say at Reset, the Text Size of the
 -- windows and the places where they open, the list of the game's bag windows, the saved tables with both histories, the
--- line in the chat after a login, the entry in the game's addon list at the minimap, and the /baggregate command.
+-- lines in the chat after a login and after sessions that were saved at a dungeon, the entry in the game's addon list
+-- at the minimap, and the /baggregate command.
 
 local addonName, ns = ...
 
@@ -88,6 +89,10 @@ ns.AUCTION_OF_LOOT = { -- for ns.explainAuction
 }
 ns.LOOT_TITLE = "Session Loot" -- of the list of loot
 ns.FIRST_MINUTE = "Shown after one minute."
+-- Before every other note of a tracker: that another dungeon has ended and saved the last session, for as many counted
+-- seconds, and that a click on "Start" does the same with a paused one
+ns.LAST_SAVED, ns.LAST_SAVED_SECONDS = "Your last session was saved.", 300
+ns.START_SAVES = "Start saves this session first."
 ns.NO_SESSION = "No session"
 ns.GOLD_PER_HOUR, ns.XP_PER_HOUR = "Gold per Hour", "XP per Hour" -- the titles of the trackers
 ns.LEFT_OUT = "Sessions under a minute or with nothing counted aren't saved."
@@ -108,7 +113,7 @@ local GOES_ON, KEPT = "Your session keeps running.", "Your session is kept." -- 
 local REOPEN = "Reopen this window with the gear on the price row."
 local PLAY_ART, PAUSE_ART = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-", "Interface\\TimeManager\\PauseButton"
 local PAUSE_PRESSED = 0.6 -- brightness, because the game has no picture of it pressed
-local SECONDS_BEFORE_CHAT = 3 -- after a login, as the game waits before a line of its own
+local SECONDS_BEFORE_CHAT = 3 -- after a login or a saved session, as the game waits before a line of its own
 local PAUSED = { -- in the chat
   gold = "Baggregate: Your gold session is paused. Type /baggregate tracker to open it.",
   xp = "Baggregate: Your XP session is paused. Type /baggregate xp to open it.",
@@ -1301,6 +1306,36 @@ local function tellPaused()
   end
   if line then
     ChatFrameUtil.DisplaySystemMessageInPrimary(line)
+  end
+end
+
+do -- so that the names in here are not in the way of the rest of the file
+  local SAVED = {
+    gold = "Baggregate: Your gold session was saved to the history. A new one started in %s.",
+    xp = "Baggregate: Your XP session was saved to the history. A new one started in %s.",
+    both = "Baggregate: Your gold and XP sessions were saved to the history. New ones started in %s.",
+  }
+  local waiting = {} -- [key] = true for each tracker whose line has not been written yet
+  local dungeon -- its name
+
+  local function tell()
+    local key = waiting.gold and waiting.xp and "both" or next(waiting)
+    if not key then return end
+    waiting = {}
+    ChatFrameUtil.DisplaySystemMessageInPrimary(SAVED[key]:format(dungeon))
+  end
+
+  -- Says in the chat that a session was saved because a new one has begun in another dungeon. Both trackers get to the
+  -- same door, so the line waits for the other one, and never comes twice.
+  -- key: "gold" or "xp". name: of the dungeon that the player has entered. isAtOnce: true after a click
+  function ns.tellSplit(key, name, isAtOnce)
+    local isFirst = next(waiting) == nil
+    waiting[key], dungeon = true, name
+    if isAtOnce then
+      tell()
+    elseif isFirst then
+      C_Timer.After(SECONDS_BEFORE_CHAT, tell)
+    end
   end
 end
 

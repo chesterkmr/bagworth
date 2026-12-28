@@ -311,6 +311,13 @@ local function newGame(options)
     for _, callback in pairs(copy(tickers)) do call(callback) end
   end
   game.nextTimers = callBack
+  -- Into a dungeon, with the events in the order of the client
+  function game.enter(name)
+    game.fire("PLAYER_LEAVING_WORLD")
+    game.instance = { name, "party" }
+    game.fire("PLAYER_ENTERING_WORLD", false, false)
+    game.fire("ZONE_CHANGED_NEW_AREA")
+  end
   local function formatCoins(copper)
     local parts = {}
     for _, coin in ipairs({ { 10000, "%d Gold", 1e9 }, { 100, "%d Silver", 100 }, { 1, "%d Copper", 100 } }) do
@@ -2708,6 +2715,172 @@ do -- "One in between is deleted": the 25 of the scenario, of which 20 have a li
   end
   game.openSaved(21)
   expectEqual("one that never had a list", game.sentence(), SAVED_WITHOUT)
+end
+
+-- Another dungeon begins a new session, and the window goes on with it.
+
+-- A session that runs in Stratholme, with the list open beside the tracker, or as many saved sessions as twentyLists
+-- makes and the history open
+local function openInStratholme(options, count)
+  local game = count and openHistoryWith(twentyLists(count), options) or newGame(options)
+  game.instance = { "Stratholme", "party" }
+  game.press("Start")
+  if not count then game.clickList() end
+  return game
+end
+
+for _, hasTSM in ipairs({ false, true }) do -- "Another dungeon"
+  local at = hasTSM and " with TSM" or ""
+  local game = openInStratholme({ hasTSM = hasTSM })
+  local none = "0c" .. (hasTSM and " | Auction 0c" or "")
+  game.pass(10)
+  game.lootCoins(300)
+  game.loot(SILK, 2)
+  game.pass(590)
+  local rows = game.rows()
+  game.takeSounds()
+  game.enter("Scholomance")
+  expectState("another dungeon" .. at, game, none .. " | Running | Started 12/21/26, 12:10:00", NOTHING_YET, "", "")
+  expectEqual("another dungeon, the button" .. at, game.button(), "Down, gold, moved by 1, framed")
+  expectEqual("another dungeon, sounds" .. at, game.takeSounds(), "")
+  expectEqual("another dungeon, the saved session is not shown" .. at, game.isLootOpen(1), false)
+  game.pass(3)
+  game.lootCoins(500)
+  expectEqual("loot in another dungeon" .. at, game.rows(), "12:10:03 Coins | 5s" .. (hasTSM and " | 5s" or ""))
+  game.openHistory()
+  game.openSaved(1)
+  expectEqual("the loot of the last dungeon" .. at, game.rows(), rows)
+  expectEqual("the last dungeon" .. at, game.top():match("Stratholme"), "Stratholme")
+end
+
+-- "Another dungeon while reading": one line waits at the door, and two come after it. leave: how the reading ends
+for name, way in pairs({
+  ["the mouse on a line"] = { row = 3, leave = function(game) game.pointAway() end },
+  ["scrolled down"] = { scroll = 4, leave = function(game) game.scroll(-4) end },
+  ["scrolled down, the mouse on a line"] = { scroll = 4, row = 3, leave = function(game)
+    game.pointAtNew(true)
+    game.clickNew()
+  end },
+  ["the click on Pause"] = { scroll = 4, leave = function(game)
+    game.press("Pause")
+    game.press("Resume")
+  end },
+}) do
+  for _, hasTSM in ipairs({ false, true, "without prices" }) do -- the last one gets them after the door
+    local at = (", %s, TSM %s"):format(name, tostring(hasTSM))
+    local game = openInStratholme({ hasTSM = hasTSM })
+    for index = 1, 15 do game.loot(index % 2 == 0 and SWORD or SILK) end
+    game.pass(600)
+    if way.scroll then game.scroll(way.scroll) end
+    if way.row then game.point(way.row) end
+    game.lootCoins(100)
+    expectEqual("one waits at the door" .. at, game.new(), "1 new")
+    local before, top, tooltip, tooltips = game.lines(), game.top(), game.tooltip(), game.countTooltips()
+    local lit, size, sentence = game.lit(), game.size(), game.sentence() .. game.note()
+    expectEqual("the tooltip at the door" .. at, tooltip ~= "", way.row ~= nil)
+    game.takeWork()
+    game.flashes()
+    local function expectSame(what)
+      what = what .. at
+      expectEqual(what .. ", the lines", game.countKept(before), "10 moved by 0")
+      expectEqual(what .. ", rows drawn", (game.takeWork()), 0)
+      expectEqual(what .. ", the top", game.top(), top)
+      expectEqual(what .. ", the tooltip", game.tooltip(), tooltip)
+      expectEqual(what .. ", tooltips made anew", game.countTooltips(), tooltips)
+      expectEqual(what .. ", the strip", game.lit(), lit)
+      expectEqual(what .. ", the size", game.size(), size)
+      expectEqual(what .. ", sentence and note", game.sentence() .. game.note(), sentence)
+      expectEqual(what .. ", what lights up", game.flashes(), "")
+      expectEqual(what .. ", the button", game.button(), "Down, gold, moved by 1, framed")
+    end
+
+    game.enter("Scholomance")
+    expectEqual("nothing of the new session at the door" .. at, game.new(), "")
+    expectSame("at the door")
+    for _ = 1, 3 do game.pass(1) end
+    expectSame("three seconds later")
+    game.lootCoins(200)
+    game.loot(SWORD)
+    expectEqual("two of the new session" .. at, game.new(), "2 new")
+    expectSame("with new loot")
+    if hasTSM == "without prices" then
+      game.givePrices()
+      game.pass(10) -- the tracker finds out
+      expectEqual("two of the new session, when TSM comes" .. at, game.new(), "2 new")
+      expectSame("when TSM comes")
+    end
+
+    way.leave(game)
+    game.nextTimers()
+    expectEqual("nothing waits any more" .. at, game.new(), "")
+    local rows = hasTSM == true and { " | 1g | 24g", " | 2s | 2s" } or hasTSM and { " | 1g | 1g", " | 2s | 2s" }
+      or { " | 1g", " | 2s" }
+    expectEqual("the new session" .. at, game.rows(),
+      ("12:10:03 Gladius%s\n12:10:03 Coins%s"):format(unpack(rows)))
+    expectEqual("the sum of the new session" .. at, game.top():match("^[^|]+"), "1g 2s ")
+    expectEqual("the saved session has the line that waited" .. at, #game.entry(1).lines .. " "
+      .. game.entry(1).lines[16]:match("%S+$"), "16 100")
+    expectEqual("lines of the new session" .. at, #game.session().lines, 2)
+    game.lootCoins(300)
+    expectEqual("the next line comes in" .. at, game.row(1):match("^[^|]+") .. game.new(),
+      hasTSM == "without prices" and "12:10:13 Coins " or "12:10:03 Coins ")
+  end
+end
+
+do -- A second door while the player still reads: only what the last session has counts.
+  local game = openInStratholme()
+  for _ = 1, 15 do game.loot(SILK) end
+  game.pass(600)
+  game.scroll(4)
+  local before, top = game.lines(), game.top()
+  game.enter("Scholomance")
+  game.lootCoins(200)
+  game.pass(100)
+  expectEqual("before a second door", game.new(), "1 new")
+  game.enter("Dire Maul")
+  expectEqual("at a second door", game.new(), "")
+  game.lootCoins(300)
+  game.lootCoins(400)
+  expectEqual("after a second door", game.new(), "2 new")
+  expectEqual("the lines after a second door", game.countKept(before), "10 moved by 0")
+  expectEqual("the top after a second door", game.top(), top)
+  game.scroll(-4)
+  game.nextTimers()
+  expectEqual("the session of the second door", game.rows(), "12:11:40 Coins | 4s\n12:11:40 Coins | 3s")
+  expectEqual("the saved sessions", #game.history(), 2)
+end
+
+-- "Reading a saved session in another dungeon", here the one that loses its list there, with a note below its lines.
+for _, isReading in ipairs({ false, true }) do
+  for _, mark in ipairs({ "isCut", "isUnlisted" }) do
+    local at = (", %s, %s"):format(mark, isReading and "the mouse on its line" or "without the mouse")
+    local game = openInStratholme(nil, 20)
+    game.entry(20)[mark] = true
+    game.openSaved(20)
+    game.pointAway()
+    if isReading then game.point(1) end
+    game.lootCoins(700)
+    game.pass(600)
+    local function describeAll()
+      return table.concat({ game.top(), game.rows(), game.note(), game.sentence(), game.new(), game.tooltip(),
+        game.lit(), game.button(), game.size() }, "\n")
+    end
+    expectEqual("the note of a saved session" .. at, game.note(), mark == "isCut" and CUT or UNLISTED)
+    game.takeWork()
+    local before = describeAll()
+    game.enter("Scholomance")
+    game.pass(3)
+    game.lootCoins(100)
+    expectEqual("the saved session that has lost its list" .. at,
+      tostring(game.entry(21).isDropped) .. countLists(game), "true20")
+    expectEqual("a saved session in another dungeon" .. at, describeAll(), before)
+    expectEqual("rows drawn of a saved session" .. at, (game.takeWork()), 0)
+    expectEqual("it is still the one" .. at, game.isLootOpen(21), true)
+    if isReading then game.pointAway() end
+    game.closeWithX()
+    game.openSaved(21)
+    expectEqual("its next opening" .. at, game.sentence(), DROPPED)
+  end
 end
 
 -- "Deleting another one" and "Deleting the session that is shown"
