@@ -11,14 +11,14 @@ h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 0 0 2px; 
 section { margin-top: 40px; }
 .warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
 .deal { display: flex; gap: 26px; margin-top: 16px; } .deal div { flex: 1; background: #fff; border-radius: 6px; padding: 12px 16px; } .deal h3 { font-size: 15px; margin: 0 0 4px; } .deal ul { margin: 0; padding-left: 18px; } .deal li { margin: 3px 0; }
-.stage { background: #3f4a41; border-radius: 6px; padding: 14px; display: flex; flex-wrap: wrap; gap: 24px 16px; align-items: flex-start; }
+.stage { background: #3f4a41; border-radius: 6px; padding: 14px; display: flex; flex-wrap: wrap; gap: 24px 16px; align-items: flex-start; } .stage + .stage { margin-top: 12px; }
 .stage.scene { display: block; max-width: 1393px; }
 #screen { overflow: hidden; } #screen.real { overflow-x: auto; } #live { width: 100%; aspect-ratio: 1365 / 768; } #screen.real #live { width: 1365px; max-width: none; }
 figure { margin: 0; max-width: 100%; } canvas { display: block; max-width: 100%; }
 figcaption { font: 600 13px/1.35 system-ui, sans-serif; color: #fff; margin-top: 8px; }
 figcaption small { font-weight: 400; font-size: 12px; display: block; color: #e6e9e2; }
 .guess { font-style: normal; color: #ffd98a; }
-.pair { display: flex; gap: 8px; align-items: flex-start; }
+.pair { display: flex; gap: 8px; align-items: flex-start; } .stack { display: flex; flex-direction: column; gap: 6px; }
 .controls { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 10px; align-items: center; font: 600 13px system-ui, sans-serif; }
 .controls span { display: inline-flex; gap: 4px; align-items: center; }
 .controls button { font: inherit; padding: 5px 10px; border: 1px solid #a79f92; background: #fff; color: #2a2520; border-radius: 4px; cursor: pointer; }
@@ -45,7 +45,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid #27bfff; }
     <div><h3>What you get</h3><ul>
       <li><b>A full beam, up to about 15 yards:</b> it stands exactly on the herb or ore vein, on slopes too.</li>
       <li><b>A hollow beam, from there up to 200 yards:</b> it hangs over a place where something grew before.</li>
-      <li>One beam at a time, and the name of what it means.</li></ul></div>
+      <li>One beam at a time, and the name of what it means.</li>
+      <li>Rays around the few herbs and veins that can give something expensive, such as Black Lotus.</li></ul></div>
     <div><h3>What you don't get</h3><ul>
       <li>A radar. The game keeps the dots of the minimap to itself since November. Whether a far herb is up, no addon can know.</li>
       <li>Beams over everything in sight, the exact height from far away, or a beam close to a fishing pool.</li>
@@ -168,7 +169,7 @@ function drawLand(c, o, part) {
     add(p.depth, () => { const lean = chance(ix, iz, 13) - .5; [-1, 0, 1].forEach(side => line(c, [[p.x + side * s * .12, p.y], [p.x + side * s * .42 + lean * s * .3, p.y - s * (side ? .62 : .9)]], css(hazy(L.tuft[side + 1], p.depth), .85), clamp(s * .09, .6, 2.4))); });
   }
   const put = (x, z, draw) => { const p = v.see(x, z, v.height(x, z)); if (p.depth > 5.5) add(p.depth, () => draw(p)); };
-  if (o.grown !== false && o.d <= 340) put(0, 0, p => NODES[o.kind ?? "herb"](c, p.x, p.y, p.s, hazy, p.depth));
+  if (o.grown !== false && o.d <= 340) put(0, 0, p => NODES[kindOf(o).node ?? o.kind ?? "herb"](c, p.x, p.y, p.s, hazy, p.depth));
   (o.things ?? []).forEach(([what, x, z]) => put(x, z, p => (NODES[what] ?? OTHERS[what])(c, p.x, p.y, p.s, hazy, p.depth)));
 
   things.sort((a, b) => b.depth - a.depth);
@@ -215,6 +216,10 @@ const NODES = {
     if (s > 4) [[-1, .1], [.7, -.3], [.1, .5]].forEach(([dx, dy]) => shape(c, [[x + (dx - .35) * s, y + dy * s * flat * 2], [x + dx * s, y + dy * s * flat * 2 - .32 * s], [x + (dx + .3) * s, y + dy * s * flat * 2 - .05 * s]], "#cfe3e6"));
   },
 };
+const petals = (c, x, y, r, n, color, turn = 0) => { for (let i = 0; i < n; i++) { const a = turn + i * 2 * Math.PI / n, tip = [x + Math.cos(a) * r, y - Math.sin(a) * r * .62], side = (k, l) => [x + Math.cos(a + k) * r * l, y - Math.sin(a + k) * r * l * .62]; shape(c, [[x, y], side(.36, .62), tip, side(-.36, .62)], color); } };
+// The two that stand for all four with a rare find. Drawn by hand like the others
+NODES.lotus = (c, x, y, s) => { blob(c, x, y - .05 * s, .8 * s, Math.max(.6, .2 * s), css([46, 92, 60])); if (s > 7) { petals(c, x, y - .3 * s, .62 * s, 8, "#2b2138"); petals(c, x, y - .38 * s, .46 * s, 7, "#4b3a63", .3); petals(c, x, y - .44 * s, .28 * s, 6, "#7d66a0", .1); blob(c, x, y - .46 * s, .08 * s, .06 * s, "#e9c46a"); } else blob(c, x, y - .35 * s, .5 * s, .3 * s, "#33274a"); };
+NODES.thorium = (c, x, y, s) => { const at = list => list.map(([dx, dy]) => [x + dx * s, y - dy * s]); blob(c, x, y, 1.45 * s, .24 * s, "rgba(0,0,0,.25)"); shape(c, at([[-1.3, 0], [-1.15, .7], [-.55, 1.35], [.15, 1.65], [.8, 1.25], [1.3, .55], [1.35, 0]]), "#565c5d"); shape(c, at([[-1.15, .7], [-.55, 1.35], [.15, 1.65], [-.1, .8], [-.7, .4]]), "#737a7a"); [[-.7, .7, .2], [-.15, 1.2, .24], [.4, .9, .2], [.8, .5, .22], [-.4, .3, .16], [.15, .4, .16]].forEach(([dx, dy, r]) => { shape(c, at([[dx - r, dy], [dx - r * .2, dy + r * 1.3], [dx + r, dy + r * .4], [dx + r * .4, dy - r * .7]]), "#4f8f86"); shape(c, at([[dx - r * .6, dy + r * .1], [dx - r * .2, dy + r], [dx + r * .3, dy + r * .3]]), "#a9ddd0"); }); };
 const OTHERS = {
   cactus(c, x, y, s) { [[0, .5, .42, .55], [-.4, 1.05, .32, .42], [.42, 1.1, .34, .45], [.05, 1.4, .28, .36]].forEach(([dx, dy, rx, ry]) => { blob(c, x + dx * s, y - dy * s, rx * s, ry * s, "#49703c"); blob(c, x + (dx - .08) * s, y - (dy + .08) * s, rx * s * .6, ry * s * .6, "#6b9350"); }); [[-.5, 1.5], [.35, 1.6], [.6, 1.45], [.05, 1.8]].forEach(([dx, dy]) => blob(c, x + dx * s, y - dy * s, .1 * s, .13 * s, "#c8344a")); },
   boar(c, x, y, s) { blob(c, x, y, 1.1 * s, .2 * s, "rgba(0,0,0,.3)"); [-.6, -.3, .35, .62].forEach(dx => box(c, x + dx * s - .08 * s, y - .5 * s, .17 * s, .5 * s, "#3d2b22")); blob(c, x, y - .72 * s, .95 * s, .46 * s, "#5b4131"); blob(c, x - .85 * s, y - .72 * s, .4 * s, .33 * s, "#4d3629"); shape(c, [[x - 1.15 * s, y - .62 * s], [x - 1.36 * s, y - .86 * s], [x - 1.05 * s, y - .7 * s]], "#efe6cf"); shape(c, [[x - .7 * s, y - 1.12 * s], [x + .5 * s, y - 1.3 * s], [x + .8 * s, y - 1 * s]], "#38271f"); blob(c, x - .98 * s, y - .8 * s, .045 * s, .045 * s, "#ff5d3a"); },
@@ -237,6 +242,9 @@ const PICTURES = {
   gear(c, x, y, r) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line(c, [[x + Math.cos(a) * r * .5, y + Math.sin(a) * r * .5], [x + Math.cos(a) * r * .9, y + Math.sin(a) * r * .9]], "#d9b45a", r * .32); } blob(c, x, y, r * .62, r * .62, "#d9b45a"); blob(c, x, y, r * .26, r * .26, "#33260f"); },
 };
 const KINDS = { herb: { name: "Peacebloom", picture: "leaf", word: "herb" }, ore: { name: "Copper Vein", picture: "pick", word: "vein" }, pool: { name: "Oily Blackmouth School", picture: "fish", word: "pool" } };
+const RARE = { herb: { ...KINDS.herb, name: "Black Lotus", node: "lotus" }, ore: { ...KINDS.ore, name: "Rich Thorium Vein", node: "thorium" } };
+const isRare = o => Boolean(o.rare && RARE[o.kind ?? "herb"]); // there is no pool with a rare find
+const kindOf = o => (isRare(o) ? RARE : KINDS)[o.kind ?? "herb"];
 
 // ==== the beams, drawn as one stretched soft picture would look in the game ====
 // profile: how strong it is from the middle (0) to the edge (1). stops: strength from top to bottom
@@ -251,12 +259,29 @@ const RISING = [[0, 0], [.4, .55], [.68, 1], [.8, .85], [1, .14]], HANGING = [[0
 const oval = (c, x, y, rx, ry, color, thick) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.strokeStyle = color; c.lineWidth = thick; c.stroke(); };
 const star = (c, x, y, r, a) => { shape(c, [[x, y - r], [x + r * .2, y - r * .2], [x + r, y], [x + r * .2, y + r * .2], [x, y + r], [x - r * .2, y + r * .2], [x - r, y], [x - r * .2, y - r * .2]], css([255, 236, 160], a)); };
 
+// ==== the highlight of a rare find: rays, or one of the two others to compare ====
+// One ray is the picture of the full column, small and turned, with its foot in the middle. Here it is drawn as lines that lie in each other.
+const OUTWARD = RISING.map(([at, a]) => [1 - at, a]).reverse();
+function ray(c, x, y, angle, length, w, color, alpha) {
+  const g = c.createLinearGradient(x, y, x + Math.cos(angle) * length, y - Math.sin(angle) * length), n = 7; let below = 0;
+  OUTWARD.forEach(([at, a]) => g.addColorStop(at, css(color, a))); c.save(); c.strokeStyle = g; c.lineCap = "butt"; const shown = c.globalAlpha;
+  for (let i = 0; i < n; i++) { const all = Math.min(.985, alpha * bell(1 - (i + .5) / n)); c.globalAlpha = shown * (1 - (1 - all) / (1 - below)); below = all; c.lineWidth = w * (1 - i / n); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(angle) * length, y - Math.sin(angle) * length); c.stroke(); }
+  c.restore();
+}
+const UP = Math.PI / 2, SIDES = [0, 1, 3, 4].map(i => i * Math.PI / 4); // four beside the full column, and one more above a sign
+const NEAR_RAY = [46, 13], FAR_RAY = [34, 10]; // length from the middle, width
+function rays(c, x, y, [length, w], angles, k = 1, grow = 1) { if (grow <= 0) return; [[1.8, BLACK, .6], [1, GOLD, .95], [.42, WHITE, .95]].forEach(([wide, color, alpha]) => angles.forEach(a => ray(c, x, y, a, length * k * (.3 + .7 * grow), w * k * wide, color, alpha))); }
+
 const hollowHeight = d => clamp(8400 / (d + 12), 48, 150), hollowWidth = d => clamp(hollowHeight(d) * .16, 10, 22);
 const FULL_HEIGHT = 150, FULL_WIDTH = 24;
 
 // grow: 0 to 1 while it comes. time: seconds, only for the sparks
-function fullBeam(c, style, x, y, grow = 1, k = 1, time = 0) {
+// rare: false, or the look of the highlight. flare: 0 to 1 while the rays open
+function fullBeam(c, style, x, y, grow = 1, k = 1, time = 0, rare = false, flare = 1) {
   const h = FULL_HEIGHT * k * grow, w = FULL_WIDTH * k;
+  if (rare === "rays") rays(c, x, y - 57 * k, NEAR_RAY, SIDES, k, flare);
+  if (rare === "rings") { oval(c, x, y, 53 * k, 19 * k, "rgba(0,0,0,.5)", 6 * k); oval(c, x, y, 53 * k, 19 * k, css(GOLD), 3 * k); oval(c, x, y, 53 * k, 19 * k, css(WHITE, .85), 1.2 * k); }
+  if (rare === "three") [-1, 1].forEach(side => { const sx = x + side * 25 * k, sh = h * .6; light(c, sx, y - sh, 27 * k, sh, BLACK, .55, bell, RISING); light(c, sx, y - sh, 15 * k, sh, GOLD, .95, bell, RISING); light(c, sx, y - sh, 6 * k, sh, WHITE, .95, bell, RISING); });
   c.save(); c.globalAlpha = clamp(grow * 2, 0, 1);
   if (style !== "sparks") { oval(c, x, y, 36 * k, 13 * k, "rgba(0,0,0,.5)", 6 * k); blob(c, x, y, 33 * k, 11.5 * k, css(GOLD, .16)); oval(c, x, y, 34 * k, 12 * k, css(GOLD), 3 * k); oval(c, x, y, 34 * k, 12 * k, css(WHITE, .85), 1.2 * k); }
   c.restore();
@@ -264,9 +289,12 @@ function fullBeam(c, style, x, y, grow = 1, k = 1, time = 0) {
   if (style === "thread") { light(c, x, y - h, 8 * k, h, BLACK, .6, bell, RISING); light(c, x, y - h, 3 * k, h, GOLD, 1, () => 1, RISING); }
   if (style === "sparks") for (let i = 0; i < 16; i++) { const turn = (chance(i, 1) + time * .35) % 1; star(c, x + ((i * .618 + .3) % 1 - .5) * 62 * k, y - turn * 92 * k * grow - 4, (4 + 5 * chance(i, 3)) * k, Math.sin(turn * Math.PI) * .95 + .05); }
 }
-function hollowBeam(c, style, x, y, d, picture, shown = 1, k = 1, time = 0) {
+function hollowBeam(c, style, x, y, d, picture, shown = 1, k = 1, time = 0, rare = false, flare = 1) {
   const h = hollowHeight(d) * k, w = hollowWidth(d) * k, top = y - h;
   c.save(); c.globalAlpha = shown;
+  if (rare === "rays") rays(c, x, top, FAR_RAY, [...SIDES, UP], k, flare);
+  if (rare === "rings") { blob(c, x, top, 21.5 * k, 21.5 * k, "rgba(0,0,0,.75)"); oval(c, x, top, 19 * k, 19 * k, css(GOLD), 2 * k); }
+  if (rare === "three") [-1, 1].forEach(side => { const sh = h * .6, sx = x + side * (w + 3 * k); light(c, sx, y - sh, w * .8 + 7 * k, sh, BLACK, .62 * shown, u => u < .8 ? .8 : (1 - u) * 4, HANGING); light(c, sx, y - sh, w * .8, sh, mix(GOLD, WHITE, .25), shown, rails, HANGING); });
   if (style === "column") { light(c, x, top, w + 9 * k, h, BLACK, .62 * shown, u => u < .8 ? .8 : (1 - u) * 4, HANGING); light(c, x, top, w, h, mix(GOLD, WHITE, .25), shown, rails, HANGING); }
   if (style === "thread") line(c, [[x, top + 12], [x, y - 2]], css(GOLD, shown), 2, [5, 6]);
   if (style === "sparks") for (let i = 0; i < 6; i++) { const turn = (chance(i, 4) + time * .35) % 1; star(c, x + ((i * .618 + .3) % 1 - .5) * w * 2.2, y - turn * h, (1.8 + 2.4 * chance(i, 6)) * clamp(h / 90, .6, 1.4), (Math.sin(turn * Math.PI) * .8 + .1) * shown); }
@@ -292,23 +320,23 @@ function decide(o) {
 }
 const round5 = d => d < 20 ? Math.round(d) : Math.round(d / 5) * 5;
 function drawBeam(c, v, o, state = decide(o), shown = 1) {
-  const kind = KINDS[o.kind ?? "herb"], style = o.style ?? "column", t = o.t ?? 1;
+  const kind = kindOf(o), style = o.style ?? "column", t = o.t ?? 1, rare = isRare(o) && (o.mark ?? "rays"), flare = o.flare ?? 1;
   const here = v.see(0, 0, v.height(0, 0)), mark = v.see(0, 0, v.foot); // mark: at the height of the character, as the game does it
-  if (state === "full") { fullBeam(c, style, here.x, here.y, shown, 1, o.time); gameIcon(c, here.x, here.y - 57, kind.picture, shown); label(c, here.x, here.y + 20, kind.name, "", t, shown); }
+  if (state === "full") { fullBeam(c, style, here.x, here.y, shown, 1, o.time, rare, flare); gameIcon(c, here.x, here.y - 57, kind.picture, shown); label(c, here.x, here.y + 20, kind.name, "", t, shown); }
   if (state === "empty") label(c, mark.x, mark.y + 6, "Looks empty", null, t, shown);
   if (state === "hollow") {
-    if (mark.depth < 1 || mark.x < 12 || mark.x > W - 12 || mark.y > H - 12) return atEdge(c, v, kind);
-    hollowBeam(c, style, mark.x, mark.y, o.d, kind.picture, shown, 1, o.time); label(c, mark.x, mark.y + 6, kind.name + "?", `${round5(o.d)} yds`, t, shown);
+    if (mark.depth < 1 || mark.x < 12 || mark.x > W - 12 || mark.y > H - 12) return atEdge(c, v, kind, rare);
+    hollowBeam(c, style, mark.x, mark.y, o.d, kind.picture, shown, 1, o.time, rare, flare); label(c, mark.x, mark.y + 6, kind.name + "?", `${round5(o.d)} yds`, t, shown);
   }
   return { here, mark };
 }
 // The game's own icon over what it has picked: a cursor picture without a ring, 24 by 24
 function gameIcon(c, x, y, picture, shown = 1) { c.save(); c.globalAlpha = shown; blob(c, x, y, 12.5, 12.5, "rgba(20,14,4,.62)"); PICTURES[picture](c, x, y, 10.5); c.restore(); }
-function edgeSign(c, x, y, a, picture) { const at = (r, turn) => [x + Math.cos(a + turn) * r, y + Math.sin(a + turn) * r]; sign(c, x, y, 11, picture); shape(c, [at(27, 0), at(16.5, .55), at(16.5, -.55)], "#000"); shape(c, [at(25, 0), at(17.5, .43), at(17.5, -.43)], css(GOLD)); }
+function edgeSign(c, x, y, a, picture, rare = false) { if (rare === "rays") rays(c, x, y, FAR_RAY, [1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4 - a)); if (rare === "rings") { blob(c, x, y, 21.5, 21.5, "rgba(0,0,0,.75)"); oval(c, x, y, 19, 19, css(GOLD), 2); } const at = (r, turn) => [x + Math.cos(a + turn) * r, y + Math.sin(a + turn) * r]; sign(c, x, y, 11, picture); shape(c, [at(27, 0), at(16.5, .55), at(16.5, -.55)], "#000"); shape(c, [at(25, 0), at(17.5, .43), at(17.5, -.43)], css(GOLD)); }
 // As Blizzard's own marker does it: on an oval of 500 by 200 around the middle of the screen, with an arrow
-function atEdge(c, v, kind) {
+function atEdge(c, v, kind, rare) {
   const [side, ahead] = [v.see(0, 0, v.foot).x - MID, v.see(0, 0, v.foot).depth], dx = ahead < 1 ? -side : side, dy = ahead < 1 ? Math.abs(dx) * .35 : 60, k = 100000 / Math.hypot(500 * dy, 200 * dx), x = MID + dx * k, y = H / 2 + dy * k, a = Math.atan2(dy, dx);
-  edgeSign(c, x, y, Math.atan2(dy, dx), kind.picture);
+  edgeSign(c, x, y, Math.atan2(dy, dx), kind.picture, rare);
   return { edge: [x, y] };
 }
 
@@ -328,11 +356,11 @@ const callout = (c, part, x, y, dx, dy, text) => { // turns to the other side wh
 // ==== the options page, in the places of Options.lua ====
 const REST = { near: false, far: false, places: 0 };
 const NEAR_TIP = "Puts a full beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a time: the one your Interact Key would use.\n\nWhile this is on, the game's Interact Key is on too and reaches further, for all your characters. Without a target, a healing spell can then land on a player near you instead of yourself.\n\nTurning this off brings your own settings back.";
-const FAR_TIP = "Shows a hollow beam over the nearest place where you gathered before, up to 200 yards away. The game doesn't say whether anything is there now. For fishing pools, hold a fishing pole.\n\nWhile it leads you, it uses your map pin and the tracked quest. You get both back. It never touches a pin that you set yourself.\n\nBaggregate remembers places even while this is off.";
+const FAR_TIP = "Shows a hollow beam over a place where you gathered before, up to 200 yards away. Mostly it is the nearest, but one that can give a rare find may go first. The game doesn't say whether anything is there now.\n\nFor fishing pools, hold a fishing pole. To remember a pool, point at it before you fish in it.\n\nWhile it leads you, it uses your map pin and the tracked quest. You get both back. It never touches a pin that you set yourself.\n\nBaggregate remembers places even while this is off.";
 function notes(s) {
   if (s.noSkill) return [["Needs Herbalism or Mining.", true], ["Needs Herbalism, Mining or Fishing.", true]];
   const places = s.list ? `Places from a list, and ${s.places} of your own.` : s.places ? `${s.places} places remembered.` : "No places yet. They come when you gather.";
-  return [[s.near ? "The game's Interact Key is on too." : s.lost ? "Off, because the Interact Key was turned off." : ""], [s.far && s.pin ? "Waiting until you remove your map pin." : s.far && s.guide ? "Waiting. Another addon keeps setting its own target." : places]];
+  return [[s.near ? "The game's Interact Key is on too." : s.lost ? "Off, because the Interact Key was turned off." : ""], [s.far && s.noPosition ? "The game gives no position. Type /reload to try again." : s.far && s.pin ? "Waiting until you remove your map pin." : s.far && s.guide ? "Waiting. Another addon keeps setting its own target." : places]];
 }
 function redButton(c, x, y, w, h, text, state) { box(c, x, y, w, h, "#000"); box(c, x + 1, y + 1, w - 2, h - 2, state === "over" ? "#d58a6a" : "#b9846a"); box(c, x + 2, y + 2, w - 4, h - 4, down(c, y, y + h, state === "over" ? [[0, "#d23b2d"], [1, "#6b0d08"]] : [[0, "#a3221a"], [.45, "#7a130d"], [1, "#4e0805"]])); say(c, text, x + w / 2, y + h / 2 + 4, { a: "c", color: state === "over" ? "#fff" : css(GOLD) }); }
 function tickBox(c, x, y, on, state) { // 30 by 29, its picture 20 by 20
@@ -350,6 +378,7 @@ function drawPreview(c, x, y) {
   dark(c, x, y, 630, 150);
   fullBeam(c, "column", x + 62, y + 122, 1, .7); gameIcon(c, x + 62, y + 76, "leaf"); hollowBeam(c, "column", x + 372, y + 126, 70, "leaf", 1, .92);
   [[128, "Full: it's here", ["On the herb or vein right by you,", "up to about 15 yards away."]], [430, "Hollow: it may be here", ["Where you gathered before,", "up to 200 yards away."]]].forEach(([dx, head, lines]) => { say(c, head, x + dx, y + 66, { color: css(GOLD) }); lines.forEach((text, i) => say(c, text, x + dx, y + 84 + i * 14, { size: 10 })); });
+  rays(c, x + 172, y + 134, FAR_RAY, [...SIDES, UP, -UP / 2, -UP, -UP * 1.5], .3); sign(c, x + 172, y + 134, 4.5, "leaf"); say(c, "With rays: it can give a rare find, such as an Arcane Crystal.", x + 188, y + 137.5, { size: 10 });
 }
 function drawPage(c, s) {
   say(c, "Gathering", 7, 38, { size: 20 }); redButton(c, 533, 16, 96, 22, "Defaults", s.over === "defaults" ? "over" : ""); box(c, 17, 50, 630, 1, across(c, 17, 647, [[0, "rgba(139,128,105,0)"], [.12, "#8b8069"], [.88, "#8b8069"], [1, "rgba(139,128,105,0)"]]));
@@ -388,7 +417,7 @@ const section = (head, text, ...stages) => { const node = el("section", {}, el("
 const stage = (...figures) => { const node = el("div", { className: "stage" }); figures.forEach(item => node.append(item)); return node; };
 
 // ---- try it ----
-const live = { p: 0, d: 0, kind: "herb", style: "column", ground: "flat", grown: true };
+const live = { p: 0, d: 0, kind: "herb", style: "column", ground: "flat", grown: true, rare: false, mark: "rays" };
 const toYards = p => 5 * 50 ** (p / 1000), toSlider = d => Math.round(Math.log(d / 5) / Math.log(50) * 1000);
 const canvas = document.getElementById("live"), slider = document.getElementById("distance"), PART = { x: 0, y: 0, w: W, h: H };
 let behind = null, view = null, state = "", changed = 0, frame = 0, walk = null, sparks = 0;
@@ -411,15 +440,17 @@ function paintLand() {
   const c = behind.getContext("2d"); c.setTransform(w / W, 0, 0, h / H, 0, 0); view = drawLand(c, options(), PART);
 }
 function paintLive(now = 0) {
-  const c = canvas.getContext("2d"), o = options(), shown = still ? 1 : clamp((now - changed) / 300, 0, 1); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(behind, 0, 0); c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  drawBeam(c, view, { ...o, time: sparks, t: Math.max(1, 11.5 / 12 / shrunk) }, state, 1 - (1 - shown) ** 2);
+  const c = canvas.getContext("2d"), o = options(), shown = still ? 1 : clamp((now - changed) / 300, 0, 1), opened = still || !isRare(o) ? 1 : clamp((now - changed - 150) / 300, 0, 1); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(behind, 0, 0); c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  drawBeam(c, view, { ...o, time: sparks, flare: 1 - (1 - opened) ** 2, t: Math.max(1, 11.5 / 12 / shrunk) }, state, 1 - (1 - shown) ** 2);
   const pin = state === "hollow" || state === "poolNear" ? [clamp(.06 * o.d / 40, .03, .2), -clamp(o.d / 233, .05, .9)] : null; minimap(c, W - 116, 122, 99, { pin }); bagSlots(c, MID - 250, H - 45, 12);
-  return shown < 1;
+  return shown < 1 || opened < 1;
 }
 const wrongBy = up => Math.abs(up) < 1 ? "" : ` The game gives no height, so the beam stands ${Math.round(Math.abs(up))} ${Math.abs(up) < 1.5 ? "yard" : "yards"} too ${up > 0 ? "high" : "low"} here.`;
+const MARK_WORDS = { rays: "The rays say", rings: "The second ring says", three: "The three columns say" };
+const rareWords = (o, more = "") => isRare(o) ? ` ${MARK_WORDS[o.mark]} that it can give a rare find, not that it will.${more}` : "";
 const SAYS = {
-  full: o => "Full beam: it is here. The game itself has picked this " + KINDS[o.kind].word + ", so the beam stands right on it, on a slope too. The size of the beam never changes, because the game doesn't tell how far away it is.",
-  hollow: o => `Hollow beam: a ${KINDS[o.kind].word} was here before. ` + (o.grown ? "Whether one is there now, the game doesn't say." : "Right now there is nothing, because somebody was faster. From here you can't tell.") + (o.kind === "pool" ? " This beam is from a list of places. One of your own would stand on the shore, where you stood while you fished." : "") + (o.ground === "hill" && o.d > 50 ? " A hill is in the way. The beam is drawn over it, as if it stood on this side." : "") + wrongBy(view.foot - view.height(0, 0)),
+  full: o => "Full beam: it is here. The game itself has picked this " + KINDS[o.kind].word + ", so the beam stands right on it, on a slope too. The size of the beam never changes, because the game doesn't tell how far away it is." + rareWords(o),
+  hollow: o => `Hollow beam: a ${KINDS[o.kind].word} was here before. ` + (o.grown ? "Whether one is there now, the game doesn't say." : "Right now there is nothing, because somebody was faster. From here you can't tell.") + (o.kind === "pool" ? " This beam is from a list of places. One of your own would stand on the shore, where you stood while you fished." : "") + (o.ground === "hill" && o.d > 50 ? " A hill is in the way. The beam is drawn over it, as if it stood on this side." : "") + wrongBy(view.foot - view.height(0, 0)) + rareWords(o, " Up to 100 yards such a place goes before an ordinary one, if it is at most twice as far."),
   empty: () => "You are there, and the game picks nothing. The hollow beam goes, \"Looks empty\" stands there for three seconds, and then the beam moves on to the next place.",
   poolNear: () => "Within 20 yards of a pool there is no beam. The game never picks pools, so nothing could stand right on it, and a beam would only hide the ripples.",
   tooFar: () => "Too far. The hollow beam begins at 200 yards. The game has no limit that we know of, so this number can change.",
@@ -445,11 +476,13 @@ if (watch) new IntersectionObserver(seen => { isVisible = seen[seen.length - 1].
 const buttons = [];
 function choice(name, key, list) {
   const node = el("span", { textContent: name + " " });
-  list.forEach(([value, text]) => { const button = el("button", { type: "button", textContent: text }); button.addEventListener("click", () => { live[key] = value; walk = null; press(); refresh(true); }); buttons.push([button, key, value]); node.append(button); });
+  list.forEach(([value, text]) => { const button = el("button", { type: "button", textContent: text }); button.addEventListener("click", () => { live[key] = value; walk = null; if (key === "mark") live.rare = true; if (key === "kind" && value === "pool") live.rare = false; else if (live.rare && live.kind === "pool") live.kind = "herb"; press(); refresh(true); }); buttons.push([button, key, value]); node.append(button); });
   document.getElementById("controls").append(node);
 }
 const press = () => buttons.forEach(([button, key, value]) => button.setAttribute("aria-pressed", String(live[key] === value)));
 choice("What", "kind", [["herb", "Herb"], ["ore", "Ore vein"], ["pool", "Fishing pool"]]);
+choice("How rare", "rare", [[false, "Ordinary"], [true, "Rare find"]]);
+choice("Highlight", "mark", [["rays", "Rays (recommended)"], ["rings", "Two rings"], ["three", "Three columns"]]);
 choice("Look", "style", [["column", "Column (recommended)"], ["thread", "Thread"], ["sparks", "Sparks"]]);
 choice("Ground", "ground", [["flat", "Flat"], ["up", "Uphill"], ["hill", "Hill in between"]]);
 choice("Is it there?", "grown", [[true, "Yes"], [false, "Gone"]]);
@@ -460,6 +493,22 @@ document.getElementById("controls").append(el("span", {}, walkButton, playButton
 slider.addEventListener("input", () => { walk = null; live.p = +slider.value; refresh(); });
 live.p = toSlider(60); fit(); press(); refresh(true); paintLive(1e9);
 
+// ---- rare finds ----
+const NARROW = [189, 250]; // near and far, side by side
+const pair = (canvases, head, text, guess, width = "447px") => figure(el("div", { className: "pair" }, ...canvases), head, text, guess, width);
+const over2 = (canvases, head, text, guess) => figure(el("div", { className: "stack" }, ...canvases), head, text, guess, "328px");
+const MARKS = [[false, "An ordinary herb", "For comparison. A Peacebloom at 12 and at 100 yards."], ["rays", "Rays (recommended)", "Seen first, also from the side of the eye: nothing else in the picture has lines in all directions. No new color and no new image. Price: up close it covers a little more."], ["rings", "Two rings", "Quiet and tidy. Price: from 100 yards it is only a bigger sign, and you have to know the ordinary one."], ["three", "Three columns", "As loud as the rays. Price: from far it looks like three places side by side."]];
+const spots = [12, 60, 100, 200], HIGH = { y: 134, focus: .7 }, LOW = { y: 226, focus: .7 };
+section("Rare finds", "Four of all herbs and veins can give something expensive: Black Lotus, Rich Thorium Vein, Ooze Covered Rich Thorium Vein and Heavy Thorium Vein. They get rays. The rays say that it can give a rare find, not that it will: a Rich Thorium Vein gives an Arcane Crystal in about 3 of 100 loots. Full and hollow mean the same as everywhere.",
+  stage(...MARKS.map(([mark, head, text]) => pair([cut(115, 250, { d: 12, rare: Boolean(mark), mark }, { y: 188, focus: 1 }), cut(210, 250, { d: 100, rare: Boolean(mark), mark }, { y: 130, focus: 1 })], head, text, mark === "rays" ? "how long and how bright the rays should be." : "", "333px"))),
+  stage(...spots.map(d => over2([false, true].map(rare => cut(328, 210, { d, rare }, d === 12 ? LOW : HIGH)), `${d} yards`, d === 12 ? "Above a Peacebloom, below a Black Lotus. The rays start at the game's own icon, and the herb stays visible." : d === 200 ? "The furthest. The rays keep their size, so the sign is almost three times as wide as an ordinary one." : "Above a Peacebloom, below a Black Lotus. The column stays hollow, and the question mark stays too."))),
+  stage(...spots.map(d => over2([false, true].map(rare => cut(328, 210, { d, rare, kind: "ore" }, d === 12 ? LOW : HIGH)), `${d} yards`, "Above a Copper Vein, below a Rich Thorium Vein."))),
+  stage(...[["sand", "Sand"], ["snow", "Snow"], ["night", "Night"], ["meadow", "Without color"]].map(([land, head], i) => { const item = pair([cut(115, 250, { d: 12, rare: true, land }, { y: 188, focus: 1 }), cut(210, 250, { d: 100, rare: true, land }, { y: 130, focus: 1 })], head, "", "", "333px"); if (i === 3) item.classList.add("gray"); return item; })),
+  stage(
+    figure(cut(447, 300, { d: 90, rare: true, things: [["herb", -20, -41]] }, { y: 110, after: (c, v, part) => { const p = v.see(-20, -41, v.height(-20, -41)); callout(c, part, p.x, p.y - p.s * .5, 40, 46, "Dreamfoil, only 50 yards away"); } }), "Which one goes first", "One beam, and here it takes the Black Lotus at 90 yards, not the Dreamfoil at 50. A rare one goes first up to 100 yards, if it is at most twice as far. With the Dreamfoil at 40 yards the beam would lead there. It also does so for an hour after the Black Lotus was found empty."),
+    figure(picture(447, 300, c => { box(c, 0, 0, 447, 300, "#59763a"); [["Ordinary", 118, false], ["Rare find", 318, "rays"]].forEach(([head, x, rare]) => { say(c, head, x, 24, { a: "c", color: NOTE }); edgeSign(c, x, 96, .35, "leaf", rare); edgeSign(c, x, 214, 2.4, "pick", rare); }); }), "The place is behind you", "The sign at the edge of the screen, in real size. The rays leave room for the arrow."),
+    figure(cut(447, 300, { d: 9, rare: true, grown: false }, { y: 268 }), "Looks empty", "No rays here. They say \"look here\", and there is nothing to look at.")));
+
 // ---- fixed distances ----
 const tall = d => Math.round(FOCUS / (d + BACK) * .95);
 section("The same herb from four distances", "Cut out of the screen, in the size you would see. Left the back of your character, for the scale. On flat ground, with a herb that is really there.",
@@ -467,8 +516,6 @@ section("The same herb from four distances", "Cut out of the screen, in the size
     figure(cut(328, 440, { d }, { after: (c, v, part) => { const p = v.see(0, 0, v.height(0, 0)); if (d >= 40) callout(c, part, p.x, p.y - tall(d) / 2, -58, 66, `the herb, ${tall(d)} high`); } }), `${d} yards: ${what}`, text, d === 200 ? "in one test a herb was gone from view at 114 yards. Then only the beam would be there." : d === 10 ? "how bright and how wide it should be." : ""))));
 
 // ---- kinds ----
-const NARROW = [189, 250]; // near and far, side by side
-const pair = (canvases, head, text, guess, width = "447px") => figure(el("div", { className: "pair" }, ...canvases), head, text, guess, width);
 section("Herb, ore, fishing pool", "The picture and the name tell them apart. The light has the same gold for all three on purpose: a green beam over grass and a blue one over water would get lost.",
   stage(...[["herb", 12, 60, "Herb", "Leaf. Left at 12 yards, right at 60."], ["ore", 12, 60, "Ore vein", "Pickaxe. Left at 12 yards, right at 60."], ["pool", 19, 60, "Fishing pool", "Fish. Left at 19 yards: no beam, watch for the ripples. Right at 60. With places of your own, the beam stands where you stood when you fished there, so on the shore. Only a list knows the spot on the water."]].map(([kind, near, far, head, text]) => pair([cut(NARROW[0], 380, { d: near, kind, lake: kind === "pool" }, { focus: .7 }), cut(NARROW[1], 380, { d: far, kind, lake: kind === "pool" }, { focus: 1 })], head, text))),
   (() => { const node = stage(...["herb", "ore", "pool"].map(kind => { const item = figure(cut(250, 200, { d: 60, kind, lake: kind === "pool" }, { y: 140, focus: 1 }), "Without color: " + KINDS[kind].word); item.classList.add("gray"); return item; }), figure(cut(318, 200, { d: 60, t: 2 }, { y: 150, focus: 1 }), "Text Size 200%", "Only the words grow, not the beam."),
@@ -534,6 +581,7 @@ section("The settings", "A third page under Baggregate in the game's options, be
     rowsFigure({ near: true, far: true, places: 41, list: true }, "With a list of places, if we add one", "The same beams from the first day. Whether we may ship such a list is open."),
     rowsFigure({ near: true, far: true, places: 41, pin: true }, "You set a map pin yourself", ""),
     rowsFigure({ near: true, far: true, places: 41, guide: true }, "Another addon wants the pin or the quest", "A levelling guide, for example. We try twice and then leave it to the other one."),
+    rowsFigure({ near: true, far: true, places: 41, noPosition: true }, "The game gives no position for the hollow beam", "Only if a version of the game stops telling it. Pin and quest are yours again, and the full beam goes on."),
     rowsFigure({ near: false, far: true, places: 41, lost: true }, "The Interact Key was turned off in the game's options", "Your word there counts. The beam goes, and the box loses its tick."),
     rowsFigure({ ...REST, noSkill: true }, "A character without these professions", "Gray, and a click does nothing."),
     rowsFigure({ near: true, far: false, places: 41, over: "near", look: "over" }, "Pointed at", ""),
@@ -546,6 +594,7 @@ document.getElementById("page").append(el("section", {}, el("h2", { textContent:
   "The hollow beam on the newest version of the game, 1.60.1.71619. The last test by somebody else is from an older one, and the game has hidden its own marker since.",
   "How the game's own icon looks in the full beam, and how quickly the full beam comes when you run past.",
   "By its default the game only picks what is right in front of you. We ask it to look to all sides. That worked for another author in one run.",
+  "How the rays look. Each is the picture of the full beam, made small and turned. The game turns pictures of this shape in its own profession window, but ours was never tried.",
   "What the game does with the full beam in a fight. We hide it, so it should not matter.",
 ].map(text => el("li", { textContent: text })))));
 </script>

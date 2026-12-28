@@ -61,6 +61,8 @@ The owner: "sometimes its hard to see resources in wow forever, such as herbs, o
 
 C in the dump [8]: `Mobile-Herbalism`, `Mobile-Mining`, `Mobile-Fishing` (`AtlasInfo.lua:10675, 10683, 10674`), from the same sheet as `Mobile-Alchemy`, which our signs on the items show already. `Navigation-Tracked-Arrow` (18243). For a beam nothing fits: the search for beam, ray, shaft, pillar and vertical glow brought art of the shop, the login screen and upgrade tooltips. U: how the three pictures look at 14.
 
+C in the source [7], for the rays of a rare find: `SetRotation` turns a slim picture by any angle. Blizzard's profession window does it with `SpecDial_Divider`, 21 by 47 (`AtlasInfo.lua:19193`), and moves it around a circle with sine and cosine as our rays need it (`Blizzard_Professions/Blizzard_ProfessionsSpecializations.lua:799-812`, `.xml:221`). Positive angles turn against the clock (O, from its comment "negation due to clockwise rotation"). U: how a picture of ours looks when it is turned, and whether an animation of the size keeps it in shape.
+
 ## Others who do it
 
 NodeRadar (sparkles close by, a column further away, up to 60 yards in the version we read), Lueur ("Ten effects, sparkles and a light beam among them" [4]), Glowing Nodes (glow close by, an arrow on the screen instead of a beam), NodeSight and its Sparkles, Forever Loot Sparkles : Herbs & Ores.
