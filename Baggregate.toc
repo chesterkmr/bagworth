@@ -29,6 +29,7 @@ Leftovers.lua
 Signs.lua
 Beams.lua
 NearBeam.lua
+RadarMap.lua
 PriceRow.lua
 BagButton.lua
 Tracker.lua

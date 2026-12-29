@@ -69,8 +69,8 @@ Each group also puts its calls and events with their sources from decision 22 an
 
 ## 7. The minimap, taken and given back
 
-- [ ] 7.1 `tests/world.lua`: the minimap with its container, cluster and children, both zooms with their settings, turning, tracking and filters, coordinates, eye, Edit Mode with the size of the dots, loading screens, `/reload` and crash as research has them. It stops the test when the addon writes a field of one of them, hooks one, gives one a script, calls something on the cluster that is not only for reading, hides the map, gives it another parent or a scale, or sets an alpha that is neither 0 nor the player's. A protected map refuses in a fight without an error. Verify in 7.2
-- [ ] 7.2 `RadarMap.lua` (decisions 10 to 13 and 15). Verify in `tests/radar_map_test.lua`, each time by comparing the whole map, coordinates, eye, children, settings and filter with those from before:
+- [x] 7.1 `tests/world.lua`: the minimap with its container, cluster and children, both zooms with their settings, turning, tracking and filters, coordinates, eye, Edit Mode with the size of the dots, loading screens, `/reload` and crash as research has them. It stops the test when the addon writes a field of one of them, hooks one, gives one a script, calls something on the cluster that is not only for reading, hides the map, gives it another parent or a scale, or sets an alpha that is neither 0 nor the player's. A protected map refuses in a fight without an error. Verify in 7.2
+- [x] 7.2 `RadarMap.lua` (decisions 10 to 13 and 15). Verify in `tests/radar_map_test.lua`, each time by comparing the whole map, coordinates, eye, children, settings and filter with those from before:
   - taken and given back, at an own size of 50, 100 and 200%, own zooms of 0 and 3, dots of 50 and 200%, turning on before and off, the eye on the map and elsewhere, children with and without a mouse, and one that comes while it is taken
   - inside and outside changed while it is taken, given back in either, then the other one, also after a logout
   - not taken: a map that is elsewhere, hidden, protected, or whose anchor the game hides
@@ -78,7 +78,7 @@ Each group also puts its calls and events with their sources from decision 22 an
   - another addon that takes the map while it is ours, keeps it for a minute and puts back what it has found, also with the switch off by then. One that pulls it home at each `SetPoint`. One whose hook raises an error
   - an error at each single step of taking and of giving back: the map is home at the latest one second later
   - `/reload`, logout and crash with the map taken, and the login after each
-- [ ] 7.3 Verify all checks, and that no file calls it yet
+- [x] 7.3 Verify all checks, and that no file calls it yet
 
 ## 8. The radar
 

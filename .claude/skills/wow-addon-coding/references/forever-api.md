@@ -60,6 +60,7 @@ After a loading screen the client loads all bags in one frame, with one `BAG_UPD
 | `UNIT_SPELLCAST_SENT` | `unitTarget, target, castGUID, spellID`. `target` is the name of what the spell is for, nil if there is none (recorded). See "What was gathered" | `Docs/UnitDocumentation.lua:4805` |
 | `UNIT_SPELLCAST_INTERRUPTED`, `UNIT_SPELLCAST_FAILED` | `unitTarget, castGUID, spellID`, and more that we do not use | same file, `:4744, 4716` |
 | `UNIT_SPELLCAST_CHANNEL_START`, `UNIT_SPELLCAST_CHANNEL_STOP` | `unitTarget, castGUID, spellID`, and more. Fishing is such a spell, for 30 seconds or until something bites | same file, `:4615, 4629` |
+| `MINIMAP_UPDATE_ZOOM` | none. Another zoom, or the map has changed between inside and outside. See "The minimap" | `Docs/MinimapDocumentation.lua:280` |
 | `WORLD_CURSOR_TOOLTIP_UPDATE` | `anchorType`, 0 when the mouse leaves. The mouse has come to something in the world, or left it | `Docs/CursorDocumentation.lua:52` |
 | `PLAYER_LOGOUT` | none. Also before a reload, just before the saved tables are written, according to the wiki | `Docs/SystemDocumentation.lua:159` |
 | `CHAT_MSG_LOOT`, `CHAT_MSG_MONEY` | `text` comes first. Items in the first, coins in the second, see "Loot messages" | `Docs/ChatInfoDocumentation.lua:1816, 1843` |
@@ -264,6 +265,34 @@ Only `Nodes.lua` asks, for the radar. Read in the source of build 71619 on 2026-
 
 - **The spells that track:** Find Herbs 2383 and 8387, Find Minerals 2580 and 8388, Find Fish 43308 (`Blizzard_Minimap/Mainline/Minimap.lua:34-41`). Their names are the same in the client's table [SpellName](https://wago.tools/db2/SpellName?build=1.60.1.71619).
 - None of the three is marked as returning hidden values. Place and direction are asked with `type` and `issecretvalue` all the same (decision 23 of that change).
+
+### The minimap
+
+Only `RadarMap.lua` touches it. Read in the source of build 71619 on 2026-12-28, the whole of it searched for the map. MX and MM are `Blizzard_Minimap/Mainline/Minimap.xml` and `.lua`, MC is `Blizzard_Minimap/Camelot/Minimap.lua`. "Measured" is from `github.com/Spotnick2/NodeRadar`, `docs/FOREVER-PROBE.md`, builds 70450 to 70888.
+
+| Name | Facts | Source |
+|---|---|---|
+| `Minimap` | 198 by 198, one point: `CENTER` on the `CENTER` of `MinimapCluster.MinimapContainer` (measured too). It takes clicks, motion and the wheel | MX:56-62, 280 |
+| `region:GetNumPoints()`, `GetPoint(index)`, `GetWidth()`, `GetSize()` | The last three are hidden together if the anchor is. `GetPoint` may return nothing | `Docs/SimpleScriptRegionResizingAPIDocumentation.lua:52, 65`, `Docs/SimpleScriptRegionAPIDocumentation.lua:323, 276` |
+| `region:SetPoint(point, relativeTo, relativePoint, x, y)` | The same point once more takes the place of the one before (wiki, its example). So a map with one point moves without `ClearAllPoints`, and is never without a place | same file, `:135` |
+| `region:IsProtected()` | Also true while a protected frame is a child of it or hangs on it, recursively, and not any more once that is gone (wiki). Measured: false for the map and its container, true for the cluster | `Docs/SimpleScriptRegionAPIDocumentation.lua:540` |
+| `SetPoint`, `ClearAllPoints`, `SetSize`, `SetMouseClickEnabled`, `SetMouseMotionEnabled`, `EnableMouse`, `EnableMouseWheel` | On a protected frame in a fight they do nothing, without an error ("ReturnNothing"), and the game tells the player that an addon was blocked. Measured: the map can be moved in a fight as long as nothing protected is on it. So ask `IsProtected()` first | `Docs/SimpleScriptRegionResizingAPIDocumentation.lua:135, 22, 163`, `Docs/SimpleScriptRegionAPIDocumentation.lua:631, 642, 73, 95`, `Docs/UISharedDocumentation.lua:45` |
+| `IsMouseClickEnabled()`, `IsMouseMotionEnabled()`, `IsMouseWheelEnabled()` | What a frame takes of the mouse | `Docs/SimpleScriptRegionAPIDocumentation.lua:454, 480, 527` |
+| `Minimap:GetZoom()`, `SetZoom(zoom)`, `GetZoomLevels()` | 0 to 5. The map has a zoom of its own for inside and for outside, and changes by itself. `IsIndoors()` turns first, up to 0.1 seconds before `MINIMAP_UPDATE_ZOOM`. Setting what is there already sends no event (all measured) | `Docs/MinimapFrameAPIDocumentation.lua:24, 301, 37` |
+| `Minimap:SetIconScale(scale)` | The size of the dots and of the player's arrow. Nothing tells the present one. 0.01 hides them, alpha 0 does not (measured) | same file, `:131` |
+| `MinimapCluster:GetSettingValue(Enum.EditModeMinimapSetting.IconScale)` | That size as the player has it in Edit Mode, 50 to 200 percent, 0 before Edit Mode has its data. The function only reads | `Blizzard_EditMode/Shared/EditModeSystemTemplates.lua:483-502`, `EditModeSettingDisplayInfo.lua:155-166` |
+| `C_Minimap.GetTrackingFilter(index)`, `SetTracking(index, on)` | The filter for the areas of quests has `filterID` `Enum.MinimapTrackingFilter.QuestPOIs`, 0x10000. It is on by default, and the game's menu always keeps it on | `Docs/MinimapDocumentation.lua:88, 234`, `Blizzard_Minimap/Camelot/MinimapConstants.lua:3-6`, client dump `CVars.lua:1056` |
+| `C_Minimap.ShouldUseHybridMinimap()` | The game then lays another map over this one | `Docs/MinimapDocumentation.lua:245`, MM:236 |
+| `IsIndoors()` | | `Docs/PlayerScriptDocumentation.lua:1342` |
+| `geterrorhandler()` | The function that gets the errors of all addons | client dump, `GlobalAPI.lua:6886` |
+
+- **The game never puts the map anywhere again.** No Lua of it calls `SetPoint`, `SetSize`, `SetAlpha` or `EnableMouse` on it. Only the game's key "Toggle Minimap" hides and shows it (MM:154-167). After `/reload` it is a new one in its place.
+- **What hangs on the map in the game:** its children and those of `MinimapBackdrop`, the coordinates `MinimapCluster.MinimapContainer.PlayerCoords` (MX:287-291), and the eye of the group finder, `QueueStatusButton`, but only where the game puts it (`Blizzard_QueueStatusFrame/Camelot/QueueStatusFrameOverrides.lua:13-36`).
+- **Edit Mode** changes the size of the map by the scale of its container (MM:418), so the map keeps its 198 units. It writes size, dots and `rotateMinimap` anew at each login (`EditModeSystemTemplates.lua:215-224, 385-407, 1799-1838`), and at "EditMode.Enter" each listener runs on its own (`EditModeManager.lua:98-106`, `Blizzard_SharedXMLBase/CallbackRegistry.lua:184-214`).
+- **`rotateMinimap` runs code of the game inside our call,** because `CVAR_UPDATE` comes inside `SetCVar`: it sets the size of the container and of `MinimapBackdrop`, and at last the frame level of `MinimapCluster.ZoneTextButton`, which is a protected call (MC:31-60, 95-99). So in a fight ask first whether one of the three is protected.
+- **A filter runs code of the game too, one frame later or inside our call.** The tracking menu keeps a list of everything that can be tracked, filters too. At `MINIMAP_UPDATE_TRACKING`, and at `CVAR_UPDATE` for `minimapTrackedInfov4`, it writes that list anew and sets each entry once more, for two of them through `Settings.SetValue` (MM:881-918, 51-55, `Blizzard_FrameXMLUtil/Mainline/MinimapUtil.lua:44-51`). The first event is a `UniqueEvent`, so it comes later and in the game's own path. Should the second one come inside our call, what it writes is written again one frame later by the first. None of the calls in it is marked as protected.
+- **Both events of the map are a `UniqueEvent`** (`Docs/MinimapDocumentation.lua:275, 281`): concluded, once and later, not inside the call.
+- **Another addon may do the same as ours.** FarmMode Forever puts the map at the same point of `UIParent`, with another size, and puts back what it has found, also zoom, `rotateMinimap` and the mouse of `Minimap.ZoomHitArea`. So the anchor alone does not tell whose the map is.
 
 ## Other addons
 
@@ -571,5 +600,9 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That the first of the two `LOOT_READY` of a herb already knows the source, and that the source is not hidden. Our code takes the number from the second one too. Without it a place has no number, so no rays from far. See look 9.5 of `mark-gathering-nodes`.
 - That herbs out of a corpse have the creature as their source. If not, they still have spells of their own.
 - That the end of one fishing line comes before the start of the next when the player casts again at once. If not, the bobber could count as a pool. See look 9.6 of `mark-gathering-nodes`.
+- That the ground of the map is gone at alpha 0 while it is large, and that one step of the zoom draws it anew. See look 12.1 of `mark-gathering-nodes`.
+- That a frame loses the mouse at once when its mouse is switched off below the pointer, so that no tooltip of the map stays. See look 12.4 of `mark-gathering-nodes`.
+- What makes `MinimapCluster` protected, and whether the button with the name of the zone is so too. Then the small map could go on turning until the end of a fight, if `PLAYER_REGEN_DISABLED` comes after the lockdown.
+- That the filter for the areas of quests reads as set right after `SetTracking`, and that its event comes for a filter too.
 
 The client dump is `github.com/Ketho/BlizzardInterfaceResources`, branch `forever`, folder `Resources/`, build 1.60.1 (71139), slightly older than the source above.

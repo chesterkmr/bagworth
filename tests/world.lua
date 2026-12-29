@@ -1,9 +1,11 @@
 -- Stand-ins for the world around the character, for the tests of the light beam and of the places where the player has
 -- gathered: the object that the Interact Key would use with its nameplate, the settings of the game that decide about
--- it, the professions, what is tracked, fights, and what is gathered and looted. They act as it was recorded in the
--- game or as it stands in the client's own code, see research.md of mark-gathering-nodes.
+-- it, the professions, what is tracked, fights, and what is gathered and looted, and for the radar the minimap with all
+-- that hangs on it. They act as it was recorded in the game or as it stands in the client's own code, see research.md
+-- of mark-gathering-nodes.
 -- Stops the test when the addon measures a nameplate or anything on one, writes a field of a plate, hooks it, touches a
--- value that the game hides, writes another setting than the four that it borrows, or a protected one in a fight.
+-- value that the game hides, writes another setting than those that it borrows, or a protected one in a fight. What it
+-- may not do with the minimap is above addMinimap.
 -- Loads the shared files of the addon with it, so that the beam is drawn with the real functions of UI.lua and
 -- Signs.lua. Not a test of its own.
 
@@ -32,13 +34,15 @@ local HIDDEN, HIDDEN_NUMBER = newHidden(), newHidden()
 world.HIDDEN, world.HIDDEN_NUMBER = HIDDEN, HIDDEN_NUMBER
 local function isHidden(value) return rawequal(value, HIDDEN) or rawequal(value, HIDDEN_NUMBER) end
 
--- The settings of the game, with their defaults from the client dump, CVars.lua:1452-1463
+-- The settings of the game, with their defaults from the client dump, CVars.lua:1452-1463, 1052, 1059 and 1336
 local DEFAULTS = {
   SoftTargetInteract = "1", SoftTargetIconGameObject = "0", SoftTargetInteractRange = "10.000000",
   SoftTargetInteractArc = "0", SoftTargetIconInteract = "1",
+  rotateMinimap = "0", minimapZoom = "0", minimapInsideZoom = "0",
 }
 world.DEFAULTS = DEFAULTS
 local IS_PROTECTED = { SoftTargetInteract = true, SoftTargetInteractRange = true }
+local IS_READ_ONLY = { SoftTargetIconInteract = true, minimapZoom = true, minimapInsideZoom = true } -- for the addon
 -- What the game puts over them with the interface for gamepads: Blizzard_Gamepad/Core.lua:21-31
 local GAMEPAD = {
   SoftTargetInteract = "1", SoftTargetIconGameObject = "1", SoftTargetInteractRange = "20",
@@ -66,7 +70,11 @@ end
 -- What the game keeps from one login to the next.
 -- settings: [name] = value where the player has another than the default
 function world.newDisk(settings)
-  local disk = { settings = copy(DEFAULTS), late = {} }
+  local disk = {
+    settings = copy(DEFAULTS), late = {},
+    hasQuestAreas = true, -- the filter of the minimap for them
+    layout = { size = 100, dots = 100, isTurning = false }, -- the minimap in Edit Mode, in percent
+  }
   for name, value in pairs(settings or {}) do
     assert(DEFAULTS[name], name)
     disk.settings[name] = value
@@ -77,7 +85,8 @@ end
 -- The settings of the game, for the globals of a test. The event about a change comes while it is written, and can come
 -- once more much later.
 -- game: needs fire, and gets set, sendLate, readSettings, getSetting, blocked, writes, asked and refuses. It can have
--- hasGamepad and beforeWrite. globals: needs InCombatLockdown. onChange: runs after each change, nil for nothing
+-- hasGamepad, beforeWrite and callMap. globals: needs InCombatLockdown. onChange: runs after each change, nil for
+-- nothing
 -- Returns the settings, and the names of those that have changed, for sendLate.
 function world.addSettings(game, globals, saved, onChange)
   local settings, late = copy(saved or DEFAULTS), {}
@@ -85,14 +94,14 @@ function world.addSettings(game, globals, saved, onChange)
 
   local function find(name) return assert(NAMES[name:lower()], "the addon asks for another setting: " .. name) end
   function game.getSetting(name)
-    if game.hasGamepad then return GAMEPAD[name] end
+    if game.hasGamepad and GAMEPAD[name] then return GAMEPAD[name] end
     return settings[name]
   end
   function game.set(name, value) -- by the player, another addon or the game itself
     settings[name] = value
     game.fire("CVAR_UPDATE", name:gsub("^S", "s"), value)
     table.insert(late, name)
-    if onChange then onChange() end
+    if onChange then onChange(name) end
   end
   function game.sendLate() -- the events of all changes once more
     local names = copy(late)
@@ -106,14 +115,18 @@ function world.addSettings(game, globals, saved, onChange)
   globals.C_CVar = strict("C_CVar", {
     GetCVar = function(name)
       table.insert(game.asked, name)
+      if name == "rotateMinimap" then game.callMap("GetCVar") end
       return game.getSetting(find(name))
     end,
     GetCVarBool = function(name) return game.getSetting(find(name)) == "1" end,
     GetCVarDefault = function(name) return DEFAULTS[find(name)] end,
     SetCVar = function(name, value)
       name = find(name)
-      assert(name ~= "SoftTargetIconInteract", "the addon changes a setting that it does not borrow")
+      assert(not IS_READ_ONLY[name], "the addon changes a setting that it does not borrow")
       assert(type(value) == "string", "a setting is a text")
+      if name == "rotateMinimap" then
+        return game.callMap("SetCVar", function() if settings[name] ~= value then game.set(name, value) end end)
+      end
       table.insert(game.writes, name .. " " .. value)
       if game.beforeWrite then game.beforeWrite(name, value, settings[name]) end
       if IS_PROTECTED[name] and globals.InCombatLockdown() then
@@ -157,22 +170,29 @@ local function addGathering(game, globals)
   game.direction = 0
   function globals.GetPlayerFacing() return game.direction end
 
-  -- What the game can mark on its minimap, a part of about 30 kinds. Some have no spell.
+  -- What the game can mark on its minimap, a part of about 30 kinds. Each is a spell or a filter, a number of
+  -- Enum.MinimapTrackingFilter (LuaEnum.lua:5630 of the dump, MinimapDocumentation.lua:298-318).
   local tracking = {
-    { name = "Auctioneer", type = "other", subType = -1 }, { name = "Find Fish", type = "spell", spellID = 43308 },
+    { name = "Auctioneer", type = "other", subType = -1, filterID = 0x1 },
+    { name = "Find Fish", type = "spell", spellID = 43308 },
     { name = "Find Herbs", type = "spell", spellID = 2383 }, { name = "Find Herbs", type = "spell", spellID = 8387 },
     { name = "Find Minerals", type = "spell", spellID = 2580 },
     { name = "Find Minerals", type = "spell", spellID = 8388 },
-    { name = "Track Humanoids", type = "spell", spellID = 5225 }, { name = "Mailbox", type = "other", subType = -1 },
+    { name = "Track Humanoids", type = "spell", spellID = 5225 },
+    { name = "Mailbox", type = "other", subType = -1, filterID = 0x40 },
+    { name = "Quests", type = "other", subType = -1, filterID = 0x10000, active = true }, -- on at first: the default
+    -- of minimapTrackedInfov4 is 2162728, which has 0x10000 in it (CVars.lua:1056 of the dump)
   }
-  globals.C_Minimap = strict("C_Minimap", {
+  game.tracking = tracking
+  globals.C_Minimap = {
     GetNumTrackingTypes = function() return #tracking end,
     GetTrackingInfo = function(index)
       local info = copy(assert(tracking[index], "the addon asks for a kind of tracking that does not exist"))
       info.texture, info.subType, info.active = 1, info.subType or 0, info.active or false
+      info.filterID = nil
       return info
     end,
-  })
+  }
   function game.track(name, isActive) -- a spell by its number, or anything else by its name
     for _, info in ipairs(tracking) do
       if info.spellID == name or info.name == name then info.active = isActive end
@@ -255,6 +275,403 @@ local function addGathering(game, globals)
   globals.C_Item.GetItemInfoInstant = function(item)
     local classes = assert(ITEMS[item], "an item that this test does not know")
     return item, "Weapon", "", "INVTYPE_2HWEAPON", 1, classes[1], classes[2]
+  end
+end
+
+-- The minimap with all that hangs on it. Read in the client's source, build 71619, below Interface/AddOns/:
+--   MX, MM: Blizzard_Minimap/Mainline/Minimap.xml and .lua. MC: Blizzard_Minimap/Camelot/Minimap.lua
+--   EM: Blizzard_EditMode/Shared/. Docs/: Blizzard_APIDocumentationGenerated/. Dump: the client dump
+-- "Measured" is by others in the game, see research.md. "Assumed" stands where nothing was found.
+-- What the addon does wrong goes into game.mistakes and stops the test at the next event, also if the addon catches
+-- the error: it writes a field of a part, hooks it or gives it a script, hides it, gives it another parent or a scale,
+-- changes anything of the cluster, the container or the button with the name of the zone, sets an alpha that is neither
+-- 0 nor the player's, a zoom that does not exist, or what the character tracks, or makes a call that the game refuses.
+-- game.failAt: the number of the call that raises an error, counted by game.calls from the login on, and
+--   game.failsAfter whether it does so only after it has worked. game.fails: [name of a call] = true to fail each time.
+--   game.raised: how many errors came of that, and game.plannedErrors how many the addon has told of
+-- game.hooks: [name of a method] = what another addon does after each call of it on the map
+-- game.hidesAnchor, game.usesHybridMap, game.isInterfaceHidden: true or nil. game.tellsZoomAtOnce: whether
+--   MINIMAP_UPDATE_ZOOM comes inside SetZoom. By the docs it is a UniqueEvent, so later and only once
+--   (MinimapDocumentation.lua:277-282).
+local function addMinimap(game, globals, disk, uiParent, after)
+  game.mistakes, game.fails, game.hooks = {}, {}, {}
+  game.calls, game.raised, game.plannedErrors = 0, 0, 0
+  local PLANNED = "a planned error"
+  local function complain(text)
+    table.insert(game.mistakes, text)
+    error(text, 3)
+  end
+  function game.checkMistakes()
+    if game.mistakes[1] then error(table.concat(game.mistakes, "\n"), 2) end
+  end
+  -- The addon hands on what it has caught.
+  function globals.geterrorhandler()
+    return function(message)
+      if tostring(message):find(PLANNED, 1, true) then
+        game.plannedErrors = game.plannedErrors + 1
+      else
+        table.insert(game.mistakes, "an error of the addon: " .. tostring(message))
+      end
+    end
+  end
+  -- Counts a call of the addon, and lets it fail if the test wants that. act: what it does, nil for nothing
+  function game.callMap(name, act)
+    game.calls = game.calls + 1
+    local fails = game.failAt == game.calls or game.fails[name]
+    if fails then game.raised = game.raised + 1 end
+    if fails and not game.failsAfter then error(PLANNED .. " in " .. name, 0) end
+    local results = { (act or function() end)() }
+    if fails then error(PLANNED .. " in " .. name, 0) end
+    return unpack(results)
+  end
+
+  -- The parts. The state of each is kept apart, because the addon may not write a field.
+  local states, methods = {}, {}
+  -- flags: what it is like at first. key: how its parent names it, nil if it does not
+  local function newPart(label, parent, flags, key)
+    local part = setmetatable({}, {
+      __index = function(self, name)
+        local state = states[self]
+        if state.keys[name] then return state.keys[name] end
+        if methods[name] then return methods[name] end
+        complain(("the addon reads %s.%s"):format(label, tostring(name)))
+      end,
+      __newindex = function(_, name) complain(("the addon writes %s.%s"):format(label, tostring(name))) end,
+    })
+    local state = { label = label, parent = parent, keys = {}, children = {}, points = {}, alpha = 1, scale = 1,
+      isShown = true, width = 10, height = 10, mouse = {} }
+    for name, value in pairs(flags or {}) do state[name] = value end
+    state.ownAlpha = state.alpha
+    states[part] = state
+    if states[parent] then
+      table.insert(states[parent].children, part)
+      if key then states[parent].keys[key] = part end
+    end
+    return part
+  end
+  -- A frame is protected if it is so itself, and also if a protected one is its child or hangs on it, for as long as
+  -- that is so (wiki, API ScriptRegion IsProtected). Measured: false for the map and its container, true for the
+  -- cluster. What makes the cluster so nobody has found.
+  local function isProtected(part)
+    if states[part].isProtected then return true end
+    for other, state in pairs(states) do
+      local hangsOnIt = state.parent == part or state.points[1] and state.points[1][2] == part
+      if hangsOnIt and isProtected(other) then return true end
+    end
+    return false
+  end
+  local function isRefused(part) return globals.InCombatLockdown() and isProtected(part) end
+
+  local function addReader(name, read)
+    methods[name] = function(self, ...)
+      local arguments = { ... }
+      return game.callMap(name, function() return read(states[self], unpack(arguments)) end)
+    end
+  end
+  -- Marked with IsProtectedFunction in Docs/SimpleScriptRegionResizingAPIDocumentation.lua:135, 22, 163 and
+  -- SimpleScriptRegionAPIDocumentation.lua:73, 95, 631, 642. FailureMode "ReturnNothing": UISharedDocumentation.lua:45.
+  -- The game tells the player about it, ADDON_ACTION_BLOCKED (Blizzard_Game/Mainline/EventRouting.lua:2), so here it
+  -- counts as a mistake too. Measured: the map can be moved in a fight as long as nothing protected is on it.
+  local PROTECTED = {}
+  for _, name in ipairs({ "SetPoint", "ClearAllPoints", "SetSize", "EnableMouse", "EnableMouseWheel",
+    "SetMouseClickEnabled", "SetMouseMotionEnabled" }) do
+    PROTECTED[name] = true
+  end
+  local map -- the minimap itself
+  local function addWriter(name, write)
+    methods[name] = function(self, ...)
+      local state, arguments = states[self], { ... }
+      if state.isReadOnly then complain(("the addon calls %s on %s"):format(name, state.label)) end
+      if state.isForbidden then error("Attempted to access forbidden object from code tainted by an AddOn", 0) end
+      return game.callMap(name, function()
+        if PROTECTED[name] and isRefused(self) then
+          table.insert(game.mistakes, ("the game refuses %s on %s, and tells the player"):format(name, state.label))
+          return
+        end
+        write(state, unpack(arguments))
+        if self == map and game.hooks[name] then game.hooks[name](unpack(arguments)) end
+      end)
+    end
+  end
+
+  -- What asks: Docs/SimpleScriptRegionResizingAPIDocumentation.lua:52, 65, SimpleScriptRegionAPIDocumentation.lua:276,
+  -- 323, 454, 480, 527, 540, SimpleFrameAPIDocumentation.lua:276, 323, 381, 509, 915, 969,
+  -- SimpleObjectAPIDocumentation.lua:34. Size and anchor are hidden together ("SecretWhenAnchoringSecret").
+  -- A forbidden frame raises an error at whatever an addon calls (SimpleFrameScriptObjectAPIDocumentation.lua:242).
+  -- Assumed: GetChildren returns hidden and forbidden frames too.
+  addReader("GetNumPoints", function(state) return #state.points end)
+  addReader("GetPoint", function(state, index)
+    if state == states[map] and game.hidesAnchor then return HIDDEN, HIDDEN, HIDDEN, HIDDEN_NUMBER, HIDDEN_NUMBER end
+    if state.points[index] then return unpack(state.points[index]) end
+  end)
+  addReader("GetWidth", function(state)
+    return state == states[map] and game.hidesAnchor and HIDDEN_NUMBER or state.width
+  end)
+  addReader("GetSize", function(state) return state.width, state.height end)
+  addReader("GetParent", function(state) return state.parent end)
+  addReader("GetAlpha", function(state) return state.alpha end)
+  addReader("IsShown", function(state) return state.isShown end)
+  local function isVisible(part)
+    if part == uiParent then return not game.isInterfaceHidden end
+    return states[part].isShown and isVisible(states[part].parent)
+  end
+  addReader("IsVisible", function(state) return isVisible(state.part) end)
+  local function getScale(part)
+    if part == uiParent then return uiParent:GetEffectiveScale() end
+    return states[part].scale * getScale(states[part].parent)
+  end
+  addReader("GetEffectiveScale", function(state) return getScale(state.part) end)
+  addReader("IsProtected", function(state) return isProtected(state.part), state.isProtected or false end)
+  for name, key in pairs({ IsMouseClickEnabled = "click", IsMouseMotionEnabled = "motion",
+    IsMouseWheelEnabled = "wheel" }) do
+    addReader(name, function(state)
+      if state.isForbidden then error("Attempted to access forbidden object from code tainted by an AddOn", 0) end
+      return state.mouse[key] or false
+    end)
+  end
+  addReader("GetNumChildren", function(state) return #state.children end)
+  addReader("GetChildren", function(state) return unpack(state.children) end)
+
+  addWriter("SetPoint", function(state, point, other, otherPoint, x, y)
+    if not other or type(x) ~= "number" or type(y) ~= "number" then complain("SetPoint without all of its values") end
+    for _, known in ipairs(state.points) do
+      -- Takes the place of the one before (wiki, the example of API ScriptRegionResizing SetPoint). If that were not
+      -- so, the addon would find two of them and give the map back. game.keepsPoints: true to try that
+      if known[1] == point and not game.keepsPoints then
+        known[2], known[3], known[4], known[5] = other, otherPoint, x, y
+        return
+      end
+    end
+    table.insert(state.points, { point, other, otherPoint, x, y })
+  end)
+  addWriter("ClearAllPoints", function(state) state.points = {} end)
+  addWriter("SetSize", function(state, width, height) state.width, state.height = width, height end)
+  addWriter("SetAlpha", function(state, alpha)
+    if alpha ~= 0 and alpha ~= state.ownAlpha then complain(("an alpha of %s for %s"):format(alpha, state.label)) end
+    state.alpha = alpha
+  end)
+  addWriter("EnableMouse", function(state, isOn) state.mouse.click, state.mouse.motion = isOn, isOn end)
+  addWriter("SetMouseClickEnabled", function(state, isOn) state.mouse.click = isOn end)
+  addWriter("SetMouseMotionEnabled", function(state, isOn) state.mouse.motion = isOn end)
+  addWriter("EnableMouseWheel", function(state, isOn) state.mouse.wheel = isOn end)
+  for _, name in ipairs({ "Hide", "Show", "SetShown", "SetParent", "SetScale", "SetScript", "HookScript",
+    "RegisterEvent", "SetMaskTexture", "SetFrameLevel", "SetFrameStrata" }) do
+    methods[name] = function(self) complain(("the addon calls %s on %s"):format(name, states[self].label)) end
+  end
+
+  -- MX:3, 24, 47-52, 56-62, 65-70, 71, 86, 101-104, 128, 274, 287-291. The cluster only has the function of Edit
+  -- Mode that reads (EM EditModeSystemTemplates.lua:483-502). Assumed: a Button takes the mouse without being told, and
+  -- a frame with a script for the wheel (MX:280) takes that too.
+  local MOUSE, NO_MOUSE = { click = true, motion = true }, {}
+  local cluster = newPart("MinimapCluster", uiParent, { isReadOnly = true, isProtected = true, mouse = MOUSE })
+  local zoneText = newPart("ZoneTextButton", cluster, { isReadOnly = true, mouse = copy(MOUSE) }, "ZoneTextButton")
+  -- MC:31-60 gives it the size of the art, which is the same whether the map turns or not (Dump AtlasInfo.lua:15010,
+  -- 15014 or 15029, 15033). Which of the two sheets the client takes is assumed.
+  local container = newPart("MinimapContainer", cluster, { isReadOnly = true, width = 253, height = 253 },
+    "MinimapContainer")
+  states[container].points[1] = { "TOP", cluster, "TOP", 10, -30 }
+  map = newPart("Minimap", container, { width = 198, height = 198,
+    mouse = { click = true, motion = true, wheel = true } }, "Minimap")
+  states[map].points[1] = { "CENTER", container, "CENTER", 0, 0 }
+  local coordinates = newPart("PlayerCoords", container, { width = 90, mouse = NO_MOUSE }, "PlayerCoords")
+  states[coordinates].points[1] = { "BOTTOM", map, "BOTTOM", 0, -18 }
+  newPart("ZoomHitArea", map, { width = 40, height = 40, mouse = copy(MOUSE) }, "ZoomHitArea")
+  newPart("ZoomIn", map, { isShown = false, mouse = copy(MOUSE) }, "ZoomIn")
+  newPart("ZoomOut", map, { isShown = false, mouse = copy(MOUSE) }, "ZoomOut")
+  local backdrop = newPart("MinimapBackdrop", map, { width = 253, height = 253, mouse = {} })
+  newPart("ExpansionLandingPageMinimapButton", backdrop, { isShown = false, mouse = copy(MOUSE) })
+  newPart("ExternalEventURLButton", backdrop, { isShown = false, mouse = copy(MOUSE) }, "ExternalEventURLButton")
+  -- Blizzard_QueueStatusFrame/Mainline/QueueStatusFrame.xml:136, its place in
+  -- Blizzard_EditMode/Camelot/EditModePresetLayoutConstants.lua:68-73
+  local eye = newPart("QueueStatusButton", uiParent, { width = 45, height = 45, mouse = copy(MOUSE) })
+  states[eye].points[1] = { "CENTER", map, "CENTER", -68, -68 }
+  for part, state in pairs(states) do state.part = part end
+
+  -- The zoom: one for each kind (measured), which the game keeps in two settings (Dump CVars.lua:1052, 1059). That
+  -- these follow at once is assumed. The addon does not read them.
+  local ZOOMS = { outside = "minimapZoom", inside = "minimapInsideZoom" }
+  local kind = "outside"
+  local dots, draws, isTold = 1, 0, true
+  local settings
+  local function getZoom() return tonumber(settings[ZOOMS[kind]]) end
+  local function tellZoom()
+    if game.tellsZoomAtOnce then return game.fire("MINIMAP_UPDATE_ZOOM") end
+    if not isTold then return end
+    isTold = false
+    after(0, function()
+      isTold = true
+      game.fire("MINIMAP_UPDATE_ZOOM")
+    end)
+  end
+  -- Docs/MinimapFrameAPIDocumentation.lua:24, 37, 301, 131. Measured: six levels, and no event if nothing changes
+  addReader("GetZoom", function() return getZoom() end)
+  addReader("GetZoomLevels", function() return 6 end)
+  addWriter("SetZoom", function(_, zoom)
+    if type(zoom) ~= "number" or zoom < 0 or zoom > 5 or zoom % 1 ~= 0 then complain("a zoom of " .. tostring(zoom)) end
+    if zoom == getZoom() then return end
+    settings[ZOOMS[kind]], draws = tostring(zoom), draws + 1
+    tellZoom()
+  end)
+  addWriter("SetIconScale", function(_, scale) dots = scale end) -- nothing tells the present one
+  -- The character goes in or out: IsIndoors turns first, and up to 0.1 seconds later comes the event, and with it the
+  -- other zoom (measured).
+  local wantedKind = "outside"
+  function globals.IsIndoors() return game.callMap("IsIndoors", function() return wantedKind == "inside" end) end
+  function game.goInside(isInside, hasGap)
+    wantedKind = isInside and "inside" or "outside"
+    local function change()
+      if kind == wantedKind then return end
+      kind = wantedKind
+      game.fire("MINIMAP_UPDATE_ZOOM")
+    end
+    if hasGap then after(0.1, change) else change() end
+  end
+  function game.zoom(level) -- the player, with the wheel or a key
+    if level == getZoom() then return end
+    settings[ZOOMS[kind]] = tostring(level)
+    tellZoom()
+  end
+
+  -- Docs/MinimapDocumentation.lua:88, 234, 245. That the filter reads as set at once, and that its event comes for a
+  -- filter too, is assumed. The event is a UniqueEvent (:271-276). At it the game's menu notes for itself what is on,
+  -- and sets it once more (MM:881-918, 51-55). That this sends no event again follows from it: it would never end.
+  local isTrackingTold = true
+  globals.C_Minimap.GetTrackingFilter = function(index)
+    return game.callMap("GetTrackingFilter", function()
+      return { spellID = game.tracking[index].spellID, filterID = game.tracking[index].filterID }
+    end)
+  end
+  globals.C_Minimap.SetTracking = function(index, isOn)
+    return game.callMap("SetTracking", function()
+      local info = game.tracking[index]
+      if info.filterID ~= 0x10000 or type(isOn) ~= "boolean" then complain("the addon changes what is tracked") end
+      if info.active == isOn then return end
+      info.active = isOn
+      if not isTrackingTold then return end
+      isTrackingTold = false
+      after(0, function()
+        isTrackingTold = true
+        game.fire("MINIMAP_UPDATE_TRACKING")
+      end)
+    end)
+  end
+  globals.C_Minimap.ShouldUseHybridMinimap = function() return game.usesHybridMap or false end -- asked in MM:236 too
+  local questFilter = game.tracking[#game.tracking]
+  questFilter.active = disk.hasQuestAreas
+
+  -- rotateMinimap: CVAR_UPDATE is a SynchronousEvent (Docs/ConsoleDocumentation.lua:176), so inside SetCVar the game
+  -- sets the size of the first two and the level of the last one (Blizzard_SharedXMLBase/CvarUtil.lua:132-143,
+  -- MC:31-60, 95-99). It runs in the call of the addon, so what is protected is refused.
+  local function updateConfig()
+    for _, part in ipairs({ container, backdrop, zoneText }) do
+      if isRefused(part) then
+        table.insert(game.mistakes, "the game refuses its own change of " .. states[part].label .. " in our call")
+      end
+    end
+  end
+  function game.onMapSetting(name) if name == "rotateMinimap" then updateConfig() end end
+  function game.useSettings(used) settings = used end
+
+  -- Edit Mode writes size, dots and turning at each login, because all of it counts as changed then
+  -- (EM EditModeSystemTemplates.lua:215-224, 385-407, 1799-1838), and later only what the player changes. The size is
+  -- the scale of the container, and it never moves the map in it (MM:418-433). The eye follows the size
+  -- (Blizzard_QueueStatusFrame/Camelot/QueueStatusFrameOverrides.lua:13-36).
+  local layout
+  methods.GetSettingValue = function(self, setting)
+    if self ~= cluster then complain("GetSettingValue of something else than the cluster") end
+    return game.callMap("GetSettingValue", function()
+      if setting ~= 3 then complain("the addon asks for another setting of Edit Mode") end
+      return layout and layout.dots or 0
+    end)
+  end
+  function game.useLayout(changes)
+    layout = layout or {}
+    for name, value in pairs(changes) do
+      if layout[name] ~= value then
+        layout[name], disk.layout[name] = value, value
+        if name == "size" then
+          states[container].scale = value / 100
+          if states[eye].points[1][2] == map then
+            states[eye].points[1][4], states[eye].points[1][5] = -68 * value / 100, -68 * value / 100
+          end
+        elseif name == "dots" then
+          dots = value / 100
+        else
+          game.set("rotateMinimap", value and "1" or "0")
+        end
+      end
+    end
+  end
+  function game.openEditMode()
+    -- EM EditModeManager.lua:98-106. Each listener runs on its own, also if one raises an error
+    -- (Blizzard_SharedXMLBase/CallbackRegistry.lua:184-214).
+    globals.EventRegistry:TriggerEvent("EditMode.Enter")
+  end
+
+  globals.Minimap, globals.MinimapCluster, globals.MinimapBackdrop, globals.QueueStatusButton = map, cluster, backdrop,
+    eye
+  globals.hooksecurefunc = function(target)
+    local isOfMap = states[target] or type(target) == "string" and target:find("[Mm]inimap")
+    if isOfMap then complain("the addon hooks something of the minimap") end
+  end
+
+  -- For the test. It looks at the parts and changes them without a call that counts.
+  game.map = { map = map, container = container, eye = eye, backdrop = backdrop, coordinates = coordinates,
+    zoneText = zoneText }
+  function game.stateOf(part) return states[part] end
+  -- A part of another addon that hangs on the map, or on its backdrop. flags: as in newPart, mouse is a list of words
+  function game.addPart(label, flags, parent)
+    local mouse = {}
+    for _, word in ipairs(flags.mouse or {}) do mouse[word] = true end
+    flags.mouse = mouse
+    local part = newPart(label, parent or map, flags)
+    states[part].part = part
+    return part
+  end
+  -- Another addon, or the player, puts the map somewhere. values: point and size, alpha, and what takes the mouse
+  function game.placeMap(values)
+    local state = states[map]
+    state.points = values.points or state.points
+    state.width, state.height = values.width or state.width, values.height or state.height
+    state.alpha = values.alpha or state.alpha
+    state.mouse = values.mouse and copy(values.mouse) or state.mouse
+  end
+  function game.copyMap() -- what such an addon finds and puts back later
+    local state = states[map]
+    local points = {}
+    for index, point in ipairs(state.points) do points[index] = { unpack(point) } end
+    return { points = points, width = state.width, height = state.height, alpha = state.alpha,
+      mouse = copy(state.mouse) }
+  end
+  function game.getDots() return dots end
+  function game.getDraws() return draws end
+  -- All of it as a text, one line for each part, for comparing
+  function game.describeMap()
+    local lines = {}
+    for part, state in pairs(states) do
+      local words = { state.label, "size", state.width, state.height, "alpha", state.alpha, "scale", state.scale,
+        state.isShown and "shown" or "hidden" }
+      for _, key in ipairs({ "click", "motion", "wheel" }) do if state.mouse[key] then table.insert(words, key) end end
+      for _, point in ipairs(state.points) do
+        table.insert(words, ("at %s %s %s %g %g"):format(point[1], point[2] == uiParent and "UIParent"
+          or states[point[2]].label, point[3], point[4], point[5]))
+      end
+      table.insert(words, "in " .. (states[state.parent] and states[state.parent].label or "UIParent"))
+      table.insert(lines, table.concat(words, " "))
+      assert(states[part] == state)
+    end
+    table.sort(lines)
+    table.insert(lines, ("zoom %s outside, %s inside, dots %g, turning %s, quest areas %s"):format(settings.minimapZoom,
+      settings.minimapInsideZoom, dots, settings.rotateMinimap, tostring(questFilter.active)))
+    return table.concat(lines, "\n")
+  end
+  function game.saveMap() disk.hasQuestAreas = questFilter.active end
+  -- The game does not move the map at a loading screen (MM:228-251, searched in the whole source). After a login or a
+  -- reload it is a new one in its place, because nothing of it is saved but what is in disk.
+  function game.loadScreen()
+    game.fire("PLAYER_LEAVING_WORLD")
+    game.pass(2)
+    game.fire("PLAYER_ENTERING_WORLD", false, false)
   end
 end
 
@@ -500,7 +917,7 @@ function world.login(disk, character)
   local bagWindow = standIns.newBagWindow("bag window", { IsVisible = function() return false end })
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = getType, tonumber = tonumber, select = select, unpack = unpack,
-    table = table, math = math,
+    table = table, math = math, pcall = pcall, error = error,
     CreateFrame = createFrame, UIParent = uiParent, GetTime = getTime, GetFontInfo = getFontInfo,
     C_Timer = strict("C_Timer", { After = after }),
     UISpecialFrames = {}, SlashCmdList = {}, NORMAL_FONT_COLOR = GOLD,
@@ -523,6 +940,8 @@ function world.login(disk, character)
     Enum = strict("Enum", {
       ItemClass = { Weapon = 2, Key = 13 }, ItemWeaponSubclass = { Fishingpole = 20 },
       TooltipDataType = { Item = 0, Object = 4 },
+      EditModeMinimapSetting = { HeaderUnderneath = 0, RotateMinimap = 1, Size = 2, IconScale = 3 },
+      MinimapTrackingFilter = { QuestPOIs = 0x10000 }, -- LuaEnum.lua:2872, 5630 of the dump
     }),
     C_Item = { GetItemClassInfo = standIns.getItemClassInfo },
     TooltipDataProcessor = { AddTooltipPostCall = doNothing }, hooksecurefunc = doNothing,
@@ -584,9 +1003,14 @@ function world.login(disk, character)
   end
 
   world.addProfessions(game, globals)
-  local settings, late = world.addSettings(game, globals, disk.settings, updatePlate)
+  local settings, late = world.addSettings(game, globals, disk.settings, function(name)
+    updatePlate()
+    game.onMapSetting(name)
+  end)
   addGathering(game, globals)
-  globals.C_Item = strict("C_Item", globals.C_Item)
+  addMinimap(game, globals, disk, uiParent, after)
+  game.useSettings(settings)
+  globals.C_Item, globals.C_Minimap = strict("C_Item", globals.C_Item), strict("C_Minimap", globals.C_Minimap)
 
   -- Loading
 
@@ -614,6 +1038,7 @@ function world.login(disk, character)
       local heard = frame.events[event]
       if heard == true or heard and rawequal(heard, unit) then frame.scripts.OnEvent(frame, event, ...) end
     end
+    game.checkMistakes()
   end
   -- Lets time pass, in steps of a tenth of a second
   function game.pass(seconds)
@@ -621,6 +1046,7 @@ function world.login(disk, character)
       game.now = game.now + 0.1
       callBack()
       endMotions()
+      game.checkMistakes()
     end
   end
   function game.setTextScale(scale)
@@ -643,19 +1069,26 @@ function world.login(disk, character)
   function game.logout()
     game.fire("PLAYER_LOGOUT")
     disk.saved, disk.settings, disk.late = copy(globals.BaggregateDB), copy(settings), late
+    disk.savedCharacter = copy(globals.BaggregateCharacterDB)
+    game.saveMap()
   end
   function game.crash(losesSettings)
-    if not losesSettings then disk.settings = copy(settings) end
+    if not losesSettings then
+      disk.settings = copy(settings)
+      game.saveMap()
+    end
     disk.late = {}
   end
 
-  globals.BaggregateDB = copy(disk.saved)
+  globals.BaggregateDB, globals.BaggregateCharacterDB = copy(disk.saved), copy(disk.savedCharacter)
   game.fire("ADDON_LOADED", "Baggregate")
   for _, name in ipairs(disk.late) do game.fire("CVAR_UPDATE", name, settings[name]) end -- of the logout before
   disk.late = {}
   game.fire("PLAYER_LOGIN")
   game.fire("PLAYER_ENTERING_WORLD", false, true)
+  game.useLayout(copy(disk.layout)) -- EDIT_MODE_LAYOUTS_UPDATED. When it comes is assumed: before our 5 seconds end
   function game.getSaved() return globals.BaggregateDB end
+  function game.getSavedOfCharacter() return globals.BaggregateCharacterDB end
   return game
 end
 
