@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baggregate: add-skill-to-beam, mockup to try</title>
+<style>
+/* One CSS pixel is one UI unit, except in a picture that is wider than the window. */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 20px 48px; max-width: 1500px; background: #ece7df; color: #2a2520; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 20px; margin: 0 0 2px; } p { margin: 0 0 10px; max-width: 980px; }
+section { margin-top: 40px; }
+.warn { background: #fff; border-left: 4px solid #b0701a; padding: 10px 14px; margin: 12px 0 0; max-width: none; }
+.deal { display: flex; gap: 26px; margin-top: 16px; } .deal div { flex: 1; background: #fff; border-radius: 6px; padding: 12px 16px; } .deal h3 { font-size: 15px; margin: 0 0 4px; } .deal ul { margin: 0; padding-left: 18px; } .deal li { margin: 3px 0; }
+.stage { background: #3f4a41; border-radius: 6px; padding: 14px; display: flex; flex-wrap: wrap; gap: 24px 16px; align-items: flex-start; } .stage + .stage { margin-top: 12px; }
+.stage.scene { display: block; max-width: 1393px; }
+#screen { overflow: hidden; } #screen.real { overflow-x: auto; } #live { width: 100%; aspect-ratio: 1365 / 768; } #screen.real #live { width: 1365px; max-width: none; }
+figure { margin: 0; max-width: 100%; } canvas { display: block; max-width: 100%; }
+figcaption { font: 600 13px/1.35 system-ui, sans-serif; color: #fff; margin-top: 8px; }
+figcaption small { font-weight: 400; font-size: 12px; display: block; color: #e6e9e2; }
+.guess { font-style: normal; color: #ffd98a; }
+.pair { display: flex; gap: 8px; align-items: flex-start; } .stack { display: flex; flex-direction: column; gap: 6px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 10px; align-items: center; font: 600 13px system-ui, sans-serif; }
+.controls span { display: inline-flex; gap: 4px; align-items: center; }
+.controls button { font: inherit; padding: 5px 10px; border: 1px solid #a79f92; background: #fff; color: #2a2520; border-radius: 4px; cursor: pointer; }
+.controls button[aria-pressed=true] { background: #2a4d63; border-color: #2a4d63; color: #fff; }
+.far-near { max-width: 1365px; margin: 12px 14px; } .far-near output { font: 700 22px system-ui, sans-serif; }
+.far-near input { display: block; width: 100%; margin: 6px 0 2px; accent-color: #2a4d63; }
+.far-near label { display: block; margin-top: 10px; font-weight: 600; }
+#says { min-height: 66px; background: #fff; padding: 10px 14px; margin: 10px 0 0; max-width: 1393px; font-size: 15px; }
+.size { display: flex; gap: 12px; align-items: center; margin: 0 0 10px; min-height: 30px; } .size p { margin: 0; font-weight: 400; }
+.gray canvas { filter: grayscale(1); }
+.over { position: relative; width: 920px; max-width: 100%; } .controls input[type=color] { width: 34px; height: 28px; padding: 1px; } .over button { position: absolute; border: 0; padding: 0; background: none; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid #27bfff; }
+.col { display: flex; flex: 1 1 290px; flex-wrap: wrap; gap: 22px 16px; }
+.notes li { margin: 4px 0; max-width: 1000px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Baggregate: skill, color and an arrow for the light beam</h1>
+  <p>Change <code>add-skill-to-beam</code>. The light beam says which skill a herb or vein needs and which you have, takes a color of your choice, and an arrow helps you to find it. If you have the addon GatherMate2, the arrow and the radar use its places too. The exact numbers are in <code>build-sheet.md</code>, the sources in <code>research.md</code>. One pixel here is one unit of the interface. Only a picture that is wider than your window is shrunk. The large scene, a whole Full HD screen, says by how much, and a button shows it in real size.</p>
+  <p class="warn"><b>This is an approximation, drawn by hand.</b> The game's world, art and fonts look different. Nothing of this change was tried in the game. What is only a guess is marked <b>Guess</b> beside the picture. Cyan lines and words are notes of this page and never appear in the game.</p>
+  <div class="deal">
+    <div><h3>What you get</h3><ul>
+      <li><b>Skill:</b> "Mining 43, needs 1" under the name. A small arrow up: this one can still give you a point.</li>
+      <li><b>Too hard:</b> gray light, a lock in the sign, and a line that begins with "Needs". You see it without reading.</li>
+      <li><b>Color:</b> five that work on every ground, or one of your own.</li>
+      <li><b>Arrow:</b> a switch, off at first. It helps when a beam has come and you don't see it.</li>
+      <li><b>GatherMate2:</b> its places get rings on the radar, and the arrow knows them on your first visit. Nothing to switch on.</li></ul></div>
+    <div><h3>What you don't get</h3><ul>
+      <li>An arrow that always points at the herb. It only knows the way to places where you gathered before, and to those of GatherMate2.</li>
+      <li>A line from you to the herb. The game doesn't let addons draw one.</li>
+      <li>Places of GatherMate2 beyond the border of your zone, or a copy of them. Without that addon they are gone.</li>
+      <li>The skill for a kind that nobody has looked up yet. Then only the name is there.</li></ul></div>
+  </div>
+</header>
+
+<section>
+  <h2>Try it</h2>
+  <p>Choose what grows there and drag your skill. Then put the herb behind you or beside the screen, and choose whether the place is known.</p>
+  <div class="far-near">
+    <output id="yards" for="skill distance"></output>
+    <label for="skill">Your skill, without the bonus</label>
+    <input id="skill" type="range" min="1" max="300" step="1" value="38">
+    <label for="distance">Distance</label>
+    <input id="distance" type="range" min="4" max="15" step="0.5" value="12">
+  </div>
+  <div class="controls" id="controls"></div>
+  <div class="controls size"><p id="size"></p><button type="button" id="real"></button></div>
+  <div class="stage scene"><div id="screen"><canvas id="live" role="img" aria-label="The scene in the game with the light beam"></canvas></div></div>
+  <p id="says" aria-live="polite"></p>
+</section>
+<main id="page"></main>
+
+<script>
+"use strict";
+const SHARP = Math.min(globalThis.devicePixelRatio || 1, 2); // pixels of the screen for one unit
+// ==== the camera: guesses, apart from the 90 degrees, which are the client's default (cameraFov) ====
+const W = 1365, H = 768, MID = W / 2, FOCUS = MID, HORIZON = 250; // FOCUS: 90 degrees across
+const BACK = 11.6, EYE = 4.9; // how far the camera is behind the character and above its feet, in yards
+const FULL_TO = 15; // yards. A ring nearer than that is not drawn, because the beam takes over
+
+const GOLD = [255, 209, 0], WHITE = [255, 255, 255], BLACK = [0, 0, 0], NOTE = "#5ff2ff";
+const hex = text => [1, 3, 5].map(at => parseInt(text.slice(at, at + 2), 16));
+const mix = (a, b, t) => a.map((value, index) => value + (b[index] - value) * t);
+const css = (c, a = 1) => `rgba(${c.map(Math.round).join(",")},${+a.toFixed(3)})`;
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const chance = (a, b, salt = 0) => { let t = Math.imul(a + 911, 374761393) + Math.imul(b + 577, 668265263) + Math.imul(salt + 3, 1274126177) | 0; t = Math.imul(t ^ t >>> 13, 1274126177); return ((t ^ t >>> 16) >>> 0) / 4294967296; };
+
+// ==== text, as wide as in the game: widths from the screenshots measured for the other mockups ====
+const LETTERS = { " ": 278, "\"": 355, "'": 191, "(": 333, ")": 333, ",": 278, "-": 333, ".": 278, ":": 278, "/": 278, A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611, c: 500, f: 278, i: 222, j: 222, k: 500, l: 222, m: 833, r: 333, s: 500, t: 278, v: 500, w: 722, x: 500, y: 500, z: 500 };
+const wide = (text, size) => [...text].reduce((sum, sign) => sum + (LETTERS[sign] ?? 580), 0) / 1000 * size * 1.1;
+const FONT = '"Friz Quadrata TT", "Friz Quadrata", Optima, Candara, "Gill Sans", sans-serif';
+// y: the base line. a: "l", "c" or "r"
+function say(c, text, x, y, o = {}) {
+  const size = o.size ?? 12, w = wide(text, size), left = o.a === "c" ? x - w / 2 : o.a === "r" ? x - w : x;
+  c.save(); c.font = `600 ${size}px ${FONT}`; c.textAlign = "left"; c.textBaseline = "alphabetic";
+  c.translate(left, y); c.scale(w / c.measureText(text).width, 1);
+  c.fillStyle = "#000"; c.fillText(text, 1, 1); c.fillStyle = o.color ?? "#fff"; c.fillText(text, 0, 0); c.restore();
+  return w;
+}
+function wrap(text, size, width) {
+  const lines = [];
+  text.split("\n").forEach(part => { let line = ""; part.split(" ").forEach(word => { const longer = line ? line + " " + word : word; if (wide(longer, size) > width && line) { lines.push(line); line = word; } else line = longer; }); lines.push(line); });
+  return lines;
+}
+
+// ==== shapes ====
+const shape = (c, points, fill) => { c.beginPath(); points.forEach(([x, y], index) => index ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); };
+const blob = (c, x, y, rx, ry, fill) => { c.beginPath(); c.ellipse(x, y, Math.max(rx, .3), Math.max(ry, .3), 0, 0, 7); c.fillStyle = fill; c.fill(); };
+const box = (c, x, y, w, h, fill) => { c.fillStyle = fill; c.fillRect(x, y, w, h); };
+const edge = (c, x, y, w, h, color, thick = 1) => { c.strokeStyle = color; c.lineWidth = thick; c.strokeRect(x + thick / 2, y + thick / 2, w - thick, h - thick); };
+const line = (c, points, color, thick, dash = []) => { c.beginPath(); points.forEach(([x, y], index) => index ? c.lineTo(x, y) : c.moveTo(x, y)); c.setLineDash(dash); c.strokeStyle = color; c.lineWidth = thick; c.lineCap = "round"; c.lineJoin = "round"; c.stroke(); c.setLineDash([]); };
+const down = (c, y0, y1, stops) => { const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach(([at, color]) => g.addColorStop(at, color)); return g; };
+const across = (c, x0, x1, stops) => { const g = c.createLinearGradient(x0, 0, x1, 0); stops.forEach(([at, color]) => g.addColorStop(at, color)); return g; };
+
+// ==== the land ====
+const land = (sky, peaks, near, far, tree, tuft, haze) => ({ sky, peaks: peaks.map(hex), near: hex(near), far: hex(far), tree: tree.map(hex), tuft: tuft.map(hex), haze: hex(haze) });
+const LANDS = {
+  meadow: land(["#6f9fc4", "#b9d0d6", "#e3e5d2"], ["#91a9b6", "#7f9a92"], "#59763a", "#98a87c", ["#33522b", "#4b7038", "#6a8d47"], ["#75994a", "#4c6b33", "#8cab5a"], "#a9b9ad"),
+  sand: land(["#7eb0d0", "#cfdcd5", "#f1e3c0"], ["#b49a80", "#c0a47c"], "#c49a5c", "#dcc395", ["#5d6b35", "#77853f", "#98a352"], ["#a58145", "#8f8a45", "#d7b679"], "#dccfb0"),
+  snow: land(["#8fb0c9", "#cfdde6", "#eef2f4"], ["#a9bccb", "#bccbd6"], "#dfe8ee", "#edf2f5", ["#33504a", "#4c6b62", "#dbe6ea"], ["#c3d1da", "#f7fafc", "#a9bac6"], "#dfe8ee"),
+  dusk: land(["#4a4f7d", "#a8718a", "#efb37c"], ["#6d5b7c", "#5f5a70"], "#4c5636", "#7d7565", ["#262f2a", "#3b4633", "#595c3c"], ["#626b3c", "#3c452c", "#7c7c4a"], "#94808a"),
+  night: land(["#0b1430", "#1a2a4d", "#2c4162"], ["#1b2a45", "#18263c"], "#16261f", "#22364a", ["#0b1716", "#12231f", "#1c332a"], ["#1f3529", "#11201a", "#2a4636"], "#1f3049"),
+};
+
+// The place is at 0, 0 of the world, the character d yards before it, a little to the left of the straight way.
+// o: d, kind, land, ground, yaw, grown, lake, town, trees (more of them), things (what else stands there)
+function look(o) {
+  const lat = 3.2 + .06 * o.d, px = o.at?.[0] ?? -lat, pz = o.at?.[1] ?? -Math.sqrt(Math.max(o.d * o.d - lat * lat, 1)), yaw = o.yaw ?? 0, sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const height = (x, z) => {
+    let h = .2 * Math.sin(x * .13 + 1.3) * Math.cos(z * .09) + 19 * smooth((z - 140) / 190) * (.75 + .25 * Math.sin(x * .021 + 2));
+    if (o.lake && z > -14 && z < 105) h = -.35;
+    return h;
+  };
+  const foot = height(px, pz), eye = Math.max(foot + EYE, height(px - sin * BACK, pz - cos * BACK) + 2.4);
+  const see = (x, z, h) => { const dx = x - px, dz = z - pz, depth = dx * sin + dz * cos + BACK, side = dx * cos - dz * sin, s = FOCUS / depth; return { x: MID + side * s, y: HORIZON + (eye - h) * s, s, depth }; };
+  const at = (side, depth) => { const ahead = depth - BACK; return [px + side * cos + ahead * sin, pz - side * sin + ahead * cos]; };
+  return { px, pz, foot, eye, height, see, at, isWater: (x, z) => o.lake && z > -14 && z < 105 };
+}
+
+function drawLand(c, o, part) {
+  const L = LANDS[o.land ?? "meadow"], v = look(o), hazy = (color, depth, most = .8) => mix(color, L.haze, most * (1 - Math.exp(-depth / 170)));
+  box(c, 0, 0, W, H, down(c, 0, HORIZON + 24, [[0, L.sky[0]], [.62, L.sky[1]], [1, L.sky[2]]]));
+  L.peaks.forEach((color, row) => { const top = []; for (let x = -20; x <= W + 20; x += 35) top.push([x, HORIZON - (row ? 34 : 62) + Math.sin(x * (row ? .011 : .007) + row * 2 + (o.yaw ?? 0) * 3) * (row ? 13 : 26) + Math.sin(x * .031 + row) * 7]); shape(c, [...top, [W + 20, H], [-20, H]], css(color)); });
+
+  const things = [], add = (depth, draw) => things.push({ depth, draw });
+  const inSight = (p, room) => p.depth > 5.5 && p.x > part.x - room && p.x < part.x + part.w + room;
+  for (let gx = -13; gx <= 13; gx++) for (let gz = -18; gz <= 12; gz++) { // trees, never on the way to the place
+    const x = gx * 16 + (chance(gx, gz, 1) - .5) * 13, z = gz * 16 + (chance(gx, gz, 2) - .5) * 13, way = z < 6 ? -(3.2 - .06 * z) : 0;
+    if (chance(gx, gz, 3) > .42 || Math.abs(x - way) < 11 + Math.max(0, -z) * .05 || v.isWater(x, z) || o.town && Math.abs(x) < 45 || (o.spots ?? []).some(spot => Math.hypot(spot.x - x, spot.z - z) < 9)) continue;
+    const p = v.see(x, z, v.height(x, z) - .2); if (inSight(p, 8 * p.s)) add(p.depth, () => tree(c, p.x, p.y, p.s, chance(gx, gz, 4), L.tree.map(color => hazy(color, p.depth))));
+  }
+  (o.trees ?? []).forEach(([x, z, size = 1], index) => { const p = v.see(x, z, v.height(x, z) - .2); add(p.depth, () => tree(c, p.x, p.y, p.s * size, .3 + index * .2, L.tree.map(color => hazy(color, p.depth)))); });
+  const [cx, cz] = v.at(0, 60);
+  for (let gx = -14; gx <= 14; gx++) for (let gz = -10; gz <= 16; gz++) { // light and dark patches
+    const ix = Math.round(cx / 13) + gx, iz = Math.round(cz / 13) + gz, x = ix * 13 + chance(ix, iz, 5) * 11, z = iz * 13 + chance(ix, iz, 6) * 11, r = 3 + 5 * chance(ix, iz, 7);
+    const p = v.see(x, z, v.height(x, z)), a = v.see(x, z - r * .6, v.height(x, z - r * .6)), b = v.see(x, z + r * .6, v.height(x, z + r * .6));
+    if (a.depth < 5.5 || !inSight(p, r * p.s)) continue;
+    const light = chance(ix, iz, 8) > .5, wet = v.isWater(x, z);
+    add(a.depth, () => blob(c, p.x, (a.y + b.y) / 2, r * p.s, Math.max(.5, (a.y - b.y) / 2), css(wet ? WHITE : light ? L.tuft[2] : L.tuft[1], (wet ? .07 : .26) * Math.exp(-p.depth / 190))));
+  }
+  const [nx, nz] = v.at(0, 24);
+  for (let gx = -24; gx <= 24; gx++) for (let gz = -14; gz <= 18; gz++) { // grass
+    const ix = Math.round(nx / 1.7) + gx, iz = Math.round(nz / 1.7) + gz, x = (ix + chance(ix, iz, 9)) * 1.7, z = (iz + chance(ix, iz, 10)) * 1.7;
+    if (o.town || v.isWater(x, z) || chance(ix, iz, 12) > .7) continue;
+    const p = v.see(x, z, v.height(x, z)), s = p.s * (.3 + .4 * chance(ix, iz, 11)); if (p.depth > 44 || !inSight(p, 20)) continue;
+    add(p.depth, () => { const lean = chance(ix, iz, 13) - .5; [-1, 0, 1].forEach(side => line(c, [[p.x + side * s * .12, p.y], [p.x + side * s * .42 + lean * s * .3, p.y - s * (side ? .62 : .9)]], css(hazy(L.tuft[side + 1], p.depth), .85), clamp(s * .09, .6, 2.4))); });
+  }
+  const put = (x, z, draw) => { const p = v.see(x, z, v.height(x, z)); if (p.depth > 5.5) add(p.depth, () => draw(p)); };
+  if (!o.spots && o.grown !== false) put(0, 0, p => NODES[kindOf(o).node ?? o.kind ?? "herb"](c, p.x, p.y, p.s, hazy, p.depth));
+  (o.things ?? []).forEach(([what, x, z]) => put(x, z, p => (NODES[what] ?? OTHERS[what])(c, p.x, p.y, p.s, hazy, p.depth)));
+
+  (o.spots ?? []).filter(spot => spot.up).forEach(spot => put(spot.x, spot.z, p => NODES[kindOf(spot).node ?? spot.kind](c, p.x, p.y, p.s, hazy, p.depth)));
+
+  things.sort((a, b) => b.depth - a.depth);
+  const columns = []; for (let x = Math.max(part.x - 10, -10); x < part.x + part.w + 62; x += 52) columns.push(x);
+  const edgeAt = depth => columns.map(x => { const [wx, wz] = v.at((x - MID) * depth / FOCUS, depth), h = v.height(wx, wz); return [x, HORIZON + (v.eye - h) * FOCUS / depth]; });
+  let next = 0, far = edgeAt(430);
+  for (let depth = 430; depth > 5.6; depth /= 1.055) { // from far to near, so that hills hide what is behind them
+    const nearer = depth / 1.055, near = edgeAt(nearer), [mx, mz] = v.at(0, (depth + nearer) / 2), rise = (v.height(...v.at(0, depth + 1)) - v.height(...v.at(0, depth - 1))) / 2;
+    const wet = v.isWater(mx, mz), ground = o.town ? hex("#8a8072") : mix(L.near, L.far, 1 - Math.exp(-depth / 120)), color = wet ? mix(hex("#2f6480"), L.haze, .75 * (1 - Math.exp(-depth / 90))) : mix(ground, rise > 0 ? WHITE : BLACK, clamp(Math.abs(rise) * .55, 0, .34));
+    shape(c, [...far, ...near.map(([x, y], index) => [x, Math.max(y, far[index][1]) + 2]).reverse()], css(color)); far = near;
+    while (next < things.length && things[next].depth >= nearer) things[next++].draw();
+  }
+  while (next < things.length) things[next++].draw();
+  const you = v.see(v.px, v.pz, v.foot); hero(c, you.x, you.y, you.s);
+  return v;
+}
+
+function tree(c, x, y, s, seed, [dark, middle, light]) {
+  const h = (10.5 + 5 * seed) * s, r = (3.1 + 1.3 * seed) * s, lean = (seed - .5) * s;
+  if (s > 1.6) shape(c, [[x - .42 * s, y + .1 * s], [x - .2 * s + lean, y - h * .6], [x + .2 * s + lean, y - h * .6], [x + .45 * s, y + .1 * s]], css(mix(dark, [92, 66, 44], .6)));
+  const crown = [[0, -.5, 1.02], [-.72, -.52, .7], [.74, -.55, .72], [-.38, -.76, .78], [.42, -.78, .74], [0, -.9, .62]];
+  crown.forEach(([dx, dy, k]) => blob(c, x + lean + dx * r, y + dy * h, k * r, k * r * .86, css(dark)));
+  if (s < 1.2) return;
+  crown.forEach(([dx, dy, k]) => blob(c, x + lean + (dx - .1) * r, y + dy * h - .12 * r, k * r * .78, k * r * .62, css(middle)));
+  crown.slice(1).forEach(([dx, dy, k]) => blob(c, x + lean + (dx - .22) * r, y + dy * h - .3 * r, k * r * .44, k * r * .3, css(light, .9)));
+}
+
+// What grows. s: units for one yard
+const NODES = {
+  herb(c, x, y, s) {
+    const g = [58, 104, 44], leaf = (a, l) => { const tx = x + Math.cos(a) * l * s, ty = y - Math.sin(a) * l * s * .8; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (tx - x) * .4 - (ty - y) * .3, y + (ty - y) * .8, tx, ty); c.quadraticCurveTo(x + (tx - x) * .7 + (ty - y) * .22, y + (ty - y) * .3, x, y); c.fillStyle = css(mix(g, [120, 160, 80], Math.sin(a) * .6)); c.fill(); };
+    if (s > 7) [.25, .7, 1.3, 1.9, 2.5, 2.9].forEach((a, i) => leaf(a, i % 2 ? .5 : .62)); else blob(c, x, y - .2 * s, .5 * s, .3 * s, css(g));
+    [[-.36, .72], [.02, .95], [.36, .66], [.18, .5]].forEach(([dx, dy]) => { const fx = x + dx * s, fy = y - dy * s, r = Math.max(.13 * s, .7);
+      if (s > 7) { line(c, [[x + dx * s * .3, y - .1 * s], [fx, fy]], css(g), Math.max(.6, s * .035)); for (let i = 0; i < 5; i++) blob(c, fx + Math.cos(i * 1.257) * r * .8, fy + Math.sin(i * 1.257) * r * .7, r * .62, r * .55, "#f7f1e6"); blob(c, fx, fy, r * .42, r * .38, "#eebf3f"); } else blob(c, fx, fy, r, r, "#f3eee2"); });
+  },
+  ore(c, x, y, s) {
+    const at = list => list.map(([dx, dy]) => [x + dx * s, y - dy * s]);
+    blob(c, x, y, 1.25 * s, .22 * s, "rgba(0,0,0,.25)");
+    shape(c, at([[-1.1, 0], [-1, .6], [-.5, 1.15], [.1, 1.4], [.65, 1.1], [1.1, .5], [1.15, 0]]), "#6f6a64"); shape(c, at([[-1, .6], [-.5, 1.15], [.1, 1.4], [-.1, .7], [-.6, .35]]), "#918b82"); shape(c, at([[.1, 1.4], [.65, 1.1], [1.1, .5], [.35, .45], [-.1, .7]]), "#7d776f");
+    [[-.6, .62, .16], [-.15, 1, .2], [.3, .75, .15], [.62, .42, .18], [-.35, .3, .13], [.1, .32, .12]].forEach(([dx, dy, r]) => { blob(c, x + dx * s, y - dy * s, r * s, r * s * .7, "#c8743c"); blob(c, x + (dx - .03) * s, y - (dy + .04) * s, r * s * .5, r * s * .3, "#f0b27a"); });
+  },
+  pool(c, x, y, s) {
+    const flat = clamp(4.9 * s / FOCUS, .1, .4); blob(c, x, y, 2.6 * s, Math.max(1.4, 2.6 * s * flat), "rgba(190,226,232,.5)"); blob(c, x, y, 1.9 * s, Math.max(1, 1.9 * s * flat), "rgba(36,92,118,.6)");
+    if (s > 4) [[-1, .1], [.7, -.3], [.1, .5]].forEach(([dx, dy]) => shape(c, [[x + (dx - .35) * s, y + dy * s * flat * 2], [x + dx * s, y + dy * s * flat * 2 - .32 * s], [x + (dx + .3) * s, y + dy * s * flat * 2 - .05 * s]], "#cfe3e6"));
+  },
+};
+const petals = (c, x, y, r, n, color, turn = 0) => { for (let i = 0; i < n; i++) { const a = turn + i * 2 * Math.PI / n, tip = [x + Math.cos(a) * r, y - Math.sin(a) * r * .62], side = (k, l) => [x + Math.cos(a + k) * r * l, y - Math.sin(a + k) * r * l * .62]; shape(c, [[x, y], side(.36, .62), tip, side(-.36, .62)], color); } };
+// The two that stand for all four with a rare find. Drawn by hand like the others
+NODES.lotus = (c, x, y, s) => { blob(c, x, y - .05 * s, .8 * s, Math.max(.6, .2 * s), css([46, 92, 60])); if (s > 7) { petals(c, x, y - .3 * s, .62 * s, 8, "#2b2138"); petals(c, x, y - .38 * s, .46 * s, 7, "#4b3a63", .3); petals(c, x, y - .44 * s, .28 * s, 6, "#7d66a0", .1); blob(c, x, y - .46 * s, .08 * s, .06 * s, "#e9c46a"); } else blob(c, x, y - .35 * s, .5 * s, .3 * s, "#33274a"); };
+NODES.thorium = (c, x, y, s) => { const at = list => list.map(([dx, dy]) => [x + dx * s, y - dy * s]); blob(c, x, y, 1.45 * s, .24 * s, "rgba(0,0,0,.25)"); shape(c, at([[-1.3, 0], [-1.15, .7], [-.55, 1.35], [.15, 1.65], [.8, 1.25], [1.3, .55], [1.35, 0]]), "#565c5d"); shape(c, at([[-1.15, .7], [-.55, 1.35], [.15, 1.65], [-.1, .8], [-.7, .4]]), "#737a7a"); [[-.7, .7, .2], [-.15, 1.2, .24], [.4, .9, .2], [.8, .5, .22], [-.4, .3, .16], [.15, .4, .16]].forEach(([dx, dy, r]) => { shape(c, at([[dx - r, dy], [dx - r * .2, dy + r * 1.3], [dx + r, dy + r * .4], [dx + r * .4, dy - r * .7]]), "#4f8f86"); shape(c, at([[dx - r * .6, dy + r * .1], [dx - r * .2, dy + r], [dx + r * .3, dy + r * .3]]), "#a9ddd0"); }); };
+const OTHERS = {
+  cactus(c, x, y, s) { [[0, .5, .42, .55], [-.4, 1.05, .32, .42], [.42, 1.1, .34, .45], [.05, 1.4, .28, .36]].forEach(([dx, dy, rx, ry]) => { blob(c, x + dx * s, y - dy * s, rx * s, ry * s, "#49703c"); blob(c, x + (dx - .08) * s, y - (dy + .08) * s, rx * s * .6, ry * s * .6, "#6b9350"); }); [[-.5, 1.5], [.35, 1.6], [.6, 1.45], [.05, 1.8]].forEach(([dx, dy]) => blob(c, x + dx * s, y - dy * s, .1 * s, .13 * s, "#c8344a")); },
+  boar(c, x, y, s) { blob(c, x, y, 1.1 * s, .2 * s, "rgba(0,0,0,.3)"); [-.6, -.3, .35, .62].forEach(dx => box(c, x + dx * s - .08 * s, y - .5 * s, .17 * s, .5 * s, "#3d2b22")); blob(c, x, y - .72 * s, .95 * s, .46 * s, "#5b4131"); blob(c, x - .85 * s, y - .72 * s, .4 * s, .33 * s, "#4d3629"); shape(c, [[x - 1.15 * s, y - .62 * s], [x - 1.36 * s, y - .86 * s], [x - 1.05 * s, y - .7 * s]], "#efe6cf"); shape(c, [[x - .7 * s, y - 1.12 * s], [x + .5 * s, y - 1.3 * s], [x + .8 * s, y - 1 * s]], "#38271f"); blob(c, x - .98 * s, y - .8 * s, .045 * s, .045 * s, "#ff5d3a"); },
+  house(c, x, y, s) { const at = list => list.map(([dx, dy]) => [x + dx * s, y - dy * s]); shape(c, at([[-4, 0], [-4, 4.2], [4, 4.2], [4, 0]]), "#c9b490"); [-4, -1.4, 1.2, 3.7].forEach(dx => shape(c, at([[dx, 0], [dx, 4.2], [dx + .3, 4.2], [dx + .3, 0]]), "#5a3e28")); shape(c, at([[-.9, 0], [-.9, 2.4], [.9, 2.4], [.9, 0]]), "#4a2f1c"); shape(c, at([[2, 1.6], [2, 2.9], [3.2, 2.9], [3.2, 1.6]]), "#f0c25c"); shape(c, at([[-4.9, 4], [-2.6, 8], [2.6, 8], [4.9, 4]]), "#8a3d2b"); shape(c, at([[-4.9, 4], [-4.6, 4.5], [4.6, 4.5], [4.9, 4]]), "#6b2c20"); },
+};
+function hero(c, x, y, s) {
+  const at = list => list.map(([dx, dy]) => [x + dx * s, y - dy * s]);
+  blob(c, x, y, .62 * s, .16 * s, "rgba(0,0,0,.32)");
+  shape(c, at([[-.27, 0], [-.24, .75], [-.03, .75], [-.05, 0]]), "#3b2c22"); shape(c, at([[.05, 0], [.03, .75], [.24, .75], [.28, 0]]), "#33261d");
+  shape(c, at([[-.33, 1.5], [-.55, 1.15], [-.53, .82], [-.4, .82], [-.3, 1.2]]), "#5d4a37"); shape(c, at([[.33, 1.5], [.55, 1.15], [.53, .82], [.4, .82], [.3, 1.2]]), "#4f3f2f");
+  shape(c, at([[-.36, 1.55], [-.47, .42], [-.15, .36], [.16, .38], [.46, .43], [.36, 1.55]]), "#74322b"); shape(c, at([[-.36, 1.55], [-.47, .42], [-.22, .37], [-.08, 1.58]]), "#8d4136"); shape(c, at([[-.38, 1.45], [-.2, 1.63], [.2, 1.63], [.38, 1.45], [0, 1.36]]), "#8c7f6c");
+  blob(c, x, y - 1.8 * s, .17 * s, .2 * s, "#5a3a20"); blob(c, x - .03 * s, y - 1.85 * s, .11 * s, .11 * s, "#77512f");
+}
+
+// ==== pictures inside the signs, drawn by hand. The game's art is named in the build sheet. r: half their size ====
+const PICTURES = {
+  leaf(c, x, y, r) { c.beginPath(); c.moveTo(x - r * .75, y + r * .8); c.quadraticCurveTo(x - r * .9, y - r * .6, x + r * .8, y - r * .85); c.quadraticCurveTo(x + r * .85, y + r * .75, x - r * .45, y + r * .55); c.closePath(); c.fillStyle = "#8fd05c"; c.fill(); line(c, [[x - r * .85, y + r * .9], [x + r * .45, y - r * .5]], "#2f5a25", Math.max(.9, r * .16)); },
+  pick(c, x, y, r) { line(c, [[x - r * .7, y + r * .85], [x + r * .4, y - r * .45]], "#b98549", Math.max(1.6, r * .28)); c.beginPath(); c.moveTo(x - r * .7, y - r * .55); c.quadraticCurveTo(x + r * .4, y - r * 1.15, x + r * .95, y + r * .6); c.quadraticCurveTo(x + r * .35, y - r * .35, x - r * .7, y - r * .55); c.fillStyle = "#dfe5ea"; c.fill(); },
+  fish(c, x, y, r) { blob(c, x - r * .15, y, r * .72, r * .42, "#8fc6e6"); shape(c, [[x + r * .4, y], [x + r * .95, y - r * .5], [x + r * .95, y + r * .5]], "#8fc6e6"); blob(c, x - r * .5, y - r * .1, r * .1, r * .1, "#0d2230"); },
+  gear(c, x, y, r) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; line(c, [[x + Math.cos(a) * r * .5, y + Math.sin(a) * r * .5], [x + Math.cos(a) * r * .9, y + Math.sin(a) * r * .9]], "#d9b45a", r * .32); } blob(c, x, y, r * .62, r * .62, "#d9b45a"); blob(c, x, y, r * .26, r * .26, "#33260f"); },
+};
+const KINDS = { herb: { name: "Peacebloom", picture: "leaf", word: "herb" }, ore: { name: "Copper Vein", picture: "pick", word: "vein" }, fish: { name: "Oily Blackmouth School", picture: "fish", word: "school of fish", node: "pool" } };
+const RARE = { herb: { ...KINDS.herb, name: "Black Lotus", node: "lotus" }, ore: { ...KINDS.ore, name: "Rich Thorium Vein", node: "thorium" } };
+const kindOf = o => (o.rare && RARE[o.kind ?? "herb"] || KINDS[o.kind ?? "herb"]);
+
+// ==== the beam, drawn as one stretched soft picture would look in the game ====
+// profile: how strong it is from the middle (0) to the edge (1). stops: strength from top to bottom
+function light(c, x, top, w, h, color, alpha, profile, stops) {
+  const { a: sharp, e: from } = c.getTransform(), n = Math.ceil(w * sharp), step = 1 / sharp, left = (Math.round((x - w / 2) * sharp + from) - from) / sharp; // one strip for each pixel, or seams would show
+  c.save(); c.fillStyle = down(c, top, top + h, stops.map(([at, a]) => [at, css(color, a)]));
+  for (let i = 0; i < n; i++) { const a = alpha * profile(Math.abs((i + .5) / n * 2 - 1)); if (a > .01) { c.globalAlpha = Math.min(1, a); c.fillRect(left + i * step, top, step, h); } }
+  c.restore();
+}
+const bell = u => (1 - u * u) ** 1.5;
+// How strong the two pictures are from top to foot, as in tools/draw_beams.lua: Beam for the column, BeamRay for the rays
+const COLUMN_STOPS = [[0, 0], [.28, .55], [.5, 1], [.62, .85], [.7, .5], [.83, .32], [.91, .13], [1, 0]], RAY_STOPS = [[0, 0], [.4, .55], [.68, 1], [.8, .85], [1, .14]];
+const oval = (c, x, y, rx, ry, color, thick) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.strokeStyle = color; c.lineWidth = thick; c.stroke(); };
+
+// ==== the rays of a rare find ====
+// One ray is a slim picture, turned, with its foot in the middle. Here it is drawn as lines that lie in each other.
+const OUTWARD = RAY_STOPS.map(([at, a]) => [1 - at, a]).reverse();
+function ray(c, x, y, angle, length, w, color, alpha) {
+  const g = c.createLinearGradient(x, y, x + Math.cos(angle) * length, y - Math.sin(angle) * length), n = 7; let below = 0;
+  OUTWARD.forEach(([at, a]) => g.addColorStop(at, css(color, a))); c.save(); c.strokeStyle = g; c.lineCap = "butt"; const shown = c.globalAlpha;
+  for (let i = 0; i < n; i++) { const all = Math.min(.985, alpha * bell(1 - (i + .5) / n)); c.globalAlpha = shown * (1 - (1 - all) / (1 - below)); below = all; c.lineWidth = w * (1 - i / n); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(angle) * length, y - Math.sin(angle) * length); c.stroke(); }
+  c.restore();
+}
+
+// ==== what grows, and the skill it needs, from research.md. draw: its picture. tall: in yards ====
+const GROWS = {
+  peacebloom: { kind: "herb", name: "Peacebloom", need: 1, tall: .95 }, mageroyal: { kind: "herb", name: "Mageroyal", need: 50, tall: .95 }, lotus: { kind: "herb", name: "Black Lotus", need: 300, tall: .6, rare: true }, grown: { kind: "herb", name: "Peacebloom", tall: .95 },
+  copper: { kind: "ore", name: "Copper Vein", need: 1, tall: 1.4 }, tin: { kind: "ore", name: "Tin Vein", need: 65, tall: 1.4 }, thorium: { kind: "ore", name: "Rich Thorium Vein", need: 275, tall: 1.65, rare: true },
+};
+const TRADE = { herb: "Herbalism", ore: "Mining" }, PICTURE = { herb: "leaf", ore: "pick" }, GREEN_FROM = { herb: 65, ore: 50 }, MAXIMA = [75, 150, 225, 300];
+const POINT = { orange: "#ff8040", yellow: "#ffff00", green: "#40bf40" };
+// Whether it can be gathered goes by skill and bonus, whether it can give a point by the skill alone.
+function judge(node, skill, bonus = 0) {
+  if (!node.need) return {}; const own = skill + bonus, over = skill - node.need, trade = TRADE[node.kind];
+  if (own < node.need) return { isHard: true, line: `Needs ${trade} ${node.need}, you have ${own}` };
+  return { line: `${trade} ${own}, needs ${node.need}`, point: MAXIMA.includes(skill) || over >= 100 ? null : over >= GREEN_FROM[node.kind] ? "green" : over >= 25 ? "yellow" : "orange" };
+}
+
+// ==== the colors ====
+const COLORS = [["Gold", GOLD], ["Sky blue", hex("#4fd0ff")], ["Green", hex("#5cff5c")], ["Violet", hex("#c79bff")], ["Pink", hex("#ff8ad8")]], GRAY = [178, 178, 178];
+// A color that is too dark is mixed with white
+function lighten(c) { const l = (.21 * c[0] + .72 * c[1] + .07 * c[2]) / 255; return l >= .45 ? c : mix(c, WHITE, (.45 - l) / (1 - l)); }
+const isGrayish = c => (Math.max(...c) - Math.min(...c)) / 255 < .2;
+
+// ==== the beam. It hangs on the lower edge of the game's nameplate, which floats over the node, about .18 of its height above it ====
+const TOP = 190, FOOT = { herb: 50, ore: 100 }, PLATE = 44, SIDES = [0, 4, 5, 7].map(i => i * Math.PI / 4); // PLATE: from its lower edge up to the sign
+const LAYERS = (color, isHard) => isHard ? [[43, BLACK, .3], [24, GRAY, .7]] : [[43, BLACK, .55], [24, color, .95], [10, WHITE, .95]];
+const RAY_LAYERS = (color, isHard) => isHard ? [[1.8, BLACK, .3], [1, GRAY, .85]] : [[1.8, BLACK, .6], [1, color, .95], [.42, WHITE, .95]];
+const column = (c, x, foot, h, color, isHard) => LAYERS(color, isHard).forEach(([w, tint, alpha]) => light(c, x, foot - h, w, h, tint, alpha, bell, COLUMN_STOPS));
+const rays = (c, x, y, length, w, angles, color, isHard) => RAY_LAYERS(color, isHard).forEach(([wide, tint, alpha]) => angles.forEach(a => ray(c, x, y, a, length, w * wide, tint, alpha)));
+function lock(c, x, y, h) { const w = h * .8, body = h * .56, s = w * .3; c.beginPath(); c.moveTo(x - s, y); c.quadraticCurveTo(x - s, y - h / 2, x, y - h / 2); c.quadraticCurveTo(x + s, y - h / 2, x + s, y); c.strokeStyle = "#e8e8e8"; c.lineWidth = h * .13; c.stroke(); box(c, x - w / 2, y + h / 2 - body, w, body, "#e8e8e8"); box(c, x - h * .05, y + h / 2 - body * .68, h * .1, body * .4, "#26241f"); }
+function sign(c, x, y, r, picture, color = GOLD, isHard = false) { blob(c, x, y, r * 1.11, r * 1.11, "rgba(0,0,0,.75)"); blob(c, x, y, r, r, css(isHard ? GRAY : color)); blob(c, x, y, r * .853, r * .853, "#0b0a08"); if (isHard) lock(c, x, y, r); else PICTURES[picture](c, x, y, r * .635); }
+const strip = (c, x, top, w, h, end) => box(c, x - w / 2 - end, top, w + 2 * end, h, across(c, x - w / 2 - end, x + w / 2 + end, [[0, "rgba(0,0,0,0)"], [end / (w + 2 * end), "rgba(0,0,0,.68)"], [1 - end / (w + 2 * end), "rgba(0,0,0,.68)"], [1, "rgba(0,0,0,0)"]]));
+const arrowUp = (c, x, y, k, color) => { shape(c, [[x, y - 5.5 * k], [x + 6 * k, y + 3.5 * k], [x - 6 * k, y + 3.5 * k]], "#000"); shape(c, [[x, y - 3.8 * k], [x + 4.2 * k, y + 2.4 * k], [x - 4.2 * k, y + 2.4 * k]], color); };
+// Name and skill on one strip. low: its lower edge, so that larger words grow upward. t: Text Size
+function words2(c, x, low, name, { line: skill, point }, t) {
+  if (!name) return; const size = 12 * t, a = wide(name, size), b = skill ? wide(skill, size) + (point ? 15 * t : 0) : 0, h = (skill ? 34 : 18) * t, top = low - h; strip(c, x, top, Math.max(a, b), h, 18 * t);
+  say(c, name, x - a / 2, top + 13 * t, { size, color: css(GOLD) }); if (skill) say(c, skill, x - b / 2, top + 29 * t, { size }); if (point) arrowUp(c, x + b / 2 - 5 * t, top + 24.5 * t, t, POINT[point]);
+}
+// o: node, color, skill, bonus, t. grow: 0 to 1 while it comes
+function fullBeam(c, x, y, o, grow = 1) {
+  const { node, color = GOLD, t = 1 } = o, said = judge(node, o.skill, o.bonus), foot = y + FOOT[node.kind], h = (TOP + FOOT[node.kind]) * grow, head = y - PLATE;
+  c.save(); c.globalAlpha = grow; if (node.rare) rays(c, x, head, 46, 13, SIDES, color, said.isHard); c.restore();
+  column(c, x, foot, h, color, said.isHard); c.save(); c.globalAlpha = grow; sign(c, x, head, 15, PICTURE[node.kind], color, said.isHard); words2(c, x, head - 21, node.name, said, t); c.restore();
+}
+
+// ==== the arrow ====
+const CIRCLE = 100, HERO = [MID, 484]; // HERO: the middle of the drawn character. In the game the circle is around a point 40 below the middle of the screen
+function arrow(c, x, y, angle, color, k = 1) { const at = (s, q) => [x + (Math.cos(angle) * s - Math.sin(angle) * q) * k, y + (Math.sin(angle) * s + Math.cos(angle) * q) * k]; shape(c, [at(-12, -12), at(17, 0), at(-12, 12), at(-5.5, 0)], "rgba(0,0,0,.8)"); shape(c, [at(-9.5, -8.8), at(13.5, 0), at(-9.5, 8.8), at(-4, 0)], css(color)); }
+const arrowAt = (c, angle, color) => arrow(c, HERO[0] + Math.cos(angle) * CIRCLE, HERO[1] + Math.sin(angle) * CIRCLE, angle, color);
+const plateOf = (v, node) => v.see(0, 0, v.height(0, 0) + 1.18 * node.tall);
+const isBehind = (v, node) => plateOf(v, node).depth <= .3, isAside = (v, node) => { const p = plateOf(v, node), y = p.y - PLATE; return !isBehind(v, node) && (p.x < 0 || p.x > W || y < 0 || y > H); };
+// Which arrow is there: "place", "behind" or nothing. isLate: ten seconds are over, or the player gathers
+const mayHelp = o => o.arrow && !judge(o.node, o.skill, o.bonus).isHard;
+const arrowNow = (v, o) => !mayHelp(o) || o.isLate ? null : o.known && o.d >= 8 && o.d <= 15 ? "place" : isBehind(v, o.node) ? "behind" : null;
+const isAtEdge = (v, o) => mayHelp(o) && isAside(v, o.node);
+function drawHelp(c, v, o, shown = 1) {
+  const which = arrowNow(v, o), color = o.color ?? GOLD, t = o.t ?? 1, yaw = o.yaw ?? 0;
+  c.save(); c.globalAlpha = shown;
+  if (which === "place") { const dx = -v.px, dz = -v.pz, side = dx * Math.cos(yaw) - dz * Math.sin(yaw), ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw); arrowAt(c, Math.atan2(-ahead, side), color); }
+  if (which === "behind") { const text = "Behind you", size = 12 * t, w = wide(text, size), top = HERO[1] + CIRCLE + 22; arrowAt(c, Math.PI / 2, color); strip(c, HERO[0], top, w, 18 * t, 18 * t); say(c, text, HERO[0] - w / 2, top + 13 * t, { size }); }
+  c.restore();
+  // The game holds the sign inside the screen
+  if (isAtEdge(v, o)) { const p = plateOf(v, o.node); sign(c, clamp(p.x, 27, W - 27), clamp(p.y - PLATE, 27, H - 27), 15, PICTURE[o.node.kind], color); }
+}
+function drawAll(c, v, o, grow = 1, shown = 1) { const p = plateOf(v, o.node); if (!isBehind(v, o.node) && p.depth > 2) fullBeam(c, p.x, p.y, o, grow); drawHelp(c, v, o, shown); }
+const landOf = o => ({ d: o.d, kind: o.node.kind, rare: o.node.rare, land: o.land, yaw: o.yaw });
+
+// ==== the game's interface around it, for the size ====
+function bagSlots(c, x, y, n) { for (let i = 0; i < n; i++) { box(c, x + i * 42, y, 37, 37, "#131211"); edge(c, x + i * 42, y, 37, 37, "#6a6359"); } }
+
+// ==== the radar: the game's own minimap, large and without its ground, and our rings below its dots ====
+const REACH = 233, INSIDE = 150, RINGS_TO = 180, DOTS_TO = 190; // yards: the map outdoors and in caves, our rings, and how far the game draws dots (a guess)
+const RADAR = { x: MID, y: H / 2, r: 280 };
+const SILVER = [205, 205, 205], HOLE = .55; // HOLE: how dark a ring is inside
+const TRACKED = { herb: { spell: "Find Herbs", picture: "leaf" }, ore: { spell: "Find Minerals", picture: "pick" }, fish: { spell: "Find Fish", picture: "fish" } };
+
+// The rays of a rare find around a ring: the same picture as on the beam, but white, because on the radar gold means now
+function whiteRays(c, x, y, k = 1) { [[1.6, BLACK, .5], [1, WHITE, .95]].forEach(([wide, color, alpha]) => [0, 1, 2, 3, 4, 5, 6, 7].forEach(i => { const a = i * Math.PI / 4; ray(c, x + Math.cos(a) * 12 * k, y - Math.sin(a) * 12 * k, a, 24 * k, 10 * k * wide, color, alpha); })); }
+// A known place: the player has gathered there, or GatherMate2 knows it. It looks the same with and without a dot, because no addon can know about the dot.
+function placeRing(c, x, y, rare = false, k = 1) {
+  if (rare) whiteRays(c, x, y, k);
+  blob(c, x, y, 13 * k, 13 * k, css(BLACK, HOLE)); oval(c, x, y, 13 * k, 13 * k, "rgba(0,0,0,.7)", 5 * k); oval(c, x, y, 13 * k, 13 * k, css(SILVER), 2 * k);
+}
+// What the game draws: a lit yellow disc, a darker ring and a yellow rim, 8 units on the minimap and here 12. height: 1 above, -1 below the character
+function gameDot(c, x, y, height = 0, k = 1) {
+  blob(c, x, y, 6.6 * k, 6.6 * k, "rgba(30,20,0,.85)"); blob(c, x, y, 6 * k, 6 * k, "#ebbf1c"); blob(c, x, y, 4.7 * k, 4.7 * k, "#8f6a0d"); blob(c, x, y, 3.8 * k, 3.8 * k, "#ffe04a");
+  if (height) { const top = y - height * 13 * k, low = y - height * 8 * k; shape(c, [[x, top - height * 1.2 * k], [x + 5 * k, low + height * .8 * k], [x - 5 * k, low + height * .8 * k]], "#000"); shape(c, [[x, top], [x + 3.6 * k, low], [x - 3.6 * k, low]], "#fff"); }
+}
+function playerArrow(c, x, y, a = 0, k = 1) { const at = list => list.map(([dx, dy]) => [x + (dx * Math.cos(a) - dy * Math.sin(a)) * k, y + (dx * Math.sin(a) + dy * Math.cos(a)) * k]); shape(c, at([[0, -12], [8.5, 10], [0, 5.5], [-8.5, 10]]), "#1c1405"); shape(c, at([[0, -9.5], [6.4, 7.8], [0, 3.8], [-6.4, 7.8]]), "#f3e3a2"); shape(c, at([[0, -9.5], [0, 3.8], [-6.4, 7.8]]), "#c9a94e"); }
+function distanceRing(c, yards, reach, dots, t) {
+  const r = yards / reach * RADAR.r;
+  for (let i = 0; i < dots; i++) { const a = i / dots * 2 * Math.PI, x = RADAR.x + Math.cos(a) * r, y = RADAR.y + Math.sin(a) * r; blob(c, x, y, 2.2, 2.2, "rgba(0,0,0,.45)"); blob(c, x, y, 1.2, 1.2, "rgba(255,255,255,.8)"); }
+  say(c, String(yards), RADAR.x + r * .74, RADAR.y + r * .74 + 4 * t, { size: 10 * t });
+}
+// The one sign on it says what is tracked, so what all its dots and rings are.
+const trackedSign = (c, x, y, kind, k = 1) => sign(c, x, y, 11 * k, TRACKED[kind].picture);
+// Where a spot of the world stands on it. face: where the character looks, which is up
+function onRadar(v, spot, face, reach) { const dx = spot.x - v.px, dz = spot.z - v.pz, k = RADAR.r / reach, side = dx * Math.cos(face) - dz * Math.sin(face), ahead = dx * Math.sin(face) + dz * Math.cos(face); return { x: RADAR.x + side * k, y: RADAR.y - ahead * k, yards: Math.hypot(dx, dz) }; }
+// The place is where the character stood while gathering, a few yards beside the plant.
+const stood = spot => ({ x: spot.x + (chance(Math.round(spot.x), Math.round(spot.z), 21) - .5) * 7, z: spot.z + (chance(Math.round(spot.x), Math.round(spot.z), 22) - .5) * 7 });
+// between: draws what lies over our rings and below the dots of the game, the full beam.
+// o: spots, tracks, places (false on the first day), face, inside, extra (other dots of the game)
+function drawRadar(c, v, o, t = 1, between) {
+  const reach = o.inside ? INSIDE : REACH, face = o.face ?? o.yaw ?? 0, mine = (o.spots ?? []).filter(spot => spot.kind === o.tracks);
+  distanceRing(c, 100, reach, 28, t); if (!o.inside) distanceRing(c, 200, reach, 56, t);
+  const counts = { full: 0, empty: 0, alone: 0 }; trackedSign(c, RADAR.x, RADAR.y - 200 / REACH * RADAR.r - 18, o.tracks);
+  if (o.places !== false) mine.filter(spot => spot.known).forEach(spot => { const p = onRadar(v, stood(spot), face, reach); if (p.yards > RINGS_TO || p.yards < FULL_TO) return; c.save(); if (spot.mate) c.globalAlpha = .7; placeRing(c, p.x, p.y, spot.rare, spot.mate ? .75 : 1); c.restore(); counts[spot.up ? "full" : "empty"]++; });
+  between?.();
+  mine.filter(spot => spot.up).forEach(spot => { const p = onRadar(v, spot, face, reach); if (p.yards > Math.min(DOTS_TO, reach - 4)) return; gameDot(c, p.x, p.y, spot.height); if (!spot.known || o.places === false) counts.alone++; });
+  (o.extra ?? []).forEach(([x, z, draw]) => { const p = onRadar(v, { x, z }, face, reach); draw(c, p.x, p.y); });
+  playerArrow(c, RADAR.x, RADAR.y);
+  return counts;
+}
+
+// ==== the options page, in the places of Options.lua ====
+const NEAR_TIP = "Puts a light beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a time: the one your Interact Key would use.\n\nWhile this is on, the game's Interact Key is on too and reaches further, for all your characters with Herbalism or Mining. Without a target, a healing spell can then land on a player near you instead of yourself.\n\nTurning this off brings your own settings back.";
+const COLOR_TIP = "Changes the color of the beam, its sign, its rays and its arrow. Gray light with a lock still means that your skill is too low.\n\nThe last square opens a palette for a color of your own. One that is too dark is made lighter.";
+const ARROW_TIP = "Helps when a beam has come and you don't see it. If the herb or vein is behind you, an arrow beside your character says so. If it's beside the screen, the sign of the beam stays at the edge.\n\nWhere you have gathered before, or where the addon GatherMate2 knows a place, the arrow points toward it, until you are about 8 yards away. It goes after ten seconds or when you start gathering. Nothing points to what is too hard for you.";
+const RADAR_TIP = "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is something that is there now. Up is where your character looks.\n\nRings are places where you gathered before, up to 180 yards away. To remember a school of fish, point at it with your fishing pole in hand before you fish in it.\n\nIf you have the addon GatherMate2, the places it knows in your zone get smaller rings.\n\nWhile the radar is open, your minimap is not in its corner, nor are its coordinates and the group finder's eye. The dots have no tooltips. It closes in fights, towns and dungeons.\n\nFor a key, look for Baggregate under Keybindings, or type /baggregate radar.";
+// own: how many places of the player. mate: how many GatherMate2 has in this zone, nil without it, "bad" after an error
+function placesNote(own, mate) {
+  if (mate === undefined) return own ? own === 1 ? "1 place remembered." : `${own} places remembered.` : "No places yet. They come when you gather.";
+  return (own ? own === 1 ? "1 place remembered. " : `${own} places remembered. ` : "No places of your own yet. ") + (mate === "bad" ? "GatherMate2 can't be read." : `GatherMate2 has ${mate || "none"} in this zone.`);
+}
+const PLACES = { near: 275, color: 310, arrow: 345, radar: 380 }, SQUARES = 252; // y of the rows, x of the first square
+function redButton(c, x, y, w, h, text, state) { box(c, x, y, w, h, "#000"); box(c, x + 1, y + 1, w - 2, h - 2, state === "over" ? "#d58a6a" : "#b9846a"); box(c, x + 2, y + 2, w - 4, h - 4, down(c, y, y + h, state === "over" ? [[0, "#d23b2d"], [1, "#6b0d08"]] : [[0, "#a3221a"], [.45, "#7a130d"], [1, "#4e0805"]])); say(c, text, x + w / 2, y + h / 2 + 4, { a: "c", color: state === "over" ? "#fff" : css(GOLD) }); }
+function tickBox(c, x, y, on, state) { // 30 by 29, its picture 20 by 20
+  const off = state === "gray"; box(c, x + 4, y + 3, 22, 22, "#000"); box(c, x + 5, y + 4, 20, 20, off ? "#5c5a55" : state === "over" ? "#d9c98f" : "#8f8672"); box(c, x + 6.5, y + 5.5, 17, 17, state === "down" ? "#050505" : "#15130f");
+  if (on) { line(c, [[x + 10, y + 14], [x + 14, y + 19], [x + 22, y + 6]], "#000", 5); line(c, [[x + 10, y + 14], [x + 14, y + 19], [x + 22, y + 6]], off ? "#8a8a8a" : state === "down" ? "#b39200" : css(GOLD), 3); }
+}
+const dark = (c, x, y, w, h) => { box(c, x, y, w, h, "#000"); box(c, x + 1, y + 1, w - 2, h - 2, "#8d8a84"); box(c, x + 2, y + 2, w - 4, h - 4, "#0b0e19"); };
+const colorOf = s => s.chosen < 5 ? COLORS[s.chosen][1] : s.own;
+function squares(c, y, s, isGray) { [...COLORS.map(item => item[1]), s.own].forEach((color, i) => { const x = SQUARES + i * 28, tint = color ?? [24, 23, 20], plus = color ? "#1a1a1a" : isGray ? "#8a8a8a" : "#e8e8e8";
+  box(c, x - 2, y + 1, 24, 24, i === s.chosen ? isGray ? "#8a8a8a" : "#fff" : s.over === "square" + i ? "#c9b98f" : "#000"); box(c, x, y + 3, 20, 20, "#000"); box(c, x + 1, y + 4, 18, 18, css(isGray ? tint.map(value => 54 + value * .1) : tint)); if (i === 5) { box(c, x + 9, y + 9, 2, 8, plus); box(c, x + 6, y + 12, 8, 2, plus); } }); }
+// s: near, arrow, radar, chosen (0 to 5), own (a color), over (what is pointed at), isDown. The rows from "Herbs and ore nearby" on
+function rows(c, s, dy = 0) {
+  const isOff = !s.near, stateOf = key => s.over === key ? s.isDown ? "down" : "over" : "", quiet = isOff ? "#808080" : css(GOLD); if (PLACES[s.over]) box(c, 0, PLACES[s.over] + dy, 640, 26, "rgba(255,255,255,.1)");
+  const row = (key, name, isChild, note) => { const y = PLACES[key] + dy; say(c, name, isChild ? 62 : 47, y + (isChild ? 16.5 : 17), { size: isChild ? 10 : 12, color: isChild ? quiet : css(GOLD) }); if (key !== "color") tickBox(c, 247.5, y - 1.5, s[key], isChild && isOff ? "gray" : stateOf(key)); if (note) say(c, note, key === "color" ? 428 : 286, y + 16.5, { size: 10 }); };
+  row("near", "Herbs and ore nearby", false, s.near && "The game's Interact Key is on too."); row("color", "Beam color", true, !isOff && s.chosen === 5 && isGrayish(s.own) && "Close to the gray of what is too hard."); squares(c, PLACES.color + dy, s, isOff);
+  row("arrow", "Arrow to the beam", true); row("radar", "Radar", false, placesNote(s.own2 ?? 41, s.mate));
+}
+function drawPreview(c, x, y, color) {
+  dark(c, x, y, 630, 150); c.save(); c.translate(x + 62, y + 142); c.scale(.46, .46); column(c, 0, 0, 290, color); c.restore(); sign(c, x + 62, y + 76, 10, "pick", color);
+  say(c, "The light beam", x + 128, y + 66, { color: css(GOLD) }); ["On the herb or vein right by you,", "up to about 15 yards away."].forEach((text, i) => say(c, text, x + 128, y + 84 + i * 14, { size: 10 })); say(c, "On the radar", x + 384, y + 32, { color: css(GOLD) });
+  [["There now, at a known place", true, true], ["Nothing there now", true, false], ["There now, at a new place", false, true]].forEach(([text, ring, dot], i) => { const at = y + 50 + i * 25; if (ring) placeRing(c, x + 362, at, false, .72); if (dot) gameDot(c, x + 362, at, 0, .72); say(c, text, x + 384, at + 3.5, { size: 10 }); });
+  rays(c, x + 172, y + 134, 10, 3, [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4), color); sign(c, x + 172, y + 134, 4.5, "leaf", color); say(c, "With rays: it can give a rare find, such as an Arcane Crystal.", x + 188, y + 137.5, { size: 10 });
+}
+function drawPage(c, s) {
+  say(c, "Gathering", 7, 38, { size: 20 }); redButton(c, 533, 16, 96, 22, "Defaults", ""); box(c, 17, 50, 630, 1, across(c, 17, 647, [[0, "rgba(139,128,105,0)"], [.12, "#8b8069"], [.88, "#8b8069"], [1, "rgba(139,128,105,0)"]]));
+  drawPreview(c, 17, 62, colorOf(s)); say(c, "Herbs, Ore and Fish", 17, 250, { size: 16 }); rows(c, s);
+}
+function drawWindow(c, s) { // the game's options, 920 by 724, the page at 233, 76
+  box(c, 0, 0, 920, 724, "#000"); box(c, 1, 1, 918, 722, "#a09a8e"); box(c, 2, 2, 916, 720, "#3b3935"); box(c, 5, 5, 910, 714, "#0f0e0d"); box(c, 5, 5, 910, 16, "#34322f"); say(c, "Options", 460, 17, { a: "c", color: css(GOLD) }); box(c, 890, 0, 26, 24, "#7a130d"); line(c, [[897, 7], [908, 17]], "#ffd77a", 3); line(c, [[908, 7], [897, 17]], "#ffd77a", 3);
+  box(c, 17, 64, 886, 618, "#4d4942"); box(c, 18, 65, 884, 616, "#080807"); box(c, 224, 65, 1, 616, "#3a3732");
+  [["Game", 40, 90], ["AddOns", 134, 86]].forEach(([text, x, w], i) => { box(c, x, 38, w, 26, i ? "#9b8f78" : "#57524a"); box(c, x + 1, 39, w - 2, 25, i ? "#453f35" : "#1f1d1a"); say(c, text, x + w / 2, 56, { a: "c", color: i ? "#fff" : css(GOLD) }); });
+  [["Baggregate", 0], ["Price Row", 1], ["Gathering", 1]].forEach(([text, deep], i) => { const y = 78 + i * 22; if (i === 2) box(c, 22, y, 190, 20, across(c, 22, 212, [[0, "rgba(196,160,84,.55)"], [1, "rgba(196,160,84,.12)"]])); say(c, text, 54 + deep * 14, y + 14, { size: deep ? 11 : 12, color: i === 2 ? "#fff" : css(GOLD) }); });
+  redButton(c, 808, 686, 96, 22, "Close"); c.save(); c.translate(233, 76); drawPage(c, s); c.restore();
+}
+const tipLines = text => wrap(text, 12, 270);
+const tipHeight = text => 37 + tipLines(text).reduce((sum, row) => sum + (row ? 15 : 8), 0);
+function drawTip(c, x, y, head, text) { dark(c, x, y, 290, tipHeight(text)); say(c, head, x + 10, y + 23, { size: 14 }); let at = y + 40; tipLines(text).forEach(row => { if (row) say(c, row, x + 10, at, { color: css(GOLD) }); at += row ? 15 : 8; }); }
+
+// ==== the page ====
+const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const el = (tag, set = {}, ...inside) => { const node = Object.assign(document.createElement(tag), set); inside.forEach(part => node.append(part)); return node; };
+const waiting = new Map(), watch = typeof IntersectionObserver === "function" ? new IntersectionObserver(seen => seen.forEach(entry => { if (entry.isIntersecting) { watch.unobserve(entry.target); waiting.get(entry.target)(); } }), { rootMargin: "300px" }) : null;
+// A picture is drawn once, when it comes near the window.
+function picture(w, h, draw) {
+  const canvas = el("canvas"); canvas.style.width = w + "px"; canvas.style.aspectRatio = `${w} / ${h}`; // so that it can shrink
+  const paint = () => { canvas.width = w * SHARP; canvas.height = h * SHARP; const c = canvas.getContext("2d"); c.scale(SHARP, SHARP); draw(c); };
+  if (watch) { waiting.set(canvas, paint); watch.observe(canvas); } else paint();
+  canvas.repaint = paint; return canvas;
+}
+const figure = (canvas, head, text = "", guess = "", width = canvas.style.width) => { const caption = el("figcaption", {}, head); if (text) caption.append(el("small", { textContent: text })); if (guess) caption.append(el("small", { className: "guess", textContent: "Guess: " + guess })); return el("figure", { style: `width:${width}` }, canvas, caption); };
+const section = (head, text, ...stages) => { const node = el("section", {}, el("h2", { textContent: head }), el("p", { textContent: text })); stages.forEach(stage => node.append(stage)); document.getElementById("page").append(node); return node; };
+const stage = (...figures) => { const node = el("div", { className: "stage" }); figures.forEach(item => node.append(item)); return node; };
+
+// A cut from the screen, w by h, around the node. y: its upper edge. x: its left one, if it is not that
+function cut(w, h, o, y, x) { return picture(w, h, c => { const v0 = look(landOf(o)), p = plateOf(v0, o.node), part = { x: x ?? clamp(Math.round(p.x - w / 2), 0, W - w), y, w, h }; c.translate(-part.x, -part.y); drawAll(c, drawLand(c, landOf(o), part), o); }); }
+
+// ---- try it ----
+const live = { what: "copper", place: "before", known: "", skill: 38, bonus: 0, d: 12, chosen: 0, own: null, arrow: true, gathers: false };
+const YAWS = { before: 0, behind: Math.PI, beside: -1.42 }, SECONDS = 10;
+const canvas = document.getElementById("live"), slider = document.getElementById("distance"), skiller = document.getElementById("skill"), PART = { x: 0, y: 0, w: W, h: H };
+let behind = null, view = null, frame = 0, timer = 0, since = -1e9, arrowSince = -1e9, lastArrow = ""; // since: when the beam came
+const screenBox = document.getElementById("screen"), realButton = document.getElementById("real");
+let isReal = false, shrunk = 0; // shrunk: the size of the scene on the page, 1 for the real one
+// Returns whether the size has changed.
+function fit() {
+  const now = (canvas.clientWidth || W) / W; if (now === shrunk) return false;
+  shrunk = now; const isFull = shrunk > .995;
+  document.getElementById("size").textContent = isReal ? "The scene has its real size now. Scroll it sideways to see the rest." : isFull ? "The scene has its real size." : `The scene is shrunk to ${Math.round(shrunk * 100)}% of its real size. Only its words are drawn larger, so that you can read them.`;
+  realButton.textContent = isReal ? "Fit to the window" : "Show in real size"; realButton.hidden = isFull && !isReal; return true;
+}
+function refit() { if (fit()) { paintLand(); again(); } }
+realButton.addEventListener("click", () => { isReal = !isReal; screenBox.className = isReal ? "real" : ""; shrunk = 0; refit(); if (isReal) screenBox.scrollLeft = MID - screenBox.clientWidth / 2; });
+if (typeof ResizeObserver === "function") new ResizeObserver(refit).observe(screenBox);
+const options = now => ({ d: live.d, node: GROWS[live.what], skill: live.skill, bonus: live.bonus, yaw: YAWS[live.place], known: live.known, arrow: live.arrow, color: colorOf(live), isLate: live.gathers || now - arrowSince > SECONDS * 1000 });
+function paintLand() {
+  behind = behind ?? el("canvas"); const w = Math.round(W * shrunk * SHARP), h = Math.round(H * shrunk * SHARP);
+  [behind, canvas].forEach(item => { if (item.width !== w || item.height !== h) { item.width = w; item.height = h; } });
+  const c = behind.getContext("2d"); c.setTransform(w / W, 0, 0, h / H, 0, 0); view = drawLand(c, landOf(options(0)), PART);
+}
+function paintLive(now = 0) {
+  const c = canvas.getContext("2d"), o = { ...options(now), t: Math.max(1, 11.5 / 12 / shrunk) }, part = (from, long) => still ? 1 : clamp((now - from) / long, 0, 1), grow = 1 - (1 - part(since, 300)) ** 2, shown = part(arrowSince, 200);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(behind, 0, 0); c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); drawAll(c, view, o, grow, shown); bagSlots(c, MID - 250, H - 45, 12); return grow < 1 || shown < 1;
+}
+const WHERE = { before: "before you", behind: "behind you", beside: "beside the screen" };
+function words(o) {
+  const said = judge(o.node, o.skill, o.bonus), over = o.skill - o.node.need, which = arrowNow(view, o);
+  const first = !o.node.need ? "Grown with Cultivation, so it most likely needs no skill. Only the name is there." : said.isHard ? "Too hard: the light is gray, a lock is in the sign, and the line begins with \"Needs\"." : said.point ? `You can gather it, and it can still give you a point: ${{ orange: "always", yellow: "mostly", green: "now and then" }[said.point]}. That is what the small arrow in the line says, and its color is the game's.` : MAXIMA.includes(o.skill) && over < 100 ? "You can gather it, but your skill is at its present maximum. So no small arrow for a point." : "You can gather it, but it gives no more points. So the small arrow is missing.";
+  const edge = isAtEdge(view, o) ? live.place === "behind" ? " It is still before the camera, which is about 12 yards behind you, so the sign of the beam stands at the lower edge." : " It is off the screen, so the sign of the beam stays at the edge." : "";
+  const second = !o.arrow ? "The switch for the arrow is off." : said.isHard ? "Nothing points to it, because it is too hard." : live.gathers ? "You are gathering, so the arrow is gone." + edge : which === "place" ? (live.known === "own" ? "You have gathered here before, so the arrow points toward it." : "GatherMate2 knows this place, so the arrow points toward it, also on your first visit.") + edge : which === "behind" ? "It is behind the camera, so the arrow says \"Behind you\"." : o.isLate && (live.known || live.place === "behind") ? "The ten seconds are over, so the arrow is gone." + edge : edge.trim() || "You see the beam, and nobody knows this place, so nothing more is shown.";
+  return first + " " + second;
+}
+// isNew: another herb or vein, so the beam comes anew
+function refresh(isNew) {
+  const now = performance.now(); if (isNew) { since = arrowSince = now; live.gathers = false; } paintLand(); const which = arrowNow(view, { ...options(now), isLate: live.gathers }) ?? ""; if (which && which !== lastArrow) arrowSince = now; lastArrow = which; const o = options(now);
+  document.getElementById("yards").textContent = `${TRADE[o.node.kind]} ${o.skill}${o.bonus ? " plus 5" : ""}, ${o.d} yards, ${WHERE[live.place]}`; slider.value = live.d; skiller.value = live.skill; slider.setAttribute("aria-valuetext", `${live.d} yards`);
+  tell(); again(); if (typeof setTimeout === "function") { clearTimeout(timer); if (which) timer = setTimeout(() => { tell(); again(); }, arrowSince + SECONDS * 1000 + 60 - now); }
+}
+function tell() { const text = words(options(performance.now())), says = document.getElementById("says"); if (says.textContent !== text) says.textContent = text; }
+function again() { if (!frame) frame = requestAnimationFrame(now => { frame = 0; if (paintLive(now)) again(); }); }
+const buttons = [], bar = document.getElementById("controls"), press = () => buttons.forEach(([button, key, value]) => button.setAttribute("aria-pressed", String(live[key] === value)));
+function choice(name, key, list) { const node = el("span", { textContent: name + " " }); list.forEach(([value, text]) => { const button = el("button", { type: "button", textContent: text }); button.addEventListener("click", () => { live[key] = value; press(); refresh(!["bonus", "chosen", "arrow"].includes(key)); }); buttons.push([button, key, value]); node.append(button); }); bar.append(node); return node; }
+choice("It is", "what", [["copper", "Copper Vein"], ["tin", "Tin Vein"], ["thorium", "Rich Thorium Vein"], ["peacebloom", "Peacebloom"], ["mageroyal", "Mageroyal"], ["lotus", "Black Lotus"], ["grown", "Peacebloom, grown"]]);
+choice("Where", "place", [["before", "Before you"], ["behind", "Behind you"], ["beside", "Beside the screen"]]);
+choice("The place is", "known", [["", "New"], ["own", "One where you gathered"], ["mate", "Known to GatherMate2"]]);
+choice("Bonus", "bonus", [[0, "None"], [5, "5"]]);
+choice("Arrow", "arrow", [[true, "On"], [false, "Off"]]);
+const palette = choice("Color", "chosen", COLORS.map(([name], i) => [i, name])), ownInput = el("input", { type: "color", value: "#ff9040", title: "Your own color" }); ownInput.setAttribute("aria-label", "Your own color"); palette.append(ownInput);
+ownInput.addEventListener("input", () => { live.own = lighten(hex(ownInput.value)); live.chosen = 5; press(); refresh(); });
+const gatherButton = el("button", { type: "button", textContent: "Gather it" }), againButton = el("button", { type: "button", textContent: "Let the beam come again" });
+// Always a point here, so that one sees the line change
+gatherButton.addEventListener("click", () => { const said = judge(GROWS[live.what], live.skill, live.bonus); if (!said.isHard) { live.gathers = true; if (said.point) live.skill++; } refresh(); }); againButton.addEventListener("click", () => refresh(true)); bar.append(el("span", {}, gatherButton, againButton));
+skiller.addEventListener("input", () => { const isHard = () => judge(GROWS[live.what], live.skill, live.bonus).isHard, was = isHard(); live.skill = +skiller.value; refresh(was && !isHard()); }); slider.addEventListener("input", () => { live.d = +slider.value; refresh(); });
+fit(); press(); refresh(true); paintLive(performance.now() + 1000);
+
+// ---- the skill ----
+const gray = item => { item.classList.add("gray"); return item; }, pair = (canvases, head, text, width) => figure(el("div", { className: "pair" }, ...canvases), head, text, "", width);
+const one = (what, skill, more = {}) => cut(258, 300, { d: 10, node: GROWS[what], skill, ...more }, GROWS[what].kind === "ore" ? 130 : 160);
+section("Which skill it needs, and which you have", "The second line under the name. The profession stands in it, so that nobody takes the number for a level or for a distance. It is never written as \"43 / 65\", because the game writes your skill and its maximum that way.",
+  stage(figure(one("copper", 12), "A point is sure", "Orange, as in the game: from the needed skill on."), figure(one("copper", 38, { bonus: 5 }), "A point is likely", "Yellow: from 25 above. Here 38 and a bonus of 5. The printed number has the bonus, the color goes by the skill alone."), figure(one("peacebloom", 82), "A point now and then", "Green: from 65 above for herbs, from 50 for ore."), figure(one("peacebloom", 162), "No more points", "From 100 above, and also while your skill is at its present maximum."), figure(one("grown", 162), "No skill known or needed", "Herbs grown with Cultivation, and kinds that nobody has looked up. Only the name.")),
+  stage(figure(one("mageroyal", 38), "Too hard", "Gray light without the bright middle, a lock, and a line that begins with \"Needs\"."), figure(one("tin", 38), "Too hard, ore", ""), figure(one("thorium", 281), "Rare find", "With rays, as before."), figure(one("lotus", 240), "Rare find, too hard", "The rays stay, but gray."), figure(one("mageroyal", 55), "Just enough", "Then the arrow is orange, and a point is sure.")));
+section("Too hard has to be seen at once", "Left you can gather it, right you can't. The lock, the word and the missing bright middle need no color.",
+  stage(gray(pair(["copper", "tin"].map(what => cut(215, 300, { d: 10, node: GROWS[what], skill: 38 }, 130)), "Without color", "", "438px")), ...[["sand", "Sand"], ["snow", "Snow"], ["night", "Night"]].map(([land, head]) => pair(["copper", "tin"].map(what => cut(215, 300, { d: 10, node: GROWS[what], skill: 38, land }, 130)), head, land === "snow" ? "Gray is weakest here. The words are not." : "", "438px")),
+    figure(cut(447, 300, { d: 10, node: GROWS.mageroyal, skill: 58, t: 2 }, 130), "Text Size 200%", "The words grow upward, the beam does not."), figure(cut(447, 300, { d: 10, node: GROWS.tin, skill: 38, t: 2 }, 100), "Text Size 200%, too hard", "The longest line, \"Needs Herbalism 300, you have 240\", is 470 wide with its strip.")));
+
+// ---- the color ----
+const tinted = (color, land, more = {}) => cut(120, 300, { d: 9, node: { ...GROWS.peacebloom, name: "" }, skill: 38, color, land, ...more }, 170);
+const COLORED = [...COLORS, ["Own, too dark, so lighter", lighten([20, 30, 160])], ["Own, close to gray", [196, 190, 186]]];
+section("The color of the beam", "It counts for the light, the sign, the rays and the arrow. The white middle and the dark edge stay, so that every color can be seen on every ground. The name stays gold, and so do the dots on the radar, because those are the game's. Nothing depends on the color. The words are left out here.",
+  ...[["meadow", "Grass"], ["sand", "Sand"], ["snow", "Snow"], ["night", "Night"]].map(([land, ground]) => stage(...COLORED.map(([name, color]) => figure(tinted(color, land), name, ground)), figure(tinted(GOLD, land, { node: { ...GROWS.mageroyal, name: "" }, skill: 20 }), "Too hard", ground))));
+
+// ---- the arrow ----
+const MIDDLE = Math.round(MID - 223), LOW = 360, half = (o, head, text, guess) => figure(picture(447, 252, c => { const zoom = 447 / W; c.scale(zoom, zoom); const v = drawLand(c, landOf(o), PART); drawAll(c, v, o); bagSlots(c, MID - 250, H - 45, 12); }), head, text, guess);
+const HERB = { node: GROWS.peacebloom, skill: 38, arrow: true }, SKY = COLORS[1][1];
+section("The arrow", "One switch, off at first. It uses what fits the moment, and nothing at all while you see the beam at a new place. The arrow goes after ten seconds, when you start gathering, or with the beam.",
+  stage(half({ ...HERB, d: 14, yaw: Math.PI }, "Behind you", "The game says that it is behind the camera, but not where exactly.", "whether the game tells that for herbs."), half({ ...HERB, d: 12, yaw: -1.42 }, "Beside the screen", "The sign of the beam stays at the edge: over there. No arrow, because the addon doesn't know which edge it is.", "whether the game holds the sign there."), half({ ...HERB, d: 12, yaw: 2.3, known: true }, "A known place", "From 15 to 8 yards the arrow points toward it, wherever it is. Known are the places where you gathered before, and those of GatherMate2.")),
+  stage(figure(cut(447, 330, { ...HERB, d: 14, yaw: Math.PI }, LOW, MIDDLE), "Behind you, in real size", "The word is needed. The arrow alone could mean \"here\"."), figure(cut(447, 330, { ...HERB, d: 12, yaw: -1.42, color: SKY }, 330, W - 447), "Beside the screen, in real size", "Here with sky blue."), figure(cut(447, 330, { ...HERB, d: 12, yaw: 2.3, known: true }, LOW, MIDDLE), "Pointing, in real size", "It turns with you.")),
+  stage(half({ ...HERB, d: 10, yaw: Math.PI }, "Behind you, but nearer than the camera", "The camera is about 12 yards behind you. What lies between is below the screen, so the sign stands at the lower edge, mostly in a corner."), figure(cut(447, 330, { ...HERB, d: 14, yaw: Math.PI, t: 2 }, LOW, MIDDLE), "Text Size 200%", "Only the words grow, and here they grow downward."), figure(picture(447, 330, c => { box(c, 0, 0, 447, 330, "#59763a"); const x = 223, y = 215, at = a => [x + Math.cos(a * Math.PI / 180) * 185, y - Math.sin(a * Math.PI / 180) * 185]; shape(c, [[x, y], at(102), at(96), at(90), at(84), at(78)], "rgba(95,242,255,.18)"); hero(c, x, y + 52, 58.8); NODES.herb(c, x + 24, y - 150, 25); arrow(c, x, y - CIRCLE, -Math.PI / 2, GOLD); say(c, "12 degrees to each side", x + 52, y - 96, { color: NOTE }); }), "A little off", "The place is where somebody stood, not where the herb is. At 15 yards that makes about 8 degrees, at 10 yards 12. Nearer it would be more, so below 8 yards the arrow is gone.", "that the places of GatherMate2 are as exact as yours.")));
+
+// ---- GatherMate2 ----
+const spot = (x, z, known, up, more = {}) => ({ kind: "herb", x, z, known, up, ...more });
+const OWN = [spot(0, 0, true, true), spot(-48, -66, true, true), spot(40, -88, true, false), spot(-84, 6, true, false), spot(30, 52, true, true, { rare: true }), spot(-66, -138, true, false), spot(-22, 84, true, false), spot(96, 40, true, false), spot(-118, -64, true, true)], WHOLE = { zoom: .667, x: 347, y: 92 }, FAR = 60;
+const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), HERE = look({ d: FAR }), fromHere = item => Math.hypot(item.x - HERE.px, item.z - HERE.pz);
+// What a public list could know around it, and what is there without anybody knowing it
+const LISTED = []; for (let i = 0; i < 230; i++) { const a = chance(i, 3) * 2 * Math.PI, far = Math.sqrt(chance(i, 7)) * 200, item = spot(Math.round(HERE.px + Math.cos(a) * far), Math.round(HERE.pz + Math.sin(a) * far), true, chance(i, 11) < .1, { rare: i === 9, mate: true }); if (![...OWN, ...LISTED].some(other => apart(item, other) < 19)) LISTED.push(item); }
+const NEW = [spot(74, -28, false, true), spot(52, -160, false, true)];
+// The own places first, then the nearest of the others, 40 in all. What is there but beyond the 40 has a dot without a ring.
+function ringed(own, listed) { const inReach = list => list.filter(item => fromHere(item) <= RINGS_TO).sort((a, b) => fromHere(a) - fromHere(b)), rings = [...inReach(own), ...inReach(listed)].slice(0, 40); return [...rings, ...[...OWN, ...LISTED, ...NEW].filter(item => item.up && !rings.includes(item)).map(item => ({ ...item, known: false }))]; }
+const radarOf = (own, listed, land) => picture(447, 390, c => { c.scale(WHOLE.zoom, WHOLE.zoom); c.translate(-WHOLE.x, -WHOLE.y); const part = { x: WHOLE.x, y: WHOLE.y, w: 447 / WHOLE.zoom, h: 390 / WHOLE.zoom }, o = { d: FAR, land }; drawRadar(c, drawLand(c, o, part), { ...o, tracks: "herb", spots: ringed(own, listed) }); });
+section("With GatherMate2", "If this addon is installed, its places count like your own, by themselves. Baggregate asks it while you play and copies nothing. It gets the places from your own gathering, and with its data pack from public lists. While the radar is open, its signs on the minimap can't be seen, so our rings stand in for them. Two thirds of the real size.",
+  stage(figure(radarOf(OWN, []), "Without it", "Rings only where you gathered. Dots without a ring are new to you."), figure(radarOf(OWN, LISTED), "With it", "All your own places, then the nearest of the others, 40 in all. Its rings are smaller and fainter, so that yours stay in front. A dot means the same in both.", "how many places GatherMate2 knows. This many are what its data pack could bring."), figure(radarOf([], LISTED, "night"), "On your first day, at night", "None of your own yet, and still there are rings.")));
+
+// ---- options ----
+const set = { near: true, arrow: false, radar: false, chosen: 0, own: null, mate: 96, over: "", isDown: false }, optionsPicture = picture(920, 724, c => drawWindow(c, set)), over = el("div", { className: "over" }, optionsPicture), draw = () => optionsPicture.repaint();
+const spotOf = (x, y, w, h) => `left:${(233 + x) / 9.2}%;top:${(76 + y) / 7.24}%;width:${w / 9.2}%;height:${h / 7.24}%`;
+function area(node, key, act) { const point = (to, isDown) => () => { set.over = to; set.isDown = isDown; draw(); }; [["pointerenter", key, false], ["pointerleave", "", false], ["focus", key, false], ["blur", "", false], ["pointerdown", key, true], ["pointerup", key, false]].forEach(([name, to, isDown]) => node.addEventListener(name, point(to, isDown))); if (act) node.addEventListener("click", () => { act(); draw(); }); over.append(node); return node; }
+[["near", "Herbs and ore nearby"], ["arrow", "Arrow to the beam"], ["radar", "Radar"]].forEach(([key, name]) => { const button = el("button", { type: "button", style: spotOf(0, PLACES[key], 285, 26) }); button.setAttribute("aria-label", name); area(button, key, () => { if (key !== "arrow" || set.near) set[key] = !set[key]; button.setAttribute("aria-pressed", String(set[key])); }); });
+COLORS.forEach(([name], i) => { const button = el("button", { type: "button", title: name, style: spotOf(SQUARES - 4 + i * 28, PLACES.color, 28, 26) }); button.setAttribute("aria-label", name); area(button, "square" + i, () => { if (set.near) set.chosen = i; }); });
+const last = area(el("input", { type: "color", value: "#ff9040", title: "Your own color", style: spotOf(SQUARES - 4 + 5 * 28, PLACES.color, 28, 26) + ";position:absolute;opacity:0;padding:0;border:0" }), "square5"); last.setAttribute("aria-label", "Your own color"); last.addEventListener("input", () => { if (set.near) { set.own = lighten(hex(last.value)); set.chosen = 5; } draw(); });
+const tipFigure = (head, text, caption) => figure(picture(290, tipHeight(text), c => drawTip(c, 0, 0, head, text)), caption), BASE = { near: true, arrow: true, radar: true, chosen: 0, own: null, over: "" };
+const rowsFigure = (s, head, text) => figure(picture(665, 155, c => { box(c, 0, 0, 665, 155, "#0c0b0b"); rows(c, { ...BASE, ...s }, -263); }), head, text);
+const noteFigure = (own2, mate, head, text) => figure(picture(665, 50, c => { box(c, 0, 0, 665, 50, "#0c0b0b"); rows(c, { ...BASE, own2, mate }, -368); }), head, text);
+section("The settings", "Two new rows on the page Gathering, below \"Herbs and ore nearby\", because they belong to it. The skill line has no switch and needs no word: it explains itself. You can click them here.",
+  stage(over, el("div", { className: "col" }, tipFigure("Beam color", COLOR_TIP, "Pointing at the color"), tipFigure("Arrow to the beam", ARROW_TIP, "Pointing at the arrow"), tipFigure("Radar", RADAR_TIP, "Pointing at the radar. New is what it says about GatherMate2"))),
+  stage(rowsFigure({ arrow: false }, "After the update", "Gold, and no arrow, if the beam was on before."), rowsFigure({ near: false, arrow: false, chosen: 1 }, "The beam is off", "What belongs to it is gray and keeps your choice."), rowsFigure({ chosen: 3 }, "Another color", ""), rowsFigure({ chosen: 5, own: [255, 144, 64] }, "A color of your own", "The last square shows it."), rowsFigure({ chosen: 5, own: [196, 190, 186] }, "One that is close to gray", "It is allowed, and a note says what it looks like."), rowsFigure({ over: "square2" }, "Pointing at a square", "Its name comes as a tooltip: \"Green\".")),
+  stage(noteFigure(41, undefined, "Without GatherMate2", "As it is today."), noteFigure(41, 96, "With it", "So you see that it works. No switch: who has the addon wants its places."), noteFigure(0, 96, "None of your own yet"), noteFigure(41, 0, "It knows none here", "So you know why nothing has changed."), noteFigure(41, "bad", "It has changed, or has an error", "Your own places go on as before.")));
+
+// ---- guesses ----
+document.getElementById("page").append(el("section", {}, el("h2", { textContent: "What is a guess here" }), el("ul", { className: "notes" }, ...[
+  "Whether the game holds the sign at the edge of the screen, and whether it tells for a herb that it is behind the camera. Both stand in its documentation, and nobody has seen them for herbs.",
+  "Where the circle of the arrow is: around a point a little below the middle of the screen. Here it is around the drawn character.",
+  "How far the light reaches below a herb, and how strong the gray is on bright ground.",
+  "The skill that is needed comes from lists of other addons that agree with each other. One number was proven in the game: Mageroyal, 50.",
+  "From which skill on a point is likely or rare: the limits are those of the original game.",
+  "That a bonus counts for gathering, and that grown herbs need no skill.",
+  "How exact the places of GatherMate2 are and how many it knows on this version of the game. Its code was read, but it never ran beside Baggregate.",
+].map(text => el("li", { textContent: text })))));
+</script>
+</body>
+</html>
