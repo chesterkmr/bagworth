@@ -27,7 +27,7 @@ local GLOWS = { [0] = "bags-glow-white", "bags-glow-white", "bags-glow-green", "
 local SLOT_SIZE = 37
 local TSM = "Auction prices" -- the label of its switch on the page of the price row
 local TRACKER_TSM = "Gold tracker, " .. TSM -- the one on the first page, which has the same label
-local NEAR_BEAM = "Herbs and ore nearby" -- the switch on the page Gathering
+local NEAR_BEAM, RADAR = "Herbs and ore nearby", "Radar" -- the switches on the page Gathering
 -- Where its prices come from: beside a switch that can be used, and at the end of both explanations
 local CREDIT = "Pricing data from TradeSkillMaster (tradeskillmaster.com)"
 local CREDIT_BELOW = "\n\nPricing data from TradeSkillMaster\ntradeskillmaster.com"
@@ -76,7 +76,8 @@ local function newXPSession(fields)
 end
 
 -- saved: { account, character, settings }, the two saved tables and the settings of the game that the beam borrows, as
--- in tests/world.lua. arrival: "login", also if left out, or "reload".
+-- in tests/world.lua, and hasMap, true with what gathering and the radar need of the game.
+-- arrival: "login", also if left out, or "reload".
 -- fields: what differs from a character of level 20 with 500 of 1,000 XP. texts: texts of the client that differ.
 -- The bags hold one Uncommon item with a vendor price, in the first of two slots, until a test calls game.changeBags.
 -- TradeSkillMaster is not installed until a test changes game.tsm, which newTSMGlobals describes.
@@ -221,15 +222,15 @@ local function newGame(saved, arrival, fields, texts)
     BankFrame = strict("BankFrame", { IsVisible = function() return false end }),
     EditModeUtil = strict("EditModeUtil", { GetRightActionBarWidth = function() return 0 end }),
     NUM_CONTAINER_FRAMES = 0,
-    Enum = strict("Enum", {
+    Enum = {
       ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 },
       AddOnRestrictionType = { Combat = 0 }, AddOnEnableState = { None = 0 },
       BagIndex = { Backpack = 0, Keyring = -1 },
       ItemClass = { Key = 13 },
       StatusBarInterpolation = { ExponentialEaseOut = 1 }, TooltipDataType = { Item = 0 },
       ItemBind = strict("Enum.ItemBind", { None = 0, OnEquip = 2, OnUse = 3 }),
-    }),
-    C_Item = strict("C_Item", { GetItemClassInfo = standIns.getItemClassInfo }),
+    },
+    C_Item = { GetItemClassInfo = standIns.getItemClassInfo },
     NineSliceUtil = { UpdateCornerCropping = doNothing }, SetCursor = doNothing,
     hooksecurefunc = hook,
   }
@@ -243,8 +244,20 @@ local function newGame(saved, arrival, fields, texts)
   }) do
     for name, value in pairs(values) do globals[name] = value end
   end
-  local settings = world.addSettings(game, globals, saved and saved.settings)
+  local hasMap = saved and saved.hasMap
+  local settings = world.addSettings(game, globals, saved and saved.settings, function(name)
+    if hasMap then game.onMapSetting(name) end
+  end)
   world.addProfessions(game, globals)
+  if hasMap then
+    world.addMap(game, globals, world.newDisk(), uiParent, after)
+    game.useSettings(settings)
+    game.uiParent = uiParent
+    function Own:RegisterUnitEvent(event) self.events[event] = true end -- only the player's spells come here
+    globals.IsResting = function() return false end
+    globals.UnitIsDeadOrGhost = function() return false end
+  end
+  globals.C_Item, globals.Enum = strict("C_Item", globals.C_Item), strict("Enum", globals.Enum)
 
   -- Loading. The saved tables are there only when the files have run, and nothing may ask for them before.
 
@@ -273,18 +286,21 @@ local function newGame(saved, arrival, fields, texts)
     end,
   }
   standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
+  game.ns = ns
 
   function game.fire(event, ...)
     for index = 1, #created do
       local frame = created[index]
       if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
     end
+    if hasMap then game.checkMistakes() end
   end
   writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
   globals.BaggregateDB = copy(saved and saved.account)
   globals.BaggregateCharacterDB = copy(saved and saved.character)
   game.fire("ADDON_LOADED", "Baggregate")
   game.fire("PLAYER_ENTERING_WORLD", arrival ~= "reload", arrival == "reload")
+  if hasMap then game.useLayout(world.newDisk().layout) end
 
   -- Logout or reload. Returns what the game has saved.
   function game.leave()
@@ -371,6 +387,7 @@ local function newGame(saved, arrival, fields, texts)
   function Own:IsMouseMotionFocus() return self == pointed end
   game.pointer = standIns.newPointer(created, edgesOf, game.pointAt) -- by its place, where nothing overlaps
   function game.type(text) slashCommands.BAGGREGATE(text) end
+  function game.pressKey() setfenv(assert(loadstring(standIns.readBindings()[1].code)), environment)() end
   -- What the sounds since the last call were
   function game.takeSounds()
     local sounds = table.concat(game.sounds, " ")
@@ -588,15 +605,15 @@ local function newGame(saved, arrival, fields, texts)
     return ("%s, %s, %s"):format(readBox("Open with the bags"), game.list("Size").read(), table.concat(names, "/"))
   end
 
-  -- The switch on the page Gathering, with "gray" before it while the player cannot use it
-  function game.readBeam()
-    local box = game.box(NEAR_BEAM)
+  -- A switch on the page Gathering, with "gray" before it while the player cannot use it
+  function game.readBox(label)
+    local box = game.box(label)
     local isGray = box.isDisabled
-    expectEqual("color of the label of the beam", game.label(NEAR_BEAM).textColor,
-      isGray and "0.5 0.5 0.5" or "1 0.8 0")
-    expectEqual("how much color the box of the beam has lost", box.desaturation, isGray and 1 or 0)
-    return (isGray and "gray, " or "") .. readBox(NEAR_BEAM)
+    expectEqual("color of the label " .. label, game.label(label).textColor, isGray and "0.5 0.5 0.5" or "1 0.8 0")
+    expectEqual("how much color this box has lost: " .. label, box.desaturation, isGray and 1 or 0)
+    return (isGray and "gray, " or "") .. readBox(label)
   end
+  function game.readBeam() return game.readBox(NEAR_BEAM) end
 
   -- The boxes for the signs of the price row, from top to bottom and from left to right, each { box, sign, name }
   function game.signBoxes()
@@ -1019,16 +1036,16 @@ do
   local page = game.options.gatheringPage
   game.options.show(page)
   expectHead(game, page, "Gathering")
-  expectHeading(game, page, "Light Beams", 237)
-  expectRows(game, page, { [NEAR_BEAM] = 275 }, { [NEAR_BEAM] = 275 }, {})
+  expectHeading(game, page, "Herbs, Ore and Fish", 237)
+  expectRows(game, page, { [NEAR_BEAM] = 275, [RADAR] = 310 }, { [NEAR_BEAM] = 275, [RADAR] = 310 }, {})
   local _, lowest = game.measureAll(page)
-  expectEqual("the lowest edge of the page Gathering", lowest, 275 - 1.5 + 29) -- that of the box, which is not a row
+  expectEqual("the lowest edge of the page Gathering", lowest, 310 - 1.5 + 29) -- that of the box, which is not a row
 
   local box = game.textIn("Full: it's here", page).parent
   expectEqual("frame of the preview of the beam", box.template, "TooltipBackdropTemplate")
   expectEqual("place of the preview of the beam", game.measure(box), "17 62 630 150")
   local boxLeft, boxRight, boxTop, boxBottom = game.edgesOf(box)
-  local texts, frames = {}, {}
+  local texts, frames, signs = {}, {}, {}
   for _, object in ipairs(game.created) do
     if object.parent == box and object.font then
       local left, right, top, bottom = game.edgesOf(object)
@@ -1039,24 +1056,39 @@ do
       local x, _, y = game.edgesOf(object)
       table.insert(frames, ("%g %g"):format(x + 0.5 - boxLeft, boxTop - y + 0.5))
       expectEqual("something in the preview takes the mouse", object.takesMouse, nil)
+      -- A ring and a dot, each from below to above
+      local discs = {}
+      for _, part in ipairs(game.created) do
+        if part.parent == object and part.font == nil and not part.frameType then
+          local partLeft, partRight = game.edgesOf(part)
+          local file = part.file and part.file:match("[^\\]+$")
+          table.insert(discs, ("%s %.2f %s"):format(file, partRight - partLeft, part.tint or "own colors"))
+        end
+      end
+      local look = table.concat(discs, ", ")
+      if look:find("RadarRing") or look:find("^TempPortraitAlphaMask") and #discs == 4 then
+        table.insert(signs, ("%g %g: %s"):format(x + 0.36 - boxLeft, boxTop - y + 0.36, look))
+        frames[#frames] = nil
+      end
     end
   end
+  local RING_LOOK = "RadarRing 23.04 own colors"
+  local DOT_LOOK = "TempPortraitAlphaMask 9.50 0.118 0.078 0 0.85, TempPortraitAlphaMask 8.64 0.922 0.749 0.11 1, "
+    .. "TempPortraitAlphaMask 6.77 0.561 0.416 0.051 1, TempPortraitAlphaMask 5.47 1 0.878 0.29 1"
+  expectEqual("the signs of the radar in the preview", table.concat(signs, "\n"), table.concat({
+    "362 50: " .. RING_LOOK, "362 50: " .. DOT_LOOK, "362 75: " .. RING_LOOK, "362 100: " .. DOT_LOOK,
+  }, "\n"))
   expectEqual("texts of the preview of the beam", table.concat(texts, "\n"), table.concat({
     "Full: it's here: GameFontNormal, 128 62",
     "On the herb or vein right by you,: GameFontHighlightSmall, 128 80",
     "up to about 15 yards away.: GameFontHighlightSmall, 128 94",
     "With rays: it can give a rare find, such as an Arcane Crystal.: GameFontHighlightSmall, 188 134",
+    "On the radar: GameFontNormal, 384 28",
+    "There now, where you gathered before: GameFontHighlightSmall, 384 50",
+    "Nothing there now: GameFontHighlightSmall, 384 75",
+    "There now, at a place new to you: GameFontHighlightSmall, 384 100",
   }, "\n"))
   expectEqual("the foot of the beam and the middle of the rays", table.concat(frames, ", "), "62 122, 172 134")
-
-  -- The way to the beam further away is not on the page yet.
-  for _, object in ipairs(game.created) do
-    if object.text and object:IsVisible() then
-      for _, word in ipairs({ "ollow", "lace", "ishing" }) do
-        assert(not object.text:find(word, 1, true), "the page speaks of what is not there: " .. object.text)
-      end
-    end
-  end
 end
 
 do -- a note stands beside its box and ends with the row
@@ -1521,6 +1553,12 @@ local EXPLANATIONS = {
     .. "time: the one your Interact Key would use.\n\nWhile this is on, the game's Interact Key is on too and reaches "
     .. "further, for all your characters. Without a target, a healing spell can then land on a player near you instead "
     .. "of yourself.\n\nTurning this off brings your own settings back.",
+  -- The same as RADAR_TIP
+  [RADAR] = "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is "
+    .. "something that is there now. Up is where your character looks.\n\nRings are places where you gathered before, "
+    .. "up to 180 yards away. To remember a school of fish, point at it before you fish in it.\n\nWhile the radar is "
+    .. "open, your minimap is not in its corner, and its dots have no tooltips. It closes in fights, towns and "
+    .. "dungeons.\n\nFor a key, look for Baggregate under Key Bindings, or type /baggregate radar.",
 }
 -- What the tooltip of a row says. Both switches for TradeSkillMaster have the same name.
 local function explain(label)
@@ -1538,8 +1576,8 @@ for label in pairs(EXPLANATIONS) do
     for name, part in pairs({ ["the label"] = half, ["the control"] = control }) do
       local at = ("%s, %s, %s"):format(label, name, way)
       local strip = rawget(part, "HoverBackground") or half.parent.strip
-      game.options.show(isOnRowPage and game.options.rowPage or label == NEAR_BEAM and game.options.gatheringPage
-        or nil)
+      game.options.show(isOnRowPage and game.options.rowPage
+        or (label == NEAR_BEAM or label == RADAR) and game.options.gatheringPage or nil)
       expectEqual("strip before, " .. at, strip:IsVisible(), false)
       game.pointAt(part)
       local text, place, owner = game.options.readTooltip()
@@ -1566,7 +1604,7 @@ end
 for label, top in pairs({
   ["Text Size"] = 62, ["Window positions"] = 159, ["Price row"] = 248, ["Item highlight"] = 318,
   ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539,
-  [TSM] = 279, [NEAR_BEAM] = 275, -- on the two other pages
+  [TSM] = 279, [NEAR_BEAM] = 275, [RADAR] = 310, -- on the two other pages
 }) do
   local lines = 0
   for part in ((label == "Window positions" and MOVES or EXPLANATIONS[label]) .. "\n"):gmatch("(.-)\n") do
@@ -2938,7 +2976,8 @@ local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker settings 
   .. "Window positions, sessions, histories and loot lists are kept."
 local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
   .. 'Size, signs, "Auction prices" and "Open with the bags" go back to their defaults.'
-local GATHERING_DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe beam is turned off."
+local GATHERING_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
+  .. "The beam and the radar are turned off. Your places are kept."
 -- word: of the button that asks. page: the field of game.options with the page it is on
 local QUESTIONS = {
   ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT, word = "Reset Position", page = "page" },
@@ -3449,8 +3488,8 @@ do -- the same with everything on the page of the row, beside open bags
   expectEqual("the page of the row in a fight", game.options.rowPage:IsVisible(), true)
 end
 
--- The page Gathering with its switch. The four settings of the game as game.readSettings() says them, and those that
--- the beam needs. What becomes of them in every other case is in tests/near_beam_test.lua.
+-- The page Gathering with its first switch. The four settings of the game as game.readSettings() says them, and those
+-- that the beam needs. What becomes of them in every other case is in tests/near_beam_test.lua.
 
 local OWN_SETTINGS, BEAM_SETTINGS = "1 0 10 0", "3 1 20.25 2"
 local KEY_IS_ON = "on (The game's Interact Key is on too.)"
@@ -3616,10 +3655,11 @@ do -- "Click in a fight", with the page open
   game.fire("PLAYER_REGEN_DISABLED")
   game.options.isInFight = true
   game.click(NEAR_BEAM)
-  expectEqual("switched on in a fight", game.readBeam(), KEY_IS_ON)
+  expectEqual("switched on in a fight", game.readBeam(), "on") -- the Interact Key is not on yet
   expectEqual("switched on in a fight, settings", game.readSettings(), OWN_SETTINGS)
   game.options.isInFight = false
   game.fire("PLAYER_REGEN_ENABLED")
+  expectEqual("switched on in a fight, after it", game.readBeam(), KEY_IS_ON)
   expectEqual("switched on in a fight, settings after it", game.readSettings(), BEAM_SETTINGS)
   game.options.isInFight = true
   game.clickLabel(NEAR_BEAM)
@@ -3644,6 +3684,209 @@ for _, arrival in ipairs({ "login", "reload" }) do
 end
 for _, value in ipairs({ false, "true", 1, {} }) do
   expectEqual("the beam with a strange value", openGatheringPage({ account = { nearBeam = value } }).readBeam(), "off")
+end
+
+-- The switch "Radar" on the page Gathering. With the map of the game in hand, see hasMap of newGame, only where the
+-- switch is turned on: while it is off, the addon must not even ask for it.
+
+local NO_PLACES = "No places yet. They come when you gather."
+local NO_SKILL = "Needs Herbalism, Mining or Fishing."
+local OTHER_ADDON = "Waiting. Another addon is using the minimap."
+local NOT_TRACKING = "Waiting for Find Herbs, Find Minerals or Find Fish."
+local HERBALISM, SKINNING, FIND_HERBS = 182, 393, 2383
+
+-- As many places as wanted, far from each other and from the character, as Gathering.lua saves them
+local function newPlaces(count)
+  local places = {}
+  for index = 1, count do places[index] = ("herb,1624,1,%d.0,0.0,Mageroyal"):format(index * 100) end
+  return places
+end
+local function openRadarPage(count, account, skills)
+  account = account or {}
+  account.places = newPlaces(count or 0)
+  local game = openGatheringPage({ account = account, hasMap = true }, nil, skills)
+  game.home = game.describeMap()
+  return game
+end
+local function expectMap(name, game, isOpen)
+  game.checkMistakes()
+  expectEqual(name .. ", whose the map is", game.ns.readMap(), isOpen and "ours" or "home")
+  if not isOpen then assert(game.describeMap() == game.home, name .. ": the minimap is not as before") end
+end
+
+do -- "First day" and the number, with the switch off and without anything of the map
+  for count, note in pairs({ [0] = NO_PLACES, [1] = "1 place remembered.", [2] = "2 places remembered.",
+    [41] = "41 places remembered." }) do
+    local game = openGatheringPage({ account = { places = newPlaces(count) } })
+    expectEqual(count .. " places", game.readBox(RADAR), "off (" .. note .. ")")
+  end
+end
+
+do -- a click on the box and on the label: at once, with the sound of a box, and saved
+  for _, act in ipairs({ "click", "clickLabel" }) do
+    local game = openRadarPage(41)
+    game.track(FIND_HERBS, true)
+    game[act](RADAR)
+    expectEqual(act .. ", on", game.readBox(RADAR), "on (41 places remembered.)")
+    expectEqual(act .. ", on, saved", game.account().radar, true)
+    expectEqual(act .. ", on, sound", game.takeSounds(), "on")
+    expectMap(act .. ", on", game, true)
+    game[act](RADAR)
+    expectEqual(act .. ", off", game.readBox(RADAR), "off (41 places remembered.)")
+    expectEqual(act .. ", off, saved", game.account().radar, nil)
+    expectEqual(act .. ", off, sound", game.takeSounds(), "off")
+    expectMap(act .. ", off", game, false)
+    expectEqual(act .. ", lines in the chat", #game.chat, 0)
+    expectEqual(act .. ", the other switch", game.readBeam(), "off")
+  end
+end
+
+do -- without a profession that fits: gray with its tick, and a click does nothing. With Fishing alone it can be used.
+  for _, isOn in ipairs({ false, true }) do
+    local game = openRadarPage(41, { radar = isOn or nil }, { SKINNING })
+    local state = isOn and "on" or "off"
+    game.fishing = false
+    game.fire("SKILL_LINES_CHANGED")
+    local gray = ("gray, %s (%s)"):format(state, NO_SKILL)
+    expectEqual("no profession", game.readBox(RADAR), gray)
+    game.click(RADAR)
+    game.clickLabel(RADAR)
+    expectEqual("no profession, after two clicks", game.readBox(RADAR), gray)
+    expectEqual("no profession, sounds", game.takeSounds(), "")
+    expectEqual("no profession, saved", game.account().radar, isOn or nil)
+
+    -- "Learning a profession", with the page open: both switches can be used.
+    local note = isOn and NOT_TRACKING or "41 places remembered."
+    game.skills = { SKINNING, HERBALISM }
+    game.fire("SKILL_LINES_CHANGED")
+    expectEqual("Herbalism learned", game.readBox(RADAR), ("%s (%s)"):format(state, note))
+    expectEqual("Herbalism learned, the beam", game.readBeam(), "off")
+    -- "Only Fishing"
+    game.skills, game.fishing = { SKINNING }, 356
+    game.fire("SKILL_LINES_CHANGED")
+    expectEqual("only Fishing", game.readBox(RADAR), ("%s (%s)"):format(state, note))
+    expectEqual("only Fishing, the beam", game.readBeam(), "gray, off (Needs Herbalism or Mining.)")
+  end
+end
+
+do -- "Places grow": the page is open, the radar is off, and the player gathers at a new spot, and then there again.
+  local game = openRadarPage(41)
+  for time, count in ipairs({ 42, 42, 43 }) do
+    if time == 3 then game.position.x = game.position.x + 50 end
+    game.cast(2366, "Mageroyal")
+    game.pass(3)
+    game.loot({ 785 }, "GameObject-0-6783-1-5-1624-00004D2F6B")
+    expectEqual("the page after gathering, time " .. time, game.readBox(RADAR),
+      ("off (%d places remembered.)"):format(count))
+  end
+end
+
+do -- "Another addon and nothing tracked", then each of the two alone, all with the page open and without a click
+  local game = openRadarPage(41, { radar = true })
+  expectEqual("nothing tracked", game.readBox(RADAR), "on (" .. NOT_TRACKING .. ")")
+  local found = game.copyMap()
+  local function takeAway()
+    game.placeMap({ points = { { "TOP", game.uiParent, "TOP", 0, -5 } }, width = 300, height = 300, alpha = 1 })
+  end
+  takeAway()
+  game.pass(1.1)
+  expectEqual("another addon and nothing tracked", game.readBox(RADAR), "on (" .. OTHER_ADDON .. ")")
+  game.track(FIND_HERBS, true)
+  expectEqual("another addon", game.readBox(RADAR), "on (" .. OTHER_ADDON .. ")")
+  game.placeMap(found)
+  game.pass(1.1)
+  expectEqual("the other addon is done", game.readBox(RADAR), "on (41 places remembered.)")
+  expectMap("the other addon is done", game, true)
+  game.track(FIND_HERBS, false)
+  expectEqual("tracking off", game.readBox(RADAR), "on (" .. NOT_TRACKING .. ")")
+  expectMap("tracking off", game, false)
+  -- Turned off, it waits for nothing.
+  takeAway()
+  game.click(RADAR)
+  expectEqual("off with another addon and nothing tracked", game.readBox(RADAR), "off (41 places remembered.)")
+end
+
+do -- The key and the command turn the same switch, and the open page follows.
+  local game = openRadarPage(41)
+  game.track(FIND_HERBS, true)
+  for _, press in ipairs({ function() game.pressKey() end, function() game.type("radar") end }) do
+    press()
+    expectEqual("the page after the key or the command", game.readBox(RADAR), "on (41 places remembered.)")
+    press()
+    expectEqual("the page after the second time", game.readBox(RADAR), "off (41 places remembered.)")
+  end
+  expectEqual("sounds of key and command", game.takeSounds(), "on off on off")
+end
+
+-- "Defaults" and "All Settings", outside a fight and in one: beam and radar are off, the minimap is home, and the
+-- places are kept.
+for name, act in pairs({
+  Defaults = function(game)
+    game.pressPage("Defaults", game.options.gatheringPage)
+    expectEqual("the question with the radar", readQuestions(game), "Defaults of Gathering")
+    game.boxes.BAGGREGATE_GATHERING_DEFAULTS.press("Cancel")
+    expectEqual("the radar after Cancel", game.account().radar, true)
+    game.pressPage("Defaults", game.options.gatheringPage)
+    game.boxes.BAGGREGATE_GATHERING_DEFAULTS.press("Reset")
+  end,
+  ["All Settings"] = function(game) game.options.resetAll() end,
+  ["All Settings with the options closed"] = function(game)
+    game.options.close()
+    game.options.resetAll()
+  end,
+}) do
+  for _, isInFight in ipairs({ false, true }) do
+    local at = name .. " with the radar" .. (isInFight and " in a fight" or "")
+    local game = openRadarPage(41)
+    game.track(FIND_HERBS, true)
+    game.click(NEAR_BEAM)
+    game.click(RADAR)
+    expectMap(at .. ", before", game, true)
+    if isInFight then
+      game.fire("PLAYER_REGEN_DISABLED")
+      game.options.isInFight = true
+    end
+    act(game)
+    expectMap(at, game, false)
+    if isInFight then
+      game.options.isInFight = false
+      game.fire("PLAYER_REGEN_ENABLED")
+      game.pass(3)
+      game.pass(3)
+      expectMap(at .. ", after the fight", game, false)
+    end
+    game.options.show(game.options.gatheringPage)
+    expectEqual(at .. ", the radar", game.readBox(RADAR), "off (41 places remembered.)")
+    expectEqual(at .. ", the beam", game.readBeam(), "off")
+    expectEqual(at .. ", saved", game.account().radar, nil)
+    expectEqual(at .. ", places", #game.account().places, 41)
+    expectEqual(at .. ", blocked", game.blocked, 0)
+  end
+end
+for _, page in ipairs({ "page", "rowPage" }) do -- Defaults of the others leave the radar alone.
+  local game = openRadarPage(3, { radar = true })
+  game.options.show(game.options[page])
+  game.pressPage("Defaults", game.options[page])
+  game.boxes[page == "page" and "BAGGREGATE_DEFAULTS" or "BAGGREGATE_ROW_DEFAULTS"].press("Reset")
+  expectEqual("the radar after Defaults of another page", game.account().radar, true)
+end
+
+-- Kept after a login and a reload with all places, also by an earlier version in between, which leaves alone what it
+-- does not know. Anything but true counts as off.
+for _, arrival in ipairs({ "login", "reload" }) do
+  local game = openRadarPage(41)
+  game.click(NEAR_BEAM)
+  game.click(RADAR)
+  local saved = game.leave()
+  saved.character, saved.hasMap = nil, true -- another one
+  game = openGatheringPage(saved, arrival)
+  expectEqual("the radar after a " .. arrival, game.readBox(RADAR), "on (" .. NOT_TRACKING .. ")")
+  expectEqual("the beam beside it after a " .. arrival, game.readBeam(), KEY_IS_ON)
+  expectEqual("the places after a " .. arrival, #game.account().places, 41)
+end
+for _, value in ipairs({ false, "true", 1, {} }) do
+  expectEqual("the radar with a strange value", openGatheringPage({ account = { radar = value } }).readBox(RADAR),
+    "off (" .. NO_PLACES .. ")")
 end
 
 -- "An earlier version in between": it plays with a session, and leaves in the file what it does not know.

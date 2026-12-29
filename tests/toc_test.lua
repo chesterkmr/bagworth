@@ -1,7 +1,9 @@
 -- Run from the repo root: luajit tests/toc_test.lua
 -- Fails if a file listed in Baggregate.toc is missing, or is a .lua file that does not compile,
--- or if a root .lua or .xml file is not listed there (the game would silently never load it).
--- Fails too if a picture is missing in images/ or nobody names it, and if the zip would have tools/ or lack images/.
+-- or if a root .lua or .xml file is not listed there (the game would silently never load it). Bindings.xml alone must
+-- not be listed, because the game loads it by its name, and the function that it calls has to exist.
+-- Fails too if a picture is missing in images/ or nobody names it, and if the zip would have tools/, or lack images/ or
+-- a file that the game loads.
 
 local failures = {}
 local listedFiles = {}
@@ -22,13 +24,49 @@ for line in io.lines("Baggregate.toc") do
   end
 end
 
+local BINDINGS = "Bindings.xml"
+local hasBindings = false
 local rootFiles = assert(io.popen("ls *.lua *.xml"))
 for fileName in rootFiles:lines() do
-  if not listedFiles[fileName] then
+  if fileName == BINDINGS then
+    hasBindings = true
+  elseif not listedFiles[fileName] then
     table.insert(failures, fileName .. ": not listed in Baggregate.toc")
   end
 end
 rootFiles:close()
+if listedFiles[BINDINGS] then
+  table.insert(failures, BINDINGS .. ": listed in Baggregate.toc, but the game loads it by itself")
+end
+
+-- What a key runs, such as "BaggregateToggleRadar()": a Lua file has to make that global function, and the two texts
+-- beside the key.
+local code = {} -- of all Lua files
+for fileName in pairs(listedFiles) do
+  local file = fileName:find("%.lua$") and io.open(fileName)
+  if file then
+    table.insert(code, "\n" .. file:read("*a"):gsub("\r", ""))
+    file:close()
+  end
+end
+code = table.concat(code)
+local function expectGlobal(name)
+  if not code:find("\n" .. name .. " = ", 1, true) and not code:find("\nfunction " .. name .. "(", 1, true) then
+    table.insert(failures, BINDINGS .. ": no Lua file makes " .. name)
+  end
+end
+local bindings = hasBindings and dofile("tests/own_frames.lua").readBindings() or {}
+if not bindings[1] then table.insert(failures, BINDINGS .. ": missing, or without a key") end
+for _, binding in ipairs(bindings) do
+  local called = binding.code:match("^([%w_]+)%(%)$")
+  if called then
+    expectGlobal(called)
+  else
+    table.insert(failures, BINDINGS .. ": runs something else than one function: " .. binding.code)
+  end
+  expectGlobal(binding.category)
+  expectGlobal("BINDING_NAME_" .. binding.name)
+end
 
 -- The file names of the pictures that are needed, each with the file that names it: a Lua file, with a path such as
 -- "...\\images\\Beam", or the script that draws them, which counts for those that no Lua file names yet.
@@ -68,6 +106,8 @@ for line in io.lines(".pkgmeta") do
     isToolsLeftOut = true
   elseif entry and entry:find("^images") then
     table.insert(failures, ".pkgmeta: leaves out images, so the zip would have no pictures")
+  elseif entry and (listedFiles[entry] or entry == BINDINGS or entry:find("%*")) then
+    table.insert(failures, ".pkgmeta: leaves out " .. entry .. ", which the game loads")
   end
 end
 if not isToolsLeftOut then

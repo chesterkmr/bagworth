@@ -1051,6 +1051,31 @@ do
   end
 end
 
+do -- Turned on in a fight, the Interact Key is on only after it. Then the page hears of that, and at a login too.
+  local disk = world.newDisk()
+  local game = login(disk)
+  game.pass(6)
+  local draws = 0
+  function game.ns.drawOptions() draws = draws + 1 end
+  game.startFight()
+  game.ns.switchNearBeam(true)
+  expectEqual("note in the fight", game.ns.getNearBeamState(), nil)
+  expectEqual("the page in the fight", draws, 0)
+  game.endFight()
+  expectEqual("note after that fight", game.ns.getNearBeamState(), "on")
+  expectEqual("the page after that fight", draws, 1)
+  game.startFight()
+  game.endFight()
+  expectEqual("the page after another fight", draws, 1)
+  game.logout()
+  game = login(disk)
+  function game.ns.drawOptions() draws = draws + 1 end
+  expectEqual("note right after a login", game.ns.getNearBeamState(), nil)
+  game.pass(6)
+  expectEqual("note a while after a login", game.ns.getNearBeamState(), "on")
+  expectEqual("the page after a login", draws, 2)
+end
+
 -- "Interface for gamepads": nothing is borrowed, so the Interact Key is not on because of us, and the note does not say
 -- so. Turned on before it or with it, and turned off again.
 do

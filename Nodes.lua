@@ -135,6 +135,7 @@ local function remember(kind, name, number, spot)
   ns.addPlace(BaggregateDB.places, places,
     { kind = kind, number = number or 0, continent = spot.continent, x = spot.x, y = spot.y, name = name })
   if number then kindsByNumber[number] = kind end
+  ns.drawOptions() -- the page Gathering shows how many there are
 end
 
 local function hasFishingPole()

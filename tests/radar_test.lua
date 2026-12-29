@@ -57,15 +57,28 @@ local function openRadar(own)
   return game
 end
 
--- Our frame, nil before the first time
-local function findRadar(game)
-  for _, object in ipairs(game.created) do
-    if object.scripts.OnUpdate then return object end
+-- Our frame and the button in the corner, nil before the first time. There is only ever one of each.
+local known = {} -- [game] = { radar, button }
+local function findParts(game)
+  if not known[game] then
+    local radars, buttons = {}, {}
+    for _, object in ipairs(game.created) do
+      if object.scripts.OnUpdate then table.insert(radars, object) end
+      if object.text == "Close Radar" and object.frameType == "Button" then table.insert(buttons, object) end
+    end
+    expectEqual("frames of the radar and buttons", #radars, #buttons)
+    assert(#radars < 2, "there is more than one radar")
+    known[game] = radars[1] and { radar = radars[1], button = buttons[1] }
   end
+  return known[game] or {}
 end
+local function findRadar(game) return findParts(game).radar end
+local function findButton(game) return findParts(game).button end
 local function isShown(game)
-  local radar = findRadar(game)
-  return radar ~= nil and radar:IsVisible()
+  local radar, button = findRadar(game), findButton(game)
+  if not radar then return false end
+  assert(radar:IsVisible() == button:IsVisible(), "the button in the corner and the radar do not belong together")
+  return radar:IsVisible()
 end
 
 -- "open", "closed", or an error for anything between: our parts and the map belong together. Closed, the map is home
@@ -341,12 +354,12 @@ for _, field in ipairs({ "position", "direction" }) do
     local before = readRings(game)
     for time = 1, 2 do
       local name = ("%s missing for %g seconds, time %d"):format(field, seconds, time)
-      local known = game[field]
+      local usual = game[field]
       game[field] = nil
       game.pass(seconds)
       expectEqual(name, readRings(game), "")
       expectState(name, game, "open")
-      game[field] = known
+      game[field] = usual
       game.drawFrame()
       expectEqual(name .. ", and back", readRings(game), before)
     end
@@ -859,6 +872,145 @@ do -- One that never lets go of the map: the radar does not try again and again,
   expectEqual("how often the radar has tried", radar.fade.plays, plays)
 end
 
+-- The ways to turn it on and off: the key, the command, and the button in the corner
+
+do -- The button lies where the minimap was, on the interface and not on any part of the minimap.
+  local game = openRadar({ outside = 2 })
+  game.pass(1)
+  local button = findButton(game)
+  local point = button.points.CENTER
+  expectEqual("the button", ("%s %g by %g, %s of the other"):format(button.template, button.width, button.height,
+    point.relativePoint), "UIPanelButtonTemplate 110 by 22, CENTER of the other")
+  expectEqual("where the button hangs", point.relativeTo, game.map.container)
+  expectEqual("how far from there", point.x .. " " .. point.y, "0 0")
+  expectEqual("whose child the button is", button.parent, game.uiParent)
+  button.scripts.OnEnter(button)
+  expectEqual("its tooltip", game.tooltip.read(), "ANCHOR_LEFT Close Radar\nBrings your minimap back. Your key, "
+    .. "/baggregate radar or the page Gathering opens the radar again. (gold)")
+  button.scripts.OnClick(button, "LeftButton", false)
+  expectState("Close Radar", game, "closed")
+  expectEqual("the switch after Close Radar", game.ns.isRadarOn(), false)
+  expectEqual("the tooltip after Close Radar", game.tooltip.read(), "")
+  expectEqual("sounds and lines of Close Radar", table.concat(game.sounds, " ") .. "/" .. #game.chat, "off/0")
+  game.ns.switchRadar(true)
+  expectState("on after Close Radar", game, "open")
+  known[game] = nil
+  expectEqual("the same button", findButton(game), button)
+end
+
+-- What the game's list of keys shows. No key is set at first.
+do
+  local game = openRadar()
+  local file = assert(io.open("Bindings.xml"))
+  local text = file:read("*a"):gsub("<!%-%-.-%-%->", "")
+  file:close()
+  local _, count = text:gsub("<Binding ", "")
+  expectEqual("keys", count, 1)
+  assert(not text:find("default") and not text:find("runOnUp"), "Bindings.xml sets a key, or runs the function twice")
+  expectEqual("heading of the key", game.globals[text:match('category="([%w_]+)"')], "Baggregate")
+  expectEqual("line of the key", game.globals["BINDING_NAME_" .. text:match('name="([%w_]+)"')],
+    "Open or close the radar")
+end
+
+-- Each line of the chat, for the key and the command: what is so before, and what the chat says then. The first that
+-- applies counts, so each case also has all of the later ones.
+do
+  local function loseSkills(game) game.skills, game.fishing = {}, false end
+  local function fight(game) game.startFight() end
+  local function goToTown(game) rest(game, true) end
+  local function goToDungeon(game) changeZone(game, DUNGEON) end
+  local function goToBattleground(game) changeZone(game, BATTLEGROUND) end
+  local function track(game) game.track(HERBS, true) end
+  local PREFIX = "Baggregate: The radar "
+  local CASES = {
+    { "without a profession", PREFIX .. "needs Herbalism, Mining or Fishing.", loseSkills, fight, goToTown, takeAway },
+    { "in a fight", PREFIX .. "opens after the fight.", fight, goToTown, takeAway },
+    { "in a town", PREFIX .. "opens outside of towns, dungeons and battlegrounds.", goToTown, takeAway },
+    { "in a dungeon", PREFIX .. "opens outside of towns, dungeons and battlegrounds.", goToDungeon },
+    { "in a battleground", PREFIX .. "opens outside of towns, dungeons and battlegrounds.", goToBattleground },
+    { "with another addon", PREFIX .. "waits. Another addon is using the minimap.", takeAway },
+    { "without tracking", PREFIX .. "opens once Find Herbs, Find Minerals or Find Fish is on." },
+    { "with tracking", nil, track, opens = true },
+    { "as a ghost", nil, track, function(game) game.isDead = true end },
+    { "in Edit Mode", nil, track, function(game) game.openEditMode() end },
+    { "with a gamepad", nil, track, function(game) game.hasGamepad = true end },
+  }
+  for _, case in ipairs(CASES) do
+    for name, press in pairs({
+      key = function(game) game.pressKey() end, command = function(game) game.type("radar") end,
+      ["command in capitals"] = function(game) game.type("RADAR") end,
+    }) do
+      name = name .. " " .. case[1]
+      local game = login(newDisk())
+      game.pass(6)
+      for index = 3, #case do case[index](game) end
+      press(game)
+      expectEqual(name .. ", chat", table.concat(game.chat, "\n"), case[2] or "")
+      expectEqual(name .. ", sound", table.concat(game.sounds, " "), "on")
+      expectEqual(name .. ", the switch", game.ns.isRadarOn(), true)
+      expectEqual(name .. ", is it open", isShown(game), case.opens or false)
+      press(game)
+      expectEqual(name .. ", off, chat", game.chat[case[2] and 2 or 1],
+        not case.opens and "Baggregate: The radar is off." or nil)
+      expectEqual(name .. ", off, sounds", table.concat(game.sounds, " "), "on off")
+      expectEqual(name .. ", off, the switch", game.ns.isRadarOn(), false)
+      expectEqual(name .. ", off, is it open", isShown(game), false)
+      game.checkMistakes()
+    end
+  end
+end
+
+do -- In the two seconds after a fight it cannot open either.
+  local game = openRadar()
+  game.startFight()
+  game.endFight()
+  game.pressKey()
+  game.pressKey()
+  expectEqual("right after a fight", table.concat(game.chat, "\n"),
+    "Baggregate: The radar is off.\nBaggregate: The radar opens after the fight.")
+  game.pass(2.2)
+  expectState("after a fight, by itself", game, "open")
+  expectEqual("lines after it has opened", #game.chat, 2)
+end
+
+do -- An addon that does not let go of the map shows only when the radar takes it.
+  local game = login(newDisk())
+  game.pass(6)
+  game.track(HERBS, true)
+  game.hooks.SetPoint = function()
+    game.placeMap({ points = { { "TOP", game.uiParent, "TOP", 0, -5 } }, width = 300, height = 300 })
+  end
+  game.pressKey()
+  expectEqual("an addon that does not let go", game.chat[1],
+    "Baggregate: The radar waits. Another addon is using the minimap.")
+end
+
+-- After an error of ours nothing is said, but the switch still works. In a town too, or the chat would promise that it
+-- opens outside.
+for _, isResting in ipairs({ false, true }) do
+  local game = openRadar()
+  rest(game, isResting)
+  game.ns.getTrackedKinds = function() error("a planned error", 0) end
+  game.track(HERBS, true)
+  expectState("after an error", game, "closed")
+  game.pressKey()
+  game.pressKey()
+  game.pass(3)
+  expectState("the key after an error", game, "closed")
+  expectEqual("lines after an error", table.concat(game.chat, "\n"), "Baggregate: The radar is off.")
+  expectEqual("errors after an error", game.plannedErrors, 1)
+end
+
+do -- The other words of the command do what they did.
+  local game = openRadar()
+  local rowCount = 0
+  game.ns.togglePriceRow = function() rowCount = rowCount + 1 end
+  game.ns.getGoldStatus, game.ns.getXPStatus = function() return {} end, function() return {} end
+  for _, text in ipairs({ "", "radars", "radar on" }) do game.type(text) end
+  expectEqual("the price row", rowCount, 3)
+  expectState("other words", game, "open")
+end
+
 -- A long play of everything in any order, also two things at once. The test keeps by itself what the player has and
 -- whether the radar should be open. After each step the map belongs to our parts or is home, exactly as the player has
 -- it, and never anything between. Only another addon that comes may see our parts for one more second.
@@ -884,6 +1036,7 @@ do
     local game = login(disk, own)
     -- What the world around is like. found: what another addon has taken away, isLoading: during a loading screen
     local isInside, isResting, isDead, isEditing, hasGamepad, isTracking, zone, found, isLoading, isOn
+    local sounds = 0 -- of the key, the command and the button. Nothing else may make one
     local function takeOver() -- after a login
       game.tellsZoomAtOnce, game.isResting, game.isDead, game.hasGamepad = pick(2) == 1, isResting, isDead, hasGamepad
       game.instance = zone
@@ -922,7 +1075,13 @@ do
       function()
         if isLoading then return end -- the player cannot click or press anything then
         isOn = not isOn
-        game.ns.switchRadar(isOn)
+        local way = pick(4)
+        if way == 1 then return game.ns.switchRadar(isOn) end
+        sounds = sounds + 1
+        if way == 2 then return game.pressKey() end
+        local button = isShown(game) and findButton(game)
+        if way == 3 and button then return button.scripts.OnClick(button, "LeftButton", false) end
+        game.type("radar")
       end,
       function()
         if game.isInFight then return game.endFight() end
@@ -1000,6 +1159,8 @@ do
       function()
         if found or pick(3) > 1 then return end
         local isInFight = game.isInFight
+        expectEqual("sounds of the long play", #game.sounds, sounds)
+        sounds = 0
         game.logout()
         game = world.login(disk, { files = FILES, isInFight = isInFight })
         takeOver()
@@ -1042,7 +1203,7 @@ do
         counts.off = counts.off + 1
       end
     end
-    expectEqual("sounds of the long play", #game.sounds, 0)
+    expectEqual("sounds of the long play", #game.sounds, sounds)
   end
   assert(counts.open > 2000 and counts.closed > 2000 and counts.foreign > 200 and counts.logins > 50
     and counts.fights > 300 and counts.settled > 1500 and counts.off > 500,

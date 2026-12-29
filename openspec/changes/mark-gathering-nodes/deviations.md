@@ -30,3 +30,10 @@ Written by `coder`, group by group. `planner` works it into the plan before the 
 14. **Decision 14, "Every handler".** The end of a loading screen does not go through the `pcall`. It is the one event that is heard while the switch is off, and it only notes the time.
 
 **Limit:** if another addon takes the minimap while the radar is open, our rings stay for up to a second, until the next look.
+
+## Group 9
+
+15. **Sheet, "41 places remembered."** For a single place the note is "1 place remembered."
+16. **Sheet, "Our parts of the radar fade in".** All but the button in the corner, which is there at once.
+
+**Limit:** if the player hides the minimap with the game's own key, the note beside the switch says that another addon is using it. The addon cannot tell the two apart.

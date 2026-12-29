@@ -691,13 +691,23 @@ local function addMinimap(game, globals, disk, uiParent, after)
   end
 end
 
+-- Both together, for the globals of another test. What it has as InCombatLockdown counts. C_Item and Enum: tables that
+-- can still be written
+function world.addMap(game, globals, disk, uiParent, after)
+  addGathering(game, globals)
+  addMinimap(game, globals, disk, uiParent, after)
+  globals.C_Minimap = strict("C_Minimap", globals.C_Minimap)
+  globals.Enum.EditModeMinimapSetting = { HeaderUnderneath = 0, RotateMinimap = 1, Size = 2, IconScale = 3 }
+  globals.Enum.MinimapTrackingFilter = { QuestPOIs = 0x10000 } -- LuaEnum.lua:2872, 5630 of the dump
+end
+
 -- A login with what disk holds. Loads the files and tells the addon, as the game does.
 -- character: { skills, uiScale, textScale, isInFight, hasGamepad, files }, each can be left out. skills: list of the
 -- numbers of its professions. files: the files to load, those for the full beam if left out
 function world.login(disk, character)
   character = character or {}
   local game = {
-    sounds = {}, now = 1000, zone = "The Barrens",
+    sounds = {}, chat = {}, now = 1000, zone = "The Barrens",
     isInFight = character.isInFight or false, hasGamepad = character.hasGamepad or false,
     skills = character.skills or { 182, 186 },
   }
@@ -930,6 +940,8 @@ function world.login(disk, character)
   end
   local callbacks = {}
   local function doNothing() end
+  local tooltipGlobals, tooltip = standIns.newTooltip(GOLD)
+  game.tooltip = tooltip
   local bagWindow = standIns.newBagWindow("bag window", { IsVisible = function() return false end })
   local globals = {
     ipairs = ipairs, pairs = pairs, next = next, type = getType, tonumber = tonumber, select = select, unpack = unpack,
@@ -953,15 +965,19 @@ function world.login(disk, character)
 
     -- What UI.lua and Signs.lua want to know while they load
     ContainerFrameCombinedBags = bagWindow, NUM_CONTAINER_FRAMES = 0,
-    Enum = strict("Enum", {
+    Enum = {
       ItemClass = { Weapon = 2, Key = 13 }, ItemWeaponSubclass = { Fishingpole = 20 },
       TooltipDataType = { Item = 0, Object = 4 },
-      EditModeMinimapSetting = { HeaderUnderneath = 0, RotateMinimap = 1, Size = 2, IconScale = 3 },
-      MinimapTrackingFilter = { QuestPOIs = 0x10000 }, -- LuaEnum.lua:2872, 5630 of the dump
-    }),
+    },
     C_Item = { GetItemClassInfo = standIns.getItemClassInfo },
     TooltipDataProcessor = { AddTooltipPostCall = doNothing }, hooksecurefunc = doNothing,
     ItemButtonUtil = { Event = {}, RegisterCallback = doNothing },
+
+    PlaySound = function(sound) table.insert(game.sounds, sound) end,
+    SOUNDKIT = strict("SOUNDKIT", { IG_MAINMENU_OPTION_CHECKBOX_ON = "on", IG_MAINMENU_OPTION_CHECKBOX_OFF = "off" }),
+    ChatFrameUtil = strict("ChatFrameUtil", {
+      DisplaySystemMessageInPrimary = function(text) table.insert(game.chat, text) end,
+    }),
 
     InCombatLockdown = function() return game.isInFight end,
     UnitIsDeadOrGhost = function(unit) assert(unit == "player") return game.isDead or false end,
@@ -1002,6 +1018,7 @@ function world.login(disk, character)
       return assert(id, "the game has no file " .. path)
     end,
   }
+  for name, value in pairs(tooltipGlobals) do globals[name] = value end
   -- What the texture shows of the last cursor, until another picture is set
   local function readCursor(as, get)
     return function(texture)
@@ -1024,15 +1041,14 @@ function world.login(disk, character)
     updatePlate()
     game.onMapSetting(name)
   end)
-  addGathering(game, globals)
-  addMinimap(game, globals, disk, uiParent, after)
+  world.addMap(game, globals, disk, uiParent, after)
   game.useSettings(settings)
-  globals.C_Item, globals.C_Minimap = strict("C_Item", globals.C_Item), strict("C_Minimap", globals.C_Minimap)
+  globals.C_Item, globals.Enum = strict("C_Item", globals.C_Item), strict("Enum", globals.Enum)
 
   -- Loading
 
-  local writable = { BaggregateDB = true, BaggregateCharacterDB = true, SLASH_BAGGREGATE1 = true }
-  for _, name in pairs(standIns.readToc().entry) do writable[name] = true end
+  local writable = standIns.newWritable(standIns.readToc())
+  writable.BaggregateDB, writable.BaggregateCharacterDB = true, true
   local environment = strict("_G", globals, writable)
   globals._G = environment
   game.textScale = character.textScale or 1
@@ -1113,6 +1129,9 @@ function world.login(disk, character)
   game.fire("PLAYER_LOGIN")
   game.fire("PLAYER_ENTERING_WORLD", false, true)
   game.useLayout(copy(disk.layout)) -- EDIT_MODE_LAYOUTS_UPDATED. When it comes is assumed: before our 5 seconds end
+  -- The key that the player has chosen, and the command
+  function game.pressKey() setfenv(assert(loadstring(standIns.readBindings()[1].code)), environment)() end
+  function game.type(text) globals.SlashCmdList.BAGGREGATE(text) end
   function game.getSaved() return globals.BaggregateDB end
   function game.getSavedOfCharacter() return globals.BaggregateCharacterDB end
   return game

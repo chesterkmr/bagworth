@@ -80,10 +80,27 @@ function standIns.readToc()
   return toc
 end
 
+-- What Bindings.xml tells the game, a list of { name, category, code }: the keys that the player can choose, the global
+-- text that is the heading above each, and what it runs.
+function standIns.readBindings()
+  local file = assert(io.open("Bindings.xml"))
+  local text = file:read("*a"):gsub("<!%-%-.-%-%->", "")
+  file:close()
+  local bindings = {}
+  for name, category, code in text:gmatch('<Binding name="([%w_]+)" category="([%w_]+)">%s*(.-)%s*</Binding>') do
+    table.insert(bindings, { name = name, category = category, code = code })
+  end
+  return bindings
+end
+
 -- The global names that the addon may set while its files load, for strict. toc: from readToc.
 function standIns.newWritable(toc)
   local writable = { SLASH_BAGGREGATE1 = true }
   for _, name in pairs(toc.entry) do writable[name] = true end
+  for _, binding in ipairs(standIns.readBindings()) do
+    writable[binding.category], writable["BINDING_NAME_" .. binding.name] = true, true
+    for name in binding.code:gmatch("([%w_]+)%(") do writable[name] = true end
+  end
   return writable
 end
 

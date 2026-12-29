@@ -1470,6 +1470,8 @@ SlashCmdList.BAGGREGATE = function(text)
 
   if word == "options" then
     ns.openOptions()
+  elseif word == "radar" then
+    ns.toggleRadar()
   elseif not name then
     ns.togglePriceRow()
   elseif status.isOff then

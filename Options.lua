@@ -38,11 +38,12 @@ local SIGN_LEFT, SIGN_SCALE = 34, 21 / 24 -- from its box. In the row a sign is 
 local SIGN_NAME_LEFT, SIGN_NAME_WIDTH = 61, 143 -- from the box too
 
 -- In the preview of the page Gathering, from the upper left corner of its box. Those of texts are their left end and
--- their middle. The right half stays free: the beam over places further away gets it.
+-- their middle. The beam has the left half, and the radar the right one.
 local BEAM_BOX_HEIGHT = 150
 local FULL_BEAM_X, FULL_BEAM_Y, FULL_BEAM_SIZE = 62, 122, 0.7 -- of its foot
 local FULL_TEXT_X, BEAM_HEAD_Y, BEAM_LINE_Y, BEAM_LINE_HEIGHT = 128, 62, 80, 14
 local RAYS_X, RAYS_TEXT_X, RAYS_Y = 172, 188, 134
+local RADAR_SIGN_X, RADAR_TEXT_X, RADAR_HEAD_Y, RADAR_SIGN_SIZE = 362, 384, 28, 0.72 -- the last of that on the radar
 
 local ICONS = "Interface\\Icons\\"
 
@@ -644,11 +645,22 @@ end)
 -- The page Gathering from top to bottom
 
 local GATHERING_PAGE = "Gathering"
-local gatheringPage = createPage(GATHERING_PAGE, "BAGGREGATE_GATHERING_DEFAULTS", "The beam is turned off.",
-  function() ns.switchNearBeam(false) end)
+local gatheringPage = createPage(GATHERING_PAGE, "BAGGREGATE_GATHERING_DEFAULTS",
+  "The beam and the radar are turned off. Your places are kept.",
+  function()
+    ns.switchNearBeam(false)
+    ns.switchRadar(false)
+  end)
 
--- What the beam looks like and what it means. Nothing in it moves or changes.
-local function addBeamPreview()
+-- What the signs of the radar mean, from top to bottom
+local RADAR_SIGNS = {
+  { y = 50, hasRing = true, hasDot = true, text = "There now, where you gathered before" },
+  { y = 75, hasRing = true, hasDot = false, text = "Nothing there now" },
+  { y = 100, hasRing = false, hasDot = true, text = "There now, at a place new to you" },
+}
+
+-- What beam and radar look like and what it means. Nothing in it moves or changes.
+local function addGatheringPreview()
   local box = addWideBox(gatheringPage, BEAM_BOX_HEIGHT)
   ns.createFullSample(box, FULL_BEAM_SIZE):SetPoint("CENTER", box, "TOPLEFT", FULL_BEAM_X, -FULL_BEAM_Y)
   ns.createRaysSample(box):SetPoint("CENTER", box, "TOPLEFT", RAYS_X, -RAYS_Y)
@@ -663,6 +675,18 @@ local function addBeamPreview()
   addText("GameFontHighlightSmall", FULL_TEXT_X, BEAM_LINE_Y + BEAM_LINE_HEIGHT, "up to about 15 yards away.")
   addText("GameFontHighlightSmall", RAYS_TEXT_X, RAYS_Y,
     "With rays: it can give a rare find, such as an Arcane Crystal.")
+
+  addText("GameFontNormal", RADAR_TEXT_X, RADAR_HEAD_Y, "On the radar")
+  for _, sign in ipairs(RADAR_SIGNS) do
+    local function addPart(create)
+      local part = create(box)
+      part:SetScale(RADAR_SIGN_SIZE)
+      part:SetPoint("CENTER", box, "TOPLEFT", RADAR_SIGN_X / RADAR_SIGN_SIZE, -sign.y / RADAR_SIGN_SIZE)
+    end
+    if sign.hasRing then addPart(ns.createPlaceRing) end
+    if sign.hasDot then addPart(ns.createDotSample) end
+    addText("GameFontHighlightSmall", RADAR_TEXT_X, sign.y, sign.text)
+  end
 end
 
 -- By what ns.getNearBeamState returns
@@ -672,8 +696,16 @@ local NEAR_BEAM_NOTES = {
   keyOff = "Off, because the Interact Key was turned off.",
 }
 
-addBeamPreview()
-addHeading(gatheringPage, "Light Beams")
+-- By what ns.getRadarState returns, and "places" for a number
+local RADAR_NOTES = {
+  noSkill = "Needs Herbalism, Mining or Fishing.",
+  foreign = "Waiting. Another addon is using the minimap.",
+  notTracking = "Waiting for Find Herbs, Find Minerals or Find Fish.",
+  noPlaces = "No places yet. They come when you gather.",
+}
+
+addGatheringPreview()
+addHeading(gatheringPage, "Herbs, Ore and Fish")
 addSwitch(gatheringPage, "Herbs and ore nearby",
   "Puts a full beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a time: the one "
     .. "your Interact Key would use.\n\n"
@@ -685,6 +717,20 @@ addSwitch(gatheringPage, "Herbs and ore nearby",
     return ns.isNearBeamOn(), NEAR_BEAM_NOTES[state], state == "noSkill"
   end,
   ns.switchNearBeam)
+addSwitch(gatheringPage, "Radar",
+  "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is something "
+    .. "that is there now. Up is where your character looks.\n\n"
+    .. "Rings are places where you gathered before, up to 180 yards away. To remember a school of fish, point at it "
+    .. "before you fish in it.\n\n"
+    .. "While the radar is open, your minimap is not in its corner, and its dots have no tooltips. It closes in "
+    .. "fights, towns and dungeons.\n\n"
+    .. "For a key, look for Baggregate under Key Bindings, or type /baggregate radar.",
+  function()
+    local state, count = ns.getRadarState()
+    local note = RADAR_NOTES[state] or count == 1 and "1 place remembered." or count .. " places remembered."
+    return ns.isRadarOn(), note, state == "noSkill"
+  end,
+  ns.switchRadar)
 
 gatheringPage:SetScript("OnEvent", ns.drawOptions)
 gatheringPage:HookScript("OnShow", function()

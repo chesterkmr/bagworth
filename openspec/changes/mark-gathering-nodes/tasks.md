@@ -92,8 +92,8 @@ Each group also puts its calls and events with their sources from decision 22 an
 
 ## 9. The ways to the radar
 
-- [ ] 9.1 `Options.lua`: the heading "Herbs, Ore and Fish", the switch "Radar" with its notes and `RADAR_TIP` letter for letter, the right half of the preview, and the full question of Defaults (decision 21, sheet "The page"). Verify in `tests/options_test.lua` the three requirements of the page, each scenario, that note and number follow, and that Defaults and "All Settings" bring the map home, also in a fight
-- [ ] 9.2 The key, the command and the button in the corner (decision 19, sheet "Texts" and "Motion and sound"): `Bindings.xml`, the global function and the two global texts, one word in `UI.lua` with its head, the button in `Radar.lua`. `tests/toc_test.lua` knows that `Bindings.xml` is loaded without the TOC and must not stand in it, and that the function it calls exists. Verify "Ways to turn the radar on and off", each scenario, in `tests/radar_test.lua`, each line of the chat letter for letter, and that all checks pass
+- [x] 9.1 `Options.lua`: the heading "Herbs, Ore and Fish", the switch "Radar" with its notes and `RADAR_TIP` letter for letter, the right half of the preview, and the full question of Defaults (decision 21, sheet "The page"). Verify in `tests/options_test.lua` the three requirements of the page, each scenario, that note and number follow, and that Defaults and "All Settings" bring the map home, also in a fight
+- [x] 9.2 The key, the command and the button in the corner (decision 19, sheet "Texts" and "Motion and sound"): `Bindings.xml`, the global function and the two global texts, one word in `UI.lua` with its head, the button in `Radar.lua`. `tests/toc_test.lua` knows that `Bindings.xml` is loaded without the TOC and must not stand in it, and that the function it calls exists. Verify "Ways to turn the radar on and off", each scenario, in `tests/radar_test.lua`, each line of the chat letter for letter, and that all checks pass
 
 ## 10. The docs of the project
 

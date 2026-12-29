@@ -1,0 +1,7 @@
+<Bindings>
+  <!-- The key of the radar, which the player can choose in the game's options. The game loads this file by its name, so
+       it must not stand in Baggregate.toc. The function and both texts are in Radar.lua. -->
+  <Binding name="BAGGREGATERADAR" category="BINDING_HEADER_BAGGREGATE">
+    BaggregateToggleRadar()
+  </Binding>
+</Bindings>

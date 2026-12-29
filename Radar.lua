@@ -1,6 +1,8 @@
 -- The radar: the game's own minimap, large and without its ground around the character, with rings of ours below its
 -- dots at the places where the player gathered before. This file knows when it is open and draws what is ours: two
--- dotted lines for 100 and 200 yards, the sign of what is tracked, and the rings, which move in every frame.
+-- dotted lines for 100 and 200 yards, the sign of what is tracked, the rings, which move in every frame, and a button
+-- in the empty corner of the minimap. It also has the switch, for the options, the key and the command, and says in the
+-- chat why the radar does not open at once.
 -- What has a ring, where it stands and when the radar may be open is in RadarRules.lua. The minimap itself belongs to
 -- RadarMap.lua, which also brings it home if anything here fails.
 --
@@ -23,10 +25,28 @@ local RING_SIZE = 32 -- of the whole picture
 local SIGN_ABOVE_MIDDLE = 258
 local FADE_SECONDS = 0.2
 
+local BUTTON_WIDTH, BUTTON_HEIGHT = 110, 22 -- in UI units, as every button of the game
+
+-- A dot as the game draws it, for the options: the discs that lie in each other, from below to above
+local DOT = {
+  { size = 13.2, r = 0.118, g = 0.078, b = 0, a = 0.85 }, { size = 12, r = 0.922, g = 0.749, b = 0.110, a = 1 },
+  { size = 9.4, r = 0.561, g = 0.416, b = 0.051, a = 1 }, { size = 7.6, r = 1, g = 0.878, b = 0.290, a = 1 },
+}
+
 local SECONDS_BETWEEN_LOOKS = 1
 local SECONDS_AFTER_FIGHT = 2.1 -- a moment more than what RadarRules.lua waits for
 local SECONDS_AFTER_LOADING = 3 -- until then the game may still tell the old zone, see Zones.lua
 local NEVER = math.huge
+
+-- By what ns.getRadarLine returns
+local CHAT_LINES = {
+  noSkill = "Baggregate: The radar needs Herbalism, Mining or Fishing.",
+  fight = "Baggregate: The radar opens after the fight.",
+  inside = "Baggregate: The radar opens outside of towns, dungeons and battlegrounds.",
+  foreign = "Baggregate: The radar waits. Another addon is using the minimap.",
+  notTracking = "Baggregate: The radar opens once Find Herbs, Find Minerals or Find Fish is on.",
+  off = "Baggregate: The radar is off.",
+}
 
 local eventFrame = CreateFrame("Frame")
 local radar -- the frame with our parts, made when it is needed for the first time
@@ -38,6 +58,7 @@ local calmSince -- when the last fight ended, nil if none did while the switch w
 local loadedAt = NEVER -- when the loading screen will have been gone for long enough
 local kinds, firstKind = {}, nil -- what the character tracks, from ns.getTrackedKinds
 local facts = {} -- for RadarRules.lua, filled anew each time
+local lastNote -- what ns.getRadarState said at the last look
 
 local rings = {} -- the places that have one, from ns.chooseRings
 local ringFrames = {} -- one for each of them, used again
@@ -57,6 +78,17 @@ function ns.createPlaceRing(parent)
   picture:SetSize(RING_SIZE, RING_SIZE)
   picture:SetPoint("CENTER", ring, "CENTER", 0, 0)
   return ring
+end
+
+-- Returns a dot of the game, for the options. Only its middle counts.
+function ns.createDotSample(parent)
+  local sample = CreateFrame("Frame", nil, parent)
+  sample:SetSize(1, 1)
+  sample:SetUsingParentLevel(true)
+  for index, disc in ipairs(DOT) do
+    ns.createCircle(sample, "OVERLAY", disc.size, sample, index):SetVertexColor(disc.r, disc.g, disc.b, disc.a)
+  end
+  return sample
 end
 
 local function hideRings(first)
@@ -118,6 +150,21 @@ local function createLine(line)
   return { dots = dots, text = text }
 end
 
+-- Hangs on the game's part of the interface and not the other way round, so it can come and go in a fight too.
+local function createCornerButton()
+  local button = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
+  button:SetSize(BUTTON_WIDTH, BUTTON_HEIGHT)
+  button:SetPoint("CENTER", MinimapCluster.MinimapContainer, "CENTER", 0, 0)
+  button:SetText("Close Radar")
+  button:SetScript("OnClick", ns.toggleRadar)
+  ns.addTooltip(button, "ANCHOR_LEFT", function()
+    GameTooltip_SetTitle(GameTooltip, "Close Radar")
+    GameTooltip_AddNormalLine(GameTooltip, "Brings your minimap back. Your key, /baggregate radar or the page "
+      .. "Gathering opens the radar again.")
+  end)
+  return button
+end
+
 local function createParts()
   radar = CreateFrame("Frame", nil, UIParent)
   radar:Hide()
@@ -143,6 +190,7 @@ local function createParts()
   radar.sign, radar.drawKind = ns.createKindSign(radar.shapes)
   radar.sign:SetPoint("CENTER", radar.shapes, "CENTER", 0, SIGN_ABOVE_MIDDLE)
 
+  radar.button = createCornerButton()
   radar:SetScript("OnUpdate", function() run(moveRings) end)
 end
 
@@ -178,12 +226,16 @@ local function show()
   if isNew then
     moveRings() -- otherwise the old ones would be there for one frame
     radar:Show()
+    radar.button:Show()
     radar.fade:Restart()
   end
 end
 
 local function close()
-  if radar then radar:Hide() end
+  if radar then
+    radar:Hide()
+    radar.button:Hide()
+  end
   ns.giveMapBack()
 end
 
@@ -193,16 +245,24 @@ function ns.isRadarOn()
   return BaggregateDB.radar == true
 end
 
+-- For the page Gathering of the options. Returns a word for the note beside the switch, see ns.getRadarNote, and how
+-- many places are remembered.
+function ns.getRadarState()
+  facts.isOn, facts.places = ns.isRadarOn(), #ns.getPlaces()
+  facts.hasSkill, facts.isTracking = next(ns.getGatherSkills()) ~= nil, firstKind ~= nil
+  facts.map = facts.isOn and ns.readMap() -- with the switch off nobody has to know
+  return ns.getRadarNote(facts), facts.places
+end
+
 local function gatherFacts()
   local zone, zoneKind = ns.getZone()
-  facts.isOn, facts.isBroken = ns.isRadarOn(), isBroken
-  facts.hasSkill, facts.isTracking = next(ns.getGatherSkills()) ~= nil, firstKind ~= nil
+  ns.getRadarState()
+  facts.isBroken = isBroken
   facts.isFighting, facts.calmSeconds = isFighting, calmSince and GetTime() - calmSince
   facts.isLoading = GetTime() < loadedAt
   facts.isResting, facts.isOutside = IsResting(), zone ~= nil and zoneKind == nil
   facts.isDead = UnitIsDeadOrGhost("player")
   facts.isEditing, facts.hasGamepad = EditModeManagerFrame:IsEditModeActive(), InputUtil.IsGamepadUIEnabled()
-  facts.map = ns.readMap()
 end
 
 -- Opens or closes the radar by how everything is now. Call it whenever something may have changed.
@@ -212,6 +272,11 @@ local function follow()
     show()
   else
     close()
+  end
+  local note = ns.getRadarState() -- once more, because the map can have another owner now
+  if note ~= lastNote then
+    lastNote = note
+    ns.drawOptions()
   end
 end
 
@@ -304,6 +369,25 @@ function ns.switchRadar(isOn)
     run(close)
   end
 end
+
+-- For the key, the command and the button in the corner. The chat says why the radar does not open at once, or that it
+-- is off if nothing else shows that.
+function ns.toggleRadar()
+  local wasOpen = radar ~= nil and radar:IsShown()
+  local isOn = not ns.isRadarOn()
+  PlaySound(isOn and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+  ns.switchRadar(isOn) -- turned on, it gathers the facts
+  ns.drawOptions()
+  if isOn and isBroken then return end -- the error has been told already
+  facts.isOn, facts.wasOpen = isOn, wasOpen
+  local line = CHAT_LINES[ns.getRadarLine(facts)]
+  if line then ChatFrameUtil.DisplaySystemMessageInPrimary(line) end
+end
+
+-- For Bindings.xml: what the key calls, and the names that the game shows in its list of keys
+BaggregateToggleRadar = ns.toggleRadar
+BINDING_HEADER_BAGGREGATE = addonName
+BINDING_NAME_BAGGREGATERADAR = "Open or close the radar"
 
 -- After a login, a reload and every other loading screen
 local function onEnteringWorld()
