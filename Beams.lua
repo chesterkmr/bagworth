@@ -2,7 +2,8 @@
 -- plant or vein right by the player, with the sign of its kind in it, the name above that, and rays around the sign if
 -- it can give a rare find. For a node that is too hard for the character all of it is gray, with a lock in the sign,
 -- and below the name can stand what the skill means for the node. Also a small beam and the rays as they stand on the
--- page Gathering of the options, where nothing of them moves, and for the radar its sign and the rays around a place.
+-- page Gathering of the options, where nothing of them moves, for the radar its sign and the rays around a place, and
+-- for Arrow.lua a second sign that stays at the edge of the screen.
 -- What gets a beam and when is decided in NearBeam.lua. This file only asks the game for frames and for the time.
 -- The color of the beam, which the player chooses on that page, is read and written only here.
 --
@@ -31,6 +32,7 @@ local COLUMN_FOOT = { herb = 50, ore = 100 }
 local SIGN_ABOVE_PLATE = 4 -- its middle, over that of the game's icon. The rays are around it
 -- The parts of a sign, each of which lies in the one before: black edge, gold, dark disc, picture
 local BEAM_SIGN, RADAR_SIGN = { 33.3, 30, 25.6, 19 }, { 24.4, 22, 18.8, 14 }
+local SIGN_FROM_EDGE = 10 -- how far the second sign stays from the edge of the screen
 local TEXT_ABOVE_SIGN = 21 -- from the middle of the sign to the strip, which leaves 6 between the strip and the gold
 local RAY_LENGTH, RAY_WIDTH = 46, 13
 local RAY_ANGLES = { 0, 180, 225, 315 } -- in degrees, 0 is right and 90 up, where the name is
@@ -79,7 +81,7 @@ local OPEN_FROM = 0.3 -- of the size of the rays
 local ALMOST_NOTHING = 0.01 -- of its height, from which the column grows
 local AT_ONCE = 0.01 -- seconds
 
-local fullBeam -- made when it is needed for the first time
+local fullBeam, edgeSign -- each made when it is needed for the first time
 -- The colors that the player can choose from, in the order of the page. What is saved is the key, and nothing for the
 -- first one, which is the game's gold. "own" is the color that the player has picked, once there is one.
 ns.BEAM_COLORS = {
@@ -236,7 +238,7 @@ local function createSign(parent, sizes)
 end
 
 -- Returns a text on a dark strip that fades out at both ends, all of which goes by the size of the frame.
-local function createLabel(parent)
+local function createLabel(parent, font)
   local label = createFrame(parent)
   local clear, dark = CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, STRIP_ALPHA)
   local function createEnd(side, from, to)
@@ -253,14 +255,17 @@ local function createLabel(parent)
   middle:SetPoint("TOPLEFT", createEnd("LEFT", clear, dark), "TOPRIGHT", 0, 0)
   middle:SetPoint("BOTTOMRIGHT", createEnd("RIGHT", dark, clear), "BOTTOMLEFT", 0, 0)
 
-  label.text = label:CreateFontString(nil, "OVERLAY", "BaggregateFontNormal")
+  label.text = label:CreateFontString(nil, "OVERLAY", font)
   return label
 end
 
-local function createRuler(font)
-  local holder = CreateFrame("Frame", nil, UIParent)
-  holder:Hide()
-  rulers[font] = holder:CreateFontString(nil, "OVERLAY", font)
+local function getWidth(font, words)
+  if not rulers[font] then
+    local holder = CreateFrame("Frame", nil, UIParent)
+    holder:Hide()
+    rulers[font] = holder:CreateFontString(nil, "OVERLAY", font)
+  end
+  return rulers[font]:GetUnboundedStringWidthForText(words)
 end
 
 -- Draws what stands in the fields of the label: name, nil for no name, line, nil for no second line, and pointColor,
@@ -272,7 +277,7 @@ local function drawLabel(label)
   if name then
     label.text:SetText(name)
     label.text:SetPoint("CENTER", label, line and "TOP" or "CENTER", 0, line and -ns.scale(NAME_BELOW_TOP) or 0)
-    width = rulers.BaggregateFontNormal:GetUnboundedStringWidthForText(name)
+    width = getWidth("BaggregateFontNormal", name)
   end
   label.text:SetShown(name ~= nil)
   if label.skill then
@@ -281,7 +286,7 @@ local function drawLabel(label)
   end
   if line then
     local side, y = name and "TOP" or "CENTER", name and -ns.scale(SKILL_BELOW_TOP) or 0
-    local lineWidth = rulers.BaggregateFontHighlight:GetUnboundedStringWidthForText(line)
+    local lineWidth = getWidth("BaggregateFontHighlight", line)
     local color, room = label.pointColor, 0 -- for the arrow with its gap
     if color then
       room = ns.scale(POINT_GAP + POINT_SIZE)
@@ -294,6 +299,17 @@ local function drawLabel(label)
     width = math.max(width, lineWidth + room)
   end
   label:SetSize(width + 2 * STRIP_END, ns.scale(name and line and TWO_LINES or ONE_LINE))
+end
+
+-- For the arrow. Returns such a strip with words that stay the same, and a function that gives it its size: call it
+-- first, and at our event Baggregate.TextSize.
+function ns.createTextStrip(parent, words)
+  local strip = createLabel(parent, "BaggregateFontHighlight")
+  strip.text:SetText(words)
+  strip.text:SetPoint("CENTER", strip, "CENTER", 0, 0)
+  return strip, function()
+    strip:SetSize(getWidth("BaggregateFontHighlight", words) + 2 * STRIP_END, ns.scale(ONE_LINE))
+  end
 end
 
 -- Returns the column, with its light in the field light, which has no color yet. The height of the frame is that of
@@ -326,7 +342,7 @@ local function createFullBeam()
   beam.head = createFrame(beam)
   beam.sign = createSign(beam.head, BEAM_SIGN)
   beam.sign:SetPoint("CENTER", beam.head, "CENTER", 0, 0)
-  beam.label = createLabel(beam.head)
+  beam.label = createLabel(beam.head, "BaggregateFontNormal")
   beam.fade = beam.head:CreateAnimationGroup()
   local fade = addMotion(beam.fade, "Alpha", GROW_SECONDS)
   fade:SetFromAlpha(0)
@@ -336,7 +352,6 @@ local function createFullBeam()
   beam.star:SetPoint("CENTER", beam.head, "CENTER", 0, 0)
   addOpening(beam.star)
 
-  createRuler("BaggregateFontNormal")
   EventRegistry:RegisterCallback("Baggregate.TextSize", function() drawLabel(beam.label) end, beam)
   return beam
 end
@@ -354,7 +369,6 @@ local function addSkillParts(beam)
   point:SetTexture(POINT_FILE)
   point:SetTexCoord(0, 1, 0, 0.5)
   local skill = beam.label:CreateFontString(nil, "OVERLAY", "BaggregateFontHighlight")
-  createRuler("BaggregateFontHighlight")
   beam.lock, beam.label.point, beam.label.skill = lock, point, skill
 end
 
@@ -372,6 +386,7 @@ end
 -- Puts the full beam on a node, with its name and in the color of the beam. What the skill means for it comes after
 -- that, with ns.drawSkill: nothing here may need what that one needs.
 -- plate: the game's nameplate of the node. node: what ns.readNode returned. isAfterFight: see ns.mayRaysOpen
+-- Returns whether the beam has just come to this node.
 function ns.drawFullBeam(plate, node, isAfterFight)
   fullBeam = fullBeam or createFullBeam()
   local beam = fullBeam
@@ -403,6 +418,7 @@ function ns.drawFullBeam(plate, node, isAfterFight)
     beam.fade:Restart()
     if node.hasRareFind then openStar(beam.star, isAfterFight) end
   end
+  return isNew
 end
 
 -- Adds what the skill of the character means for the node, right after ns.drawFullBeam. If this raises an error, call
@@ -418,16 +434,56 @@ function ns.drawSkill(line, isTooHard, pointColor)
   if beam.wasTooHard and not isTooHard then beam.growth:Restart() end -- the missing point has come
 end
 
--- Takes the full beam away at once, and off the plate, so that nothing of ours stays on what belongs to the game.
+-- Draws a second sign exactly over that of the beam. The game holds it on the screen, so it stays at the edge while
+-- the node is beside the screen. If the game does not do that, the sign of the beam is still there.
+-- Only for a beam that is there, so never in a fight: the game would refuse what the new frame needs, and both of these
+-- calls come only once, while it hangs on nothing of the game.
+-- kind: that of the node
+function ns.drawEdgeSign(kind)
+  if not edgeSign then
+    local frame = createFrame(UIParent)
+    frame:Hide()
+    frame:SetSize(BEAM_SIGN[1], BEAM_SIGN[1]) -- the game holds the frame, and not what hangs on it
+    frame:SetIgnoreParentAlpha(true)
+    frame:SetIgnoreParentScale(true)
+    frame:SetClampedToScreen(true)
+    frame:SetClampRectInsets(-SIGN_FROM_EDGE, SIGN_FROM_EDGE, SIGN_FROM_EDGE, -SIGN_FROM_EDGE)
+    frame.sign = createSign(frame, BEAM_SIGN)
+    frame.sign:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    edgeSign = frame
+  end
+  local plate, color = fullBeam.plate, getColor()
+  edgeSign.sign.picture:SetAtlas(PICTURES[kind])
+  edgeSign.sign.ring:SetVertexColor(color.r, color.g, color.b)
+  edgeSign:SetParent(plate)
+  edgeSign:SetUsingParentLevel(true)
+  edgeSign:SetScale(UIParent:GetEffectiveScale() * UIParent:GetHeight() / SCREEN_HEIGHT)
+  edgeSign:ClearAllPoints()
+  edgeSign:SetPoint("CENTER", plate, "TOP", 0, SIGN_ABOVE_PLATE)
+  edgeSign:Show()
+end
+
+-- Takes it away and off the plate.
+function ns.hideEdgeSign()
+  if not edgeSign or not edgeSign:IsShown() then return end
+  edgeSign:Hide()
+  edgeSign:ClearAllPoints()
+  edgeSign:SetParent(UIParent)
+end
+
+-- Takes the full beam away at once, and off the plate, so that nothing of ours stays on what belongs to the game. The
+-- sign at the edge goes with it.
 function ns.hideFullBeam()
   if not fullBeam or not fullBeam:IsShown() then return end
   fullBeam:Hide()
   fullBeam:ClearAllPoints()
   fullBeam.head:ClearAllPoints()
   fullBeam:SetParent(UIParent)
+  ns.hideEdgeSign()
 end
 
--- Chooses the color of the beam. A beam that is there has it at once. For the page of the options call ns.drawOptions.
+-- Chooses the color of the beam. What is there has it at once: beam, sign at the edge and arrow. For the page of the
+-- options call ns.drawOptions.
 -- key: of a color in the list, or nil for gold, and to forget the player's own color
 -- red, green, blue: only for "own", the color that the player has picked. A dark one is made lighter.
 function ns.setBeamColor(key, red, green, blue)
@@ -439,6 +495,11 @@ function ns.setBeamColor(key, red, green, blue)
   end
   BaggregateDB.beamColor = key ~= "gold" and key or nil
   if fullBeam then paintBeam(fullBeam) end
+  if edgeSign then
+    local color = getColor()
+    edgeSign.sign.ring:SetVertexColor(color.r, color.g, color.b)
+  end
+  ns.paintArrow()
 end
 
 -- Returns a function that brings back what is chosen and what the player's own color is now.

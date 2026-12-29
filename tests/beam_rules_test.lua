@@ -1,6 +1,7 @@
 -- Run from the repo root: luajit tests/beam_rules_test.lua
--- Loads BeamRules.lua the way the game does and checks what the beam says about the skill, and how a color that is too
--- dark is made lighter. Limits, words and colors are written out here from the build-sheet.md of add-skill-to-beam.
+-- Loads BeamRules.lua the way the game does and checks what the beam says about the skill, how a color that is too dark
+-- is made lighter, and which arrow helps to find the node. Limits, words and colors are written out here from the
+-- build-sheet.md of add-skill-to-beam.
 
 local ns = {}
 assert(loadfile("BeamRules.lua"))("Baggregate", ns)
@@ -110,5 +111,26 @@ end
 -- At the limit nothing changes, and just below it hardly anything
 local GRAY = { ns.fitColor(0.45, 0.45, 0.45) }
 expectEqual("0.45 stays", GRAY[1] .. " " .. GRAY[2] .. " " .. GRAY[3], "0.45 0.45 0.45")
+
+-- The arrow: every case of every fact with every other. It lasts for ten seconds, and a place counts from 8 yards on.
+
+for _, seconds in ipairs({ 0, 5, 9.9, 10, 10.1 }) do
+  for _, yards in ipairs({ -1, 0, 7.9, 8, 20 }) do -- -1 for none
+    for _, isBehind in ipairs({ false, true }) do
+      for _, isTooHard in ipairs({ false, true }) do
+        for _, isGathering in ipairs({ false, true }) do
+          local facts = { seconds = seconds, yards = yards >= 0 and yards or nil, isBehind = isBehind,
+            isTooHard = isTooHard, isGathering = isGathering }
+          local expected
+          if seconds < 10 and not isTooHard and not isGathering then
+            expected = yards >= 8 and "place" or isBehind and "behind" or nil
+          end
+          expectEqual(("%g seconds, %g yards, behind %s, too hard %s, gathering %s"):format(seconds, yards,
+            tostring(isBehind), tostring(isTooHard), tostring(isGathering)), ns.chooseArrow(facts), expected)
+        end
+      end
+    end
+  end
+end
 
 print("beam_rules_test: ok")

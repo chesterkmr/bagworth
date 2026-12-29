@@ -35,9 +35,11 @@ local newHidden = require("ffi").metatype("struct { int unused; }", {
   __eq = stop, __lt = stop, __le = stop, __index = stop, __len = stop, __concat = stop, __call = stop,
   __tostring = stop,
 })
-local HIDDEN, HIDDEN_NUMBER = newHidden(), newHidden()
+local HIDDEN, HIDDEN_NUMBER, HIDDEN_YES = newHidden(), newHidden(), newHidden() -- the last one is a yes or a no
 world.HIDDEN, world.HIDDEN_NUMBER = HIDDEN, HIDDEN_NUMBER
-local function isHidden(value) return rawequal(value, HIDDEN) or rawequal(value, HIDDEN_NUMBER) end
+local function isHidden(value)
+  return rawequal(value, HIDDEN) or rawequal(value, HIDDEN_NUMBER) or rawequal(value, HIDDEN_YES)
+end
 
 -- The settings of the game, with their defaults from the client dump, CVars.lua:1452-1463, 1052, 1059 and 1336
 local DEFAULTS = {
@@ -208,7 +210,7 @@ function world.raisePlanned(name) error(PLANNED .. " in " .. name, 0) end
 function world.answer(name, answer, value)
   if answer == "nothing" then return nil end
   if answer == "error" then world.raisePlanned(name) end
-  if answer == "hidden" then return HIDDEN end
+  if answer == "hidden" then return type(value) == "boolean" and HIDDEN_YES or HIDDEN end
   return value
 end
 
@@ -857,7 +859,8 @@ function world.login(disk, character)
   function Own:SetIgnoreParentScale(ignores) self.ignoresScale = ignores end
   function Own:SetUsingParentLevel(uses) self.usesParentLevel = uses end
   -- The parts of the second line of the beam. Not seen in the game: the small arrow behind it. The lock in the sign was
-  -- seen, on gear in the bags. game.partFails: "lock", "arrow" or "line", which raises an error then
+  -- seen, on gear in the bags. game.partFails: "lock", "arrow" or "line", which raises an error then, or "beam arrow",
+  -- the picture of the arrow to the beam
   local setAtlas, setTexture, setText = Own.SetAtlas, Own.SetTexture, Own.SetText
   function Own:SetText(text)
     if game.partFails == "line" and self.font == "BaggregateFontHighlight" then world.raisePlanned("SetText") end
@@ -869,6 +872,7 @@ function world.login(disk, character)
   end
   function Own:SetTexture(file)
     if file:find("PositionArrows") and game.partFails == "arrow" then world.raisePlanned("SetTexture") end
+    if file:find("BeamArrow") and game.partFails == "beam arrow" then world.raisePlanned("SetTexture") end
     setTexture(self, file)
   end
   function Own:SetTexCoord(left, right, top, bottom) self.cut = ("%g %g %g %g"):format(left, right, top, bottom) end
@@ -880,6 +884,21 @@ function world.login(disk, character)
   function Own:GetEffectiveScale()
     if self.ignoresScale then return self:GetScale() end
     return getEffectiveScale(self)
+  end
+
+  -- What holds a frame inside the screen. Not seen in the game for one that hangs on a nameplate. In a fight the game
+  -- refuses both for a protected frame (docs), so the addon may not call them then at all.
+  -- game.clampAnswer: "nothing" for a game that does not hold it, or "error". Whether it is held says
+  --   game.tellsHeldEdges, see tests/own_frames.lua.
+  for _, name in ipairs({ "SetClampedToScreen", "SetClampRectInsets" }) do
+    local set = Own[name]
+    Own[name] = function(self, ...)
+      if game.isInFight and not game.isLoading then
+        table.insert(game.mistakes, "the addon calls " .. name .. " in a fight")
+      end
+      if game.clampAnswer == "error" then world.raisePlanned(name) end
+      if game.clampAnswer ~= "nothing" then set(self, ...) end
+    end
   end
 
   -- Motions. A group runs until its last one has ended. game.pass ends it. Not seen in the game: Restart, from where a
@@ -919,6 +938,7 @@ function world.login(disk, character)
         for _, motion in ipairs(group.motions) do
           if group.keepsAlpha and motion.kind == "Alpha" then group.parent.alpha = motion.to end
         end
+        if group.scripts.OnFinished then group.scripts.OnFinished(group) end
       end
     end
   end
@@ -1021,13 +1041,31 @@ function world.login(disk, character)
     if game.addsFirst then takeOld() end
   end
   -- What the Interact Key would use from now on, nil for nothing.
-  -- object: { name, id, yards, isPerson, isBehind }
+  -- object: { name, id, yards, isPerson, isBehind }. The last one: behind the character, not behind the camera
   function game.pick(object)
     if object then object.yards = object.yards or 10 end
     game.picked = object
     updatePlate()
   end
   function game.getPlate() return shown and tokens[shown] end
+
+  -- The camera. Not seen in the game: that it tells of herbs and veins at all.
+  -- game.isBehindCamera: whether the picked object is behind it. game.cameraAnswer: how the game answers the question
+  --   and names it in the event, see world.answer. "nothing": it sends no event. "error": it does not know the event
+  game.cameraQuestions = 0
+  local registerUnitEvent = Own.RegisterUnitEvent
+  function Own:RegisterUnitEvent(event, unit)
+    local isAboutCamera = event == "NAME_PLATE_UNIT_BEHIND_CAMERA_CHANGED"
+    if isAboutCamera and game.cameraAnswer == "error" then world.raisePlanned("RegisterUnitEvent") end
+    registerUnitEvent(self, event, unit)
+  end
+  function game.turnCamera(isBehind)
+    game.isBehindCamera = isBehind
+    if shown and game.cameraAnswer ~= "nothing" and game.cameraAnswer ~= "error" then
+      game.fire("NAME_PLATE_UNIT_BEHIND_CAMERA_CHANGED", shown,
+        world.answer("the event", game.cameraAnswer, isBehind))
+    end
+  end
 
   -- What of ours the player sees, as a list of the pictures and texts with their edges
   function game.listSeen()
@@ -1063,6 +1101,7 @@ function world.login(disk, character)
   local function getType(value)
     if rawequal(value, HIDDEN) then return "string" end
     if rawequal(value, HIDDEN_NUMBER) then return "number" end
+    if rawequal(value, HIDDEN_YES) then return "boolean" end
     return type(value)
   end
   local function hide(what, text)
@@ -1139,6 +1178,13 @@ function world.login(disk, character)
       local kind = object.isPerson and "Creature" or "GameObject"
       return hide("number", ("%s-0-58908-1-914901-%d-F66730EEB4"):format(kind, object.id))
     end,
+    C_NamePlateManager = strict("C_NamePlateManager", {
+      IsNamePlateUnitBehindCamera = function(unit)
+        game.cameraQuestions = game.cameraQuestions + 1
+        assert(objectOf(unit) == game.picked, "the addon asks about another unit")
+        return world.answer("IsNamePlateUnitBehindCamera", game.cameraAnswer, game.isBehindCamera or false)
+      end,
+    }),
     C_NamePlate = strict("C_NamePlate", {
       GetNamePlateForUnit = function(unit)
         assert(tokens[unit], "the addon asks for the plate of another unit")
@@ -1175,7 +1221,7 @@ function world.login(disk, character)
   game.ns, game.globals = ns, globals
   standIns.loadFiles(game, { files = character.files or {
     "Zones.lua", "Nodes.lua", "Gathering.lua", "BeamRules.lua", "UI.lua", "Signs.lua", "Beams.lua",
-    "NearBeam.lua",
+    "Arrow.lua", "NearBeam.lua",
   } }, environment, ns)
   -- The client allows no hidden value as a key, and a plain table would only have nothing for it.
   for _, name in ipairs({ "GATHER_SPELLS", "FISHING_SPELLS", "POOL_ITEMS" }) do

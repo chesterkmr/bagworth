@@ -776,9 +776,10 @@ end
 
 local GATHERING_PAGE = "Gathering"
 local gatheringPage = createPage(GATHERING_PAGE, "BAGGREGATE_GATHERING_DEFAULTS",
-  "The beam and the radar are turned off, and the beam is gold again. Your places are kept.",
+  "Beam, arrow and radar are turned off, and the beam is gold again. Your places are kept.",
   function()
     ns.switchNearBeam(false)
+    ns.switchArrow(false)
     ns.switchRadar(false)
     ns.setBeamColor()
   end)
@@ -825,6 +826,7 @@ local function addGatheringPreview()
 end
 
 local NO_GAMEPAD = "Doesn't work with the interface for gamepads."
+local AFTER_ERROR = "Stopped after an error. Type /reload to try again."
 
 -- By what ns.getNearBeamState returns
 local NEAR_BEAM_NOTES = {
@@ -837,13 +839,18 @@ local NEAR_BEAM_NOTES = {
 -- By what ns.getRadarState returns, and "places" for a number
 local RADAR_NOTES = {
   noSkill = "Needs Herbalism, Mining or Fishing.",
-  broken = "Stopped after an error. Type /reload to try again.",
+  broken = AFTER_ERROR,
   gamepad = NO_GAMEPAD,
   denied = "Another addon keeps the minimap. Type /reload to try again.",
   foreign = "Waiting. Another addon is using the minimap.",
   notTracking = "Waiting for Find Herbs, Find Minerals or Find Fish.",
   noPlaces = "No places yet. They come when you gather.",
 }
+
+-- Whether the rows that belong to the beam are gray: while its switch is off or cannot be used
+local function isWithoutBeam()
+  return not ns.isNearBeamOn() or ns.getNearBeamState() == "noSkill"
+end
 
 addGatheringPreview()
 addHeading(gatheringPage, "Herbs, Ore and Fish")
@@ -860,10 +867,19 @@ addSwitch(gatheringPage, "Herbs and ore nearby",
   end,
   ns.switchNearBeam)
 addColors(gatheringPage, "Beam color",
-  "Changes the color of the beam, its sign and its rays. Gray light with a lock still means that your skill is too "
-    .. "low.\n\n"
+  "Changes the color of the beam, its sign, its rays and its arrow. Gray light with a lock still means that your skill "
+    .. "is too low.\n\n"
     .. "The last square opens a palette for a color of your own. One that is too dark is made lighter.",
-  function() return not ns.isNearBeamOn() or ns.getNearBeamState() == "noSkill" end)
+  isWithoutBeam)
+addSwitch(gatheringPage, "Arrow to the beam",
+  "Helps when a beam has come and you don't see it. If the herb or vein is behind you, an arrow beside your character "
+    .. "says so. If it's beside the screen, the sign of the beam stays at the edge.\n\n"
+    .. "The arrow goes after ten seconds or when you start gathering. Nothing points to what is too hard for you.",
+  function()
+    local isBlocked = isWithoutBeam()
+    return ns.isArrowOn(), not isBlocked and ns.isArrowBroken() and AFTER_ERROR or nil, isBlocked
+  end,
+  ns.switchArrow, true)
 addSwitch(gatheringPage, "Radar",
   "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is something "
     .. "that is there now. Up is where your character looks.\n\n"

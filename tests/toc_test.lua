@@ -84,6 +84,22 @@ for fileName in pairs(listedFiles) do
   end
 end
 
+-- What runs in every frame. There are two, one for the radar and one for the arrow to the beam, and each runs only
+-- while its own thing is there: tests/radar_test.lua and tests/arrow_test.lua. Whoever adds a third writes it down in
+-- the skill wow-addon-coding, under "Events".
+local MAY_UPDATE = { ["Radar.lua"] = 1, ["Arrow.lua"] = 1 }
+for fileName in pairs(listedFiles) do
+  local file = fileName:find("%.lua$") and io.open(fileName)
+  if file then
+    local _, count = file:read("*a"):gsub('Script%("OnUpdate"', "")
+    if count ~= (MAY_UPDATE[fileName] or 0) then
+      table.insert(failures, ("%s: has %d scripts for every frame, not %d"):format(fileName, count,
+        MAY_UPDATE[fileName] or 0))
+    end
+    file:close()
+  end
+end
+
 local images = {}
 local imageFiles = assert(io.popen("ls images"))
 for fileName in imageFiles:lines() do

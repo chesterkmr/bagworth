@@ -1,5 +1,5 @@
--- The rules of the light beam: what its second line says about the skill, whether a node is too hard, and which colors
--- it can have.
+-- The rules of the light beam: what its second line says about the skill, whether a node is too hard, which colors it
+-- can have, and which arrow helps to find it.
 -- Pure Lua: no WoW globals here, so that all of it can be tested outside the game.
 
 local _, ns = ...
@@ -46,4 +46,20 @@ function ns.fitColor(red, green, blue)
     red, green, blue = red + (1 - red) * white, green + (1 - green) * white, blue + (1 - blue) * white
   end
   return red, green, blue, math.max(red, green, blue) - math.min(red, green, blue) < LEAST_COLOR
+end
+
+-- The arrow
+
+local ARROW_SECONDS = 10
+local NEAREST_YARDS = 8 -- nearer, a place where the character stood once says too little about where the node is
+
+-- Which arrow is there beside the character: "place", which points toward a place, "behind", which says that the node
+-- is behind the camera, or nil. It runs in every frame while there can be one, so it makes no table and no text.
+-- facts: seconds since the beam came or the node got behind the camera last
+--   isTooHard: the character cannot gather the node. isGathering: the player has begun to
+--   yards: to the one place where the node can be, nil if none is known. isBehind: the node is behind the camera
+function ns.chooseArrow(facts)
+  if facts.isTooHard or facts.isGathering or facts.seconds >= ARROW_SECONDS then return end
+  if facts.yards and facts.yards >= NEAREST_YARDS then return "place" end
+  return facts.isBehind and "behind" or nil
 end

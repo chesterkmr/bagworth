@@ -199,6 +199,7 @@ function handlers.UNIT_SPELLCAST_SENT(_, target, cast, spell)
   if name or casts[1] then
     table.insert(casts, { cast = read(cast), time = GetTime(), kind = kind, name = name })
   end
+  if kind then ns.tellGathering() end -- last, so that nothing in there can cost a place
 end
 
 -- The game also sends a cast that it refuses at once, because the character is still gathering: a second click on the

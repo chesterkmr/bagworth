@@ -28,7 +28,7 @@ local SLOT_SIZE = 37
 local TSM = "Auction prices" -- the label of its switch on the page of the price row
 local TRACKER_TSM = "Gold tracker, " .. TSM -- the one on the first page, which has the same label
 local NEAR_BEAM, RADAR = "Herbs and ore nearby", "Radar" -- the switches on the page Gathering
-local COLOR = "Beam color" -- the row of squares below the first of them
+local COLOR, ARROW = "Beam color", "Arrow to the beam" -- the row of squares and the switch below the first of them
 -- Where its prices come from: beside a switch that can be used, and at the end of both explanations
 local CREDIT = "Pricing data from TradeSkillMaster (tradeskillmaster.com)"
 local CREDIT_BELOW = "\n\nPricing data from TradeSkillMaster\ntradeskillmaster.com"
@@ -994,7 +994,7 @@ local function expectRows(game, page, rows, boxes, lists)
   for label, top in pairs(rows) do
     local text = game.label(label)
     -- The one that belongs to the row above it is smaller and stands 15 further to the right.
-    local isChild = label == TRACKER_TSM or label == COLOR
+    local isChild = label == TRACKER_TSM or label == COLOR or label == ARROW
     expectEqual("page of " .. label, text.parent.parent, page)
     expectEqual("font of " .. label, text.font, isChild and "GameFontNormalSmall" or "GameFontNormal")
     expectEqual("place of " .. label, game.measure(text),
@@ -1119,9 +1119,11 @@ do
   game.options.show(page)
   expectHead(game, page, "Gathering")
   expectHeading(game, page, "Herbs, Ore and Fish", 237)
-  expectRows(game, page, { [NEAR_BEAM] = 275, [COLOR] = 310, [RADAR] = 345 }, { [NEAR_BEAM] = 275, [RADAR] = 345 }, {})
+  expectRows(game, page, { [NEAR_BEAM] = 275, [COLOR] = 310, [ARROW] = 345, [RADAR] = 380 },
+    { [NEAR_BEAM] = 275, [ARROW] = 345, [RADAR] = 380 }, {})
+  expectEqual("the end of the last row of Gathering", page:GetTop() - game.half(RADAR).parent:GetBottom(), 406)
   local _, lowest = game.measureAll(page)
-  expectEqual("the lowest edge of the page Gathering", lowest, 345 - 1.5 + 29) -- that of the box, which is not a row
+  expectEqual("the lowest edge of the page Gathering", lowest, 380 - 1.5 + 29) -- that of the box, which is not a row
 
   -- "Beam color", from the build sheet of add-skill-to-beam: squares of 20 with an edge of 2, 28 apart, from 252 313 on
   local squares = game.squares()
@@ -1652,9 +1654,14 @@ local EXPLANATIONS = {
     .. "time: the one your Interact Key would use.\n\nWhile this is on, the game's Interact Key is on too and reaches "
     .. "further, for all your characters with Herbalism or Mining. Without a target, a healing spell can then land on "
     .. "a player near you instead of yourself.\n\nTurning this off brings your own settings back.",
-  -- As COLOR_TIP in the mockup of add-skill-to-beam, but without the arrow, which comes later
-  [COLOR] = "Changes the color of the beam, its sign and its rays. Gray light with a lock still means that your skill "
-    .. "is too low.\n\nThe last square opens a palette for a color of your own. One that is too dark is made lighter.",
+  -- Letter for letter as COLOR_TIP in the mockup of add-skill-to-beam
+  [COLOR] = "Changes the color of the beam, its sign, its rays and its arrow. Gray light with a lock still means that "
+    .. "your skill is too low.\n\nThe last square opens a palette for a color of your own. One that is too dark is "
+    .. "made lighter.",
+  -- The first paragraph of ARROW_TIP, and then what decision 19 of that change has for an arrow without places
+  [ARROW] = "Helps when a beam has come and you don't see it. If the herb or vein is behind you, an arrow beside your "
+    .. "character says so. If it's beside the screen, the sign of the beam stays at the edge.\n\nThe arrow goes after "
+    .. "ten seconds or when you start gathering. Nothing points to what is too hard for you.",
   -- The same as RADAR_TIP
   [RADAR] = "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is "
     .. "something that is there now. Up is where your character looks.\n\nRings are places where you gathered before, "
@@ -1680,7 +1687,8 @@ for label in pairs(EXPLANATIONS) do
       local at = ("%s, %s, %s"):format(label, name, way)
       local strip = rawget(part, "HoverBackground") or half.parent.strip
       game.options.show(isOnRowPage and game.options.rowPage
-        or (label == NEAR_BEAM or label == COLOR or label == RADAR) and game.options.gatheringPage or nil)
+        or (label == NEAR_BEAM or label == COLOR or label == ARROW or label == RADAR) and game.options.gatheringPage
+        or nil)
       expectEqual("strip before, " .. at, strip:IsVisible(), false)
       game.pointAt(part)
       local text, place, owner = game.options.readTooltip()
@@ -1707,7 +1715,7 @@ end
 for label, top in pairs({
   ["Text Size"] = 62, ["Window positions"] = 159, ["Price row"] = 248, ["Item highlight"] = 318,
   ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539,
-  [TSM] = 279, [NEAR_BEAM] = 275, [COLOR] = 310, [RADAR] = 345, -- on the two other pages
+  [TSM] = 279, [NEAR_BEAM] = 275, [COLOR] = 310, [ARROW] = 345, [RADAR] = 380, -- on the two others
 }) do
   local lines = 0
   for part in ((label == "Window positions" and MOVES or EXPLANATIONS[label]) .. "\n"):gmatch("(.-)\n") do
@@ -3080,7 +3088,7 @@ local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker settings 
 local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
   .. 'Size, signs, "Auction prices" and "Open with the bags" go back to their defaults.'
 local GATHERING_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
-  .. "The beam and the radar are turned off, and the beam is gold again. Your places are kept."
+  .. "Beam, arrow and radar are turned off, and the beam is gold again. Your places are kept."
 -- word: of the button that asks. page: the field of game.options with the page it is on
 local QUESTIONS = {
   ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT, word = "Reset Position", page = "page" },
@@ -3963,6 +3971,57 @@ for _, answer in ipairs({ "nothing", "hidden", "odd", "error" }) do
   end
 end
 
+-- "Arrow to the beam". What it does in the world is in tests/arrow_test.lua.
+
+do
+  local game = openGatheringPage()
+  expectEqual("the arrow after the update", game.readBox(ARROW), "gray, off")
+  expectEqual("the arrow after the update, saved", game.account().beamArrow, nil)
+  game.click(ARROW)
+  game.clickLabel(ARROW)
+  expectEqual("the arrow without the beam cannot be clicked", game.readBox(ARROW), "gray, off")
+  game.pointAt(game.box(ARROW))
+  expectEqual("the tooltip while it is gray", game.options.readTooltip(), explain(ARROW))
+  game.pointAt(nil)
+  game.click(NEAR_BEAM)
+  expectEqual("the arrow with the beam", game.readBox(ARROW), "off")
+  game.takeSounds()
+  for _, act in ipairs({ "click", "clickLabel" }) do
+    game[act](ARROW)
+    expectEqual(act .. " on the arrow", game.readBox(ARROW) .. ", " .. tostring(game.account().beamArrow), "on, true")
+    game[act](ARROW)
+    expectEqual(act .. " on the arrow again", game.readBox(ARROW) .. ", " .. tostring(game.account().beamArrow),
+      "off, nil")
+  end
+  expectEqual("sounds of the arrow", game.takeSounds(), "on off on off")
+  -- "The first switch is off": gray, and it keeps its tick, also after a login and with another character.
+  game.click(ARROW)
+  game.click(NEAR_BEAM)
+  expectEqual("the beam is off", game.readBox(ARROW), "gray, on")
+  local saved = game.leave()
+  saved.character = nil
+  game = openGatheringPage(saved)
+  expectEqual("the beam is off, after a login", game.readBox(ARROW), "gray, on")
+  game.click(NEAR_BEAM)
+  expectEqual("the beam is on again", game.readBox(ARROW), "on")
+  expectEqual("without a profession", openGatheringPage(game.leave(), nil, { 393 }).readBox(ARROW), "gray, on")
+  -- "Update from the version before": both switches were on
+  game = openGatheringPage({ account = { nearBeam = true, radar = false } })
+  expectEqual("the update from the version before", game.readBox(ARROW) .. ", " .. game.readSquares(),
+    "off, " .. AT_FIRST_COLORS)
+
+  -- After an error in it the note says so, but not while the row is gray.
+  game = openColors({ beamArrow = true })
+  function game.ns.isArrowBroken() return true end
+  game.ns.drawOptions()
+  local AFTER_ERROR = "Stopped after an error. Type /reload to try again."
+  expectEqual("after an error", game.readBox(ARROW), "on (" .. AFTER_ERROR .. ")")
+  game.click(ARROW)
+  expectEqual("after an error, off", game.readBox(ARROW), "off (" .. AFTER_ERROR .. ")")
+  game.click(NEAR_BEAM)
+  expectEqual("after an error, the beam is off", game.readBox(ARROW), "gray, off")
+end
+
 -- "Own color" and "Defaults of all pages": gold, and a white plus as at first
 for name, act in pairs({
   Defaults = function(game)
@@ -3971,8 +4030,9 @@ for name, act in pairs({
   end,
   ["All Settings"] = function(game) game.options.resetAll() end,
 }) do
-  local game = openColors({ beamColor = "own", ownBeamColor = "686ec2" })
+  local game = openColors({ beamColor = "own", ownBeamColor = "686ec2", beamArrow = true })
   act(game)
+  expectEqual(name .. ", arrow", game.account().beamArrow, nil)
   expectEqual(name .. ", color", game.account().beamColor, nil)
   expectEqual(name .. ", own color", game.account().ownBeamColor, nil)
   expectEqual(name .. ", preview", game.previewColor(), "ffcc00")

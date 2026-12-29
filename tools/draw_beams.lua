@@ -1,9 +1,11 @@
--- Draws the three pictures of the light beam and of the radar, because the client has no fitting art: images/Beam.tga,
--- images/BeamRay.tga and images/RadarRing.tga. Change this file and never the pictures, then run from the repo root:
+-- Draws the pictures of the light beam and of the radar, because the client has no fitting art: images/Beam.tga,
+-- images/BeamRay.tga, images/BeamArrow.tga and images/RadarRing.tga. Change this file and never the pictures, then run
+-- from the repo root:
 --   luajit tools/draw_beams.lua write
 -- Without the word "write" it only returns its functions, one for each picture, for tests/images_test.lua and
 -- tests/toc_test.lua. This file is not in the zip. The game shows a new picture only after a restart.
--- The shapes come from mockup.html, the strengths from build-sheet.md of the change mark-gathering-nodes.
+-- The shapes come from mockup.html, the strengths from build-sheet.md of the change mark-gathering-nodes, and the arrow
+-- from both of add-skill-to-beam.
 
 -- How strong a light is from top (0) to foot (1): place, strength, and between two places in proportion.
 -- The column. How far it reaches is in Beams.lua, so change them together. Its lower part lies in front of the node, so
@@ -63,13 +65,30 @@ local function drawLight(strengths)
   end)
 end
 
--- The ring on the radar
+-- The shapes
 
+local SHAPE_SIZE = 64 -- of the pictures, in points
 local SAMPLES = 8 -- in each point across and down, for soft edges
 
--- Around a place, 32 by 32 units: a dark hole in which a dot of the game shines. circles: what lies in each other, from
--- below to above, in units: its radius, how thick its line is, without one it is filled, then gray and alpha
-local RING_SIZE, POINTS_PER_UNIT = 64, 2
+-- getColor(x, y) returns gray and alpha at a place, in units from the middle, to the right and down.
+local function drawShape(pointsPerUnit, getColor)
+  return drawPicture(SHAPE_SIZE, SHAPE_SIZE, function(column, row)
+    local gray, alpha = 0, 0 -- the gray times its alpha, until the end
+    for i = 0, SAMPLES * SAMPLES - 1 do
+      local x = (column + (i % SAMPLES + 0.5) / SAMPLES - SHAPE_SIZE / 2) / pointsPerUnit
+      local y = (row + (math.floor(i / SAMPLES) + 0.5) / SAMPLES - SHAPE_SIZE / 2) / pointsPerUnit
+      local g, a = getColor(x, y)
+      gray, alpha = gray + g * a, alpha + a
+    end
+    if alpha == 0 then return 0, 0, 0, 0 end -- black like the edge beside it, or a light seam would show there
+    gray = gray / alpha
+    return gray, gray, gray, alpha / (SAMPLES * SAMPLES)
+  end)
+end
+
+-- The ring on the radar around a place, 32 by 32 units: a dark hole in which a dot of the game shines. circles: what
+-- lies in each other, from below to above, in units: its radius, how thick its line is, without one it is filled, then
+-- gray and alpha
 local CIRCLES = { { 13, nil, 0, 0.55 }, { 13, 5, 0, 0.7 }, { 13, 2, 0.8, 1 } }
 
 local function isOnCircle(distance, circle)
@@ -77,30 +96,48 @@ local function isOnCircle(distance, circle)
   return distance < radius + half and not (circle[2] and distance < radius - half)
 end
 
-local function getRingPoint(column, row)
+local function getRingColor(x, y)
+  local distance = math.sqrt(x * x + y * y)
   local gray, alpha = 0, 0 -- the gray times its alpha, until the end
-  for i = 0, SAMPLES * SAMPLES - 1 do
-    local x = (column + (i % SAMPLES + 0.5) / SAMPLES - RING_SIZE / 2) / POINTS_PER_UNIT
-    local y = (row + (math.floor(i / SAMPLES) + 0.5) / SAMPLES - RING_SIZE / 2) / POINTS_PER_UNIT
-    local distance = math.sqrt(x * x + y * y)
-    local g, a = 0, 0
-    for _, circle in ipairs(CIRCLES) do
-      if isOnCircle(distance, circle) then
-        local over, rest = circle[4], 1 - circle[4]
-        g, a = circle[3] * over + g * rest, over + a * rest
-      end
+  for _, circle in ipairs(CIRCLES) do
+    if isOnCircle(distance, circle) then
+      local over, rest = circle[4], 1 - circle[4]
+      gray, alpha = circle[3] * over + gray * rest, over + alpha * rest
     end
-    gray, alpha = gray + g, alpha + a
   end
-  if alpha == 0 then return 0, 0, 0, 0 end -- black like the edge beside it, or a light seam would show there
-  gray = gray / alpha
-  return gray, gray, gray, alpha / (SAMPLES * SAMPLES)
+  return alpha > 0 and gray / alpha or 0, alpha
+end
+
+-- The arrow to the beam, which points up: a white head in a black one. Each is a list of corners, to the right and up.
+-- The picture is 36 by 36 units, because the farthest corners are 17 from the middle, and nothing of them may be cut
+-- off when the game turns it.
+local ARROW_UNITS = 36
+local EDGE_OF_ARROW, EDGE_ALPHA = { { 0, 17 }, { 12, -12 }, { 0, -5.5 }, { -12, -12 } }, 0.8
+local HEAD_OF_ARROW = { { 0, 13.5 }, { 8.8, -9.5 }, { 0, -4 }, { -8.8, -9.5 } }
+
+-- By how many of its sides lie to the right of the place
+local function isInside(corners, x, y)
+  local isIn = false
+  for i, corner in ipairs(corners) do
+    local other = corners[i % #corners + 1]
+    if (corner[2] > y) ~= (other[2] > y)
+      and x < corner[1] + (other[1] - corner[1]) * (y - corner[2]) / (other[2] - corner[2]) then
+      isIn = not isIn
+    end
+  end
+  return isIn
+end
+
+local function getArrowColor(x, y)
+  if isInside(HEAD_OF_ARROW, x, -y) then return 1, 1 end
+  return 0, isInside(EDGE_OF_ARROW, x, -y) and EDGE_ALPHA or 0
 end
 
 local pictures = {
   Beam = function() return drawLight(COLUMN_STRENGTHS) end,
   BeamRay = function() return drawLight(RAY_STRENGTHS) end,
-  RadarRing = function() return drawPicture(RING_SIZE, RING_SIZE, getRingPoint) end,
+  BeamArrow = function() return drawShape(SHAPE_SIZE / ARROW_UNITS, getArrowColor) end,
+  RadarRing = function() return drawShape(2, getRingColor) end,
 }
 
 if ... == "write" then

@@ -1,9 +1,10 @@
 -- Run from the repo root: luajit tests/images_test.lua
 -- Checks the pictures in images/: that the game can load them, that they are what tools/draw_beams.lua draws now, how
--- strong the column and the rays are from top to foot, the colors of the ring on the radar from its middle outward, and
--- that nothing is cut off at an edge.
--- Sizes and strengths are written out here from build-sheet.md of the change mark-gathering-nodes, "Parts of the
--- radar" and "The full beam, as built". Never take one from the script: a wrong number there has to be found here.
+-- strong the column and the rays are from top to foot, the colors of the ring on the radar from its middle outward, the
+-- shape of the arrow, and that nothing is cut off at an edge.
+-- Sizes and strengths are written out here from build-sheet.md of the change mark-gathering-nodes, "Parts of the radar"
+-- and "The full beam", and the arrow from that of add-skill-to-beam. Never take one from the script: a wrong number
+-- there has to be found here.
 
 local HEADER_LENGTH, POINT_LENGTH = 18, 4
 
@@ -24,6 +25,17 @@ local PICTURES = {
       { 0.25, 0, 0.55 }, { 5.25, 0, 0.55 }, { 9.75, 0, 0.55 }, { 11.25, 0, 0.55 + 0.45 * 0.7 }, { 12.25, 0.8, 1 },
       { 13.75, 0.8, 1 }, { 14.75, 0, 0.7 }, { 15.75, 0, 0 },
     },
+  },
+}
+
+-- The arrow: 36 units in 64 points. points: units to the right of the middle and above it, gray and alpha. The head
+-- reaches from 13.5 above the middle to 9.5 below it and is notched below. Its edge reaches from 17 to -12.
+PICTURES.BeamArrow = {
+  width = 64, height = 64, strengths = {}, emptyRows = { "top", "bottom" }, unitsAcross = 36, farthest = 17,
+  points = {
+    { 0, 11, 1, 1 }, { 0, 0, 1, 1 }, { 0, -3, 1, 1 }, { 3, 1, 1, 1 }, { 6.5, -6.5, 1, 1 }, -- white
+    { 0, 15, 0, 0.8 }, { 5.5, 1.5, 0, 0.8 }, { 10.5, -10.5, 0, 0.8 }, { 0, -4.75, 0, 0.8 }, -- black
+    { 0, -8, 0, 0 }, { 0, -11, 0, 0 }, { 6, 8, 0, 0 }, { 13.5, 0, 0, 0 }, { 0, -15, 0, 0 }, -- nothing
   },
 }
 
@@ -82,6 +94,36 @@ for name, picture in pairs(PICTURES) do
       for column = 0, width - 1 do
         assert(getPoint(column, row) == getPoint(height - 1 - row, column),
           ("%s: another picture after a quarter turn, column %d, row %d"):format(name, column, row))
+      end
+    end
+  end
+
+  if picture.points then
+    local function getColor(column, row)
+      local from = HEADER_LENGTH + (row * width + column) * POINT_LENGTH
+      local blue, green, red, alpha = data:byte(from + 1, from + 4)
+      return blue, green, red, alpha
+    end
+    local perUnit, middle = width / picture.unitsAcross, width / 2
+    for _, point in ipairs(picture.points) do
+      for _, side in ipairs({ 1, -1 }) do -- the same on both sides
+        local x, y, gray, alpha = point[1] * side, point[2], point[3], point[4]
+        local blue, green, red, actual = getColor(math.floor(middle + x * perUnit), math.floor(middle - y * perUnit))
+        for _, part in ipairs({ blue, green, red }) do
+          assert(math.abs(part / 255 - gray) < 0.01, ("%s: gray at %g %g: %g"):format(name, x, y, part / 255))
+        end
+        assert(math.abs(actual / 255 - alpha) < 0.01, ("%s: alpha at %g %g: %g"):format(name, x, y, actual / 255))
+      end
+    end
+    for row = 0, height - 1 do
+      for column = 0, width - 1 do
+        local _, _, _, alpha = getColor(column, row)
+        local _, _, _, other = getColor(width - 1 - column, row)
+        assert(alpha == other, ("%s: another alpha on the other side, column %d, row %d"):format(name, column, row))
+        -- Turned, a point as far out as this one has to be in the picture still. One point more for the soft edge
+        local distance = math.sqrt((column + 0.5 - middle) ^ 2 + (row + 0.5 - middle) ^ 2)
+        assert(alpha == 0 or distance <= picture.farthest * perUnit + 1 and distance < middle,
+          ("%s: cut off when it is turned, column %d, row %d"):format(name, column, row))
       end
     end
   end

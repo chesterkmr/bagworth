@@ -29,6 +29,7 @@ Highlight.lua
 Leftovers.lua
 Signs.lua
 Beams.lua
+Arrow.lua
 NearBeam.lua
 RadarMap.lua
 Radar.lua

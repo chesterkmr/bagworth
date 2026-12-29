@@ -8,7 +8,8 @@
 -- range tells of a crash. Write these settings only in borrow and giveBack.
 --
 -- What is added to the beam, such as its second line, comes after it and through help: an error in there ends only
--- this one addition, and the beam stays as it is without it. Nothing new may stand between a node and its beam.
+-- this one addition, and the beam stays as it is without it. Nothing new may stand between a node and its beam. The
+-- arrow comes last and sees to its own errors, see Arrow.lua.
 
 local _, ns = ...
 
@@ -210,7 +211,10 @@ end
 local function addSkill(node)
   local needed = getNeededSkill(node)
   local skill = needed and ns.getSkill(node.kind)
-  if skill then ns.drawSkill(ns.judgeSkill(node.kind, needed, skill)) end
+  if not skill then return end
+  local line, isTooHard, pointColor = ns.judgeSkill(node.kind, needed, skill)
+  ns.drawSkill(line, isTooHard, pointColor)
+  node.isTooHard = isTooHard
 end
 
 -- Listens to the refusals of the game only while the beam stands on a node whose skill nobody knows.
@@ -227,6 +231,7 @@ end
 local function hide()
   ns.hideFullBeam()
   help("refusal", watchRefusals)
+  ns.endHelp()
 end
 
 -- Draws the beam on the object with a nameplate or takes it away.
@@ -235,11 +240,12 @@ local function look(isAfterFight)
   local node = unit and mayShow() and ns.readNode(unit)
   local plate = node and ns.getGatherSkills()[node.kind] and C_NamePlate.GetNamePlateForUnit(unit)
   if not plate then return hide() end
-  ns.drawFullBeam(plate, node, isAfterFight)
+  local isNew = ns.drawFullBeam(plate, node, isAfterFight)
   if help("skill", addSkill, node) == false then
     ns.drawFullBeam(plate, node) -- takes away what is half done
   end
   help("refusal", watchRefusals, node)
+  ns.helpToBeam(unit, node, isNew)
 end
 
 -- The game does not say which node it has refused. So it counts only for one that the mouse can be on, and never in

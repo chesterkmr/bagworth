@@ -42,6 +42,7 @@ read_globals = {
   "C_Item",
   "C_Minimap",
   "C_NamePlate",
+  "C_NamePlateManager",
   "C_QuestLog",
   "C_RestrictedActions",
   "C_SkillInfo",

@@ -9,8 +9,8 @@
 -- Everything that the game starts here goes through run: an error gives the minimap back, closes the radar until the
 -- next login or reload, and goes on to where the player has the errors of all addons.
 --
--- The frame of the radar has the one OnUpdate of the addon, because nothing tells when the character has moved or
--- turned. It runs only while the radar is open, and it makes no table, no text and no function.
+-- The frame of the radar has an OnUpdate, because nothing tells when the character has moved or turned. It runs only
+-- while the radar is open, and it makes no table, no text and no function. The only other one is in Arrow.lua.
 
 local addonName, ns = ...
 
