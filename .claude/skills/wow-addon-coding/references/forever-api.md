@@ -328,7 +328,7 @@ Not the game's. Read in the addon, v4.15.15. Numbers without a file are lines of
 
 ### Functions of GatherMate2
 
-Not the game's. From `research.md` of `add-skill-to-beam`, read there in `master` of 2026-12-12. **All rights reserved:** nothing else of it is written down here or anywhere in this repo. Its table is the global `GatherMate2`. Never seen to run beside Baggregate.
+Not the game's. From `research.md` of `add-skill-to-beam`, read there in `master` of 2026-12-12. **Its license is not clear:** its `LICENSE.txt` names the GPL, its TOC says "ARR", all rights reserved, and its data pack names none. So nothing else of it is written down here or anywhere in this repo. Its table is the global `GatherMate2`. Never seen to run beside Baggregate.
 
 | Name | Facts | Source |
 |---|---|---|

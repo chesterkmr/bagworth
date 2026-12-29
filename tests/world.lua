@@ -248,9 +248,9 @@ local function addSkills(game, globals)
 end
 
 -- The addon GatherMate2 and the maps of the game, for the globals of a test. Not seen in the game, neither of the two.
--- Written from research.md and decision 15 of add-skill-to-beam and not from the addon, whose license reserves all
--- rights. So all places, their numbers and the way in which a place is coded here are made up. Only the four numbers
--- for a rare find are its own.
+-- Written from research.md and decision 15 of add-skill-to-beam and not from the addon, whose license is not clear, see
+-- the head of GatherMate.lua. So all places, their numbers and the way in which a place is coded here are made up. Only
+-- the four numbers for a rare find are its own.
 -- game.mate: isInstalled, isLoading and isLoaded, how the game has it. At first it is not installed.
 --   zones: [map] = { ["Herb Gathering"] = { { right, down, number }, ... }, Mining = ..., Fishing = ... }
 --   hidden: [number] = true for what the player has hidden there. names: [name of a node] = number

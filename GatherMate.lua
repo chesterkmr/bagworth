@@ -3,8 +3,9 @@
 -- about it. It draws nothing and listens to nothing: whoever wants the places calls it.
 --
 -- Its places are only used while it runs. None of them is saved, and none counts as a place of the player. Its license
--- reserves all rights, so nothing of it is in this addon but what it takes to ask: the names of three functions, its
--- words for the three kinds, and its numbers for four nodes. No code and no place.
+-- is not clear: its LICENSE.txt names the GPL, its TOC says "ARR", all rights reserved, and its data pack names none.
+-- So nothing of it is in this addon but what it takes to ask: the names of three functions, its words for the three
+-- kinds, and its numbers for four nodes. No code and no place.
 --
 -- Nothing in here raises an error, whatever GatherMate2 does. If a zone cannot be read as a whole, nothing of it
 -- counts.

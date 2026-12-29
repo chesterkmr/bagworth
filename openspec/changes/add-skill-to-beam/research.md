@@ -165,7 +165,7 @@ Sources, as letters: **A** AllTheThings [2], **G** GatherLite [3], **H** Herbali
 
 ## The places of GatherMate2
 
-Read in its source [8], `master` of 2026-12-12. **All rights reserved (`X-License: ARR`): no code and no place of it ever comes into Baggregate.** We only ask it while it runs, as with TradeSkillMaster.
+Read in its source [8], `master` of 2026-12-12. **Its license is not clear: its `LICENSE.txt` names the GPL, its TOC says `X-License: ARR`, all rights reserved, and its data pack names none. So no code and no place of it ever comes into Baggregate.** We only ask it while it runs, as with TradeSkillMaster.
 
 - **C, source:** its TOC names Interface 16001. **U: never run beside Baggregate.**
 - **R:** it is there as the global `GatherMate2`. **C, source:** its own files call `GetNodesForZone(zone, nodeType)`, which goes through pairs of a coded place and a number (`Display.lua:762`), `DecodeLoc(place)`, which returns x and y on the map of the zone (`:475, 779`), `GetNameForNode(nodeType, number)` (`:460`) and `GetIDForNode(nodeType, name)` (`:196`). The zone is the number of a map, as in `C_Map`.
@@ -186,4 +186,4 @@ Read in its source [8], `master` of 2026-12-12. **All rights reserved (`X-Licens
 5. github.com/justinabrahms/GatherReady, MIT
 6. github.com/Pirson-s-Addons/GatherRadar, MIT
 7. github.com/cjber/gathering-guide-forever, GPL-3.0
-8. github.com/Nevcairiel/GatherMate2, all rights reserved
+8. github.com/Nevcairiel/GatherMate2, LICENSE.txt names the GPL, its TOC "ARR"

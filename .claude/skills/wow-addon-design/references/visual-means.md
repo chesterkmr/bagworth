@@ -62,7 +62,7 @@ Each is in `Dump/AtlasInfo.lua` and used by a Blizzard window that loads on Fore
 | Means | How | Source |
 |---|---|---|
 | Fade, move, scale, tint | `CreateAnimationGroup`, then `CreateAnimation("Alpha")`, `"Translation"`, `"Scale"`, `"VertexColor"`; `SetDuration`, `SetSmoothing("OUT")`, `SetToFinalAlpha(true)` | `Docs/SimpleAnimatableObjectAPIDocumentation.lua:10`, `Docs/SimpleAnimGroupAPIDocumentation.lua:10`, `Docs/SimpleAnimAPIDocumentation.lua:386`; smoothing names in `Blizzard_SharedXML/UI.xsd:1503` |
-| Number that counts up | `C_Timer.NewTicker(0.03, step, 10)` ends by itself, so it needs no `OnUpdate`. The one that we have is that of the radar. The last step writes the exact amount | `Docs/UITimerDocumentation.lua:22` |
+| Number that counts up | `C_Timer.NewTicker(0.03, step, 10)` ends by itself, so it needs no `OnUpdate`. The two that we have are those of the radar and of the arrow to the beam. The last step writes the exact amount | `Docs/UITimerDocumentation.lua:22` |
 
 - Smoothing is `NONE`, `IN`, `OUT`, `IN_OUT` or `OUT_IN`. There are no springs or custom curves.
 - A new value stops the running animation and starts from what is shown.
@@ -77,7 +77,7 @@ Only after a click, never for an update. The game already plays a sound when bag
 
 ## Own files
 
-- **We have three,** for beam and radar, because the client has no art for a light in the world: `images/Beam.tga` for the column and `BeamRay.tga` for every ray, 64 by 256 each, and `RadarRing.tga` 64 by 64. `luajit tools/draw_beams.lua write` draws them. Change the script and never a picture: `tests/images_test.lua` compares the two. The first two are white with alpha and get their color with `SetVertexColor`. The ring has its own colors.
+- **We have four,** for beam, arrow and radar, because the client has no art for a light in the world: `images/Beam.tga` for the column and `BeamRay.tga` for every ray, 64 by 256 each, and `BeamArrow.tga` and `RadarRing.tga`, 64 by 64 each. `luajit tools/draw_beams.lua write` draws them. Change the script and never a picture: `tests/images_test.lua` compares the two. The first two are white with alpha and get their color with `SetVertexColor`. The arrow is white in a black edge, so that the color reaches only its head. The ring has its own colors. **A picture that is turned needs room:** nothing in it may be further from its middle than half its size, or it is cut off.
 - Layers of one white picture make a light: black and wide below, then gold, then white and narrow. Without the black it is lost on snow and in the sky.
 - Images: BLP, TGA or PNG, each side a power of two; PNG needs its extension in the path (wiki, `API_TextureBase_SetTexture`). Questie ships PNG files on this client. Ours are TGA with 32 bits, without compression.
 - After a new picture the game has to be restarted. Whether `/reload` would do is not confirmed.
