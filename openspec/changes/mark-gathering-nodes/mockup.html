@@ -46,7 +46,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #27bfff; }
     <div><h3>What you get</h3><ul>
       <li><b>A radar around your character:</b> a dot for each herb or vein that is there now, in its real direction, also where you have never been.</li>
       <li><b>Rings at the places where you gathered before.</b> A dot in it: there now. Empty: nothing now.</li>
-      <li><b>The full beam, up to about 15 yards,</b> right on the herb or vein. Rays around what can give a rare find.</li>
+      <li><b>The light beam, up to about 15 yards,</b> from the foot of the herb or vein upward. Rays around what can give a rare find.</li>
       <li>It opens by itself while Find Herbs or Find Minerals is on, and comes back after a fight.</li></ul></div>
     <div><h3>What you don't get</h3><ul>
       <li>Beams in the world far away. The dots lie on a flat map over the screen, not on the plants.</li>
@@ -58,7 +58,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #27bfff; }
 
 <section>
   <h2>Try it</h2>
-  <p>Walk to the herb ahead and turn around. The radar turns with you: up is always where your character looks. Within about 15 yards the beam stands on the herb.</p>
+  <p>Walk to the herb ahead and turn around. The radar turns with you: up is always where your character looks. Within about 15 yards the beam rises from the herb.</p>
   <div class="far-near">
     <output id="yards" for="distance"></output>
     <input id="distance" type="range" min="0" max="1000" step="1" aria-label="Distance to the herb ahead in yards">
@@ -256,37 +256,40 @@ function light(c, x, top, w, h, color, alpha, profile, stops) {
   for (let i = 0; i < n; i++) { const a = alpha * profile(Math.abs((i + .5) / n * 2 - 1)); if (a > .01) { c.globalAlpha = Math.min(1, a); c.fillRect(left + i * step, top, step, h); } }
   c.restore();
 }
-const bell = u => (1 - u * u) ** 1.5, RISING = [[0, 0], [.4, .55], [.68, 1], [.8, .85], [1, .14]];
+const bell = u => (1 - u * u) ** 1.5;
+// How strong the two pictures are from top to foot, as in tools/draw_beams.lua: Beam for the column, BeamRay for the rays
+const COLUMN_STOPS = [[0, 0], [.28, .55], [.5, 1], [.62, .85], [.7, .5], [.83, .32], [.91, .13], [1, 0]], RAY_STOPS = [[0, 0], [.4, .55], [.68, 1], [.8, .85], [1, .14]];
 const oval = (c, x, y, rx, ry, color, thick) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.strokeStyle = color; c.lineWidth = thick; c.stroke(); };
-const star = (c, x, y, r, a) => { shape(c, [[x, y - r], [x + r * .2, y - r * .2], [x + r, y], [x + r * .2, y + r * .2], [x, y + r], [x - r * .2, y + r * .2], [x - r, y], [x - r * .2, y - r * .2]], css([255, 236, 160], a)); };
 
 // ==== the rays of a rare find ====
-// One ray is the picture of the full column, small and turned, with its foot in the middle. Here it is drawn as lines that lie in each other.
-const OUTWARD = RISING.map(([at, a]) => [1 - at, a]).reverse();
+// One ray is a slim picture, turned, with its foot in the middle. Here it is drawn as lines that lie in each other.
+const OUTWARD = RAY_STOPS.map(([at, a]) => [1 - at, a]).reverse();
 function ray(c, x, y, angle, length, w, color, alpha) {
   const g = c.createLinearGradient(x, y, x + Math.cos(angle) * length, y - Math.sin(angle) * length), n = 7; let below = 0;
   OUTWARD.forEach(([at, a]) => g.addColorStop(at, css(color, a))); c.save(); c.strokeStyle = g; c.lineCap = "butt"; const shown = c.globalAlpha;
   for (let i = 0; i < n; i++) { const all = Math.min(.985, alpha * bell(1 - (i + .5) / n)); c.globalAlpha = shown * (1 - (1 - all) / (1 - below)); below = all; c.lineWidth = w * (1 - i / n); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(angle) * length, y - Math.sin(angle) * length); c.stroke(); }
   c.restore();
 }
-const SIDES = [0, 1, 3, 4].map(i => i * Math.PI / 4), NEAR_RAY = [46, 13]; // beside the column. Length from the middle, width
+const SIDES = [0, 4, 5, 7].map(i => i * Math.PI / 4), NEAR_RAY = [46, 13]; // beside and below the sign, because the name is above it. Length from the middle, width
 function rays(c, x, y, [length, w], angles, k = 1, grow = 1) { if (grow <= 0) return; [[1.8, BLACK, .6], [1, GOLD, .95], [.42, WHITE, .95]].forEach(([wide, color, alpha]) => angles.forEach(a => ray(c, x, y, a, length * k * (.3 + .7 * grow), w * k * wide, color, alpha))); }
 
-const FULL_HEIGHT = 150, FULL_WIDTH = 24;
-// grow: 0 to 1 while it comes. flare: 0 to 1 while the rays open
-function fullBeam(c, x, y, grow = 1, k = 1, rare = false, flare = 1) {
-  const h = FULL_HEIGHT * k * grow, w = FULL_WIDTH * k;
-  if (rare) rays(c, x, y - 57 * k, NEAR_RAY, SIDES, k, flare);
-  c.save(); c.globalAlpha = clamp(grow * 2, 0, 1); oval(c, x, y, 36 * k, 13 * k, "rgba(0,0,0,.5)", 6 * k); blob(c, x, y, 33 * k, 11.5 * k, css(GOLD, .16)); oval(c, x, y, 34 * k, 12 * k, css(GOLD), 3 * k); oval(c, x, y, 34 * k, 12 * k, css(WHITE, .85), 1.2 * k); c.restore();
-  light(c, x, y - h, w * 1.8, h, BLACK, .55, bell, RISING); light(c, x, y - h, w, h, GOLD, .95, bell, RISING); light(c, x, y - h, w * .42, h, WHITE, .95, bell, RISING);
+// The beam hangs on the lower edge of the game's nameplate, which floats over the node, about .18 of its height above it
+// (measured in screenshots at two veins, for herbs a guess). TALL: in yards. It reaches TOP above the plate and FOOT below it.
+const TALL = { herb: .95, lotus: .6, ore: 1.4, thorium: 1.65 }, TOP = 190, FOOT = { herb: 50, ore: 100 }, PLATE = 44; // PLATE: up to the sign
+// x, y: the lower edge of the plate. grow: 0 to 1 while it comes. flare: 0 to 1 while the rays open
+function fullBeam(c, x, y, kind, picture, grow = 1, rare = false, flare = 1) {
+  const foot = y + FOOT[kind], h = (TOP + FOOT[kind]) * grow;
+  if (rare) rays(c, x, y - PLATE, NEAR_RAY, SIDES, 1, flare);
+  [[43, BLACK, .55], [24, GOLD, .95], [10, WHITE, .95]].forEach(([w, color, alpha]) => light(c, x, foot - h, w, h, color, alpha, bell, COLUMN_STOPS));
+  c.save(); c.globalAlpha = grow; sign(c, x, y - PLATE, 15, picture); c.restore();
 }
-function sign(c, x, y, r, picture) { blob(c, x, y, r + 1.2, r + 1.2, "rgba(0,0,0,.75)"); blob(c, x, y, r, r, css(GOLD)); blob(c, x, y, r - 1.6, r - 1.6, "#0b0a08"); PICTURES[picture](c, x, y, r * .62); }
+function sign(c, x, y, r, picture) { blob(c, x, y, r * 1.11, r * 1.11, "rgba(0,0,0,.75)"); blob(c, x, y, r, r, css(GOLD)); blob(c, x, y, r * .853, r * .853, "#0b0a08"); PICTURES[picture](c, x, y, r * .635); }
 // One line on a dark strip that fades at both ends. t: Text Size
 function label(c, x, top, name, t = 1, shown = 1) {
   const size = 12 * t, w = wide(name, size), left = x - w / 2; c.save(); c.globalAlpha = shown;
   box(c, left - 18, top, w + 36, 18 * t, across(c, left - 18, left + w + 18, [[0, "rgba(0,0,0,0)"], [18 / (w + 36), "rgba(0,0,0,.68)"], [1 - 18 / (w + 36), "rgba(0,0,0,.68)"], [1, "rgba(0,0,0,0)"]])); say(c, name, left, top + 13 * t, { size, color: css(GOLD) }); c.restore();
 }
-// The game's own icon over what it has picked: a cursor picture without a ring, 24 by 24
+// The game's own icon over what it has picked. Our sign covers it, so it is only seen over other things
 function gameIcon(c, x, y, picture, shown = 1) { c.save(); c.globalAlpha = shown; blob(c, x, y, 12.5, 12.5, "rgba(20,14,4,.62)"); PICTURES[picture](c, x, y, 10.5); c.restore(); }
 // The herb or vein that has the beam: the nearest of the spots, or the one in the middle of a picture without spots
 function picked(v, o) {
@@ -295,8 +298,8 @@ function picked(v, o) {
   const near = o.spots.filter(spot => spot.up && spot.kind !== "fish").map(spot => [Math.hypot(spot.x - v.px, spot.z - v.pz), spot]).sort((a, b) => a[0] - b[0])[0]; return near && near[0] <= FULL_TO ? near[1] : null;
 }
 function drawBeam(c, v, o, spot = picked(v, o), shown = 1, flare = 1) {
-  if (!spot) return null; const p = v.see(spot.x, spot.z, v.height(spot.x, spot.z)); if (p.depth < 3) return null;
-  const kind = kindOf(spot); fullBeam(c, p.x, p.y, shown, 1, spot.rare, flare); gameIcon(c, p.x, p.y - 57, kind.picture, shown); label(c, p.x, p.y + 20, kind.name, o.t ?? 1, shown); return p;
+  if (!spot) return null; const kind = kindOf(spot), p = v.see(spot.x, spot.z, v.height(spot.x, spot.z) + 1.18 * TALL[kind.node ?? spot.kind]), t = o.t ?? 1; if (p.depth < 3) return null;
+  fullBeam(c, p.x, p.y, spot.kind, kind.picture, shown, spot.rare, flare); label(c, p.x, p.y - PLATE - 21 - 18 * t, kind.name, t, shown); return p;
 }
 
 // ==== the game's interface around it, for the size ====
@@ -381,7 +384,7 @@ const ROW_TOP = [275, 310];
 const dark = (c, x, y, w, h) => { box(c, x, y, w, h, "#000"); box(c, x + 1, y + 1, w - 2, h - 2, "#8d8a84"); box(c, x + 2, y + 2, w - 4, h - 4, "#0b0e19"); };
 function drawPreview(c, x, y) {
   dark(c, x, y, 630, 150);
-  fullBeam(c, x + 62, y + 122, 1, .7); gameIcon(c, x + 62, y + 76, "leaf"); say(c, "The light beam", x + 128, y + 66, { color: css(GOLD) }); ["On the herb or vein right by you,", "up to about 15 yards away."].forEach((text, i) => say(c, text, x + 128, y + 84 + i * 14, { size: 10 }));
+  c.save(); c.translate(x + 62, y + 142); c.scale(.46, .46); [[43, BLACK, .55], [24, GOLD, .95], [10, WHITE, .95]].forEach(([w, color, alpha]) => light(c, 0, -290, w, 290, color, alpha, bell, COLUMN_STOPS)); c.restore(); sign(c, x + 62, y + 76, 10, "pick"); say(c, "The light beam", x + 128, y + 66, { color: css(GOLD) }); ["On the herb or vein right by you,", "up to about 15 yards away."].forEach((text, i) => say(c, text, x + 128, y + 84 + i * 14, { size: 10 }));
   say(c, "On the radar", x + 384, y + 32, { color: css(GOLD) });
   [["There now, where you gathered before", true, true], ["Nothing there now", true, false], ["There now, at a place new to you", false, true]].forEach(([text, ring, dot], i) => { const at = y + 50 + i * 25; if (ring) placeRing(c, x + 362, at, false, .72); if (dot) gameDot(c, x + 362, at, 0, .72); say(c, text, x + 384, at + 3.5, { size: 10 }); });
   rays(c, x + 172, y + 134, [34, 10], [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4), .3); sign(c, x + 172, y + 134, 4.5, "leaf"); say(c, "With rays: it can give a rare find, such as an Arcane Crystal.", x + 188, y + 137.5, { size: 10 });
@@ -466,7 +469,7 @@ function paintLive(now = 0) {
 }
 const several = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 function words(o) {
-  const beam = picked(view, o), close = beam ? ` You are close: the full beam stands on the ${kindOf(beam).word}${beam.rare ? ", with rays, because it can give a rare find" : ""}.` : "";
+  const beam = picked(view, o), close = beam ? ` You are close: the light beam rises from the ${kindOf(beam).word}${beam.rare ? ", with rays, because it can give a rare find" : ""}.` : "";
   if (o.fight) return "A fight. The radar and the beam are gone at once, and the minimap is back in its corner. After the fight both come back by themselves.";
   if (!live.isOpen) return "You have closed the radar, with the key or the button in the corner. The minimap is back. The next press opens it again." + close;
   if (o.tracks === "none") return "Nothing is tracked, so the game has no dots to show. The radar waits, and the minimap is in its corner. It opens by itself as soon as Find Herbs or Find Minerals is on." + close;
@@ -518,24 +521,24 @@ section("What is on it", "The yellow dots are the game's own, one and a half tim
 
 // ---- on the way ----
 const whole = { zoom: TWO, x: 347, y: 92 };
-const near = 12, NEAR = { y: 226, focus: .7 };
+const near = 12, NEAR = { y: 158, focus: .7 };
 section("Walking to a herb", "Cut out of the screen, two thirds of the real size. The dot comes closer to the arrow in the middle, and at the end the beam takes over.",
-  stage(...[[110, "110 yards", "Straight ahead, so above the arrow. The ring says that you know this place, the dot that a herb is there. The dotted lines are 100 and 200 yards."], [45, "45 yards", "Now you may see it in the grass. The small arrow at another dot is the game's: that one is higher up than you."], [near, "12 yards", "The full beam stands right on it. A ring this close is left out."]].map(([d, head, text]) => figure(cut(447, 390, { d, spots: WORLD, tracks: "herb" }, whole), head, text, d === 110 ? "how far away the game still draws dots. The furthest that somebody measured was 186 yards." : ""))),
+  stage(...[[110, "110 yards", "Straight ahead, so above the arrow. The ring says that you know this place, the dot that a herb is there. The dotted lines are 100 and 200 yards."], [45, "45 yards", "Now you may see it in the grass. The small arrow at another dot is the game's: that one is higher up than you."], [near, "12 yards", "The light beam rises from it. A ring this close is left out."]].map(([d, head, text]) => figure(cut(447, 390, { d, spots: WORLD, tracks: "herb" }, whole), head, text, d === 110 ? "how far away the game still draws dots. The furthest that somebody measured was 186 yards." : ""))),
   stage(...[["sand", "Sand"], ["snow", "Snow"], ["night", "Night"]].map(([land, head]) => figure(cut(447, 390, { d: 60, land, spots: WORLD, tracks: "herb", yaw: .5 }, whole), head, land === "sand" ? "A little turned to the right, and the radar has turned with you." : ""))));
 
 // ---- the beam ----
 const over2 = (canvases, head, text) => figure(el("div", { className: "stack" }, ...canvases), head, text, "", "328px");
 const pair = (canvases, head, text, width) => figure(el("div", { className: "pair" }, ...canvases), head, text, "", width);
-section("The beam up close", "Up to about 15 yards, on the one herb or vein that the game's Interact Key would use, at its height, on slopes too. It is built and has a switch of its own. It works with the radar and without.",
-  stage(over2([false, true].map(rare => cut(328, 210, { d: near, rare }, NEAR)), "Herb", "Above a Peacebloom, below a Black Lotus with rays."), over2([false, true].map(rare => cut(328, 210, { d: near, rare, kind: "ore" }, NEAR)), "Ore vein", "Above a Copper Vein, below a Rich Thorium Vein. Rays say that it can give a rare find, not that it will: about 3 of 100 loots hold an Arcane Crystal."),
-    over2([cut(328, 210, { d: 11, things: [["herb", -7.5, 2.5]] }, { y: 256, focus: .3, after: (c, v, part) => { const p = v.see(-7.5, 2.5, v.height(-7.5, 2.5)); callout(c, part, p.x, p.y - 12, 26, -50, "no beam"); } }), cut(328, 210, { d: near, land: "sand", taken: true, things: [["cactus", -4.4, -5]] }, { y: 256, focus: .3, after: (c, v, part) => { const q = v.see(-4.4, -5, v.height(-4.4, -5)); gameIcon(c, q.x, q.y - 92, "gear"); const p = v.see(0, 0, v.height(0, 0)); callout(c, part, p.x, p.y - 12, 12, 50, "no beam"); } })], "One at a time", "The game picks one thing, here one of two herbs, and there a cactus fruit. One step to the side, and the beam comes."), over2([cut(328, 210, { d: near, t: 2 }, { ...NEAR, y: 244 }), picture(328, 210, c => { box(c, 0, 0, 328, 210, "#59763a"); [["Game's icon", 88, false], ["If it is switched off", 240, true]].forEach(([head, x, own]) => { NODES.herb(c, x, 168, 25); fullBeam(c, x, 168); if (own) sign(c, x, 168 - 57, 11, "leaf"); else gameIcon(c, x, 168 - 57, "leaf"); label(c, x, 186, "Peacebloom"); say(c, head, x, 14, { a: "c", size: 11, color: NOTE }); }); })], "Text Size 200%, and the icon in it", "Only the words grow. The leaf in the beam is the game's own icon.")),
-  stage(...["meadow", "sand", "snow", "dusk", "night"].map((name, i) => pair([false, true].map(rare => cut(126, 300, { d: near, land: name, rare }, { y: 180, focus: 1 })), ["Grass", "Sand", "Snow", "Evening", "Night"][i], "", "260px"))));
+section("The beam up close", "Up to about 15 yards, on the one herb or vein that the game's Interact Key would use, at its height, on slopes too. It rises from the foot of the plant or vein, with a sign and the name above it. It has a switch of its own. It works with the radar and without.",
+  stage(over2([false, true].map(rare => cut(328, 270, { d: near, rare }, NEAR)), "Herb", "Above a Peacebloom, below a Black Lotus with rays."), over2([false, true].map(rare => cut(328, 270, { d: near, rare, kind: "ore" }, NEAR)), "Ore vein", "Above a Copper Vein, below a Rich Thorium Vein. Rays say that it can give a rare find, not that it will: about 3 of 100 loots hold an Arcane Crystal."),
+    over2([cut(328, 270, { d: 11, things: [["herb", -7.5, 2.5]] }, { y: 172, focus: .3, after: (c, v, part) => { const p = v.see(-7.5, 2.5, v.height(-7.5, 2.5)); callout(c, part, p.x, p.y - 12, 26, -50, "no beam"); } }), cut(328, 270, { d: near, land: "sand", taken: true, things: [["cactus", -4.4, -5]] }, { y: 236, focus: .3, after: (c, v, part) => { const q = v.see(-4.4, -5, v.height(-4.4, -5)); gameIcon(c, q.x, q.y - 92, "gear"); const p = v.see(0, 0, v.height(0, 0)); callout(c, part, p.x, p.y - 12, 12, 50, "no beam"); } })], "One at a time", "The game picks one thing, here one of two herbs, and there a cactus fruit. One step to the side, and the beam comes."), over2([cut(328, 270, { d: near, t: 2 }, NEAR), cut(328, 270, { d: 3.6 }, { ...NEAR, y: 260, focus: .6 })], "Text Size 200%, and right by it", "Only the words grow, and they grow upward. Below: the light ends softly at the foot of the herb. It is drawn over the herb and faint there, so that you still see it.")),
+  stage(...["meadow", "sand", "snow", "dusk", "night"].map((name, i) => pair([false, true].map(rare => cut(126, 300, { d: near, land: name, rare }, { y: 150, focus: 1 })), ["Grass", "Sand", "Snow", "Evening", "Night"][i], "", "260px"))));
 
 // ---- limits ----
 const herbAt = (x, z, known, up, more) => spot("herb", x, z, known, up, more);
 section("What it can't do", "These are no bugs that somebody could fix later. They follow from what the game tells an addon.",
   stage(
-    figure(cut(447, 390, { d: 60, spots: [herbAt(0, 0, true, true), herbAt(-16, -36, false, true)], tracks: "herb" }, { ...whole, after: (c, v, part) => [[0, 0], [-16, -36]].forEach(([x, z]) => { const p = v.see(x, z, v.height(x, z)), q = onRadar(v, { x, z }, 0, REACH); oval(c, p.x, p.y - 5, 14, 14, NOTE, 2); line(c, [[p.x, p.y + 9], [q.x, q.y - 9]], NOTE, 1.5, [4, 5]); if (x) say(c, "the same herb", p.x, p.y + 28, { a: "c", color: NOTE }); }) }), "A map, not the world", "The dots lie flat on the screen. They show direction and distance, and never lie on the plant itself. Only the full beam does."),
+    figure(cut(447, 390, { d: 60, spots: [herbAt(0, 0, true, true), herbAt(-16, -36, false, true)], tracks: "herb" }, { ...whole, after: (c, v, part) => [[0, 0], [-16, -36]].forEach(([x, z]) => { const p = v.see(x, z, v.height(x, z)), q = onRadar(v, { x, z }, 0, REACH); oval(c, p.x, p.y - 5, 14, 14, NOTE, 2); line(c, [[p.x, p.y + 9], [q.x, q.y - 9]], NOTE, 1.5, [4, 5]); if (x) say(c, "the same herb", p.x, p.y + 28, { a: "c", color: NOTE }); }) }), "A map, not the world", "The dots lie flat on the screen. They show direction and distance, and never lie on the plant itself. Only the light beam is at the plant itself."),
     figure(cut(447, 390, { d: 60, spots: WORLD, tracks: "herb", yaw: 1, face: 0 }, { ...whole, after: c => { const x = MID, y = 538; line(c, [[x, y], [x - 92, y - 40]], NOTE, 3); shape(c, [[x - 104, y - 45], [x - 84, y - 46], [x - 92, y - 30]], NOTE); say(c, "your character looks there", x - 112, y - 48, { a: "r", color: NOTE }); } }), "Up is where your character looks", "Not where the camera looks. If you turn only the camera, up on the radar stays the way of your character. An addon can't ask for the camera."),
     figure(cut(447, 390, { d: 60, spots: [spot("ore", 26, 30, true, true, { rare: true }), spot("ore", -40, 4, false, true, { rare: true }), spot("ore", 22, -34, false, true)], tracks: "ore" }, { ...whole, after: (c, v, part) => [[-40, 4, -40, -60, "a rich vein, new to you"], [22, -34, 60, 50, "a Copper Vein"]].forEach(([x, z, dx, dy, text]) => { const q = onRadar(v, { x, z }, 0, REACH); callout(c, part, q.x, q.y, dx, dy, text); }) }), "All dots look alike", "The game draws a rich vein like any other. Rays are only where you mined one before."),
     figure(cut(447, 390, { d: 60, spots: WORLD, tracks: "herb", extra: [[-30, 20, (c, x, y) => { blob(c, x, y, 13, 13, "#1c1405"); say(c, "?", x, y + 8, { a: "c", size: 22, color: css(GOLD) }); }], [24, -74, (c, x, y) => { blob(c, x, y, 6.6, 6.6, "#0a1420"); blob(c, x, y, 5.4, 5.4, "#4f9be0"); }]] }, { ...whole, after: (c, v, part) => { [[-30, 20, -60, -44, "a quest of yours"], [24, -74, 60, 40, "somebody of your group"]].forEach(([x, z, dx, dy, text]) => { const q = onRadar(v, { x, z }, 0, REACH); callout(c, part, q.x, q.y, dx, dy, text); }); } }), "Other signs of the game come along", "Quests, your group and what else you track. The areas of quests are switched off while the radar is open.", "which of them come."),
@@ -586,7 +589,7 @@ document.getElementById("page").append(el("section", {}, el("h2", { textContent:
   "How far away a dot still appears. 186 yards were measured once. An empty ring further out than that could be wrong, so our rings end at 180.",
   "How well a dot sits in its ring. A place is where your character stood, up to a few yards beside the plant.",
   "That schools of fish are dots with Find Fish.",
-  "How bright, wide and high the beam should be, and where the game's icon hangs in it.",
+  "Where the light has to end for herbs. It hangs on the game's nameplate, which floats above the node, and only veins were measured in screenshots.",
   "The camera: 12 yards behind the character. The radar has the same size however you zoom.",
 ].map(text => el("li", { textContent: text })))));
 </script>
