@@ -1,8 +1,8 @@
 -- The arrow to the beam, with a switch of its own, off at first. It helps the player to find a herb or vein whose beam
--- has come but is not in sight: an arrow beside the character says when the node is behind the camera, and a second
--- sign of the beam stays at the edge of the screen while the node is beside it. Which arrow is there is decided in
--- BeamRules.lua, and the sign is drawn by Beams.lua, because it hangs on the plate. The arrow hangs on nothing of the
--- game.
+-- has come but is not in sight. An arrow beside the character points toward the place where this node was gathered
+-- before, or says that it is behind the camera. And a second sign of the beam stays at the edge of the screen while
+-- the node is beside it. Which arrow is there, and to which place, is decided in BeamRules.lua. The sign is drawn by
+-- Beams.lua, because it hangs on the plate. The arrow hangs on nothing of the game.
 --
 -- The beam never depends on anything in here: NearBeam.lua calls this file last, and everything goes through run. After
 -- an error the part in which it was is gone until the next login or reload, and the page of the options says so.
@@ -26,11 +26,12 @@ local broken = {} -- [part of this file] = true after an error in it, until the 
 local unit, node -- of the beam that is there, nil for none. Known with the switch off too
 local facts = { seconds = 0, isTooHard = false, isGathering = false, isBehind = false } -- for ns.chooseArrow
 local startedAt = 0 -- from when the seconds count
-local shown -- which arrow is there, "behind" or nil
+local spot -- the one place where the node can be, nil if none is known
+local shown -- which arrow is there, "place", "behind" or nil
 
 -- Each made when it is needed for the first time
 local arrow
-local clock -- shown while an arrow is there. Its OnUpdate tells when that has to go
+local clock -- shown while an arrow is there or can still come by itself. Its OnUpdate turns it and lets it go
 local cameraFrame -- hears when the node gets behind the camera
 
 function ns.isArrowOn()
@@ -44,12 +45,12 @@ end
 
 local stop -- a function, see below
 
--- Runs a part of this file and returns what it returns. After an error it never runs again until the next login or
--- reload, and the game hears of the error once.
+-- Runs a part of this file and returns what it returns, two values at most. After an error it never runs again until
+-- the next login or reload, and the game hears of the error once.
 local function run(part, act, ...)
   if broken[part] then return end
-  local isDone, result = pcall(act, ...)
-  if isDone then return result end
+  local isDone, result, second = pcall(act, ...)
+  if isDone then return result, second end
   broken[part] = true
   if part == "arrow" then pcall(stop) elseif part == "edge" then pcall(ns.hideEdgeSign) end
   geterrorhandler()(result)
@@ -104,7 +105,7 @@ local function createArrow()
   ns.paintArrow()
 end
 
--- Lets the arrow come, change or go.
+-- Lets the arrow come, change or go. One toward a place gets its angle after this.
 local function show(which)
   shown = which
   if not which then
@@ -117,7 +118,8 @@ local function show(which)
   if not arrow then createArrow() end
   local factor = UIParent:GetHeight() / SCREEN_HEIGHT
   arrow.shape:SetScale(factor)
-  turn(DOWN)
+  if which == "behind" then turn(DOWN) end
+  arrow.text:SetShown(which == "behind")
   arrow.drawText()
   arrow.text:SetPoint("TOP", arrow.head, "CENTER", 0, -TEXT_BELOW_ARROW * factor)
   arrow.goes:Stop()
@@ -126,25 +128,51 @@ local function show(which)
   arrow.comes:Restart()
 end
 
-local follow -- a function, see below
+-- Returns the yards and the angle to the spot, nil if the game does not tell where the character is or where it looks.
+local function askWay()
+  local x, y, continent = ns.getPosition()
+  local direction = x and continent == spot.continent and ns.getDirection()
+  if direction then return ns.getWay(spot, x, y, direction) end
+end
 
--- Runs in every frame while an arrow is there.
-local function tick()
+local tick -- a function, see below
+
+-- Brings the arrow up to date. It runs in every frame while there is one, so it makes no table, no text and no
+-- function, and it asks for place and direction only while a spot is known and the ten seconds go on.
+local function follow()
+  local isOver, angle = ns.isArrowOver(facts), nil
+  facts.yards = nil
+  if spot and not isOver then facts.yards, angle = run("place", askWay) end
+  local which = ns.chooseArrow(facts)
+  if which ~= shown then show(which) end
+  if which == "place" then turn(angle) end
+
+  local needsClock = not isOver and (which ~= nil or spot ~= nil)
+  if needsClock and not clock then
+    clock = CreateFrame("Frame", nil, UIParent)
+    clock:SetScript("OnUpdate", function() run("arrow", tick) end)
+  end
+  if clock then clock:SetShown(needsClock) end
+end
+
+function tick()
   facts.seconds = GetTime() - startedAt
   follow()
 end
 
-function follow()
-  local which = ns.chooseArrow(facts)
-  if which ~= shown then show(which) end
-  if which and not clock then
-    clock = CreateFrame("Frame", nil, UIParent)
-    clock:SetScript("OnUpdate", function() run("arrow", tick) end)
-  end
-  if clock then clock:SetShown(which ~= nil) end
+local function findSpot()
+  local x, y, continent = ns.getPosition()
+  if x then return ns.findSpot(ns.getPlaces(), {}, node, x, y, continent) end
 end
 
--- The camera. Whether the game tells of it for herbs and veins nobody has seen, so nothing told counts as not behind.
+-- The ten seconds begin.
+local function restart()
+  startedAt, facts.seconds = GetTime(), 0
+  spot = run("place", findSpot)
+end
+
+-- Camera and sign at the edge. Whether the game tells of the camera for herbs and veins nobody has seen, so nothing
+-- told counts as not behind it.
 
 local function isYes(value)
   return type(value) == "boolean" and not issecretvalue(value) and value
@@ -153,12 +181,6 @@ end
 local function askCamera()
   return C_NamePlateManager.IsNamePlateUnitBehindCamera(unit)
 end
-
-local function restart()
-  startedAt, facts.seconds = GetTime(), 0
-end
-
--- The sign at the edge
 
 local function followEdge()
   if facts.isTooHard or facts.isBehind then

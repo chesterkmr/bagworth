@@ -874,7 +874,8 @@ addColors(gatheringPage, "Beam color",
 addSwitch(gatheringPage, "Arrow to the beam",
   "Helps when a beam has come and you don't see it. If the herb or vein is behind you, an arrow beside your character "
     .. "says so. If it's beside the screen, the sign of the beam stays at the edge.\n\n"
-    .. "The arrow goes after ten seconds or when you start gathering. Nothing points to what is too hard for you.",
+    .. "Where you have gathered before, the arrow points toward it, until you are about 8 yards away. It goes after "
+    .. "ten seconds or when you start gathering. Nothing points to what is too hard for you.",
   function()
     local isBlocked = isWithoutBeam()
     return ns.isArrowOn(), not isBlocked and ns.isArrowBroken() and AFTER_ERROR or nil, isBlocked

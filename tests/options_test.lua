@@ -1658,10 +1658,11 @@ local EXPLANATIONS = {
   [COLOR] = "Changes the color of the beam, its sign, its rays and its arrow. Gray light with a lock still means that "
     .. "your skill is too low.\n\nThe last square opens a palette for a color of your own. One that is too dark is "
     .. "made lighter.",
-  -- The first paragraph of ARROW_TIP, and then what decision 19 of that change has for an arrow without places
+  -- The first paragraph of ARROW_TIP, and then what decision 19 of that change has for an arrow without GatherMate2
   [ARROW] = "Helps when a beam has come and you don't see it. If the herb or vein is behind you, an arrow beside your "
-    .. "character says so. If it's beside the screen, the sign of the beam stays at the edge.\n\nThe arrow goes after "
-    .. "ten seconds or when you start gathering. Nothing points to what is too hard for you.",
+    .. "character says so. If it's beside the screen, the sign of the beam stays at the edge.\n\nWhere you have "
+    .. "gathered before, the arrow points toward it, until you are about 8 yards away. It goes after ten seconds or "
+    .. "when you start gathering. Nothing points to what is too hard for you.",
   -- The same as RADAR_TIP
   [RADAR] = "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is "
     .. "something that is there now. Up is where your character looks.\n\nRings are places where you gathered before, "

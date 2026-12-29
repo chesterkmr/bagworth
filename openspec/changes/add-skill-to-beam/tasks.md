@@ -43,8 +43,8 @@
 
 ## 4. The arrow at own places
 
-- [ ] 4.1 `BeamRules.lua`: `ns.findSpot` with an empty second list, and `ns.getWay` (decisions 11 and 14). Verify in `tests/beam_rules_test.lua`: none, one, two and three spots, 10 and 10.1 yards from each other, a row of three that are 8 yards apart, 20 and 20.1 yards away, the same name with another number and the other way round, another kind, another continent, and north, east, south and west while looking in each of the four directions, against `ns.getRingSpot`
-- [ ] 4.2 `Arrow.lua`: the arrow toward the place, by `ns.getPosition` and `ns.getDirection`, and the text of group 4 in `Options.lua`. Verify in `tests/arrow_test.lua` the scenarios about places, place or direction missing for some frames, a place that is saved while the arrow is there, and 600 frames of running and turning without a new table, text or function, counted by `collectgarbage`. Then all checks
+- [x] 4.1 `BeamRules.lua`: `ns.findSpot` with an empty second list, and `ns.getWay` (decisions 11 and 14). Verify in `tests/beam_rules_test.lua`: none, one, two and three spots, 10 and 10.1 yards from each other, a row of three that are 8 yards apart, 20 and 20.1 yards away, the same name with another number and the other way round, another kind, another continent, and north, east, south and west while looking in each of the four directions, against `ns.getRingSpot`
+- [x] 4.2 `Arrow.lua`: the arrow toward the place, by `ns.getPosition` and `ns.getDirection`, and the text of group 4 in `Options.lua`. Verify in `tests/arrow_test.lua` the scenarios about places, place or direction missing for some frames, a place that is saved while the arrow is there, and 600 frames of running and turning without a new table, text or function, counted by `collectgarbage`. Then all checks
 
 ## 5. GatherMate2 for the arrow
 

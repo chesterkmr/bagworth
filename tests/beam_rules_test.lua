@@ -1,10 +1,12 @@
 -- Run from the repo root: luajit tests/beam_rules_test.lua
 -- Loads BeamRules.lua the way the game does and checks what the beam says about the skill, how a color that is too dark
--- is made lighter, and which arrow helps to find the node. Limits, words and colors are written out here from the
--- build-sheet.md of add-skill-to-beam.
+-- is made lighter, which arrow helps to find the node, and to which place it points. Limits, words and colors are
+-- written out here from the build-sheet.md of add-skill-to-beam.
 
 local ns = {}
-assert(loadfile("BeamRules.lua"))("Baggregate", ns)
+for _, file in ipairs({ "Gathering.lua", "RadarRules.lua", "BeamRules.lua" }) do
+  assert(loadfile(file))("Baggregate", ns)
+end
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
@@ -130,6 +132,91 @@ for _, seconds in ipairs({ 0, 5, 9.9, 10, 10.1 }) do
         end
       end
     end
+  end
+end
+
+-- The one spot. Each place is { name, number, yards to the north, yards to the west, kind, continent }, the last two
+-- "ore" and 1 if left out. The character stands at 1000, 2000 on continent 1, and the beam is on a Copper Vein 1731.
+-- expected: the number of the place in the list, nil for none
+
+local function newPlace(values)
+  return { name = values[1], number = values[2], x = 1000 + values[3], y = 2000 + values[4], kind = values[5] or "ore",
+    continent = values[6] or 1 }
+end
+local C = "Copper Vein"
+local function near(...) return { C, 1731, ... } end
+for name, case in pairs({
+  ["no place"] = { {}, nil },
+  ["one place"] = { { near(13, 0) }, 1 },
+  ["one that is far away"] = { { near(60, 0) }, nil },
+  ["20 yards away"] = { { near(-20, 0) }, 1 }, ["20.1 yards away"] = { { near(-20.1, 0) }, nil },
+  ["20 yards away, sideways"] = { { near(12, 16) }, 1 },
+  ["10 yards from each other"] = { { near(5, 0), near(15, 0) }, 2 }, -- the one that was saved last
+  ["10.1 yards from each other"] = { { near(5, 0), near(15.1, 0) }, nil },
+  ["Two places, 14 yards apart"] = { { near(7, 7), near(-7, 7) }, nil },
+  ["three places at one spot"] = { { near(10, 0), near(12, 0), near(11, 3) }, 3 },
+  ["three places, two at one spot"] = { { near(10, 0), near(12, 0), near(-8, 0) }, nil },
+  ["a row of three that are 8 yards apart"] = { { near(-8, 0), near(0, 0), near(8, 0) }, nil },
+  ["the same row, its middle first"] = { { near(0, 0), near(-8, 0), near(8, 0) }, nil },
+  ["the same row, its middle last"] = { { near(-8, 0), near(8, 0), near(0, 0) }, nil },
+  ["the same name with another number"] = { { { C, 2055, 13, 0 } }, 1 },
+  ["the same number with another name"] = { { { "Kupfervorkommen", 1731, 13, 0 } }, 1 },
+  ["the same name, whose number was hidden"] = { { { C, 0, 13, 0 } }, 1 },
+  ["another name and another number"] = { { { "Tin Vein", 1732, 13, 0 } }, nil },
+  ["another name, whose number was hidden"] = { { { "Tin Vein", 0, 13, 0 } }, nil },
+  ["another vein beside it"] = { { near(13, 0), { "Tin Vein", 1732, -5, 0 } }, 1 },
+  ["another kind with the same name and number"] = { { near(13, 0, "herb") }, nil },
+  ["another continent"] = { { near(13, 0, "ore", 0) }, nil },
+  ["another continent beside it"] = { { near(-13, 0, "ore", 0), near(13, 0) }, 2 },
+}) do
+  local places = {}
+  for index, values in ipairs(case[1]) do places[index] = newPlace(values) end
+  local node = { kind = "ore", number = 1731, name = C }
+  local spot = ns.findSpot(places, {}, node, 1000, 2000, 1)
+  expectEqual("the spot, " .. name, spot, case[2] and places[case[2]] or nil)
+  expectEqual("the spot once more, " .. name, ns.findSpot(places, {}, node, 1000, 2000, 1), spot)
+end
+do -- Hidden from us: the name of the node, or where the character is. And a second list, which counts after the first
+  local place, nameless = newPlace(near(13, 0)), { kind = "ore", number = 1731 }
+  expectEqual("the name of the node is hidden", ns.findSpot({ place }, {}, nameless, 1000, 2000, 1), place)
+  local mine, other = newPlace(near(13, 0)), { kind = "ore", mateNumber = 201, continent = 1, x = 1012, y = 2001 }
+  local node = { kind = "ore", number = 1731, name = C, mateNumber = 201 }
+  expectEqual("only a place of the second list", ns.findSpot({}, { other }, node, 1000, 2000, 1), other)
+  expectEqual("the own one counts", ns.findSpot({ mine }, { other }, node, 1000, 2000, 1), mine)
+  other.x = 990
+  expectEqual("one of each at two spots", ns.findSpot({ mine }, { other }, node, 1000, 2000, 1), nil)
+  node.mateNumber = 202
+  expectEqual("another node of the second list", ns.findSpot({ mine }, { other }, node, 1000, 2000, 1), mine)
+end
+
+-- The way there, for each direction in which the character looks. Up is where it looks, and north is 0.
+do
+  local PLACES = { north = { 13, 0 }, east = { 0, -13 }, south = { -13, 0 }, west = { 0, 13 } }
+  local LOOKS = { north = 0, west = math.pi / 2, south = math.pi, east = 3 * math.pi / 2 } -- against the clock
+  local ANGLES = { -- of the arrow, in degrees: 0 right, 90 up
+    north = { north = 90, east = 0, south = 270, west = 180 }, east = { north = 180, east = 90, south = 0, west = 270 },
+    south = { north = 270, east = 180, south = 90, west = 0 }, west = { north = 0, east = 270, south = 180, west = 90 },
+  }
+  for look, direction in pairs(LOOKS) do
+    for side, offset in pairs(PLACES) do
+      local place = { x = 1000 + offset[1], y = 2000 + offset[2] }
+      local yards, angle = ns.getWay(place, 1000, 2000, direction)
+      local name = ("a place in the %s, looking %s"):format(side, look)
+      expectEqual(name .. ", yards", ("%.6f"):format(yards), "13.000000")
+      local wanted = math.rad(ANGLES[look][side])
+      assert(math.abs(math.cos(angle) - math.cos(wanted)) + math.abs(math.sin(angle) - math.sin(wanted)) < 1e-9,
+        ("%s: %.1f degrees"):format(name, math.deg(angle)))
+    end
+  end
+  -- The same way as on the radar, for places and directions all around
+  for step = 0, 71 do
+    local place = { x = 1000 + 17 * math.cos(step), y = 2000 + 17 * math.sin(step) }
+    local direction = step * 0.37
+    local yards, angle = ns.getWay(place, 1000, 2000, direction)
+    local right, up = ns.getRingSpot(place, 1000, 2000, math.cos(direction), math.sin(direction), 233.3)
+    local units = 280 / 233.3 * yards
+    assert(math.abs(math.cos(angle) * units - right) < 1e-9 and math.abs(math.sin(angle) * units - up) < 1e-9,
+      "the arrow and the radar show another way, step " .. step)
   end
 end
 

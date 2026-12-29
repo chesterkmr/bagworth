@@ -28,3 +28,11 @@ Written by `coder` on 2026-12-29. `planner` works it into the plan, `designer` t
 16. **Decision 12.** The event is heard with `RegisterUnitEvent`, as the game's own plates do. So nothing has to compare the unit, which could be hidden.
 17. **Decision 13, `ns.drawEdgeSign(plate, kind)`.** It gets only the kind and takes the plate of the beam, so the two can never hang on different ones. The sign has the color of the beam, also a new one at once. So has the arrow, by `ns.paintArrow()`.
 18. **Decision 11, the `OnUpdate`.** It belongs to a frame of its own without pictures, the clock, and not to the arrow: an arrow that fades out needs no clock, and one toward a place needs it before it is there. The skill and `tests/toc_test.lua` now allow two such scripts in the addon, and name their files.
+
+## Group 4, the arrow at own places
+
+19. **Decision 14, "One within 10 yards of a spot that was found belongs to it".** With that the answer would depend on the order of the list: of three places in a row, 8 yards apart, there would be one spot if the middle one comes first, and two otherwise. Now places are one spot only if each is within 10 yards of all others. So such a row is no spot, and no arrow points to it.
+20. **Decision 14, which place of a spot counts.** The one that was saved last, because the character stood there most recently. One of GatherMate2 only if there is none of the player.
+21. **Decision 10, "place".** The arrow also comes when the character walks away from a known place and gets 8 yards from it, within the ten seconds. After those nothing is asked any more, neither place nor direction.
+22. **Decision 2, `UnitPosition` and `GetPlayerFacing`.** They are a part of their own in `Arrow.lua`, beside the three of number 13. After an error in one of them "Behind you" and the sign at the edge go on.
+23. **`BeamRules.lua` has one function more,** `ns.isArrowOver(facts)`: whether no arrow can come any more. `Arrow.lua` needs it to know when it has to ask for the place, and when its clock can stop.

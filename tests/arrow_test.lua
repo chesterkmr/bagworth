@@ -42,16 +42,25 @@ local function find(game, accepts)
 end
 local function findHead(game) return find(game, function(object) return object.file == ARROW end) end
 
--- The arrow: "none", "going" while it fades out, or "Behind you"
+-- The arrow: "none", "going" while it fades out, "Behind you", or where it points toward a place, in degrees: 0 is
+-- right, 90 up
 local function readArrow(game)
   local head = findHead(game)
   if not head or not head:IsVisible() then return "none" end
   local arrow = head.parent.parent
   if game.isRunning(arrow.goes) then return "going" end
   local text = find(game, function(object) return object.text == "Behind you" end)
-  assert(text:IsVisible(), "an arrow without its words")
-  expectEqual("the arrow points down", ("%.3f"):format(math.abs(head.rotation)), ("%.3f"):format(math.pi))
-  return "Behind you"
+  -- It stands on its circle on the side to which it points. The picture itself points up.
+  local angle = head.rotation + math.pi / 2
+  local left, right, top, bottom = game.edgesOf(head)
+  expectEqual("where the arrow stands", ("%.2f %.2f"):format((left + right) / 2, (top + bottom) / 2),
+    ("%.2f %.2f"):format(MIDDLE_X + math.cos(angle) * 100, MIDDLE_Y - 40 + math.sin(angle) * 100))
+  local degrees = ("%.0f"):format(math.deg(angle) % 360)
+  if text:IsVisible() then
+    expectEqual("\"Behind you\" points down", degrees, "270")
+    return "Behind you"
+  end
+  return degrees == "360" and "0" or degrees
 end
 
 -- The frame of the sign at the edge, which is as large as a sign. All other frames of the beam are points.
@@ -97,6 +106,17 @@ local function expectOffPlates(name, game)
   end
 end
 
+-- The game allows no frame that hangs on a nameplate and on something else at once (reported by others).
+local function expectNoBridge(name, game)
+  for _, object in ipairs(game.created) do
+    local onPlate, elsewhere = 0, 0
+    for _, anchor in pairs(rawget(object, "points") or {}) do
+      if game.isOnPlate(anchor.relativeTo) then onPlate = onPlate + 1 else elsewhere = elsewhere + 1 end
+    end
+    assert(onPlate == 0 or elsewhere == 0, name .. ": something hangs on a nameplate and on something else")
+  end
+end
+
 -- "The arrow to the beam", without places
 
 do
@@ -113,6 +133,168 @@ do
   expectEqual("another object behind the camera", readArrow(game), "none")
   expectEqual("sounds", #game.sounds, 0)
   expectEqual("lines in the chat", #game.chat, 0)
+end
+
+-- A place where the player has gathered before. north, west: yards from the character
+local function addPlace(game, node, north, west)
+  local saved = game.getSaved()
+  saved.places = saved.places or {}
+  game.ns.addPlace(saved.places, game.ns.getPlaces(), { kind = node.kind or "ore", number = node.id, name = node.name,
+    continent = game.position.continent, x = game.position.x + north, y = game.position.y + (west or 0) })
+end
+local function move(game, north, west)
+  game.position.x, game.position.y = game.position.x + north, game.position.y + (west or 0)
+  game.drawFrame()
+end
+
+do -- "Known place", from its first frame on, and it turns with the character
+  local game = start()
+  addPlace(game, COPPER, 13)
+  pick(game, COPPER)
+  expectEqual("Known place in the north, looking north", readArrow(game), "90")
+  game.direction = math.pi / 2 -- west
+  game.drawFrame()
+  expectEqual("Known place, looking west", readArrow(game), "0")
+  game.direction = math.pi
+  game.drawFrame()
+  expectEqual("Known place, looking south", readArrow(game), "270")
+  assert(readEdge(game), "no sign at the edge beside an arrow to a place")
+  move(game, 13, 13)
+  expectEqual("Known place in the east, looking south", readArrow(game), "180")
+  game.pass(8)
+  expectEqual("Known place after 8 seconds", readArrow(game), "180")
+  game.pass(2.1)
+  expectEqual("Known place after ten seconds", readArrow(game), "going")
+  expectNothingRuns("Known place after ten seconds", game)
+end
+
+do -- "Two places", "Known place behind the camera" and "Close, but behind"
+  local game = start()
+  addPlace(game, COPPER, 7, 7)
+  addPlace(game, COPPER, -7, 7)
+  pick(game, COPPER)
+  expectEqual("Two places", readArrow(game), "none")
+  expectNothingRuns("Two places", game)
+  pick(game, COPPER, true)
+  expectEqual("Two places, and behind", readArrow(game), "Behind you")
+
+  game = start()
+  addPlace(game, COPPER, 12)
+  pick(game, COPPER, true)
+  expectEqual("Known place behind the camera", readArrow(game), "90")
+  move(game, 4)
+  expectEqual("8 yards away", readArrow(game), "90")
+  move(game, 0.1)
+  expectEqual("Close, but behind", readArrow(game), "Behind you")
+  move(game, -0.2)
+  expectEqual("a step back", readArrow(game), "90")
+  move(game, 3)
+  game.pass(9)
+  expectEqual("Close, but behind, after 9 seconds", readArrow(game), "Behind you")
+  game.pass(1.1)
+  expectEqual("Close, but behind, after ten seconds", readArrow(game), "going")
+  -- "Turning away again": the place is looked for anew, from where the character is now.
+  game.pass(1)
+  move(game, -40)
+  game.turnCamera(false)
+  game.turnCamera(true)
+  expectEqual("far away from the place by now", readArrow(game), "Behind you")
+  move(game, 30)
+  game.turnCamera(false)
+  game.turnCamera(true)
+  expectEqual("near it again", readArrow(game), "90")
+
+  -- Close to it and in sight: no arrow, but it comes when the character walks away in time.
+  game = start()
+  addPlace(game, COPPER, 5)
+  pick(game, COPPER)
+  expectEqual("5 yards away", readArrow(game), "none")
+  move(game, -4)
+  expectEqual("9 yards away", readArrow(game), "90")
+  move(game, 4)
+  expectEqual("5 yards again", readArrow(game), "going")
+  game.pass(10)
+  move(game, -4)
+  expectEqual("9 yards, but ten seconds are over", readArrow(game), "none")
+  expectNothingRuns("5 yards away after ten seconds", game)
+end
+
+do -- "Gathering" and "Too hard" beside a known place, another node, and a place that is saved while the arrow is there
+  local game = start()
+  addPlace(game, COPPER, 13)
+  pick(game, COPPER)
+  game.cast(2576, "Copper Vein")
+  expectEqual("Gathering at a known place", readArrow(game), "going")
+  expectNothingRuns("Gathering at a known place", game)
+  pick(game, PEACEBLOOM)
+  game.pass(1)
+  expectEqual("a node that is not known here", readArrow(game), "none")
+  game.ranks = { [MINING] = { 64, 75 } }
+  addPlace(game, TIN, 0, 12)
+  pick(game, TIN)
+  expectEqual("Too hard at a known place", readArrow(game), "none")
+  expectNothingRuns("Too hard at a known place", game)
+  game.learn(MINING, 65, 75)
+  expectEqual("Too hard at a known place, the missing point", readArrow(game), "180")
+
+  addPlace(game, COPPER, 12, 1) -- takes the turn of the one that is there
+  pick(game, COPPER)
+  local before = readArrow(game)
+  addPlace(game, COPPER, 13, -1)
+  game.drawFrame()
+  expectEqual("a place is saved while the arrow is there", readArrow(game), before)
+  addPlace(game, COPPER, -14)
+  game.pass(1)
+  expectEqual("another one is saved", readArrow(game), before)
+  pick(game, COPPER)
+  game.pass(0.3)
+  expectEqual("the next beam knows both", readArrow(game), "none")
+end
+
+-- "The game does not tell" the place or the direction, for some frames or from the beginning, hidden or an error
+for name, case in pairs({
+  ["no place"] = { function(game) game.position = nil end },
+  ["no direction"] = { function(game) game.direction = nil end },
+  ["a hidden place"] = { function(game)
+    game.position = { x = world.HIDDEN_NUMBER, y = world.HIDDEN_NUMBER, continent = world.HIDDEN_NUMBER }
+  end },
+  ["a hidden direction"] = { function(game) game.direction = world.HIDDEN_NUMBER end },
+  ["another continent"] = { function(game)
+    game.position = { x = game.position.x, y = game.position.y, continent = 0 }
+  end },
+  ["an error about the place"] = { function(game)
+    game.globals.UnitPosition = function() world.raisePlanned("UnitPosition") end
+  end, isError = true },
+  ["an error about the direction"] = { function(game)
+    game.globals.GetPlayerFacing = function() world.raisePlanned("GetPlayerFacing") end
+  end, isError = true },
+}) do
+  for _, isBehind in ipairs({ false, true }) do
+    local at = name .. (isBehind and ", behind" or "")
+    local game = start()
+    addPlace(game, COPPER, 13)
+    pick(game, COPPER, isBehind)
+    expectEqual(at .. ", before it", readArrow(game), "90")
+    local position, beam = game.position, describeBeam(game)
+    case[1](game)
+    game.pass(0.5)
+    expectEqual(at .. ", for some frames", readArrow(game), isBehind and "Behind you" or "none")
+    expectEqual(at .. ", the beam", describeBeam(game), beam)
+    if not case.isError then
+      game.position, game.direction = position, 0
+      game.pass(0.1)
+      expectEqual(at .. ", told again", readArrow(game), "90")
+    end
+    expectEqual(at .. ", errors", game.plannedErrors, case.isError and 1 or 0)
+    expectEqual(at .. ", does the page say so", game.ns.isArrowBroken(), case.isError or false)
+    -- From the beginning
+    case[1](game)
+    pick(game, COPPER, isBehind)
+    game.pass(0.5)
+    expectEqual(at .. ", from the beginning", readArrow(game), isBehind and "Behind you" or "none")
+    expectEqual(at .. ", errors in the end", game.plannedErrors, case.isError and 1 or 0)
+    assert(readEdge(game) or isBehind, at .. ": the sign at the edge has gone too")
+  end
 end
 
 -- "The arrow goes by itself"
@@ -503,6 +685,59 @@ do
   pick(game, COPPER, true)
   expectEqual("what 600 frames of \"Behind you\" leave behind",
     measureFrames(game, 600, function() game.now = game.now + 0.01 end), 0)
+
+  -- Running and turning around a known place. Place and direction are asked for once in each frame, and not at all
+  -- without an arrow.
+  game = start()
+  local asked = { UnitPosition = 0, GetPlayerFacing = 0 }
+  for name in pairs(asked) do
+    local ask = game.globals[name]
+    game.globals[name] = function(...)
+      asked[name] = asked[name] + 1
+      return ask(...)
+    end
+  end
+  local function takeCounts()
+    local counts = asked.UnitPosition .. " " .. asked.GetPlayerFacing
+    asked.UnitPosition, asked.GetPlayerFacing = 0, 0
+    return counts
+  end
+  pick(game, COPPER, true)
+  takeCounts() -- once to look for a place
+  game.pass(5)
+  expectEqual("what \"Behind you\" asks for in 50 frames", takeCounts(), "0 0")
+  addPlace(game, COPPER, 13)
+  pick(game, COPPER)
+  takeCounts()
+  game.pass(5)
+  expectEqual("what an arrow to a place asks for in 50 frames", takeCounts(), "50 50")
+  game.pass(5.2)
+  takeCounts()
+  game.pass(5)
+  game.fire("SKILL_LINES_CHANGED") -- the beam is drawn anew
+  expectEqual("what it asks for after ten seconds", takeCounts(), "0 0")
+  local x, y = game.position.x, game.position.y
+  pick(game, COPPER)
+  local seen, head = { 0, 0 }, findHead(game)
+  local made = measureFrames(game, 600, function(frame)
+    game.now, game.direction = game.now + 0.01, frame * 0.02
+    game.position.x, game.position.y = x + math.sin(frame / 50) * 4, y + math.cos(frame / 70) * 4
+    if frame % 300 == 0 then seen[frame / 300] = head.rotation end
+  end)
+  expectEqual("what 600 frames of running and turning leave behind", made, 0)
+  assert(seen[1] ~= seen[2], "the arrow has not turned")
+
+  game = start({ beamArrow = false })
+  addPlace(game, COPPER, 13)
+  local ask = game.globals.UnitPosition
+  local count = 0
+  game.globals.UnitPosition = function(...)
+    count = count + 1
+    return ask(...)
+  end
+  pick(game, COPPER, true)
+  game.pass(2)
+  expectEqual("switch off, questions about the place", count, 0)
 end
 
 do -- A place is saved also if the arrow raises an error at the start of gathering: that comes last.
@@ -523,7 +758,7 @@ do
     return seed % count + 1
   end
   local nodes = { COPPER, LOTUS, TIN, PEACEBLOOM, MAILBOX }
-  local arrows, edges, logins = 0, 0, 0
+  local arrows, ways, edges, logins = 0, 0, 0, 0
   local game, plain
   local function enter()
     logins = logins + 1
@@ -531,7 +766,11 @@ do
       clampAnswer = ({ "error", "nothing" })[logins % 7] }
     game, plain = start(), start({ beamArrow = false })
     for field, value in pairs(saved) do game[field] = value end
-    for _, one in ipairs({ game, plain }) do one.ranks = { [MINING] = { 64, 75 }, [HERBALISM] = { 300, 300 } } end
+    for _, one in ipairs({ game, plain }) do
+      one.ranks = { [MINING] = { 64, 75 }, [HERBALISM] = { 300, 300 } }
+      addPlace(one, COPPER, 13)
+      addPlace(one, TIN, 0, -12)
+    end
   end
   enter()
   local acts = {
@@ -546,6 +785,10 @@ do
     function(one, number)
       if one.isInFight then one.endFight() elseif number % 3 == 0 then one.startFight() end
     end,
+    function(one, number)
+      if one.position then one.position.x = one.position.x + number % 7 - 3 end
+      one.direction = number % 9 ~= 0 and number % 628 / 100 or nil
+    end,
     function(one, number) one.ns.setBeamColor(number % 2 == 0 and "pink" or "gold") end,
     function(one, number) one.setTextScale(number % 2 + 1) end,
     function(one, number) if one == game then one.ns.switchArrow(number % 4 ~= 0) end end,
@@ -557,19 +800,22 @@ do
     act(plain, number)
     local beam = describeBeam(game)
     assert(beam == describeBeam(plain), "another beam in step " .. step)
+    if step % 5 == 0 then expectNoBridge("step " .. step, game) end
     local arrow, edge = readArrow(game), readEdge(game)
+    local isThere = arrow ~= "none" and arrow ~= "going"
     if beam == "" then
-      assert(arrow ~= "Behind you" and not edge, "something is left without a beam in step " .. step)
+      assert(not isThere and not edge, "something is left without a beam in step " .. step)
       expectNothingRuns("step " .. step, game)
       expectOffPlates("step " .. step, game)
     end
-    assert(game.ns.isArrowOn() or arrow ~= "Behind you" and not edge, "something is there without the switch: " .. step)
-    if arrow == "Behind you" then arrows = arrows + 1 end
+    assert(game.ns.isArrowOn() or not isThere and not edge, "something is there without the switch: " .. step)
+    if arrow == "Behind you" then arrows = arrows + 1 elseif isThere then ways = ways + 1 end
     if edge then edges = edges + 1 end
     assert(not (arrow == "Behind you" and edge), "behind the camera and at the edge in step " .. step)
     if step % 150 == 0 then enter() end
   end
-  assert(arrows > 100 and edges > 100, ("the long play has hardly shown anything: %d %d"):format(arrows, edges))
+  assert(arrows > 100 and ways > 100 and edges > 100,
+    ("the long play has hardly shown anything: %d %d %d"):format(arrows, ways, edges))
 end
 
 print("arrow_test: ok")
