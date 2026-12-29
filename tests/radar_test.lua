@@ -57,6 +57,14 @@ local function openRadar(own)
   return game
 end
 
+-- Another addon shows the minimap large at the top of the screen. Returns what it has found and puts back later.
+local function takeAway(game)
+  local found = game.copyMap()
+  game.placeMap({ points = { { "TOP", game.uiParent, "TOP", 0, -5 } }, width = 300, height = 300, alpha = 1,
+    mouse = { click = true, motion = true, wheel = true } })
+  return found
+end
+
 -- Our frame and the button in the corner, nil before the first time. There is only ever one of each.
 local known = {} -- [game] = { radar, button }
 local function findParts(game)
@@ -843,12 +851,68 @@ for _, way in ipairs({ "right after the login", "by another character", "by anot
   end
   game.pass(7)
   expectEqual(name, game.describeMap(), home)
-  expectEqual(name .. ", the mark", game.getSavedOfCharacter().hadRadar, nil)
-  -- Once more, now that nothing is noted any more
-  game.ns.switchRadar(true)
+  expectEqual(name .. ", the mark", game.getSavedOfCharacter().hadRadar, true)
+end
+
+do -- The mark stays for good: the radar is turned off, a session goes by without it, and in the next one it is turned
+  -- on and the game crashes. Then nothing on the disk but the mark tells of it.
+  local own = { outside = 2, saved = { radar = true } }
+  local disk = newDisk(own)
+  local home = login(disk, own).home:gsub("zoom 2", "zoom 0")
+  local game = login(disk, own)
   game.track(HERBS, true)
+  game.pass(7)
+  expectState("the mark, at first", game, "open")
+  game.ns.switchRadar(false)
   game.logout()
-  expectEqual(name .. ", the mark after the next time", disk.savedCharacter.hadRadar, true)
+  game = login(disk, own)
+  game.pass(20)
+  game.logout()
+  game = login(disk, own)
+  game.track(HERBS, true)
+  game.pass(7)
+  game.ns.switchRadar(true)
+  expectState("the mark, before the crash", game, "open")
+  game.crash()
+  expectEqual("the mark, the areas after the crash", disk.hasQuestAreas, false)
+  expectEqual("the mark, the switch on the disk", disk.saved.radar, nil)
+  game = login(disk, own)
+  game.pass(7)
+  expectEqual("the mark, a session in between", game.describeMap(), home)
+end
+
+-- At the logout another addon has the map, so not everything is back. The setting for turning is, and must not wait:
+-- the next character has a map that turns, in a layout of its own.
+for _, way in ipairs({ "at the logout", "a moment before the logout", "right after the login of another one" }) do
+  local name = "another addon has the map " .. way
+  local own = { outside = 2, saved = { radar = true } }
+  local disk = newDisk(own)
+  local game = login(disk, own)
+  game.track(HERBS, true)
+  game.pass(7)
+  expectState(name, game, "open")
+  if way:find("^right") then
+    -- It really waits after a logout in a fight. Edit Mode sets it for the second one, who logs out at once.
+    game.stateOf(game.map.zoneText).isProtected = true
+    game.isInFight = true
+    game.startFight()
+    game.logout()
+    expectEqual(name .. ", what waits", disk.saved.ownRotation, "0")
+    world.changeCharacter(disk, "second")
+    game = login(disk, own)
+    game.pass(1)
+  else
+    takeAway(game)
+    if way:find("^a moment") then game.pass(3) end
+  end
+  game.logout()
+  expectEqual(name .. ", the setting", disk.settings.rotateMinimap, "0")
+  expectEqual(name .. ", nothing waits", disk.saved.ownRotation, nil)
+  world.changeCharacter(disk, "third")
+  disk.layout.isTurning = true
+  game = login(disk, own)
+  game.pass(7)
+  expectEqual(name .. ", the next one", game.getSetting("rotateMinimap"), "1")
 end
 
 -- The setting for turning counts for the whole account. If it still waits after a logout in a fight, the next character
@@ -1005,14 +1069,7 @@ do
   end
 end
 
--- Other addons that use the minimap. This one shows it large at the top of the screen.
-
-local function takeAway(game)
-  local found = game.copyMap()
-  game.placeMap({ points = { { "TOP", game.uiParent, "TOP", 0, -5 } }, width = 300, height = 300, alpha = 1,
-    mouse = { click = true, motion = true, wheel = true } })
-  return found
-end
+-- Other addons that use the minimap
 
 do -- It was first: nothing changes, and the radar opens after it has put the map back.
   local game = openRadar()
@@ -1185,7 +1242,7 @@ do -- An addon that does not let go of the map shows only when the radar takes i
   end
   game.pressKey()
   expectEqual("an addon that does not let go", game.chat[1],
-    "Baggregate: The radar waits. Another addon is using the minimap.")
+    "Baggregate: Another addon keeps the minimap. Type /reload to try again.")
 end
 
 -- After an error of ours the chat says so, also in a town, or it would promise that the radar opens outside. The switch
@@ -1237,7 +1294,7 @@ do
   -- turning: looks at a fight in which the setting is refused. owed: logouts at which it waits, left: those after which
   -- the game leaves it as it is
   local counts = { open = 0, closed = 0, foreign = 0, logins = 0, fights = 0, settled = 0, off = 0, turning = 0,
-    owed = 0, left = 0, changes = 0 }
+    owed = 0, left = 0, changes = 0, foundThen = 0 }
   local ZONES = { DUNGEON, RAID, BATTLEGROUND }
 
   for play = 1, 60 do
@@ -1253,6 +1310,7 @@ do
     -- The pins of another addon, one with a button inside. All of them have the mouse while the map is home. They are
     -- shown and hidden all the time.
     local pins
+    local isAway = false -- whether the third one and its button are on the world map
     local function addPins(all)
       pins = {}
       for index = 1, 3 do pins[index] = all.addPart("pin " .. index, { mouse = { "click", "motion" } }) end
@@ -1261,6 +1319,7 @@ do
     addPins(game)
     local function takeOver() -- after a login
       addPins(game)
+      isAway = false
       game.tellsZoomAtOnce, game.isResting, game.isDead, game.hasGamepad = pick(2) == 1, isResting, isDead, hasGamepad
       game.instance = zone
       game.stateOf(game.map.zoneText).isProtected = refusesTurning
@@ -1280,6 +1339,7 @@ do
       local wanted = describeHome(own, addPins)
       pins = ours
       local actual = game.describeMap():gsub("(pin %d [^\n]*) hidden", "%1 shown")
+        :gsub("(pin 3 [^\n]*) in UIParent", "%1 in Minimap")
       local other = isInside and "%d outside" or "%d inside"
       if game.now < 1005.1 then other = "zoom.*" end
       actual, wanted = actual:gsub(other, "?"), wanted:gsub(other, "?")
@@ -1304,20 +1364,26 @@ do
     end
 
     -- Logs out and in again. isInFight: whether the character is in a fight then
-    local zooms = {}
+    local owns = {}
     local function relog(isInFight)
       expectEqual("sounds of the long play", #game.sounds, sounds)
       sounds = 0
       game.logout()
+      if found then counts.foundThen = counts.foundThen + 1 end
+      found = nil
       disk.leavesTurning = pick(2) == 1
       local isOwed = disk.settings.rotateMinimap == "1" and not own.isTurning
       if isOwed then counts.owed = counts.owed + 1 end
       if isOwed and disk.leavesTurning then counts.left = counts.left + 1 end
-      if pick(3) == 1 then -- the other character. Each has its own zooms, and the rest is the same for both.
-        zooms[disk.character or "first"] = { own.outside, own.inside }
+      if pick(3) == 1 then -- the other character. Each has its own zooms and its own layout in Edit Mode.
+        owns[disk.character or "first"] = { own.outside, own.inside, own.size, own.dots }
         world.changeCharacter(disk, disk.character == "second" and "first" or "second")
-        own.outside, own.inside = unpack(zooms[disk.character] or { 0, 0 })
+        own.outside, own.inside, own.size, own.dots = unpack(owns[disk.character] or { 0, 0, 100, 100 })
         counts.changes = counts.changes + 1
+      end
+      if not disk.leavesTurning then
+        -- Accepted: if the setting really waits, it also stops the map of a character whose layout turns it.
+        own.isTurning = disk.layout.isTurning and not disk.saved.ownRotation
       end
       game = world.login(disk, { files = FILES, isInFight = isInFight })
       takeOver()
@@ -1397,8 +1463,9 @@ do
         isEditing = true
         game.openEditMode()
         if game.ns.readMap() ~= "home" then return end
-        own.size, own.dots, own.isTurning = 50 * pick(4), 50 * pick(4), pick(2) == 1
-        game.useLayout({ size = own.size, dots = own.dots, isTurning = own.isTurning })
+        own.size, own.dots = 50 * pick(4), 50 * pick(4)
+        game.useLayout({ size = own.size, dots = own.dots, isTurning = pick(2) == 1 })
+        own.isTurning = game.getSetting("rotateMinimap") == "1" -- it writes only what has changed in the layout
       end,
       function() -- the player zooms, if the map is there
         if game.ns.readMap() ~= "home" or game.getSavedOfCharacter().ownMap then return end
@@ -1416,7 +1483,7 @@ do
         end
       end,
       function()
-        if not found and pick(3) == 1 then relog(game.isInFight) end
+        if pick(3) == 1 then relog(game.isInFight) end
       end,
       function() game.pass(pick(30) / 10) end,
       function() game.pass(pick(5) / 10) end,
@@ -1424,6 +1491,10 @@ do
         local state = game.stateOf(pins[pick(4)])
         state.isShown = not state.isShown
         state.mouse.click, state.mouse.motion = true, state.label ~= "pin 4"
+      end,
+      function() -- a pin goes to the world map or comes back, with what hangs on it
+        isAway = not isAway
+        game.movePart(pins[3], isAway and game.uiParent or game.map.map)
       end,
     }
     game.stateOf(game.map.zoneText).isProtected = refusesTurning
@@ -1451,8 +1522,9 @@ do
         game.pass(4.2) -- longer than every wait
         check(name .. ", later")
         expectEqual(name .. ", whether it is open", isShown(game), shouldBeOpen())
-        for _, pin in ipairs(pins) do
-          expectEqual(name .. ", the mouse of a pin", game.stateOf(pin).mouse.click, not isShown(game))
+        for index, pin in ipairs(pins) do
+          expectEqual(name .. ", the mouse of pin " .. index, game.stateOf(pin).mouse.click,
+            not isShown(game) or isAway and index > 2)
         end
         counts.settled = counts.settled + 1
       end
@@ -1469,11 +1541,12 @@ do
   end
   assert(counts.open > 2000 and counts.closed > 2000 and counts.foreign > 200 and counts.logins > 50
     and counts.fights > 300 and counts.settled > 1500 and counts.off > 500 and counts.turning > 3 and counts.owed > 10
-    and counts.left > 3 and counts.changes > 20,
+    and counts.left > 3 and counts.changes > 20 and counts.foundThen > 2,
     ("the long play has hardly played: open %d, closed %d, foreign %d, logins %d, fights %d, settled %d, off %d, "
-      .. "turning %d, owed %d, left %d, changes %d"):format(counts.open, counts.closed, counts.foreign, counts.logins,
+      .. "turning %d, owed %d, left %d, changes %d, found then %d")
+      :format(counts.open, counts.closed, counts.foreign, counts.logins,
       counts.fights, counts.settled, counts.off, counts.turning, counts.owed, counts.left,
-      counts.changes))
+      counts.changes, counts.foundThen))
 end
 
 print("radar_test: ok")

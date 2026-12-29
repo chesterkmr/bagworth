@@ -3809,6 +3809,23 @@ do -- "Another addon and nothing tracked", then each of the two alone, all with 
   expectEqual("off with another addon and nothing tracked", game.readBox(RADAR), "off (41 places remembered.)")
 end
 
+do -- Another addon does not let go of the minimap: the note says what helps, and only while the switch is on.
+  local game = openRadarPage(41)
+  game.track(FIND_HERBS, true)
+  local function pullAway()
+    game.placeMap({ points = { { "TOP", game.uiParent, "TOP", 0, -5 } }, width = 300, height = 300 })
+  end
+  game.hooks.SetPoint = pullAway
+  game.click(RADAR)
+  expectEqual("not let go", game.readBox(RADAR), "on (Another addon keeps the minimap. Type /reload to try again.)")
+  game.hooks.SetPoint = nil
+  game.pass(3)
+  expectEqual("not let go, later", game.readBox(RADAR),
+    "on (Another addon keeps the minimap. Type /reload to try again.)")
+  game.click(RADAR)
+  expectEqual("not let go, switched off", game.readBox(RADAR), "off (41 places remembered.)")
+end
+
 do -- The interface for gamepads, with the switch off and on
   local game = openRadarPage(41)
   for _, state in ipairs({ "off", "on" }) do

@@ -262,7 +262,7 @@ Beam and radar change something that belongs to the player: `NearBeam.lua` four 
 - **What is left from before goes back five seconds after a login at the earliest:** until then the game may still write its settings itself. The beam borrows nothing before that either.
 - **Every way that can end it needs an answer,** also those that are not ours: a loading screen, `/reload`, a logout, a crash, Edit Mode, another addon, and an error of our own. The table in decision 14 has them for the radar.
 
-- **What other addons hang on the borrowed frame does not stay as we have set it.** They keep their pins as hidden children, give each the mouse anew when they show it, and may have a button inside one. So `RadarMap.lua` goes over everything on the map at each look, at any depth, and not only when the number of frames changes. That is once a second and four questions for each frame, 5,600 for 1,400 pins. Ask by hand and make no table for each: `tests/radar_map_test.lua` counts the questions.
+- **What other addons hang on the borrowed frame does not stay as we have set it.** They keep their pins as hidden children, give each the mouse anew when they show it, and may have a button inside one. So `RadarMap.lua` goes over everything on the map at each look, at any depth, and not only when the number of frames changes. That is once a second and four questions for each frame, 5,600 for 1,400 pins. Ask by hand and make no table for each: `tests/radar_map_test.lua` counts the questions. What they take off the map meanwhile gets its mouse back at the next look (`giveMouseToLost`): it is known by not having been met in that look, which costs no question.
 
 **The minimap goes back in this order** (`ns.giveMapBack`):
 
@@ -275,7 +275,7 @@ Beam and radar change something that belongs to the player: `NearBeam.lua` four 
 
 - Never call `Hide`, `Show`, `SetParent`, `SetScale`, `SetScript` or `HookScript` on it, and never write a field of it or of what hangs on it.
 - Never change anything of `MinimapCluster`, its container, Edit Mode or the tracking menu. We call only what reads, `GetSettingValue` and `IsEditModeActive`, and hang our map and our button on the container. The cluster is protected.
-- Never take it from any other place than its own, and never save such a place as the player's: another addon does the same, and each would then keep the state of the other. `ns.readMap()` says whose it is: "home", "ours" or "foreign".
+- Never take it from any other place than its own, and never save such a place as the player's: another addon does the same, and each would then keep the state of the other. `ns.readMap()` says whose it is: "home", "ours", "foreign", or "denied" for one that another addon has moved again at once. That is not tried again before the next login or `/reload`.
 - Never set an alpha between 0 and the player's own: with anything but exactly 0 the map can stay blank after the way into a cave.
 - Never write the settings of its zoom. Use `SetZoom`. The map has a zoom for inside and one for outside, and the one that is not in use can go back only once the character changes between the two.
 

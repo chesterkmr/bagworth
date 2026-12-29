@@ -54,14 +54,14 @@ Our parts of the radar fade in .2 s, `OUT`, all but the button in the corner, wh
 |---|---|
 | Button in the corner, its tooltip | "Close Radar". "Brings your minimap back. Your key, /baggregate radar or the page Gathering opens the radar again." |
 | Keybindings, `Bindings.xml` | Heading "Baggregate", line "Open or close the radar", no key at first |
-| Chat, only after the key or the command, if the radar can't open at once. The first that applies | "Baggregate: The radar had an error. Type /reload to try again.", "Baggregate: The radar needs Herbalism, Mining or Fishing.", "Baggregate: The radar doesn't work with the interface for gamepads.", "Baggregate: The radar opens after the fight.", "Baggregate: The radar opens outside of towns, dungeons and battlegrounds.", "Baggregate: The radar waits. Another addon is using the minimap.", "Baggregate: The radar opens once Find Herbs, Find Minerals or Find Fish is on." Turned off while it was closed: "Baggregate: The radar is off." |
+| Chat, only after the key or the command, if the radar can't open at once. The first that applies | "Baggregate: The radar had an error. Type /reload to try again.", "Baggregate: The radar needs Herbalism, Mining or Fishing.", "Baggregate: The radar doesn't work with the interface for gamepads.", "Baggregate: The radar opens after the fight.", "Baggregate: The radar opens outside of towns, dungeons and battlegrounds.", "Baggregate: Another addon keeps the minimap. Type /reload to try again.", "Baggregate: The radar waits. Another addon is using the minimap.", "Baggregate: The radar opens once Find Herbs, Find Minerals or Find Fish is on." Turned off while it was closed: "Baggregate: The radar is off." |
 
 **The page.** The first switch has the tooltip `NEAR_TIP`, and one more note right after the gray one: "Doesn't work with the interface for gamepads." The head of the preview's left half is "The light beam". The heading "Light Beams" becomes **"Herbs, Ore and Fish"**. Second switch at y 310: **"Radar"**, tooltip letter for letter as `RADAR_TIP` in the script of the mockup.
 | Note beside it, the first that applies |
 |---|
 | Gray: "Needs Herbalism, Mining or Fishing." |
 | On or off: "Stopped after an error. Type /reload to try again.", then "Doesn't work with the interface for gamepads." |
-| On: "Waiting. Another addon is using the minimap.", then "Waiting for Find Herbs, Find Minerals or Find Fish." |
+| On: "Another addon keeps the minimap. Type /reload to try again.", then "Waiting. Another addon is using the minimap.", then "Waiting for Find Herbs, Find Minerals or Find Fish." |
 | On or off: "No places yet. They come when you gather." or "41 places remembered.", and for a single one "1 place remembered." |
 
 **Preview,** right half of the box: "On the radar" (gold 12) at x 384, middle at y 28. Below it three lines (white 10) at x 384, middles at 50, 75, 100, with their pictures at x 362, .72 of their size: ring with dot "There now, where you gathered before", ring "Nothing there now", dot "There now, at a place new to you". The dot is `ns.createCircle`, dark 13.2, yellow 12, brown 9.4, light yellow 7.6. **Defaults:** "Reset the settings on this page?", empty line, "The beam and the radar are turned off. Your places are kept." The key stays.

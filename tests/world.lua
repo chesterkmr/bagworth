@@ -85,12 +85,15 @@ end
 
 -- The next login is with this character of the same account. What the game keeps for each of them: our table for the
 -- character, both zooms of the minimap, and which areas it shows (CVars.lua:1052, 1059 and 1056 of the dump). The other
--- settings and the look from Edit Mode count for all. name: any text, "first" for the one that began
+-- settings count for all. In Edit Mode each has a layout of its own here, as the player can choose there. Two that
+-- share one are the easier case. name: any text, "first" for the one that began
 function world.changeCharacter(disk, name)
   disk.others, disk.character = disk.others or {}, disk.character or "first"
   disk.others[disk.character] = { saved = disk.savedCharacter, outside = disk.settings.minimapZoom,
-    inside = disk.settings.minimapInsideZoom, hasQuestAreas = disk.hasQuestAreas }
-  local own = disk.others[name] or { outside = "0", inside = "0", hasQuestAreas = true }
+    inside = disk.settings.minimapInsideZoom, hasQuestAreas = disk.hasQuestAreas, layout = disk.layout }
+  local own = disk.others[name] or { outside = "0", inside = "0", hasQuestAreas = true,
+    layout = { size = 100, dots = 100, isTurning = false } }
+  disk.layout = own.layout
   disk.character, disk.savedCharacter, disk.hasQuestAreas = name, own.saved, own.hasQuestAreas
   disk.settings.minimapZoom, disk.settings.minimapInsideZoom = own.outside, own.inside
 end
@@ -666,6 +669,13 @@ local function addMinimap(game, globals, disk, uiParent, after)
     local part = newPart(label, parent or map, flags)
     states[part].part = part
     return part
+  end
+  -- Another addon gives a part of its own another parent, such as a frame of the world map.
+  function game.movePart(part, parent)
+    local siblings = states[states[part].parent] and states[states[part].parent].children or {}
+    for index = #siblings, 1, -1 do if siblings[index] == part then table.remove(siblings, index) end end
+    states[part].parent = parent
+    if states[parent] then table.insert(states[parent].children, part) end
   end
   -- Another addon, or the player, puts the map somewhere. values: point and size, alpha, and what takes the mouse
   function game.placeMap(values)

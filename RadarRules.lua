@@ -92,7 +92,7 @@ end
 --   isResting: in a town or an inn. isOutside: whether the game has told the zone, and it is an open one
 --   isDead: also as a ghost. isLoading: during a loading screen and shortly after it
 --   isEditing: Edit Mode is open. hasGamepad: the game's interface for gamepads is on
---   map: whose the minimap is, "home", "ours" or "foreign", from ns.readMap
+--   map: whose the minimap is, "home", "ours", "foreign" or "denied", from ns.readMap
 --   isBroken: after an error of ours, until the next login or reload
 --   wasOpen: only for ns.getRadarLine, whether the radar was open before the key or the command
 --   places: only for ns.getRadarNote, how many are remembered, a number
@@ -110,16 +110,17 @@ end
 function ns.mayRadarOpen(facts)
   return facts.isOn and facts.hasSkill and facts.isTracking and isFightOver(facts) and isInOpenLand(facts)
     and not (facts.isDead or facts.isLoading or facts.isEditing or facts.hasGamepad or facts.isBroken)
-    and facts.map ~= "foreign"
+    and facts.map ~= "foreign" and facts.map ~= "denied"
 end
 
 -- The note beside the switch, as a word for the first that applies: "noSkill", and then the switch is gray, "broken"
--- after an error of ours, "gamepad" with that interface, "foreign" while another addon has the minimap, "notTracking",
--- "noPlaces", or "places" for how many are remembered.
+-- after an error of ours, "gamepad" with that interface, "denied" if another addon has not let go of the minimap,
+-- "foreign" while one has it, "notTracking", "noPlaces", or "places" for how many are remembered.
 function ns.getRadarNote(facts)
   if not facts.hasSkill then return "noSkill" end
   if facts.isBroken then return "broken" end
   if facts.hasGamepad then return "gamepad" end
+  if facts.isOn and facts.map == "denied" then return "denied" end
   if facts.isOn and facts.map == "foreign" then return "foreign" end
   if facts.isOn and not facts.isTracking then return "notTracking" end
   return facts.places == 0 and "noPlaces" or "places"
@@ -135,6 +136,7 @@ function ns.getRadarLine(facts)
   if facts.hasGamepad then return "gamepad" end
   if not isFightOver(facts) then return "fight" end
   if not isInOpenLand(facts) then return "inside" end
+  if facts.map == "denied" then return "denied" end
   if facts.map == "foreign" then return "foreign" end
   if not facts.isTracking then return "notTracking" end
 end

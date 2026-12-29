@@ -704,6 +704,7 @@ local RADAR_NOTES = {
   noSkill = "Needs Herbalism, Mining or Fishing.",
   broken = "Stopped after an error. Type /reload to try again.",
   gamepad = NO_GAMEPAD,
+  denied = "Another addon keeps the minimap. Type /reload to try again.",
   foreign = "Waiting. Another addon is using the minimap.",
   notTracking = "Waiting for Find Herbs, Find Minerals or Find Fish.",
   noPlaces = "No places yet. They come when you gather.",

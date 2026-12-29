@@ -178,6 +178,8 @@ end
 
 local function mayShow()
   if isFighting or InCombatLockdown() or UnitIsDeadOrGhost("player") or UnitOnTaxi("player") then return false end
+  -- There the game can pick a node without us, and the note beside the switch says that the beam does not come.
+  if InputUtil.IsGamepadUIEnabled() then return false end
   local zone, kind = ns.getZone()
   return zone ~= nil and kind == nil -- no dungeon, raid or battleground
 end

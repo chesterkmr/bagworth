@@ -263,6 +263,7 @@ for name, case in pairs({ -- each row of "When it is open" in the build sheet
   ["Edit Mode"] = { { isEditing = true }, false },
   ["the interface for gamepads"] = { { hasGamepad = true }, false },
   ["another addon has the minimap"] = { { map = "foreign" }, false },
+  ["another addon does not let go of the minimap"] = { { map = "denied" }, false },
   ["after an error"] = { { isBroken = true }, false },
 }) do
   expectEqual("open: " .. name, ns.mayRadarOpen(newFacts(case[1])), case[2])
@@ -283,7 +284,7 @@ local function expectOrder(name, get, reasons, base)
 end
 
 local NO_SKILL, FOREIGN, NOT_TRACKING = { hasSkill = false }, { map = "foreign" }, { isTracking = false }
-local BROKEN, GAMEPAD = { isBroken = true }, { hasGamepad = true }
+local BROKEN, GAMEPAD, DENIED = { isBroken = true }, { hasGamepad = true }, { map = "denied" }
 expectOrder("note while on", ns.getRadarNote, {
   { "noSkill", NO_SKILL }, { "broken", BROKEN }, { "gamepad", GAMEPAD }, { "foreign", FOREIGN },
   { "notTracking", NOT_TRACKING }, { "noPlaces", { places = 0 } },
@@ -291,6 +292,15 @@ expectOrder("note while on", ns.getRadarNote, {
 expectOrder("note while off", ns.getRadarNote, {
   { "noSkill", NO_SKILL }, { "broken", BROKEN }, { "gamepad", GAMEPAD }, { "noPlaces", { places = 0 } },
 }, { isOn = false, map = "foreign", isTracking = false })
+expectOrder("note while on, not let go", ns.getRadarNote, {
+  { "noSkill", NO_SKILL }, { "broken", BROKEN }, { "gamepad", GAMEPAD }, { "denied", DENIED },
+  { "notTracking", NOT_TRACKING }, { "noPlaces", { places = 0 } },
+}, {})
+expectOrder("line, not let go", ns.getRadarLine, {
+  { "broken", BROKEN }, { "noSkill", NO_SKILL }, { "gamepad", GAMEPAD }, { "fight", { isFighting = true } },
+  { "inside", { isResting = true } }, { "denied", DENIED }, { "notTracking", NOT_TRACKING },
+}, {})
+expectEqual("note while off, not let go", ns.getRadarNote(newFacts({ isOn = false, map = "denied" })), "places")
 expectEqual("note while on, with places", ns.getRadarNote(newFacts({})), "places")
 expectEqual("note while off, with one place", ns.getRadarNote(newFacts({ isOn = false, places = 1 })), "places")
 -- Whatever else keeps it closed has no note, so the number of places stands there.

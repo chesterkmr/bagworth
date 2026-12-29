@@ -1251,6 +1251,29 @@ for _, refused in ipairs({ INTERACT, ICON, RANGE, ARC }) do
   end
 end
 
+do -- With the interface for gamepads the game sets the four settings itself and picks nodes without us. No beam comes.
+  local disk = world.newDisk()
+  disk.saved = { nearBeam = true }
+  local game = login(disk, { hasGamepad = true })
+  game.pass(6)
+  for _, node in ipairs({ LOTUS, COPPER }) do
+    game.pick(node)
+    game.pass(1)
+    expectEqual("with a gamepad, " .. node.name, read(game), "none")
+    game.pick(nil)
+  end
+  game.startFight()
+  game.pick(LOTUS)
+  game.endFight()
+  expectEqual("with a gamepad, after a fight", read(game), "none")
+  game.logout()
+  game = login(disk)
+  game.pass(6)
+  game.pick(LOTUS)
+  game.pass(1)
+  expectEqual("without it again", read(game), "Black Lotus, 4 rays")
+end
+
 -- The interface for gamepads is turned on and off while the settings are borrowed, also with an own range above ours.
 for _, own in ipairs({ OWN[1], OWN[3] }) do
   local disk = world.newDisk(own[2])

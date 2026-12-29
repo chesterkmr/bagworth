@@ -290,6 +290,59 @@ do
   expectEqual("pins, afterwards", (game.describeMap():gsub("late button in a pin[^\n]*\n", "")), before)
 end
 
+do -- Another addon takes a pin off the map while the radar has it, and uses it on the world map: a second later it has
+  -- its mouse again, also what hangs on it, and then nobody touches it any more. Back on the map it loses the mouse.
+  local pin, button
+  local game = start({ addParts = function(all)
+    pin = all.addPart("moving pin", { mouse = { "motion" } })
+    button = all.addPart("button in it", { mouse = { "click", "motion" } }, pin)
+    all.addPart("pin that stays", { mouse = { "click" } })
+  end })
+  local before = game.describeMap()
+  local mouse, inner = game.stateOf(pin).mouse, game.stateOf(button).mouse
+  take("moving pin", game)
+  for time = 1, 2 do
+    game.movePart(pin, game.uiParent)
+    game.pass(1.1)
+    expectRadar("moving pin, away, time " .. time, game)
+    expectEqual("moving pin, motion, time " .. time, mouse.motion, true)
+    expectEqual("moving pin, no clicks, time " .. time, mouse.click or false, false)
+    expectEqual("button in it, clicks and motion, time " .. time, inner.click and inner.motion, true)
+    inner.click = false -- by its own addon
+    game.pass(3)
+    expectEqual("button in it, later, time " .. time, inner.click, false)
+    inner.click = true
+    game.movePart(pin, game.map.map)
+    game.pass(1.1)
+    expectRadar("moving pin, back again, time " .. time, game)
+  end
+  game.movePart(pin, game.uiParent)
+  game.pass(1.1)
+  inner.click = false
+  game.ns.giveMapBack()
+  expectEqual("button in it, after the radar", inner.click, false)
+  inner.click = true
+  game.movePart(pin, game.map.map)
+  expectBack("moving pin", game, before)
+end
+
+do -- It takes the pin off the map right before a fight, in which the game refuses its mouse: it comes after the fight.
+  local pin
+  local game = start({ addParts = function(all) pin = all.addPart("moving pin", { mouse = { "click" } }) end })
+  take("moving pin, fight", game)
+  game.movePart(pin, game.map.zoneText)
+  game.stateOf(pin).isProtected = true
+  game.isInFight = true -- and the event comes later than the next look
+  game.pass(1.1)
+  game.checkMistakes()
+  expectEqual("moving pin, in the fight", game.stateOf(pin).mouse.click, false)
+  game.startFight()
+  game.pass(3)
+  game.endFight()
+  game.checkMistakes()
+  expectEqual("moving pin, after the fight", game.stateOf(pin).mouse.click, true)
+end
+
 do -- What a look at 1,400 pins costs: four questions for each, and nothing that the game writes.
   local game = start({ addParts = function(all)
     for index = 1, 1400 do all.addPart("pin " .. index, { mouse = { "click" }, isShown = index % 3 == 0 }) end
@@ -441,7 +494,7 @@ do -- The zoom of the other kind waits over two logins with the switch off.
   for time = 1, 2 do
     game.logout()
     game = login(disk, own)
-    expectEqual("waiting for long, the mark, login " .. time, game.getSavedOfCharacter().hadRadar, nil)
+    expectEqual("waiting for long, the mark, login " .. time, game.getSavedOfCharacter().hadRadar, true)
   end
   expectEqual("waiting for long, saved", game.getSavedOfCharacter().ownMap.inside, 2)
   game.goInside(true)
@@ -828,7 +881,7 @@ for _, setsAlpha in ipairs({ false, true }) do -- One that pulls the map home at
   end
   expectEqual("pulled home, taken", game.ns.takeMap(), false)
   expectBack("pulled home", game, before)
-  expectEqual("pulled home, whose", game.ns.readMap(), "foreign") -- or the radar would try again each second
+  expectEqual("pulled home, whose", game.ns.readMap(), "denied") -- or the radar would try again each second
   local draws = game.getDraws()
   expectEqual("pulled home, taken again", game.ns.takeMap(), false)
   game.pass(10)
@@ -844,7 +897,7 @@ do -- One that pins the size of the map: the radar does not get it, and it is ho
   game.hooks.SetSize = function() state.width, state.height = 250, 250 end
   expectEqual("pinned size, taken", game.ns.takeMap(), false)
   expectBack("pinned size", game, before)
-  expectEqual("pinned size, whose", game.ns.readMap(), "foreign")
+  expectEqual("pinned size, whose", game.ns.readMap(), "denied")
   -- It has learned another size in the meantime. Better that one than no map.
   game = start({ outside = 3, addParts = addParts })
   take("size pinned later", game)
@@ -878,7 +931,7 @@ do -- One that puts the map in a corner of its own at each SetPoint: there it is
   expectEqual("put in a corner, taken", game.ns.takeMap(), false)
   local expected = before:gsub("at CENTER MinimapContainer CENTER 0 0", "at TOP UIParent TOP 0 0")
   expectBack("put in a corner", game, expected)
-  expectEqual("put in a corner, whose", game.ns.readMap(), "foreign")
+  expectEqual("put in a corner, whose", game.ns.readMap(), "denied")
   expectEqual("put in a corner, taken again", game.ns.takeMap(), false)
   game.pass(10)
   expectBack("put in a corner, later", game, expected)
@@ -989,6 +1042,30 @@ for name, act in pairs(ACTS) do
 end
 assert(steps > 1000, "hardly any step has failed: " .. steps)
 
+-- An error at every single call of the logout, after which no look comes any more: what the game saves is the player's
+-- own at once, and the next login finds nothing to do.
+do
+  local own = { outside = 3, inside = 2, dots = 150 }
+  local count = countCalls(function(game)
+    game.ns.takeMap()
+    game.logout()
+  end)
+  for number = 1, count do
+    local name = "an error at call " .. number .. " of the logout"
+    local disk = newDisk(own)
+    local game = login(disk, own)
+    local before = game.describeMap()
+    game.ns.takeMap()
+    game.failAt = game.calls + number
+    game.logout()
+    game.checkMistakes()
+    expectEqual(name, ("%s %s %s"):format(disk.settings.rotateMinimap, disk.settings.minimapZoom,
+      tostring(disk.hasQuestAreas)), "0 3 true")
+    expectEqual(name .. ", what waits", disk.saved.ownRotation, nil)
+    expectBack(name .. ", the next login", login(disk, own), before)
+  end
+end
+
 -- One kind of call fails for a while, whatever we try, and then works again.
 for _, name in ipairs({ "SetPoint", "SetSize", "SetAlpha", "SetZoom", "SetIconScale", "SetCVar", "GetCVar",
   "SetTracking", "GetTrackingFilter", "GetPoint", "GetNumPoints", "GetWidth", "GetAlpha", "GetZoom", "GetParent",
@@ -1065,8 +1142,7 @@ for _, own in ipairs({ { outside = 3, inside = 2 }, { outside = 3, isTurning = t
           if not hasMark and not isOn then expected = expected:gsub("quest areas true", "quest areas false") end
         end
         expectBack(name .. ", the login after a crash", game, expected)
-        expectEqual(name .. ", the mark after it", game.getSavedOfCharacter().hadRadar,
-          hasMark and isOn or nil)
+        expectEqual(name .. ", the mark after it", game.getSavedOfCharacter().hadRadar, hasMark or nil)
         take(name .. ", after a crash", game)
         game.ns.giveMapBack()
         expectBack(name .. ", and one more time", game, (expected:gsub("quest areas false", "quest areas true")))

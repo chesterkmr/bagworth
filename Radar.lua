@@ -45,6 +45,7 @@ local CHAT_LINES = {
   gamepad = "Baggregate: The radar doesn't work with the interface for gamepads.",
   fight = "Baggregate: The radar opens after the fight.",
   inside = "Baggregate: The radar opens outside of towns, dungeons and battlegrounds.",
+  denied = "Baggregate: Another addon keeps the minimap. Type /reload to try again.",
   foreign = "Baggregate: The radar waits. Another addon is using the minimap.",
   notTracking = "Baggregate: The radar opens once Find Herbs, Find Minerals or Find Fish is on.",
   off = "Baggregate: The radar is off.",

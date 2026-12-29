@@ -35,6 +35,7 @@ local MOUSE = {
 --   alphas: [frame] = how visible it was. mouse: for each entry of MOUSE a table, [frame] = true if it was on
 --   rotation: as in BaggregateDB.ownRotation. outside, inside: as in BaggregateCharacterDB.ownMap
 --   failures: [frame] = how often one that hangs on the map has raised an error
+--   lookCount: how many looks there were. seenAt: [frame] = the last of them at which it hung on the map
 --   isLeft: whether another addon has the map and got everything else back already
 --   comesHome: whether we have moved the map home
 --   hasReported: whether an error has been told already. hasGuessedDots: whether their size could not be read
@@ -52,9 +53,9 @@ local mapKind
 -- BaggregateDB.ownRotation: the player's value of the setting, only if the map did not turn with the character
 -- BaggregateCharacterDB.ownMap: the player's zoom, a number from 0 on, in the fields outside and inside
 --
--- BaggregateCharacterDB.hadRadar is true once the radar was open with this character, until a login with the switch
--- off. The game saves for each character which areas it shows, so a crash can leave those of quests off, and a crash
--- saves nothing of ours. This is on the disk since the logout before.
+-- BaggregateCharacterDB.hadRadar is true once the radar was open with this character, and never goes. The game saves
+-- for each character which areas it shows, so a crash can leave those of quests off, and a crash saves nothing of ours.
+-- This is on the disk since the first logout after that.
 
 local eventFrame = CreateFrame("Frame")
 
@@ -129,10 +130,12 @@ local function readPlace()
   return "foreign"
 end
 
--- "home", "ours" or "foreign". A map that the player has hidden counts as foreign too, because the radar cannot use
--- it, and so does one that another addon does not let go. Otherwise the radar would try each second, and would flash.
+-- "home", "ours", "foreign", or "denied" for one that another addon has not let go when the radar took it. The radar
+-- does not try that again until the next login or reload, or the map would flash each second. A map that the player has
+-- hidden counts as foreign, because the radar cannot use it.
 function ns.readMap()
-  return Minimap:IsShown() and not isDenied and readPlace() or "foreign"
+  if isDenied then return "denied" end
+  return Minimap:IsShown() and readPlace() or "foreign"
 end
 
 -- Returns how many yards the map shows from its middle to its edge, and whether it turns with the character.
@@ -252,6 +255,7 @@ end
 -- next look tries once more. One that forbids addons to touch it is then left alone.
 local function takeMouseBelow(frame)
   for _, child in ipairs({ frame:GetChildren() }) do
+    notes.seenAt[child] = notes.lookCount
     local failures = notes.failures[child] or 0
     if failures < 2 then
       local isDone, hasChildren = pcall(takeMouse, child)
@@ -259,6 +263,18 @@ local function takeMouseBelow(frame)
         notes.failures[child] = failures + 1
       elseif hasChildren then
         takeMouseBelow(child)
+      end
+    end
+  end
+end
+
+-- Another addon can take a sign off the map and use it elsewhere, such as on the world map. There it needs its mouse,
+-- and from then on it is no matter of ours. What stands in notes.alphas has never been a child of the map.
+local function giveMouseToLost()
+  for _, frames in ipairs(notes.mouse) do
+    for frame in pairs(frames) do
+      if notes.seenAt[frame] ~= notes.lookCount and not notes.alphas[frame] and try(giveMouse, frame) then
+        for _, others in ipairs(notes.mouse) do others[frame] = nil end
       end
     end
   end
@@ -350,7 +366,9 @@ local function isStillOurs()
   if ns.readMap() ~= "ours" or not isSame(Minimap:GetWidth(), notes.radarSize) then return false end
   if isProtected(Minimap) then return false end -- before a fight begins in which it could not go home any more
   if C_Minimap.ShouldUseHybridMinimap() then return false end -- the game now lays another map over this one
+  notes.lookCount = notes.lookCount + 1
   takeMouseBelow(Minimap)
+  giveMouseToLost()
   return true
 end
 
@@ -380,6 +398,7 @@ local function take()
   local newNotes = {
     width = width, height = height, radarSize = ns.RADAR_SIZE * UIParent:GetHeight() / SCREEN_HEIGHT * scale,
     alphas = { [Minimap] = Minimap:GetAlpha() }, mouse = { {}, {}, {} }, failures = {},
+    lookCount = 0, seenAt = {},
   }
   local coordinates = MinimapCluster.MinimapContainer.PlayerCoords
   local _, eyeHangsOn = QueueStatusButton:GetPoint(1)
@@ -443,10 +462,15 @@ function ns.takeMap()
   return false
 end
 
-local handlers = {
-  PLAYER_REGEN_DISABLED = ns.giveMapBack, PLAYER_LEAVING_WORLD = ns.giveMapBack,
-  PLAYER_LOGOUT = ns.giveMapBack, -- also before a reload
-}
+local handlers = { PLAYER_REGEN_DISABLED = ns.giveMapBack, PLAYER_LEAVING_WORLD = ns.giveMapBack }
+
+-- Also before a reload. If another addon has the map now, not everything is back, but the setting can be. Kept for
+-- later it would stop the map of the next character, which may turn in a look of its own from Edit Mode.
+function handlers.PLAYER_LOGOUT()
+  local isBack = ns.giveMapBack()
+  if not isTurning() then BaggregateDB.ownRotation = nil end
+  return isBack
+end
 
 -- The map has another zoom, or it has changed between inside and outside, and then it has the zoom of the other kind.
 function handlers.MINIMAP_UPDATE_ZOOM()
@@ -474,7 +498,7 @@ local function giveLeftovers()
   if isOwed then return end -- the radar has the map already, and has taken over what was saved
   mapKind = nil
   forget(try(giveRotation), try(giveZoom))
-  if try(giveQuestAreas) and not ns.isRadarOn() then BaggregateCharacterDB.hadRadar = nil end
+  try(giveQuestAreas)
   listen()
 end
 
@@ -495,7 +519,11 @@ function handlers.PLAYER_LOGIN()
       outside = isZoom(saved.outside) and saved.outside or nil, inside = isZoom(saved.inside) and saved.inside or nil,
     }
   end
-  if BaggregateDB.ownRotation ~= "0" then BaggregateDB.ownRotation = nil end -- damaged, or nothing
+  if BaggregateDB.ownRotation == "0" then
+    eventFrame:RegisterEvent("PLAYER_LOGOUT") -- the logout can come before the lines below run
+  else
+    BaggregateDB.ownRotation = nil -- damaged, or nothing
+  end
   C_Timer.After(SECONDS_BEFORE_START, function()
     -- The switch too, because a crash in the first session with the radar has left no mark.
     if getSaved() or BaggregateDB.ownRotation or BaggregateCharacterDB.hadRadar or ns.isRadarOn() then

@@ -127,7 +127,7 @@ Two more fields of `BaggregateCharacterDB` hold how the player has left the two 
 Two more fields belong to the radar. Only `RadarMap.lua` reads and writes them.
 
 - `ownMap`: `{ outside = number, inside = number }`, the player's zooms of the minimap. It is there while the radar is open, and afterwards for as long as one of them is not back. That can take days, until the character next goes in or out. What is damaged in it counts as missing.
-- `hadRadar`: `true` once the radar was open with this character, until a login with the switch off. After a crash it says that the areas of quests may be off, which the game saves for each character.
+- `hadRadar`: `true` once the radar was open with this character. Never delete it: the next crash can come in any later session, and then nothing else on the disk tells of it. After a crash it says that the areas of quests may be off, which the game saves for each character.
 
 The list of loot has no such field: it is closed after every login and `/reload`. Two more fields hold what quests have left. `Leftovers.lua` reads and writes them, also while the signs are off. Each is missing until there is something to note. A damaged table counts as empty, and a damaged entry is dropped. v0.0.8-alpha knows neither and leaves them as they are.
 
