@@ -111,7 +111,9 @@ local SECONDS_OF_BOBBER = 2 -- how long the bobber may still be there after that
 local SECONDS_UNTIL_CATCH = 120 -- at most, after the player has pointed at a pool
 
 local places = {} -- the list to search, from ns.openPlaces
-local gathering -- what the player has begun to gather: { kind, name, cast, time }, nil for nothing
+-- The casts of the player since the first herb or vein of the last 10 seconds, the newest at the end:
+-- { cast, time, kind, name }, without a name for every other spell. Only the newest counts, see getGathering.
+local casts = {}
 local pointed -- the last thing under the mouse that can be a pool: { name, time, continent, x, y }, nil for nothing
 local bobberUntil = 0 -- until then the thing under the mouse can be the bobber
 
@@ -162,26 +164,43 @@ function handlers.PLAYER_LOGIN() -- comes after ADDON_LOADED, so UI.lua has seen
   end
 end
 
--- The spell says what is gathered, and its target the name. Any other spell ends the wait for the loot, because some
--- objects are looted without one.
+local function isTooOld(cast)
+  return GetTime() - cast.time > SECONDS_UNTIL_LOOT
+end
+
+-- The spell says what is gathered, and its target the name.
 function handlers.UNIT_SPELLCAST_SENT(_, target, cast, spell)
   local kind = isPlain(spell, "number") and ns.GATHER_SPELLS[spell]
   local name = kind and read(target)
-  gathering = name and { kind = kind, name = name, cast = read(cast), time = GetTime() } or nil
+  while casts[1] and isTooOld(casts[1]) do table.remove(casts, 1) end
+  if name or casts[1] then
+    table.insert(casts, { cast = read(cast), time = GetTime(), kind = kind, name = name })
+  end
 end
 
--- Comes for another spell too, such as a second click on the same herb. Then the first one goes on.
+-- The game also sends a cast that it refuses at once, because the character is still gathering: a second click on the
+-- same herb, or a key pressed too early. Without it the one before is the newest again, and goes on.
 local function onSpellFailed(_, cast)
-  if gathering and read(cast) == gathering.cast then gathering = nil end
+  cast = read(cast)
+  for index = #casts, 1, -1 do
+    if casts[index].cast == cast then
+      table.remove(casts, index)
+      return
+    end
+  end
 end
 handlers.UNIT_SPELLCAST_INTERRUPTED = onSpellFailed
 handlers.UNIT_SPELLCAST_FAILED = onSpellFailed
+handlers.UNIT_SPELLCAST_FAILED_QUIET = onSpellFailed
 
-local function takeGathered()
-  if GetTime() - gathering.time > SECONDS_UNTIL_LOOT then
-    gathering = nil
-    return
-  end
+-- Returns what the player has gathered or still gathers, nil for nothing. A spell that was not refused ends the wait
+-- for the loot of the one before, because some objects are looted without a spell.
+local function getGathering()
+  local newest = casts[#casts]
+  return newest and newest.name and not isTooOld(newest) and newest or nil
+end
+
+local function takeGathered(gathering)
   local source
   if GetNumLootItems() > 0 then source = GetLootSourceInfo(1) end
   local plainSource = read(source)
@@ -191,7 +210,7 @@ local function takeGathered()
   if spot then remember(gathering.kind, gathering.name, number, spot) end
   -- The event can come twice. Nobody has recorded what the first one knows: if it has no source, the second may still
   -- bring the number.
-  if type(source) ~= "nil" then gathering = nil end
+  if type(source) ~= "nil" then casts = {} end
 end
 
 -- The game does not say whether a catch is from a pool. So the player has to have pointed at one before, from about
@@ -206,7 +225,8 @@ local function takeCatch()
 end
 
 function handlers.LOOT_READY()
-  if gathering then takeGathered() end
+  local gathering = getGathering()
+  if gathering then takeGathered(gathering) end
   if pointed then takeCatch() end
 end
 

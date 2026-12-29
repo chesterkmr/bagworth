@@ -117,7 +117,8 @@ local function readPlace(text)
 end
 
 -- After a login. saved: BaggregateDB.places, whatever it holds
--- Takes out of it what cannot be read, and leaves every other text as it is. Returns the list to search.
+-- Takes out of it what cannot be read, and of too many the oldest ones. Leaves every other text as it is. Returns the
+-- list to search.
 function ns.openPlaces(saved)
   local places, texts, positions = {}, {}, {}
   if type(saved) ~= "table" then return places end
@@ -133,8 +134,12 @@ function ns.openPlaces(saved)
     end
     saved[position] = nil
   end
-  for position, text in ipairs(texts) do saved[position] = text end
-  return places
+  local kept = {}
+  for index = math.max(#places - MOST_PLACES, 0) + 1, #places do
+    table.insert(kept, places[index])
+    table.insert(saved, texts[index])
+  end
+  return kept
 end
 
 -- Whether the two are so close together that they count as one. Each has continent, x and y.

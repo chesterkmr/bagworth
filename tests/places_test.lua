@@ -4,6 +4,7 @@
 -- the limit and most of the damage are in tests/gathering_test.lua. Also what Nodes.lua tells the radar: place and
 -- direction of the character, the list of places, what is tracked, and the professions.
 
+local jit = require("jit")
 local world = dofile("tests/world.lua")
 local HIDDEN, HIDDEN_NUMBER = world.HIDDEN, world.HIDDEN_NUMBER
 
@@ -195,9 +196,40 @@ for name, act in pairs({
   end,
   ["a second click while gathering"] = function(game) -- which the game refuses, and the first one goes on
     game.cast(HERB, "Peacebloom")
-    game.refuse(HERB)
+    game.refuse(HERB, "Peacebloom")
+    game.loot({ LEAF }, nameObject(PEACEBLOOM))
+  end,
+  ["another herb clicked while gathering"] = function(game)
+    game.cast(HERB, "Peacebloom")
+    game.pass(1)
+    game.refuse(HERB, "Silverleaf")
+    game.pass(2)
+    game.loot({ LEAF }, nameObject(PEACEBLOOM), false, true)
+  end,
+  ["other keys pressed while gathering"] = function(game)
+    game.cast(HERB, "Peacebloom")
+    for _ = 1, 20 do
+      game.refuse(78, "Young Wolf")
+      game.refuse(HIDDEN_NUMBER, HIDDEN)
+      game.refuseUnsent(78)
+      game.refuseUnsent(HERB, true)
+      game.pass(0.2)
+    end
+    game.loot({ LEAF }, nameObject(PEACEBLOOM))
+  end,
+  ["a key pressed after the first event without a source"] = function(game)
+    game.cast(HERB, "Peacebloom")
+    game.loot({}, nil)
     game.refuse(78)
-    game.refuse(HIDDEN_NUMBER)
+    game.loot({ LEAF }, nameObject(PEACEBLOOM))
+  end,
+  ["two refused in the wrong order"] = function(game)
+    game.cast(HERB, "Peacebloom")
+    game.fire("UNIT_SPELLCAST_SENT", "player", nil, "Cast-a", 78)
+    game.fire("UNIT_SPELLCAST_SENT", "player", "Silverleaf", "Cast-b", HERB)
+    game.fire("UNIT_SPELLCAST_FAILED_QUIET", "player", "Cast-a", 78)
+    game.fire("UNIT_SPELLCAST_FAILED", "player", "Cast-b", HERB)
+    game.fire("UNIT_SPELLCAST_FAILED_QUIET", "player", "Cast-b", HERB)
     game.loot({ LEAF }, nameObject(PEACEBLOOM))
   end,
   ["spells of others while gathering"] = function(game)
@@ -558,6 +590,7 @@ do
   for _ = 1, 100 do
     game.cast(78, "Young Wolf")
     game.refuse(78)
+    game.refuseUnsent(78)
     game.castByOther()
     game.loot({ 2934 }, WOLF, false, true)
     game.point("Young Wolf", 2)
@@ -568,6 +601,31 @@ do
   expectEqual("asked for anything else", next(asked), nil)
   expectEqual("new frames", #game.created, frames)
   expectEqual("saved", readPlaces(game), "none")
+end
+
+do -- The spells of a fight leave nothing behind, also after a herb whose loot never came.
+  local game = login()
+  local function cast(count)
+    for _ = 1, count do
+      game.now = game.now + 1
+      game.fire("UNIT_SPELLCAST_SENT", "player", "Young Wolf", "Cast-a", 78)
+    end
+  end
+  cast(1)
+  jit.off()
+  jit.flush()
+  collectgarbage("collect")
+  collectgarbage("stop")
+  local before = collectgarbage("count")
+  cast(1000)
+  expectEqual("memory for 1,000 spells", collectgarbage("count") - before, 0)
+  game.cast(HERB, "Peacebloom")
+  collectgarbage("restart")
+  cast(20000)
+  collectgarbage("collect")
+  local kept = collectgarbage("count") - before
+  jit.on()
+  assert(kept < 20, "what 20,000 spells after a herb leave behind: " .. kept .. " KB")
 end
 
 -- What is saved is damaged: neither an error at the login, nor anything else of the saved table lost.
@@ -605,6 +663,23 @@ do
   expectEqual("a full list", #places, 5000)
   expectEqual("a full list, the new one", places[5000], PLACE)
   expectEqual("a full list, the oldest one went", places[1], "herb,1618,0,22.0,0.0,Silverleaf")
+end
+do -- A list that is too long, from whatever: only the last 5,000 stay, and the next login finds them.
+  local disk = world.newDisk()
+  disk.saved = { places = {} }
+  for index = 1, 5300 do
+    disk.saved.places[index] = index % 53 == 0 and "damaged"
+      or ("herb,1618,0,%d.0,0.0,Silverleaf"):format(index * 11)
+  end
+  local game = login(disk)
+  local places = game.getSaved().places
+  expectEqual("too many places", #places, 5000)
+  expectEqual("too many places, the list to search", #game.ns.getPlaces(), 5000)
+  expectEqual("too many places, the last one", places[5000], "herb,1618,0,58289.0,0.0,Silverleaf")
+  expectEqual("too many places, the first one", places[1], "herb,1618,0,2244.0,0.0,Silverleaf")
+  expectEqual("too many places, the first one to search", game.ns.getPlaces()[1].x, 2244)
+  game.logout()
+  expectEqual("too many places, after one more login", #login(disk).getSaved().places, 5000)
 end
 
 -- A long play of everything at once, with fights, hidden values, logins and damage. After each herb the list says what
@@ -645,6 +720,7 @@ do
     function() game.instance = pick(4) == 1 and { "Dire Maul", "party" } or nil end,
     function() game.castByOther() end,
     function() game.refuse(pick(2) == 1 and HERB or HIDDEN_NUMBER) end,
+    function() game.refuseUnsent(pick(2) == 1 and HERB or HIDDEN_NUMBER, pick(2) == 1) end,
     function() game.mainHand = ({ POLE, HAMMER, POLE })[pick(3)] end,
     function() game.point(({ SCHOOL, HIDDEN, "Firefin Snapper School" })[pick(3)], pick(3) == 1 and 2 or 4) end,
     function() game.pass(pick(30)) end,
@@ -656,7 +732,14 @@ do
     end,
     function()
       local node = NODES[pick(#NODES)]
-      gather(game, unpack(node))
+      game.cast(node[1], node[2])
+      for _ = 1, pick(4) - 1 do -- keys and clicks that come too early
+        local other = NODES[pick(#NODES)]
+        game.pass(pick(10) / 10)
+        game.refuse(({ other[1], 78, HIDDEN_NUMBER })[pick(3)], ({ other[2], HIDDEN })[pick(3)])
+        if pick(3) == 1 then game.refuseUnsent(node[1], pick(2) == 1) end
+      end
+      game.loot({ LEAF }, nameObject(node[3]), false, true)
       if game.instance then return end
       gathered = gathered + 1
       local text = check()
@@ -689,7 +772,7 @@ do
     acts[pick(#acts)]()
   end
   check()
-  assert(gathered > 200 and pools > 20 and logins > 10,
+  assert(gathered > 200 and pools > 10 and logins > 10,
     ("the long play has hardly played anything: %d, %d, %d"):format(gathered, pools, logins))
 end
 

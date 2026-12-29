@@ -214,8 +214,9 @@ local function addGathering(game, globals)
   end
 
   -- Spells. Recorded: all events about one cast have its name, and a spell without a target has none in the event. A
-  -- cast that the game refuses at once has only the event about that, with a name of its own. The game hides the casts
-  -- of others, and those of the player for some spells (docs).
+  -- cast that the game refuses because another one is in progress has two in the same moment, that it was sent and that
+  -- it has quietly failed. Others that are refused have only the one about that. The game hides the casts of others,
+  -- and those of the player for some spells (docs).
   local casts = 0
   local function newCast()
     casts = casts + 1
@@ -228,10 +229,17 @@ local function addGathering(game, globals)
   end
   function game.interrupt() game.fire("UNIT_SPELLCAST_INTERRUPTED", "player", lastCast, lastSpell, "") end
   function game.fail() game.fire("UNIT_SPELLCAST_FAILED", "player", lastCast, lastSpell) end
-  function game.refuse(spell) game.fire("UNIT_SPELLCAST_FAILED", "player", newCast(), spell) end
+  function game.refuse(spell, target)
+    local cast = newCast()
+    game.fire("UNIT_SPELLCAST_SENT", "player", target, cast, spell)
+    game.fire("UNIT_SPELLCAST_FAILED_QUIET", "player", cast, spell)
+  end
+  function game.refuseUnsent(spell, isQuiet)
+    game.fire(isQuiet and "UNIT_SPELLCAST_FAILED_QUIET" or "UNIT_SPELLCAST_FAILED", "player", newCast(), spell)
+  end
   function game.castByOther()
     game.fire("UNIT_SPELLCAST_SENT", HIDDEN, HIDDEN, HIDDEN, HIDDEN_NUMBER)
-    for _, event in ipairs({ "INTERRUPTED", "FAILED", "CHANNEL_START", "CHANNEL_STOP" }) do
+    for _, event in ipairs({ "INTERRUPTED", "FAILED", "FAILED_QUIET", "CHANNEL_START", "CHANNEL_STOP" }) do
       game.fire("UNIT_SPELLCAST_" .. event, HIDDEN, HIDDEN, HIDDEN_NUMBER)
     end
   end
