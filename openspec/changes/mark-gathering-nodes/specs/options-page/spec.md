@@ -26,6 +26,10 @@ Without a profession that fits, a switch SHALL be gray, keep its tick, and a not
 - **WHEN** the page is open, the radar is off, and the player gathers at a new spot
 - **THEN** the number beside "Radar" grows
 
+#### Scenario: A single place
+- **WHEN** exactly one place is remembered
+- **THEN** the note beside "Radar" says "1 place remembered."
+
 #### Scenario: Another addon and nothing tracked
 - **WHEN** "Radar" is on, another addon uses the minimap, and nothing is tracked
 - **THEN** the note is that about the other addon

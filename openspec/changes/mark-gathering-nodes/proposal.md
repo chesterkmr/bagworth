@@ -6,8 +6,10 @@ The owner on 2026-12-28: "sometimes its hard to see resources in wow forever, su
 
 ## What Changes
 
-- **A full beam on the herb or vein right by you,** up to about 15 yards away, also the first of its kind and in every language. Built.
-- **Places are remembered by themselves,** for all characters together, from the first herb on. Built.
+All of it is built, in groups 1 to 10 of the tasks.
+
+- **A full beam on the herb or vein right by you,** up to about 15 yards away, also the first of its kind and in every language.
+- **Places are remembered by themselves,** for all characters together, from the first herb on.
 - **A radar around your character while you track herbs, minerals or fish.** It is the game's own minimap, large, without ground, turning with you, so each dot is something that is there now. It opens and closes by itself.
 - **Rings at the places where you gathered before,** below the dots. A dot in a ring: there now. An empty ring: nothing now. A dot without a ring: new to you.
 - **Herbs and veins that can give something expensive have rays,** in the beam and around their rings: Black Lotus, Rich Thorium Veins and Heavy Thorium Veins. The owner: "we want special highlight for resources that drop expensive stuff, such as arcanite crystal or balck lotus".
@@ -41,9 +43,8 @@ The order in the proposal of `split-sessions-at-dungeons` stays, and **this chan
 
 ## Impact
 
-- Built: `Gathering.lua`, `Nodes.lua`, `Beams.lua`, `NearBeam.lua`, the page in `Options.lua`, the pictures and `tools/draw_beams.lua`.
-- New: `RadarRules.lua`, `RadarMap.lua`, `Radar.lua`, `Bindings.xml` and the picture `RadarRing`. `BeamHollow` goes.
-- Changed: `Nodes.lua`, `NearBeam.lua`, `Beams.lua`, `Options.lua`, `Baggregate.toc`, `.luacheckrc`, `tests/toc_test.lua`, `tests/world.lua`, `tests/options_test.lua`, and one word in the command in `UI.lua`.
+- New: `Gathering.lua`, `Nodes.lua`, `RadarRules.lua`, `Beams.lua`, `NearBeam.lua`, `RadarMap.lua`, `Radar.lua`, `Bindings.xml`, three pictures in `images/`, `tools/draw_beams.lua`, and the tests for them.
+- Changed: `Options.lua` with a third page, one word in the command in `UI.lua`, `Baggregate.toc`, `.luacheckrc`, `tests/toc_test.lua` and `tests/options_test.lua`.
 - Saved for the account: both switches, the places, and the player's own values of the four settings. For the character: what of the minimap still has to go back.
 - New files need a restart of the game. `/reload` is not enough after this update.
 - CLAUDE.md, the skills, `CREDITS.md` and `openspec/open-points.md`.
@@ -55,23 +56,23 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 **The radar: what the player loses or is not told**
 
 1. **While the radar is open, there is no minimap in the corner,** so no ground, no roads, and no tooltips on its dots. With it go the coordinates, the eye of the group finder and the buttons that other addons have put around the map. The tooltip of the switch tells of the first two, and nothing of the rest.
-2. **With an addon that keeps the minimap in another place or shape, the radar never opens.** The page says "Waiting. Another addon is using the minimap." The same line stands there if the player has hidden the minimap with the game's own key.
+2. **With an addon that keeps the minimap in another place or shape, the radar never opens.** The page says "Waiting. Another addon is using the minimap." The same line stands there if the player has hidden the minimap with the game's own key, because the addon cannot tell the two apart. **If another addon moves or resizes the minimap again at once when the radar takes it, the radar stays closed until the next login or `/reload`,** also if that addon is told to stop meanwhile. If another one takes the minimap while the radar is open, our rings stay for up to a second.
 3. **Parts of other addons that hang on the map without belonging to it** go to the middle of the screen with it and stay visible there. Nothing says so.
 4. **Not every dot is a herb or a vein.** Quests, group members and town services are dots of the game too. Only the colored areas of quests are switched off while the radar is open.
 5. **If another addon had switched these areas off for good, they are on again after the radar was open.** In the game's own menu they cannot be switched off.
 6. **After a crash with the radar open** the minimap is in its corner again, but zoomed out, and the player's own zoom is lost. If it was the session in which the radar was turned on for the first time, the areas of quests are missing on the map until the radar was open once more, or until "Uncheck All" in the game's tracking menu. Nothing says so.
-7. **If the game refuses to move the map at the start of a fight, there is no minimap in that fight.** It is invisible then and lets every click through. By what was measured this happens only if another addon has hung something protected on the map in the meantime. Nothing says so.
+7. **If the game refuses to move the map at the start of a fight, there is no minimap in that fight.** It is invisible then and lets every click through. By what was measured this happens only if another addon has hung something protected on the map in the meantime. In the same way the small minimap can go on turning until the fight is over, if the button with the name of the zone is protected. Nothing says so.
 8. **After an error in the radar it stays closed until `/reload` or the next login.** Only the game's own window for errors shows it, if the player has that switched on.
-9. **While the character is dead, in Edit Mode and with the interface for gamepads the radar is closed, and neither page nor chat says why.** With the interface for gamepads it never opens.
+9. **The radar can be closed without page or chat saying why:** while the character is dead, during a loading screen and for 3 seconds after it, in Edit Mode, with the interface for gamepads, with which it never opens, if another addon has hung something protected on the minimap, and if the game has laid another map over it. **If the game does not tell the zone, the key gives a wrong reason:** the line about towns, dungeons and battlegrounds.
 10. **An empty ring can be wrong.** The place is where the character stood, so a dot can lie a few yards beside the middle of its ring. How far away the game still shows a dot is not known: 186 yards were measured once, and the rings end at 180. Whether something in a cave is a dot while you are outside is not known either.
 11. **No rings nearer than 15 yards,** because there the beam takes over, and not more than 40. Of places within 10 yards of each other only one has a ring.
 12. **The radar tells direction, not way.** Whether a mountain is between you and the dot it does not say, only the game's small arrow for above and below.
 13. **On a flight, a ship or a zeppelin the rings can be missing,** because the game may not tell the place there. The dots stay. On a ship they could also stand wrong. Nobody has recorded it.
 14. **That schools of fish are dots at all with Find Fish is not known.** If they are not, the radar is empty while you track fish. The ring of a pool lies at the shore where you stood.
 15. Only rings of what is tracked are there. The game tracks one kind at a time, so a character with both professions sees herbs or ore.
-16. Between two fights that follow each other closely the radar stays closed. It opens 2 seconds after the last one.
+16. Between two fights that follow each other closely the radar stays closed. It opens 2 seconds after the last one, and until then the key says that it opens after the fight.
 17. If Edit Mode or another addon changes the setting for a turning minimap while the radar is open, the map stops turning until the radar opens anew. The rings follow that.
-18. If another addon has set the size of the dots, it is that of Edit Mode afterwards.
+18. If another addon has set the size of the dots, it is that of Edit Mode afterwards. And if the radar opens or closes in the tenth of a second in which the character goes into a cave or out of it, the minimap can have the wrong zoom there afterwards. Nothing says so.
 19. **With version 1.60.2 of the game** nothing of ours should change, by the docs of its test build. One thing can be seen: if the eye of the group finder appears while the radar is open, signs at the edge of the small minimap can stand a little too far inside until `/reload`.
 
 **The places**

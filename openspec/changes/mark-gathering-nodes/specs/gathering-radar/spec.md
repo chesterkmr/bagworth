@@ -51,7 +51,7 @@ On the radar a ring SHALL lie at each remembered place of what is tracked, from 
 - **THEN** the rings go until it tells again, the dots stay, and no error comes
 
 ### Requirement: The radar opens and closes by itself
-While it is switched on, the radar SHALL be open when Find Herbs, Find Minerals or Find Fish is on, and closed without one of them, in a fight, in towns and inns, in dungeons, raids and battlegrounds, while the character is dead, during a loading screen, in Edit Mode and with the game's interface for gamepads. After a fight it SHALL open again 2 seconds later. All this SHALL happen without a sound and without a message.
+While it is switched on, the radar SHALL be open when Find Herbs, Find Minerals or Find Fish is on, and closed without one of them, in a fight, in towns and inns, in dungeons, raids and battlegrounds, while the character is dead, during a loading screen and for 3 seconds after it, in Edit Mode, with the game's interface for gamepads, and as long as the game does not tell the zone. After a fight it SHALL open again 2 seconds later. All this SHALL happen without a sound and without a message.
 
 #### Scenario: Fight
 - **WHEN** a fight starts with the radar open
@@ -73,8 +73,12 @@ While it is switched on, the radar SHALL be open when Find Herbs, Find Minerals 
 - **WHEN** the character flies on a gryphon over open land with Find Herbs on
 - **THEN** the radar is open
 
+#### Scenario: Zone not known
+- **WHEN** the game does not tell which zone the character is in
+- **THEN** the radar stays closed, and opens as soon as the game tells an open zone
+
 ### Requirement: The minimap always comes back
-Whatever closes the radar, the minimap SHALL then be in its corner, with its size, zoom, look and mouse as before, together with its coordinates and the eye of the group finder. This SHALL also hold for `/reload`, a logout, the next login after a crash, and an error in the addon itself, after which the radar SHALL stay closed until the next login or `/reload`. If something cannot go back at once, it SHALL go back as soon as it can, also after the radar was switched off.
+Whatever closes the radar, the minimap SHALL then be in its corner, with its size, zoom, look and mouse as before, together with its coordinates and the eye of the group finder. This SHALL also hold for `/reload`, a logout, the next login after a crash, and an error in the addon itself, after which the radar SHALL stay closed until the next login or `/reload`. If something cannot go back at once, it SHALL go back as soon as it can, also after the radar was switched off. Until the minimap is in its corner again, it SHALL be invisible and let every click through.
 
 #### Scenario: Turning it off
 - **WHEN** the player had zoomed the minimap in two steps, opens the radar and turns it off
@@ -100,8 +104,12 @@ Whatever closes the radar, the minimap SHALL then be in its corner, with its siz
 - **WHEN** the player turns the radar off during a fight
 - **THEN** the minimap stays in its corner, and the radar does not open after the fight
 
+#### Scenario: The game refuses to move it
+- **WHEN** a fight starts with the radar open, and the game refuses to move the minimap because of something that another addon has hung on it
+- **THEN** the radar is closed, the minimap is invisible and lets every click through during that fight, and it is in its corner once the fight is over
+
 ### Requirement: Other addons that use the minimap
-If the minimap is not in the place where the game has it, the radar SHALL NOT take it, and the page SHALL say that another addon is using it. If another addon takes the minimap while the radar is open, the radar SHALL close and leave the minimap to it. When that addon leaves the minimap as the radar had it, it SHALL go back into its corner.
+If the minimap is not in the place where the game has it, the radar SHALL NOT take it, and the page SHALL say that another addon is using it. The same SHALL hold for a minimap that the player has hidden with the game's own key. If another addon takes the minimap while the radar is open, the radar SHALL close within a second and leave the minimap to it. If another addon moves or resizes the minimap at once when the radar takes it, the radar SHALL give it up and stay closed until the next login or `/reload`. When that addon leaves the minimap as the radar had it, it SHALL go back into its corner.
 
 #### Scenario: The other one was first
 - **WHEN** another addon shows the minimap large, and the player turns the radar on
@@ -115,8 +123,16 @@ If the minimap is not in the place where the game has it, the radar SHALL NOT ta
 - **WHEN** that other addon then puts the minimap back into the middle of the screen, where it has found it
 - **THEN** the minimap is in its corner a moment later
 
+#### Scenario: The other one does not let go
+- **WHEN** the radar opens, and another addon moves the minimap again at once
+- **THEN** the radar closes and does not try again, the minimap is visible and can be used, and the page says that another addon is using it
+
+#### Scenario: Hidden by the player
+- **WHEN** the radar is open, and the player hides the minimap with the game's own key
+- **THEN** the radar closes, and the minimap stays hidden and is in its corner once the player shows it again
+
 ### Requirement: Ways to turn the radar on and off
-The switch on the page, a key that the player can choose, `/baggregate radar`, and the button "Close Radar" in the empty corner of the minimap SHALL all turn the same switch. The key, the command and the button SHALL make the sounds of a box. No key SHALL be set at first. If the radar cannot open at once after the key or the command, one line in the chat SHALL say why, the first that applies: no profession, a fight, a town, dungeon or battleground, another addon, nothing tracked. Turned off by the key or the command while it is closed, the chat SHALL say that it is off.
+The switch on the page, a key that the player can choose, `/baggregate radar`, and the button "Close Radar" in the empty corner of the minimap SHALL all turn the same switch. In the game's list of keys it SHALL stand under the heading "Baggregate". The key, the command and the button SHALL make the sounds of a box. No key SHALL be set at first. If the radar cannot open at once after the key or the command, one line in the chat SHALL say why, the first that applies: no profession, a fight or the 2 seconds after it, a town, dungeon or battleground or a zone that the game does not tell, another addon, nothing tracked. If none of these applies, the chat SHALL say nothing. Turned off by the key or the command while it is closed, the chat SHALL say that it is off.
 
 #### Scenario: The button in the corner
 - **WHEN** the radar is open, and the player clicks "Close Radar"
@@ -129,6 +145,14 @@ The switch on the page, a key that the player can choose, `/baggregate radar`, a
 #### Scenario: The key in a fight in town
 - **WHEN** the player presses the key during a fight in a town
 - **THEN** the chat has one line, that about the fight
+
+#### Scenario: The key right after a fight
+- **WHEN** the player turns the radar on with the key one second after a fight outside a town
+- **THEN** the chat says that the radar opens after the fight, and it opens a second later
+
+#### Scenario: The key while dead
+- **WHEN** the character is dead outside a town with Find Herbs on, and the player turns the radar on with the key
+- **THEN** the switch is on, the radar stays closed, and the chat says nothing
 
 #### Scenario: It opens at once
 - **WHEN** the key opens the radar at once
