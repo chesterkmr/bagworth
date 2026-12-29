@@ -5,9 +5,11 @@
 -- list, only the XP window or only the options page needs, the quests of the character, the mouse on the rows of a
 -- history, the names in them with their signs, where the player sees a sum with coins and how the client cuts a name,
 -- the way of the character from zone to zone, the client's texts about loot and kills, and the addon TradeSkillMaster.
--- Also looks at every text that the addon draws, see checkText, and finds what lies under the mouse, see newPointer.
+-- Also looks at every text that the addon draws, see checkText, finds what lies under the mouse, see newPointer, and
+-- measures time and memory.
 -- Not a test of its own.
 
+local jit = require("jit")
 local standIns = {}
 
 -- For what belongs to the game. Stays empty itself, so that writing over a member is noticed too.
@@ -28,6 +30,41 @@ function standIns.strict(label, members, writable)
       members[name] = value
     end,
   })
+end
+
+-- Measuring. Both give the same answer however busy the computer is.
+
+local function growStack(calls)
+  return calls > 0 and 1 + growStack(calls - 1) or 0
+end
+
+-- Returns how many KB act leaves behind. Compiled code would count as memory too. And a collection makes the stack of
+-- Lua smaller, which then grows again by about 1 KB, but not in every run. So it is large enough before the count.
+function standIns.measureMemory(act)
+  local isCompiling = jit.status()
+  jit.off()
+  jit.flush()
+  collectgarbage("collect")
+  collectgarbage("stop")
+  growStack(200)
+  local before = collectgarbage("count")
+  act()
+  local made = collectgarbage("count") - before
+  collectgarbage("restart")
+  if isCompiling then jit.on() end
+  return made
+end
+
+-- Returns how many milliseconds act takes: the best of ten rounds, because whatever else runs can only make it slower.
+-- runs: how often in a round. The clock may count only whole milliseconds, so a round should take several.
+function standIns.measureTime(act, runs)
+  local best = math.huge
+  for _ = 1, 10 do
+    local from = os.clock()
+    for _ = 1, runs do act() end
+    best = math.min(best, os.clock() - from)
+  end
+  return best * 1000 / runs
 end
 
 -- The only lines of the addon that may name TradeSkillMaster: where its prices come from, and why there are none.

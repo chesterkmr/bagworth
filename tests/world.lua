@@ -1019,13 +1019,15 @@ function world.login(disk, character)
   end
   function Own:Restart() self:Play() end
   function Own:Stop() running[self] = nil end
+  -- Not seen in the game: whether a motion goes on while its frame cannot be seen, because the player has hidden the
+  -- interface. At first it waits. game.movesHidden: true if it goes on
   local function endMotions()
     for group in pairs(running) do
       local seconds = 0
       for _, motion in ipairs(group.motions) do
         seconds = math.max(seconds, (motion.startDelay or 0) + motion.duration + (motion.endDelay or 0))
       end
-      if game.now >= group.playedAt + seconds then
+      if game.now >= group.playedAt + seconds and (game.movesHidden or group.parent:IsVisible()) then
         running[group] = nil
         for _, motion in ipairs(group.motions) do
           if group.keepsAlpha and motion.kind == "Alpha" then group.parent.alpha = motion.to end

@@ -59,7 +59,7 @@ While the first box is off, both children are gray without a note and keep their
 | Without GM | "41 places remembered.", "1 place remembered.", "No places yet. They come when you gather.", as built |
 | With GM: own part, then its part | "41 places remembered." or "1 place remembered." or **"No places of your own yet."**, then **"GatherMate2 has 96 in this zone."**, **"GatherMate2 has none in this zone."** or **"GatherMate2 can't be read."** Herbs, ore and fish together |
 
-**Preview:** "There now, where you gathered before" becomes **"There now, at a known place"**, "There now, at a place new to you" becomes **"There now, at a new place"**. **Defaults:** "Reset the settings on this page?", empty line, **"Beam, arrow and radar are turned off, and the beam is gold again. Your places are kept."** The own color is forgotten.
+**Preview:** "There now, where you gathered before" becomes **"There now, at a known place"**, "There now, at a place new to you" becomes **"There now, at a new place"**. **Defaults:** "Reset the settings on this page?", empty line, **"Beam, arrow and radar are turned off, and the beam is gold again. Your own color is forgotten. Your places are kept."**
 
 ## To look at in the game
 | What | If it fails |

@@ -4,8 +4,8 @@
 -- the limit and most of the damage are in tests/gathering_test.lua. Also what Nodes.lua tells the radar: place and
 -- direction of the character, the list of places, what is tracked, and the professions.
 
-local jit = require("jit")
 local world = dofile("tests/world.lua")
+local measureMemory = dofile("tests/own_frames.lua").measureMemory
 local HIDDEN, HIDDEN_NUMBER = world.HIDDEN, world.HIDDEN_NUMBER
 
 local function expectEqual(name, actual, expected)
@@ -531,6 +531,30 @@ do -- The list of places, with its length, also after a login
     last.name), "ore 1731 1 -6796.1 -4874.3 Copper Vein")
 end
 
+do -- Where something was taken lately, for five minutes and with nothing of it saved
+  local game = login()
+  local function readTaken()
+    local texts = {}
+    for index, spot in ipairs(game.ns.getTakenSpots()) do
+      texts[index] = ("%s %d %.1f %.1f"):format(spot.kind, spot.continent, spot.x, spot.y)
+    end
+    return table.concat(texts, "; ")
+  end
+  expectEqual("nothing taken", readTaken(), "")
+  gather(game, HERB, "Peacebloom", PEACEBLOOM)
+  expectEqual("a herb was taken", readTaken(), "herb 1 -6846.1 -4874.3")
+  move(game, 50)
+  game.pass(200)
+  gather(game, ORE, "Copper Vein", COPPER)
+  expectEqual("a herb and a vein were taken", readTaken(), "herb 1 -6846.1 -4874.3; ore 1 -6796.1 -4874.3")
+  game.pass(96)
+  expectEqual("almost five minutes after the herb", readTaken(), "herb 1 -6846.1 -4874.3; ore 1 -6796.1 -4874.3")
+  game.pass(1)
+  expectEqual("five minutes after the herb", readTaken(), "ore 1 -6796.1 -4874.3")
+  expectEqual("nothing more is saved than the places", readPlaces(game),
+    "herb,1617,1,-6846.1,-4874.3,Peacebloom; ore,1731,1,-6796.1,-4874.3,Copper Vein")
+end
+
 do -- What is tracked: both ranks of each spell, two at once, and nothing of what else the game can mark
   local game = login()
   local function readTracking()
@@ -612,19 +636,12 @@ do -- The spells of a fight leave nothing behind, also after a herb whose loot n
     end
   end
   cast(1)
-  jit.off()
-  jit.flush()
-  collectgarbage("collect")
-  collectgarbage("stop")
-  local before = collectgarbage("count")
-  cast(1000)
-  expectEqual("memory for 1,000 spells", collectgarbage("count") - before, 0)
-  game.cast(HERB, "Peacebloom")
-  collectgarbage("restart")
-  cast(20000)
-  collectgarbage("collect")
-  local kept = collectgarbage("count") - before
-  jit.on()
+  expectEqual("memory for 1,000 spells", measureMemory(function() cast(1000) end), 0)
+  local kept = measureMemory(function()
+    game.cast(HERB, "Peacebloom")
+    cast(20000)
+    collectgarbage("collect")
+  end)
   assert(kept < 20, "what 20,000 spells after a herb leave behind: " .. kept .. " KB")
 end
 

@@ -5,8 +5,8 @@
 -- Sizes and strengths are written out here from the build-sheet.md of mark-gathering-nodes and never read from the
 -- addon: a wrong number there has to be found here.
 
-local jit = require("jit")
 local world = dofile("tests/world.lua")
+local measureMemory = dofile("tests/own_frames.lua").measureMemory
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s:\nexpected %s\ngot %s"):format(name, tostring(expected), tostring(actual)))
@@ -579,16 +579,7 @@ do
     end
   end
   run(10)
-  jit.off() -- compiled code counts as memory too
-  jit.flush()
-  collectgarbage("collect")
-  collectgarbage("stop")
-  local before = collectgarbage("count")
-  run(1000)
-  local made = collectgarbage("count") - before
-  collectgarbage("restart")
-  jit.on()
-  expectEqual("what 1,000 frames leave behind", made, 0)
+  expectEqual("what 1,000 frames leave behind", measureMemory(function() run(1000) end), 0)
   assert(moved > 30000, "the rings have not moved")
 
   asked.UnitPosition, asked.GetPlayerFacing, moved = 0, 0, 0
@@ -734,6 +725,28 @@ do -- Turned off in the middle of a fight, and turned on in one
   expectState("on, just after the fight", game, "closed")
   game.pass(0.3)
   expectState("on, after the fight", game, "open")
+end
+
+do -- An update was loaded with /reload alone, so the game does not know its new files yet (reported): the radar opens
+  -- with the player's own rings, and the map comes home.
+  local files = {}
+  for _, file in ipairs(FILES) do if file ~= "GatherMate.lua" then files[#files + 1] = file end end
+  local disk = newDisk()
+  disk.saved.places = { "herb,1617,1,-6806.1,-4874.3,Peacebloom" }
+  local game = world.login(disk, { files = files })
+  game.pass(6)
+  local home = game.describeMap()
+  game.track(HERBS, true)
+  game.ns.switchRadar(true)
+  game.pass(2)
+  local rings = 0
+  for _, object in ipairs(game.created) do
+    if object.file == RING and object:IsVisible() then rings = rings + 1 end
+  end
+  expectEqual("without the new files, rings", rings, 1)
+  assert(game.describeMap() ~= home, "without the new files the radar has not opened")
+  game.ns.switchRadar(false)
+  expectEqual("without the new files, the map is home", game.describeMap(), home)
 end
 
 do -- The switch: on for all characters, and nothing is saved while it is off. Off, nothing is heard any more.

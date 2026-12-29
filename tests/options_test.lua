@@ -288,7 +288,11 @@ local function newGame(saved, arrival, fields, texts)
       return slot == 1 and { itemID = 1, quality = 2, count = 1, isBound = true, classID = 2 } or nil
     end,
   }
-  standIns.loadFiles(game, toc, environment, ns, "Bags.lua")
+  local files = {}
+  for _, file in ipairs(toc.files) do
+    if not (saved and saved.lacks and saved.lacks[file]) then files[#files + 1] = file end
+  end
+  standIns.loadFiles(game, { files = files }, environment, ns, "Bags.lua")
   game.ns = ns
 
   function game.fire(event, ...)
@@ -1658,13 +1662,13 @@ local EXPLANATIONS = {
   -- Letter for letter as COLOR_TIP in the mockup of add-skill-to-beam
   [COLOR] = "Changes the color of the beam, its sign, its rays and its arrow. Gray light with a lock still means that "
     .. "your skill is too low.\n\nThe last square opens a palette for a color of your own. One that is too dark is "
-    .. "made lighter.",
+    .. "made lighter. Confirm it with Okay: a click outside cancels.",
   -- The same as ARROW_TIP
   [ARROW] = "Helps when a beam has come and you don't see it. If the herb or vein is behind you, an arrow beside your "
-    .. "character says so. If it's beside the screen, the sign of the beam stays at the edge.\n\nWhere you have "
+    .. "character can say so. If it's beside the screen, the sign of the beam can stay at the edge.\n\nWhere you have "
     .. "gathered before, or where the addon GatherMate2 knows a place, the arrow points toward it, until you are "
-    .. "about 8 yards away. It goes after ten seconds or when you start gathering. Nothing points to what is too hard "
-    .. "for you.",
+    .. "about 8 yards away. It doesn't point if two known places are close together. It goes after ten seconds or when "
+    .. "you start gathering. Nothing points to what is too hard for you.",
   -- The same as RADAR_TIP
   [RADAR] = "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is "
     .. "something that is there now. Up is where your character looks.\n\nRings are places where you gathered before, "
@@ -3092,7 +3096,8 @@ local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker settings 
 local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
   .. 'Size, signs, "Auction prices" and "Open with the bags" go back to their defaults.'
 local GATHERING_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
-  .. "Beam, arrow and radar are turned off, and the beam is gold again. Your places are kept."
+  .. "Beam, arrow and radar are turned off, and the beam is gold again. Your own color is forgotten. Your places are "
+  .. "kept."
 -- word: of the button that asks. page: the field of game.options with the page it is on
 local QUESTIONS = {
   ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT, word = "Reset Position", page = "page" },
@@ -4092,6 +4097,22 @@ local function runMate(game, ...)
   game.zoneMap, game.maps[7001], game.mate.zones[7001] = 7001, { 1, 0, 0, 3000, 4500 }, zone
   game.mate.run()
 end
+do -- An update was loaded with /reload alone, so the game does not know its new files yet (reported): the page draws,
+  -- and everything on it but the arrow works.
+  local game = openGatheringPage({ account = { places = newPlaces(41), nearBeam = true, beamArrow = true },
+    lacks = { ["Arrow.lua"] = true, ["BeamRules.lua"] = true, ["GatherMate.lua"] = true } })
+  runMate(game, 3, 3, 3)
+  game.ns.drawOptions()
+  expectEqual("without the new files, radar", game.readBox(RADAR), "off (41 places remembered.)")
+  expectEqual("without the new files, arrow", game.readBox(ARROW), "off")
+  game.click(ARROW)
+  expectEqual("without the new files, a click on the arrow", game.readBox(ARROW), "off")
+  game.clickSquare("Violet")
+  expectEqual("without the new files, color", game.previewColor(), "c79bff")
+  game.click(NEAR_BEAM)
+  expectEqual("without the new files, the beam is off", game.account().nearBeam, nil)
+end
+
 do
   local function openWithMate(count, ...)
     local game = openGatheringPage({ account = { places = newPlaces(count) } })

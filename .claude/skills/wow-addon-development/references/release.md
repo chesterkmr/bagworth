@@ -40,6 +40,8 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 `v0.0.20-alpha` goes out on the owner's order of 2026-12-29 with the light beam at every herb and vein and its new look (look 12.5 of `mark-gathering-nodes`), and what is open from the earlier versions, not yet confirmed in the game. The owner has seen the beam itself in v0.0.19-alpha, but not the radar.
 
+`v0.0.21-alpha` goes out on the owner's order of 2026-12-29 with the skill, a color and an arrow for the light beam and the places of GatherMate2 (looks 9.1 to 9.6 of `add-skill-to-beam`), and what is open from the earlier versions, not yet confirmed in the game.
+
 ## Blockers before the first release
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), tell `writer`, who decides whether README.md says it.

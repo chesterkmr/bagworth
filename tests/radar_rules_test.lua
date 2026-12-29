@@ -5,6 +5,9 @@
 
 require("jit").off() -- the game has none, and times and memory are taken here
 
+local standIns = dofile("tests/own_frames.lua")
+local measureMemory, measureTime = standIns.measureMemory, standIns.measureTime
+
 local ns = {}
 for _, file in ipairs({ "Gathering.lua", "RadarRules.lua" }) do assert(loadfile(file))("Baggregate", ns) end
 
@@ -249,26 +252,21 @@ do -- Time and memory with 5,000 places, as many as can be in an area where the 
   }) do
     choose(case[1], nil, case[2])
     expectEqual("rings of " .. name, #rings, 40)
-    local before = os.clock()
-    for _ = 1, 100 do ns.chooseRings(case[1], case[2], X, Y, 1, HERB, rings) end
-    local milliseconds = (os.clock() - before) * 10
+    local milliseconds = measureTime(function() ns.chooseRings(case[1], case[2], X, Y, 1, HERB, rings) end, 10)
     print(("%s: %.2f ms for the rings"):format(name, milliseconds))
     assert(milliseconds < case[3], "too slow")
   end
 
-  collectgarbage()
-  collectgarbage("stop")
-  local memory = collectgarbage("count")
   local cosine, sine, sum = math.cos(1), math.sin(1), 0
-  for frame = 1, 1000 do
-    for _, place in ipairs(rings) do
-      local right, up = ns.getRingSpot(place, X + frame / 100, Y, cosine, sine, 233.3)
-      sum = sum + (right or 0) + (up or 0)
+  expectEqual("memory that 1,000 frames leave behind", measureMemory(function()
+    for frame = 1, 1000 do
+      for _, place in ipairs(rings) do
+        local right, up = ns.getRingSpot(place, X + frame / 100, Y, cosine, sine, 233.3)
+        sum = sum + (right or 0) + (up or 0)
+      end
     end
-  end
-  for _ = 1, 10 do ns.chooseRings(places, matePlaces, X, Y, 1, HERB, rings) end
-  expectEqual("memory that 1,000 frames leave behind", collectgarbage("count") - memory, 0)
-  collectgarbage("restart")
+    for _ = 1, 10 do ns.chooseRings(places, matePlaces, X, Y, 1, HERB, rings) end
+  end), 0)
 end
 
 -- Where a ring stands

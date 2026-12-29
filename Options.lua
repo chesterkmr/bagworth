@@ -776,7 +776,8 @@ end
 
 local GATHERING_PAGE = "Gathering"
 local gatheringPage = createPage(GATHERING_PAGE, "BAGGREGATE_GATHERING_DEFAULTS",
-  "Beam, arrow and radar are turned off, and the beam is gold again. Your places are kept.",
+  "Beam, arrow and radar are turned off, and the beam is gold again. Your own color is forgotten. Your places are "
+    .. "kept.",
   function()
     ns.switchNearBeam(false)
     ns.switchArrow(false)
@@ -881,14 +882,15 @@ addSwitch(gatheringPage, "Herbs and ore nearby",
 addColors(gatheringPage, "Beam color",
   "Changes the color of the beam, its sign, its rays and its arrow. Gray light with a lock still means that your skill "
     .. "is too low.\n\n"
-    .. "The last square opens a palette for a color of your own. One that is too dark is made lighter.",
+    .. "The last square opens a palette for a color of your own. One that is too dark is made lighter. "
+    .. "Confirm it with Okay: a click outside cancels.",
   isWithoutBeam)
 addSwitch(gatheringPage, "Arrow to the beam",
   "Helps when a beam has come and you don't see it. If the herb or vein is behind you, an arrow beside your character "
-    .. "says so. If it's beside the screen, the sign of the beam stays at the edge.\n\n"
+    .. "can say so. If it's beside the screen, the sign of the beam can stay at the edge.\n\n"
     .. "Where you have gathered before, or where the addon GatherMate2 knows a place, the arrow points toward it, "
-    .. "until you are about 8 yards away. It goes after ten seconds or when you start gathering. Nothing points to "
-    .. "what is too hard for you.",
+    .. "until you are about 8 yards away. It doesn't point if two known places are close together. It goes after ten "
+    .. "seconds or when you start gathering. Nothing points to what is too hard for you.",
   function()
     local isBlocked = isWithoutBeam()
     return ns.isArrowOn(), not isBlocked and ns.isArrowBroken() and AFTER_ERROR or nil, isBlocked

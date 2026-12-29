@@ -587,6 +587,8 @@ do
   game.ranks[MINING][1] = 38
   local ODD = { name = { "", 38, {} }, rank = { "38", 38.5, 0 / 0, 1 / 0 }, modifier = { "5", 0.5, false },
     maxRank = { "75", 75.5, true } }
+  table.insert(ODD.rank, 0) -- nobody has a skill of 0
+  table.insert(ODD.rank, -1)
   for field, values in pairs(ODD) do
     values[#values + 1] = field == "name" and HIDDEN or world.HIDDEN_NUMBER
     for index = 0, #values do
@@ -650,6 +652,45 @@ for name, case in pairs({
   game = login(disk)
   game.pass(6)
   expectEqual(name .. ", after a login", see(game, TIN, ranks), TIN_READS)
+end
+
+do -- An update was loaded with /reload alone, so the game does not know its new files yet (reported): the beam is that
+  -- of v0.0.20-alpha, in the color of the player, and above all the settings go back.
+  local OLD_FILES = {
+    "Zones.lua", "Nodes.lua", "Gathering.lua", "UI.lua", "Signs.lua", "Beams.lua", "NearBeam.lua",
+  }
+  local disk = world.newDisk()
+  disk.saved = { nearBeam = true, beamArrow = true, beamColor = "own", ownBeamColor = "4fd0ff" }
+  local game = login(disk, { files = OLD_FILES })
+  local before = game.readSettings()
+  game.ranks = { [HERBALISM] = { 60, 75 }, [MINING] = { 60, 75 } }
+  game.pass(6)
+  assert(game.readSettings() ~= before, "without the new files nothing is borrowed")
+  game.isBehindCamera = true
+  for _, case in ipairs({
+    { TIN, "Tin Vein" }, { GROWN, "Peacebloom" }, { MAILBOX, "none" }, { COPPER, "Copper Vein" },
+  }) do
+    expectEqual("without the new files", see(game, case[1]), case[2])
+  end
+  game.ns.setBeamColor("own", 0, 0, 1)
+  game.ns.setBeamColor("green")
+  game.cast(2575, "Copper Vein")
+  game.pass(3)
+  game.loot({ 2770 }, "GameObject-0-6783-1-5-1731-00004D2F6B", false, true)
+  expectEqual("without the new files, saved places", #game.getSaved().places, 1)
+  game.startFight()
+  expectOffPlates("without the new files, a fight", game)
+  game.endFight()
+  expectEqual("without the new files, after a fight", read(game), "Copper Vein")
+  game.ns.switchArrow(true)
+  expectEqual("without the new files there is no arrow", game.ns.isArrowOn(), false)
+  game.ns.switchNearBeam(false)
+  expectEqual("without the new files, switched off", game.readSettings(), before)
+  expectEqual("without the new files, switched off, beam", read(game), "none")
+  game.ns.switchNearBeam(true)
+  game.pick(TIN)
+  game.logout()
+  expectEqual("without the new files, a logout", game.readSettings(), before)
 end
 
 -- "Learning from a refusal". The event is heard only while the beam stands on a node whose skill nobody knows.

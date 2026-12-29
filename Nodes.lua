@@ -6,6 +6,19 @@
 
 local _, ns = ...
 
+-- A new version may be loaded with /reload alone. By what is reported the game then takes the new text of the files
+-- that it knows, but finds the new ones only after a restart. Until then these stand in for what Arrow.lua,
+-- GatherMate.lua and BeamRules.lua have for other files: no arrow, no line about the skill and no places of
+-- GatherMate2. Otherwise a missing function could keep the borrowed settings of the beam from going back. The three
+-- files load after this one and write over them.
+local function returnFalse() return false end
+for _, name in ipairs({ "isArrowOn", "isArrowBroken", "switchArrow", "helpToBeam", "endHelp", "tellGathering",
+  "paintArrow", "judgeSkill", "getMateState" }) do
+  ns[name] = returnFalse
+end
+function ns.getMatePlaces() return {} end
+function ns.fitColor(red, green, blue) return red, green, blue, false end
+
 -- The professions by their numbers in the client's table SkillLine, build 71619: Herbalism, Mining and Fishing, each
 -- with the line that this client has below it. Others read the first number of each. Nobody has recorded that it is
 -- never the second, so both count.
@@ -66,7 +79,7 @@ function ns.getSkill(kind)
   local info = C_SkillInfo.GetSkillLineInfoByID(SKILL_LINES[kind])
   if not isPlain(info, "table") then return end
   local name, rank, bonus, most = read(info.name), info.rank, info.modifier, info.maxRank
-  if not (name and isWhole(rank) and isWhole(bonus) and isWhole(most)) then return end
+  if not (name and isWhole(rank) and rank >= 1 and isWhole(bonus) and isWhole(most)) then return end
   return { name = name, rank = rank, total = rank + bonus, isAtMaximum = rank >= most }
 end
 
@@ -132,8 +145,10 @@ local SECONDS_UNTIL_LOOT = 10 -- at most, from the start of gathering
 local SECONDS_OF_LINE = 30 -- as long as the game leaves the line in the water
 local SECONDS_OF_BOBBER = 2 -- how long the bobber may still be there after that
 local SECONDS_UNTIL_CATCH = 120 -- at most, after the player has pointed at a pool
+local SECONDS_TAKEN = 300 -- how long nothing is expected where the player has gathered
 
 local places = {} -- the list to search, from ns.openPlaces
+local taken = {} -- where the player has gathered lately: { kind, continent, x, y, time }, the newest at the end
 -- The casts of the player since the first herb or vein of the last 10 seconds, the newest at the end:
 -- { cast, time, kind, name }, without a name for every other spell. Only the newest counts, see getGathering.
 local casts = {}
@@ -154,12 +169,21 @@ function ns.getPlaces()
   return places
 end
 
+-- Returns where the player has gathered in the last five minutes, each with kind, continent, x and y, for the arrow to
+-- the beam. It is not saved. Only for reading.
+function ns.getTakenSpots()
+  while taken[1] and GetTime() - taken[1].time > SECONDS_TAKEN do table.remove(taken, 1) end
+  return taken
+end
+
 -- number: of the object, nil if it is not known
 local function remember(kind, name, number, spot)
   if type(BaggregateDB.places) ~= "table" then BaggregateDB.places = {} end
   ns.addPlace(BaggregateDB.places, places,
     { kind = kind, number = number or 0, continent = spot.continent, x = spot.x, y = spot.y, name = name })
   if number then kindsByNumber[number] = kind end
+  table.insert(ns.getTakenSpots(),
+    { kind = kind, continent = spot.continent, x = spot.x, y = spot.y, time = GetTime() })
   ns.drawOptions() -- the page Gathering shows how many there are
 end
 

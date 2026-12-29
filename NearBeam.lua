@@ -213,6 +213,7 @@ local function addSkill(node)
   local skill = needed and ns.getSkill(node.kind)
   if not skill then return end
   local line, isTooHard, pointColor = ns.judgeSkill(node.kind, needed, skill)
+  if not line then return end
   ns.drawSkill(line, isTooHard, pointColor)
   node.isTooHard = isTooHard
 end

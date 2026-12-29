@@ -77,23 +77,35 @@ local function isNear(place, x, y, continent)
   return place.continent == continent and (place.x - x) ^ 2 + (place.y - y) ^ 2 <= SEARCH_YARDS ^ 2
 end
 
+-- Whether the player has just gathered something of the same kind there, so that very likely nothing is there now.
+local function isTaken(place, taken)
+  for _, spot in ipairs(taken) do
+    if spot.kind == place.kind and ns.isOneSpot(spot, place) then return true end
+  end
+  return false
+end
+
 -- Returns the one place where the node of the beam very likely is, nil if none is known or if there are several.
 -- Places are one spot if each of them is within 10 yards of all others. Not for every frame: it goes over all places.
 -- places: those of the player, see Gathering.lua. The one that was saved last counts
 -- others: a second list, whose places count only without one of the player: { kind, mateNumber, continent, x, y }
+-- taken: where the player has gathered lately, see ns.getTakenSpots. What is known within 10 yards does not count
 -- node: { kind, number, name }, as from ns.readNode, and for the second list with mateNumber, nil if there is none
 -- x, y, continent: where the character is
-function ns.findSpot(places, others, node, x, y, continent)
+function ns.findSpot(places, others, taken, node, x, y, continent)
   for index = #found, 1, -1 do found[index] = nil end
   for _, place in ipairs(others) do
-    if place.kind == node.kind and place.mateNumber == node.mateNumber and isNear(place, x, y, continent) then
+    if place.kind == node.kind and place.mateNumber == node.mateNumber and isNear(place, x, y, continent)
+      and not isTaken(place, taken) then
       table.insert(found, place)
     end
   end
   for _, place in ipairs(places) do
     -- One kind can have several numbers, and after a change of the game's language only the number is the same.
     local isSame = place.name == node.name or place.number ~= 0 and place.number == node.number
-    if isSame and place.kind == node.kind and isNear(place, x, y, continent) then table.insert(found, place) end
+    if isSame and place.kind == node.kind and isNear(place, x, y, continent) and not isTaken(place, taken) then
+      table.insert(found, place)
+    end
   end
   for index, place in ipairs(found) do
     for other = index + 1, #found do

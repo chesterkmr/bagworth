@@ -172,21 +172,35 @@ for name, case in pairs({
   local places = {}
   for index, values in ipairs(case[1]) do places[index] = newPlace(values) end
   local node = { kind = "ore", number = 1731, name = C }
-  local spot = ns.findSpot(places, {}, node, 1000, 2000, 1)
+  local spot = ns.findSpot(places, {}, {}, node, 1000, 2000, 1)
   expectEqual("the spot, " .. name, spot, case[2] and places[case[2]] or nil)
-  expectEqual("the spot once more, " .. name, ns.findSpot(places, {}, node, 1000, 2000, 1), spot)
+  expectEqual("the spot once more, " .. name, ns.findSpot(places, {}, {}, node, 1000, 2000, 1), spot)
 end
 do -- Hidden from us: the name of the node, or where the character is. And a second list, which counts after the first
   local place, nameless = newPlace(near(13, 0)), { kind = "ore", number = 1731 }
-  expectEqual("the name of the node is hidden", ns.findSpot({ place }, {}, nameless, 1000, 2000, 1), place)
+  expectEqual("the name of the node is hidden", ns.findSpot({ place }, {}, {}, nameless, 1000, 2000, 1), place)
   local mine, other = newPlace(near(13, 0)), { kind = "ore", mateNumber = 201, continent = 1, x = 1012, y = 2001 }
   local node = { kind = "ore", number = 1731, name = C, mateNumber = 201 }
-  expectEqual("only a place of the second list", ns.findSpot({}, { other }, node, 1000, 2000, 1), other)
-  expectEqual("the own one counts", ns.findSpot({ mine }, { other }, node, 1000, 2000, 1), mine)
+  expectEqual("only a place of the second list", ns.findSpot({}, { other }, {}, node, 1000, 2000, 1), other)
+  expectEqual("the own one counts", ns.findSpot({ mine }, { other }, {}, node, 1000, 2000, 1), mine)
   other.x = 990
-  expectEqual("one of each at two spots", ns.findSpot({ mine }, { other }, node, 1000, 2000, 1), nil)
+  expectEqual("one of each at two spots", ns.findSpot({ mine }, { other }, {}, node, 1000, 2000, 1), nil)
   node.mateNumber = 202
-  expectEqual("another node of the second list", ns.findSpot({ mine }, { other }, node, 1000, 2000, 1), mine)
+  expectEqual("another node of the second list", ns.findSpot({ mine }, { other }, {}, node, 1000, 2000, 1), mine)
+
+  -- What the player has taken lately: nothing within 10 yards of it counts, in neither list.
+  node.mateNumber = 201
+  local function find(taken) return ns.findSpot({ mine }, { other }, { taken }, node, 1000, 2000, 1) end
+  local function newTaken(north, kind, continent)
+    return { kind = kind or "ore", continent = continent or 1, x = 1000 + north, y = 2000 }
+  end
+  expectEqual("the own place was taken", find(newTaken(23)), other)
+  expectEqual("one 10.1 yards beside it was taken", find(newTaken(23.1)), nil)
+  expectEqual("the one of the second list was taken", find(newTaken(-10)), mine)
+  expectEqual("a herb was taken there", find(newTaken(23, "herb")), nil)
+  expectEqual("one on another continent was taken", find(newTaken(23, "ore", 0)), nil)
+  expectEqual("both were taken", ns.findSpot({ mine }, { other }, { newTaken(-10), newTaken(13) }, node, 1000, 2000, 1),
+    nil)
 end
 
 -- The way there, for each direction in which the character looks. Up is where it looks, and north is 0.

@@ -4,8 +4,8 @@
 -- it, whatever the game answers.
 -- Sizes are written out here from the build-sheet.md of add-skill-to-beam and never read from the addon.
 
-local jit = require("jit")
 local world = dofile("tests/world.lua")
+local measureMemory = dofile("tests/own_frames.lua").measureMemory
 
 local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s:\nexpected %s\ngot %s"):format(name, tostring(expected), tostring(actual)))
@@ -251,6 +251,60 @@ do -- "Gathering" and "Too hard" beside a known place, another node, and a place
   expectEqual("the next beam knows both", readArrow(game), "none")
 end
 
+-- What was gathered a moment ago is no help for five minutes: nothing can be there. That goes for the player's own
+-- place and for those of GatherMate2 within 10 yards of it, but not for another kind.
+local function gather(game, node, spell)
+  pick(game, node)
+  game.cast(spell or 2575, node.name)
+  game.pass(3.2)
+  game.pick(nil)
+  game.loot({ 2770 }, ("GameObject-0-6783-1-5-%d-00004D2F6B"):format(node.id), false, true)
+end
+
+do
+  local game = start()
+  gather(game, COPPER)
+  expectEqual("the vein was saved", #game.ns.getPlaces(), 1)
+  pick(game, COPPER) -- the next one, 14 yards ahead
+  for _ = 1, 20 do
+    expectEqual("on the way to the next vein", readArrow(game), "none")
+    move(game, 0.7)
+    game.pass(0.1)
+  end
+  pick(game, COPPER, true)
+  expectEqual("the next vein is behind the camera", readArrow(game), "Behind you")
+  addPlace(game, COPPER, 13)
+  pick(game, COPPER)
+  expectEqual("the next vein is known, beside the one that was taken", readArrow(game), "90")
+
+  game = start()
+  addPlace(game, COPPER, 3, 5) -- saved long ago, and it takes the turn of the old place
+  gather(game, COPPER)
+  move(game, -13)
+  game.pass(290)
+  pick(game, COPPER)
+  expectEqual("almost five minutes later", readArrow(game), "none")
+  game.pass(11)
+  pick(game, COPPER)
+  expectEqual("after five minutes", readArrow(game), "90")
+
+  game = start()
+  addPlace(game, COPPER, 5)
+  gather(game, PEACEBLOOM, 2366)
+  move(game, -8)
+  pick(game, COPPER)
+  expectEqual("a herb was picked beside a known vein", readArrow(game), "90")
+
+  -- It counts for this session alone.
+  game = start()
+  gather(game, COPPER)
+  local places = game.getSaved().places
+  game = start({ places = places })
+  move(game, -13)
+  pick(game, COPPER)
+  expectEqual("after /reload", readArrow(game), "90")
+end
+
 -- "The game does not tell" the place or the direction, for some frames or from the beginning, hidden or an error
 for name, case in pairs({
   ["no place"] = { function(game) game.position = nil end },
@@ -348,6 +402,18 @@ for name, case in pairs({ -- its places, those of the player, the node, and wher
     for _, count in pairs(game.mate.counts) do questions = questions - count end
     expectEqual(name .. ", questions to GatherMate2 in 50 frames", questions, 0)
   end
+end
+
+do -- A place of GatherMate2 close to what was taken a moment ago does not count either.
+  local game = startWithMate({ { COPPER, 9 }, { COPPER, -14 } })
+  move(game, 0, 4)
+  gather(game, COPPER)
+  move(game, -13)
+  pick(game, COPPER)
+  expectEqual("GatherMate2 knows the vein that was taken, and the next one", readArrow(game), "none") -- 4 yards away
+  move(game, 13)
+  pick(game, COPPER)
+  expectEqual("GatherMate2 knows the next vein", readArrow(game), "286")
 end
 
 do -- "GatherMate2 is switched off", "Another zone", and a node of which the game hides the name
@@ -481,6 +547,15 @@ do -- "Too hard": no arrow and no sign at the edge, and both as soon as the miss
   expectEqual("the missing point", readArrow(game), "Behind you")
   game.turnCamera(false)
   assert(readEdge(game), "no sign at the edge after the missing point")
+  -- The point comes after the ten seconds: no arrow, not even for a moment.
+  game.ranks = { [MINING] = { 64, 75 } }
+  pick(game, TIN, true)
+  game.pass(60)
+  game.learn(MINING, 65, 75)
+  expectEqual("the missing point after a minute", readArrow(game), "none")
+  game.pass(0.1)
+  expectEqual("the missing point after a minute, the next frame", readArrow(game), "none")
+  expectNothingRuns("the missing point after a minute", game)
   -- A refusal tells that a node is too hard, whose skill nobody knew.
   game.ranks = { [HERBALISM] = { 20, 75 } }
   pick(game, { name = "Peacebloom", id = 657382 }, true)
@@ -642,6 +717,40 @@ do -- It fades in and out in 0.2 seconds, and is not there for a moment after it
   end)(), 1)
 end
 
+-- The player hides the whole interface, with the game's key. The arrow is gone, whether motions go on meanwhile or not,
+-- and with the interface it comes back only if it still has something to say.
+for _, movesHidden in ipairs({ false, true }) do
+  for name, case in pairs({
+    ["the beam goes meanwhile"] = { function(game) game.pick(nil) end, "none" },
+    ["a fight meanwhile"] = { function(game) game.startFight() end, "none" },
+    ["the player begins to gather meanwhile"] = { function(game) game.cast(2576, "Copper Vein") end, "none" },
+    ["the ten seconds end meanwhile"] = { function(game) game.pass(10) end, "none" },
+    ["nothing happens meanwhile"] = { function() end, "Behind you" },
+    ["the next beam comes meanwhile"] = { function(game) pick(game, PEACEBLOOM, true) end, "Behind you" },
+    ["it was fading already"] = { function() end, "none", before = function(game) game.pick(nil) game.pass(0.1) end },
+    ["there was none before"] = { function(game) pick(game, COPPER, true) end, "Behind you",
+      before = function(game) game.pick(nil) game.pass(1) end },
+  }) do
+    local at = name .. (movesHidden and ", motions go on" or ", motions wait")
+    local game = start()
+    game.movesHidden = movesHidden
+    pick(game, COPPER, true)
+    game.pass(1)
+    if case.before then case.before(game) end
+    game.uiParent:Hide()
+    game.pass(1)
+    case[1](game)
+    game.pass(1)
+    game.uiParent:Show()
+    expectEqual(at .. ", the interface is back", readArrow(game), "none")
+    for _ = 1, 5 do
+      game.pass(0.1)
+      expectEqual(at .. ", some frames later", readArrow(game), case[2])
+    end
+    if case[2] == "none" then expectNothingRuns(at, game) end
+  end
+end
+
 -- "The sign at the edge of the screen". If the game holds it there, and if it does not
 
 for _, isHeld in ipairs({ true, false }) do
@@ -778,16 +887,7 @@ local function measureFrames(game, frames, between)
     end
   end
   run(10)
-  jit.off() -- compiled code counts as memory too
-  jit.flush()
-  collectgarbage("collect")
-  collectgarbage("stop")
-  local before = collectgarbage("count")
-  run(frames)
-  local made = collectgarbage("count") - before
-  collectgarbage("restart")
-  jit.on()
-  return made
+  return measureMemory(function() run(frames) end)
 end
 
 do

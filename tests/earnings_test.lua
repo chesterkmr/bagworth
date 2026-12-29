@@ -1465,14 +1465,12 @@ do -- how long 20,000 messages take, with a full list and with items that wait
   for _ = 1, 1000 do ns.addCoins(session, 1, false, 1700000600) end
   for _, link in ipairs({ "letter", "map", "key" }) do ns.addItem(session, link, 1, 1700000600) end
   local getPrice = lookup({ [CLOTH] = 63 })
-  local began = os.clock()
-  for _ = 1, 10000 do
+  local milliseconds = standIns.measureTime(function()
     ns.addCoins(session, 1, false, 1700000600)
     ns.addItem(session, CLOTH, 2, 1700000600)
     ns.countWaiting(session, getPrice)
-  end
-  local seconds = os.clock() - began
-  assert(seconds < 2, ("20,000 messages take %.2f seconds"):format(seconds))
+  end, 1000)
+  assert(milliseconds < 0.2, ("two messages take %.2f ms"):format(milliseconds))
   expectEqual("20,000 messages, coins", session.coins, 11000)
   expectEqual("20,000 messages, items", session.items, 1260000)
 end

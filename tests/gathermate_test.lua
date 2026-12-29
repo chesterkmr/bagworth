@@ -3,9 +3,11 @@
 -- asked, and above all that nothing which it does or lacks gets out of that file. With the world of tests/world.lua,
 -- where every place of it is made up.
 
-local jit = require("jit")
-jit.off() -- the game has none, and times and memory are taken here
+require("jit").off() -- the game has none, and times and memory are taken here
+
 local world = dofile("tests/world.lua")
+local standIns = dofile("tests/own_frames.lua")
+local measureMemory, measureTime = standIns.measureMemory, standIns.measureTime
 local HIDDEN, HIDDEN_NUMBER = world.HIDDEN, world.HIDDEN_NUMBER
 
 local function expectEqual(name, actual, expected)
@@ -310,8 +312,8 @@ do -- An error of the game about the map of the character
   expectEqual("the map is told again", read(game), ALL)
 end
 
--- What a large zone costs: 3,000 places, 1,000 of each kind. On average, because the clock counts only whole
--- milliseconds here. The game's Lua is somewhat slower, and its tables are larger.
+-- What a large zone costs: 3,000 places, 1,000 of each kind. The game's Lua is somewhat slower, and its tables are
+-- larger.
 do
   local game = start()
   for _, kind in ipairs({ "Herb Gathering", "Mining", "Fishing" }) do
@@ -319,19 +321,18 @@ do
     for index = 1, 1000 do list[index] = { index * 7 % 1000 / 1000, index * 13 % 997 / 997, LEAF + index % 40 } end
     game.mate.zones[HOME][kind], game.mate.zones[OTHER][kind] = list, list
   end
-  local function measure(prepare)
-    local RUNS, time, made = 60, 0, 0
-    for _ = 1, RUNS do
+  -- prepare: what changes in the game before each question. runs: as for measureTime
+  local function measure(prepare, runs)
+    local count
+    local function ask() count = #game.ns.getMatePlaces() end
+    local time = measureTime(function()
       prepare()
-      collectgarbage("collect")
-      collectgarbage("stop")
-      local before, from = collectgarbage("count"), os.clock()
-      local count = #game.ns.getMatePlaces()
-      time, made = time + (os.clock() - from) * 1000, collectgarbage("count") - before
-      collectgarbage("restart")
-      expectEqual("places of a large zone", count, 3000)
-    end
-    return time / RUNS, made
+      ask()
+    end, runs)
+    prepare()
+    local made = measureMemory(ask)
+    expectEqual("places of a large zone", count, 3000)
+    return time, made
   end
   local maps = { HOME, OTHER, 7005 }
   game.maps[7005], game.mate.zones[7005] = game.maps[HOME], game.mate.zones[HOME]
@@ -339,9 +340,9 @@ do
   local newTime, newMemory = measure(function() -- three zones in turn, so that none of them is known any more
     turn = turn % 3 + 1
     game.zoneMap = maps[turn]
-  end)
-  local againTime, againMemory = measure(function() game.pass(60.1) end)
-  local heldTime, heldMemory = measure(function() end)
+  end, 5)
+  local againTime, againMemory = measure(function() game.now = game.now + 61 end, 20)
+  local heldTime, heldMemory = measure(function() end, 1000)
   assert(newTime < 10, ("a new zone takes %.1f ms"):format(newTime))
   assert(againTime < 10 and againMemory < newMemory / 5, ("the same zone after a minute: %.1f ms, %.0f KB"):format(
     againTime, againMemory))

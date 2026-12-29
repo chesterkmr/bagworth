@@ -103,6 +103,12 @@ local function createArrow()
   arrow.comes, arrow.goes = createFade(0, 1), createFade(1, 0)
   arrow.goes:SetToFinalAlpha(true) -- or it would be there again for a moment, until the next line hides it
   arrow.goes:SetScript("OnFinished", function() arrow:Hide() end)
+  -- Also when the player hides the whole interface. Then nothing tells that the fading ever comes to its end, so the
+  -- arrow is gone at once. With the interface it comes back only if follow still wants it.
+  arrow:SetScript("OnHide", function()
+    arrow:Hide()
+    shown = nil
+  end)
   ns.paintArrow()
 end
 
@@ -136,41 +142,36 @@ local function askWay()
   if direction then return ns.getWay(spot, x, y, direction) end
 end
 
-local tick -- a function, see below
-
 -- Brings the arrow up to date. It runs in every frame while there is one, so it makes no table, no text and no
 -- function, and it asks for place and direction only while a spot is known and the ten seconds go on.
 local function follow()
+  facts.seconds = GetTime() - startedAt
   local isOver, angle = ns.isArrowOver(facts), nil
   facts.yards = nil
   if spot and not isOver then facts.yards, angle = run("place", askWay) end
   local which = ns.chooseArrow(facts)
+  local needsClock = not isOver and (which ~= nil or spot ~= nil)
+  if not UIParent:IsVisible() then which = nil end -- the clock runs again as soon as the interface is back
   if which ~= shown then show(which) end
   if which == "place" then turn(angle) end
 
-  local needsClock = not isOver and (which ~= nil or spot ~= nil)
   if needsClock and not clock then
     clock = CreateFrame("Frame", nil, UIParent)
-    clock:SetScript("OnUpdate", function() run("arrow", tick) end)
+    clock:SetScript("OnUpdate", function() run("arrow", follow) end)
   end
   if clock then clock:SetShown(needsClock) end
-end
-
-function tick()
-  facts.seconds = GetTime() - startedAt
-  follow()
 end
 
 local function findSpot()
   local x, y, continent = ns.getPosition()
   if not x then return end
   node.mateNumber = ns.getMateNumber(node.kind, node.name)
-  return ns.findSpot(ns.getPlaces(), ns.getMatePlaces(), node, x, y, continent)
+  return ns.findSpot(ns.getPlaces(), ns.getMatePlaces(), ns.getTakenSpots(), node, x, y, continent)
 end
 
 -- The ten seconds begin.
 local function restart()
-  startedAt, facts.seconds = GetTime(), 0
+  startedAt = GetTime()
   spot = run("place", findSpot)
 end
 
