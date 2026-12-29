@@ -1,6 +1,7 @@
 -- Draws the light beam that marks a herb or an ore vein in the world, the full beam: it stands on the plant or vein
 -- right by the player, with a ring on the ground, its name below it, and rays if it can give a rare find. Also the same
--- beam and the rays as they stand on the page Gathering of the options, where nothing of them moves.
+-- beam and the rays as they stand on the page Gathering of the options, where nothing of them moves, and for the radar
+-- its sign and the rays around a place.
 -- What gets a beam and when is decided in NearBeam.lua. This file only asks the game for frames and for the time.
 --
 -- The full beam hangs on a nameplate of the game. Never ask the plate, the beam on it or any part of the beam for an
@@ -25,6 +26,7 @@ local SIGN_EDGE, SIGN_SIZE, SIGN_DISC, SIGN_PICTURE = 24.4, 22, 18.8, 14 -- each
 local TEXT_BELOW_FOOT = 20
 local RAY_LENGTH, RAY_WIDTH = 46, 13
 local RAY_ANGLES = { 0, 45, 135, 180 } -- in degrees, 0 is right and 90 up, where the column is
+local ALL_ANGLES = { 0, 45, 90, 135, 180, 225, 270, 315 }
 local STRIP_HEIGHT, STRIP_ALPHA, STRIP_END = 18, 0.68, 18 -- behind the text. The first grows with it
 
 -- The light of a column and of a ray, from below to above. The black below the gold keeps it visible on snow and sky.
@@ -41,11 +43,16 @@ local RAY = { -- widths as parts of that of the ray
   { alpha = 0.95, width = 0.42, color = WHITE },
 }
 
-local PICTURES = { herb = "Mobile-Herbalism", ore = "Mobile-Mining" }
+local PLACE_RAY = { -- around a place on the radar. White, because gold means there that something is there now
+  { alpha = 0.5, width = 1.6, color = BLACK },
+  { alpha = 0.95, width = 1, color = WHITE },
+}
+local PLACE_RAY_LENGTH, PLACE_RAY_WIDTH, PLACE_RAY_START = 24, 10, 12
+
+local PICTURES = { herb = "Mobile-Herbalism", ore = "Mobile-Mining", pool = "Mobile-Fishing" }
 
 -- On the page of the options
 local GAME_ICON, GAME_ICON_SIZE = "Cursor_GatherHerbs_32", 24 -- what the game shows over a herb
-local SAMPLE_ANGLES = { 0, 45, 90, 135, 180, 225, 270, 315 }
 local SAMPLE_RAY_LENGTH, SAMPLE_RAY_WIDTH, SAMPLE_SIGN_SIZE = 10, 3, 9
 
 local GROW_SECONDS, OPEN_SECONDS, OPEN_DELAY = 0.3, 0.3, 0.15
@@ -64,7 +71,7 @@ local function createFrame(parent)
   return frame
 end
 
--- Returns the three pictures that lie in each other. lights: COLUMN or RAY
+-- Returns the pictures that lie in each other. lights: COLUMN, RAY or PLACE_RAY
 local function createLight(frame, layer, lights)
   local textures = {}
   for index, light in ipairs(lights) do
@@ -85,11 +92,11 @@ local function addMotion(group, kind, seconds, delay)
   return motion
 end
 
--- Returns a frame with rays around its middle. count: how many it can show at most
-local function createStar(parent, count)
+-- Returns a frame with rays around its middle. count: how many it can show at most. lights: RAY or PLACE_RAY
+local function createStar(parent, count, layer, lights)
   local star = createFrame(parent)
-  star.rays = {}
-  for index = 1, count do star.rays[index] = createLight(star, "BACKGROUND", RAY) end
+  star.rays, star.lights = {}, lights
+  for index = 1, count do star.rays[index] = createLight(star, layer, lights) end
   return star
 end
 
@@ -108,16 +115,18 @@ local function addOpening(star)
 end
 
 -- Sets every ray each time, also those that are not needed, because the star may have shown others before.
--- angles: list of degrees, 0 is right and 90 up. length: from the middle of the star. width: of the gold in a ray
-local function drawStar(star, angles, length, width)
+-- angles: list of degrees, 0 is right and 90 up. length: of a ray. width: of the gold or the white in it
+-- start: how far from the middle of the star the rays begin
+local function drawStar(star, angles, length, width, start)
   for index, ray in ipairs(star.rays) do
     local angle = angles[index] and math.rad(angles[index])
     for layer, texture in ipairs(ray) do
       texture:SetShown(angle ~= nil)
       if angle then
-        -- The foot of the picture lies in the middle of the star, and its top points outward.
-        texture:SetSize(width * RAY[layer].width, length)
-        texture:SetPoint("CENTER", star, "CENTER", math.cos(angle) * length / 2, math.sin(angle) * length / 2)
+        -- The foot of the picture lies towards the middle of the star, and its top points outward.
+        local distance = start + length / 2
+        texture:SetSize(width * star.lights[layer].width, length)
+        texture:SetPoint("CENTER", star, "CENTER", math.cos(angle) * distance, math.sin(angle) * distance)
         texture:SetRotation(angle - math.pi / 2)
       end
     end
@@ -210,7 +219,7 @@ local function createFullBeam()
   beam:SetIgnoreParentAlpha(true) -- the game fades its plates
   beam:SetIgnoreParentScale(true) -- and gives them a scale of their own
 
-  beam.star = createStar(beam, #RAY_ANGLES)
+  beam.star = createStar(beam, #RAY_ANGLES, "BACKGROUND", RAY)
   beam.star:SetPoint("CENTER", beam, "CENTER", 0, SIGN_ABOVE_FOOT)
   addOpening(beam.star)
 
@@ -257,7 +266,7 @@ function ns.drawFullBeam(plate, node, needsSign, isAfterFight)
   local factor = UIParent:GetHeight() / SCREEN_HEIGHT
   for _, part in ipairs({ beam.star, beam.column, beam.ground }) do part:SetScale(factor) end
 
-  drawStar(beam.star, node.hasRareFind and RAY_ANGLES or {}, RAY_LENGTH, RAY_WIDTH)
+  drawStar(beam.star, node.hasRareFind and RAY_ANGLES or {}, RAY_LENGTH, RAY_WIDTH, 0)
   beam.sign:SetShown(needsSign)
   beam.sign.picture:SetAtlas(PICTURES[node.kind])
   beam.label:SetPoint("TOP", beam.rest, "CENTER", 0, -TEXT_BELOW_FOOT * factor)
@@ -277,6 +286,22 @@ function ns.hideFullBeam()
   fullBeam:Hide()
   fullBeam:ClearAllPoints()
   fullBeam:SetParent(UIParent)
+end
+
+-- For the radar. Its parts keep to the level of their parent, as those of the beam do.
+
+-- Returns the sign of the beam, and drawKind, which gives it the picture of a kind.
+function ns.createKindSign(parent)
+  local sign = createSign(parent)
+  return sign, function(kind) sign.picture:SetAtlas(PICTURES[kind]) end
+end
+
+-- Returns a frame with eight rays around its middle, below everything on the layer ARTWORK. They never change.
+function ns.createPlaceRays(parent)
+  local star = createStar(parent, #ALL_ANGLES, "BORDER", PLACE_RAY)
+  star:SetPoint("CENTER", parent, "CENTER", 0, 0)
+  drawStar(star, ALL_ANGLES, PLACE_RAY_LENGTH, PLACE_RAY_WIDTH, PLACE_RAY_START)
+  return star
 end
 
 -- For the options. Each returns a frame whose middle counts for its place, and neither ever moves nor changes.
@@ -305,9 +330,9 @@ end
 -- A small sign with rays on all sides
 function ns.createRaysSample(parent)
   local sample = createSample(parent)
-  local star = createStar(sample, #SAMPLE_ANGLES)
+  local star = createStar(sample, #ALL_ANGLES, "BACKGROUND", RAY)
   star:SetPoint("CENTER", sample, "CENTER", 0, 0)
-  drawStar(star, SAMPLE_ANGLES, SAMPLE_RAY_LENGTH, SAMPLE_RAY_WIDTH)
+  drawStar(star, ALL_ANGLES, SAMPLE_RAY_LENGTH, SAMPLE_RAY_WIDTH, 0)
   local sign = createSign(sample)
   sign:SetPoint("CENTER", sample, "CENTER", 0, 0)
   sign:SetScale(SAMPLE_SIGN_SIZE / SIGN_SIZE)

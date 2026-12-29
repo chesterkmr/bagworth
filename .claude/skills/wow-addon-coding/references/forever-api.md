@@ -53,6 +53,8 @@ After a loading screen the client loads all bags in one frame, with one `BAG_UPD
 | `PLAYER_LOGIN` | none. Once at a login and once at a reload. Recorded in the same frame as the first `PLAYER_ENTERING_WORLD`, right before it (`github.com/DomenikIrrgang/wowlua`, `crates/wowlua-engine/data/camelot-login.txt:306, 308`, `camelot-reload.txt:246, 248`, build 70425) | `Docs/SystemDocumentation.lua:153` |
 | `PLAYER_REGEN_DISABLED`, `PLAYER_REGEN_ENABLED` | none. A fight begins and ends. Not recorded: that `InCombatLockdown()` is still false at the first and false again at the second. `NearBeam.lua` also keeps what the first one said | `Docs/UnitDocumentation.lua:3887, 3893` |
 | `PLAYER_DEAD`, `PLAYER_ALIVE`, `PLAYER_UNGHOST` | none. Inferred: the second also comes when the ghost leaves the body, so ask `UnitIsDeadOrGhost` | `Docs/DeathInfoDocumentation.lua:131, 125, 147` |
+| `PLAYER_UPDATE_RESTING` | none. Into a town or an inn, or out of it. Ask `IsResting()` | `Docs/UnitDocumentation.lua:3992`, `Docs/PlayerScriptDocumentation.lua:1471` |
+| `UI_SCALE_CHANGED`, `DISPLAY_SIZE_CHANGED` | none. Another size of the interface, or of the screen | `Docs/UIManagerDocumentation.lua:91`, `Docs/VideoDocumentation.lua:137` |
 | `PLAYER_CONTROL_GAINED` | none. Inferred: also at the end of a flight | `Docs/LossOfControlDocumentation.lua:134` |
 | `SKILL_LINES_CHANGED` | none. A profession or its skill has changed. It comes often | `Docs/SkillInfoDocumentation.lua:105` |
 | `CVAR_UPDATE` | `eventName, value`: the name of a setting, whose capital letters can differ from ours. See "Settings of the game" | `Docs/ConsoleDocumentation.lua:176` |
@@ -283,6 +285,8 @@ Only `RadarMap.lua` touches it. Read in the source of build 71619 on 2026-12-28,
 | `MinimapCluster:GetSettingValue(Enum.EditModeMinimapSetting.IconScale)` | That size as the player has it in Edit Mode, 50 to 200 percent, 0 before Edit Mode has its data. The function only reads | `Blizzard_EditMode/Shared/EditModeSystemTemplates.lua:483-502`, `EditModeSettingDisplayInfo.lua:155-166` |
 | `C_Minimap.GetTrackingFilter(index)`, `SetTracking(index, on)` | The filter for the areas of quests has `filterID` `Enum.MinimapTrackingFilter.QuestPOIs`, 0x10000. It is on by default, and the game's menu always keeps it on | `Docs/MinimapDocumentation.lua:88, 234`, `Blizzard_Minimap/Camelot/MinimapConstants.lua:3-6`, client dump `CVars.lua:1056` |
 | `C_Minimap.ShouldUseHybridMinimap()` | The game then lays another map over this one | `Docs/MinimapDocumentation.lua:245`, MM:236 |
+| `C_Minimap.GetViewRadius()` | Yards from the middle of the map to its edge. At zoom 0 they are 233.3 outside and 150 inside, whatever the size of the map (measured, `github.com/Spotnick2/NodeRadar`) | `Docs/MinimapDocumentation.lua:127` |
+| `EditModeManagerFrame:IsEditModeActive()` | nil until Edit Mode was open once. Already true at "EditMode.Enter" of `EventRegistry`, and false at "EditMode.Exit". It only reads | `Blizzard_EditMode/Shared/EditModeManager.lua:98-106, 116-126, 149` |
 | `IsIndoors()` | | `Docs/PlayerScriptDocumentation.lua:1342` |
 | `geterrorhandler()` | The function that gets the errors of all addons | client dump, `GlobalAPI.lua:6886` |
 
@@ -602,6 +606,7 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That the end of one fishing line comes before the start of the next when the player casts again at once. If not, the bobber could count as a pool. See look 9.6 of `mark-gathering-nodes`.
 - That the ground of the map is gone at alpha 0 while it is large, and that one step of the zoom draws it anew. See look 12.1 of `mark-gathering-nodes`.
 - That a frame loses the mouse at once when its mouse is switched off below the pointer, so that no tooltip of the map stays. See look 12.4 of `mark-gathering-nodes`.
+- That dots and rings of the radar lie on each other, also while the character runs and turns: the map turns by itself, and our rings follow `GetPlayerFacing()`. See look 12.2 of `mark-gathering-nodes`.
 - What makes `MinimapCluster` protected, and whether the button with the name of the zone is so too. Then the small map could go on turning until the end of a fight, if `PLAYER_REGEN_DISABLED` comes after the lockdown.
 - That the filter for the areas of quests reads as set right after `SetTracking`, and that its event comes for a filter too.
 

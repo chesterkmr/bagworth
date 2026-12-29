@@ -526,6 +526,13 @@ local function addMinimap(game, globals, disk, uiParent, after)
     end
     if hasGap then after(0.1, change) else change() end
   end
+  -- Docs/MinimapDocumentation.lua:127. Yards from the middle to the edge. Measured for the first zoom of each kind, and
+  -- it does not depend on the size of the map. The others are assumed: the addon always has the first one.
+  globals.C_Minimap.GetViewRadius = function()
+    return game.callMap("GetViewRadius", function()
+      return (kind == "inside" and 150 or 233.3) * (1 - getZoom() / 7)
+    end)
+  end
   function game.zoom(level) -- the player, with the wheel or a key
     if level == getZoom() then return end
     settings[ZOOMS[kind]] = tostring(level)
@@ -602,10 +609,19 @@ local function addMinimap(game, globals, disk, uiParent, after)
       end
     end
   end
+  -- EM EditModeManager.lua:98-106, 116-126, 149. Each listener runs on its own, also if one raises an error
+  -- (Blizzard_SharedXMLBase/CallbackRegistry.lua:184-214).
+  local isEditing -- nil until the first time, as in the game
+  globals.EditModeManagerFrame = strict("EditModeManagerFrame", {
+    IsEditModeActive = function() return game.callMap("IsEditModeActive", function() return isEditing end) end,
+  })
   function game.openEditMode()
-    -- EM EditModeManager.lua:98-106. Each listener runs on its own, also if one raises an error
-    -- (Blizzard_SharedXMLBase/CallbackRegistry.lua:184-214).
+    isEditing = true
     globals.EventRegistry:TriggerEvent("EditMode.Enter")
+  end
+  function game.closeEditMode()
+    isEditing = false
+    globals.EventRegistry:TriggerEvent("EditMode.Exit")
   end
 
   globals.Minimap, globals.MinimapCluster, globals.MinimapBackdrop, globals.QueueStatusButton = map, cluster, backdrop,
@@ -950,6 +966,7 @@ function world.login(disk, character)
     InCombatLockdown = function() return game.isInFight end,
     UnitIsDeadOrGhost = function(unit) assert(unit == "player") return game.isDead or false end,
     UnitOnTaxi = function(unit) assert(unit == "player") return game.isFlying or false end,
+    IsResting = function() return game.isResting or false end, -- PlayerScriptDocumentation.lua:1471
     GetInstanceInfo = function()
       if game.instance then return unpack(game.instance) end
       return "Kalimdor", "none"
@@ -1040,13 +1057,22 @@ function world.login(disk, character)
     end
     game.checkMistakes()
   end
-  -- Lets time pass, in steps of a tenth of a second
+  -- One frame of the game, in which no time passes. OnUpdate runs only for what can be seen.
+  function game.drawFrame()
+    for index = 1, #created do
+      local frame = created[index]
+      if frame.scripts.OnUpdate and frame:IsVisible() then frame.scripts.OnUpdate(frame, 0) end
+    end
+    game.checkMistakes()
+  end
+  -- Lets time pass, in steps of a tenth of a second, each with one frame
   function game.pass(seconds)
     for _ = 1, math.floor(seconds * 10 + 0.5) do
       game.now = game.now + 0.1
       callBack()
       endMotions()
       game.checkMistakes()
+      game.drawFrame()
     end
   end
   function game.setTextScale(scale)

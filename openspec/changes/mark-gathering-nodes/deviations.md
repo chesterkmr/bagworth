@@ -22,3 +22,11 @@ Written by `coder`, group by group. `planner` works it into the plan before the 
 **New limit, for assumption 7:** if the event about a fight comes after the lockdown and the button with the name of the zone is protected, the small map goes on turning until the fight is over.
 
 **Accepted:** the character counts as inside up to 0.1 seconds before the map changes. If the radar opens or closes in exactly that moment, a zoom can end up on the wrong side of the door.
+
+## Group 8
+
+12. **Decision 18, "What is tracked is read only at `MINIMAP_UPDATE_TRACKING` and after the login".** Also after every other loading screen, and when the switch is turned on, because nothing is heard while it is off. The professions are asked for at each look, so they need no event.
+13. **Decision 18, the ticker "while ... something is still owed".** `Radar.lua` looks each second only while its switch is on. What is still owed `RadarMap.lua` gives back with looks of its own (10).
+14. **Decision 14, "Every handler".** The end of a loading screen does not go through the `pcall`. It is the one event that is heard while the switch is off, and it only notes the time.
+
+**Limit:** if another addon takes the minimap while the radar is open, our rings stay for up to a second, until the next look.

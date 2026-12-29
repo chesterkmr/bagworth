@@ -25,6 +25,7 @@ end
 local function login(disk, own)
   own = own or {}
   local game = world.login(disk, { files = FILES, uiScale = own.uiScale })
+  function game.ns.isRadarOn() return game.getSaved().radar == true end -- as in Radar.lua, which is not loaded here
   if own.isEyeElsewhere then
     game.stateOf(game.map.eye).points = { { "TOPLEFT", game.uiParent, "TOPLEFT", 300, -20 } }
   end

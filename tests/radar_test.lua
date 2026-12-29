@@ -1,0 +1,1053 @@
+-- Run from the repo root: luajit tests/radar_test.lua
+-- Loads the files of the radar with the world and the minimap of tests/world.lua. Checks what of ours is around the
+-- character and where the rings stand, when the radar opens and closes, and above all that the minimap is home again
+-- after everything that can close it.
+-- Sizes and strengths are written out here from the build-sheet.md of mark-gathering-nodes and never read from the
+-- addon: a wrong number there has to be found here.
+
+local jit = require("jit")
+local world = dofile("tests/world.lua")
+
+local function expectEqual(name, actual, expected)
+  assert(actual == expected, ("%s:\nexpected %s\ngot %s"):format(name, tostring(expected), tostring(actual)))
+end
+
+local FILES = {
+  "Zones.lua", "Nodes.lua", "Gathering.lua", "RadarRules.lua", "UI.lua", "Signs.lua", "Beams.lua", "RadarMap.lua",
+  "Radar.lua",
+}
+local HERBS, MINERALS, FISH = 2383, 2580, 43308 -- the spells
+local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local RAY, RING = "Interface\\AddOns\\Baggregate\\images\\Beam", "Interface\\AddOns\\Baggregate\\images\\RadarRing"
+local OUTSIDE, INSIDE = 280 / 233.3, 280 / 150 -- units for each yard
+
+-- own: what the player has. size and dots of the minimap in percent, isTurning, zooms outside and inside, and saved,
+-- the settings of the addon
+local function newDisk(own)
+  own = own or {}
+  local disk = world.newDisk({ minimapZoom = tostring(own.outside or 0), minimapInsideZoom = tostring(own.inside or 0),
+    rotateMinimap = own.isTurning and "1" or "0" })
+  disk.layout = { size = own.size or 100, dots = own.dots or 100, isTurning = own.isTurning or false }
+  disk.saved = own.saved or {}
+  return disk
+end
+-- With the radar still closed. own: also uiScale, textScale and skills
+local function login(disk, own)
+  own = own or {}
+  local game = world.login(disk, { files = FILES, uiScale = own.uiScale, textScale = own.textScale,
+    skills = own.skills })
+  game.home = game.describeMap()
+  return game
+end
+-- After the login, with the switch on and herbs tracked, so that the radar is open. own: also places, a list of
+-- { kind, number, yards to the north, yards to the west, continent }, the last one left out for the present one
+local function openRadar(own)
+  own = own or {}
+  local game = login(newDisk(own), own)
+  game.pass(6)
+  game.home = game.describeMap()
+  local places = game.getSaved()
+  places.places = places.places or {}
+  for index, place in ipairs(own.places or {}) do
+    game.ns.addPlace(places.places, game.ns.getPlaces(), { kind = place[1], number = place[2], name = "Place " .. index,
+      x = game.position.x + place[3], y = game.position.y + place[4], continent = place[5] or 1 })
+  end
+  game.track(own.spell or HERBS, true)
+  game.ns.switchRadar(true)
+  return game
+end
+
+-- Our frame, nil before the first time
+local function findRadar(game)
+  for _, object in ipairs(game.created) do
+    if object.scripts.OnUpdate then return object end
+  end
+end
+local function isShown(game)
+  local radar = findRadar(game)
+  return radar ~= nil and radar:IsVisible()
+end
+
+-- "open", "closed", or an error for anything between: our parts and the map belong together. Closed, the map is home
+-- as game.home says, or with another addon if that is wanted.
+local function expectState(name, game, state, isForeign)
+  game.checkMistakes()
+  local place = game.ns.readMap()
+  if state == "open" then
+    expectEqual(name .. ", our parts", isShown(game), true)
+    expectEqual(name .. ", the map", place, "ours")
+    expectEqual(name .. ", how visible it is", game.stateOf(game.map.map).alpha, 0)
+  else
+    expectEqual(name .. ", our parts", isShown(game), false)
+    if isForeign then return expectEqual(name .. ", the map", place, "foreign") end
+    expectEqual(name .. ", the map", game.describeMap(), game.home)
+  end
+end
+
+local function round(number) return math.floor(number * 10 + 0.5) / 10 end
+
+-- What of ours is around the character, in units of a screen that is 768 high, from the middle of the screen
+local function listSeen(game)
+  local radar, seen = findRadar(game), {}
+  for _, object in ipairs(game.created) do
+    local part = object
+    while part and part ~= radar do part = rawget(part, "parent") end
+    if part and rawget(object, "isRegion") and object:IsVisible() then
+      local left, right, top, bottom = game.edgesOf(object)
+      table.insert(seen, { object = object, x = (left + right) / 2 - world.SCREEN_WIDTH / 2,
+        y = (top + bottom) / 2 - world.SCREEN_HEIGHT / 2, width = right - left, height = top - bottom })
+    end
+  end
+  return seen
+end
+-- The rings as a text, from left to right: where each stands, with "*" for its eight rays
+local function readRings(game)
+  if not isShown(game) then return "closed" end
+  local rings, rays = {}, {}
+  for _, part in ipairs(listSeen(game)) do
+    if part.object.file == RING then
+      table.insert(rings, part)
+    elseif part.object.file == RAY then
+      rays[part.object.parent.parent] = (rays[part.object.parent.parent] or 0) + 1
+    end
+  end
+  table.sort(rings, function(a, b)
+    if round(a.x) ~= round(b.x) then return a.x < b.x end
+    return a.y < b.y
+  end)
+  for index, ring in ipairs(rings) do
+    local count = rays[ring.object.parent] or 0
+    assert(count == 0 or count == 16, "a ring has only some of its rays")
+    rings[index] = ("%g %g%s"):format(round(ring.x), round(ring.y), count > 0 and "*" or "")
+  end
+  return table.concat(rings, ", ")
+end
+local function at(right, up, yardUnits)
+  return ("%g %g"):format(round(right * (yardUnits or OUTSIDE)), round(up * (yardUnits or OUTSIDE)))
+end
+
+-- The parts on every screen: all sizes stay the same part of its height, and only the texts follow the interface.
+
+for _, screen in ipairs({ { 1, 1 }, { 0.64, 1 }, { 768 / 1440, 1 }, { 1, 2 }, { 0.64, 2 } }) do
+  for _, isInside in ipairs({ false, true }) do
+    local uiScale, textScale = screen[1], screen[2]
+    local name = ("scale %.2f, text %g, %s"):format(uiScale, textScale, isInside and "in a cave" or "outside")
+    local game = openRadar({ uiScale = uiScale, textScale = textScale, places = { { "herb", 176589, 50, 0 } } })
+    if isInside then game.goInside(true) end
+    game.pass(0.3)
+    expectState(name, game, "open")
+    local radar = findRadar(game)
+    expectEqual(name .. ", strata", radar.strata, "BACKGROUND")
+
+    local yard = isInside and INSIDE or OUTSIDE
+    local dots, texts, circles, others = {}, {}, {}, {}
+    for _, part in ipairs(listSeen(game)) do
+      local object = part.object
+      expectEqual(name .. ", level", object.parent:GetFrameLevel(), 0)
+      if object.file == CIRCLE and object.layer == "BACKGROUND" then
+        local distance = math.sqrt(part.x ^ 2 + part.y ^ 2)
+        local line = ("%d yards, %.1f wide, %s, %d"):format(distance / yard + 0.5, part.width, object.tint,
+          object.subLevel)
+        dots[line] = (dots[line] or 0) + 1
+        dots[line .. " at"] = dots[line .. " at"] or {}
+        table.insert(dots[line .. " at"], math.deg(math.atan2(part.y, part.x)) % 360)
+      elseif object.file == CIRCLE then
+        table.insert(circles, ("%.1f at %.1f %.1f %s %d"):format(part.width, part.x, part.y, object.layer,
+          object.subLevel))
+      elseif object.text then
+        expectEqual(name .. ", font", object.font, "BaggregateFontHighlightSmall")
+        assert(math.abs(part.height - 10 * uiScale * textScale) < 0.01, name .. ": the text has another size")
+        table.insert(texts, ("%s at %.1f %.1f"):format(object.text, part.x, part.y))
+      else
+        table.insert(others, object.atlas and ("%s %.1f at %.1f %.1f %s %d"):format(object.atlas, part.width, part.x,
+          part.y, object.layer, object.subLevel) or object.file .. " " .. object.layer)
+      end
+    end
+    -- Two dots for each, the dark one below. In a cave the map ends before 200 yards.
+    for _, wanted in ipairs({ { 100, 28 }, { 200, isInside and 0 or 56 } }) do
+      for _, look in ipairs({ "4.4 wide, 0 0 0 0.45, 1", "2.4 wide, 1 1 1 0.8, 2" }) do
+        local line = ("%d yards, %s"):format(wanted[1], look)
+        expectEqual(("%s, dots of %s"):format(name, line), dots[line] or 0, wanted[2])
+        local angles = dots[line .. " at"] or {}
+        table.sort(angles)
+        for index = 2, #angles do
+          assert(math.abs(angles[index] - angles[index - 1] - 360 / wanted[2]) < 0.1, name .. ": a dot is not in line")
+        end
+        dots[line], dots[line .. " at"] = nil, nil
+      end
+    end
+    expectEqual(name .. ", other dots", next(dots), nil)
+    local offset = 100 * yard * 0.74
+    local expected = { ("100 at %.1f %.1f"):format(offset, -offset) }
+    if not isInside then table.insert(expected, ("200 at %.1f %.1f"):format(2 * offset, -2 * offset)) end
+    expectEqual(name .. ", texts", table.concat(texts, ", "), table.concat(expected, ", "))
+    expectEqual(name .. ", sign", table.concat(circles, ", "),
+      "24.4 at 0.0 258.0 OVERLAY 1, 22.0 at 0.0 258.0 OVERLAY 2, 18.8 at 0.0 258.0 OVERLAY 3")
+    table.sort(others)
+    local lights = {}
+    for _ = 1, 16 do table.insert(lights, RAY .. " BORDER") end
+    expectEqual(name .. ", the rest", table.concat(others, "\n"), table.concat(lights, "\n") .. "\n" .. RING
+      .. " ARTWORK\nMobile-Herbalism 14.0 at 0.0 258.0 OVERLAY 4")
+    for _, object in ipairs(game.created) do
+      local part = object
+      while part and part ~= radar do part = rawget(part, "parent") end
+      assert(not part or not object.takesMouse, name .. ": something of ours takes the mouse")
+    end
+  end
+end
+
+do -- A ring with its rays: 32 wide, and eight of them every 45 degrees, each as a black and a white picture
+  local game = openRadar({ places = { { "herb", 176589, 0, -100 } } })
+  local lines = {}
+  local middle = 100 * OUTSIDE
+  for _, part in ipairs(listSeen(game)) do
+    local object = part.object
+    if object.file == RING then
+      expectEqual("size of the ring", ("%.1f %.1f"):format(part.width, part.height), "32.0 32.0")
+      expectEqual("color of the ring", object.tint, nil) -- it has its own
+      expectEqual("middle of the ring", ("%.1f %.1f"):format(part.x, part.y), ("%.1f 0.0"):format(middle))
+    elseif object.file == RAY then
+      -- Its picture stands upright, and is turned by the angle of the ray less a quarter.
+      local angle = math.atan2(part.y, part.x - middle)
+      expectEqual("turn of a ray", ("%.2f"):format(math.cos(object.rotation - angle + math.pi / 2)), "1.00")
+      expectEqual("middle of a ray", ("%.1f"):format(math.sqrt((part.x - middle) ^ 2 + part.y ^ 2)), "24.0")
+      table.insert(lines, ("%03d: %.1f wide, %.1f long, %s, %d"):format(math.deg(angle) % 360 + 0.5, part.width,
+        part.height, object.tint, object.subLevel))
+    end
+  end
+  table.sort(lines)
+  local expected = {}
+  for angle = 0, 315, 45 do
+    table.insert(expected, ("%03d: 10.0 wide, 24.0 long, 1 1 1 0.95, 2"):format(angle))
+    table.insert(expected, ("%03d: 16.0 wide, 24.0 long, 0 0 0 0.5, 1"):format(angle))
+  end
+  expectEqual("the rays", table.concat(lines, "\n"), table.concat(expected, "\n"))
+end
+
+do -- Our parts fade in, and go at once. Nothing makes a sound or says anything.
+  local game = openRadar()
+  local radar = findRadar(game)
+  local group = radar.fade
+  local motion = group.motions[1]
+  expectEqual("how our parts come", ("%s %g to %g in %g, %s"):format(motion.kind, motion.from, motion.to,
+    motion.duration, motion.smoothing), "Alpha 0 to 1 in 0.2, OUT")
+  expectEqual("motions", #group.motions, 1)
+  expectEqual("the fade runs", game.isRunning(group), true)
+  game.pass(3)
+  expectEqual("how often our parts have come", group.plays, 1)
+  game.ns.switchRadar(false)
+  expectState("switched off", game, "closed")
+  game.ns.switchRadar(true)
+  expectEqual("how often our parts have come after the second time", group.plays, 2)
+  expectEqual("sounds and lines", #game.sounds, 0)
+end
+
+-- The sign says what is tracked, the first of two, and the rings follow.
+do
+  local places = { { "herb", 1624, 60, 0 }, { "ore", 1731, 0, 60 }, { "pool", 0, -60, 0 } }
+  local game = openRadar({ places = places })
+  local function readSign()
+    for _, part in ipairs(listSeen(game)) do if part.object.atlas then return part.object.atlas end end
+  end
+  local HERB, ORE, POOL = at(0, 60), at(-60, 0), at(0, -60)
+  game.pass(0.1)
+  expectEqual("herbs", readSign() .. ": " .. readRings(game), "Mobile-Herbalism: " .. HERB)
+  game.track(MINERALS, true)
+  game.pass(0.1)
+  expectEqual("both", readSign() .. ": " .. readRings(game), "Mobile-Herbalism: " .. ORE .. ", " .. HERB)
+  game.track(HERBS, false)
+  game.pass(0.1)
+  expectEqual("minerals", readSign() .. ": " .. readRings(game), "Mobile-Mining: " .. ORE)
+  game.track(FISH, true)
+  game.track(MINERALS, false)
+  game.pass(0.1)
+  expectEqual("fish", readSign() .. ": " .. readRings(game), "Mobile-Fishing: " .. POOL)
+end
+
+-- Where rings stand. Facing north, up is north, and right is east.
+
+do
+  local game = openRadar({ places = {
+    { "herb", 1624, 80, 0 }, { "herb", 1624, 0, 100 }, { "herb", 1624, -120, 0 }, { "herb", 1624, 0, -150 },
+  } })
+  game.pass(0.1)
+  local function expectRings(name, ...) expectEqual(name, readRings(game), table.concat({ ... }, ", ")) end
+  expectRings("facing north", at(-100, 0), at(0, -120), at(0, 80), at(150, 0))
+  -- The character turns to the left, against the clock: everything turns to the right.
+  game.direction = math.pi / 2
+  game.pass(0.1)
+  expectRings("facing west", at(-120, 0), at(0, -150), at(0, 100), at(80, 0))
+  game.direction = math.pi
+  game.pass(0.1)
+  expectRings("half a turn", at(-150, 0), at(0, -80), at(0, 120), at(100, 0))
+  -- Forward to the south, by 20 yards
+  game.position.x = game.position.x - 20
+  game.pass(0.1)
+  expectRings("running", at(-150, -20), at(0, -100), at(0, 100), at(100, -20))
+  -- A cave: the map shows 150 yards, and what lies beyond its edge goes.
+  game.goInside(true)
+  game.pass(0.1)
+  expectState("in a cave", game, "open")
+  expectRings("in a cave", at(0, -100, INSIDE), at(0, 100, INSIDE), at(100, -20, INSIDE))
+  game.goInside(false)
+  game.pass(0.1)
+  expectRings("outside again", at(-150, -20), at(0, -100), at(0, 100), at(100, -20))
+  -- Somebody has set the map to north up meanwhile, for example in Edit Mode. The rings stay with the dots.
+  game.set("rotateMinimap", "0")
+  game.pass(1.1)
+  expectRings("the map does not turn", at(-100, 20), at(0, -100), at(0, 100), at(150, 20))
+end
+
+-- Which places have one: from 15 to 180 yards, one for each 10 yards, on this continent. New ones come by themselves.
+do
+  local game = openRadar({ places = {
+    { "herb", 1624, 14, 0 }, { "herb", 1624, 181, 0 }, { "herb", 1624, 0, 60, 0 }, { "herb", 1624, 100, 0 },
+    { "herb", 176589, 106, 0 }, { "ore", 175404, 0, -60 },
+  } })
+  game.pass(0.1)
+  expectEqual("which places", readRings(game), at(0, 106) .. "*")
+  game.position.x = game.position.x - 1.5 -- nearer rings come within the next second
+  game.pass(1.1)
+  expectEqual("one step back", readRings(game), at(0, 15.5) .. ", " .. at(0, 107.5) .. "*")
+  game.position.continent = 0
+  game.pass(1.1)
+  expectEqual("on another continent", readRings(game), at(-60, 1.5))
+  game.position.continent = 2
+  game.pass(1.1)
+  expectEqual("on a third one", readRings(game), "")
+  game.position.continent = 1
+  game.pass(1.1)
+  game.ns.addPlace(game.getSaved().places, game.ns.getPlaces(), { kind = "herb", number = 1624, name = "New",
+    x = game.position.x, y = game.position.y - 50, continent = 1 })
+  game.pass(1.1)
+  expectEqual("a new place", readRings(game), at(0, 15.5) .. ", " .. at(0, 107.5) .. "*, " .. at(50, 0))
+  expectState("rings", game, "open")
+end
+
+do -- Of a rare find nothing is left on a ring that is used again.
+  local game = openRadar({ places = { { "herb", 176589, 100, 0 }, { "herb", 1624, 150, 0, 0 } } })
+  game.pass(0.1)
+  expectEqual("a rare find", readRings(game), at(0, 100) .. "*")
+  game.position.continent = 0
+  game.pass(1.1)
+  expectEqual("the same ring without", readRings(game), at(0, 150))
+end
+
+-- Place or direction are missing for some frames: no ring, no error, and then all again.
+for _, field in ipairs({ "position", "direction" }) do
+  for _, seconds in ipairs({ 0.1, 2.5 }) do
+    local game = openRadar({ places = { { "herb", 1624, 80, 0 }, { "herb", 1624, 0, 100 } } })
+    game.pass(0.1)
+    local before = readRings(game)
+    for time = 1, 2 do
+      local name = ("%s missing for %g seconds, time %d"):format(field, seconds, time)
+      local known = game[field]
+      game[field] = nil
+      game.pass(seconds)
+      expectEqual(name, readRings(game), "")
+      expectState(name, game, "open")
+      game[field] = known
+      game.drawFrame()
+      expectEqual(name .. ", and back", readRings(game), before)
+    end
+  end
+end
+do -- also if they are missing when it opens
+  local game = openRadar()
+  game.ns.switchRadar(false)
+  game.ns.addPlace(game.getSaved().places, game.ns.getPlaces(), { kind = "herb", number = 1624, name = "Here",
+    x = game.position.x + 80, y = game.position.y, continent = 1 })
+  local position = game.position
+  game.position = nil
+  game.ns.switchRadar(true)
+  game.pass(2)
+  expectEqual("no place at first", readRings(game), "")
+  game.position = position
+  game.drawFrame()
+  expectEqual("the place comes later", readRings(game), at(0, 80))
+end
+
+-- What a frame costs, with 40 rings
+do
+  local places = {}
+  for index = 1, 45 do
+    local angle = index * 0.7
+    table.insert(places, { "herb", index % 5 == 0 and 176589 or 1624, math.cos(angle) * (30 + 3 * index),
+      math.sin(angle) * (30 + 3 * index) })
+  end
+  local game = openRadar({ places = places })
+  game.pass(1.1)
+  local _, count = readRings(game):gsub("[^,]+", "")
+  expectEqual("rings", count, 40)
+
+  -- Stand-ins that make nothing themselves
+  local asked, moved = { UnitPosition = 0, GetPlayerFacing = 0 }, 0
+  for name in pairs(asked) do
+    local ask = game.globals[name]
+    game.globals[name] = function(...)
+      asked[name] = asked[name] + 1
+      return ask(...)
+    end
+  end
+  for _, object in ipairs(game.created) do
+    if object.parent == findRadar(game).shapes and object.frameType then
+      object.SetPoint = function(self, _, _, _, x, y) self.x, self.y, moved = x, y, moved + 1 end
+      object.SetShown = function(self, isIt) self.shown = isIt end
+    end
+  end
+  local update = findRadar(game).scripts.OnUpdate
+  local function run(frames)
+    for frame = 1, frames do
+      game.position.x, game.position.y = game.position.x + 0.1, game.position.y - 0.05
+      game.direction = frame * 0.01
+      update()
+    end
+  end
+  run(10)
+  jit.off() -- compiled code counts as memory too
+  jit.flush()
+  collectgarbage("collect")
+  collectgarbage("stop")
+  local before = collectgarbage("count")
+  run(1000)
+  local made = collectgarbage("count") - before
+  collectgarbage("restart")
+  jit.on()
+  expectEqual("what 1,000 frames leave behind", made, 0)
+  assert(moved > 30000, "the rings have not moved")
+
+  asked.UnitPosition, asked.GetPlayerFacing, moved = 0, 0, 0
+  for _ = 1, 100 do update() end
+  local counts = ("%d %d %d"):format(asked.UnitPosition, asked.GetPlayerFacing, moved)
+  expectEqual("100 frames in which nothing moves", counts, "100 100 0")
+  game.ns.switchRadar(false)
+  asked.UnitPosition, asked.GetPlayerFacing = 0, 0
+  game.pass(5)
+  expectEqual("a closed radar in 50 frames", asked.UnitPosition + asked.GetPlayerFacing, 0)
+end
+
+-- When it opens and closes. Every way that closes it, with what ends that, and how long until it is open again.
+
+local DUNGEON, RAID, BATTLEGROUND = { "Deadmines", "party" }, { "Molten Core", "raid" }, { "Warsong Gulch", "pvp" }
+local function rest(game, isResting)
+  game.isResting = isResting
+  game.fire("PLAYER_UPDATE_RESTING")
+end
+local function changeZone(game, instance)
+  game.instance = instance
+  game.fire("ZONE_CHANGED_NEW_AREA")
+end
+-- { name, what closes it, what ends that, the seconds until it is closed at the latest, those until it is open again
+-- at the latest, and those in which it has to stay closed. 0 for at once }
+local WAYS = {
+  { "a fight", function(game) game.startFight() end, function(game) game.endFight() end, 0, 2.2, 1.9 },
+  { "a town", function(game) rest(game, true) end, function(game) rest(game, false) end, 0, 0, 0 },
+  { "a town that no event tells of", function(game) game.isResting = true end,
+    function(game) game.isResting = false end, 1.1, 1.1, 0 },
+  { "a dungeon", function(game) changeZone(game, DUNGEON) end, function(game) changeZone(game) end, 0, 0, 0 },
+  { "a raid", function(game) changeZone(game, RAID) end, function(game) changeZone(game) end, 0, 0, 0 },
+  { "a battleground", function(game) changeZone(game, BATTLEGROUND) end, function(game) changeZone(game) end, 0, 0, 0 },
+  { "a zone that the game does not tell", function(game) game.zone = "" end,
+    function(game) game.zone = "The Barrens" end, 1.1, 1.1, 0 },
+  { "tracking off", function(game) game.track(HERBS, false) end, function(game) game.track(HERBS, true) end, 0, 0, 0 },
+  { "death", function(game) game.isDead = true game.fire("PLAYER_DEAD") end,
+    function(game) game.isDead = false game.fire("PLAYER_ALIVE") end, 0, 0, 0 },
+  { "death as a ghost", function(game) game.isDead = true game.fire("PLAYER_ALIVE") end,
+    function(game) game.isDead = false game.fire("PLAYER_UNGHOST") end, 0, 0, 0 },
+  { "a loading screen", function(game) game.fire("PLAYER_LEAVING_WORLD") end,
+    function(game) game.fire("PLAYER_ENTERING_WORLD", false, false) end, 0, 4, 2.9 },
+  { "Edit Mode", function(game) game.openEditMode() end, function(game) game.closeEditMode() end, 0, 0, 0 },
+  { "the interface for gamepads", function(game) game.hasGamepad = true end,
+    function(game) game.hasGamepad = false end, 1.1, 1.1, 0 },
+  { "a lost profession", function(game) game.skills, game.fishing = {}, false end,
+    function(game) game.skills = { 182 } end, 1.1, 1.1, 0 },
+  { "the hidden minimap", function(game) game.stateOf(game.map.map).isShown = false end,
+    function(game) game.stateOf(game.map.map).isShown = true end, 1.1, 1.1, 0, isForeign = true },
+  { "the switch", function(game) game.ns.switchRadar(false) end,
+    function(game) game.ns.switchRadar(true) end, 0, 0, 0 },
+}
+local OWN = { { outside = 2, inside = 3 }, { outside = 0, isTurning = true, size = 150, dots = 50 } }
+for _, way in ipairs(WAYS) do
+  for index, own in ipairs(OWN) do
+    local name, close, reopen, untilClosed, untilOpen, staysClosed = unpack(way)
+    name = ("%s, %d"):format(name, index)
+    local game = openRadar(own)
+    game.pass(1.5)
+    expectState(name .. ", before", game, "open")
+    for time = 1, 2 do
+      close(game)
+      game.pass(untilClosed)
+      expectState(("%s, closed, time %d"):format(name, time), game, "closed", way.isForeign)
+      if not way.isForeign then expectEqual(name .. ", nothing owed", game.getSavedOfCharacter().ownMap, nil) end
+      for _ = 1, 4 do -- it stays so
+        game.pass(1.1)
+        expectState(("%s, still closed, time %d"):format(name, time), game, "closed", way.isForeign)
+      end
+      reopen(game)
+      if staysClosed > 0 then
+        game.pass(staysClosed)
+        expectState(("%s, too early, time %d"):format(name, time), game, "closed")
+      end
+      game.pass(untilOpen - staysClosed)
+      expectState(("%s, open again, time %d"):format(name, time), game, "open")
+    end
+    expectEqual(name .. ", sounds", #game.sounds, 0)
+  end
+end
+
+do -- Two enemies in a row: a second fight one second after the first
+  local game = openRadar()
+  game.startFight()
+  game.pass(5)
+  game.endFight()
+  game.pass(1)
+  game.startFight()
+  for _ = 1, 30 do
+    game.pass(0.1)
+    expectState("the second fight", game, "closed")
+  end
+  game.endFight()
+  for _ = 1, 19 do
+    game.pass(0.1)
+    expectState("after the second fight", game, "closed")
+  end
+  game.pass(0.3)
+  expectState("two seconds after the second fight", game, "open")
+end
+
+do -- A fight in a town: closed until the character has left the town.
+  local game = openRadar()
+  rest(game, true)
+  game.startFight()
+  game.pass(3)
+  game.endFight()
+  game.pass(10)
+  expectState("after a fight in a town", game, "closed")
+  rest(game, false)
+  expectState("out of the town", game, "open")
+end
+
+do -- On a gryphon over open land
+  local game = openRadar({ places = { { "herb", 1624, 80, 0 } } })
+  game.isFlying = true
+  for _ = 1, 20 do
+    game.position.x = game.position.x + 3
+    game.pass(0.1)
+  end
+  expectState("on a flight", game, "open")
+  expectEqual("a ring on a flight", readRings(game), at(0, 20))
+end
+
+do -- Turned off in the middle of a fight, and turned on in one
+  local game = openRadar({ outside = 1 })
+  game.startFight()
+  game.pass(1)
+  game.ns.switchRadar(false)
+  expectState("off in a fight", game, "closed")
+  game.endFight()
+  game.pass(5)
+  expectState("after that fight", game, "closed")
+  game.startFight()
+  game.ns.switchRadar(true)
+  game.pass(3)
+  expectState("on in a fight", game, "closed")
+  game.endFight()
+  game.pass(1.9)
+  expectState("on, just after the fight", game, "closed")
+  game.pass(0.3)
+  expectState("on, after the fight", game, "open")
+end
+
+do -- The switch: on for all characters, and nothing is saved while it is off. Off, nothing is heard any more.
+  local game = login(newDisk())
+  expectEqual("the switch at first", game.ns.isRadarOn(), false)
+  game.pass(6)
+  local function countHeard()
+    local count = 0
+    for _, object in ipairs(game.created) do
+      for _ in pairs(object.events) do count = count + 1 end
+    end
+    return count
+  end
+  local heard = countHeard()
+  game.track(HERBS, true)
+  game.pass(3)
+  expectState("never switched on", game, "closed")
+  expectEqual("our parts before the first time", findRadar(game), nil)
+  game.ns.switchRadar(true)
+  expectState("switched on", game, "open")
+  expectEqual("what is saved", game.getSaved().radar, true)
+  expectEqual("the switch", game.ns.isRadarOn(), true)
+  game.ns.switchRadar(false)
+  expectState("switched off", game, "closed")
+  expectEqual("what is saved while it is off", game.getSaved().radar, nil)
+  expectEqual("events that are heard while it is off", countHeard(), heard)
+  local calls = game.calls
+  game.pass(1.1) -- the last look of the radar itself. RadarMap.lua goes on with its own.
+  game.ns.giveMapBack = function() error("the radar still works while it is off") end
+  game.pass(30)
+  assert(game.calls > calls, "the looks of the map have stopped")
+  for _, value in ipairs({ false, 1, "yes", {} }) do
+    game.getSaved().radar = value
+    expectEqual("a strange value for the switch", game.ns.isRadarOn(), false)
+  end
+end
+
+do -- Switched on and off quickly, there is still one look a second.
+  local game = openRadar()
+  for _ = 1, 5 do
+    game.ns.switchRadar(false)
+    game.ns.switchRadar(true)
+    game.pass(0.1)
+  end
+  local count, readMap = 0, game.ns.readMap
+  game.ns.getMapView = (function(get) return function()
+    count = count + 1
+    return get()
+  end end)(game.ns.getMapView)
+  game.pass(10)
+  expectEqual("looks in ten seconds", count, 10)
+  expectEqual("whose the map is", readMap(), "ours")
+end
+
+-- Another size of the interface: closed, and open again within a second with everything in its new place.
+for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+  local game = openRadar({ places = { { "herb", 1624, 80, 0 } } })
+  game.pass(0.5)
+  game.uiParent:SetScale(0.64)
+  game.uiParent:SetSize(world.SCREEN_WIDTH / 0.64, world.SCREEN_HEIGHT / 0.64)
+  game.fire(event)
+  expectState(event, game, "closed")
+  game.pass(1.1)
+  expectState(event .. ", a second later", game, "open")
+  expectEqual(event .. ", the ring", readRings(game), at(0, 80))
+  expectEqual(event .. ", the map", ("%.1f"):format(game.stateOf(game.map.map).width * 0.64), "560.0")
+  for _, part in ipairs(listSeen(game)) do
+    if part.object.text == "100" then
+      expectEqual(event .. ", the text", ("%.1f %.1f"):format(part.x, part.y),
+        ("%.1f %.1f"):format(74 * OUTSIDE, -74 * OUTSIDE))
+    end
+  end
+end
+
+-- The next login, with the switch on. It opens by itself 3 seconds after the loading screen, or at the next look.
+for _, way in ipairs({ "logout", "crash", "crash that keeps no settings", "a login in a fight", "a login in a town",
+  "a login in a cave" }) do
+  for index, own in ipairs(OWN) do
+    local name = ("%s, %d"):format(way, index)
+    local disk = newDisk(own)
+    local home = login(disk, own).home
+    disk.saved = { radar = true }
+    local game = login(disk, own)
+    game.home = home
+    expectState(name .. ", at the login", game, "closed")
+    game.pass(2.9)
+    game.track(HERBS, true)
+    expectState(name .. ", before 3 seconds", game, "closed")
+    game.pass(1.2)
+    expectState(name .. ", after 4 seconds", game, "open")
+    game.pass(5)
+    expectState(name .. ", later", game, "open")
+    if way:find("crash") then game.crash(way ~= "crash") else game.logout() end
+
+    game = world.login(disk, { files = FILES, isInFight = way == "a login in a fight" })
+    game.home = home
+    if way == "a login in a town" then game.isResting = true end
+    if way == "a login in a cave" then game.goInside(true) end
+    if way == "crash" then
+      -- The player's zoom is lost, as decision 14 says, and the map is zoomed out.
+      game.home = home:gsub("zoom %d outside", "zoom 0 outside")
+    end
+    game.pass(5.1)
+    expectState(name .. ", nothing tracked at the next login", game, "closed")
+    game.track(HERBS, true)
+    game.pass(1)
+    local isClosed = way == "a login in a fight" or way == "a login in a town"
+    expectState(name .. ", the next login", game, isClosed and "closed" or "open")
+  end
+end
+
+-- The minimap comes back
+
+do -- The zoom, outside and in a cave
+  for _, isTurning in ipairs({ false, true }) do
+    local game = openRadar({ outside = 2, inside = 3, isTurning = isTurning })
+    game.ns.switchRadar(false)
+    expectState("zoomed in two steps", game, "closed")
+    expectEqual("the zoom outside", game.globals.Minimap:GetZoom(), 2)
+    game.ns.switchRadar(true)
+    game.pass(1)
+    game.goInside(true)
+    game.pass(1)
+    expectState("into a cave", game, "open")
+    game.ns.switchRadar(false)
+    expectEqual("the zoom in the cave", game.globals.Minimap:GetZoom(), 3)
+    game.goInside(false)
+    game.pass(0.1)
+    expectState("out of the cave", game, "closed")
+    expectEqual("the zoom outside again", game.globals.Minimap:GetZoom(), 2)
+  end
+end
+
+do -- Edit Mode with other sizes for the map: they count, and the radar opens again afterwards.
+  local game = openRadar()
+  game.openEditMode()
+  expectState("Edit Mode", game, "closed")
+  game.useLayout({ size = 150, dots = 50, isTurning = true })
+  game.home = game.describeMap()
+  game.pass(3)
+  expectState("a while in Edit Mode", game, "closed")
+  game.closeEditMode()
+  expectState("after Edit Mode", game, "open")
+  game.ns.switchRadar(false)
+  expectState("after Edit Mode, off", game, "closed")
+end
+
+-- An error of ours, wherever it happens: the map is home, the error reaches the game's handler once, and the radar
+-- stays closed until the next reload, whatever comes.
+do
+  local PLANNED = "a planned error"
+  local function fail() error(PLANNED, 0) end
+  local function fire(...)
+    local values = { ... }
+    return function(game) game.fire(unpack(values)) end
+  end
+  local function pass(seconds)
+    return function(game) game.pass(seconds) end
+  end
+  local PLACES = { { "herb", 176589, 80, 0 } }
+  -- { where, the function that fails, in the globals or in ns, and what lets it run }
+  local ERRORS = {
+    { "the look", "IsResting", pass(1.1) }, { "the look, taking the map", "takeMap", pass(1.1) },
+    { "the look, the view of the map", "getMapView", pass(1.1) },
+    { "a frame", "GetPlayerFacing", function(game) game.drawFrame() end },
+    { "a frame, a ring", "getRingSpot", function(game)
+      game.direction = 1
+      game.drawFrame()
+    end },
+    { "new rings", "chooseRings", pass(1.1) },
+    { "a fight", "getZone", fire("PLAYER_REGEN_DISABLED") },
+    { "a fight that ends", "getZone", fire("PLAYER_REGEN_ENABLED") },
+    { "a loading screen", "getZone", fire("PLAYER_LEAVING_WORLD") }, { "a logout", "getZone", fire("PLAYER_LOGOUT") },
+    { "after a loading screen", "getTrackedKinds", function(game)
+      game.fire("PLAYER_ENTERING_WORLD", false, false)
+      game.pass(3.1)
+    end },
+    { "tracking", "getTrackedKinds", fire("MINIMAP_UPDATE_TRACKING") },
+    { "into a cave", "getMapView", function(game) game.goInside(true) end },
+    { "Edit Mode", "readMap", function(game) game.openEditMode() end },
+    { "after Edit Mode", "readMap", function(game) game.closeEditMode() end },
+    { "the switch", "getTrackedKinds", function(game) game.ns.switchRadar(true) end },
+  }
+  for _, event in ipairs({ "PLAYER_UPDATE_RESTING", "ZONE_CHANGED_NEW_AREA", "PLAYER_DEAD", "PLAYER_ALIVE",
+    "PLAYER_UNGHOST" }) do
+    table.insert(ERRORS, { event, "getGatherSkills", fire(event) })
+  end
+  -- These two only close it. What they call catches its own errors, so here the call itself fails, once.
+  for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+    table.insert(ERRORS, { event, "giveMapBack", fire(event), isOnce = true })
+  end
+  for _, case in ipairs(ERRORS) do
+    local name, func, act = "an error in " .. case[1], case[2], case[3]
+    local own = { outside = 2, inside = 3, places = PLACES }
+    local disk = newDisk(own)
+    disk.saved = { radar = true }
+    local game = openRadar(own)
+    game.pass(1.5)
+    expectState(name .. ", before", game, "open")
+    local isInside = case[1] == "into a cave"
+    local where = rawget(game.ns, func) and game.ns or game.globals
+    local works = where[func]
+    where[func] = case.isOnce and function()
+      where[func] = works
+      fail()
+    end or fail
+    act(game)
+    where[func] = works
+    -- In the cave the zoom outside still waits, and there it goes back with the next change.
+    if isInside then game.goInside(false) end
+    game.pass(0.1)
+    expectState(name, game, "closed")
+    expectEqual(name .. ", told", game.plannedErrors, 1)
+    for _, isMended in ipairs({ false, true }) do
+      where[func] = (isMended or case.isOnce) and works or fail
+      game.track(HERBS, true)
+      game.startFight()
+      game.endFight()
+      game.loadScreen()
+      game.pass(5)
+      game.ns.switchRadar(false)
+      game.ns.switchRadar(true)
+      game.pass(5)
+    end
+    expectState(name .. ", later", game, "closed")
+    expectEqual(name .. ", told later", game.plannedErrors, 1)
+    game.logout()
+    game = login(disk, own)
+    game.track(HERBS, true)
+    game.pass(5)
+    expectState(name .. ", after a reload", game, "open")
+  end
+end
+
+-- Other addons that use the minimap. This one shows it large at the top of the screen.
+
+local function takeAway(game)
+  local found = game.copyMap()
+  game.placeMap({ points = { { "TOP", game.uiParent, "TOP", 0, -5 } }, width = 300, height = 300, alpha = 1,
+    mouse = { click = true, motion = true, wheel = true } })
+  return found
+end
+
+do -- It was first: nothing changes, and the radar opens after it has put the map back.
+  local game = openRadar()
+  game.ns.switchRadar(false)
+  local found = takeAway(game)
+  local theirs = game.describeMap()
+  game.ns.switchRadar(true)
+  for _ = 1, 5 do
+    expectState("another addon was first", game, "closed", true)
+    expectEqual("the map of another addon", game.describeMap(), theirs)
+    game.pass(1)
+  end
+  game.placeMap(found)
+  game.pass(1.1)
+  expectState("another addon is done", game, "open")
+end
+
+do -- It comes later: the radar closes and leaves it alone. Then it puts the map back as it was, and that is in the
+  -- middle of the screen and invisible, so the map has to come home, and the radar opens anew.
+  local game = openRadar({ outside = 2 })
+  game.pass(2)
+  local found = takeAway(game)
+  local theirs = game.describeMap():match("Minimap size[^\n]+")
+  game.pass(2.1)
+  expectState("another addon comes", game, "closed", true)
+  for _ = 1, 5 do
+    expectEqual("the map of the other one", game.describeMap():match("Minimap size[^\n]+"), theirs)
+    game.pass(1)
+  end
+  game.ns.switchRadar(false)
+  game.placeMap(found)
+  game.pass(1.1)
+  expectState("the other one puts it back, switch off", game, "closed")
+  game.ns.switchRadar(true)
+  expectState("on again", game, "open")
+  found = takeAway(game)
+  game.pass(2.1)
+  game.placeMap(found)
+  game.pass(3.1)
+  expectState("the other one puts it back, switch on", game, "open")
+  game.ns.switchRadar(false)
+  expectState("and off", game, "closed")
+end
+
+do -- One that never lets go of the map: the radar does not try again and again, and nothing flashes.
+  local game = openRadar()
+  game.ns.switchRadar(false)
+  game.hooks.SetPoint = function()
+    game.placeMap({ points = { { "TOP", game.uiParent, "TOP", 0, -5 } }, width = 300, height = 300 })
+  end
+  game.ns.switchRadar(true)
+  game.pass(0.1)
+  local radar = findRadar(game)
+  local plays = radar.fade.plays
+  for _ = 1, 20 do
+    game.pass(0.5)
+    expectEqual("an addon that does not let go", isShown(game), false)
+  end
+  expectEqual("how often the radar has tried", radar.fade.plays, plays)
+end
+
+-- A long play of everything in any order, also two things at once. The test keeps by itself what the player has and
+-- whether the radar should be open. After each step the map belongs to our parts or is home, exactly as the player has
+-- it, and never anything between. Only another addon that comes may see our parts for one more second.
+do
+  local seed = 11
+  local function pick(count) -- the same numbers on every computer
+    seed = (seed * 16807) % 2147483647
+    return seed % count + 1
+  end
+  local homes = {} -- [what the player has] = what the map is like at home
+  local function describeHome(own)
+    local key = ("%d %d %d %d %s"):format(own.outside, own.inside, own.size, own.dots, tostring(own.isTurning))
+    homes[key] = homes[key] or login(newDisk(own), own).describeMap()
+    return homes[key]
+  end
+  local counts = { open = 0, closed = 0, foreign = 0, logins = 0, fights = 0, settled = 0, off = 0 }
+  local ZONES = { DUNGEON, RAID, BATTLEGROUND }
+
+  for play = 1, 60 do
+    local own = { outside = pick(6) - 1, inside = pick(6) - 1, size = 100, dots = 100, isTurning = pick(2) == 1,
+      saved = {} }
+    local disk = newDisk(own)
+    local game = login(disk, own)
+    -- What the world around is like. found: what another addon has taken away, isLoading: during a loading screen
+    local isInside, isResting, isDead, isEditing, hasGamepad, isTracking, zone, found, isLoading, isOn
+    local function takeOver() -- after a login
+      game.tellsZoomAtOnce, game.isResting, game.isDead, game.hasGamepad = pick(2) == 1, isResting, isDead, hasGamepad
+      game.instance = zone
+      if isInside then game.goInside(true) end
+      if isTracking then game.track(HERBS, true) end
+      isEditing, isLoading = false, false
+    end
+    local function shouldBeOpen()
+      return isOn and isTracking and not (isResting or isDead or isEditing or hasGamepad or zone or found or isLoading
+        or game.isInFight) or false
+    end
+
+    -- The zoom of the other kind may wait for the next change. What is saved of zoom, turning and quest areas goes back
+    -- 5 seconds after a login, which is always at 1000.
+    local function checkHome(name)
+      local actual, wanted = game.describeMap(), describeHome(own)
+      local other = isInside and "%d outside" or "%d inside"
+      if game.now < 1005.1 then other = "zoom.*" end
+      expectEqual(name, (actual:gsub(other, "?")), (wanted:gsub(other, "?")))
+    end
+    local function check(name)
+      game.checkMistakes()
+      expectEqual(name .. ", errors", game.plannedErrors, 0)
+      if found then
+        counts.foreign = counts.foreign + 1
+      elseif isShown(game) then
+        expectState(name, game, "open")
+        counts.open = counts.open + 1
+      else
+        checkHome(name)
+        counts.closed = counts.closed + 1
+      end
+    end
+
+    local acts = {
+      function()
+        if isLoading then return end -- the player cannot click or press anything then
+        isOn = not isOn
+        game.ns.switchRadar(isOn)
+      end,
+      function()
+        if game.isInFight then return game.endFight() end
+        game.isInFight = pick(2) == 1 -- the event comes before the game refuses anything, or after it
+        game.startFight()
+        counts.fights = counts.fights + 1
+      end,
+      function()
+        -- Until the map has told of the last step. If the radar opens or closes within the tenth of a second in which
+        -- the character goes through the door, a zoom can end up on the wrong side of it, which is accepted.
+        local isSteady = isShown(game) == shouldBeOpen()
+        game.pass(0.1)
+        isSteady = isSteady and isShown(game) == shouldBeOpen()
+        isInside = not isInside
+        game.goInside(isInside, isSteady and pick(2) == 1)
+        game.pass(0.2)
+      end,
+      function()
+        isResting = not isResting
+        game.isResting = isResting
+        if pick(3) > 1 then game.fire("PLAYER_UPDATE_RESTING") end
+      end,
+      function()
+        isDead = not isDead
+        game.isDead = isDead
+        local event = isDead and "PLAYER_DEAD" or pick(2) == 1 and "PLAYER_ALIVE" or "PLAYER_UNGHOST"
+        if pick(3) > 1 then game.fire(event) end
+      end,
+      function()
+        zone = not zone and ZONES[pick(#ZONES)] or nil
+        game.instance = zone
+        if pick(3) > 1 then game.fire("ZONE_CHANGED_NEW_AREA") end
+      end,
+      function()
+        isLoading = not isLoading
+        if isLoading then return game.fire("PLAYER_LEAVING_WORLD") end
+        game.fire("PLAYER_ENTERING_WORLD", false, false)
+      end,
+      function()
+        isTracking = not isTracking
+        game.track(HERBS, isTracking)
+      end,
+      function()
+        hasGamepad = not hasGamepad
+        game.hasGamepad = hasGamepad
+      end,
+      function() game.fire(pick(2) == 1 and "UI_SCALE_CHANGED" or "DISPLAY_SIZE_CHANGED") end,
+      function() -- Edit Mode, in which the player changes the look. It is only there outside a fight.
+        if isEditing then
+          isEditing = false
+          return game.closeEditMode()
+        end
+        if game.isInFight then return end
+        isEditing = true
+        game.openEditMode()
+        if game.ns.readMap() ~= "home" then return end
+        own.size, own.dots, own.isTurning = 50 * pick(4), 50 * pick(4), pick(2) == 1
+        game.useLayout({ size = own.size, dots = own.dots, isTurning = own.isTurning })
+      end,
+      function() -- the player zooms, if the map is there
+        if game.ns.readMap() ~= "home" or game.getSavedOfCharacter().ownMap then return end
+        local zoom = pick(6) - 1
+        game.zoom(zoom)
+        own[isInside and "inside" or "outside"] = zoom
+      end,
+      function() -- another addon takes the map, and later puts it where it has found it
+        if found then
+          game.placeMap(found)
+          found = nil
+          game.pass(1.1)
+        elseif not game.isInFight then
+          found = takeAway(game)
+        end
+      end,
+      function()
+        if found or pick(3) > 1 then return end
+        local isInFight = game.isInFight
+        game.logout()
+        game = world.login(disk, { files = FILES, isInFight = isInFight })
+        takeOver()
+        game.pass(1)
+        counts.logins = counts.logins + 1
+      end,
+      function() game.pass(pick(30) / 10) end,
+      function() game.pass(pick(5) / 10) end,
+    }
+    for step = 1, 150 do
+      local name = ("long play %d, step %d"):format(play, step)
+      -- Most of what is on goes off again soon, or the radar would hardly ever be open.
+      local obstacles = {}
+      for index, isThere in pairs({ [2] = game.isInFight, [4] = isResting, [5] = isDead, [6] = zone ~= nil,
+        [7] = isLoading, [8] = not isTracking, [9] = hasGamepad, [11] = isEditing, [13] = found ~= nil,
+        [1] = not isOn }) do
+        if isThere then table.insert(obstacles, index) end
+      end
+      table.sort(obstacles)
+      if obstacles[1] and pick(3) > 1 then
+        acts[obstacles[pick(#obstacles)]]()
+      else
+        acts[pick(#acts)]()
+      end
+      if pick(3) == 1 then
+        check(name .. ", first half")
+        acts[pick(#acts)]()
+      end
+      check(name)
+      if pick(3) == 1 then
+        game.pass(4.2) -- longer than every wait
+        check(name .. ", later")
+        expectEqual(name .. ", whether it is open", isShown(game), shouldBeOpen())
+        counts.settled = counts.settled + 1
+      end
+      if not isOn and not found and not game.isInFight then
+        game.pass(1.1)
+        checkHome(name .. ", switched off")
+        expectEqual(name .. ", the setting that is owed", (game.getSavedOfCharacter().ownMap or {}).rotate, nil)
+        counts.off = counts.off + 1
+      end
+    end
+    expectEqual("sounds of the long play", #game.sounds, 0)
+  end
+  assert(counts.open > 2000 and counts.closed > 2000 and counts.foreign > 200 and counts.logins > 50
+    and counts.fights > 300 and counts.settled > 1500 and counts.off > 500,
+    ("the long play has hardly played: open %d, closed %d, foreign %d, logins %d, fights %d, settled %d, off %d")
+      :format(counts.open, counts.closed, counts.foreign, counts.logins, counts.fights, counts.settled, counts.off))
+end
+
+print("radar_test: ok")

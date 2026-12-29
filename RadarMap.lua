@@ -131,6 +131,11 @@ function ns.readMap()
   return Minimap:IsShown() and not isDenied and readPlace() or "foreign"
 end
 
+-- Returns how many yards the map shows from its middle to its edge, and whether it turns with the character.
+function ns.getMapView()
+  return C_Minimap.GetViewRadius(), isTurning()
+end
+
 -- What the game saves
 
 local function getSaved()
@@ -479,7 +484,7 @@ function handlers.PLAYER_LOGIN()
   end
   C_Timer.After(SECONDS_BEFORE_START, function()
     -- With the switch of the radar on, a crash can have left the areas of quests off without anything saved.
-    if getSaved() or BaggregateDB.radar == true then giveLeftovers() end
+    if getSaved() or ns.isRadarOn() then giveLeftovers() end
   end)
 end
 

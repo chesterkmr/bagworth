@@ -30,6 +30,7 @@ Signs.lua
 Beams.lua
 NearBeam.lua
 RadarMap.lua
+Radar.lua
 PriceRow.lua
 BagButton.lua
 Tracker.lua

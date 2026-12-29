@@ -82,13 +82,13 @@ Each group also puts its calls and events with their sources from decision 22 an
 
 ## 8. The radar
 
-- [ ] 8.1 `Radar.lua`: our parts (sheet, "Parts of the radar"), and rings that move in each frame (decisions 16 and 17). Verify in `tests/radar_test.lua`:
+- [x] 8.1 `Radar.lua`: our parts (sheet, "Parts of the radar"), and rings that move in each frame (decisions 16 and 17). Verify in `tests/radar_test.lua`:
   - sizes and places on a screen of 768 and of 1440 high, at UI scale 0.64 and 1 and at the largest Text Size. Everything below the map and without a mouse. In a cave only the first line
   - "The radar around the character" and "Rings where the player gathered before", each scenario that is about our parts
   - 1,000 frames of running and turning with 40 rings make no table, no text and no function, counted by `collectgarbage`, and a frame in which nothing has moved asks for place and direction and does nothing else. A closed radar runs nothing in a frame
   - place or direction missing for some frames: no ring, then all again
-- [ ] 8.2 `Radar.lua`: the switch, all events and the look of each second (decisions 14 and 18), and the one `pcall` around everything. Verify "The radar opens and closes by itself", "The minimap always comes back" and "Other addons that use the minimap", each scenario, each row of the table of decision 14, and an error in the `OnUpdate`, in the look and in each handler: the map is home, the error reaches the game's handler once, and the radar stays closed until the next login
-- [ ] 8.3 A long random play, with everything of 7.2 and 8.2 in any order, also two things in one frame: after each step the map is home or ours, never anything between, with the switch off always home within a second after the last fight, and never an error or a blocked call. Verify that all checks pass, and that with the switch off no test but the new ones needs a new stand-in
+- [x] 8.2 `Radar.lua`: the switch, all events and the look of each second (decisions 14 and 18), and the one `pcall` around everything. Verify "The radar opens and closes by itself", "The minimap always comes back" and "Other addons that use the minimap", each scenario, each row of the table of decision 14, and an error in the `OnUpdate`, in the look and in each handler: the map is home, the error reaches the game's handler once, and the radar stays closed until the next login
+- [x] 8.3 A long random play, with everything of 7.2 and 8.2 in any order, also two things in one frame: after each step the map is home or ours, never anything between, with the switch off always home within a second after the last fight, and never an error or a blocked call. Verify that all checks pass, and that with the switch off no test but the new ones needs a new stand-in
 
 ## 9. The ways to the radar
 
