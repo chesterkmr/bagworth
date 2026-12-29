@@ -51,7 +51,8 @@ local function expectBack(name, game, before, pending)
   expectEqual(name, game.describeMap(), before)
   local saved = game.getSavedOfCharacter().ownMap
   expectEqual(name .. ", what is still saved", saved and ((saved.outside and "outside " or "")
-    .. (saved.inside and "inside " or "") .. (saved.rotate and "rotate" or "")) or "", pending and pending .. " " or "")
+    .. (saved.inside and "inside " or "")) or "", pending and pending .. " " or "")
+  expectEqual(name .. ", the setting that is still saved", game.getSaved().ownRotation, nil)
 end
 
 -- What the radar needs, looked at from outside: in the middle of the screen, 560 of 768 high, invisible, no mouse
@@ -243,6 +244,83 @@ do -- A frame of another addon that comes while the radar has the map, also on t
   expectBack("children, again", game, before)
 end
 
+-- Another addon that keeps its pins as hidden children of the map and gives each the mouse anew when it shows it, so
+-- that their number stays the same, and one with a button inside its pin. What is under them has to be clickable again
+-- a second later, and everything goes back.
+do
+  local pins, game = {}, nil
+  local function countMouse()
+    local count = 0
+    for _, pin in ipairs(pins) do
+      for _, key in ipairs(MOUSE) do if game.stateOf(pin).mouse[key] then count = count + 1 end end
+    end
+    return count
+  end
+  local function addPins(all)
+    pins = {}
+    for index = 1, 12 do
+      pins[index] = all.addPart("pin " .. index, { mouse = { "click", "motion" }, isShown = index % 2 == 0 })
+    end
+    pins[13] = all.addPart("pin with a button", { mouse = { "motion" } })
+    pins[14] = all.addPart("button in a pin", { mouse = { "click", "motion" } }, pins[13])
+    pins[15] = all.addPart("sign in a button in a pin", { mouse = { "wheel" } }, pins[14])
+    all.addPart("forbidden button in a pin", { mouse = { "click" }, isForbidden = true }, pins[13])
+  end
+  game = start({ outside = 3, addParts = addPins })
+  local before = game.describeMap()
+  take("pins", game)
+  expectEqual("pins, mouse", countMouse(), 0)
+  for time = 1, 5 do
+    for index = time, 12, 3 do
+      local state = game.stateOf(pins[index])
+      state.isShown, state.mouse.click, state.mouse.motion = not state.isShown, true, true
+    end
+    game.stateOf(pins[14]).mouse.click = true
+    game.pass(1.1)
+    expectRadar("pins, time " .. time, game)
+    expectEqual("pins, mouse, time " .. time, countMouse(), 0)
+  end
+  local late = game.addPart("late button in a pin", { mouse = { "click" } }, pins[13])
+  game.pass(1.1)
+  expectRadar("a late button in a pin", game)
+  for index = 1, 12 do game.stateOf(pins[index]).isShown = index % 2 == 0 end
+  game.startFight()
+  expectEqual("a late button in a pin, afterwards", game.stateOf(late).mouse.click, true)
+  expectEqual("pins, mouse afterwards", countMouse(), 12 * 2 + 1 + 2 + 1)
+  expectEqual("pins, afterwards", (game.describeMap():gsub("late button in a pin[^\n]*\n", "")), before)
+end
+
+do -- What a look at 1,400 pins costs: four questions for each, and nothing that the game writes.
+  local game = start({ addParts = function(all)
+    for index = 1, 1400 do all.addPart("pin " .. index, { mouse = { "click" }, isShown = index % 3 == 0 }) end
+  end })
+  take("many pins", game)
+  local writes, set = 0, game.hooks
+  for _, name in ipairs({ "SetMouseClickEnabled", "SetMouseMotionEnabled", "EnableMouseWheel" }) do
+    set[name] = function() writes = writes + 1 end
+  end
+  local calls = game.calls
+  game.pass(10)
+  local each = (game.calls - calls) / 10
+  assert(each > 1400 * 3 and each < 1400 * 4 + 100, "calls for each look: " .. each)
+  expectEqual("many pins, writes", writes, 0)
+end
+
+do -- A frame that forbids addons to touch it is asked twice and then never again.
+  local counts = {}
+  for index, isForbidden in ipairs({ false, true }) do
+    local game = start({ addParts = function(all)
+      if isForbidden then all.addPart("forbidden part", { mouse = { "click" }, isForbidden = true }) end
+    end })
+    take("a forbidden part", game)
+    game.pass(3)
+    local calls = game.calls
+    game.pass(5)
+    counts[index] = game.calls - calls
+  end
+  expectEqual("calls with a forbidden part", counts[2], counts[1])
+end
+
 -- The player's own look of parts that the radar hides stays, also if it is not the usual one.
 do
   local game = start()
@@ -349,6 +427,26 @@ do -- The radar opens again while the zoom of the other kind still waits, and ov
   game.goInside(true)
   game.goInside(false)
   expectBack("waiting zoom, everything", game, before)
+end
+
+do -- The zoom of the other kind waits over two logins with the switch off.
+  local own = { outside = 3, inside = 2 }
+  local disk = newDisk(own)
+  local game = login(disk, own)
+  local before = game.describeMap()
+  take("waiting for long", game)
+  game.goInside(true)
+  game.goInside(false)
+  game.pass(1)
+  for time = 1, 2 do
+    game.logout()
+    game = login(disk, own)
+    expectEqual("waiting for long, the mark, login " .. time, game.getSavedOfCharacter().hadRadar, nil)
+  end
+  expectEqual("waiting for long, saved", game.getSavedOfCharacter().ownMap.inside, 2)
+  game.goInside(true)
+  expectEqual("waiting for long, the zoom inside", game.globals.Minimap:GetZoom(), 2)
+  expectBack("waiting for long", game, before)
 end
 
 do -- The player's zoom inside is that of the radar, so nothing has to wait for the next visit.
@@ -533,6 +631,18 @@ for part, check in pairs({
   game.endFight()
   expectEqual("protected: " .. part .. ", after it", check(game), "0")
   expectBack("protected: " .. part, game, before)
+end
+
+do -- The game lays its other map over this one while the radar has it: it closes within a second and stays closed.
+  local game = start({ outside = 3 })
+  local before = game.describeMap()
+  take("another map of the game", game)
+  game.usesHybridMap = true
+  game.pass(1.1)
+  expectBack("another map of the game", game, before)
+  expectEqual("another map of the game, taken again", game.ns.takeMap(), false)
+  game.usesHybridMap = nil
+  take("without it again", game)
 end
 
 do -- A button that another addon has taken off the map meanwhile and made secure: it gets its mouse after the fight.
@@ -921,38 +1031,46 @@ end
 -- What the next login finds
 
 for _, own in ipairs({ { outside = 3, inside = 2 }, { outside = 3, isTurning = true, dots = 200, size = 50 } }) do
-  for _, isOn in ipairs({ true, false }) do
-    -- A reload and a logout: a new map in its place, and the settings are back.
-    local disk = newDisk(own)
-    disk.saved = { radar = isOn or nil }
-    local game = login(disk, own)
-    local before = game.describeMap()
-    take("logout", game)
-    game.logout()
-    expectBack("logout", game, before)
-    expectEqual("logout, saved", disk.savedCharacter.ownMap, nil)
-    game = login(disk, own)
-    expectBack("the login after a logout", game, before)
+  for _, losesSettings in ipairs({ true, false }) do
+    -- hasMark: whether the radar was open in an earlier session. isOn: whether the switch is still on at the login
+    -- after the crash. It is off if the crash was in the session with the first click on it, if another character has
+    -- turned it off, or if that is done in the first seconds after the login.
+    for _, hasMark in ipairs({ true, false }) do
+      for _, isOn in ipairs({ true, false }) do
+        local name = ("settings lost %s, open before %s, switch %s"):format(tostring(losesSettings),
+          tostring(hasMark), tostring(isOn))
+        local disk = newDisk(own)
+        disk.saved = { radar = true }
+        local game = login(disk, own)
+        local before = game.describeMap()
+        if hasMark then
+          -- A reload and a logout: a new map in its place, and the settings are back.
+          take(name .. ", logout", game)
+          game.logout()
+          expectBack(name .. ", logout", game, before)
+          expectEqual(name .. ", logout, saved", disk.savedCharacter.ownMap, nil)
+          game = login(disk, own)
+          expectBack(name .. ", the login after a logout", game, before)
+        end
 
-    -- A crash with the map taken. The game may have kept its settings by then or not.
-    for _, losesSettings in ipairs({ true, false }) do
-      take("crash", game)
-      game.crash(losesSettings)
-      game = login(disk, own)
-      local expected = before
-      if not losesSettings then
-        expected = expected:gsub("zoom 3 outside", "zoom 0 outside") -- number 6 of the assumptions
-        -- Edit Mode sets turning and dots by itself. The filter needs the switch, or nobody knows of it.
-        if not isOn then expected = expected:gsub("quest areas true", "quest areas false") end
+        -- A crash with the map taken. The game may have kept its settings by then or not.
+        take(name .. ", crash", game)
+        game.crash(losesSettings)
+        disk.saved.radar = isOn or nil
+        game = login(disk, own)
+        local expected = before
+        if not losesSettings then
+          expected = expected:gsub("zoom 3 outside", "zoom 0 outside") -- number 6 of the assumptions
+          -- Edit Mode sets turning and dots by itself. Of the areas nobody knows after the very first session.
+          if not hasMark and not isOn then expected = expected:gsub("quest areas true", "quest areas false") end
+        end
+        expectBack(name .. ", the login after a crash", game, expected)
+        expectEqual(name .. ", the mark after it", game.getSavedOfCharacter().hadRadar,
+          hasMark and isOn or nil)
+        take(name .. ", after a crash", game)
+        game.ns.giveMapBack()
+        expectBack(name .. ", and one more time", game, (expected:gsub("quest areas false", "quest areas true")))
       end
-      expectBack(("the login after a crash, switch %s, settings lost %s"):format(tostring(isOn),
-        tostring(losesSettings)), game, expected)
-      take("after a crash", game)
-      game.ns.giveMapBack()
-      expectBack("after a crash and one more time", game, (expected:gsub("quest areas false", "quest areas true")))
-      game.logout()
-      disk.settings.minimapZoom = "3"
-      game = login(disk, own)
     end
   end
 end
@@ -980,23 +1098,25 @@ do -- A logout in a late fight in which the game refuses the setting: Edit Mode 
   game.stateOf(game.map.zoneText).isProtected = true
   game.isInFight = true
   game.logout()
-  expectEqual("logout in a fight, saved", disk.savedCharacter.ownMap.rotate, "0")
+  expectEqual("logout in a fight, saved", disk.saved.ownRotation, "0")
   expectBack("the login after a logout in a fight", login(disk, own), before)
 end
 
 -- What is saved is damaged: no error at the login, and nothing of it reaches the map.
 for name, saved in pairs({
   ["a number"] = 5, ["a text"] = "x", ["true"] = true, ["false"] = false, ["an empty table"] = {},
-  ["odd zooms"] = { outside = 6, inside = -1, rotate = "7" }, ["half a zoom"] = { outside = 1.5, inside = "2" },
-  ["tables"] = { outside = {}, inside = {}, rotate = {} }, ["other fields"] = { note = "x" },
+  ["odd zooms"] = { outside = 6, inside = -1 }, ["half a zoom"] = { outside = 1.5, inside = "2" },
+  ["tables"] = { outside = {}, inside = {} }, ["other fields"] = { note = "x" },
 }) do
   local own = { outside = 3, inside = 2, isTurning = name == "odd zooms" }
   local disk = newDisk(own)
-  disk.savedCharacter = { ownMap = saved, trackerTSM = false }
+  disk.savedCharacter = { ownMap = saved, trackerTSM = false, hadRadar = saved }
+  disk.saved = { ownRotation = saved, textSize = "large" }
   local game = login(disk, own)
   local before = login(newDisk(own), own).describeMap()
   expectBack("damaged: " .. name, game, before)
   expectEqual("damaged: " .. name .. ", the rest", game.getSavedOfCharacter().trackerTSM, false)
+  expectEqual("damaged: " .. name .. ", the rest of the account", game.getSaved().textSize, "large")
   take("damaged: " .. name, game)
   game.ns.giveMapBack()
   expectBack("damaged, taken: " .. name, game, before)

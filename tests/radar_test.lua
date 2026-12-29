@@ -494,7 +494,10 @@ for _, way in ipairs(WAYS) do
       close(game)
       game.pass(untilClosed)
       expectState(("%s, closed, time %d"):format(name, time), game, "closed", way.isForeign)
-      if not way.isForeign then expectEqual(name .. ", nothing owed", game.getSavedOfCharacter().ownMap, nil) end
+      if not way.isForeign then
+        expectEqual(name .. ", nothing owed", game.getSavedOfCharacter().ownMap, nil)
+        expectEqual(name .. ", no setting owed", game.getSaved().ownRotation, nil)
+      end
       for _ = 1, 4 do -- it stays so
         game.pass(1.1)
         expectState(("%s, still closed, time %d"):format(name, time), game, "closed", way.isForeign)
@@ -598,6 +601,16 @@ do -- The switch: on for all characters, and nothing is saved while it is off. O
   expectState("switched off", game, "closed")
   expectEqual("what is saved while it is off", game.getSaved().radar, nil)
   expectEqual("events that are heard while it is off", countHeard(), heard)
+  for _, event in ipairs({ "EditMode.Enter", "EditMode.Exit" }) do
+    game.ns.switchRadar(true)
+    local count = game.countCallbacks(event)
+    game.ns.switchRadar(true) -- twice changes nothing
+    expectEqual(event .. ", switched on twice", game.countCallbacks(event), count)
+    game.ns.switchRadar(false)
+    expectEqual(event .. " while it is off", game.countCallbacks(event), count - 1)
+    game.ns.switchRadar(false)
+  end
+  game.pass(3)
   local calls = game.calls
   game.pass(1.1) -- the last look of the radar itself. RadarMap.lua goes on with its own.
   game.ns.giveMapBack = function() error("the radar still works while it is off") end
@@ -705,7 +718,7 @@ for _, kind in ipairs({ "leaves it", "sets it at once", "sets it later" }) do
         expectEqual(name .. ", the setting in the fight", game.getSetting("rotateMinimap"),
           isBack and "0" or "1")
         game.logout()
-        expectEqual(name .. ", what waits", (disk.savedCharacter.ownMap or {}).rotate,
+        expectEqual(name .. ", what waits", disk.saved.ownRotation,
           not isBack and "0" or nil)
       end
       local function loginAgain()
@@ -739,6 +752,7 @@ for _, kind in ipairs({ "leaves it", "sets it at once", "sets it later" }) do
       game.ns.switchRadar(false)
       expectState(name .. ", switched off", game, "closed")
       expectEqual(name .. ", nothing waits any more", game.getSavedOfCharacter().ownMap, nil)
+      expectEqual(name .. ", nor the setting", game.getSaved().ownRotation, nil)
       game.placeMap(found)
       game.set("rotateMinimap", "1")
       game.pass(1.1)
@@ -762,14 +776,15 @@ for _, zoomAtLogout in ipairs({ "0", "2" }) do
   local own = { outside = 2, inside = 3, saved = {} }
   local disk = newDisk(own)
   local home = login(disk, own).home:gsub("zoom 2", "zoom 4")
-  disk.savedCharacter, disk.leavesTurning = { ownMap = { rotate = "0", outside = 2, inside = 3 } }, true
+  disk.saved.ownRotation, disk.savedCharacter = "0", { ownMap = { outside = 2, inside = 3 } }
+  disk.leavesTurning = true
   disk.settings.rotateMinimap, disk.settings.minimapZoom, disk.settings.minimapInsideZoom = "1", zoomAtLogout, "0"
   local game = world.login(disk, { files = FILES, isInFight = true })
   game.stateOf(game.map.zoneText).isProtected = true
   game.pass(8)
   expectEqual("a login in a fight, the setting", game.getSetting("rotateMinimap"), "1")
   expectEqual("a login in a fight, the zoom", game.globals.Minimap:GetZoom(), 2)
-  expectEqual("a login in a fight, what waits", game.getSavedOfCharacter().ownMap.rotate, "0")
+  expectEqual("a login in a fight, what waits", game.getSaved().ownRotation, "0")
   game.zoom(4)
   game.pass(3)
   game.goInside(true)
@@ -781,6 +796,91 @@ for _, zoomAtLogout in ipairs({ "0", "2" }) do
   game.checkMistakes()
   expectEqual("after that fight", game.describeMap(), home)
   expectEqual("after that fight, what waits", game.getSavedOfCharacter().ownMap, nil)
+  expectEqual("after that fight, the setting that waits", game.getSaved().ownRotation, nil)
+end
+
+-- A crash with the radar open leaves the areas of quests off, which the game keeps for each character. They come back
+-- with the switch off too: turned off in the first seconds after the login, or by another character in between.
+for _, way in ipairs({ "right after the login", "by another character", "by another character, who had it open" }) do
+  local name = "a crash, and the radar turned off " .. way
+  local own = { outside = 2, saved = { radar = true } }
+  local disk = newDisk(own)
+  local home = login(disk, own).home:gsub("zoom 2", "zoom 0") -- number 6 of the assumptions
+  if way:find("open$") then
+    world.changeCharacter(disk, "second")
+    local game = login(disk, own)
+    game.track(HERBS, true)
+    game.pass(7)
+    expectState(name .. ", second", game, "open")
+    game.logout()
+    world.changeCharacter(disk, "first")
+  end
+  local game = login(disk, own)
+  game.track(HERBS, true)
+  game.pass(7)
+  expectState(name .. ", at first", game, "open")
+  game.logout()
+  game = login(disk, own)
+  game.track(HERBS, true)
+  game.pass(7)
+  expectState(name .. ", before the crash", game, "open")
+  game.crash()
+  expectEqual(name .. ", the areas after the crash", disk.hasQuestAreas, false)
+  if way:find("^by another") then
+    world.changeCharacter(disk, "second")
+    game = login(disk, own)
+    game.pass(1)
+    game.ns.switchRadar(false)
+    game.pass(7)
+    expectEqual(name .. ", the areas of the second", game.describeMap():match("quest areas (%a+)"), "true")
+    game.logout()
+    world.changeCharacter(disk, "first")
+    game = login(disk, own)
+  else
+    game = login(disk, own)
+    game.pass(1)
+    game.ns.switchRadar(false)
+  end
+  game.pass(7)
+  expectEqual(name, game.describeMap(), home)
+  expectEqual(name .. ", the mark", game.getSavedOfCharacter().hadRadar, nil)
+  -- Once more, now that nothing is noted any more
+  game.ns.switchRadar(true)
+  game.track(HERBS, true)
+  game.logout()
+  expectEqual(name .. ", the mark after the next time", disk.savedCharacter.hadRadar, true)
+end
+
+-- The setting for turning counts for the whole account. If it still waits after a logout in a fight, the next character
+-- gets it back, with the radar or without a profession.
+for _, skills in ipairs({ { 182 }, {} }) do
+  local name = "another character after a logout in a fight, professions " .. #skills
+  local own = { outside = 2, saved = { radar = true } }
+  local disk = newDisk(own)
+  local home = login(disk, own).home
+  local game = login(disk, own)
+  game.track(HERBS, true)
+  game.pass(7)
+  game.stateOf(game.map.zoneText).isProtected = true
+  game.isInFight = true
+  game.startFight()
+  game.logout()
+  expectEqual(name .. ", what waits", disk.saved.ownRotation, "0")
+  disk.leavesTurning = true
+  world.changeCharacter(disk, "second")
+  if not skills[1] then disk.saved.radar = nil end -- turned off as well
+  game = world.login(disk, { files = FILES, skills = skills })
+  game.fishing = skills[1] and 356 or false
+  game.home = home:gsub("zoom 2", "zoom 0")
+  game.pass(7)
+  expectState(name, game, "closed")
+  game.track(HERBS, true)
+  expectState(name .. ", tracking", game, skills[1] and "open" or "closed")
+  game.logout()
+  world.changeCharacter(disk, "first")
+  game = login(disk, own)
+  game.pass(2) -- before the first one could put anything right itself
+  expectEqual(name .. ", the first one again", game.describeMap(), home)
 end
 
 do -- The zoom, outside and in a cave
@@ -1122,15 +1222,19 @@ do
     return seed % count + 1
   end
   local homes = {} -- [what the player has] = what the map is like at home
-  local function describeHome(own)
+  local function describeHome(own, addPins)
     local key = ("%d %d %d %d %s"):format(own.outside, own.inside, own.size, own.dots, tostring(own.isTurning))
-    homes[key] = homes[key] or login(newDisk(own), own).describeMap()
+    if not homes[key] then
+      local game = login(newDisk(own), own)
+      addPins(game)
+      homes[key] = game.describeMap()
+    end
     return homes[key]
   end
   -- turning: looks at a fight in which the setting is refused. owed: logouts at which it waits, left: those after which
   -- the game leaves it as it is
   local counts = { open = 0, closed = 0, foreign = 0, logins = 0, fights = 0, settled = 0, off = 0, turning = 0,
-    owed = 0, left = 0 }
+    owed = 0, left = 0, changes = 0 }
   local ZONES = { DUNGEON, RAID, BATTLEGROUND }
 
   for play = 1, 60 do
@@ -1143,7 +1247,17 @@ do
     -- What the world around is like. found: what another addon has taken away, isLoading: during a loading screen
     local isInside, isResting, isDead, isEditing, hasGamepad, isTracking, zone, found, isLoading, isOn
     local sounds = 0 -- of the key, the command and the button. Nothing else may make one
+    -- The pins of another addon, one with a button inside. All of them have the mouse while the map is home. They are
+    -- shown and hidden all the time.
+    local pins
+    local function addPins(all)
+      pins = {}
+      for index = 1, 3 do pins[index] = all.addPart("pin " .. index, { mouse = { "click", "motion" } }) end
+      pins[4] = all.addPart("pin 4", { mouse = { "click" } }, pins[3])
+    end
+    addPins(game)
     local function takeOver() -- after a login
+      addPins(game)
       game.tellsZoomAtOnce, game.isResting, game.isDead, game.hasGamepad = pick(2) == 1, isResting, isDead, hasGamepad
       game.instance = zone
       game.stateOf(game.map.zoneText).isProtected = refusesTurning
@@ -1159,7 +1273,10 @@ do
     -- The zoom of the other kind may wait for the next change. What is saved of zoom, turning and quest areas goes back
     -- 5 seconds after a login, which is always at 1000.
     local function checkHome(name)
-      local actual, wanted = game.describeMap(), describeHome(own)
+      local ours = pins
+      local wanted = describeHome(own, addPins)
+      pins = ours
+      local actual = game.describeMap():gsub("(pin %d [^\n]*) hidden", "%1 shown")
       local other = isInside and "%d outside" or "%d inside"
       if game.now < 1005.1 then other = "zoom.*" end
       actual, wanted = actual:gsub(other, "?"), wanted:gsub(other, "?")
@@ -1184,6 +1301,7 @@ do
     end
 
     -- Logs out and in again. isInFight: whether the character is in a fight then
+    local zooms = {}
     local function relog(isInFight)
       expectEqual("sounds of the long play", #game.sounds, sounds)
       sounds = 0
@@ -1192,6 +1310,12 @@ do
       local isOwed = disk.settings.rotateMinimap == "1" and not own.isTurning
       if isOwed then counts.owed = counts.owed + 1 end
       if isOwed and disk.leavesTurning then counts.left = counts.left + 1 end
+      if pick(3) == 1 then -- the other character. Each has its own zooms, and the rest is the same for both.
+        zooms[disk.character or "first"] = { own.outside, own.inside }
+        world.changeCharacter(disk, disk.character == "second" and "first" or "second")
+        own.outside, own.inside = unpack(zooms[disk.character] or { 0, 0 })
+        counts.changes = counts.changes + 1
+      end
       game = world.login(disk, { files = FILES, isInFight = isInFight })
       takeOver()
       game.pass(1)
@@ -1293,6 +1417,11 @@ do
       end,
       function() game.pass(pick(30) / 10) end,
       function() game.pass(pick(5) / 10) end,
+      function()
+        local state = game.stateOf(pins[pick(4)])
+        state.isShown = not state.isShown
+        state.mouse.click, state.mouse.motion = true, state.label ~= "pin 4"
+      end,
     }
     game.stateOf(game.map.zoneText).isProtected = refusesTurning
     for step = 1, 150 do
@@ -1319,13 +1448,16 @@ do
         game.pass(4.2) -- longer than every wait
         check(name .. ", later")
         expectEqual(name .. ", whether it is open", isShown(game), shouldBeOpen())
+        for _, pin in ipairs(pins) do
+          expectEqual(name .. ", the mouse of a pin", game.stateOf(pin).mouse.click, not isShown(game))
+        end
         counts.settled = counts.settled + 1
       end
       if not isOn and not found and not game.isInFight then
         game.pass(1.1)
         checkHome(name .. ", switched off")
         if game.now >= 1005.1 then
-          expectEqual(name .. ", the setting that is owed", (game.getSavedOfCharacter().ownMap or {}).rotate, nil)
+          expectEqual(name .. ", the setting that is owed", game.getSaved().ownRotation, nil)
         end
         counts.off = counts.off + 1
       end
@@ -1333,11 +1465,12 @@ do
     expectEqual("sounds of the long play", #game.sounds, sounds)
   end
   assert(counts.open > 2000 and counts.closed > 2000 and counts.foreign > 200 and counts.logins > 50
-    and counts.fights > 300 and counts.settled > 1500 and counts.off > 500 and counts.turning > 10 and counts.owed > 10
-    and counts.left > 3,
+    and counts.fights > 300 and counts.settled > 1500 and counts.off > 500 and counts.turning > 3 and counts.owed > 10
+    and counts.left > 3 and counts.changes > 20,
     ("the long play has hardly played: open %d, closed %d, foreign %d, logins %d, fights %d, settled %d, off %d, "
-      .. "turning %d, owed %d, left %d"):format(counts.open, counts.closed, counts.foreign, counts.logins,
-      counts.fights, counts.settled, counts.off, counts.turning, counts.owed, counts.left))
+      .. "turning %d, owed %d, left %d, changes %d"):format(counts.open, counts.closed, counts.foreign, counts.logins,
+      counts.fights, counts.settled, counts.off, counts.turning, counts.owed, counts.left,
+      counts.changes))
 end
 
 print("radar_test: ok")

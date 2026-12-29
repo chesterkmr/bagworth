@@ -33,9 +33,8 @@ local MOUSE = {
 -- What the map and all that hangs on it were like when the radar took it last, nil before the first time:
 --   width, height: of the map. radarSize: its width and height as the radar, in units of its own scale
 --   alphas: [frame] = how visible it was. mouse: for each entry of MOUSE a table, [frame] = true if it was on
---   rotate, outside, inside: as in BaggregateCharacterDB.ownMap
---   childCount: how many frames hung on the map at the last look, nil to go over them again
---   hasTriedAgain: whether one of them has raised an error
+--   rotation: as in BaggregateDB.ownRotation. outside, inside: as in BaggregateCharacterDB.ownMap
+--   failures: [frame] = how often one that hangs on the map has raised an error
 --   isLeft: whether another addon has the map and got everything else back already
 --   comesHome: whether we have moved the map home
 --   hasReported: whether an error has been told already. hasGuessedDots: whether their size could not be read
@@ -48,9 +47,14 @@ local isDenied = false -- whether another addon has not let go of the map when t
 -- "outside" or "inside": the map has a zoom for each, and changes between them by itself. nil after an error in asking
 local mapKind
 
--- BaggregateCharacterDB.ownMap: what the game saves for itself and has not back yet, nil for nothing.
---   rotate: the player's value of the setting, only if the map did not turn with the character
---   outside, inside: the player's zoom, a number from 0 on
+-- What the game saves for itself and has not back yet, each nil for nothing. As in the game, the first counts for all
+-- characters and the second for one.
+-- BaggregateDB.ownRotation: the player's value of the setting, only if the map did not turn with the character
+-- BaggregateCharacterDB.ownMap: the player's zoom, a number from 0 on, in the fields outside and inside
+--
+-- BaggregateCharacterDB.hadRadar is true once the radar was open with this character, until a login with the switch
+-- off. The game saves for each character which areas it shows, so a crash can leave those of quests off, and a crash
+-- saves nothing of ours. This is on the disk since the logout before.
 
 local eventFrame = CreateFrame("Frame")
 
@@ -161,14 +165,13 @@ local function giveQuestAreas()
 end
 
 local function giveRotation()
-  local saved = getSaved()
-  if saved and saved.rotate and isTurning() then
+  if BaggregateDB.ownRotation and isTurning() then
     -- The game sets the size and the level of these three inside our call.
     local cluster = MinimapCluster
     if isLocked(cluster.MinimapContainer) or isLocked(cluster.ZoneTextButton) or isLocked(MinimapBackdrop) then
       return false
     end
-    C_CVar.SetCVar(ROTATE, saved.rotate)
+    C_CVar.SetCVar(ROTATE, BaggregateDB.ownRotation)
     return not isTurning()
   end
   return true
@@ -230,30 +233,35 @@ end
 
 -- What the radar needs while it has the map
 
+-- Returns whether something hangs on the frame.
 local function takeMouse(frame)
-  for index, names in ipairs(MOUSE) do
-    if frame[names[1]](frame) then
-      notes.mouse[index][frame] = true
-      frame[names[2]](frame, false)
+  -- Asked by hand first, because this runs for each of what can be more than a thousand frames, each second.
+  if frame:IsMouseClickEnabled() or frame:IsMouseMotionEnabled() or frame:IsMouseWheelEnabled() then
+    for index, names in ipairs(MOUSE) do
+      if frame[names[1]](frame) then
+        notes.mouse[index][frame] = true
+        frame[names[2]](frame, false)
+      end
     end
   end
+  return frame:GetNumChildren() > 0
 end
 
-local function countChildren()
-  return Minimap:GetNumChildren() + MinimapBackdrop:GetNumChildren()
-end
-
--- The mouse of everything that hangs on the map, also of what is hidden, because other addons show theirs later. If a
--- frame raises an error, the next look tries once more. One that forbids addons to touch it is then left alone.
-local function takeMouseOfChildren()
-  local count, hasFailed = countChildren(), false
-  for _, parent in ipairs({ Minimap, MinimapBackdrop }) do
-    for _, child in ipairs({ parent:GetChildren() }) do
-      if not pcall(takeMouse, child) then hasFailed = true end
+-- The mouse of everything that hangs on the frame, and on that in turn. Also of what is hidden: other addons keep their
+-- signs for the map and show them later, and may give them the mouse back each time. If a frame raises an error, the
+-- next look tries once more. One that forbids addons to touch it is then left alone.
+local function takeMouseBelow(frame)
+  for _, child in ipairs({ frame:GetChildren() }) do
+    local failures = notes.failures[child] or 0
+    if failures < 2 then
+      local isDone, hasChildren = pcall(takeMouse, child)
+      if not isDone then
+        notes.failures[child] = failures + 1
+      elseif hasChildren then
+        takeMouseBelow(child)
+      end
     end
   end
-  local triesAgain = hasFailed and not notes.hasTriedAgain
-  notes.childCount, notes.hasTriedAgain = not triesAgain and count or nil, hasFailed
 end
 
 local function hideWithMap(frame)
@@ -266,9 +274,9 @@ end
 
 -- Forgets what the game has back, and only that: the setting for turning, and the zoom of the present kind.
 local function forget(hasRotation, hasZoom)
+  if hasRotation then BaggregateDB.ownRotation = nil end
   local saved = getSaved()
   if not saved then return end
-  if hasRotation then saved.rotate = nil end
   if hasZoom then saved[mapKind] = nil end
   -- The other zoom has to wait for the next change between inside and outside, unless it was that of the radar.
   if saved.outside == 0 then saved.outside = nil end
@@ -280,8 +288,8 @@ local function listen()
   local saved = getSaved()
   ns.listen(eventFrame, {
     PLAYER_REGEN_DISABLED = isOwed, PLAYER_LEAVING_WORLD = isOwed, PLAYER_LOGOUT = isOwed,
-    PLAYER_REGEN_ENABLED = isOwed or saved ~= nil and saved.rotate ~= nil, -- refused in a fight right after the login
-    MINIMAP_UPDATE_ZOOM = isOwed or saved ~= nil and (saved.outside or saved.inside) ~= nil,
+    PLAYER_REGEN_ENABLED = isOwed or BaggregateDB.ownRotation ~= nil, -- refused in a fight right after the login
+    MINIMAP_UPDATE_ZOOM = isOwed or saved ~= nil,
   })
 end
 
@@ -337,11 +345,12 @@ function ns.giveMapBack()
   return isBack
 end
 
--- While the radar has the map: whether that is still right. New children of the map lose the mouse too.
+-- While the radar has the map: whether that is still right. What hangs on the map loses the mouse again.
 local function isStillOurs()
   if ns.readMap() ~= "ours" or not isSame(Minimap:GetWidth(), notes.radarSize) then return false end
   if isProtected(Minimap) then return false end -- before a fight begins in which it could not go home any more
-  if countChildren() ~= notes.childCount then takeMouseOfChildren() end
+  if C_Minimap.ShouldUseHybridMinimap() then return false end -- the game now lays another map over this one
+  takeMouseBelow(Minimap)
   return true
 end
 
@@ -351,8 +360,8 @@ local function isOursAgain()
   if readPlace() ~= "ours" then return false end
   mapKind = getMapKind()
   local saved = getSaved() or {}
-  saved.rotate, saved[mapKind] = notes.rotate, notes[mapKind]
-  BaggregateCharacterDB.ownMap = saved
+  saved[mapKind] = notes[mapKind]
+  BaggregateDB.ownRotation, BaggregateCharacterDB.ownMap = notes.rotation, saved
   isOwed = true
   return true
 end
@@ -370,20 +379,21 @@ local function take()
   local scale = UIParent:GetEffectiveScale() / Minimap:GetEffectiveScale()
   local newNotes = {
     width = width, height = height, radarSize = ns.RADAR_SIZE * UIParent:GetHeight() / SCREEN_HEIGHT * scale,
-    alphas = { [Minimap] = Minimap:GetAlpha() }, mouse = { {}, {}, {} },
+    alphas = { [Minimap] = Minimap:GetAlpha() }, mouse = { {}, {}, {} }, failures = {},
   }
   local coordinates = MinimapCluster.MinimapContainer.PlayerCoords
   local _, eyeHangsOn = QueueStatusButton:GetPoint(1)
   local kind, zoom = getMapKind(), Minimap:GetZoom()
-  local rotate = not isTurning() and C_CVar.GetCVar(ROTATE) or nil
+  local rotation = not isTurning() and C_CVar.GetCVar(ROTATE) or nil
 
   notes, mapKind = newNotes, kind
   -- What is saved already still waits to go back, for example after a logout in a fight. It is the player's own, and
   -- what the game has now may be left over from the radar.
   local saved = getSaved() or {}
-  saved.rotate, saved[kind] = saved.rotate or rotate, saved[kind] or zoom
-  notes.rotate, notes.outside, notes.inside = saved.rotate, saved.outside, saved.inside
-  BaggregateCharacterDB.ownMap = saved
+  saved[kind] = saved[kind] or zoom
+  BaggregateDB.ownRotation = BaggregateDB.ownRotation or rotation
+  notes.rotation, notes.outside, notes.inside = BaggregateDB.ownRotation, saved.outside, saved.inside
+  BaggregateCharacterDB.ownMap, BaggregateCharacterDB.hadRadar = saved, true
   isHeld, isOwed = true, true
   listen()
   if not isLooking then
@@ -418,7 +428,7 @@ function ns.takeMap()
   isTaking = true
   local isDone, result = pcall(take)
   isTaking = false
-  if isDone then isDone, result = pcall(isStillOurs) end -- which also takes the mouse of all children of the map
+  if isDone then isDone, result = pcall(isStillOurs) end -- which also takes the mouse of all that hangs on the map
   if isDone and result then return true end
 
   if isDone then -- another addon has changed it at once
@@ -464,7 +474,7 @@ local function giveLeftovers()
   if isOwed then return end -- the radar has the map already, and has taken over what was saved
   mapKind = nil
   forget(try(giveRotation), try(giveZoom))
-  try(giveQuestAreas)
+  if try(giveQuestAreas) and not ns.isRadarOn() then BaggregateCharacterDB.hadRadar = nil end
   listen()
 end
 
@@ -482,13 +492,15 @@ function handlers.PLAYER_LOGIN()
       return type(zoom) == "number" and zoom >= 0 and zoom < Minimap:GetZoomLevels() and zoom % 1 == 0
     end
     BaggregateCharacterDB.ownMap = {
-      rotate = saved.rotate == "0" and "0" or nil,
       outside = isZoom(saved.outside) and saved.outside or nil, inside = isZoom(saved.inside) and saved.inside or nil,
     }
   end
+  if BaggregateDB.ownRotation ~= "0" then BaggregateDB.ownRotation = nil end -- damaged, or nothing
   C_Timer.After(SECONDS_BEFORE_START, function()
-    -- With the switch of the radar on, a crash can have left the areas of quests off without anything saved.
-    if getSaved() or ns.isRadarOn() then giveLeftovers() end
+    -- The switch too, because a crash in the first session with the radar has left no mark.
+    if getSaved() or BaggregateDB.ownRotation or BaggregateCharacterDB.hadRadar or ns.isRadarOn() then
+      giveLeftovers()
+    end
   end)
 end
 

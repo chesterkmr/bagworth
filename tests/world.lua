@@ -83,6 +83,18 @@ function world.newDisk(settings)
   return disk
 end
 
+-- The next login is with this character of the same account. What the game keeps for each of them: our table for the
+-- character, both zooms of the minimap, and which areas it shows (CVars.lua:1052, 1059 and 1056 of the dump). The other
+-- settings and the look from Edit Mode count for all. name: any text, "first" for the one that began
+function world.changeCharacter(disk, name)
+  disk.others, disk.character = disk.others or {}, disk.character or "first"
+  disk.others[disk.character] = { saved = disk.savedCharacter, outside = disk.settings.minimapZoom,
+    inside = disk.settings.minimapInsideZoom, hasQuestAreas = disk.hasQuestAreas }
+  local own = disk.others[name] or { outside = "0", inside = "0", hasQuestAreas = true }
+  disk.character, disk.savedCharacter, disk.hasQuestAreas = name, own.saved, own.hasQuestAreas
+  disk.settings.minimapZoom, disk.settings.minimapInsideZoom = own.outside, own.inside
+end
+
 -- The settings of the game, for the globals of a test. The event about a change comes while it is written, and can come
 -- once more much later.
 -- game: needs fire, and gets set, sendLate, readSettings, getSetting, blocked, writes, asked and refuses. It can have
@@ -942,6 +954,12 @@ function world.login(disk, character)
     return text
   end
   local callbacks = {}
+  -- How many of ours hear an event of EventRegistry
+  function game.countCallbacks(event)
+    local count = 0
+    for _ in pairs(callbacks[event] or {}) do count = count + 1 end
+    return count
+  end
   local function doNothing() end
   local tooltipGlobals, tooltip = standIns.newTooltip(GOLD)
   game.tooltip = tooltip
@@ -956,6 +974,10 @@ function world.login(disk, character)
       RegisterCallback = function(_, event, func, owner)
         callbacks[event] = callbacks[event] or {}
         callbacks[event][owner] = func
+      end,
+      -- Raises no error for an owner that is not there: Blizzard_SharedXMLBase/CallbackRegistry.lua:228-254
+      UnregisterCallback = function(_, event, owner)
+        if callbacks[event] then callbacks[event][owner] = nil end
       end,
       TriggerEvent = standIns.newTrigger(callbacks),
     },

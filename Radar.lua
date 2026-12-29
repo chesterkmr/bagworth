@@ -337,19 +337,28 @@ for _, event in ipairs({
   handlers[event] = follow
 end
 
-local function listen()
-  local isNeeded = {}
-  for event in pairs(handlers) do isNeeded[event] = ns.isRadarOn() end
-  ns.listen(eventFrame, isNeeded)
-end
-
+local hearsEditMode = false
 local function followEditMode() run(follow) end
+
+local function listen()
+  local isOn, isNeeded = ns.isRadarOn(), {}
+  for event in pairs(handlers) do isNeeded[event] = isOn end
+  ns.listen(eventFrame, isNeeded)
+  if isOn ~= hearsEditMode then
+    hearsEditMode = isOn
+    for _, event in ipairs({ "EditMode.Enter", "EditMode.Exit" }) do
+      if isOn then
+        EventRegistry:RegisterCallback(event, followEditMode, eventFrame)
+      else
+        EventRegistry:UnregisterCallback(event, eventFrame)
+      end
+    end
+  end
+end
 
 -- After the switch was turned on, and after each loading screen with the switch on
 local function start()
   listen()
-  EventRegistry:RegisterCallback("EditMode.Enter", followEditMode, eventFrame)
-  EventRegistry:RegisterCallback("EditMode.Exit", followEditMode, eventFrame)
   isFighting = InCombatLockdown()
   kinds, firstKind = ns.getTrackedKinds()
   follow()
