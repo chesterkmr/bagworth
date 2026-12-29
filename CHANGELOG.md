@@ -1,3 +1,17 @@
+## v0.0.21-alpha
+
+The light beam now shows which skill a herb or ore vein needs and what you have, for example "Mining 43, needs 1". If your skill is too low, the beam is gray and has a lock.
+
+- A small arrow behind the numbers means that you can still get a skill point there. Some herbs show only their name, because the skill they need isn't known.
+- You can change the color of the beam with "Beam color" on the page Gathering in the options. There are five colors, and the last square is for one of your own. Confirm that one with Okay, because a click outside the palette cancels it.
+- "Arrow to the beam", on the same page and off at first, helps when a beam has come and you don't see it. If you've gathered that herb or vein nearby before, an arrow beside your character points to where you stood then, so it can be a little off.
+- The arrow can also say "Behind you", and the sign of the beam can stay at the edge of the screen while the herb or vein is beside it. Both depend on what the game tells addons, so they may not always come.
+- If you have the addon GatherMate2, the arrow uses the places it knows in your zone too, and the radar shows them as smaller rings. There's no switch for that. For places where you haven't gathered yet, you also need its data pack, GatherMate2_Data, which you import in the options of GatherMate2.
+
+Restart the game after the update, because `/reload` isn't enough.
+
+[How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth#report-a-problem).
+
 ## v0.0.20-alpha
 
 The light beam now comes at every herb and ore vein from the first time on, if your character has the profession for it. In v0.0.19-alpha it came only at kinds that you had gathered since that update.
@@ -7,8 +21,6 @@ The light beam now comes at every herb and ore vein from the first time on, if y
 - Fixed missing rays at a second kind of Black Lotus and one more kind of Rich Thorium Vein.
 
 Restart the game after the update, because `/reload` isn't enough.
-
-[How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth#report-a-problem).
 
 ## v0.0.19-alpha
 

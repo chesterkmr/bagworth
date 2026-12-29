@@ -7,7 +7,7 @@ A WoW Forever addon that shows what your bags are worth and how much gold and XP
 - A small sign on every item shows its type, and a check marks quest items that a finished quest has left in your bags.
 - Two trackers measure your gold and your XP per hour and keep your finished sessions, so you can see where you did best.
 - If you have the addon TradeSkillMaster, you also see what your items are worth at the auction house.
-- If you gather, a light beam can mark the herb or ore vein next to you, and a radar can show what's around you. Both are off until you turn them on.
+- If you gather, a light beam can mark the herb or ore vein next to you and show whether your skill is high enough, and a radar can show what's around you. Both are off until you turn them on.
 
 Baggregate is still in development. Its own texts are in English, whatever language your game is in.
 
@@ -69,14 +69,22 @@ If you have TradeSkillMaster and its desktop app, the price row and the gold tra
 
 A light beam and a radar help you find herbs and ore. Each has a switch on the page Gathering in the [options](#options). Both are off at first, and each counts for all your characters. Neither works with the game's interface for gamepads.
 
-"Herbs and ore nearby" puts the beam on the herb or ore vein right next to you, up to about 15 yards away, with its name. It marks one at a time and only what your professions can gather, even if your skill is still too low for it. There's no beam in fights or dungeons.
+"Herbs and ore nearby" puts the beam on the herb or ore vein right next to you, up to about 15 yards away. It marks one at a time and only what your professions can gather. There's no beam in fights or dungeons.
+
+At the beam you see the name, your skill and the skill you need, for example "Mining 43, needs 1". If your skill is too low, the beam is gray and has a lock. A small arrow behind the numbers means that you can still get a skill point there, and its colors mean the same as in the profession window. Some herbs show only their name, because the skill they need isn't known.
 
 The beam turns on the game's Interact Key for all your characters with Herbalism or Mining. **A healing spell without a target can then land on a player near you instead of yourself.** Your own settings come back when you turn the beam off.
+
+"Beam color" has five colors, and the last square is for one of your own. Confirm that one with Okay, because a click outside the palette cancels it.
+
+"Arrow to the beam" is off at first and helps when a beam has come and you don't see it. If you've gathered that herb or vein nearby before, an arrow beside your character points to where you stood then, so it can be a little off. It goes after ten seconds, when you're close or when you start gathering. There's none for what's too hard for you, or if you've gathered it at two places nearby.
+
+The arrow can also say "Behind you", and the sign of the beam can stay at the edge of the screen while the herb or vein is beside it. Both depend on what the game tells addons, so they may not always come.
 
 "Radar" shows the game's minimap large and see-through around your character while Find Herbs, Find Minerals or Find Fish is on. Up is where your character looks.
 
 - Each dot is something that's there now, which can also be a quest or a group member. The dots have no names, so a rare herb at a new place looks like any other until the beam is on it.
-- A gray ring is a place where you gathered before, from 15 to 180 yards away. If it's empty, there's nothing at the moment.
+- A gray ring is a place where you gathered before, from 15 to 180 yards away. If it's empty, there's nothing at the moment. Smaller rings are places from the addon GatherMate2.
 - Rays around a beam or a ring mean that you can get something expensive there, such as an Arcane Crystal, but they're no promise. Black Lotus, Rich Thorium Veins (the ooze covered ones too) and Heavy Thorium Veins have them.
 
 While the radar is open, your minimap isn't in its corner, and neither are its coordinates, the group finder's eye and the buttons of other addons. The radar closes by itself in fights, towns and dungeons, and opens again afterwards.
@@ -87,13 +95,15 @@ You can choose a key for the radar under Baggregate in the game's Keybindings. "
 
 Baggregate remembers where you gather from the first herb on, even with both switches off, and you can't delete these places. To have a school of fish remembered, point at it with your fishing pole in hand, then fish in it until you catch something that's typical of schools.
 
+If you have the addon GatherMate2, the arrow and the radar also use the places it knows in your zone. There's no switch for that, and Baggregate doesn't save them. GatherMate2 records where you gather. For places where you haven't been yet, you also need its data pack, GatherMate2_Data, which you import in the options of GatherMate2.
+
 ## Options
 
 Baggregate has three pages in the game's options, under AddOns. `/baggregate options` opens the first one, and Options in the gear menu opens the second. Gathering is listed below them.
 
 - Baggregate: text size, the signs on your items, how items light up, switches for both trackers and for the auction prices in the gold tracker, and Reset Position for windows you've moved.
 - Price Row: the size of the row, its signs, its auction prices, and whether it opens with your bags.
-- Gathering: the light beam, the radar, and a picture that explains both.
+- Gathering: the light beam with its color and its arrow, the radar, and a picture that explains the signs.
 
 Settings under "This Character's Trackers" count only for the character you're playing.
 

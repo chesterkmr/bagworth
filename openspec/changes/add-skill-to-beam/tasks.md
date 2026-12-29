@@ -67,7 +67,7 @@
 
 ## 8. README.md and CHANGELOG.md
 
-- [ ] 8.1 **Writer:** README.md, section "Gathering", and a section in CHANGELOG.md. **Facts:** the second line with both skills and what gray with a lock means, that some herbs have no line, the colors and where they are chosen, the arrow with its switch, when it comes and when it does not, that it points to where the player stood, that GatherMate2 helps arrow and radar if it runs, without a switch and without a copy, and that this update needs a restart of the game. **Decided by the owner:** the skill at the beam, an optional arrow, a color of one's own, GatherMate2 only if it is installed. For what a player loses, see numbers 1 to 19 of the assumptions. Verify against the specs of this change
+- [x] 8.1 **Writer:** README.md, section "Gathering", and a section in CHANGELOG.md. **Facts:** the second line with both skills and what gray with a lock means, that some herbs have no line, the colors and where they are chosen, the arrow with its switch, when it comes and when it does not, that it points to where the player stood, that GatherMate2 helps arrow and radar if it runs, without a switch and without a copy, and that this update needs a restart of the game. **Decided by the owner:** the skill at the beam, an optional arrow, a color of one's own, GatherMate2 only if it is installed. For what a player loses, see numbers 1 to 19 of the assumptions. Verify against the specs of this change
 
 ## 9. Looks in the game
 
