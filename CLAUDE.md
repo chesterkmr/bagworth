@@ -1,6 +1,10 @@
 # Baggregate
 
-A small World of Warcraft addon in Lua. It shows the vendor price of the items in the player's bags, grouped by item quality, and with the addon TradeSkillMaster (TSM) also their market value. There is no build step: the game loads the files listed in the TOC.
+A World of Warcraft addon in Lua. It shows the vendor price of the items in the player's bags, by type and by rarity, and with the addon TradeSkillMaster (TSM) also their market value. It counts gold and XP in two trackers with histories, and puts signs on the items in the bags. And it helps with gathering: a light beam stands on the herb or ore vein right by the player, and a radar around the character shows herbs, veins and schools of fish further away.
+
+**It may have more than prices.** The owner is "building for myself at first place and if I can add everything together I need it's great". So "that has nothing to do with bags" is no reason against a feature.
+
+There is no build step: the game loads the files listed in the TOC, and `Bindings.xml` by its name.
 
 It supports the WoW Forever client only (1.60.1, Interface 16001). Do not add support for other clients.
 
@@ -57,15 +61,22 @@ For both orders:
 - `Bags.lua`: the only file that reads what is in the slots of the bags, and that asks the game for prices; hands each scan first to `TSM.lua` for the second price, and then to everyone who watches the bags
 - `TSM.lua`: the only file that asks the addon TradeSkillMaster, and that asks the game about it: whether it has prices, or why not, the second price of the items of a scan and of looted ones, and which items get none; also the switch for the price row in `BaggregateDB`
 - `Earnings.lua`: time and gold of a farming session, the line that it notes for each income, its second value, time and XP of an XP session, how much of that time was spent in which zone or dungeon, whether another dungeon ends a session, what both histories keep of them, their limits and which session is the best, and the reading of loot and kill messages; no WoW API, so it can be tested
-- `Zones.lua`: the only file that asks the game where the player is: the name, and whether it is an open zone, a dungeon, a raid or a battleground; also has the trackers ask again a moment later
+- `Zones.lua`: the only file that asks the game in which zone the player is: the name, and whether it is an open zone, a dungeon, a raid or a battleground; also has the trackers ask again a moment later
+- `Nodes.lua`: the only file that asks the game about herbs, ore veins and pools: what an object is, which of the three professions the character has, what it tracks, where it stands and where it looks; also hears what the player gathers and saves the places in `BaggregateDB`, with both switches off too
 - `ItemTypes.lua`: which of ten types an item has; no WoW API, so it can be tested
 - `GuardList.lua`: the numbers of the items that never count as left over from a quest, and where they come from
 - `RowLayout.lua`: the least distances in the price row and around it, its two rules, where everything in it stands and where it stands beside the bags, and what the coins add to the width of a sum; no WoW API, so it can be tested
+- `Gathering.lua`: what is known of herbs, ore and pools: the kinds, the spells, the four nodes with a rare find, what is typical of a pool, and the list of the places where the player has gathered, with its limit; no WoW API, so it can be tested
+- `RadarRules.lua`: which places have a ring on the radar and where it stands, when the radar may be open, which note stands beside its switch and which line comes into the chat; no WoW API, so it can be tested
 - `Fonts.xml`: the five fonts of our windows, which take their size from `UI.lua` and not from the game
 - `UI.lua`: what our windows share: their parts, the frame of a window with a list, how wide a sum with coins is and where it hangs, the word "Auction" for the prices from TradeSkillMaster, the credit for them and the tooltips that say what such a price is, where a tooltip hangs on a window, the Text Size, and the places of the trackers, the histories and the list of loot; also the list of the game's bag windows, the saved tables, the lines in the chat after a login and about sessions that were saved at a dungeon, the entry in the game's addon list at the minimap, and the `/baggregate` command
 - `Highlight.lua`: what lies over the slots of the open bags while the player points at a sign of the price row, and the look of it that the player has chosen
 - `Leftovers.lua`: finds quest items that a finished quest has left in the bags; the only file that asks the game about quests, apart from the XP of a finished one in `XP.lua`, and what it notes in `BaggregateCharacterDB`
 - `Signs.lua`: the round signs on the items in the game's open bags, the switch for them, the list of what they mean, and the reason in the tooltip of an item that is left over; also says which sign and which mark an item has, for the price row too
+- `Beams.lua`: draws the light beam with its ring, its name and its rays, the same as a sample for the options, and for the radar the sign of what is tracked and the rays around a place; decides nothing
+- `NearBeam.lua`: when the beam stands on the herb or vein right by the player, the switch for it, and the four settings of the game around the Interact Key that it borrows and gives back
+- `RadarMap.lua`: the only file that touches the game's minimap: takes it for the radar, gives it back whatever happens, and says whose it is; draws nothing
+- `Radar.lua`: the radar: when it opens and closes, the dotted lines, the rings that move in every frame, the button "Close Radar", the switch for the options, the key and the command, and what the chat says when it cannot open at once
 - `PriceRow.lua`: the price row above the bags: the plate behind it, its signs and their names, the price or both prices, pointing at a sign and at "Auction", which shows the credit, the gear with its menu, its place, when it opens and closes, and its settings in `BaggregateDB`
 - `BagButton.lua`: the button with the coin in the title bar of the game's bag windows, which opens and closes the price row
 - `Tracker.lua`: the tracker window with its button for the list of loot, the loot events, the saved session in `BaggregateCharacterDB`, a new session in another dungeon, when there is a second value, called "Auction", the credit for it on pointing, and the switch for it, also saved there
@@ -75,8 +86,11 @@ For both orders:
 - `XPHistory.lua`: the XP history: what is its own in that window, which levels it compares, and the list of `BaggregateDB.xpHistory`
 - `LootWindow.xml`: the template for a row of the list of loot, which is empty: the client remembers what it knows of a template, but not of a plain frame
 - `LootWindow.lua`: the list of loot, a window with a line for each income of the running session or of a saved one: its rows, how it goes on with the new session in another dungeon, what waits while the player reads, the names and prices that come later, and the credit on pointing at "Auction"; only reads sessions and entries
-- `Options.lua`: our two pages in the game's options, Baggregate and Price Row, with the settings, their previews and the notes beside them, such as the credit beside both switches "Auction prices" or why one is gray, the questions of Reset Position and of both Defaults, and the functions that open the pages
-- `tests/toc_test.lua`: checks that the TOC and the files match, and that the Lua files compile
+- `Options.lua`: our three pages in the game's options, Baggregate, Price Row and Gathering, with the settings, their previews and the notes beside them, such as the credit beside both switches "Auction prices" or why one is gray, the questions of Reset Position and of all three Defaults, and the functions that open the first two pages
+- `Bindings.xml`: the key for the radar, which the player can choose in the game's options; the only file for the game that is not in the TOC, because the game loads it by its name
+- `images/`: our own pictures for beam and radar, `Beam.tga`, `BeamRing.tga` and `RadarRing.tga`; they are in the zip, and only `tools/draw_beams.lua` changes them
+- `tools/draw_beams.lua`: draws the pictures in `images/`, with `luajit tools/draw_beams.lua write`; not in the zip
+- `tests/toc_test.lua`: checks that the TOC and the files match, that the Lua files compile, that the function of `Bindings.xml` exists, that no picture is missing or left over, and that the zip leaves out nothing that the game loads
 - `tests/summary_test.lua`: checks the sums and the shares of `Summary.lua`, with one price and with two
 - `tests/bags_test.lua`: checks `Bags.lua` with stand-ins for the game's functions, also with more than one watcher
 - `tests/tsm_test.lua`: checks `TSM.lua`: when there is a second price, which items get one, in the bags and looted ones, odd answers, errors, how often TradeSkillMaster is asked, and that the vendor sums stay the same, with the stand-ins of `tests/own_frames.lua`
@@ -86,6 +100,13 @@ For both orders:
 - `tests/spacing_test.lua`: checks that nothing in the price row touches: draws it in about 280,000 cases, measures each two parts as the player sees them, also the light strip behind "Auction", and compares them with least distances of its own, with the stand-ins of `tests/own_frames.lua`
 - `tests/window_spacing_test.lua`: checks that nothing touches in the trackers, the histories and the list of loot: draws them in about 19,200 cases and measures each two parts as `tests/spacing_test.lua` does
 - `tests/button_test.lua`: checks the button with the coin: its look, place, clicks and tooltip, also while the game closes and reopens the bags, with the stand-ins of `tests/own_frames.lua`
+- `tests/gathering_test.lua`: checks `Gathering.lua`: the kinds, the rare finds, when rays open, and the list of places with its limit and what damage costs
+- `tests/places_test.lua`: checks which places `Nodes.lua` saves when the player gathers and fishes, and what it tells the radar, with the stand-ins of `tests/world.lua`
+- `tests/near_beam_test.lua`: checks the light beam: its look, when it is there, and above all that the four borrowed settings are the player's own again after everything that can end a session, with the stand-ins of `tests/world.lua`
+- `tests/radar_rules_test.lua`: checks `RadarRules.lua`: which places have a ring and where, when the radar is open, and which note and which line applies
+- `tests/radar_map_test.lua`: checks `RadarMap.lua`: takes the minimap and gives it back in every way that can end the radar, also with errors, in fights and beside another addon, and compares everything with what was there before
+- `tests/radar_test.lua`: checks the radar: its parts and rings, when it opens and closes, the key, the command, the button and the chat, errors, that a frame leaves no garbage, and a long random play after which the minimap has to be home
+- `tests/images_test.lua`: checks the pictures in `images/`: that the game can load them, and that they are what `tools/draw_beams.lua` draws now
 - `tests/leftovers_test.lua`: checks what `Leftovers.lua` counts as left over from a quest, above all what must not count, and the numbers of `GuardList.lua`, with the stand-ins of `tests/own_frames.lua`
 - `tests/signs_test.lua`: checks the signs on the items: their look, place and work, and the line in the tooltip, with every file of the TOC loaded
 - `tests/earnings_test.lua`: checks the session, gold per hour, the waiting list, the lines of a session with their limits and what an older version leaves of them, the second value, the counting and splitting of XP, the time in each zone, what both histories keep and compare, and the reading of loot and kill messages in `Earnings.lua`
@@ -96,8 +117,9 @@ For both orders:
 - `tests/loot_test.lua`: checks the list of loot: what its lines show, new ones while the player reads, saved sessions, where it opens, what it costs, and that the vendor amounts stay the same whatever happens to the lines, with the stand-ins of `tests/own_frames.lua`
 - `tests/xp_test.lua`: checks what the XP window shows, counts and saves, and where it opens, with the stand-ins of `tests/own_frames.lua`
 - `tests/xp_history_test.lua`: checks what the XP history shows and compares, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
-- `tests/options_test.lua`: checks what our two pages in the options show, save and ask, and the ways to them, and that every place with a price from TradeSkillMaster has the credit, with the stand-ins of `tests/own_frames.lua`
+- `tests/options_test.lua`: checks what our three pages in the options show, save and ask, and the ways to them, and that every place with a price from TradeSkillMaster has the credit, with the stand-ins of `tests/own_frames.lua` and, for the page Gathering, of `tests/world.lua`
 - `tests/own_frames.lua`: the stand-ins that several tests share; also checks every text that the addon draws: none says "TSM", and only the seven lines listed there name TradeSkillMaster; no test of its own
+- `tests/world.lua`: the stand-ins for the world around the character: herbs, veins and nameplates, the borrowed settings, gathering, fishing and tracking, and the minimap with all that hangs on it; stops a test at whatever the addon may not do with them; no test of its own
 - `page/`: the page on addon sites, comes with the first run of `marketer`: `plan.md`, `curseforge.md` with the text, and `images/`; not in the zip
 - `openspec/open-points.md`: what comes next, known small bugs that were accepted, and what is still open with testers and in the game
 
@@ -105,10 +127,12 @@ For both orders:
 
 ```sh
 luacheck .
-(for test in tests/*_test.lua; do luajit "$test" || exit 1; done)
+ls -S tests/*_test.lua | xargs -n 1 -P 3 nice -n 19 sh -c 'luajit "$0" || { echo "FAILED: $0"; exit 1; }'
 ```
 
-On Windows, run them in Git Bash. CI runs both after a push. If a tool is not installed here, say that the check was not run, never that it passed. That alone does not block a commit.
+The second line runs all tests, three at once and the largest files first, because those take longest. That takes about 1:40 instead of 3:30. It goes on after a failure, names each test that failed and then fails itself. A test alone: `luajit tests/<name>_test.lua`.
+
+On Windows, run them in Git Bash. CI runs both after a push, the tests one after the other. If a tool is not installed here, say that the check was not run, never that it passed. That alone does not block a commit.
 
 ## Skills
 

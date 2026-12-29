@@ -58,21 +58,22 @@ Source: `Blizzard_Fonts_Shared/Shared/FontStyles.xml:444-457`, sizes in `Fonts.x
 
 ## Options page
 
-`Options.lua` builds two canvas pages, Baggregate and below it Price Row: frames of our own that the game lays into its options. In `Blizzard_Settings_Shared/Blizzard_Settings.lua`:
+`Options.lua` builds three canvas pages, Baggregate and below it Price Row and Gathering: frames of our own that the game lays into its options. In `Blizzard_Settings_Shared/Blizzard_Settings.lua`:
 
 | Call | Line |
 |---|---|
 | `Settings.RegisterCanvasLayoutCategory(frame, name)` | 162 |
-| `Settings.RegisterCanvasLayoutSubcategory(category, frame, name)`, for the second page. It needs no `RegisterAddOnCategory` | 166 |
+| `Settings.RegisterCanvasLayoutSubcategory(category, frame, name)`, for the second and the third page. They need no `RegisterAddOnCategory` | 166 |
 | `Settings.RegisterAddOnCategory(category)` | 134 |
 | `Settings.OpenToCategory(categoryID, scrollToElementName)` | 144 |
 
 - **A new setting is one more row,** drawn by hand with `addSwitch`, `addList` or `addButton`, which get the page they work on. The build sheet of `add-options-page` has all sizes, that of `add-highlight-row` those of the parts of the second page, and that of `space-price-row` where these stand now. From the top these are the preview, "Open with the bags", "Size", the heading "Prices in the Row" with the switch "Auction prices", and the heading "Signs in the Row" with the 19 boxes.
 - **The order of the first page** is in the build sheet of `extend-gold-tracker`. From the top: Text Size with its preview and Window positions without a heading, because they are for everything. Under "Bags" the button to the page Price Row, "Item signs" and "Item highlight" with its preview. Under "This Character's Trackers" "Gold tracker", below it its switch "Auction prices", and "XP tracker".
-- **How much room is left:** neither page has a scroll bar, and each has 601. A row takes 35. The first page ends at 565, so **one more row fits, up to 600, and then it is full.** The second ends at 571 and is full. So a setting of the price row, and the second new one on the first page, need a scroll bar, a third page, or a place that another one gives up, and `designer` decides which.
+- **The order of the third page,** Gathering, is in the build sheet of `mark-gathering-nodes`. From the top: one preview for both, 150 high, with the beam on the left and the signs of the radar on the right, then under "Herbs, Ore and Fish" the switches "Herbs and ore nearby" and "Radar".
+- **How much room is left:** no page has a scroll bar, and each has 601. A row takes 35. The first page ends at 565, so **one more row fits, up to 600, and then it is full.** The second ends at 571 and is full. The third ends at 336, so seven more rows fit, but only for what belongs to gathering. So a setting of the price row, and the second new one on the first page, need a scroll bar, a page of their own, or a place that another one gives up, and `designer` decides which.
 - **A switch that belongs to the one above it,** as "Auction prices" does to "Gold tracker", is made with true as the last value of `addSwitch`: its label has the font `GameFontNormalSmall` and stands 15 further right, as the game does it. While the one above is off, it is gray without a note, because that one says why.
 - **`addSwitch` can be gray.** Its `read` returns up to three values, for both switches "Auction prices" from `readTSMSwitch`: whether the setting is on, the note beside the box, nil for none, there the reason or else the credit, and true if the player cannot switch it now. Then the box is disabled, its art has no color and its label is gray, but tick, tooltip and the light strip stay. It is asked at every drawing of the page.
-- **Each page has its own Defaults and its own `OnDefault`,** which puts back what stands on that page and nothing else. "All Settings" of the game calls both, also that of the page that is not visible. So `OnDefault` must not need a visible page.
+- **Each page has its own Defaults and its own `OnDefault`,** which puts back what stands on that page and nothing else. "All Settings" of the game calls all three, also those of the pages that are not visible. So `OnDefault` must not need a visible page.
 - **The tooltip of "Item signs" is full too.** Its lower edge stands on the upper edge of its row, and the client pushes a tooltip that is too high down over the box. At an interface scale of 100% there is room for 249, and its list with the two marks takes up to 246 (worked out in decision 6 of `mark-boe-gear`, see check 3.6 there). So it has no room for another line: a new sign or mark needs another place for its explanation.
 - **Not the page with a list** (`Settings.RegisterVerticalLayoutCategory`, line 154), although the game draws its rows by itself. Lists of addons break the search of the options: typing a word there can end in "blocked from an action only available to the Blizzard UI" (`github.com/Stanzilla/WoWUIBugs/issues/873`, reported on Forever too, build 70170). Another Forever addon notes the same for options hidden with a `shown` condition.
 - **The price:** the search of the options does not find our settings.

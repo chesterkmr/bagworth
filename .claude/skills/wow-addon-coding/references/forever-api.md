@@ -598,16 +598,16 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That the game really hides the size of its tooltip after it has shown an enemy in a fight, and that our own windows never get hidden sizes from it. See "Hidden sizes and places" above, and check 5.11 of `name-auction-prices`.
 - That a frame with only `EnableMouseMotion` leaves clicks and drags to the window below it. The rows of the list of loot and all that answers to pointing at "Auction" count on it. See check 5.4 of `name-auction-prices`, and check 10.3 of `extend-gold-tracker`.
 - How far `GetServerTime()`, which we write with `date` in the time of the player's computer, is from the clock at the minimap. That one shows the time of the realm unless the player has changed it (client dump, `CVars.lua:1621`). See check 10.14 of `extend-gold-tracker`.
-- That the picture of the cursor tells a herb from a vein on build 71619, and in which of the three forms. See look 9.2 of `mark-gathering-nodes`.
-- That a frame of ours on a nameplate lies behind the game's icon, with the size and the brightness of the interface. See look 9.3 of `mark-gathering-nodes`.
-- That the game's icon over a herb is the picture `Cursor_GatherHerbs_32`, as the page Gathering shows it, and not that of the other style, `Crosshair_GatherHerbs_32`. See look 9.3 of `mark-gathering-nodes`.
-- That a turned picture is not cut off, and that a frame with turned pictures keeps its shape while a `Scale` motion runs. See look 9.11 of `mark-gathering-nodes`.
-- That the first of the two `LOOT_READY` of a herb already knows the source, and that the source is not hidden. Our code takes the number from the second one too. Without it a place has no number, so no rays from far. See look 9.5 of `mark-gathering-nodes`.
+- That the picture of the cursor tells a herb from a vein on build 71619, and in which of the three forms. See look 12.5 of `mark-gathering-nodes`.
+- That a frame of ours on a nameplate lies behind the game's icon, with the size and the brightness of the interface. See look 12.5 of `mark-gathering-nodes`.
+- That the game's icon over a herb is the picture `Cursor_GatherHerbs_32`, as the page Gathering shows it, and not that of the other style, `Crosshair_GatherHerbs_32`. See look 12.5 of `mark-gathering-nodes`.
+- That a turned picture is not cut off, and that a frame with turned pictures keeps its shape while a `Scale` motion runs. See look 12.5 of `mark-gathering-nodes`.
+- That the first of the two `LOOT_READY` of a herb already knows the source, and that the source is not hidden. Our code takes the number from the second one too. Without it a place has no number, so no rays from far. See look 12.8 of `mark-gathering-nodes`.
 - That herbs out of a corpse have the creature as their source. If not, they still have spells of their own.
-- That the end of one fishing line comes before the start of the next when the player casts again at once. If not, the bobber could count as a pool. See look 9.6 of `mark-gathering-nodes`.
+- That the end of one fishing line comes before the start of the next when the player casts again at once. If not, the bobber could count as a pool. See look 12.8 of `mark-gathering-nodes`.
 - That the ground of the map is gone at alpha 0 while it is large, and that one step of the zoom draws it anew. See look 12.1 of `mark-gathering-nodes`.
 - That a frame loses the mouse at once when its mouse is switched off below the pointer, so that no tooltip of the map stays. See look 12.4 of `mark-gathering-nodes`.
-- That dots and rings of the radar lie on each other, also while the character runs and turns: the map turns by itself, and our rings follow `GetPlayerFacing()`. See look 12.2 of `mark-gathering-nodes`.
+- That dots and rings of the radar lie on each other, also while the character runs and turns: the map turns by itself, and our rings follow `GetPlayerFacing()`. See look 12.3 of `mark-gathering-nodes`.
 - What makes `MinimapCluster` protected, and whether the button with the name of the zone is so too. Then the small map could go on turning until the end of a fight, if `PLAYER_REGEN_DISABLED` comes after the lockdown.
 - That the filter for the areas of quests reads as set right after `SetTracking`, and that its event comes for a filter too.
 

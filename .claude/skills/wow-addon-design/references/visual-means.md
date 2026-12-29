@@ -62,7 +62,7 @@ Each is in `Dump/AtlasInfo.lua` and used by a Blizzard window that loads on Fore
 | Means | How | Source |
 |---|---|---|
 | Fade, move, scale, tint | `CreateAnimationGroup`, then `CreateAnimation("Alpha")`, `"Translation"`, `"Scale"`, `"VertexColor"`; `SetDuration`, `SetSmoothing("OUT")`, `SetToFinalAlpha(true)` | `Docs/SimpleAnimatableObjectAPIDocumentation.lua:10`, `Docs/SimpleAnimGroupAPIDocumentation.lua:10`, `Docs/SimpleAnimAPIDocumentation.lua:386`; smoothing names in `Blizzard_SharedXML/UI.xsd:1503` |
-| Number that counts up | `C_Timer.NewTicker(0.03, step, 10)` ends by itself, so the rule against `OnUpdate` holds. The last step writes the exact amount | `Docs/UITimerDocumentation.lua:22` |
+| Number that counts up | `C_Timer.NewTicker(0.03, step, 10)` ends by itself, so it needs no `OnUpdate`. The one that we have is that of the radar. The last step writes the exact amount | `Docs/UITimerDocumentation.lua:22` |
 
 - Smoothing is `NONE`, `IN`, `OUT`, `IN_OUT` or `OUT_IN`. There are no springs or custom curves.
 - A new value stops the running animation and starts from what is shown.
@@ -77,7 +77,10 @@ Only after a click, never for an update. The game already plays a sound when bag
 
 ## Own files
 
-- Images: BLP, TGA or PNG, each side a power of two; PNG needs its extension in the path (wiki, `API_TextureBase_SetTexture`). Questie ships PNG files on this client.
+- **We have three,** for beam and radar, because the client has no art for a light in the world: `images/Beam.tga` 64 by 256, `BeamRing.tga` 128 by 64 and `RadarRing.tga` 64 by 64. `luajit tools/draw_beams.lua write` draws them. Change the script and never a picture: `tests/images_test.lua` compares the two. `Beam` is white with alpha and gets its color with `SetVertexColor`. Both rings have their own colors.
+- Layers of one white picture make a light: black and wide below, then gold, then white and narrow. Without the black it is lost on snow and in the sky.
+- Images: BLP, TGA or PNG, each side a power of two; PNG needs its extension in the path (wiki, `API_TextureBase_SetTexture`). Questie ships PNG files on this client. Ours are TGA with 32 bits, without compression.
+- After a new picture the game has to be restarted. Whether `/reload` would do is not confirmed.
 - An own image is one more file to draw, license and ship. White on transparent can be tinted and reused.
 - Own fonts: avoid. One file rarely has Cyrillic, Korean and Chinese. `CreateFontFamily` takes a font per alphabet (`Docs/FontDocumentation.lua:10`) but nobody here has tried it.
 
@@ -90,7 +93,6 @@ Leave these out of a mockup, because they promise something the game will not sh
 - The look of every atlas above, and whether Forever's version differs from Retail's
 - Whether an atlas brings its own slice margins. `C_Texture.GetAtlasInfo(name).sliceData` tells (`Docs/TextureUtilsDocumentation.lua:75, 223`)
 - How `SetGradient` combines with an atlas or a tint
-- Whether a new image file needs a restart instead of `/reload`
 - Whether digits have equal width. Right-align a number that counts, so it does not wobble
 
 ## Where the quality bar comes from

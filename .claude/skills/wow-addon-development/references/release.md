@@ -91,7 +91,7 @@ Everything else on GitHub is done with `gh`, not by clicking on github.com, as t
 2. Only for the first release: let "Install" in README.md point to the zip on the Releases page.
 3. Run `luacheck .` and every test in `tests/`.
 4. The user completes the smoke test. List anything untested, and name each open in-game check that concerns the player's amounts or data. Both go to the user only.
-5. When the user asks for the release, push `main`, then start the release job by hand with `gh workflow run release.yml --ref main` and wait with `gh run watch <id>`. Its log, `gh run view <id> --log`, must show `Baggregate.toc`, the Lua files, `Fonts.xml`, `LootWindow.xml`, `LICENSE`, `CREDITS.md` and `CHANGELOG.md` in the zip, and nothing else.
+5. When the user asks for the release, push `main`, then start the release job by hand with `gh workflow run release.yml --ref main` and wait with `gh run watch <id>`. Its log, `gh run view <id> --log`, must show `Baggregate.toc`, the Lua files, `Fonts.xml`, `LootWindow.xml`, `Bindings.xml`, the three pictures in `images/`, `LICENSE`, `CREDITS.md` and `CHANGELOG.md` in the zip, and nothing else.
 6. Create an annotated tag such as `v0.0.1-alpha` on that same commit and push it.
 7. When the job of the tag is done, check with `gh release view <tag>` that the release has the zip and the right kind.
 

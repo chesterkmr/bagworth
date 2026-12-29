@@ -57,3 +57,11 @@ Add an entry after every report from the game that our checks should have caught
 - **What it was (read in the code, not played in the game):** only the Reset button ended a session. Another dungeon was one more place in the same session, and the history names a session after the place with the most time.
 - **Why it got through:** it was built as planned. `mark-dungeons` had one dungeon for each session in mind, and its tasks and the walk through the game had only one too. Nobody asked what a second one does to the first, and no test played it.
 - **Rule:** play what a player does next, and not only once: the second dungeon, the second item, the second login. See "The end of a session" in `wow-addon-coding`, and step 22 of `in-game-test.md`.
+
+
+## 2026-12-28: a light beam planned on something that the game takes away
+
+- **Reported:** by nobody. Found by reading the test build of version 1.60.2, when groups 1 to 4 of `mark-gathering-nodes` were built and the next one was the second beam.
+- **What it was (read in the docs of both builds, not tried in the game):** a hollow beam was to stand in the world over places where the player had gathered before. It hung on the marker of the map pin, `C_Navigation`. In the test build all six functions that it needed are marked `Environment = "SecureOnly"`, so an addon cannot call them any more. The beam would have worked until the next update at most. It had a design, a plan and a picture by then.
+- **Why it got through:** research, design and plan read only the build that is live. The test build had been on the test server for ten days. And nobody had asked early what the player would learn from the hollow beam: it never knew whether anything was there.
+- **Rule:** before something new of the game is planned on, read the test build too, and ask what the player learns from it that is not known yet. See "Look up an API before using it" in `wow-addon-development`.

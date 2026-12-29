@@ -32,6 +32,7 @@ Rules:
     | grep -A32 'Name = "GetItemInfo"'
   ```
 
+- **Before something new of the game is planned on, read the test build too:** the same files in the branch `forever_ptr`, if there is a newer version on the test server. What the next update hides from addons or takes away is no ground to build on. The hollow light beam was planned on such a part, see [references/lessons.md](references/lessons.md).
 - Compare `version.txt` on the branch with `/dump GetBuildInfo()`, and note the build next to every fact you record.
 - Read the whole entry in the generated docs, above all each line with `Secret`: what it returns can be hidden from addons. That Blizzard's own code counts with it proves nothing, because that code is allowed to.
 - Treat anything in a `Blizzard_Deprecated*` folder as absent.
@@ -41,7 +42,9 @@ Rules:
 
 - Keep one `Baggregate.toc` without a suffix. Its name must match the addon folder's name.
 - Files load from top to bottom. List a new file below the files it uses. A file that is not listed never loads, and `tests/toc_test.lua` fails on it.
-- A listed file may be an `.xml` too, such as `Fonts.xml`, which has to load before `UI.lua`. The test only looks whether it is there and listed. `LootWindow.xml` is another one. Whether they are well-formed tells `xmllint --noout Fonts.xml LootWindow.xml`. A Mac brings that tool. On Windows, Git Bash has none: say that the check was not run, and leave it for the Mac.
+- A listed file may be an `.xml` too, such as `Fonts.xml`, which has to load before `UI.lua`. The test only looks whether it is there and listed. `LootWindow.xml` is another one. Whether they are well-formed tells `xmllint --noout Fonts.xml LootWindow.xml Bindings.xml`. A Mac brings that tool. On Windows, Git Bash has none: say that the check was not run, and leave it for the Mac.
+- **`Bindings.xml` must not be listed.** The game loads it by its name and makes a key of each entry. What it calls and the two texts for the list of keys are globals in `Radar.lua`. The test checks all of that.
+- `images/` holds our own pictures. They are not listed either: a Lua file names them by their path, without an ending.
 - Lines are read up to 1,024 characters.
 - Add a field only when something needs it, such as `X-Curse-Project-ID` with the CurseForge project.
 - `AddonCompartmentFunc`, `AddonCompartmentFuncOnEnter` and `AddonCompartmentFuncOnLeave` make the entry in the game's addon list at the minimap. They name three global functions of `UI.lua`, which stand in `.luacheckrc` too. Change a name in all three files.
@@ -53,7 +56,7 @@ Rules:
 
 `BaggregateDB` is saved for the whole account. It holds `history`, the list of the saved gold sessions of all characters, and `xpHistory`, the same for XP. `Earnings.lua` says what the entries hold, `Tracker.lua` and `XP.lua` add them, and `HistoryWindow.lua` shows and deletes them. v0.0.7-alpha does not know `xpHistory` and leaves it as it is.
 
-Seven more hold settings of the options pages.
+Nine more hold settings of the options pages. The last two are off at first.
 
 - `opensWithBags`: `false` if the price row should not open with the bags. Anything else means on. `Options.lua` writes it, and `followBags` in `PriceRow.lua` does what it says.
 - `rowSize`: how large the price row is, in percent of the bags: 80, 90, 110, 125 or 150. Missing means 100. `ns.getRowSize()` returns it, `ns.setRowSize(size)` writes it.
@@ -62,12 +65,19 @@ Seven more hold settings of the options pages.
 - `textSize`: `"small"`, `"medium"`, `"large"`, `"extraLarge"`, `"huge"` or `"gigantic"`. Missing means the game's. `Options.lua` writes it, and `ns.getTextSize()` in `UI.lua` returns it. Call `ns.applyTextSize()` after a change.
 - `itemSigns`: `false` while the signs on the items are off. Anything else means on. Only `ns.areSignsOn()` reads it, and only `ns.switchSigns(isOn)` writes it, which also draws at once. The box on the page and `page.OnDefault` call that one. v0.0.8-alpha does not know it and leaves it as it is.
 - `tsmPrices`: `false` while the second price from TradeSkillMaster in the price row is off. The gold tracker has a switch of its own, `trackerTSM` below. Anything else means on. Only `ns.isTSMOn()` reads it, and only `ns.switchTSM(isOn)` writes it, both in `TSM.lua`. The second one also scans the bags at once, so that row and preview follow. The box on the page and `ns.resetRowSettings()` call it, and nothing else may: the choice stays as it is while TradeSkillMaster is missing. v0.0.12-alpha does not know it and leaves it as it is.
+- `nearBeam`: `true` while the light beam, "Herbs and ore nearby", is on. Anything else means off. Only `ns.isNearBeamOn()` reads it, and only `ns.switchNearBeam(isOn)` writes it, both in `NearBeam.lua`. The second one also borrows the settings of the game or gives them back.
+- `radar`: `true` while the radar is on. Anything else means off. Only `ns.isRadarOn()` reads it, and only `ns.switchRadar(isOn)` writes it, both in `Radar.lua`. The key, the command and the button in the corner call `ns.toggleRadar()`, which calls that one, makes the sound and writes into the chat. v0.0.18-alpha knows neither of the two and leaves them as they are.
 
 The functions that write `rowSize`, `rowSigns` and everything on the page Price Row at once (`ns.resetRowSettings()`) stand in `PriceRow.lua` and bring an open row up to date at once. v0.0.10-alpha does not know the first two and leaves them as they are.
 
 One more field holds where the player has put the price row while no bag window of the game was open. `PriceRow.lua` reads and writes it. It is missing until then and gets no default. A value that is not understood counts as missing and is not deleted.
 
 - `panelPlace`: `{ left = number, bottom = number }`, the lower left corner in units of `UIParent`. Missing means the middle. The name is older than the row and stays, so that nobody loses the place.
+
+Two more belong to beam and radar and are no settings. v0.0.18-alpha knows neither and leaves them as they are.
+
+- `places`: list of texts, `"kind,number,continent,x,y,name"`, one for each place where a character has gathered, the last one at the end, at most 5,000. It is missing until the first one. It is filled all the time, also with both switches off, and never emptied: Defaults keeps it. The head of the places in `Gathering.lua` says what the parts mean. Only `ns.openPlaces` and `ns.addPlace` change it, and what cannot be read is taken out at the login without touching the rest. The full list takes about 255 KB.
+- `ownInteract`: the player's own values of the four settings that the beam borrows, `[name] = text`, from before the first of ours is written until the last one is back and the switch is off. `isBack` in it is true once nothing of ours was left. Only `NearBeam.lua` reads and writes it. **Never drop it because it looks odd:** without it the player's settings are lost, see "What is borrowed from the game" in `wow-addon-coding`.
 
 **Two fields of v0.0.10-alpha and older are only left alone:** `hiddenQualities` and `panelSide`. Nothing reads, writes or deletes them, so that an older version finds them again. Never use these two names for something else.
 
@@ -113,6 +123,8 @@ Two more fields of `BaggregateCharacterDB` hold how the player has left the two 
 - `isOff` is there only while the player has switched this tracker off for the character. Anything else than `true` means on. The other fields stay as they are, so that the window comes back as it was. v0.0.5-alpha does not know it and may leave the session running, so it is paused again at the login.
 - Without a table there, the window is large, and open if there is a session. So it is at the first login of a character, and once after an update from v0.0.4-alpha or older. The table is then saved at once.
 
+One more field holds what the radar has borrowed: `ownMap`, `{ rotate = "0", outside = number, inside = number }`. Only `RadarMap.lua` reads and writes it. It is there while the radar is open, and afterwards for as long as something of it is not back. `rotate` is there only if the minimap did not turn, and the other two are the player's zooms outside and inside. One of them can wait for days, until the character next goes in or out. What is damaged in it counts as missing.
+
 The list of loot has no such field: it is closed after every login and `/reload`. Two more fields hold what quests have left. `Leftovers.lua` reads and writes them, also while the signs are off. Each is missing until there is something to note. A damaged table counts as empty, and a damaged entry is dropped. v0.0.8-alpha knows neither and leaves them as they are.
 
 - `leftovers`: `[itemID] = { quest = number, title = text, left = number, isHandedOut = true }`. `left` is how many there were at the last count, with the bank. More of them, or none, and the entry goes. `isHandedOut` is there only for what came for the quest. The entry is made when a quest leaves the log whose window for handing in was open before, also if it was abandoned: only the game's flag for a finished quest makes a check of it.
@@ -122,7 +134,7 @@ For another setting in `BaggregateDB`:
 
 1. Read and write it only after `ADDON_LOADED` with our own addon name. Saved data is not there before that.
 2. Write no default. Ask for the value the way `ns.getHighlight()` does, so that everything unknown counts as the default. `x = x or true` turns a saved `false` back on. Only a table that has to be there, such as `history`, is created in `UI.lua`, behind its own `== nil` check.
-3. Give it a row on an options page, and set it back in the Defaults of that page: the last value that `createPage` in `Options.lua` gets. The page Baggregate has room for one more row, and the page Price Row has none. `designer` finds the place first. See "Options page" in `ui-templates.md` of the skill `wow-addon-design`.
+3. Give it a row on an options page, and set it back in the Defaults of that page: the last value that `createPage` in `Options.lua` gets. The page Baggregate has room for one more row, the page Price Row has none, and Gathering has seven for what belongs to gathering. `designer` finds the place first. See "Options page" in `ui-templates.md` of the skill `wow-addon-design`.
 4. Add no version field and no migration code until the shape of the table changes for the first time.
 
 The price row is the only one of our frames whose place we save ourselves, apart from `top` above. For the windows, the wiki says the client restores the position; that is not confirmed on Forever. The smoke test below checks it. If it fails, save the positions of all windows in `BaggregateDB` and let `ns.placeWindow` use them. Reset Position on the options page calls `ns.resetPlaces()`, which uses `SetUserPlaced(false)` to let the client forget its places too. That is not confirmed either, see check 5.5 of `add-options-page`.
@@ -136,7 +148,7 @@ Until a window is dragged, `ns.placeWindow` in `UI.lua` finds its place at every
 3. Ask the user to type `/reload` and check the result in game.
 
 - The tools for step 2 are installed once. On a Mac: `brew install luacheck luajit`. On Windows: `winget install DEVCOM.LuaJIT`, and put `luacheck.exe` from the [luacheck releases](https://github.com/lunarmodules/luacheck/releases) into a folder that is on the PATH.
-- `/reload` should also pick up new files and TOC edits, according to the wiki. One Forever author reports it did not. If a new file does not load, restart the game.
+- **After a new file or a new picture, restart the game.** `/reload` should also pick up new files and TOC edits, according to the wiki, but one Forever author reports it did not. So an update that brings any says so in its release text. For a changed Lua file `/reload` is enough.
 - Renaming or deleting a TOC file that is already loaded needs a full restart.
 - The user puts the addon into the game folder: a release as "Install" in README.md says, a clone as "A clone in the game folder" in [references/in-game-test.md](references/in-game-test.md) says. If it is a copy, the changed files have to be copied again before `/reload`. Do not write to the game folder yourself.
 
@@ -169,7 +181,7 @@ This is the short list. The full walk through the addon is in [references/in-gam
 - [ ] Make one tracker small and close the other. `/reload`: both are as you left them. Drag the small one to the lower edge of the screen, make it large and small again: it is back in its place
 - [ ] Log in with a paused session whose window is closed: one line in the chat after about three seconds, none after `/reload`
 - [ ] In the game's addon list at the minimap, point at Baggregate, click and right-click: a tooltip, the gold tracker, the page Baggregate. With gold switched off a click opens the XP tracker, with both off the price row
-- [ ] Open the page Baggregate with `/baggregate options`, at the minimap and in the game's own menu, and the page Price Row with the gear and with the button on the first page. Choose another highlight, text size and size of the row, and take a sign out: previews, bags, row and windows follow, and `/reload` keeps them. In a fight only a line in the chat comes for all but the game's own menu
+- [ ] Open the page Baggregate with `/baggregate options`, at the minimap and in the game's own menu, the page Price Row with the gear and with the button on the first page, and the page Gathering in the game's list. Choose another highlight, text size and size of the row, and take a sign out: previews, bags, row and windows follow, and `/reload` keeps them. In a fight only a line in the chat comes for all but the game's own menu
 - [ ] Start a session, open the list of loot with the button in front of Total and loot coins and items: each has its line on top, and the lines add up to the sum. Loot with the mouse on a line: the line and its tooltip stay, "1 new" stands above, and the line comes in once the mouse is away. `/reload`, open it again: all lines are there. Press Reset with it open: it shows the saved session
 - [ ] In the gold history click a row: its loot opens beside the history, the row stays lit, and the tooltips of the rows hang on the other side. Click it again: closed. Drag the history by a row: it moves, and no list opens. Delete the session: the question names the list
 - [ ] With TradeSkillMaster and its desktop app: the gold tracker has the line and the row "Auction", and the list two columns. Switch "Auction prices" below "Gold tracker" off, loot, and switch it on again: Total stays, the note "Auction prices were off for some loot." is there, and the price row does not change
@@ -187,6 +199,9 @@ This is the short list. The full walk through the addon is in [references/in-gam
 - [ ] Click the coin at the top of the bags twice: the price row closes and opens. Swap a bag, and switch between combined and separate bags, each once with the row open and once closed: row and coin stay as they were
 - [ ] Open the bags, combined and separate, and the keyring: every item has its sign in the upper right corner, and an empty slot has none. Move, split, sort, loot and search, also in a fight and by clicking exactly on a sign: each sign stays with its item and gets dark with its slot. A weapon or a piece of armor that binds when equipped has "BoE" in the lower right corner, and after it was worn a lock. Switch "Item signs" off and on beside open bags
 - [ ] Hand in a quest with one more of an item than it asks for, of one that no other quest needs: if one stays, it has the check, and its tooltip names the quest. `/reload`: "!" at first, the check after about five seconds.
+- [ ] On the page Gathering switch both on, with a character that has Herbalism or Mining. Beside the first switch stands that the Interact Key is on too, beside "Radar" how many places are remembered. Walk up to a herb or a vein: the beam stands on it, behind the game's icon, and goes when you walk away or a fight begins. Switch the first one off: the Interact Key is as before
+- [ ] Zoom the minimap in two steps and cast Find Herbs or Find Minerals outside a town. The radar opens: only dots, large around the character, turning with it, and no minimap in the corner. Then one after the other: "Close Radar", `/baggregate radar`, a fight, a town, a cave, Edit Mode, `/reload`, logout. **Each time the minimap is back in its corner with its size, its zoom and its mouse**
+- [ ] With the radar open: right-click a herb and an enemy behind a dot, use an item from the bags right after a fight has begun, and look at a place where you gathered before: a ring, with a dot in it if something is there now. No tooltip of the map and no "action blocked" comes
 - [ ] Open empty bags, or as close to that as possible: the price row says "Bags are empty"
 - [ ] In combat, open and close the bags, point at signs, use an item from the bags right afterwards, and make a tracker small and large
 - [ ] Point at one sign and compare its price with the tooltip prices of its items, stacks included
