@@ -74,6 +74,7 @@ function world.newDisk(settings)
     settings = copy(DEFAULTS), late = {},
     hasQuestAreas = true, -- the filter of the minimap for them
     layout = { size = 100, dots = 100, isTurning = false }, -- the minimap in Edit Mode, in percent
+    leavesTurning = false, -- true for a game that leaves rotateMinimap at a login as it was at the end
   }
   for name, value in pairs(settings or {}) do
     assert(DEFAULTS[name], name)
@@ -583,6 +584,7 @@ local function addMinimap(game, globals, disk, uiParent, after)
   -- (EM EditModeSystemTemplates.lua:215-224, 385-407, 1799-1838), and later only what the player changes. The size is
   -- the scale of the container, and it never moves the map in it (MM:418-433). The eye follows the size
   -- (Blizzard_QueueStatusFrame/Camelot/QueueStatusFrameOverrides.lua:13-36).
+  -- That it writes rotateMinimap at a login is read and not seen in the game. disk.leavesTurning is the other case.
   local layout
   methods.GetSettingValue = function(self, setting)
     if self ~= cluster then complain("GetSettingValue of something else than the cluster") end
@@ -592,6 +594,7 @@ local function addMinimap(game, globals, disk, uiParent, after)
     end)
   end
   function game.useLayout(changes)
+    local leavesTurning = not layout and disk.leavesTurning
     layout = layout or {}
     for name, value in pairs(changes) do
       if layout[name] ~= value then
@@ -603,7 +606,7 @@ local function addMinimap(game, globals, disk, uiParent, after)
           end
         elseif name == "dots" then
           dots = value / 100
-        else
+        elseif not leavesTurning then
           game.set("rotateMinimap", value and "1" or "0")
         end
       end

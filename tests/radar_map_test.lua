@@ -361,6 +361,16 @@ do -- The player's zoom inside is that of the radar, so nothing has to wait for 
   game.ns.giveMapBack()
   expectBack("zoomed out inside", game, before)
   expectEqual("zoomed out inside, heard", listHeard(game), "")
+  -- The same with the one outside.
+  game = start({ outside = 0, inside = 3 })
+  game.goInside(true)
+  before = game.describeMap()
+  take("zoomed out outside", game)
+  game.goInside(false)
+  game.goInside(true)
+  game.pass(1)
+  game.ns.giveMapBack()
+  expectBack("zoomed out outside", game, before)
   -- And with another one it waits, and only the event for that is heard.
   game = start({ outside = 3, inside = 2 })
   take("zoomed in inside", game)

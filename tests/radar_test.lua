@@ -83,7 +83,8 @@ end
 
 -- "open", "closed", or an error for anything between: our parts and the map belong together. Closed, the map is home
 -- as game.home says, or with another addon if that is wanted.
-local function expectState(name, game, state, isForeign)
+-- isWaiting: whether the setting for turning may still wait
+local function expectState(name, game, state, isForeign, isWaiting)
   game.checkMistakes()
   local place = game.ns.readMap()
   if state == "open" then
@@ -93,7 +94,9 @@ local function expectState(name, game, state, isForeign)
   else
     expectEqual(name .. ", our parts", isShown(game), false)
     if isForeign then return expectEqual(name .. ", the map", place, "foreign") end
-    expectEqual(name .. ", the map", game.describeMap(), game.home)
+    local map, home = game.describeMap(), game.home
+    if isWaiting then map, home = map:gsub("turning %d", "?"), home:gsub("turning %d", "?") end
+    expectEqual(name .. ", the map", map, home)
   end
 end
 
@@ -682,6 +685,104 @@ end
 
 -- The minimap comes back
 
+-- A logout in a fight in which the game refuses the setting for turning, so that it still waits at the next login. The
+-- game leaves it there as it was, or Edit Mode sets it anew, at once or when the radar is open already. The radar opens
+-- before our five seconds are over, or after them. Closed, everything is the player's own again, and after one more
+-- login too, whether that comes after another fight or not.
+for _, kind in ipairs({ "leaves it", "sets it at once", "sets it later" }) do
+  for _, isEarly in ipairs({ true, false }) do
+    for _, isAgain in ipairs({ true, false }) do
+      local name = ("a logout in a fight, the game %s, %s, %s"):format(kind, isEarly and "early" or "late",
+        isAgain and "twice" or "once")
+      local own = { outside = 2, inside = 3, saved = { radar = true } }
+      local disk = newDisk(own)
+      local home = login(disk, own).home
+      -- isBack: Edit Mode has set it already while the radar was open, so nothing waits
+      local function logoutInFight(game, isBack)
+        game.stateOf(game.map.zoneText).isProtected = true
+        game.isInFight = true -- before the event
+        game.startFight()
+        expectEqual(name .. ", the setting in the fight", game.getSetting("rotateMinimap"),
+          isBack and "0" or "1")
+        game.logout()
+        expectEqual(name .. ", what waits", (disk.savedCharacter.ownMap or {}).rotate,
+          not isBack and "0" or nil)
+      end
+      local function loginAgain()
+        disk.leavesTurning = kind ~= "sets it at once"
+        local game = login(disk, own)
+        game.home = home
+        if isEarly then game.track(HERBS, true) end
+        game.pass(4.1)
+        expectState(name .. ", after 4 seconds", game, isEarly and "open" or "closed", nil, true)
+        if kind == "sets it later" then game.set("rotateMinimap", "0") end
+        game.pass(2)
+        if not isEarly then
+          expectState(name .. ", before it opens", game, "closed")
+          game.track(HERBS, true)
+        end
+        expectState(name .. ", open", game, "open")
+        return game
+      end
+
+      local game = login(disk, own)
+      game.track(HERBS, true)
+      game.pass(7)
+      expectState(name .. ", at first", game, "open")
+      logoutInFight(game)
+      game = loginAgain()
+      if isAgain then
+        logoutInFight(game, kind == "sets it later" and isEarly)
+        game = loginAgain()
+      end
+      local found = game.copyMap() -- by another addon, which puts it back like this later
+      game.ns.switchRadar(false)
+      expectState(name .. ", switched off", game, "closed")
+      expectEqual(name .. ", nothing waits any more", game.getSavedOfCharacter().ownMap, nil)
+      game.placeMap(found)
+      game.set("rotateMinimap", "1")
+      game.pass(1.1)
+      expectState(name .. ", put back by another addon", game, "closed")
+      game.ns.switchRadar(true)
+      game.pass(1)
+      game.logout()
+      disk.leavesTurning = true
+      game = login(disk, own)
+      game.pass(2)
+      expectEqual(name .. ", the login after that", game.describeMap(), home)
+      game.pass(4)
+      expectEqual(name .. ", and later", game.describeMap(), home)
+    end
+  end
+end
+
+-- A login in a fight in which the game refuses the setting again: it goes back after that fight, by itself. The zoom
+-- does not wait for it, and what the player zooms in that fight stays. A way through a door does not end the wait.
+for _, zoomAtLogout in ipairs({ "0", "2" }) do
+  local own = { outside = 2, inside = 3, saved = {} }
+  local disk = newDisk(own)
+  local home = login(disk, own).home:gsub("zoom 2", "zoom 4")
+  disk.savedCharacter, disk.leavesTurning = { ownMap = { rotate = "0", outside = 2, inside = 3 } }, true
+  disk.settings.rotateMinimap, disk.settings.minimapZoom, disk.settings.minimapInsideZoom = "1", zoomAtLogout, "0"
+  local game = world.login(disk, { files = FILES, isInFight = true })
+  game.stateOf(game.map.zoneText).isProtected = true
+  game.pass(8)
+  expectEqual("a login in a fight, the setting", game.getSetting("rotateMinimap"), "1")
+  expectEqual("a login in a fight, the zoom", game.globals.Minimap:GetZoom(), 2)
+  expectEqual("a login in a fight, what waits", game.getSavedOfCharacter().ownMap.rotate, "0")
+  game.zoom(4)
+  game.pass(3)
+  game.goInside(true)
+  game.pass(1)
+  expectEqual("a login in a fight, the zoom inside", game.globals.Minimap:GetZoom(), 3)
+  game.goInside(false)
+  game.pass(1)
+  game.endFight()
+  game.checkMistakes()
+  expectEqual("after that fight", game.describeMap(), home)
+  expectEqual("after that fight, what waits", game.getSavedOfCharacter().ownMap, nil)
+end
+
 do -- The zoom, outside and in a cave
   for _, isTurning in ipairs({ false, true }) do
     local game = openRadar({ outside = 2, inside = 3, isTurning = isTurning })
@@ -1026,7 +1127,10 @@ do
     homes[key] = homes[key] or login(newDisk(own), own).describeMap()
     return homes[key]
   end
-  local counts = { open = 0, closed = 0, foreign = 0, logins = 0, fights = 0, settled = 0, off = 0 }
+  -- turning: looks at a fight in which the setting is refused. owed: logouts at which it waits, left: those after which
+  -- the game leaves it as it is
+  local counts = { open = 0, closed = 0, foreign = 0, logins = 0, fights = 0, settled = 0, off = 0, turning = 0,
+    owed = 0, left = 0 }
   local ZONES = { DUNGEON, RAID, BATTLEGROUND }
 
   for play = 1, 60 do
@@ -1034,12 +1138,15 @@ do
       saved = {} }
     local disk = newDisk(own)
     local game = login(disk, own)
+    -- Whether the game refuses the setting for turning in a fight that it tells of too late
+    local refusesTurning = pick(2) == 1
     -- What the world around is like. found: what another addon has taken away, isLoading: during a loading screen
     local isInside, isResting, isDead, isEditing, hasGamepad, isTracking, zone, found, isLoading, isOn
     local sounds = 0 -- of the key, the command and the button. Nothing else may make one
     local function takeOver() -- after a login
       game.tellsZoomAtOnce, game.isResting, game.isDead, game.hasGamepad = pick(2) == 1, isResting, isDead, hasGamepad
       game.instance = zone
+      game.stateOf(game.map.zoneText).isProtected = refusesTurning
       if isInside then game.goInside(true) end
       if isTracking then game.track(HERBS, true) end
       isEditing, isLoading = false, false
@@ -1055,7 +1162,12 @@ do
       local actual, wanted = game.describeMap(), describeHome(own)
       local other = isInside and "%d outside" or "%d inside"
       if game.now < 1005.1 then other = "zoom.*" end
-      expectEqual(name, (actual:gsub(other, "?")), (wanted:gsub(other, "?")))
+      actual, wanted = actual:gsub(other, "?"), wanted:gsub(other, "?")
+      if game.isInFight and refusesTurning then -- known: then the small map turns until the end of the fight
+        if actual ~= wanted then counts.turning = counts.turning + 1 end
+        actual, wanted = actual:gsub("turning %d", "?"), wanted:gsub("turning %d", "?")
+      end
+      expectEqual(name, actual, wanted)
     end
     local function check(name)
       game.checkMistakes()
@@ -1069,6 +1181,21 @@ do
         checkHome(name)
         counts.closed = counts.closed + 1
       end
+    end
+
+    -- Logs out and in again. isInFight: whether the character is in a fight then
+    local function relog(isInFight)
+      expectEqual("sounds of the long play", #game.sounds, sounds)
+      sounds = 0
+      game.logout()
+      disk.leavesTurning = pick(2) == 1
+      local isOwed = disk.settings.rotateMinimap == "1" and not own.isTurning
+      if isOwed then counts.owed = counts.owed + 1 end
+      if isOwed and disk.leavesTurning then counts.left = counts.left + 1 end
+      game = world.login(disk, { files = FILES, isInFight = isInFight })
+      takeOver()
+      game.pass(1)
+      counts.logins = counts.logins + 1
     end
 
     local acts = {
@@ -1085,9 +1212,12 @@ do
       end,
       function()
         if game.isInFight then return game.endFight() end
-        game.isInFight = pick(2) == 1 -- the event comes before the game refuses anything, or after it
+        -- The fight that takes the longest to put right: the setting is refused, and then comes a logout.
+        local isWorst = refusesTurning and not found and isShown(game) and pick(2) == 1
+        game.isInFight = isWorst or pick(2) == 1 -- the event comes before the game refuses anything, or after it
         game.startFight()
         counts.fights = counts.fights + 1
+        if isWorst then relog(pick(2) == 1) end
       end,
       function()
         -- Until the map has told of the last step. If the radar opens or closes within the tenth of a second in which
@@ -1097,7 +1227,8 @@ do
         isSteady = isSteady and isShown(game) == shouldBeOpen()
         isInside = not isInside
         game.goInside(isInside, isSteady and pick(2) == 1)
-        game.pass(0.2)
+        -- While the setting for turning waits for the end of a fight, the look of each second brings the other zoom.
+        game.pass(game.isInFight and refusesTurning and 1.2 or 0.2)
       end,
       function()
         isResting = not isResting
@@ -1134,7 +1265,8 @@ do
           isEditing = false
           return game.closeEditMode()
         end
-        if game.isInFight then return end
+        -- Nor do we play it in the first seconds after a login, when an old setting may still wait to go back.
+        if game.isInFight or game.now < 1005.1 then return end
         isEditing = true
         game.openEditMode()
         if game.ns.readMap() ~= "home" then return end
@@ -1157,19 +1289,12 @@ do
         end
       end,
       function()
-        if found or pick(3) > 1 then return end
-        local isInFight = game.isInFight
-        expectEqual("sounds of the long play", #game.sounds, sounds)
-        sounds = 0
-        game.logout()
-        game = world.login(disk, { files = FILES, isInFight = isInFight })
-        takeOver()
-        game.pass(1)
-        counts.logins = counts.logins + 1
+        if not found and pick(3) == 1 then relog(game.isInFight) end
       end,
       function() game.pass(pick(30) / 10) end,
       function() game.pass(pick(5) / 10) end,
     }
+    game.stateOf(game.map.zoneText).isProtected = refusesTurning
     for step = 1, 150 do
       local name = ("long play %d, step %d"):format(play, step)
       -- Most of what is on goes off again soon, or the radar would hardly ever be open.
@@ -1199,16 +1324,20 @@ do
       if not isOn and not found and not game.isInFight then
         game.pass(1.1)
         checkHome(name .. ", switched off")
-        expectEqual(name .. ", the setting that is owed", (game.getSavedOfCharacter().ownMap or {}).rotate, nil)
+        if game.now >= 1005.1 then
+          expectEqual(name .. ", the setting that is owed", (game.getSavedOfCharacter().ownMap or {}).rotate, nil)
+        end
         counts.off = counts.off + 1
       end
     end
     expectEqual("sounds of the long play", #game.sounds, sounds)
   end
   assert(counts.open > 2000 and counts.closed > 2000 and counts.foreign > 200 and counts.logins > 50
-    and counts.fights > 300 and counts.settled > 1500 and counts.off > 500,
-    ("the long play has hardly played: open %d, closed %d, foreign %d, logins %d, fights %d, settled %d, off %d")
-      :format(counts.open, counts.closed, counts.foreign, counts.logins, counts.fights, counts.settled, counts.off))
+    and counts.fights > 300 and counts.settled > 1500 and counts.off > 500 and counts.turning > 10 and counts.owed > 10
+    and counts.left > 3,
+    ("the long play has hardly played: open %d, closed %d, foreign %d, logins %d, fights %d, settled %d, off %d, "
+      .. "turning %d, owed %d, left %d"):format(counts.open, counts.closed, counts.foreign, counts.logins,
+      counts.fights, counts.settled, counts.off, counts.turning, counts.owed, counts.left))
 end
 
 print("radar_test: ok")

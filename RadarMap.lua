@@ -264,24 +264,23 @@ end
 
 -- When to look
 
--- Forgets what the game has back. isAll: whether the present kind of zoom and the setting are back too
-local function tidySaved(isAll)
+-- Forgets what the game has back, and only that: the setting for turning, and the zoom of the present kind.
+local function forget(hasRotation, hasZoom)
   local saved = getSaved()
   if not saved then return end
-  if isAll then
-    saved.rotate, saved[mapKind] = nil, nil
-    -- The other zoom has to wait for the next change between inside and outside, unless it was that of the radar.
-    if saved.outside == 0 then saved.outside = nil end
-    if saved.inside == 0 then saved.inside = nil end
-  end
+  if hasRotation then saved.rotate = nil end
+  if hasZoom then saved[mapKind] = nil end
+  -- The other zoom has to wait for the next change between inside and outside, unless it was that of the radar.
+  if saved.outside == 0 then saved.outside = nil end
+  if saved.inside == 0 then saved.inside = nil end
   if next(saved) == nil then BaggregateCharacterDB.ownMap = nil end
 end
 
 local function listen()
   local saved = getSaved()
   ns.listen(eventFrame, {
-    PLAYER_REGEN_DISABLED = isOwed, PLAYER_REGEN_ENABLED = isOwed, PLAYER_LEAVING_WORLD = isOwed,
-    PLAYER_LOGOUT = isOwed,
+    PLAYER_REGEN_DISABLED = isOwed, PLAYER_LEAVING_WORLD = isOwed, PLAYER_LOGOUT = isOwed,
+    PLAYER_REGEN_ENABLED = isOwed or saved ~= nil and saved.rotate ~= nil, -- refused in a fight right after the login
     MINIMAP_UPDATE_ZOOM = isOwed or saved ~= nil and (saved.outside or saved.inside) ~= nil,
   })
 end
@@ -332,7 +331,7 @@ function ns.giveMapBack()
   notes.isLeft = place == "foreign" and not isDenied
   if isBack then
     isOwed = false
-    tidySaved(true)
+    forget(true, true)
   end
   listen()
   return isBack
@@ -372,16 +371,18 @@ local function take()
   local newNotes = {
     width = width, height = height, radarSize = ns.RADAR_SIZE * UIParent:GetHeight() / SCREEN_HEIGHT * scale,
     alphas = { [Minimap] = Minimap:GetAlpha() }, mouse = { {}, {}, {} },
-    rotate = not isTurning() and C_CVar.GetCVar(ROTATE) or nil,
   }
   local coordinates = MinimapCluster.MinimapContainer.PlayerCoords
   local _, eyeHangsOn = QueueStatusButton:GetPoint(1)
   local kind, zoom = getMapKind(), Minimap:GetZoom()
+  local rotate = not isTurning() and C_CVar.GetCVar(ROTATE) or nil
 
   notes, mapKind = newNotes, kind
+  -- What is saved already still waits to go back, for example after a logout in a fight. It is the player's own, and
+  -- what the game has now may be left over from the radar.
   local saved = getSaved() or {}
-  saved.rotate, saved[kind] = notes.rotate, saved[kind] or zoom -- one that is there still waits to go back
-  notes.outside, notes.inside = saved.outside, saved.inside
+  saved.rotate, saved[kind] = saved.rotate or rotate, saved[kind] or zoom
+  notes.rotate, notes.outside, notes.inside = saved.rotate, saved.outside, saved.inside
   BaggregateCharacterDB.ownMap = saved
   isHeld, isOwed = true, true
   listen()
@@ -401,7 +402,7 @@ local function take()
   Minimap:SetZoom(1) -- with one step away and back the map draws itself anew
   Minimap:SetZoom(0)
   Minimap:SetIconScale(DOT_SCALE)
-  if notes.rotate then C_CVar.SetCVar(ROTATE, "1") end
+  if not isTurning() then C_CVar.SetCVar(ROTATE, "1") end
   setQuestAreas(false)
 end
 
@@ -433,7 +434,7 @@ function ns.takeMap()
 end
 
 local handlers = {
-  PLAYER_REGEN_DISABLED = ns.giveMapBack, PLAYER_REGEN_ENABLED = ns.giveMapBack, PLAYER_LEAVING_WORLD = ns.giveMapBack,
+  PLAYER_REGEN_DISABLED = ns.giveMapBack, PLAYER_LEAVING_WORLD = ns.giveMapBack,
   PLAYER_LOGOUT = ns.giveMapBack, -- also before a reload
 }
 
@@ -452,9 +453,7 @@ function handlers.MINIMAP_UPDATE_ZOOM()
     end
     if Minimap:GetZoom() ~= 0 then Minimap:SetZoom(0) end
   elseif saved and not isOwed then
-    giveZoom()
-    saved[mapKind] = nil
-    tidySaved(false)
+    forget(false, giveZoom())
     listen()
   end
 end
@@ -464,9 +463,14 @@ end
 local function giveLeftovers()
   if isOwed then return end -- the radar has the map already, and has taken over what was saved
   mapKind = nil
-  if try(giveRotation) and try(giveZoom) then tidySaved(true) end
+  forget(try(giveRotation), try(giveZoom))
   try(giveQuestAreas)
   listen()
+end
+
+function handlers.PLAYER_REGEN_ENABLED()
+  if isOwed then return ns.giveMapBack() end
+  giveLeftovers()
 end
 
 -- Comes once at a login and once at a reload. The saved tables are there by then.

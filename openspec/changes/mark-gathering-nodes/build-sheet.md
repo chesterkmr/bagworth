@@ -47,7 +47,7 @@ Middle of all: that of `UIParent`. Yard = 280 / `C_Minimap.GetViewRadius()`: **1
 **Own images,** 32 bit TGA, by `tools/draw_beams.lua`: `Beam` 64 by 256, `BeamRing` 128 by 64, new `RadarRing` 64 by 64. **`BeamHollow` goes,** from the script, `images/` and its test.
 
 ## Motion and sound
-Our parts of the radar fade in .2 s, `OUT`. The dots are there at once, and everything closes at once. The rays of rings don't open: only those of the beam do, .3 s, as built. Nothing pulses. The key, the command and the button in the corner make the sounds of a box, `IG_MAINMENU_OPTION_CHECKBOX_ON` and `_OFF`. What the radar does by itself is silent.
+Our parts of the radar fade in .2 s, `OUT`, all but the button in the corner, which is there at once. The dots are there at once, and everything closes at once. The rays of rings don't open: only those of the beam do, .3 s, as built. Nothing pulses. The key, the command and the button in the corner make the sounds of a box, `IG_MAINMENU_OPTION_CHECKBOX_ON` and `_OFF`. What the radar does by itself is silent.
 
 ## Texts
 | Where | Text |
@@ -61,7 +61,7 @@ Our parts of the radar fade in .2 s, `OUT`. The dots are there at once, and ever
 |---|
 | Gray: "Needs Herbalism, Mining or Fishing." |
 | On: "Waiting. Another addon is using the minimap.", then "Waiting for Find Herbs, Find Minerals or Find Fish." |
-| On or off: "No places yet. They come when you gather." or "41 places remembered." |
+| On or off: "No places yet. They come when you gather." or "41 places remembered.", and for a single one "1 place remembered." |
 
 **Preview,** right half of the box: "On the radar" (gold 12) at x 384, middle at y 28. Below it three lines (white 10) at x 384, middles at 50, 75, 100, with their pictures at x 362, .72 of their size: ring with dot "There now, where you gathered before", ring "Nothing there now", dot "There now, at a place new to you". The dot is `ns.createCircle`, dark 13.2, yellow 12, brown 9.4, light yellow 7.6. **Defaults:** "Reset the settings on this page?", empty line, "The beam and the radar are turned off. Your places are kept." The key stays.
 
