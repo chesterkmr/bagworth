@@ -1088,7 +1088,7 @@ do
     "Nothing there now: GameFontHighlightSmall, 384 75",
     "There now, at a place new to you: GameFontHighlightSmall, 384 100",
   }, "\n"))
-  expectEqual("the foot of the beam and the middle of the rays", table.concat(frames, ", "), "62 122, 172 134")
+  expectEqual("the foot of the beam and the middle of the rays", table.concat(frames, ", "), "62 142, 172 134")
 end
 
 do -- a note stands beside its box and ends with the row

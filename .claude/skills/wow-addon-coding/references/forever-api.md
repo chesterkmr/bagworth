@@ -208,7 +208,7 @@ Read in the source and the client dump of build 71619. "Measured" is from `githu
 | `SoftTargetIconGameObject` | 0 | no | Whether objects of the game count too |
 | `SoftTargetInteractRange` | 10 | yes | Yards. For objects never more than about 15 (measured) |
 | `SoftTargetInteractArc` | 0 | no | 0 only straight ahead, 1 in front, 2 to all sides |
-| `SoftTargetIconInteract` | 1 | no | Whether the game draws its icon over what the Interact Key would use. We only read it |
+| `SoftTargetIconInteract` | 1 | no | Whether the game draws its icon over what the Interact Key would use. We neither change nor read it: our sign covers the icon |
 
 - All five are saved for the whole account, not for one character (client dump, `CVars.lua:1456-1462`).
 - **After a login the game can still write its own values over them,** a moment later (measured). So wait 5 seconds before you read or write one.
@@ -224,7 +224,7 @@ Read in the source and the client dump of build 71619. "Measured" is from `githu
 | `SetUnitCursorTexture(texture, unit, style, includeLowPriority, preferGamepadIcon)` | Puts the picture of the cursor over that unit into the texture. The game uses it for its own icon on a plate. **It shows the picture and does not tell which one it is.** Read on 2026-12-29 in front of a Copper Vein: it returns true, and `GetTextureFileID()` and `GetAtlas()` of the texture are nil. So we don't use it | `Docs/UnitDocumentation.lua:595`; `Blizzard_NamePlates/Blizzard_NamePlates.lua:202` |
 | `UnitIsGameObject(unit)` | True for an object (measured). Inferred: false for a creature, so also for a corpse with herbs or ore | `Docs/UnitDocumentation.lua:1993` |
 | `UnitName(unit)`, `UnitGUID(unit)` | Of an object: its name in the language of the game, and its number in the sixth place. Read on 2026-12-29 at a Copper Vein, both plain: `GameObject-0-58908-1-914901-1731-F66730EEB4`. By the docs both can be hidden, the second also nil: `type` first, then `issecretvalue` | same file, `:2489, 1241` |
-| `C_NamePlate.GetNamePlateForUnit(unit)` | The frame of the plate, or nil. Its lower edge is the ground where an object stands (measured) | `Docs/NamePlateDocumentation.lua:11` |
+| `C_NamePlate.GetNamePlateForUnit(unit)` | The frame of the plate, or nil. **Its lower edge is not the ground:** about 10 to 15 units above a Copper Vein, on a screen 768 high (screenshot of 2026-12-29). Others had measured it as the ground | `Docs/NamePlateDocumentation.lua:11` |
 | `UnitIsDeadOrGhost("player")`, `UnitOnTaxi("player")` | | `Docs/UnitDocumentation.lua:1931, 2570` |
 | `GetProfessions()`, `GetProfessionInfo(profession)` | The first returns up to five values, any of which can be nil. The seventh value of the second is the number of the skill: 182 Herbalism, 186 Mining, 356 Fishing. Seen to work on 2026-12-29. The table SkillLine of this client has 2944, 2946 and 2943 below them, so we take these too | client dump, `GlobalAPI.lua:5757, 5756`; used in `Blizzard_ProfessionsBook/Camelot/Blizzard_ProfessionsBook.lua:21, 55` |
 
@@ -232,8 +232,8 @@ Read in the source and the client dump of build 71619. "Measured" is from `githu
 - **An object has a nameplate only while the Interact Key would use it,** so there is one at a time, up to about 15 yards away, and only with the settings above (measured). That a herb or vein has one was seen on 2026-12-29.
 - **Never measure a plate, a frame that hangs on one or any part of that.** Asking for an edge raises an error (reported). Measure a text on another one that hangs on nothing of the game.
 - **Never write a field of a plate, hook it or give it a script.** `SetParent` and `SetPoint` on a frame of ours write nothing to it.
-- **Levels:** the frame with name and health keeps to the level of its plate, and the icon is one above it (`Blizzard_NamePlates.xml:93, 261`). A child of the plate would be on the level of the icon, and which of the two lies on top is not settled. `frame:SetUsingParentLevel(true)` keeps ours on that of the plate, as the game does with its parts, and then the layers decide (`Docs/SimpleFrameAPIDocumentation.lua:1518`).
-- **Scale and brightness of a plate change,** and a new one is faint at first (measured). `frame:SetIgnoreParentScale(true)` and `SetIgnoreParentAlpha(true)` keep them away from ours (same file, `:1374, 1364`). Then set the scale to `UIParent:GetEffectiveScale()`.
+- **Levels:** the frame with name and health keeps to the level of its plate, and the icon is one above it (`Blizzard_NamePlates.xml:93, 261`). A child of the plate would be on the level of the icon. `frame:SetUsingParentLevel(true)` keeps ours on that of the plate, as the game does with its parts (`Docs/SimpleFrameAPIDocumentation.lua:1518`). **Even so our column covered the icon** while both were on the layer `ARTWORK` (screenshot of 2026-12-29). Why is not known. So go by layers: `BORDER` for what should lie below the icon, `OVERLAY` for what should lie above it.
+- **Scale and brightness of a plate change,** and a new one is faint at first (measured). `frame:SetIgnoreParentScale(true)` and `SetIgnoreParentAlpha(true)` keep them away from ours (same file, `:1374, 1364`). Then set the scale to `UIParent:GetEffectiveScale()`. Seen to work on 2026-12-29.
 
 ### What was gathered
 
@@ -546,7 +546,7 @@ More to choose from is in `ui-templates.md` and `visual-means.md` of the `wow-ad
 | Atlases `questlog-questtypeicon-dungeon`, `questlog-questtypeicon-raid`, `questlog-questtypeicon-pvp`, 18 by 18, sharp up to 36 | `Blizzard_FrameXMLBase/Constants.lua:525, 531, 528`; size from the client dump, `AtlasInfo.lua:20413, 20424, 20421`, with twice the pixels `:20447, 20460, 20457` |
 | Atlas `QuestNormal` | `Blizzard_SharedMapDataProviders/QuestOfferDataProvider.xml:18` |
 | Atlases of the signs: `Crosshair_Attack_32`, `Warfronts-BaseMapIcons-Empty-Armory`, `Mobile-Alchemy`, `Mobile-Herbalism`, `Crosshair_WorkOrders_32`, `Crosshair_buy_32`. How they look at 16 was drawn from the art files, not seen in the game | client dump, `AtlasInfo.lua:4696, 25795, 10667, 10675, 5059, 4732` |
-| Atlases of the light beams: `Mobile-Herbalism`, `Mobile-Mining`, and for the picture on the page Gathering `Cursor_GatherHerbs_32`, the game's cursor over a herb | client dump, `AtlasInfo.lua:10675, 10683, 5630` |
+| Atlases of the light beams: `Mobile-Herbalism`, `Mobile-Mining`, and for the radar `Mobile-Fishing` | client dump, `AtlasInfo.lua:10675, 10683, 10674` |
 | Atlases of the signs too: `checkmark-minimal`, `gamepad-radial-icon-bags`, `bags-junkcoin` | `Blizzard_UIPanels_Game/Camelot/ReputationFrame.xml:315`, `Blizzard_Gamepad/UI/Radials/GamepadRadial.lua:622`, `Blizzard_UIPanels_Game/Mainline/ContainerFrame.xml:139` |
 | Atlas `common-dropdown-bg`, 68 by 68, the background of the game's menus, which reaches 10 beyond them on the left and right and 3 above and below. The price row had it until v0.0.13-alpha. Its clear margins change with its height, see `visual-means.md` of the skill `wow-addon-design` | `Blizzard_Menu/Mainline/MenuTemplates.lua:53-60`; size from the client dump, `AtlasInfo.lua:3473` |
 | Atlas `common-dropdown-a-button-settings-shadowless`, 27 by 27, a gear. Also with `-hover`, `-pressed`, `-pressedhover` and `-open` in front of `-shadowless` | `Blizzard_DamageMeter/DamageMeterSettingsDropdownButton.xml:6-10`; size from the client dump, `AtlasInfo.lua:3619-3624` |
@@ -599,8 +599,8 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That the game really hides the size of its tooltip after it has shown an enemy in a fight, and that our own windows never get hidden sizes from it. See "Hidden sizes and places" above, and check 5.11 of `name-auction-prices`.
 - That a frame with only `EnableMouseMotion` leaves clicks and drags to the window below it. The rows of the list of loot and all that answers to pointing at "Auction" count on it. See check 5.4 of `name-auction-prices`, and check 10.3 of `extend-gold-tracker`.
 - How far `GetServerTime()`, which we write with `date` in the time of the player's computer, is from the clock at the minimap. That one shows the time of the realm unless the player has changed it (client dump, `CVars.lua:1621`). See check 10.14 of `extend-gold-tracker`.
-- That a frame of ours on a nameplate lies behind the game's icon, with the size and the brightness of the interface. See look 12.5 of `mark-gathering-nodes`.
-- That the game's icon over a herb is the picture `Cursor_GatherHerbs_32`, as the page Gathering shows it, and not that of the other style, `Crosshair_GatherHerbs_32`. See look 12.5 of `mark-gathering-nodes`.
+- That our column on the layer `BORDER` lies below the game's icon on a nameplate, and our sign on `OVERLAY` above it. See look 12.5 of `mark-gathering-nodes`.
+- That the foot of the beam, 50 below the plate for herbs and 100 for veins, is at the ground. Plates were seen over a Copper Vein only. See look 12.5 of `mark-gathering-nodes`.
 - That a turned picture is not cut off, and that a frame with turned pictures keeps its shape while a `Scale` motion runs. See look 12.5 of `mark-gathering-nodes`.
 - That the first of the two `LOOT_READY` of a herb already knows the source. Our code takes the number from the second one too. That a vein names itself as the source, not hidden, was seen on 2026-12-29. See look 12.8 of `mark-gathering-nodes`.
 - That herbs out of a corpse have the creature as their source. If not, they still have spells of their own.

@@ -190,7 +190,7 @@ local function look(isAfterFight)
   local node = unit and mayShow() and ns.readNode(unit)
   local plate = node and ns.getGatherSkills()[node.kind] and C_NamePlate.GetNamePlateForUnit(unit)
   if plate then
-    ns.drawFullBeam(plate, node, not C_CVar.GetCVarBool("SoftTargetIconInteract"), isAfterFight)
+    ns.drawFullBeam(plate, node, isAfterFight)
   else
     ns.hideFullBeam()
   end

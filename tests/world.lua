@@ -42,16 +42,16 @@ local function isHidden(value) return rawequal(value, HIDDEN) or rawequal(value,
 -- The settings of the game, with their defaults from the client dump, CVars.lua:1452-1463, 1052, 1059 and 1336
 local DEFAULTS = {
   SoftTargetInteract = "1", SoftTargetIconGameObject = "0", SoftTargetInteractRange = "10.000000",
-  SoftTargetInteractArc = "0", SoftTargetIconInteract = "1",
+  SoftTargetInteractArc = "0",
   rotateMinimap = "0", minimapZoom = "0", minimapInsideZoom = "0",
 }
 world.DEFAULTS = DEFAULTS
 local IS_PROTECTED = { SoftTargetInteract = true, SoftTargetInteractRange = true }
-local IS_READ_ONLY = { SoftTargetIconInteract = true, minimapZoom = true, minimapInsideZoom = true } -- for the addon
+local IS_READ_ONLY = { minimapZoom = true, minimapInsideZoom = true } -- for the addon
 -- What the game puts over them with the interface for gamepads: Blizzard_Gamepad/Core.lua:21-31. Not seen in the game
 local GAMEPAD = {
   SoftTargetInteract = "1", SoftTargetIconGameObject = "1", SoftTargetInteractRange = "20",
-  SoftTargetInteractArc = "1", SoftTargetIconInteract = "1",
+  SoftTargetInteractArc = "1",
 }
 -- Capital letters make no difference to the game, and a recorded event had "softTargetInteract".
 local NAMES = {}
@@ -59,8 +59,10 @@ for name in pairs(DEFAULTS) do NAMES[name:lower()] = name end
 
 local PLATE_YARDS = 15.4 -- as far as a plate was measured, whatever the settings say
 local PLATE_ALPHA, PLATE_SCALE, PLATE_LEVEL = 0.3, 0.7, 3 -- a plate that comes is faint at first (measured)
-world.ICON_LEVEL = PLATE_LEVEL + 1 -- of the game's icon: Blizzard_NamePlates.xml:93, 261, where only the frame of the
--- unit keeps to the level of its plate
+world.PLATE_LEVEL = PLATE_LEVEL
+-- The game's icon is on this layer (Blizzard_NamePlates.xml:261-271). By the XML it is one level above its plate, but
+-- on 2026-12-29 a column of ours on the same layer covered it. So the tests go by the layers alone.
+world.ICON_LAYER = "ARTWORK"
 
 local function copy(value)
   if type(value) ~= "table" then return value end
@@ -158,7 +160,6 @@ function world.addSettings(game, globals, saved, onChange)
       if name == "rotateMinimap" then game.callMap("GetCVar") end
       return game.getSetting(find(name))
     end,
-    GetCVarBool = function(name) return game.getSetting(find(name)) == "1" end,
     GetCVarDefault = function(name) return DEFAULTS[find(name)] end,
     SetCVar = function(name, value)
       name = find(name)
@@ -893,8 +894,9 @@ function world.login(disk, character)
   end
   for index = 1, 3 do
     local token = "nameplate" .. index
-    -- x: its middle. foot: its lower edge. Edges in units of its own scale. How high a plate is nobody has measured.
-    local plate = { x = 300 + 200 * index, foot = 250 + 40 * index }
+    -- x: its middle. foot: its lower edge, which is above the node and not on the ground (seen on 2026-12-29). Edges in
+    -- units of its own scale. How high a plate is nobody has measured, so each of them is different here.
+    local plate = { x = 300 + 200 * index, foot = 250 + 40 * index, top = 290 + 50 * index }
     local members = {
       parent = false, -- in front of the world, not of the interface
       GetEffectiveScale = function()
@@ -905,7 +907,7 @@ function world.login(disk, character)
     }
     for name, get in pairs({
       GetLeft = function() return plate.x - 60 end, GetRight = function() return plate.x + 60 end,
-      GetTop = function() return plate.foot + 45 end, GetBottom = function() return plate.foot end,
+      GetTop = function() return plate.top end, GetBottom = function() return plate.foot end,
     }) do
       members[name] = function()
         forbid("an edge")()

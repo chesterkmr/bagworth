@@ -18,7 +18,7 @@ local FILES = {
 }
 local HERBS, MINERALS, FISH = 2383, 2580, 43308 -- the spells
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
-local RAY, RING = "Interface\\AddOns\\Baggregate\\images\\Beam", "Interface\\AddOns\\Baggregate\\images\\RadarRing"
+local RAY, RING = "Interface\\AddOns\\Baggregate\\images\\BeamRay", "Interface\\AddOns\\Baggregate\\images\\RadarRing"
 local OUTSIDE, INSIDE = 280 / 233.3, 280 / 150 -- units for each yard
 
 -- own: what the player has. size and dots of the minimap in percent, isTurning, zooms outside and inside, and saved,

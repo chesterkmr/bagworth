@@ -1,9 +1,18 @@
 -- Draws the three pictures of the light beam and of the radar, because the client has no fitting art: images/Beam.tga,
--- images/BeamRing.tga and images/RadarRing.tga. Change this file and never the pictures, then run from the repo root:
+-- images/BeamRay.tga and images/RadarRing.tga. Change this file and never the pictures, then run from the repo root:
 --   luajit tools/draw_beams.lua write
 -- Without the word "write" it only returns its functions, one for each picture, for tests/images_test.lua and
 -- tests/toc_test.lua. This file is not in the zip. The game shows a new picture only after a restart.
 -- The shapes come from mockup.html, the strengths from build-sheet.md of the change mark-gathering-nodes.
+
+-- How strong a light is from top (0) to foot (1): place, strength, and between two places in proportion.
+-- The column. How far it reaches is in Beams.lua, so change them together. Its lower part lies in front of the node, so
+-- it is faint there, and it ends in nothing, or the foot would be a hard edge.
+local COLUMN_STRENGTHS = {
+  { 0, 0 }, { 0.28, 0.55 }, { 0.5, 1 }, { 0.62, 0.85 }, { 0.7, 0.5 }, { 0.83, 0.32 }, { 0.91, 0.13 }, { 1, 0 },
+}
+-- The rays. Their foot lies towards the sign or the ring on the radar, which covers it.
+local RAY_STRENGTHS = { { 0, 0 }, { 0.4, 0.55 }, { 0.68, 1 }, { 0.8, 0.85 }, { 1, 0.14 } }
 
 -- From 0 to 1 to a byte. The tiny addition lifts what lies between two bytes, such as a half, to the upper one on every
 -- computer, although their last digits can differ.
@@ -26,16 +35,13 @@ local function drawPicture(width, height, getPoint)
   return table.concat(parts)
 end
 
--- The column
+-- The lights
 
-local COLUMN_WIDTH, COLUMN_HEIGHT = 64, 256
+local LIGHT_WIDTH, LIGHT_HEIGHT = 64, 256
 
--- How strong it is from top (0) to foot (1): place, strength, and between two places in proportion
-local STRENGTHS = { { 0, 0 }, { 0.4, 0.55 }, { 0.68, 1 }, { 0.8, 0.85 }, { 1, 0.14 } }
-
-local function getStrength(place)
-  for i = 2, #STRENGTHS do
-    local above, below = STRENGTHS[i - 1], STRENGTHS[i]
+local function getStrength(strengths, place)
+  for i = 2, #strengths do
+    local above, below = strengths[i - 1], strengths[i]
     if place <= below[1] then
       return above[2] + (below[2] - above[2]) * (place - above[1]) / (below[1] - above[1])
     end
@@ -50,74 +56,51 @@ local function bell(distance)
 end
 
 -- White, so that the addon can give it any color
-local function drawColumn()
-  return drawPicture(COLUMN_WIDTH, COLUMN_HEIGHT, function(column, row)
-    local distance = math.abs(column / (COLUMN_WIDTH - 1) * 2 - 1)
-    return 1, 1, 1, bell(distance) * getStrength(row / (COLUMN_HEIGHT - 1))
+local function drawLight(strengths)
+  return drawPicture(LIGHT_WIDTH, LIGHT_HEIGHT, function(column, row)
+    local distance = math.abs(column / (LIGHT_WIDTH - 1) * 2 - 1)
+    return 1, 1, 1, bell(distance) * getStrength(strengths, row / (LIGHT_HEIGHT - 1))
   end)
 end
 
--- The rings
+-- The ring on the radar
 
 local SAMPLES = 8 -- in each point across and down, for soft edges
 
--- Each with its size in points, and how many of them are one unit in the game. ovals: what lies in each other, from
--- below to above, in units: half the width and half the height of an oval, how thick its line is, without one it is
--- filled, then red, green, blue and alpha.
-local GROUND_RING = { -- on the ground around a plant, 80 by 40 units, and the gold line in it 68 by 24
-  width = 128, height = 64, pointsPerUnit = 1.6,
-  ovals = { -- gold is NORMAL_FONT_COLOR
-    { 36, 13, 6, 0, 0, 0, 0.5 },
-    { 33, 11.5, nil, 1, 0.82, 0, 0.16 },
-    { 34, 12, 3, 1, 0.82, 0, 1 },
-    { 34, 12, 1.2, 1, 1, 1, 0.85 },
-  },
-}
-local PLACE_RING = { -- on the radar around a place, 32 by 32 units: a dark hole in which a dot of the game shines
-  width = 64, height = 64, pointsPerUnit = 2,
-  ovals = {
-    { 13, 13, nil, 0, 0, 0, 0.55 },
-    { 13, 13, 5, 0, 0, 0, 0.7 },
-    { 13, 13, 2, 0.8, 0.8, 0.8, 1 },
-  },
-}
+-- Around a place, 32 by 32 units: a dark hole in which a dot of the game shines. circles: what lies in each other, from
+-- below to above, in units: its radius, how thick its line is, without one it is filled, then gray and alpha
+local RING_SIZE, POINTS_PER_UNIT = 64, 2
+local CIRCLES = { { 13, nil, 0, 0.55 }, { 13, 5, 0, 0.7 }, { 13, 2, 0.8, 1 } }
 
-local function isInOval(x, y, halfWidth, halfHeight)
-  return (x / halfWidth) ^ 2 + (y / halfHeight) ^ 2 < 1
+local function isOnCircle(distance, circle)
+  local radius, half = circle[1], (circle[2] or 0) / 2
+  return distance < radius + half and not (circle[2] and distance < radius - half)
 end
 
-local function isOnOval(x, y, oval)
-  local halfWidth, halfHeight, half = oval[1], oval[2], (oval[3] or 0) / 2
-  return isInOval(x, y, halfWidth + half, halfHeight + half)
-    and not (oval[3] and isInOval(x, y, halfWidth - half, halfHeight - half))
-end
-
-local function getRingPoint(ring, column, row)
-  local red, green, blue, alpha = 0, 0, 0, 0 -- the colors times their alpha, until the end
+local function getRingPoint(column, row)
+  local gray, alpha = 0, 0 -- the gray times its alpha, until the end
   for i = 0, SAMPLES * SAMPLES - 1 do
-    local x = (column + (i % SAMPLES + 0.5) / SAMPLES - ring.width / 2) / ring.pointsPerUnit
-    local y = (row + (math.floor(i / SAMPLES) + 0.5) / SAMPLES - ring.height / 2) / ring.pointsPerUnit
-    local r, g, b, a = 0, 0, 0, 0
-    for _, oval in ipairs(ring.ovals) do
-      if isOnOval(x, y, oval) then
-        local over, rest = oval[7], 1 - oval[7]
-        r, g, b, a = oval[4] * over + r * rest, oval[5] * over + g * rest, oval[6] * over + b * rest, over + a * rest
+    local x = (column + (i % SAMPLES + 0.5) / SAMPLES - RING_SIZE / 2) / POINTS_PER_UNIT
+    local y = (row + (math.floor(i / SAMPLES) + 0.5) / SAMPLES - RING_SIZE / 2) / POINTS_PER_UNIT
+    local distance = math.sqrt(x * x + y * y)
+    local g, a = 0, 0
+    for _, circle in ipairs(CIRCLES) do
+      if isOnCircle(distance, circle) then
+        local over, rest = circle[4], 1 - circle[4]
+        g, a = circle[3] * over + g * rest, over + a * rest
       end
     end
-    red, green, blue, alpha = red + r, green + g, blue + b, alpha + a
+    gray, alpha = gray + g, alpha + a
   end
   if alpha == 0 then return 0, 0, 0, 0 end -- black like the edge beside it, or a light seam would show there
-  return red / alpha, green / alpha, blue / alpha, alpha / (SAMPLES * SAMPLES)
-end
-
-local function drawRing(ring)
-  return drawPicture(ring.width, ring.height, function(column, row) return getRingPoint(ring, column, row) end)
+  gray = gray / alpha
+  return gray, gray, gray, alpha / (SAMPLES * SAMPLES)
 end
 
 local pictures = {
-  Beam = drawColumn,
-  BeamRing = function() return drawRing(GROUND_RING) end,
-  RadarRing = function() return drawRing(PLACE_RING) end,
+  Beam = function() return drawLight(COLUMN_STRENGTHS) end,
+  BeamRay = function() return drawLight(RAY_STRENGTHS) end,
+  RadarRing = function() return drawPicture(RING_SIZE, RING_SIZE, getRingPoint) end,
 }
 
 if ... == "write" then

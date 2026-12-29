@@ -1,7 +1,7 @@
--- Draws the light beam that marks a herb or an ore vein in the world, the full beam: it stands on the plant or vein
--- right by the player, with a ring on the ground, its name below it, and rays if it can give a rare find. Also the same
--- beam and the rays as they stand on the page Gathering of the options, where nothing of them moves, and for the radar
--- its sign and the rays around a place.
+-- Draws the light beam that marks a herb or an ore vein in the world, the full beam: it rises from the foot of the
+-- plant or vein right by the player, with the sign of its kind in it, the name above that, and rays around the sign if
+-- it can give a rare find. Also a small beam and the rays as they stand on the page Gathering of the options, where
+-- nothing of them moves, and for the radar its sign and the rays around a place.
 -- What gets a beam and when is decided in NearBeam.lua. This file only asks the game for frames and for the time.
 --
 -- The full beam hangs on a nameplate of the game. Never ask the plate, the beam on it or any part of the beam for an
@@ -9,23 +9,29 @@
 -- all sizes are written down here, and the width of a text is measured on another one that is nowhere near a plate.
 -- Never write a field of the plate, hook it or give it a script either. Nothing here takes the mouse.
 --
--- Everything on the plate stands on its own level, with SetUsingParentLevel: the game's icon is one level above it, so
--- it always lies over the beam. What of ours lies over what is therefore a matter of layers, not of levels.
+-- Everything on the plate stands on its own level, with SetUsingParentLevel, so what lies over what is a matter of
+-- layers and not of levels. The game's icon is on the layer ARTWORK at the upper edge of the plate, and our column
+-- covered it there (seen on 2026-12-29). So the column stays below that layer, and our sign lies above it and is
+-- larger: one sign and not two, whether the game draws its icon or not.
 
 local addonName, ns = ...
 
 local COLUMN_FILE = "Interface\\AddOns\\" .. addonName .. "\\images\\Beam"
-local RING_FILE = "Interface\\AddOns\\" .. addonName .. "\\images\\BeamRing"
+local RAY_FILE = "Interface\\AddOns\\" .. addonName .. "\\images\\BeamRay"
 
 -- Sizes in units of a screen that is 768 high. The text alone keeps to UI units.
 local SCREEN_HEIGHT = 768
-local COLUMN_HEIGHT = 150
-local RING_WIDTH, RING_HEIGHT = 80, 40 -- of the whole picture. The gold line in it is 68 by 24
-local SIGN_ABOVE_FOOT = 57 -- the middle of the game's icon, of our sign in its place, and of the rays
-local SIGN_EDGE, SIGN_SIZE, SIGN_DISC, SIGN_PICTURE = 24.4, 22, 18.8, 14 -- each lies in the one before
-local TEXT_BELOW_FOOT = 20
+-- How far the column reaches above and below the lower edge of the plate, which hangs over the node: the foot has to
+-- be at the ground, and a vein is higher than a herb. Where the column is bright is COLUMN_STRENGTHS in
+-- tools/draw_beams.lua, so change them together.
+local COLUMN_TOP = 190
+local COLUMN_FOOT = { herb = 50, ore = 100 }
+local SIGN_ABOVE_PLATE = 4 -- its middle, over that of the game's icon. The rays are around it
+-- The parts of a sign, each of which lies in the one before: black edge, gold, dark disc, picture
+local BEAM_SIGN, RADAR_SIGN = { 33.3, 30, 25.6, 19 }, { 24.4, 22, 18.8, 14 }
+local TEXT_ABOVE_SIGN = 21 -- from the middle of the sign to the strip, which leaves 6 between the strip and the gold
 local RAY_LENGTH, RAY_WIDTH = 46, 13
-local RAY_ANGLES = { 0, 45, 135, 180 } -- in degrees, 0 is right and 90 up, where the column is
+local RAY_ANGLES = { 0, 180, 225, 315 } -- in degrees, 0 is right and 90 up, where the name is
 local ALL_ANGLES = { 0, 45, 90, 135, 180, 225, 270, 315 }
 local STRIP_HEIGHT, STRIP_ALPHA, STRIP_END = 18, 0.68, 18 -- behind the text. The first grows with it
 
@@ -52,7 +58,7 @@ local PLACE_RAY_LENGTH, PLACE_RAY_WIDTH, PLACE_RAY_START = 24, 10, 12
 local PICTURES = { herb = "Mobile-Herbalism", ore = "Mobile-Mining", pool = "Mobile-Fishing" }
 
 -- On the page of the options
-local GAME_ICON, GAME_ICON_SIZE = "Cursor_GatherHerbs_32", 24 -- what the game shows over a herb
+local SAMPLE_COLUMN_SCALE, SAMPLE_BEAM_SIGN_SIZE, SAMPLE_SIGN_ABOVE_FOOT = 0.46, 20, 66
 local SAMPLE_RAY_LENGTH, SAMPLE_RAY_WIDTH, SAMPLE_SIGN_SIZE = 10, 3, 9
 
 local GROW_SECONDS, OPEN_SECONDS, OPEN_DELAY = 0.3, 0.3, 0.15
@@ -72,12 +78,12 @@ local function createFrame(parent)
 end
 
 -- Returns the pictures that lie in each other. lights: COLUMN, RAY or PLACE_RAY
-local function createLight(frame, layer, lights)
+local function createLight(frame, layer, file, lights)
   local textures = {}
   for index, light in ipairs(lights) do
     local color = light.color or NORMAL_FONT_COLOR
     local texture = frame:CreateTexture(nil, layer, nil, index)
-    texture:SetTexture(COLUMN_FILE)
+    texture:SetTexture(file)
     texture:SetVertexColor(color.r, color.g, color.b, light.alpha)
     textures[index] = texture
   end
@@ -96,7 +102,7 @@ end
 local function createStar(parent, count, layer, lights)
   local star = createFrame(parent)
   star.rays, star.lights = {}, lights
-  for index = 1, count do star.rays[index] = createLight(star, layer, lights) end
+  for index = 1, count do star.rays[index] = createLight(star, layer, RAY_FILE, lights) end
   return star
 end
 
@@ -144,15 +150,16 @@ local function openStar(star, isAfterFight)
   end
 end
 
--- Returns a sign with the picture of a kind in its field picture. It stands where the game draws no icon.
-local function createSign(parent)
+-- Returns a sign with the picture of a kind in its field picture. sizes: BEAM_SIGN or RADAR_SIGN
+local function createSign(parent, sizes)
+  local edge, gold, disc, picture = unpack(sizes)
   local sign = createFrame(parent)
-  ns.createCircle(sign, "OVERLAY", SIGN_EDGE, sign, 1):SetVertexColor(0, 0, 0, 0.75)
-  ns.createCircle(sign, "OVERLAY", SIGN_SIZE, sign, 2)
+  ns.createCircle(sign, "OVERLAY", edge, sign, 1):SetVertexColor(0, 0, 0, 0.75)
+  ns.createCircle(sign, "OVERLAY", gold, sign, 2)
     :SetVertexColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b)
-  ns.createCircle(sign, "OVERLAY", SIGN_DISC, sign, 3):SetVertexColor(0.043, 0.039, 0.031)
+  ns.createCircle(sign, "OVERLAY", disc, sign, 3):SetVertexColor(0.043, 0.039, 0.031)
   sign.picture = sign:CreateTexture(nil, "OVERLAY", nil, 4)
-  sign.picture:SetSize(SIGN_PICTURE, SIGN_PICTURE)
+  sign.picture:SetSize(picture, picture)
   sign.picture:SetPoint("CENTER", sign, "CENTER", 0, 0)
   return sign
 end
@@ -180,37 +187,25 @@ local function createLabel(parent)
   return label
 end
 
--- name: nil for no text
-local function drawLabel(label, name)
-  label.name = name
-  label:SetShown(name ~= nil)
-  if name then
-    label.text:SetText(name)
-    label:SetSize(ruler:GetUnboundedStringWidthForText(name) + 2 * STRIP_END, ns.scale(STRIP_HEIGHT))
+-- words: nil for no text
+local function drawLabel(label, words)
+  label.words = words
+  label:SetShown(words ~= nil)
+  if words then
+    label.text:SetText(words)
+    label:SetSize(ruler:GetUnboundedStringWidthForText(words) + 2 * STRIP_END, ns.scale(STRIP_HEIGHT))
   end
 end
 
--- Returns the column, with its foot on the middle of the parent.
+-- Returns the column. The height of the frame is that of the light.
 local function createColumn(parent)
   local column = createFrame(parent)
-  for index, texture in ipairs(createLight(column, "ARTWORK", COLUMN)) do
-    texture:SetSize(COLUMN[index].width, COLUMN_HEIGHT)
+  for index, texture in ipairs(createLight(column, "BORDER", COLUMN_FILE, COLUMN)) do
+    texture:SetWidth(COLUMN[index].width)
+    texture:SetPoint("TOP", column, "TOP", 0, 0)
     texture:SetPoint("BOTTOM", column, "BOTTOM", 0, 0)
   end
-  column:SetSize(COLUMN[1].width, COLUMN_HEIGHT)
-  column:SetPoint("BOTTOM", parent, "CENTER", 0, 0)
   return column
-end
-
--- Returns a frame with the ring, both around the middle of the parent.
-local function createGround(parent)
-  local ground = createFrame(parent)
-  ground:SetPoint("CENTER", parent, "CENTER", 0, 0)
-  local ring = ground:CreateTexture(nil, "BORDER")
-  ring:SetTexture(RING_FILE)
-  ring:SetSize(RING_WIDTH, RING_HEIGHT)
-  ring:SetPoint("CENTER", ground, "CENTER", 0, 0)
-  return ground
 end
 
 local function createFullBeam()
@@ -219,10 +214,6 @@ local function createFullBeam()
   beam:SetIgnoreParentAlpha(true) -- the game fades its plates
   beam:SetIgnoreParentScale(true) -- and gives them a scale of their own
 
-  beam.star = createStar(beam, #RAY_ANGLES, "BACKGROUND", RAY)
-  beam.star:SetPoint("CENTER", beam, "CENTER", 0, SIGN_ABOVE_FOOT)
-  addOpening(beam.star)
-
   beam.column = createColumn(beam)
   beam.growth = beam.column:CreateAnimationGroup()
   local grow = addMotion(beam.growth, "Scale", GROW_SECONDS)
@@ -230,29 +221,30 @@ local function createFullBeam()
   grow:SetScaleFrom(1, ALMOST_NOTHING)
   grow:SetScaleTo(1, 1)
 
-  -- All that fades in while the column grows
-  beam.rest = createFrame(beam)
-  beam.rest:SetPoint("CENTER", beam, "CENTER", 0, 0)
-  beam.ground = createGround(beam.rest)
-  beam.sign = createSign(beam.ground)
-  beam.sign:SetPoint("CENTER", beam.ground, "CENTER", 0, SIGN_ABOVE_FOOT)
-  beam.label = createLabel(beam.rest)
-  beam.fade = beam.rest:CreateAnimationGroup()
+  -- Sign and name, which fade in while the column grows. The middle of the head is that of the sign.
+  beam.head = createFrame(beam)
+  beam.sign = createSign(beam.head, BEAM_SIGN)
+  beam.sign:SetPoint("CENTER", beam.head, "CENTER", 0, 0)
+  beam.label = createLabel(beam.head)
+  beam.fade = beam.head:CreateAnimationGroup()
   local fade = addMotion(beam.fade, "Alpha", GROW_SECONDS)
   fade:SetFromAlpha(0)
   fade:SetToAlpha(1)
 
+  beam.star = createStar(beam, #RAY_ANGLES, "BACKGROUND", RAY)
+  beam.star:SetPoint("CENTER", beam.head, "CENTER", 0, 0)
+  addOpening(beam.star)
+
   local holder = CreateFrame("Frame", nil, UIParent)
   holder:Hide()
   ruler = holder:CreateFontString(nil, "OVERLAY", "BaggregateFontNormal")
-  EventRegistry:RegisterCallback("Baggregate.TextSize", function() drawLabel(beam.label, beam.label.name) end, beam)
+  EventRegistry:RegisterCallback("Baggregate.TextSize", function() drawLabel(beam.label, beam.label.words) end, beam)
   return beam
 end
 
--- Puts the full beam on a node, with its foot on the lower edge of the plate, which is the ground there.
--- plate: the game's nameplate of the node. node: what ns.readNode returned
--- needsSign: whether the game draws no icon over the node. isAfterFight: see ns.mayRaysOpen
-function ns.drawFullBeam(plate, node, needsSign, isAfterFight)
+-- Puts the full beam on a node.
+-- plate: the game's nameplate of the node. node: what ns.readNode returned. isAfterFight: see ns.mayRaysOpen
+function ns.drawFullBeam(plate, node, isAfterFight)
   fullBeam = fullBeam or createFullBeam()
   local beam = fullBeam
   local isNew = not beam:IsShown() or beam.plate ~= plate
@@ -264,12 +256,14 @@ function ns.drawFullBeam(plate, node, needsSign, isAfterFight)
   beam:ClearAllPoints()
   beam:SetPoint("CENTER", plate, "BOTTOM", 0, 0)
   local factor = UIParent:GetHeight() / SCREEN_HEIGHT
-  for _, part in ipairs({ beam.star, beam.column, beam.ground }) do part:SetScale(factor) end
+  for _, part in ipairs({ beam.star, beam.column, beam.sign }) do part:SetScale(factor) end
+  beam.column:SetHeight(COLUMN_TOP + COLUMN_FOOT[node.kind])
+  beam.column:SetPoint("BOTTOM", beam, "CENTER", 0, -COLUMN_FOOT[node.kind])
+  beam.head:SetPoint("CENTER", plate, "TOP", 0, SIGN_ABOVE_PLATE * factor)
 
   drawStar(beam.star, node.hasRareFind and RAY_ANGLES or {}, RAY_LENGTH, RAY_WIDTH, 0)
-  beam.sign:SetShown(needsSign)
   beam.sign.picture:SetAtlas(PICTURES[node.kind])
-  beam.label:SetPoint("TOP", beam.rest, "CENTER", 0, -TEXT_BELOW_FOOT * factor)
+  beam.label:SetPoint("BOTTOM", beam.head, "CENTER", 0, TEXT_ABOVE_SIGN * factor) -- so a larger text grows upward
   drawLabel(beam.label, node.name)
 
   beam:Show()
@@ -285,14 +279,15 @@ function ns.hideFullBeam()
   if not fullBeam or not fullBeam:IsShown() then return end
   fullBeam:Hide()
   fullBeam:ClearAllPoints()
+  fullBeam.head:ClearAllPoints()
   fullBeam:SetParent(UIParent)
 end
 
 -- For the radar. Its parts keep to the level of their parent, as those of the beam do.
 
--- Returns the sign of the beam, and drawKind, which gives it the picture of a kind.
+-- Returns a sign like that of the beam, and drawKind, which gives it the picture of a kind.
 function ns.createKindSign(parent)
-  local sign = createSign(parent)
+  local sign = createSign(parent, RADAR_SIGN)
   return sign, function(kind) sign.picture:SetAtlas(PICTURES[kind]) end
 end
 
@@ -313,17 +308,17 @@ local function createSample(parent)
   return sample
 end
 
--- A full beam over an ordinary herb, with the game's icon. The middle is its foot. factor: its size, 1 for that in the
--- world on a screen that is 768 high
-function ns.createFullSample(parent, factor)
+-- A small full beam over an ordinary vein, without a name. The middle is its foot.
+function ns.createFullSample(parent)
   local sample = createSample(parent)
-  createColumn(sample):SetScale(factor)
-  local ground = createGround(sample)
-  ground:SetScale(factor)
-  local icon = ground:CreateTexture(nil, "OVERLAY")
-  icon:SetAtlas(GAME_ICON)
-  icon:SetSize(GAME_ICON_SIZE, GAME_ICON_SIZE)
-  icon:SetPoint("CENTER", ground, "CENTER", 0, SIGN_ABOVE_FOOT)
+  local column = createColumn(sample)
+  column:SetScale(SAMPLE_COLUMN_SCALE)
+  column:SetHeight(COLUMN_TOP + COLUMN_FOOT.ore)
+  column:SetPoint("BOTTOM", sample, "CENTER", 0, 0)
+  local sign, scale = createSign(sample, BEAM_SIGN), SAMPLE_BEAM_SIGN_SIZE / BEAM_SIGN[2]
+  sign:SetScale(scale)
+  sign:SetPoint("CENTER", sample, "CENTER", 0, SAMPLE_SIGN_ABOVE_FOOT / scale)
+  sign.picture:SetAtlas(PICTURES.ore)
   return sample
 end
 
@@ -333,9 +328,9 @@ function ns.createRaysSample(parent)
   local star = createStar(sample, #ALL_ANGLES, "BACKGROUND", RAY)
   star:SetPoint("CENTER", sample, "CENTER", 0, 0)
   drawStar(star, ALL_ANGLES, SAMPLE_RAY_LENGTH, SAMPLE_RAY_WIDTH, 0)
-  local sign = createSign(sample)
+  local sign = createSign(sample, RADAR_SIGN)
   sign:SetPoint("CENTER", sample, "CENTER", 0, 0)
-  sign:SetScale(SAMPLE_SIGN_SIZE / SIGN_SIZE)
+  sign:SetScale(SAMPLE_SIGN_SIZE / RADAR_SIGN[2])
   sign.picture:SetAtlas(PICTURES.herb)
   return sample
 end

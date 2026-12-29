@@ -73,7 +73,7 @@ For both orders:
 - `Highlight.lua`: what lies over the slots of the open bags while the player points at a sign of the price row, and the look of it that the player has chosen
 - `Leftovers.lua`: finds quest items that a finished quest has left in the bags; the only file that asks the game about quests, apart from the XP of a finished one in `XP.lua`, and what it notes in `BaggregateCharacterDB`
 - `Signs.lua`: the round signs on the items in the game's open bags, the switch for them, the list of what they mean, and the reason in the tooltip of an item that is left over; also says which sign and which mark an item has, for the price row too
-- `Beams.lua`: draws the light beam with its ring, its name and its rays, the same as a sample for the options, and for the radar the sign of what is tracked and the rays around a place; decides nothing
+- `Beams.lua`: draws the light beam with its sign, its name and its rays, a small one as a sample for the options, and for the radar the sign of what is tracked and the rays around a place; decides nothing
 - `NearBeam.lua`: when the beam stands on the herb or vein right by the player, the switch for it, and the four settings of the game around the Interact Key that it borrows and gives back
 - `RadarMap.lua`: the only file that touches the game's minimap: takes it for the radar, gives it back whatever happens, and says whose it is; draws nothing
 - `Radar.lua`: the radar: when it opens and closes, the dotted lines, the rings that move in every frame, the button "Close Radar", the switch for the options, the key and the command, and what the chat says when it cannot open at once
@@ -88,7 +88,7 @@ For both orders:
 - `LootWindow.lua`: the list of loot, a window with a line for each income of the running session or of a saved one: its rows, how it goes on with the new session in another dungeon, what waits while the player reads, the names and prices that come later, and the credit on pointing at "Auction"; only reads sessions and entries
 - `Options.lua`: our three pages in the game's options, Baggregate, Price Row and Gathering, with the settings, their previews and the notes beside them, such as the credit beside both switches "Auction prices" or why one is gray, the questions of Reset Position and of all three Defaults, and the functions that open the first two pages
 - `Bindings.xml`: the key for the radar, which the player can choose in the game's options; the only file for the game that is not in the TOC, because the game loads it by its name
-- `images/`: our own pictures for beam and radar, `Beam.tga`, `BeamRing.tga` and `RadarRing.tga`; they are in the zip, and only `tools/draw_beams.lua` changes them
+- `images/`: our own pictures for beam and radar, `Beam.tga`, `BeamRay.tga` and `RadarRing.tga`; they are in the zip, and only `tools/draw_beams.lua` changes them
 - `tools/draw_beams.lua`: draws the pictures in `images/`, with `luajit tools/draw_beams.lua write`; not in the zip
 - `tests/toc_test.lua`: checks that the TOC and the files match, that the Lua files compile, that the function of `Bindings.xml` exists, that no picture is missing or left over, and that the zip leaves out nothing that the game loads
 - `tests/summary_test.lua`: checks the sums and the shares of `Summary.lua`, with one price and with two

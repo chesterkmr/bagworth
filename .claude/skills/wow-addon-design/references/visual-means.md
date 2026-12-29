@@ -77,7 +77,7 @@ Only after a click, never for an update. The game already plays a sound when bag
 
 ## Own files
 
-- **We have three,** for beam and radar, because the client has no art for a light in the world: `images/Beam.tga` 64 by 256, `BeamRing.tga` 128 by 64 and `RadarRing.tga` 64 by 64. `luajit tools/draw_beams.lua write` draws them. Change the script and never a picture: `tests/images_test.lua` compares the two. `Beam` is white with alpha and gets its color with `SetVertexColor`. Both rings have their own colors.
+- **We have three,** for beam and radar, because the client has no art for a light in the world: `images/Beam.tga` for the column and `BeamRay.tga` for every ray, 64 by 256 each, and `RadarRing.tga` 64 by 64. `luajit tools/draw_beams.lua write` draws them. Change the script and never a picture: `tests/images_test.lua` compares the two. The first two are white with alpha and get their color with `SetVertexColor`. The ring has its own colors.
 - Layers of one white picture make a light: black and wide below, then gold, then white and narrow. Without the black it is lost on snow and in the sky.
 - Images: BLP, TGA or PNG, each side a power of two; PNG needs its extension in the path (wiki, `API_TextureBase_SetTexture`). Questie ships PNG files on this client. Ours are TGA with 32 bits, without compression.
 - After a new picture the game has to be restarted. Whether `/reload` would do is not confirmed.

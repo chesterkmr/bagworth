@@ -1,7 +1,7 @@
 -- Run from the repo root: luajit tests/images_test.lua
 -- Checks the pictures in images/: that the game can load them, that they are what tools/draw_beams.lua draws now, how
--- strong the column is from top to foot, the colors of the ring on the radar from its middle outward, and that nothing
--- is cut off at an edge.
+-- strong the column and the rays are from top to foot, the colors of the ring on the radar from its middle outward, and
+-- that nothing is cut off at an edge.
 -- Sizes and strengths are written out here from build-sheet.md of the change mark-gathering-nodes, "Parts of the
 -- radar" and "The full beam, as built". Never take one from the script: a wrong number there has to be found here.
 
@@ -9,10 +9,13 @@ local HEADER_LENGTH, POINT_LENGTH = 18, 4
 
 local PICTURES = {
   Beam = {
+    width = 64, height = 256, emptyRows = { "top", "bottom" },
+    strengths = { [0] = 0, [28] = 0.55, [50] = 1, [62] = 0.85, [70] = 0.5, [83] = 0.32, [91] = 0.13, [100] = 0 },
+  },
+  BeamRay = {
     width = 64, height = 256, strengths = { [0] = 0, [40] = 0.55, [68] = 1, [80] = 0.85, [100] = 0.14 },
     emptyRows = { "top" },
   },
-  BeamRing = { width = 128, height = 64, strengths = {}, emptyRows = { "top", "bottom" } },
   -- colors: units from the middle, where two points are one unit, gray and alpha. The hole is black at 0.55 and ends
   -- below the line. The edge, black at 0.7, is 5 wide and lies over the hole, and the line of 2 over both.
   RadarRing = {

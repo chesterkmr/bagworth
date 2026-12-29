@@ -27,7 +27,7 @@ Middle of all: that of `UIParent`. Yard = 280 / `C_Minimap.GetViewRadius()`: **1
 |---|---|---|
 | Two dotted lines, for 100 and 200 yards | `ns.createCircle`, two for each dot: black 4.4 at .45, white 2.4 at .8 | 28 and 56 dots. In caves only the first one. They don't turn |
 | "100", "200" | `BaggregateFontHighlightSmall`, white | Middle .74 of the line to the right and below |
-| Rays of a rare find | `Beam`, two times: black .5 and 1.6 as wide, **white** .95. White, because gold means now | 8 rays, every 45 degrees, 24 long, 10 wide, foot 12 from the middle of the ring |
+| Rays of a rare find | `BeamRay`, two times: black .5 and 1.6 as wide, **white** .95. White, because gold means now | 8 rays, every 45 degrees, 24 long, 10 wide, foot 12 from the middle of the ring |
 | Ring | **New image `RadarRing`** in its own colors, no tint: inside black .55, line of 2 in gray .8 at 13 from the middle, black edge of 5 at .7 below that line | Image 32 by 32 |
 | Sign of what is tracked | The sign of the beam: black 24.4, gold 22, near black 18.8, picture 14. `Mobile-Herbalism`, `Mobile-Mining`, `Mobile-Fishing` (AI:10675, 10683, 10674) | 258 above the middle, always |
 | Map | `Minimap`: `ClearAllPoints`, `SetPoint`, `SetSize(560, 560)`, never `SetScale`. `SetAlpha(0)`, exactly 0. Zoom 0, one step away and back. `SetIconScale(1.5)`, afterwards 1 | 560, worked out in its own scale. Mask untouched |
@@ -36,15 +36,18 @@ Middle of all: that of `UIParent`. Yard = 280 / `C_Minimap.GetViewRadius()`: **1
 **Rings:** places of the tracked kind, from 15 to 180 yards, the 40 nearest, chosen once a second. Within 10 yards of each other only one is drawn, the rare one first. Places and turn follow in every frame, from `UnitPosition` and `GetPlayerFacing`. Rays by `ns.hasRareFind`.
 **In the corner:** `UIPanelButtonTemplate`, 110 by 22, on `UIParent`, middle on that of `MinimapCluster.MinimapContainer`, only while the radar is open.
 
-## The full beam, as built
+## The full beam
+New after the first look in the game on 2026-12-29: v0.0.19-alpha had a ring, which floated over the vein, and its column covered the game's icon.
 | Part | Made of | Size, place |
 |---|---|---|
-| Column | `Beam`, three times: black .55, gold .95, white .95. From top to bottom 0, .55 at 40%, 1 at 68%, .85 at 80%, .14 at the foot | 43, 24, 10 wide, 150 high, foot on the `BOTTOM` of the nameplate |
-| Ring on the ground, icon | `BeamRing`: gold line of 3, white 1.2, black edge of 6 at .5, gold .16 inside. The game's icon (NP`.lua:187-211`), our sign only if `SoftTargetIconInteract` is off | Gold line 68 by 24. Icon and sign 57 above the foot |
-| Rays | `Beam` turned: black .6 and 1.8 as wide, gold .95, white .95 and .42 as wide | 0, 45, 135, 180 degrees, 46 long, 13 wide, middle 57 above the foot |
-| Name | `BaggregateFontNormal` on a strip, black .68, 18 high times the letters, ends of 18 | 20 below the foot |
+| Column | `Beam`, three times: black .55, gold .95, white .95. From top to bottom 0, .55 at 28%, 1 at 50%, .85 at 62%, .5 at 70%, .32 at 83%, .13 at 91%, 0 at the foot. Layer `BORDER`, below the game's icon | 43, 24, 10 wide. From the `BOTTOM` of the nameplate 190 up, and down to the foot of the node: 100 for ore, 50 for herbs. So 290 and 240 high, with the same picture |
+| Sign, always | Over the game's icon (NP`.lua:187-211`), on `OVERLAY`: black edge .75, gold, near black disc, picture `Mobile-Herbalism` or `Mobile-Mining`. No ring on the ground: the plate does not tell where that is | 33.3, 30, 25.6, 19. Middle 4 above the `TOP` of the nameplate |
+| Rays | `BeamRay` turned: black .6 and 1.8 as wide, gold .95, white .95 and .42 as wide | 0, 180, 225, 315 degrees, 46 long, 13 wide, from the middle of the sign |
+| Name | `BaggregateFontNormal` on a strip, black .68, 18 high times the letters, ends of 18 | Lower edge 6 above the gold of the sign. A larger text grows upward |
 
-**Own images,** 32 bit TGA, by `tools/draw_beams.lua`: `Beam` 64 by 256, `BeamRing` 128 by 64, new `RadarRing` 64 by 64. **`BeamHollow` goes,** from the script, `images/` and its test.
+**On the page,** left half of the preview: the column of a vein at .46, middle at x 62, from y 8.6 to its foot at y 142. The sign of ore with gold 20 (edge 22.2, disc 17.1, picture 12.7), middle at y 76. No name, and nothing moves.
+
+**Own images,** 32 bit TGA, by `tools/draw_beams.lua`: `Beam` 64 by 256 for the column, `BeamRay` 64 by 256 for all rays, of the beam, of the radar and on the page, and `RadarRing` 64 by 64. `BeamRay` from top to foot: 0, .55 at 40%, 1 at 68%, .85 at 80%, .14 at the foot.
 
 ## Motion and sound
 Our parts of the radar fade in .2 s, `OUT`, all but the button in the corner, which is there at once. The dots are there at once, and everything closes at once. The rays of rings don't open: only those of the beam do, .3 s, as built. Nothing pulses. The key, the command and the button in the corner make the sounds of a box, `IG_MAINMENU_OPTION_CHECKBOX_ON` and `_OFF`. What the radar does by itself is silent.

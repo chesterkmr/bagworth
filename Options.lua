@@ -40,7 +40,7 @@ local SIGN_NAME_LEFT, SIGN_NAME_WIDTH = 61, 143 -- from the box too
 -- In the preview of the page Gathering, from the upper left corner of its box. Those of texts are their left end and
 -- their middle. The beam has the left half, and the radar the right one.
 local BEAM_BOX_HEIGHT = 150
-local FULL_BEAM_X, FULL_BEAM_Y, FULL_BEAM_SIZE = 62, 122, 0.7 -- of its foot
+local FULL_BEAM_X, FULL_BEAM_Y = 62, 142 -- of its foot
 local FULL_TEXT_X, BEAM_HEAD_Y, BEAM_LINE_Y, BEAM_LINE_HEIGHT = 128, 62, 80, 14
 local RAYS_X, RAYS_TEXT_X, RAYS_Y = 172, 188, 134
 local RADAR_SIGN_X, RADAR_TEXT_X, RADAR_HEAD_Y, RADAR_SIGN_SIZE = 362, 384, 28, 0.72 -- the last of that on the radar
@@ -662,7 +662,7 @@ local RADAR_SIGNS = {
 -- What beam and radar look like and what it means. Nothing in it moves or changes.
 local function addGatheringPreview()
   local box = addWideBox(gatheringPage, BEAM_BOX_HEIGHT)
-  ns.createFullSample(box, FULL_BEAM_SIZE):SetPoint("CENTER", box, "TOPLEFT", FULL_BEAM_X, -FULL_BEAM_Y)
+  ns.createFullSample(box):SetPoint("CENTER", box, "TOPLEFT", FULL_BEAM_X, -FULL_BEAM_Y)
   ns.createRaysSample(box):SetPoint("CENTER", box, "TOPLEFT", RAYS_X, -RAYS_Y)
 
   local function addText(font, x, y, text)

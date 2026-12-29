@@ -27,31 +27,35 @@ local CACTUS = { name = "Prickly Pear Fruit", id = 180 }
 local INNKEEPER = { name = "Innkeeper Grosk", id = 6928, isPerson = true }
 local CORPSE = { name = "War Golem", id = 2751, isPerson = true } -- that can be mined
 
-local COLUMN, RING = "Interface\\AddOns\\Baggregate\\images\\Beam", "Interface\\AddOns\\Baggregate\\images\\BeamRing"
+local COLUMN, RAY = "Interface\\AddOns\\Baggregate\\images\\Beam", "Interface\\AddOns\\Baggregate\\images\\BeamRay"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local IS_ORE = { [900002] = true } -- by the number of the object
+for _, number in ipairs(world.NODES.ore) do IS_ORE[number] = true end
 
--- What the player sees: "none", or the name, how many rays, and "sign" for our own in place of the game's icon.
+-- How far the column reaches above and below the lower edge of the plate, in units of a screen 768 high
+local TOP, FOOT_HERB, FOOT_ORE = 190, 50, 100
+
+-- What the player sees: "none", or the name and how many rays. The sign is checked against the kind of the node.
 -- Stops the test at a beam of which a part is missing.
 local function read(game)
-  local columns, rays, rings, circles, sign, text = 0, 0, 0, 0, "", "no name"
+  local columns, rays, circles, sign, text = 0, 0, 0, nil, "no name"
   local seen = game.listSeen()
   for _, part in ipairs(seen) do
     local object = part.object
-    if object.file == COLUMN and object.rotation then
+    if object.file == RAY then
       if part.alpha > 0 then rays = rays + 1 end
     elseif object.file == COLUMN then columns = columns + 1
-    elseif object.file == RING then rings = rings + 1
     elseif object.file == CIRCLE then circles = circles + 1
-    elseif object.atlas then sign = ", sign " .. object.atlas
+    elseif object.atlas then sign = object.atlas
     elseif object.text then text = object.text end
   end
   if #seen == 0 then return "none" end
-  assert(columns == 3 and rings == 1 and rays % 3 == 0, "a part of the beam is missing")
-  expectEqual("circles of the sign", circles, sign == "" and 0 or 3)
-  return text .. (rays > 0 and ", " .. rays / 3 .. " rays" or "") .. sign
+  assert(columns == 3 and circles == 3 and rays % 3 == 0, "a part of the beam is missing")
+  expectEqual("sign", sign, IS_ORE[game.picked.id] and "Mobile-Mining" or "Mobile-Herbalism")
+  return text .. (rays > 0 and ", " .. rays / 3 .. " rays" or "")
 end
 
--- The parts of the beam that move at the moment, and how: "column", "rest" or "rays"
+-- The parts of the beam that move at the moment, and how: the column, sign and name, or the rays
 local function readMotion(game)
   local moving = {}
   for _, group in ipairs(game.created) do
@@ -351,16 +355,17 @@ end
 -- 0.5333 is the UI scale at which a point of a screen of 1440 is one unit.
 for _, uiScale in ipairs({ 1, 0.64, 0.5333, 1.15 }) do
   for _, textScale in ipairs({ 1, 2, 0.8571 }) do
-    for _, hasIcon in ipairs({ true, false }) do
-      local game = start({ uiScale = uiScale, textScale = textScale })
-      game.set("SoftTargetIconInteract", hasIcon and "1" or "0")
-      game.pick(LOTUS)
+    local game = start({ uiScale = uiScale, textScale = textScale })
+    for index, node in ipairs({ LOTUS, RICH_VEIN, LOTUS }) do -- on each of the three plates, which differ in height
+      game.pick(nil)
+      game.pick(node)
       game.pass(1)
-      local name = ("UI scale %g, text %g, icon %s"):format(uiScale, textScale, tostring(hasIcon))
-      expectEqual(name, read(game), "Black Lotus, 4 rays" .. (hasIcon and "" or ", sign Mobile-Herbalism"))
+      local name = ("UI scale %g, text %g, %s on plate %d"):format(uiScale, textScale, node.name, index)
+      expectEqual(name, read(game), node.name .. ", 4 rays")
+      local foot = node == LOTUS and FOOT_HERB or FOOT_ORE
 
       local plate = game.getPlate()
-      local x, foot = plate.x, plate.foot
+      local x, signY = plate.x, plate.top + 4
       local expected = {}
       local function expect(what, middleX, middleY, width, height)
         table.insert(expected, { what, middleX - width / 2, middleX + width / 2, middleY + height / 2,
@@ -368,41 +373,36 @@ for _, uiScale in ipairs({ 1, 0.64, 0.5333, 1.15 }) do
       end
       -- From below to above. Rays: the foot of each in the middle of the star, the top outward
       for _, light in ipairs({ { "0 0 0 0.6", 1.8 }, { "1 0.82 0 0.95", 1 }, { "1 1 1 0.95", 0.42 } }) do
-        for _, angle in ipairs({ 0, 45, 135, 180 }) do
+        for _, angle in ipairs({ 0, 180, 225, 315 }) do
           local radians = math.rad(angle)
-          expect(("ray %d %s"):format(angle, light[1]), x + math.cos(radians) * 23, foot + 57 + math.sin(radians) * 23,
+          expect(("ray %d %s"):format(angle, light[1]), x + math.cos(radians) * 23, signY + math.sin(radians) * 23,
             13 * light[2], 46)
         end
       end
-      expect("ring", x, foot, 80, 40)
+      for _, light in ipairs({ { "0 0 0 0.55", 43 }, { "1 0.82 0 0.95", 24 }, { "1 1 1 0.95", 10 } }) do
+        expect("column " .. light[1], x, plate.foot + (TOP - foot) / 2, light[2], TOP + foot)
+      end
       local textUnit = uiScale -- texts and what is behind them keep to the units of the interface
-      local width = #"Black Lotus" * 12 * textScale * world.LETTER_WIDTH * textUnit
+      local width = #node.name * 12 * textScale * world.LETTER_WIDTH * textUnit
       local height = 18 * textScale * textUnit
-      local middle = foot - 20 - height / 2
+      local middle = signY + 30 / 2 + 6 + height / 2 -- 6 above the gold of the sign, and upward from there
       expect("strip 0 0 0 0.68", x, middle, width, height)
       expect("strip HORIZONTAL 0 0.68", x - width / 2 - 9 * textUnit, middle, 18 * textUnit, height)
       expect("strip HORIZONTAL 0.68 0", x + width / 2 + 9 * textUnit, middle, 18 * textUnit, height)
-      for _, light in ipairs({ { "0 0 0 0.55", 43 }, { "1 0.82 0 0.95", 24 }, { "1 1 1 0.95", 10 } }) do
-        expect("column " .. light[1], x, foot + 75, light[2], 150)
-      end
       expect("text", x, middle, width, 12 * textScale * textUnit)
-      if not hasIcon then
-        expect("circle 0 0 0 0.75", x, foot + 57, 24.4, 24.4)
-        expect("circle 1 0.82 0", x, foot + 57, 22, 22)
-        expect("circle 0.043 0.039 0.031", x, foot + 57, 18.8, 18.8)
-        expect("picture", x, foot + 57, 14, 14)
-      end
+      expect("circle 0 0 0 0.75", x, signY, 33.3, 33.3)
+      expect("circle 1 0.82 0", x, signY, 30, 30)
+      expect("circle 0.043 0.039 0.031", x, signY, 25.6, 25.6)
+      expect("picture", x, signY, 19, 19)
 
-      -- What lies over what: all on the level of the plate, below the game's icon, so the layers decide.
+      -- What lies over what: all on the level of the plate, so the layers decide, also with the game's icon.
       local LAYERS = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4 }
       local seen, count = {}, 0
       for _, part in ipairs(game.listSeen()) do
         local object = part.object
         local what
-        if object.file == COLUMN and object.rotation then
-          what = ("ray %.0f %s"):format(math.deg(object.rotation) + 90, object.tint)
+        if object.file == RAY then what = ("ray %.0f %s"):format(math.deg(object.rotation) + 90, object.tint)
         elseif object.file == COLUMN then what = "column " .. object.tint
-        elseif object.file == RING then what = "ring"
         elseif object.file == CIRCLE then what = "circle " .. object.tint
         elseif object.atlas then what = "picture"
         elseif object.text then what = "text"
@@ -410,22 +410,27 @@ for _, uiScale in ipairs({ 1, 0.64, 0.5333, 1.15 }) do
         assert(not seen[what], what .. " is there twice")
         part.order = LAYERS[object.layer] * 100 + object.subLevel
         seen[what], count = part, count + 1
-        assert(part.level < world.ICON_LEVEL, name .. ", " .. what .. ": may lie over the game's icon")
+        expectEqual(name .. ", " .. what .. ", level", part.level, world.PLATE_LEVEL)
+        local icon = LAYERS[world.ICON_LAYER]
+        if what:find("^circle") or what == "picture" then
+          assert(LAYERS[object.layer] > icon, name .. ", " .. what .. ": the game's icon may lie over our sign")
+        elseif what:find("^column") or what:find("^ray") then
+          assert(LAYERS[object.layer] < icon, name .. ", " .. what .. ": may lie over the game's icon")
+        end
         expectEqual(name .. ", " .. what .. ", brightness", part.alpha, 1) -- although the plate is faint
       end
       local order = 0
       for _, part in ipairs(expected) do
         local what = part[1]
         local actual = assert(seen[what], name .. ": missing: " .. what)
-        for index, edge in ipairs({ "left", "right", "top", "bottom" }) do
-          assert(math.abs(actual[edge] - part[index + 1]) < 1e-6,
-            ("%s, %s: %s is %.3f, expected %.3f"):format(name, what, edge, actual[edge], part[index + 1]))
+        for side, edge in ipairs({ "left", "right", "top", "bottom" }) do
+          assert(math.abs(actual[edge] - part[side + 1]) < 1e-6,
+            ("%s, %s: %s is %.3f, expected %.3f"):format(name, what, edge, actual[edge], part[side + 1]))
         end
         assert(actual.order >= order, name .. ", " .. what .. ": lies below what it has to cover")
         order = actual.order
       end
       expectEqual(name .. ", number of parts", count, #expected)
-      expectEqual(name .. ", ring in its own colors", seen.ring.object.isTinted, nil)
     end
   end
 end
@@ -507,8 +512,8 @@ do
   expectEqual("a rare one after that", read(game), "Black Lotus, 4 rays")
 end
 
--- What stands on the page of the options: a full beam at 0.7 of its size, and a sign of 9 with 8 rays, 10 long and 3
--- wide. Nothing of it moves, and it starts no minute for the rays of a real beam.
+-- What stands on the page of the options: the column of a vein at 0.46 of its size with a sign of 20, and a sign of 9
+-- with 8 rays, 10 long and 3 wide. Nothing of it moves, and it starts no minute for the rays of a real beam.
 do
   local game = start()
   local box = game.globals.CreateFrame("Frame", nil, game.uiParent)
@@ -543,12 +548,15 @@ do
     expectEqual(name .. ", other parts", count, 0)
   end
 
-  local full = game.ns.createFullSample(box, 0.7)
-  full:SetPoint("CENTER", box, "TOPLEFT", 62, -122)
-  expectParts("full beam on the page", full, {
-    ["Beam 0 0 0 0.55"] = "62.00 69.50 30.10 105.00", ["Beam 1 0.82 0 0.95"] = "62.00 69.50 16.80 105.00",
-    ["Beam 1 1 1 0.95"] = "62.00 69.50 7.00 105.00", ["BeamRing "] = "62.00 122.00 56.00 28.00",
-    ["Cursor_GatherHerbs_32 "] = "62.00 82.10 16.80 16.80",
+  local full = game.ns.createFullSample(box)
+  full:SetPoint("CENTER", box, "TOPLEFT", 62, -142)
+  expectParts("full beam on the page", full, { -- the column from 8.6 to 142
+    ["Beam 0 0 0 0.55"] = "62.00 75.30 19.78 133.40", ["Beam 1 0.82 0 0.95"] = "62.00 75.30 11.04 133.40",
+    ["Beam 1 1 1 0.95"] = "62.00 75.30 4.60 133.40",
+    ["TempPortraitAlphaMask 0 0 0 0.75"] = "62.00 76.00 22.20 22.20",
+    ["TempPortraitAlphaMask 1 0.82 0"] = "62.00 76.00 20.00 20.00",
+    ["TempPortraitAlphaMask 0.043 0.039 0.031"] = "62.00 76.00 17.07 17.07",
+    ["Mobile-Mining "] = "62.00 76.00 12.67 12.67",
   })
 
   local sample = game.ns.createRaysSample(box)
@@ -562,7 +570,7 @@ do
   for _, light in ipairs({ { "0 0 0 0.6", 5.4 }, { "1 0.82 0 0.95", 3 }, { "1 1 1 0.95", 1.26 } }) do
     for angle = 0, 315, 45 do
       local radians = math.rad(angle)
-      expected[("Beam %s %.0f"):format(light[1], angle)] = ("%.2f %.2f %.2f 10.00"):format(
+      expected[("BeamRay %s %.0f"):format(light[1], angle)] = ("%.2f %.2f %.2f 10.00"):format(
         172 + math.cos(radians) * 5, 134 - math.sin(radians) * 5, light[2])
     end
   end
