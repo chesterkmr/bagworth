@@ -1,12 +1,13 @@
 # Baggregate
 
-A WoW Forever addon that shows what your bags are worth, and how much gold and XP you make per hour.
+A WoW Forever addon that shows what your bags are worth and how much gold and XP you make per hour. It also helps you find herbs and ore.
 
 - Open your bags, and a row above them adds up the vendor price of everything inside.
 - Point at a sign in that row, such as the sword or the green ring. Your weapons or your green items light up in the bags, and the row shows what they're worth.
 - A small sign on every item shows its type, and a check marks quest items that a finished quest has left in your bags.
 - Two trackers measure your gold and your XP per hour and keep your finished sessions, so you can see where you did best.
 - If you have the addon TradeSkillMaster, you also see what your items are worth at the auction house.
+- If you gather, a light beam can mark the herb or ore vein next to you, and a radar can show what's around you. Both are off until you turn them on.
 
 Baggregate is still in development. Its own texts are in English, whatever language your game is in.
 
@@ -64,12 +65,33 @@ If you have TradeSkillMaster and its desktop app, the price row and the gold tra
 
 [Pricing data from TradeSkillMaster](https://tradeskillmaster.com).
 
+## Gathering
+
+A light beam and a radar help you find herbs and ore. Each has a switch on the page Gathering in the [options](#options). Both are off at first, and each counts for all your characters.
+
+"Herbs and ore nearby" puts the beam on the herb or ore vein right next to you, up to about 15 yards away, with its name. It marks one at a time and only what your professions can gather, even if your skill is still too low for it. There's no beam in fights or dungeons.
+
+The beam turns on the game's Interact Key for every character with Herbalism or Mining. **A healing spell without a target can then land on a player near you instead of yourself.** Your own settings come back when you turn the beam off.
+
+"Radar" shows the game's minimap large and see-through around your character while Find Herbs, Find Minerals or Find Fish is on. Up is where your character looks.
+
+- Each dot is something that's there now, which can also be a quest or a group member. The dots have no names, so a rare herb at a new place looks like any other until the beam is on it.
+- A gray ring is a place where you gathered before, from 15 to 180 yards away. If it's empty, there's nothing at the moment.
+- Rays around a beam or a ring mean that you can get something expensive there, such as an Arcane Crystal, but they're no promise. Black Lotus, Rich Thorium Veins (the ooze covered ones too) and Heavy Thorium Veins have them.
+
+While the radar is open, your minimap isn't in its corner, and the buttons that other addons put around it are gone too. The radar closes by itself in fights, towns and dungeons, and opens again afterwards. If the minimap ever doesn't come back, type `/reload`. With an addon that keeps the minimap somewhere else, the radar doesn't open.
+
+You can choose a key for the radar under Baggregate in the game's Keybindings. "Close Radar", the button in the empty corner, turns it off until you turn it on again.
+
+Baggregate remembers where you gather from the first herb on, even with both switches off, and you can't delete these places. To have a school of fish remembered, point at it with your fishing pole in hand, then fish in it until you catch something that's typical of schools.
+
 ## Options
 
-Baggregate has two pages in the game's options, under AddOns. `/baggregate options` opens the first one, and Options in the gear menu opens the second.
+Baggregate has three pages in the game's options, under AddOns. `/baggregate options` opens the first one, and Options in the gear menu opens the second. Gathering is listed below them.
 
 - Baggregate: text size, the signs on your items, how items light up, switches for both trackers and for the auction prices in the gold tracker, and Reset Position for windows you've moved.
 - Price Row: the size of the row, its signs, its auction prices, and whether it opens with your bags.
+- Gathering: the light beam, the radar, and a picture that explains both.
 
 Settings under "This Character's Trackers" count only for the character you're playing.
 
@@ -79,7 +101,7 @@ Settings under "This Character's Trackers" count only for the character you're p
 2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
 3. Start the game. If it's already running, restart it.
 
-To update, replace the old `Baggregate` folder with the new one and restart the game. If `/reload` is enough, the release text says so. Your settings, sessions and histories are kept.
+To update, replace the old `Baggregate` folder with the new one and restart the game. If `/reload` is enough, the release text says so. Your settings, sessions, histories and gathering places are kept.
 
 If the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
@@ -90,6 +112,7 @@ If the game lists Baggregate as out of date, tick "Load out of date AddOns" in t
 | `/baggregate` | Shows or hides the price row, also while your bags are closed |
 | `/baggregate tracker` | Opens or closes the gold tracker |
 | `/baggregate xp` | Opens or closes the XP tracker |
+| `/baggregate radar` | Turns the radar on or off |
 | `/baggregate options` | Opens the options |
 
 Baggregate is also in the game's addon list at the minimap. Click it for the gold tracker, right-click it for the options, or point at it to see your gold and XP per hour.
@@ -98,7 +121,7 @@ Baggregate is also in the game's addon list at the minimap. Click it for the gol
 
 Open an issue on the [Issues page](https://github.com/chesterkmr/bagworth/issues). Say which version of Baggregate you have, which language your game is in and what you did, and add a screenshot or the text of the Lua error.
 
-If it's about an item, name it and add a screenshot of its tooltip. If the item has a check although a quest still needs it, name the quest too. For loot or XP that was counted wrongly, add a screenshot of its line in the chat.
+If it's about an item, name it and add a screenshot of its tooltip. If the item has a check although a quest still needs it, name the quest too. For loot or XP that was counted wrongly, add a screenshot of its line in the chat. For the radar, say which other addons change your minimap.
 
 ## Development
 
