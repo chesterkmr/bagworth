@@ -325,6 +325,21 @@ do
   game.fire("PLAYER_CONTROL_GAINED")
   game.pass(1)
   expectEqual("landed", read(game), "Black Lotus, 4 rays")
+
+  -- Taking off beside the node, whose plate stays. The game tells of the flight before the event or after it.
+  for _, isTold in ipairs({ true, false }) do
+    local name = "taking off, told " .. tostring(isTold)
+    game.isFlying = isTold
+    game.fire("PLAYER_CONTROL_LOST")
+    expectEqual(name, read(game), "none")
+    game.isFlying = true
+    game.pass(1)
+    expectEqual(name .. ", on the way", read(game), "none")
+    game.isFlying = false
+    game.fire("PLAYER_CONTROL_GAINED")
+    game.pass(1)
+    expectEqual(name .. ", and back", read(game), "Black Lotus, 4 rays")
+  end
 end
 
 -- The look, at each size of the interface and of the text. On any screen the client counts 768 from top to bottom, and

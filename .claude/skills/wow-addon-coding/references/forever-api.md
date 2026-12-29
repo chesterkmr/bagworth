@@ -55,7 +55,7 @@ After a loading screen the client loads all bags in one frame, with one `BAG_UPD
 | `PLAYER_DEAD`, `PLAYER_ALIVE`, `PLAYER_UNGHOST` | none. Inferred: the second also comes when the ghost leaves the body, so ask `UnitIsDeadOrGhost` | `Docs/DeathInfoDocumentation.lua:131, 125, 147` |
 | `PLAYER_UPDATE_RESTING` | none. Into a town or an inn, or out of it. Ask `IsResting()` | `Docs/UnitDocumentation.lua:3992`, `Docs/PlayerScriptDocumentation.lua:1471` |
 | `UI_SCALE_CHANGED`, `DISPLAY_SIZE_CHANGED` | none. Another size of the interface, or of the screen | `Docs/UIManagerDocumentation.lua:91`, `Docs/VideoDocumentation.lua:137` |
-| `PLAYER_CONTROL_GAINED` | none. Inferred: also at the end of a flight | `Docs/LossOfControlDocumentation.lua:134` |
+| `PLAYER_CONTROL_LOST`, `PLAYER_CONTROL_GAINED` | none. Inferred: also at the start and at the end of a flight. Whether `UnitOnTaxi` already says yes at the first is not known | `Docs/LossOfControlDocumentation.lua:140, 134` |
 | `SKILL_LINES_CHANGED` | none. A profession or its skill has changed. It comes often | `Docs/SkillInfoDocumentation.lua:105` |
 | `CVAR_UPDATE` | `eventName, value`: the name of a setting, whose capital letters can differ from ours. See "Settings of the game" | `Docs/ConsoleDocumentation.lua:176` |
 | `NAME_PLATE_UNIT_ADDED`, `NAME_PLATE_UNIT_REMOVED` | `unitToken`, such as "nameplate3". See "Nodes and nameplates" | `Docs/NamePlateManagerDocumentation.lua:120, 141` |

@@ -58,7 +58,8 @@ local function listen()
     PLAYER_LOGOUT = isNeeded, PLAYER_REGEN_ENABLED = isNeeded,
     PLAYER_REGEN_DISABLED = isOn, CVAR_UPDATE = isOn, SKILL_LINES_CHANGED = isOn,
     NAME_PLATE_UNIT_ADDED = isOn, NAME_PLATE_UNIT_REMOVED = isOn,
-    PLAYER_DEAD = isOn, PLAYER_ALIVE = isOn, PLAYER_UNGHOST = isOn, PLAYER_CONTROL_GAINED = isOn,
+    PLAYER_DEAD = isOn, PLAYER_ALIVE = isOn, PLAYER_UNGHOST = isOn,
+    PLAYER_CONTROL_LOST = isOn, PLAYER_CONTROL_GAINED = isOn,
   })
 end
 
@@ -253,6 +254,12 @@ end
 function handlers.SKILL_LINES_CHANGED()
   follow()
   look()
+end
+
+-- At the start of a flight. Whether UnitOnTaxi tells of it by then is not known, so nobody asks. The event below brings
+-- the beam back.
+function handlers.PLAYER_CONTROL_LOST()
+  ns.hideFullBeam()
 end
 
 handlers.CVAR_UPDATE = onSettingChanged
