@@ -304,7 +304,7 @@ Only `RadarMap.lua` touches it. Read in the source of build 71619 on 2026-12-28,
 
 ## Other addons
 
-Only `TSM.lua` asks. The addon TradeSkillMaster, TSM for short, has the folder name `TradeSkillMaster`.
+`TSM.lua` asks the addon TradeSkillMaster, TSM for short, with the folder name `TradeSkillMaster`, and `GatherMate.lua` the addon GatherMate2, with the folder name `GatherMate2`. Nobody else asks another addon.
 
 | Name | Facts | Source |
 |---|---|---|
@@ -325,6 +325,24 @@ Not the game's. Read in the addon, v4.15.15. Numbers without a file are lines of
 
 - **An error inside `GetCustomPriceValue` harms TSM itself:** it counts how deep its price strings are nested, and the count stays one too high. At 100 it gives no price any more, also not in its own windows, and writes a line into the chat. `pcall` does not help against that (`Object.lua:172-182` in the same folder, `LibTSMApp/Source/Price/CustomPrice.lua:212-217`). So `TSM.lua` stops after five errors.
 - The market prices come only from the desktop app of TSM, and TSM reads them only at a login or `/reload`.
+
+### Functions of GatherMate2
+
+Not the game's. From `research.md` of `add-skill-to-beam`, read there in `master` of 2026-12-12. **All rights reserved:** nothing else of it is written down here or anywhere in this repo. Its table is the global `GatherMate2`. Never seen to run beside Baggregate.
+
+| Name | Facts | Source |
+|---|---|---|
+| `GatherMate2:GetNodesForZone(map, kind, ignoresHidden)` | For a loop, `for code, number in ... do`: a place of this kind on the map, coded, and its own number for the herb, vein or school. `map` as in `C_Map`. The kinds that we ask for are "Herb Gathering", "Mining" and "Fishing". Without the third value it leaves out what the player has hidden there | `GatherMate2.lua:527` |
+| `GatherMate2:DecodeLoc(code)` | How far right and how far down on the map, each from 0 to 1 | same file, `:686` |
+| `GatherMate2:GetIDForNode(kind, name)` | Its number for a name in the language of the client, nil for one that it does not know. Versions of a herb have the same number | same file, `:543` |
+
+The game's functions that it takes to turn such a place into yards:
+
+| Name | Facts | Source |
+|---|---|---|
+| `C_Map.GetBestMapForUnit("player")` | The number of the map on which the character is, nil for none | `Docs/MapDocumentation.lua:49` |
+| `C_Map.GetWorldPosFromMapPos(map, position)` | The number of the continent and the place in the world, a table with `x` to the north and `y` to the west, as `UnitPosition` has them. Nothing for some maps. **Reported: the corner at 1, 1 is wrong on some.** So we ask for 0, 0 and for 0.5, 0.5. Not seen in the game by us | same file, `:506` |
+| `CreateVector2D(x, y)` | A place on a map for the function above | `Blizzard_SharedXML/Vector2D.lua:55` |
 
 ## Color, text and money
 
@@ -608,6 +626,7 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That the foot of the beam, 50 below the plate for herbs and 100 for veins, is at the ground. Plates were seen over a Copper Vein only. See look 12.5 of `mark-gathering-nodes`.
 - The second line of the beam: that the own skill is told as others have measured it, also with a bonus, that the small arrow is the picture that we expect, and that a refusal comes with the words of `ERR_USE_LOCKED_WITH_SPELL_KNOWN_SI`. See look 9.1 of `add-skill-to-beam`.
 - That the game's palette opens from our page and tells each color, and that a click beside it brings the old one back. See look 9.2 of `add-skill-to-beam`.
+- That GatherMate2 answers beside Baggregate as described, and that the two corners of a map give the right yards. See look 9.5 of `add-skill-to-beam`.
 - The arrow to the beam: that the game says of herbs and veins that they are behind the camera, that `SetClampedToScreen` holds a frame that hangs on a nameplate, that a node beside the screen keeps its plate, and that the turned picture of the arrow is not cut off. See look 9.3 of `add-skill-to-beam`.
 - That a turned picture is not cut off, and that a frame with turned pictures keeps its shape while a `Scale` motion runs. See look 12.5 of `mark-gathering-nodes`.
 - That the first of the two `LOOT_READY` of a herb already knows the source. Our code takes the number from the second one too. That a vein names itself as the source, not hidden, was seen on 2026-12-29. See look 12.8 of `mark-gathering-nodes`.

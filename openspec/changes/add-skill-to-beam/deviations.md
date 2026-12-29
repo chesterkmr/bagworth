@@ -36,3 +36,11 @@ Written by `coder` on 2026-12-29. `planner` works it into the plan, `designer` t
 21. **Decision 10, "place".** The arrow also comes when the character walks away from a known place and gets 8 yards from it, within the ten seconds. After those nothing is asked any more, neither place nor direction.
 22. **Decision 2, `UnitPosition` and `GetPlayerFacing`.** They are a part of their own in `Arrow.lua`, beside the three of number 13. After an error in one of them "Behind you" and the sign at the edge go on.
 23. **`BeamRules.lua` has one function more,** `ns.isArrowOver(facts)`: whether no arrow can come any more. `Arrow.lua` needs it to know when it has to ask for the place, and when its clock can stop.
+
+## Group 5, GatherMate2 for the arrow
+
+24. **New: the TOC has `## OptionalDeps: GatherMate2`,** ordered with this group. So the game loads it before ours. `GatherMate.lua` looks everything up at each use all the same, and works if it comes later.
+25. **Decision 16, a second reading.** What has not changed since the last one keeps its table. So a reading after a minute leaves about 35 KB behind in place of 850, for 3,000 places. For that each zone has a list of what is known, by the code of GatherMate2.
+26. **Decision 16, "if the map is another one".** The last two zones are kept, or a way along their border would read a zone each second. Each has its own minute.
+27. **Decision 15, what counts as an error.** Also an answer of another type than expected, such as a text in place of a number: then nothing of the zone counts, as after an error. A place beyond the edge of the map is left out alone, and that is no error. Neither is it if there is nothing for a zone. An error of the game about the map counts for the five too.
+28. **Decision 14.** `node.mateNumber` is set by `Arrow.lua` right before it looks for the spot, and nothing else asks for it. A node whose name the game hides gets none, so no arrow from GatherMate2.

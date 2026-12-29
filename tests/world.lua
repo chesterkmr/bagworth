@@ -247,6 +247,98 @@ local function addSkills(game, globals)
   end
 end
 
+-- The addon GatherMate2 and the maps of the game, for the globals of a test. Not seen in the game, neither of the two.
+-- Written from research.md and decision 15 of add-skill-to-beam and not from the addon, whose license reserves all
+-- rights. So all places, their numbers and the way in which a place is coded here are made up. Only the four numbers
+-- for a rare find are its own.
+-- game.mate: isInstalled, isLoading and isLoaded, how the game has it. At first it is not installed.
+--   zones: [map] = { ["Herb Gathering"] = { { right, down, number }, ... }, Mining = ..., Fishing = ... }
+--   hidden: [number] = true for what the player has hidden there. names: [name of a node] = number
+--   fails: [name of a function] = true to raise an error, or for GetNodesForZone a number: after so many places
+--   lacks: [name of a function] = true for a version without it. hasNoGlobal: true for one without its table
+--   answers: [name of a function] = what it returns instead
+--   counts: [name of a function] = how often it was asked
+-- game.map: the number of the map on which the character is, nil for none, HIDDEN_NUMBER or "error"
+-- game.maps: [number] = { continent, north, west, height, width }: where its upper left corner is and how large it is
+function world.addMate(game, globals)
+  local mate = { zones = {}, hidden = {}, names = {}, fails = {}, lacks = {}, answers = {}, counts = {} }
+  game.mate = mate
+  local function count(name)
+    mate.counts[name] = (mate.counts[name] or 0) + 1
+    if mate.fails[name] == true then world.raisePlanned(name) end
+  end
+  local function encode(place) return math.floor(place[1] * 5000 + 0.5) * 7001 + math.floor(place[2] * 5000 + 0.5) end
+  local functions = {
+    GetNodesForZone = function(self, map, kind, ignoresHidden)
+      assert(self == globals.GatherMate2 and ignoresHidden == nil, "GatherMate2 is asked in another way")
+      assert(({ ["Herb Gathering"] = true, Mining = true, Fishing = true })[kind], "a kind that it does not have")
+      count("GetNodesForZone")
+      if mate.answers.GetNodesForZone then return unpack(mate.answers.GetNodesForZone) end
+      local list = (mate.zones[map] or {})[kind] or {}
+      local index = 0
+      return function()
+        repeat index = index + 1 until not list[index] or not mate.hidden[list[index][3]]
+        if type(mate.fails.GetNodesForZone) == "number" and index > mate.fails.GetNodesForZone then
+          world.raisePlanned("the list")
+        end
+        if list[index] then return encode(list[index]), list[index][3] end
+      end
+    end,
+    DecodeLoc = function(self, code)
+      assert(self == globals.GatherMate2, "GatherMate2 is asked in another way")
+      count("DecodeLoc")
+      if mate.answers.DecodeLoc then return unpack(mate.answers.DecodeLoc, 1, 2) end
+      return math.floor(code / 7001) / 5000, code % 7001 / 5000
+    end,
+    GetIDForNode = function(self, kind, name)
+      assert(self == globals.GatherMate2 and type(kind) == "string", "GatherMate2 is asked in another way")
+      count("GetIDForNode")
+      if mate.answers.GetIDForNode then return unpack(mate.answers.GetIDForNode) end
+      return mate.names[name]
+    end,
+  }
+  globals.GatherMate2 = setmetatable({}, {
+    __index = function(_, name)
+      assert(mate.isLoaded, "GatherMate2 is asked before it has loaded")
+      if mate.hasNoGlobal then error("attempt to index global 'GatherMate2' (a nil value)", 0) end
+      if mate.lacks[name] then return nil end
+      return assert(functions[name], "the addon asks GatherMate2 for " .. tostring(name))
+    end,
+    __newindex = function() error("the addon writes into GatherMate2", 2) end,
+  })
+  function mate.run() mate.isInstalled, mate.isLoaded = true, true end
+
+  local others = rawget(globals, "C_AddOns")
+  globals.C_AddOns = strict("C_AddOns", {
+    IsAddOnLoaded = function(name)
+      if name ~= "GatherMate2" then return others.IsAddOnLoaded(name) end
+      return mate.isLoaded or mate.isLoading or false, mate.isLoaded or false
+    end,
+    DoesAddOnExist = function(name) return others.DoesAddOnExist(name) end,
+    GetAddOnEnableState = function(...) return others.GetAddOnEnableState(...) end,
+  })
+
+  game.maps, game.cornerQuestions = {}, 0
+  globals.CreateVector2D = function(x, y) return { x = x, y = y } end
+  globals.C_Map = strict("C_Map", {
+    GetBestMapForUnit = function(unit)
+      assert(unit == "player", "the addon asks for someone else")
+      if rawequal(game.map, "error") then world.raisePlanned("GetBestMapForUnit") end
+      return game.map
+    end,
+    -- The yards grow to the north and to the west, and the map to the right and down. The lower right corner is said to
+    -- be wrong on some maps, so it is here.
+    GetWorldPosFromMapPos = function(map, spot)
+      game.cornerQuestions = game.cornerQuestions + 1
+      local place = game.maps[map]
+      if place == "error" then world.raisePlanned("GetWorldPosFromMapPos") end
+      if not place then return end -- a map without a place in the world
+      local isWrong = spot.x == 1 and spot.y == 1
+      return place[1], { x = place[2] - spot.y * place[4] * (isWrong and 2 or 1), y = place[3] - spot.x * place[5] }
+    end,
+  })
+end
+
 -- What the places and the rings of the radar need of the game: where the character is and where it looks, its spells,
 -- the loot, what the mouse points at, what is in the main hand, and what is tracked
 local function addGathering(game, globals)
@@ -1202,6 +1294,7 @@ function world.login(disk, character)
 
   world.addProfessions(game, globals)
   addSkills(game, globals)
+  world.addMate(game, globals)
   local settings, late = world.addSettings(game, globals, disk.settings, function(name)
     updatePlate()
     game.onMapSetting(name)
@@ -1220,7 +1313,7 @@ function world.login(disk, character)
   local ns = { startPriceRow = doNothing, drawOptions = doNothing }
   game.ns, game.globals = ns, globals
   standIns.loadFiles(game, { files = character.files or {
-    "Zones.lua", "Nodes.lua", "Gathering.lua", "BeamRules.lua", "UI.lua", "Signs.lua", "Beams.lua",
+    "Zones.lua", "Nodes.lua", "GatherMate.lua", "Gathering.lua", "BeamRules.lua", "UI.lua", "Signs.lua", "Beams.lua",
     "Arrow.lua", "NearBeam.lua",
   } }, environment, ns)
   -- The client allows no hidden value as a key, and a plain table would only have nothing for it.

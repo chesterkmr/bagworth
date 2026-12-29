@@ -297,6 +297,116 @@ for name, case in pairs({
   end
 end
 
+-- With the addon GatherMate2. All of its places are made up, see tests/world.lua. The map around the character is 3,000
+-- yards high and 4,500 wide, and the character stands in its middle.
+
+local HOME = 7001
+local MATE_NUMBERS = { Peacebloom = 9001, ["Wilted Peacebloom"] = 9001, ["Copper Vein"] = 9101, ["Tin Vein"] = 9102 }
+-- places: { node, yards to the north, yards to the west }
+local function startWithMate(places, character)
+  local game = start(nil, character)
+  local x, y = game.position.x, game.position.y
+  game.map, game.maps[HOME] = HOME, { game.position.continent, x + 1500, y + 2250, 3000, 4500 }
+  game.mate.names = MATE_NUMBERS
+  local herbs, veins = {}, {}
+  for _, place in ipairs(places) do
+    local node, north, west = unpack(place, 1, 3)
+    local isHerb = node.name:find("Peacebloom") ~= nil
+    table.insert(isHerb and herbs or veins, { 0.5 - (west or 0) / 4500, 0.5 - north / 3000, MATE_NUMBERS[node.name] })
+  end
+  game.mate.zones[HOME] = { ["Herb Gathering"] = herbs, Mining = veins }
+  game.mate.run()
+  return game
+end
+local WILTED = { name = "Wilted Peacebloom", id = 656160 }
+
+for name, case in pairs({ -- its places, those of the player, the node, and where the arrow points
+  ["First visit with GatherMate2"] = { { { COPPER, 12.6 } }, {}, COPPER, "90" },
+  ["Own place beside it"] = { { { COPPER, 12.6 } }, { { COPPER, 0, -12 } }, COPPER, "none" }, -- 17 yards apart
+  ["Own place 4 yards beside it"] = { { { COPPER, 12.6 } }, { { COPPER, 12.6, 4 } }, COPPER, "108" },
+  ["two of its places at one spot"] = { { { COPPER, 12.6 }, { COPPER, 15 } }, {}, COPPER, "90" },
+  ["two of its places at two spots"] = { { { COPPER, 12.6 }, { COPPER, -12.6 } }, {}, COPPER, "none" },
+  ["another vein"] = { { { TIN, 12.6 } }, {}, COPPER, "none" },
+  ["another vein beside it"] = { { { TIN, -12.6 }, { COPPER, 12.6 } }, {}, COPPER, "90" },
+  ["Another version of a herb"] = { { { PEACEBLOOM, 0, 12.6 } }, {}, WILTED, "180" },
+  ["too far away"] = { { { COPPER, 24 } }, {}, COPPER, "none" },
+  ["only its own places"] = { {}, { { COPPER, 13 } }, COPPER, "90" },
+}) do
+  local game = startWithMate(case[1])
+  for _, place in ipairs(case[2]) do addPlace(game, place[1], place[2], place[3]) end
+  if case[3] == WILTED then game.ranks = { [HERBALISM] = { 300, 300 } } end
+  pick(game, case[3])
+  expectEqual(name, readArrow(game), case[4])
+  expectEqual(name .. ", saved places", #(game.getSaved().places or {}), #case[2])
+  if case[4] ~= "none" then
+    game.direction = math.pi / 2
+    game.drawFrame()
+    expectEqual(name .. ", turned", readArrow(game), tostring((tonumber(case[4]) - 90) % 360))
+    local questions = 0
+    for _, count in pairs(game.mate.counts) do questions = questions + count end
+    game.pass(5)
+    for _, count in pairs(game.mate.counts) do questions = questions - count end
+    expectEqual(name .. ", questions to GatherMate2 in 50 frames", questions, 0)
+  end
+end
+
+do -- "GatherMate2 is switched off", "Another zone", and a node of which the game hides the name
+  local game = startWithMate({ { COPPER, 12.6 } })
+  game.mate.isLoaded = false
+  pick(game, COPPER)
+  expectEqual("GatherMate2 is switched off", readArrow(game), "none")
+  game.mate.isLoaded = true
+  game.map = 7002
+  game.maps[7002] = game.maps[HOME]
+  pick(game, COPPER)
+  expectEqual("Another zone", readArrow(game), "none")
+  game.map, game.hides = HOME, "name"
+  pick(game, COPPER)
+  expectEqual("the name of the node is hidden", readArrow(game), "none")
+  game.hides = nil
+  pick(game, COPPER)
+  expectEqual("the name is told again", readArrow(game), "90")
+  -- With the switch off it is not asked at all.
+  game = startWithMate({ { COPPER, 12.6 } })
+  game.ns.switchArrow(false)
+  pick(game, COPPER, true)
+  game.pass(2)
+  expectEqual("switch off, questions to GatherMate2", next(game.mate.counts), nil)
+end
+
+-- "GatherMate2 can never break anything": the arrow goes on with the own places and with "Behind you", the beam is the
+-- same, no error is shown, and nothing says that the arrow has stopped.
+for name, change in pairs({
+  ["no global table"] = function(mate) mate.hasNoGlobal = true end,
+  ["another version without the places"] = function(mate) mate.lacks.GetNodesForZone = true end,
+  ["another version without the numbers"] = function(mate) mate.lacks.GetIDForNode = true end,
+  ["an error in the places"] = function(mate) mate.fails.GetNodesForZone = true end,
+  ["Half an answer"] = function(mate) mate.fails.GetNodesForZone = 1 end,
+  ["an error in a spot"] = function(mate) mate.fails.DecodeLoc = true end,
+  ["an error in the number"] = function(mate) mate.fails.GetIDForNode = true end,
+  ["a hidden number"] = function(mate) mate.answers.GetIDForNode = { world.HIDDEN_NUMBER } end,
+}) do
+  local game, plain = startWithMate({ { COPPER, 12.6 }, { COPPER, 14 } }), start()
+  change(game.mate)
+  for round = 1, 7 do -- also after five errors
+    local at = name .. ", round " .. round
+    for _, one in ipairs({ game, plain }) do pick(one, COPPER) end
+    expectEqual(at .. ", first visit", readArrow(game), "none")
+    for _, one in ipairs({ game, plain }) do pick(one, COPPER, true) end
+    expectEqual(at .. ", behind", readArrow(game), "Behind you")
+    expectEqual(at .. ", the beam", describeBeam(game), describeBeam(plain))
+    addPlace(game, TIN, 13)
+    for _, one in ipairs({ game, plain }) do pick(one, TIN) end -- so that the plates stay the same in both
+    expectEqual(at .. ", own place", readArrow(game), "90")
+    pick(game, nil)
+    pick(plain, nil)
+    game.pass(61)
+    plain.pass(61)
+  end
+  expectEqual(name .. ", errors that the game has heard of", game.plannedErrors, 0)
+  expectEqual(name .. ", does the page say that the arrow stopped", game.ns.isArrowBroken(), false)
+end
+
 -- "The arrow goes by itself"
 
 do -- "Ten seconds" and "Turning away again"

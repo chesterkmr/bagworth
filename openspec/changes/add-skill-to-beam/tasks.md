@@ -48,9 +48,9 @@
 
 ## 5. GatherMate2 for the arrow
 
-- [ ] 5.1 `tests/world.lua`: a stand-in for GatherMate2, written from decision 15 and research and not from its code: the three methods, places by zone, kinds that are hidden, versions of a herb, and errors in each method and in the middle of the loop. It is not installed unless a test says so. The map with its corners. Verify in 5.2
-- [ ] 5.2 `GatherMate.lua` with its line in the TOC after `Nodes.lua` (decisions 15 to 17). Verify in `tests/gathermate_test.lua`: not installed, switched off, still loading, works, without its global, without each method, an error in each and in the loop, odd and hidden answers, five errors and then no question any more, another zone, a minute, no map and no corner, a place in each corner of a zone against yards worked out by hand, the four numbers with a rare find, and that nothing of it is written or saved. 3,000 places are read in less than 10 ms
-- [ ] 5.3 `Arrow.lua` hands its places to `ns.findSpot`, and `ARROW_TIP` is complete. Verify "GatherMate2 is only asked" and "GatherMate2 can never break anything", each scenario that is about the arrow, in `tests/arrow_test.lua`. Then all checks
+- [x] 5.1 `tests/world.lua`: a stand-in for GatherMate2, written from decision 15 and research and not from its code: the three methods, places by zone, kinds that are hidden, versions of a herb, and errors in each method and in the middle of the loop. It is not installed unless a test says so. The map with its corners. Verify in 5.2
+- [x] 5.2 `GatherMate.lua` with its line in the TOC after `Nodes.lua` (decisions 15 to 17). Verify in `tests/gathermate_test.lua`: not installed, switched off, still loading, works, without its global, without each method, an error in each and in the loop, odd and hidden answers, five errors and then no question any more, another zone, a minute, no map and no corner, a place in each corner of a zone against yards worked out by hand, the four numbers with a rare find, and that nothing of it is written or saved. 3,000 places are read in less than 10 ms
+- [x] 5.3 `Arrow.lua` hands its places to `ns.findSpot`, and `ARROW_TIP` is complete. Verify "GatherMate2 is only asked" and "GatherMate2 can never break anything", each scenario that is about the arrow, in `tests/arrow_test.lua`. Then all checks
 
 ## 6. GatherMate2 on the radar
 

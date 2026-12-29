@@ -1,8 +1,9 @@
 -- The arrow to the beam, with a switch of its own, off at first. It helps the player to find a herb or vein whose beam
 -- has come but is not in sight. An arrow beside the character points toward the place where this node was gathered
--- before, or says that it is behind the camera. And a second sign of the beam stays at the edge of the screen while
--- the node is beside it. Which arrow is there, and to which place, is decided in BeamRules.lua. The sign is drawn by
--- Beams.lua, because it hangs on the plate. The arrow hangs on nothing of the game.
+-- before, or where the addon GatherMate2 knows one, or says that it is behind the camera. And a second sign of the
+-- beam stays at the edge of the screen while the node is beside it. Which arrow is there, and to which place, is
+-- decided in BeamRules.lua. The sign is drawn by Beams.lua, because it hangs on the plate. The arrow hangs on nothing
+-- of the game.
 --
 -- The beam never depends on anything in here: NearBeam.lua calls this file last, and everything goes through run. After
 -- an error the part in which it was is gone until the next login or reload, and the page of the options says so.
@@ -162,7 +163,9 @@ end
 
 local function findSpot()
   local x, y, continent = ns.getPosition()
-  if x then return ns.findSpot(ns.getPlaces(), {}, node, x, y, continent) end
+  if not x then return end
+  node.mateNumber = ns.getMateNumber(node.kind, node.name)
+  return ns.findSpot(ns.getPlaces(), ns.getMatePlaces(), node, x, y, continent)
 end
 
 -- The ten seconds begin.

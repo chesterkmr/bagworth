@@ -281,7 +281,7 @@ Beam and radar change something that belongs to the player: `NearBeam.lua` four 
 
 ## Other addons
 
-The rules for every addon that ours asks for something. So far there is one, TradeSkillMaster, and `TSM.lua` is its file. The names and their sources are in `forever-api.md`, under "Other addons". The reasons are in decisions 1 to 6 and 11 to 15 of `add-tsm-prices`.
+The rules for every addon that ours asks for something. There are two: TradeSkillMaster, with `TSM.lua` as its file, and GatherMate2, with `GatherMate.lua`. The names and their sources are in `forever-api.md`, under "Other addons". The reasons are in decisions 1 to 6 and 11 to 15 of `add-tsm-prices`, and for GatherMate2 in decisions 15 to 18 of `add-skill-to-beam`. Most of what follows was written for the first. What is different for the second stands at the end.
 
 - **One file knows the other addon.** It decides whether there is something to show and what counts. The rest of ours gets a number or nothing.
 - **What it tells never reaches our own numbers.** The vendor sums, also those of the gold tracker and its history, are the same to the copper without it, with it, and whatever it answers. Its answers get fields of their own, and only what we expect counts: here a whole number above 0.
@@ -294,6 +294,14 @@ The rules for every addon that ours asks for something. So far there is one, Tra
 - **What it says of one item is remembered** until the next login or `/reload`, also that it has no price, because TSM reads new prices only then. If it cannot read a link yet, nothing is remembered, and the next scan asks again.
 - **Ask in a scan of the bags, never at a redraw,** so that pointing at a sign asks nothing. Full bags can mean questions about 128 links at the first scan. A looted item is asked for once, when it is counted, and its price is kept. Pages and tracker ask at a drawing only for the state.
 - **Never change what the player has chosen because the addon is missing.** `BaggregateDB.tsmPrices` for the price row and `BaggregateCharacterDB.trackerTSM` for the gold tracker are each written by their own switch and by the Defaults of its page, and by nothing else. `TSM.lua` asks neither for a looted item: `Tracker.lua` decides that. While the addon is missing both switches are gray, a note says why, and the tick stays.
+
+**GatherMate2** knows places of herbs, veins and schools. What is different from TSM:
+
+- **Its license reserves all rights.** No code of it, no place and no list out of its data ever comes into this repo, not into the tests either. There every place is made up. All that is here is what it takes to ask: three names of functions, its words for the three kinds, and its numbers for four nodes. Do not read its source to build something. Ask `researcher` for the facts.
+- **Nothing of it is saved,** and none of its places counts as one of the player.
+- **It has no switch.** While it runs it helps the arrow, and without it nothing says a word about it.
+- **A zone is read as a whole in one `pcall`,** and a reading that fails gives nothing at all, never half a zone. An answer of another type than expected counts as an error too. It is read once and again after a minute, only if somebody asks, and never in a frame: some thousand places take a few milliseconds. What has not changed keeps its table, so that a second reading leaves hardly anything behind.
+- **The TOC names it under `OptionalDeps`,** so the game loads it before ours. `GatherMate.lua` does not depend on that.
 
 ## No compatibility code
 

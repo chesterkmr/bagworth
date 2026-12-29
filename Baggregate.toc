@@ -4,6 +4,7 @@
 ## Author: chesterkmr
 ## Version: @project-version@
 ## Category: Inventory
+## OptionalDeps: GatherMate2
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 ## AddonCompartmentFunc: BaggregateMinimapClick
 ## AddonCompartmentFuncOnEnter: BaggregateMinimapEnter
@@ -17,6 +18,7 @@ TSM.lua
 Earnings.lua
 Zones.lua
 Nodes.lua
+GatherMate.lua
 ItemTypes.lua
 GuardList.lua
 RowLayout.lua

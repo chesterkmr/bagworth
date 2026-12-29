@@ -2,13 +2,15 @@
 -- Fails if a file listed in Baggregate.toc is missing, or is a .lua file that does not compile,
 -- or if a root .lua or .xml file is not listed there (the game would silently never load it). Bindings.xml alone must
 -- not be listed, because the game loads it by its name, and the function that it calls has to exist.
--- Fails too if a picture is missing in images/ or nobody names it, and if the zip would have tools/, or lack images/ or
--- a file that the game loads.
+-- Fails too if the TOC does not name GatherMate2 as an optional dependency, if a picture is missing in images/ or
+-- nobody names it, and if the zip would have tools/, or lack images/ or a file that the game loads.
 
 local failures = {}
 local listedFiles = {}
+local loadsAfter -- the addons that the game loads before ours, if they are there
 
 for line in io.lines("Baggregate.toc") do
+  loadsAfter = loadsAfter or line:match("^## OptionalDeps: (.-)%s*$")
   local fileName = line:match("^%s*([^#%s].-)%s*$")
   if fileName then
     listedFiles[fileName] = true
@@ -22,6 +24,10 @@ for line in io.lines("Baggregate.toc") do
       table.insert(failures, loadError)
     end
   end
+end
+
+if loadsAfter ~= "GatherMate2" then
+  table.insert(failures, "Baggregate.toc: does not name GatherMate2 as the one optional dependency")
 end
 
 local BINDINGS = "Bindings.xml"
