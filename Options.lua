@@ -670,7 +670,7 @@ local function addGatheringPreview()
     fontString:SetPoint("LEFT", box, "TOPLEFT", x, -y)
     fontString:SetText(text)
   end
-  addText("GameFontNormal", FULL_TEXT_X, BEAM_HEAD_Y, "Full: it's here")
+  addText("GameFontNormal", FULL_TEXT_X, BEAM_HEAD_Y, "The light beam")
   addText("GameFontHighlightSmall", FULL_TEXT_X, BEAM_LINE_Y, "On the herb or vein right by you,")
   addText("GameFontHighlightSmall", FULL_TEXT_X, BEAM_LINE_Y + BEAM_LINE_HEIGHT, "up to about 15 yards away.")
   addText("GameFontHighlightSmall", RAYS_TEXT_X, RAYS_Y,
@@ -689,9 +689,12 @@ local function addGatheringPreview()
   end
 end
 
+local NO_GAMEPAD = "Doesn't work with the interface for gamepads."
+
 -- By what ns.getNearBeamState returns
 local NEAR_BEAM_NOTES = {
   noSkill = "Needs Herbalism or Mining.",
+  gamepad = NO_GAMEPAD,
   on = "The game's Interact Key is on too.",
   keyOff = "Off, because the Interact Key was turned off.",
 }
@@ -699,6 +702,8 @@ local NEAR_BEAM_NOTES = {
 -- By what ns.getRadarState returns, and "places" for a number
 local RADAR_NOTES = {
   noSkill = "Needs Herbalism, Mining or Fishing.",
+  broken = "Stopped after an error. Type /reload to try again.",
+  gamepad = NO_GAMEPAD,
   foreign = "Waiting. Another addon is using the minimap.",
   notTracking = "Waiting for Find Herbs, Find Minerals or Find Fish.",
   noPlaces = "No places yet. They come when you gather.",
@@ -707,10 +712,11 @@ local RADAR_NOTES = {
 addGatheringPreview()
 addHeading(gatheringPage, "Herbs, Ore and Fish")
 addSwitch(gatheringPage, "Herbs and ore nearby",
-  "Puts a full beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a time: the one "
+  "Puts a light beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a time: the one "
     .. "your Interact Key would use.\n\n"
-    .. "While this is on, the game's Interact Key is on too and reaches further, for all your characters. Without a "
-    .. "target, a healing spell can then land on a player near you instead of yourself.\n\n"
+    .. "While this is on, the game's Interact Key is on too and reaches further, for all your characters with "
+    .. "Herbalism or Mining. Without a target, a healing spell can then land on a player near you instead of "
+    .. "yourself.\n\n"
     .. "Turning this off brings your own settings back.",
   function()
     local state = ns.getNearBeamState()
@@ -721,10 +727,10 @@ addSwitch(gatheringPage, "Radar",
   "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is something "
     .. "that is there now. Up is where your character looks.\n\n"
     .. "Rings are places where you gathered before, up to 180 yards away. To remember a school of fish, point at it "
-    .. "before you fish in it.\n\n"
-    .. "While the radar is open, your minimap is not in its corner, and its dots have no tooltips. It closes in "
-    .. "fights, towns and dungeons.\n\n"
-    .. "For a key, look for Baggregate under Key Bindings, or type /baggregate radar.",
+    .. "with your fishing pole in hand before you fish in it.\n\n"
+    .. "While the radar is open, your minimap is not in its corner, nor are its coordinates and the group finder's "
+    .. "eye. The dots have no tooltips. It closes in fights, towns and dungeons.\n\n"
+    .. "For a key, look for Baggregate under Keybindings, or type /baggregate radar.",
   function()
     local state, count = ns.getRadarState()
     local note = RADAR_NOTES[state] or count == 1 and "1 place remembered." or count .. " places remembered."

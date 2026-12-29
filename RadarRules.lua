@@ -113,10 +113,13 @@ function ns.mayRadarOpen(facts)
     and facts.map ~= "foreign"
 end
 
--- The note beside the switch, as a word for the first that applies: "noSkill", and then the switch is gray, "foreign"
--- while another addon has the minimap, "notTracking", "noPlaces", or "places" for how many are remembered.
+-- The note beside the switch, as a word for the first that applies: "noSkill", and then the switch is gray, "broken"
+-- after an error of ours, "gamepad" with that interface, "foreign" while another addon has the minimap, "notTracking",
+-- "noPlaces", or "places" for how many are remembered.
 function ns.getRadarNote(facts)
   if not facts.hasSkill then return "noSkill" end
+  if facts.isBroken then return "broken" end
+  if facts.hasGamepad then return "gamepad" end
   if facts.isOn and facts.map == "foreign" then return "foreign" end
   if facts.isOn and not facts.isTracking then return "notTracking" end
   return facts.places == 0 and "noPlaces" or "places"
@@ -127,7 +130,9 @@ end
 -- closed, which nothing else would show. All other words say why it does not open at once.
 function ns.getRadarLine(facts)
   if not facts.isOn then return not facts.wasOpen and "off" or nil end
+  if facts.isBroken then return "broken" end -- first, because after an error the other facts can be old
   if not facts.hasSkill then return "noSkill" end
+  if facts.hasGamepad then return "gamepad" end
   if not isFightOver(facts) then return "fight" end
   if not isInOpenLand(facts) then return "inside" end
   if facts.map == "foreign" then return "foreign" end

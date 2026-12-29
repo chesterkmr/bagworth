@@ -1041,7 +1041,7 @@ do
   local _, lowest = game.measureAll(page)
   expectEqual("the lowest edge of the page Gathering", lowest, 310 - 1.5 + 29) -- that of the box, which is not a row
 
-  local box = game.textIn("Full: it's here", page).parent
+  local box = game.textIn("The light beam", page).parent
   expectEqual("frame of the preview of the beam", box.template, "TooltipBackdropTemplate")
   expectEqual("place of the preview of the beam", game.measure(box), "17 62 630 150")
   local boxLeft, boxRight, boxTop, boxBottom = game.edgesOf(box)
@@ -1079,7 +1079,7 @@ do
     "362 50: " .. RING_LOOK, "362 50: " .. DOT_LOOK, "362 75: " .. RING_LOOK, "362 100: " .. DOT_LOOK,
   }, "\n"))
   expectEqual("texts of the preview of the beam", table.concat(texts, "\n"), table.concat({
-    "Full: it's here: GameFontNormal, 128 62",
+    "The light beam: GameFontNormal, 128 62",
     "On the herb or vein right by you,: GameFontHighlightSmall, 128 80",
     "up to about 15 yards away.: GameFontHighlightSmall, 128 94",
     "With rays: it can give a rare find, such as an Arcane Crystal.: GameFontHighlightSmall, 188 134",
@@ -1549,16 +1549,17 @@ local EXPLANATIONS = {
     .. '"Same as the game" uses the game\'s Text Scale setting under Accessibility.',
   ["Window positions"] = NOTHING_MOVED,
   -- Letter for letter as NEAR_TIP in the mockup of mark-gathering-nodes
-  [NEAR_BEAM] = "Puts a full beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a "
+  [NEAR_BEAM] = "Puts a light beam on the herb or ore vein right by you, up to about 15 yards away. Only on one at a "
     .. "time: the one your Interact Key would use.\n\nWhile this is on, the game's Interact Key is on too and reaches "
-    .. "further, for all your characters. Without a target, a healing spell can then land on a player near you instead "
-    .. "of yourself.\n\nTurning this off brings your own settings back.",
+    .. "further, for all your characters with Herbalism or Mining. Without a target, a healing spell can then land on "
+    .. "a player near you instead of yourself.\n\nTurning this off brings your own settings back.",
   -- The same as RADAR_TIP
   [RADAR] = "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is "
     .. "something that is there now. Up is where your character looks.\n\nRings are places where you gathered before, "
-    .. "up to 180 yards away. To remember a school of fish, point at it before you fish in it.\n\nWhile the radar is "
-    .. "open, your minimap is not in its corner, and its dots have no tooltips. It closes in fights, towns and "
-    .. "dungeons.\n\nFor a key, look for Baggregate under Key Bindings, or type /baggregate radar.",
+    .. "up to 180 yards away. To remember a school of fish, point at it with your fishing pole in hand before you fish "
+    .. "in it.\n\nWhile the radar is open, your minimap is not in its corner, nor are its coordinates and the group "
+    .. "finder's eye. The dots have no tooltips. It closes in fights, towns and dungeons.\n\nFor a key, look for "
+    .. "Baggregate under Keybindings, or type /baggregate radar.",
 }
 -- What the tooltip of a row says. Both switches for TradeSkillMaster have the same name.
 local function explain(label)
@@ -3555,13 +3556,15 @@ do -- without a profession that fits: gray with its tick, and a click does nothi
   end
 end
 
-do -- "Interface for gamepads": the switch is on, and the note does not say that the Interact Key is on too.
+local NO_GAMEPAD = "Doesn't work with the interface for gamepads."
+
+do -- "Interface for gamepads": the note says that nothing happens, and not that the Interact Key is on too.
   local game = openGatheringPage()
   game.click(NEAR_BEAM)
   game.hasGamepad = true
   game.options.showAnother() -- the choice of the interface stands on a page of the game
   game.options.show(game.options.gatheringPage)
-  expectEqual("with a gamepad", game.readBeam(), "on")
+  expectEqual("with a gamepad", game.readBeam(), "on (" .. NO_GAMEPAD .. ")")
   game.options.showAnother()
   game.hasGamepad = false
   game.options.show(game.options.gatheringPage)
@@ -3804,6 +3807,35 @@ do -- "Another addon and nothing tracked", then each of the two alone, all with 
   takeAway()
   game.click(RADAR)
   expectEqual("off with another addon and nothing tracked", game.readBox(RADAR), "off (41 places remembered.)")
+end
+
+do -- The interface for gamepads, with the switch off and on
+  local game = openRadarPage(41)
+  for _, state in ipairs({ "off", "on" }) do
+    game.hasGamepad = true
+    game.options.showAnother()
+    game.options.show(game.options.gatheringPage)
+    expectEqual("the radar with a gamepad", game.readBox(RADAR), state .. " (" .. NO_GAMEPAD .. ")")
+    game.hasGamepad = false
+    game.click(RADAR)
+  end
+end
+
+do -- An error of ours while the page is open: the note says it at once, with the switch on and off.
+  local game = openRadarPage(41)
+  game.click(RADAR)
+  local getTrackedKinds = game.ns.getTrackedKinds
+  game.ns.getTrackedKinds = function() error("a planned error", 0) end
+  game.track(FIND_HERBS, true)
+  game.ns.getTrackedKinds = getTrackedKinds
+  local STOPPED = " (Stopped after an error. Type /reload to try again.)"
+  expectEqual("after an error", game.readBox(RADAR), "on" .. STOPPED)
+  game.click(RADAR)
+  expectEqual("after an error, switched off", game.readBox(RADAR), "off" .. STOPPED)
+  game.click(RADAR)
+  expectEqual("after an error, switched on again", game.readBox(RADAR), "on" .. STOPPED)
+  expectEqual("after an error, told", game.plannedErrors, 1)
+  expectMap("after an error", game, false)
 end
 
 do -- The key and the command turn the same switch, and the open page follows.

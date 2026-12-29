@@ -41,12 +41,13 @@ local function gathersNodes()
 end
 
 -- For the note beside the switch. Returns the first that applies: "noSkill" while the character gathers neither herbs
--- nor ore, "on" while the switch is on and the Interact Key with it, "keyOff" after it went off with the Interact Key,
--- until the next click or login, and nil for nothing to say. With the interface for gamepads nothing is borrowed, and
--- after a click in a fight not before its end.
+-- nor ore, "gamepad" with that interface, because nothing is borrowed then, "on" while the switch is on and the
+-- Interact Key with it, "keyOff" after it went off with the Interact Key, until the next click or login, and nil for
+-- nothing to say. After a click in a fight the Interact Key is not on before its end.
 function ns.getNearBeamState()
   if not gathersNodes() then return "noSkill" end
-  if ns.isNearBeamOn() then return state == "borrowed" and not InputUtil.IsGamepadUIEnabled() and "on" or nil end
+  if InputUtil.IsGamepadUIEnabled() then return "gamepad" end
+  if ns.isNearBeamOn() then return state == "borrowed" and "on" or nil end
   return isKeyTurnedOff and "keyOff" or nil
 end
 

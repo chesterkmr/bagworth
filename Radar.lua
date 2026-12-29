@@ -40,7 +40,9 @@ local NEVER = math.huge
 
 -- By what ns.getRadarLine returns
 local CHAT_LINES = {
+  broken = "Baggregate: The radar had an error. Type /reload to try again.",
   noSkill = "Baggregate: The radar needs Herbalism, Mining or Fishing.",
+  gamepad = "Baggregate: The radar doesn't work with the interface for gamepads.",
   fight = "Baggregate: The radar opens after the fight.",
   inside = "Baggregate: The radar opens outside of towns, dungeons and battlegrounds.",
   foreign = "Baggregate: The radar waits. Another addon is using the minimap.",
@@ -250,6 +252,7 @@ end
 function ns.getRadarState()
   facts.isOn, facts.places = ns.isRadarOn(), #ns.getPlaces()
   facts.hasSkill, facts.isTracking = next(ns.getGatherSkills()) ~= nil, firstKind ~= nil
+  facts.isBroken, facts.hasGamepad = isBroken, InputUtil.IsGamepadUIEnabled()
   facts.map = facts.isOn and ns.readMap() -- with the switch off nobody has to know
   return ns.getRadarNote(facts), facts.places
 end
@@ -257,12 +260,10 @@ end
 local function gatherFacts()
   local zone, zoneKind = ns.getZone()
   ns.getRadarState()
-  facts.isBroken = isBroken
   facts.isFighting, facts.calmSeconds = isFighting, calmSince and GetTime() - calmSince
   facts.isLoading = GetTime() < loadedAt
   facts.isResting, facts.isOutside = IsResting(), zone ~= nil and zoneKind == nil
-  facts.isDead = UnitIsDeadOrGhost("player")
-  facts.isEditing, facts.hasGamepad = EditModeManagerFrame:IsEditModeActive(), InputUtil.IsGamepadUIEnabled()
+  facts.isDead, facts.isEditing = UnitIsDeadOrGhost("player"), EditModeManagerFrame:IsEditModeActive()
 end
 
 -- Opens or closes the radar by how everything is now. Call it whenever something may have changed.
@@ -287,6 +288,7 @@ function run(act, ...)
   isBroken = true
   close()
   geterrorhandler()(message)
+  pcall(ns.drawOptions) -- the note beside the switch, unless the page itself is what fails
 end
 
 -- For everything that no event tells, such as what another addon does with the minimap, and for new rings
@@ -387,8 +389,7 @@ function ns.toggleRadar()
   PlaySound(isOn and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
   ns.switchRadar(isOn) -- turned on, it gathers the facts
   ns.drawOptions()
-  if isOn and isBroken then return end -- the error has been told already
-  facts.isOn, facts.wasOpen = isOn, wasOpen
+  facts.isOn, facts.isBroken, facts.wasOpen = isOn, isBroken, wasOpen
   local line = CHAT_LINES[ns.getRadarLine(facts)]
   if line then ChatFrameUtil.DisplaySystemMessageInPrimary(line) end
 end

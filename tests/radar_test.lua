@@ -952,6 +952,7 @@ do
     { "Edit Mode", "readMap", function(game) game.openEditMode() end },
     { "after Edit Mode", "readMap", function(game) game.closeEditMode() end },
     { "the switch", "getTrackedKinds", function(game) game.ns.switchRadar(true) end },
+    { "an open page", "drawOptions", function(game) game.track(HERBS, false) end },
   }
   for _, event in ipairs({ "PLAYER_UPDATE_RESTING", "ZONE_CHANGED_NEW_AREA", "PLAYER_DEAD", "PLAYER_ALIVE",
     "PLAYER_UNGHOST" }) do
@@ -1134,7 +1135,8 @@ do
     { "with tracking", nil, track, opens = true },
     { "as a ghost", nil, track, function(game) game.isDead = true end },
     { "in Edit Mode", nil, track, function(game) game.openEditMode() end },
-    { "with a gamepad", nil, track, function(game) game.hasGamepad = true end },
+    { "with a gamepad", PREFIX .. "doesn't work with the interface for gamepads.", fight, goToTown, takeAway,
+      function(game) game.hasGamepad = true end },
   }
   for _, case in ipairs(CASES) do
     for name, press in pairs({
@@ -1186,8 +1188,8 @@ do -- An addon that does not let go of the map shows only when the radar takes i
     "Baggregate: The radar waits. Another addon is using the minimap.")
 end
 
--- After an error of ours nothing is said, but the switch still works. In a town too, or the chat would promise that it
--- opens outside.
+-- After an error of ours the chat says so, also in a town, or it would promise that the radar opens outside. The switch
+-- still works.
 for _, isResting in ipairs({ false, true }) do
   local game = openRadar()
   rest(game, isResting)
@@ -1198,7 +1200,8 @@ for _, isResting in ipairs({ false, true }) do
   game.pressKey()
   game.pass(3)
   expectState("the key after an error", game, "closed")
-  expectEqual("lines after an error", table.concat(game.chat, "\n"), "Baggregate: The radar is off.")
+  expectEqual("lines after an error", table.concat(game.chat, "\n"),
+    "Baggregate: The radar is off.\nBaggregate: The radar had an error. Type /reload to try again.")
   expectEqual("errors after an error", game.plannedErrors, 1)
 end
 

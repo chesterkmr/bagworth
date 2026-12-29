@@ -1050,9 +1050,10 @@ do
   expectEqual("note without a profession", game.ns.getNearBeamState(), "noSkill")
   game.skills = { MINING }
   expectEqual("note with it again", game.ns.getNearBeamState(), "keyOff")
-  game.hasGamepad = true -- a note about the player's own change, which has nothing to do with it
-  expectEqual("note with a gamepad, while off", game.ns.getNearBeamState(), "keyOff")
+  game.hasGamepad = true
+  expectEqual("note with a gamepad, while off", game.ns.getNearBeamState(), "gamepad")
   game.hasGamepad = false
+  expectEqual("note without it again", game.ns.getNearBeamState(), "keyOff")
   game.logout()
   game = login(disk)
   game.pass(6)
@@ -1096,7 +1097,7 @@ end
 do
   local game = start()
   game.hasGamepad = true
-  expectEqual("note with a gamepad", game.ns.getNearBeamState(), nil)
+  expectEqual("note with a gamepad", game.ns.getNearBeamState(), "gamepad")
   expectEqual("the switch with a gamepad", game.ns.isNearBeamOn(), true)
   game.skills = {}
   expectEqual("note with a gamepad, without a profession", game.ns.getNearBeamState(), "noSkill")
@@ -1107,7 +1108,7 @@ do
   game = login(world.newDisk(), { hasGamepad = true })
   game.pass(6)
   game.ns.switchNearBeam(true)
-  expectEqual("note, switched on with a gamepad", game.ns.getNearBeamState(), nil)
+  expectEqual("note, switched on with a gamepad", game.ns.getNearBeamState(), "gamepad")
   expectEqual("switched on with a gamepad, writes", #game.writes, 0)
 end
 

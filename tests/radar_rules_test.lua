@@ -283,23 +283,26 @@ local function expectOrder(name, get, reasons, base)
 end
 
 local NO_SKILL, FOREIGN, NOT_TRACKING = { hasSkill = false }, { map = "foreign" }, { isTracking = false }
+local BROKEN, GAMEPAD = { isBroken = true }, { hasGamepad = true }
 expectOrder("note while on", ns.getRadarNote, {
-  { "noSkill", NO_SKILL }, { "foreign", FOREIGN }, { "notTracking", NOT_TRACKING }, { "noPlaces", { places = 0 } },
+  { "noSkill", NO_SKILL }, { "broken", BROKEN }, { "gamepad", GAMEPAD }, { "foreign", FOREIGN },
+  { "notTracking", NOT_TRACKING }, { "noPlaces", { places = 0 } },
 }, {})
-expectOrder("note while off", ns.getRadarNote, { { "noSkill", NO_SKILL }, { "noPlaces", { places = 0 } } },
-  { isOn = false, map = "foreign", isTracking = false })
+expectOrder("note while off", ns.getRadarNote, {
+  { "noSkill", NO_SKILL }, { "broken", BROKEN }, { "gamepad", GAMEPAD }, { "noPlaces", { places = 0 } },
+}, { isOn = false, map = "foreign", isTracking = false })
 expectEqual("note while on, with places", ns.getRadarNote(newFacts({})), "places")
 expectEqual("note while off, with one place", ns.getRadarNote(newFacts({ isOn = false, places = 1 })), "places")
 -- Whatever else keeps it closed has no note, so the number of places stands there.
-local SILENT = { { isDead = true }, { isLoading = true }, { isEditing = true }, { hasGamepad = true },
-  { isBroken = true } }
+local SILENT = { { isDead = true }, { isLoading = true }, { isEditing = true } }
 for _, facts in ipairs({ { isFighting = true }, { calmSeconds = 1 }, { isResting = true }, { isOutside = false },
   unpack(SILENT) }) do
   expectEqual("note for " .. next(facts), ns.getRadarNote(newFacts(facts)), "places")
 end
 
 expectOrder("line after turning it on", ns.getRadarLine, {
-  { "noSkill", NO_SKILL }, { "fight", { isFighting = true } }, { "inside", { isResting = true } },
+  { "broken", BROKEN }, { "noSkill", NO_SKILL }, { "gamepad", GAMEPAD }, { "fight", { isFighting = true } },
+  { "inside", { isResting = true } },
   { "foreign", FOREIGN }, { "notTracking", NOT_TRACKING },
 }, {})
 expectOrder("line after turning it on, 1.9 seconds after a fight and in a dungeon", ns.getRadarLine, {
@@ -313,7 +316,7 @@ end
 expectEqual("line after turning it off", ns.getRadarLine(newFacts({ isOn = false, wasOpen = true })), nil)
 expectEqual("line after turning it off while closed", ns.getRadarLine(newFacts({ isOn = false })), "off")
 expectEqual("line after turning it off in a fight", ns.getRadarLine(newFacts({ isOn = false, isFighting = true,
-  hasSkill = false })), "off")
+  hasSkill = false, isBroken = true, hasGamepad = true })), "off")
 
 -- Whenever the line says nothing after turning it on, the radar opens, or it waits for something that has no text.
 for bits = 0, 2 ^ 12 - 1 do
@@ -323,7 +326,7 @@ for bits = 0, 2 ^ 12 - 1 do
     isOutside = has(5), isDead = has(6), isLoading = has(7), isEditing = has(8), hasGamepad = has(9),
     isBroken = has(10), map = has(11) and "foreign" or "home",
   })
-  local isSilent = facts.isDead or facts.isLoading or facts.isEditing or facts.hasGamepad or facts.isBroken
+  local isSilent = facts.isDead or facts.isLoading or facts.isEditing
   expectEqual("open or a line, " .. bits, ns.mayRadarOpen(facts), ns.getRadarLine(facts) == nil and not isSilent)
 end
 

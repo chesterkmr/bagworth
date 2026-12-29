@@ -74,10 +74,11 @@ One more field holds where the player has put the price row while no bag window 
 
 - `panelPlace`: `{ left = number, bottom = number }`, the lower left corner in units of `UIParent`. Missing means the middle. The name is older than the row and stays, so that nobody loses the place.
 
-Two more belong to beam and radar and are no settings. v0.0.18-alpha knows neither and leaves them as they are.
+Three more belong to beam and radar and are no settings. v0.0.18-alpha knows none of them and leaves them as they are.
 
 - `places`: list of texts, `"kind,number,continent,x,y,name"`, one for each place where a character has gathered, the last one at the end, at most 5,000. It is missing until the first one. It is filled all the time, also with both switches off, and never emptied: Defaults keeps it. The head of the places in `Gathering.lua` says what the parts mean. Only `ns.openPlaces` and `ns.addPlace` change it, and what cannot be read is taken out at the login without touching the rest. The full list takes about 255 KB.
 - `ownInteract`: the player's own values of the four settings that the beam borrows, `[name] = text`, from before the first of ours is written until the last one is back and the switch is off. `isBack` in it is true once nothing of ours was left. Only `NearBeam.lua` reads and writes it. **Never drop it because it looks odd:** without it the player's settings are lost, see "What is borrowed from the game" in `wow-addon-coding`.
+- `ownRotation`: `"0"` while the radar has made the minimap turn and the player does not have it so, and afterwards until the setting is back. For the whole account, as `rotateMinimap` itself. Only `RadarMap.lua` reads and writes it.
 
 **Two fields of v0.0.10-alpha and older are only left alone:** `hiddenQualities` and `panelSide`. Nothing reads, writes or deletes them, so that an older version finds them again. Never use these two names for something else.
 
@@ -123,7 +124,10 @@ Two more fields of `BaggregateCharacterDB` hold how the player has left the two 
 - `isOff` is there only while the player has switched this tracker off for the character. Anything else than `true` means on. The other fields stay as they are, so that the window comes back as it was. v0.0.5-alpha does not know it and may leave the session running, so it is paused again at the login.
 - Without a table there, the window is large, and open if there is a session. So it is at the first login of a character, and once after an update from v0.0.4-alpha or older. The table is then saved at once.
 
-One more field holds what the radar has borrowed: `ownMap`, `{ rotate = "0", outside = number, inside = number }`. Only `RadarMap.lua` reads and writes it. It is there while the radar is open, and afterwards for as long as something of it is not back. `rotate` is there only if the minimap did not turn, and the other two are the player's zooms outside and inside. One of them can wait for days, until the character next goes in or out. What is damaged in it counts as missing.
+Two more fields belong to the radar. Only `RadarMap.lua` reads and writes them.
+
+- `ownMap`: `{ outside = number, inside = number }`, the player's zooms of the minimap. It is there while the radar is open, and afterwards for as long as one of them is not back. That can take days, until the character next goes in or out. What is damaged in it counts as missing.
+- `hadRadar`: `true` once the radar was open with this character, until a login with the switch off. After a crash it says that the areas of quests may be off, which the game saves for each character.
 
 The list of loot has no such field: it is closed after every login and `/reload`. Two more fields hold what quests have left. `Leftovers.lua` reads and writes them, also while the signs are off. Each is missing until there is something to note. A damaged table counts as empty, and a damaged entry is dropped. v0.0.8-alpha knows neither and leaves them as they are.
 
