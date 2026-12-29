@@ -36,6 +36,8 @@ Decided on 2026-12-23: the first version is `v0.0.1-alpha`, on GitHub Releases o
 
 `v0.0.18-alpha` goes out on the owner's order of 2026-12-28 with the new session at another dungeon (looks 5.1 to 5.4 of `split-sessions-at-dungeons`), and what is open from the earlier versions, not yet confirmed in the game.
 
+`v0.0.19-alpha` goes out on the owner's order of 2026-12-29 with the light beam and the radar (looks 12.1 to 12.10 of `mark-gathering-nodes`), and what is open from the earlier versions, not yet confirmed in the game.
+
 ## Blockers before the first release
 
 - [x] **The earnings tracker counts loot:** group 7 of `track-earnings`. Then add the tracker to `CHANGELOG.md`. Once the owner has seen in the game whether Kills includes the bonus for rested XP (7.1 of `track-xp`) and that of a group (7.5), tell `writer`, who decides whether README.md says it.
