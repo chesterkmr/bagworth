@@ -1224,6 +1224,9 @@ local HIDDEN_NUMBER = require("ffi").metatype("struct { int unused; }", {
   __eq = refuse, __lt = refuse, __le = refuse, __concat = refuse, __tostring = refuse, __index = refuse,
   __len = refuse, __call = refuse,
 })()
+function standIns.getType(value) -- for type, which tells of a hidden number that it is one
+  return rawequal(value, HIDDEN_NUMBER) and "number" or type(value)
+end
 function standIns.isHidden(value) -- for issecretvalue
   standIns.refuseNil(value)
   return rawequal(value, HIDDEN_NUMBER)
@@ -2486,9 +2489,54 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
     assert(tooltip.owner, "a tooltip that belongs to nothing")
     if type(text) == "function" then text = text() end
     standIns.checkText(name)
-    standIns.checkText(text)
-    tooltip.text = name .. " (white)\n" .. text .. " (gold)"
+    tooltip.text = name .. " (white)"
+    if text then -- Blizzard_Settings_Shared/Blizzard_Settings.lua:289-298
+      standIns.checkText(text)
+      tooltip.text = tooltip.text .. "\n" .. text .. " (gold)"
+    end
   end
+
+  -- The game's palette for a color. It acts as its own code does, Blizzard_ColorPickerFrame/Mainline/
+  -- ColorPickerFrame.lua: it tells of the first color while it opens (:158-173, 25-40), a click outside of it is
+  -- Cancel (:76-85), and Okay tells of the color once more (:4-20). Not seen in the game.
+  -- options.palette: point(red, green, blue), press("Okay" or "Cancel"), clickOutside(), which the game does before
+  --   anything else hears of a click, isOpen, and answer, one of "nothing", "hidden", "odd" and "error"
+  local palette = { isOpen = false }
+  options.palette = palette
+  local info, red, green, blue
+  local function failPalette(name)
+    if palette.answer == "error" then error("the palette raises an error in " .. name, 0) end
+  end
+  function palette.point(...)
+    red, green, blue = ...
+    info.swatchFunc()
+  end
+  local function endPalette(isKept)
+    palette.isOpen = false
+    if isKept then info.swatchFunc() elseif info.cancelFunc then info.cancelFunc(palette.first) end
+  end
+  function palette.press(word)
+    assert(palette.isOpen, "the palette is closed")
+    endPalette(word == "Okay")
+  end
+  function palette.clickOutside() if palette.isOpen then endPalette(false) end end
+  local colorPicker = standIns.strict("ColorPickerFrame", {
+    SetupColorPickerAndShow = function(_, wanted)
+      failPalette("SetupColorPickerAndShow")
+      if palette.answer == "nothing" then return end
+      assert(wanted.r and wanted.g and wanted.b and wanted.hasOpacity == false, "the palette gets no color")
+      info, palette.first = wanted, { r = wanted.r, g = wanted.g, b = wanted.b }
+      palette.point(wanted.r, wanted.g, wanted.b)
+      palette.isOpen = true
+    end,
+    GetColorRGB = function()
+      failPalette("GetColorRGB")
+      if palette.answer == "nothing" then return end
+      if palette.answer == "hidden" then return HIDDEN_NUMBER, HIDDEN_NUMBER, HIDDEN_NUMBER end
+      if palette.answer == "odd" then return "1", 0.5, 2 end
+      return red, green, blue
+    end,
+  })
   return {
     Settings = standIns.strict("Settings", {
       RegisterCanvasLayoutCategory = function(frame, name)
@@ -2517,7 +2565,7 @@ function standIns.newOptionsGlobals(game, createFrame, uiParent)
       end,
       InitTooltip = initTooltip,
     }),
-    SettingsTooltip = game.settingsTooltip,
+    SettingsTooltip = game.settingsTooltip, ColorPickerFrame = colorPicker,
     InCombatLockdown = function()
       assert(not game.isLoading, "whether this already tells of a fight while the files load is not known")
       return options.isInFight

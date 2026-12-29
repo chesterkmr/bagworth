@@ -28,6 +28,7 @@ local SLOT_SIZE = 37
 local TSM = "Auction prices" -- the label of its switch on the page of the price row
 local TRACKER_TSM = "Gold tracker, " .. TSM -- the one on the first page, which has the same label
 local NEAR_BEAM, RADAR = "Herbs and ore nearby", "Radar" -- the switches on the page Gathering
+local COLOR = "Beam color" -- the row of squares below the first of them
 -- Where its prices come from: beside a switch that can be used, and at the end of both explanations
 local CREDIT = "Pricing data from TradeSkillMaster (tradeskillmaster.com)"
 local CREDIT_BELOW = "\n\nPricing data from TradeSkillMaster\ntradeskillmaster.com"
@@ -194,7 +195,8 @@ local function newGame(saved, arrival, fields, texts)
   local tooltipGlobals, tooltip = standIns.newTooltip(gold)
   local slashCommands, specialFrames = {}, {}
   local globals = {
-    ipairs = ipairs, pairs = pairs, next = next, type = type, tonumber = tonumber, table = table, math = math,
+    ipairs = ipairs, pairs = pairs, next = next, type = standIns.getType, tonumber = tonumber, table = table,
+    math = math,
     CreateFrame = createFrame, UIParent = uiParent, UISpecialFrames = specialFrames, SlashCmdList = slashCommands,
     GetTime = getTime, GetServerTime = function() return 1797854400 end,
     GetRealZoneText = function() return "Westfall" end, UnitName = function() return "Anna" end,
@@ -615,6 +617,86 @@ local function newGame(saved, arrival, fields, texts)
   end
   function game.readBeam() return game.readBox(NEAR_BEAM) end
 
+  -- The squares for the color of the beam, from left to right, each { button, edge, line, inside, bars }
+  function game.squares()
+    local row, squares = rowOf(COLOR), {}
+    for _, button in ipairs(created) do
+      if button.parent == row and button.frameType == "Button" then
+        local square = { button = button, bars = {} }
+        for _, part in ipairs(created) do
+          if part.parent == button then
+            local key = part.width == part.height and ({ [24] = "edge", [20] = "line", [18] = "inside" })[part.width]
+            if key then square[key] = part else table.insert(square.bars, part) end
+          end
+        end
+        table.insert(squares, square)
+      end
+    end
+    return squares
+  end
+  -- What the player sees of them, such as "ffcc00 white, 4fd0ff, ...": the color, that of the edge if it is not black,
+  -- and for the last one that of its plus. Stops if the row is only partly gray.
+  function game.readSquares()
+    local EDGES = {
+      ["1 1 1"] = " white", ["0.54 0.54 0.54"] = " gray", ["0.79 0.73 0.56"] = " pointed", ["0 0 0"] = "",
+    }
+    local words, isGray = {}, game.label(COLOR).textColor == "0.5 0.5 0.5"
+    for index, square in ipairs(game.squares()) do
+      expectEqual("the thin line of a square", square.line.color, "0 0 0")
+      expectEqual("can a square be clicked", square.button.isDisabled, isGray)
+      local digits = square.inside.color:gsub("%S+", function(part)
+        return ("%02x"):format(math.floor(part * 255 + 0.5))
+      end):gsub(" ", "")
+      words[index] = digits .. EDGES[square.edge.color]
+      expectEqual("a plus in square " .. index, #square.bars, index == 6 and 2 or 0)
+      if index == 6 then
+        expectEqual("both bars of the plus", square.bars[1].color, square.bars[2].color)
+        words[index] = words[index] .. " +" .. square.bars[1].color:match("%S+")
+      end
+    end
+    local note = game.note(COLOR)
+    return (isGray and "gray: " or "") .. table.concat(words, ", ") .. (note ~= "" and " (" .. note .. ")" or "")
+  end
+  -- name: of the color. As in the game, a press of the mouse outside of the palette ends that first.
+  function game.clickSquare(name)
+    game.options.palette.clickOutside()
+    for index, color in ipairs(ns.BEAM_COLORS) do
+      if color.name == name then
+        local button = game.squares()[index].button
+        assert(button:IsVisible(), "the square cannot be seen")
+        if button:IsEnabled() then button.scripts.OnClick(button, "LeftButton") end
+        return
+      end
+    end
+    error("there is no color " .. name)
+  end
+  -- The colors of column, rays and both signs in the preview: the digits if all of them have the same one
+  function game.previewColor()
+    local box, seen, count, first = game.textIn("The light beam", gatheringPage).parent, {}, 0, nil
+    for _, part in ipairs(created) do
+      -- rawget: what lies over a bag slot hangs on a window of the game, where the walk ends
+      local above, isInBox = part.tint and rawget(part, "parent"), false
+      while above and not isInBox do
+        isInBox = above == box
+        above = rawget(above, "parent")
+      end
+      if isInBox then
+        local file = (part.file or ""):match("[^\\]+$")
+        local red, green, blue = part.tint:match("^(%S+) (%S+) (%S+)")
+        local isLight = file == "Beam" and part.width == 24 or file == "BeamRay" and part.width == 3
+        if isLight or file == "TempPortraitAlphaMask" and (part.width == 30 or part.width == 22) then
+          local digits = ("%02x%02x%02x"):format(red * 255 + 0.5, green * 255 + 0.5, blue * 255 + 0.5)
+          first, count = first or digits, count + 1
+          seen[digits] = true
+        end
+      end
+    end
+    seen[first] = nil
+    assert(next(seen) == nil, "the parts of the preview have different colors")
+    expectEqual("parts of the preview with the color", count, 1 + 8 + 2) -- column, rays and two rings
+    return first
+  end
+
   -- The boxes for the signs of the price row, from top to bottom and from left to right, each { box, sign, name }
   function game.signBoxes()
     local signs = {}
@@ -912,7 +994,7 @@ local function expectRows(game, page, rows, boxes, lists)
   for label, top in pairs(rows) do
     local text = game.label(label)
     -- The one that belongs to the row above it is smaller and stands 15 further to the right.
-    local isChild = label == TRACKER_TSM
+    local isChild = label == TRACKER_TSM or label == COLOR
     expectEqual("page of " .. label, text.parent.parent, page)
     expectEqual("font of " .. label, text.font, isChild and "GameFontNormalSmall" or "GameFontNormal")
     expectEqual("place of " .. label, game.measure(text),
@@ -1037,9 +1119,26 @@ do
   game.options.show(page)
   expectHead(game, page, "Gathering")
   expectHeading(game, page, "Herbs, Ore and Fish", 237)
-  expectRows(game, page, { [NEAR_BEAM] = 275, [RADAR] = 310 }, { [NEAR_BEAM] = 275, [RADAR] = 310 }, {})
+  expectRows(game, page, { [NEAR_BEAM] = 275, [COLOR] = 310, [RADAR] = 345 }, { [NEAR_BEAM] = 275, [RADAR] = 345 }, {})
   local _, lowest = game.measureAll(page)
-  expectEqual("the lowest edge of the page Gathering", lowest, 310 - 1.5 + 29) -- that of the box, which is not a row
+  expectEqual("the lowest edge of the page Gathering", lowest, 345 - 1.5 + 29) -- that of the box, which is not a row
+
+  -- "Beam color", from the build sheet of add-skill-to-beam: squares of 20 with an edge of 2, 28 apart, from 252 313 on
+  local squares = game.squares()
+  expectEqual("how many squares", #squares, 6)
+  for index, square in ipairs(squares) do
+    local left = 252 + (index - 1) * 28
+    expectEqual("what takes the click of square " .. index, game.measure(square.button),
+      ("%g 310 28 26"):format(left - 4))
+    expectEqual("edge of square " .. index, game.measure(square.edge), ("%g 311 24 24"):format(left - 2))
+    expectEqual("thin line of square " .. index, game.measure(square.line), ("%g 313 20 20"):format(left))
+    expectEqual("color of square " .. index, game.measure(square.inside), ("%g 314 18 18"):format(left + 1))
+  end
+  expectEqual("the plus", game.measure(squares[6].bars[1]) .. ", " .. game.measure(squares[6].bars[2]),
+    "401 319 2 8, 398 322 8 2")
+  local colorNote = game.childrenOf(COLOR, function(object) return object.font == "GameFontHighlightSmall" end)[1]
+  expectEqual("the note about gray", game.measure(colorNote), "428 318 217 10")
+  assert(#"Close to the gray of what is too hard." * 10 * LETTER_WIDTH <= 217, "the note about gray is too long")
 
   local box = game.textIn("The light beam", page).parent
   expectEqual("frame of the preview of the beam", box.template, "TooltipBackdropTemplate")
@@ -1553,6 +1652,9 @@ local EXPLANATIONS = {
     .. "time: the one your Interact Key would use.\n\nWhile this is on, the game's Interact Key is on too and reaches "
     .. "further, for all your characters with Herbalism or Mining. Without a target, a healing spell can then land on "
     .. "a player near you instead of yourself.\n\nTurning this off brings your own settings back.",
+  -- As COLOR_TIP in the mockup of add-skill-to-beam, but without the arrow, which comes later
+  [COLOR] = "Changes the color of the beam, its sign and its rays. Gray light with a lock still means that your skill "
+    .. "is too low.\n\nThe last square opens a palette for a color of your own. One that is too dark is made lighter.",
   -- The same as RADAR_TIP
   [RADAR] = "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is "
     .. "something that is there now. Up is where your character looks.\n\nRings are places where you gathered before, "
@@ -1573,12 +1675,12 @@ for label in pairs(EXPLANATIONS) do
     local control = label == "Window positions" and game.button("Reset Position")
       or label == "Price row" and game.button("Options")
       or (label == "Item highlight" or label == "Text Size" or label == "Size") and game.list(label).Dropdown
-      or game.box(label)
+      or label ~= COLOR and game.box(label) or nil -- the squares have tooltips of their own
     for name, part in pairs({ ["the label"] = half, ["the control"] = control }) do
       local at = ("%s, %s, %s"):format(label, name, way)
       local strip = rawget(part, "HoverBackground") or half.parent.strip
       game.options.show(isOnRowPage and game.options.rowPage
-        or (label == NEAR_BEAM or label == RADAR) and game.options.gatheringPage or nil)
+        or (label == NEAR_BEAM or label == COLOR or label == RADAR) and game.options.gatheringPage or nil)
       expectEqual("strip before, " .. at, strip:IsVisible(), false)
       game.pointAt(part)
       local text, place, owner = game.options.readTooltip()
@@ -1605,7 +1707,7 @@ end
 for label, top in pairs({
   ["Text Size"] = 62, ["Window positions"] = 159, ["Price row"] = 248, ["Item highlight"] = 318,
   ["Gold tracker"] = 469, [TRACKER_TSM] = 504, ["XP tracker"] = 539,
-  [TSM] = 279, [NEAR_BEAM] = 275, [RADAR] = 310, -- on the two other pages
+  [TSM] = 279, [NEAR_BEAM] = 275, [COLOR] = 310, [RADAR] = 345, -- on the two other pages
 }) do
   local lines = 0
   for part in ((label == "Window positions" and MOVES or EXPLANATIONS[label]) .. "\n"):gmatch("(.-)\n") do
@@ -2978,7 +3080,7 @@ local DEFAULTS_TEXT = "Reset the settings on this page?\n\nThe tracker settings 
 local ROW_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
   .. 'Size, signs, "Auction prices" and "Open with the bags" go back to their defaults.'
 local GATHERING_DEFAULTS_TEXT = "Reset the settings on this page?\n\n"
-  .. "The beam and the radar are turned off. Your places are kept."
+  .. "The beam and the radar are turned off, and the beam is gold again. Your places are kept."
 -- word: of the button that asks. page: the field of game.options with the page it is on
 local QUESTIONS = {
   ["Reset Position"] = { "BAGGREGATE_RESET_POSITION", RESET_TEXT, word = "Reset Position", page = "page" },
@@ -3687,6 +3789,195 @@ for _, arrival in ipairs({ "login", "reload" }) do
 end
 for _, value in ipairs({ false, "true", 1, {} }) do
   expectEqual("the beam with a strange value", openGatheringPage({ account = { nearBeam = value } }).readBeam(), "off")
+end
+
+-- "Beam color". What the beam in the world does with it is in tests/near_beam_test.lua.
+
+local GRAY_NOTE = "Close to the gray of what is too hard."
+local OTHERS = "4fd0ff, 5cff5c, c79bff, ff8ad8, "
+local AT_FIRST_COLORS = "ffcc00 white, " .. OTHERS .. "181714 +0.91" -- gold is 1 0.8 0 in this test
+
+-- A page with the first switch on. account: what is saved
+local function openColors(account)
+  account = account or {}
+  account.nearBeam = true
+  return openGatheringPage({ account = account })
+end
+
+do -- "Another color beside a beam" on the page, "Nothing chosen" and "Another character"
+  local game = openColors()
+  expectEqual("the squares at first", game.readSquares(), AT_FIRST_COLORS)
+  expectEqual("the preview at first", game.previewColor(), "ffcc00")
+  for index, case in ipairs({ { "Sky blue", "skyBlue", "4fd0ff" }, { "Green", "green", "5cff5c" },
+    { "Violet", "violet", "c79bff" }, { "Pink", "pink", "ff8ad8" }, { "Gold", nil, "ffcc00" } }) do
+    game.takeSounds()
+    game.clickSquare(case[1])
+    expectEqual("sound of " .. case[1], game.takeSounds(), "on")
+    expectEqual("saved for " .. case[1], game.account().beamColor, case[2])
+    expectEqual("the preview in " .. case[1], game.previewColor(), case[3])
+    local plain = AT_FIRST_COLORS:gsub(" white", "")
+    expectEqual("the squares with " .. case[1], game.readSquares(), (plain:gsub(case[3], case[3] .. " white")))
+    expectEqual("nothing of an own color, " .. index, game.account().ownBeamColor, nil)
+  end
+  game.clickSquare("Violet")
+  local saved = game.leave()
+  saved.character = nil
+  expectEqual("Another character", openGatheringPage(saved).previewColor(), "c79bff")
+end
+
+do -- Pointing at a square: its name, a light edge and the strip of the row
+  local game = openColors()
+  for index, name in ipairs({ "Gold", "Sky blue", "Green", "Violet", "Pink", "Your own color" }) do
+    local square = game.squares()[index]
+    game.pointAt(square.button)
+    local text, place, owner = game.options.readTooltip()
+    expectEqual("tooltip of a square", text, name .. " (white)")
+    expectEqual("place of the tooltip of a square", place, "ANCHOR_TOP 0 0")
+    expectEqual("owner of the tooltip of a square", owner, square.button)
+    expectEqual("edge of the square pointed at", square.edge.color, index == 1 and "1 1 1" or "0.79 0.73 0.56")
+    expectEqual("strip of the row", game.half(COLOR).parent.strip:IsVisible(), true)
+    if index == 6 then game.options.close() else game.pointAt(nil) end
+    expectEqual("tooltip of a square afterwards", game.options.readTooltip(), "")
+    expectEqual("edge afterwards", square.edge.color, index == 1 and "1 1 1" or "0 0 0")
+    expectEqual("strip afterwards", game.half(COLOR).parent.strip.shown, false)
+  end
+end
+
+-- "The first switch is off", and gray without a profession: gray, and it keeps what was chosen.
+for name, open in pairs({
+  off = function(account) return openGatheringPage({ account = account }) end,
+  gray = function(account)
+    account.nearBeam = true
+    return openGatheringPage({ account = account }, nil, { 393 })
+  end,
+}) do
+  local game = open({ beamColor = "violet", ownBeamColor = "686ec2" })
+  -- Of each color a tenth is left, on 0.21 for each part.
+  expectEqual("the row while the switch is " .. name, game.readSquares(),
+    "gray: 4f4a36, 3d4a4f, 3f4f3f, 49454f gray, 4f434b, 404149 +0.1")
+  for _, color in ipairs({ "Pink", "Your own color" }) do game.clickSquare(color) end
+  expectEqual("a click while it is " .. name, game.account().beamColor, "violet")
+  expectEqual("the palette while it is " .. name, game.options.palette.isOpen, false)
+  game.pointAt(game.squares()[5].button)
+  expectEqual("the name of a color while it is " .. name, game.options.readTooltip(), "Pink (white)")
+  expectEqual("no edge while it is " .. name, game.squares()[5].edge.color, "0 0 0")
+  game.pointAt(nil)
+  if name == "off" then
+    game.click(NEAR_BEAM)
+    expectEqual("both count again", game.readSquares(),
+      "ffcc00, 4fd0ff, 5cff5c, c79bff white, ff8ad8, 686ec2 +0.1")
+  end
+end
+
+-- "A color of the player's own"
+do
+  local game = openColors({ beamColor = "green" })
+  local palette = game.options.palette
+  local GREEN = "ffcc00, 4fd0ff, 5cff5c white, c79bff, ff8ad8, "
+  local OWN = "ffcc00, " .. OTHERS
+  local function expectColors(name, squares, preview)
+    expectEqual(name, game.readSquares(), squares)
+    expectEqual(name .. ", preview", game.previewColor(), preview)
+  end
+  expectColors("green", GREEN .. "181714 +0.91", "5cff5c")
+  game.takeSounds()
+  game.clickSquare("Your own color")
+  expectEqual("sound of the last square", game.takeSounds(), "on")
+  expectEqual("the palette is open", palette.isOpen, true)
+  expectEqual("the palette begins with the present color",
+    ("%.3f %.3f %.3f"):format(palette.first.r, palette.first.g, palette.first.b), "0.361 1.000 0.361")
+  palette.point(1, 0.5, 0)
+  expectColors("while it is pointed out", OWN .. "ff8000 white +0.1", "ff8000")
+  palette.point(0, 1, 1)
+  expectColors("the next one", OWN .. "00ffff white +0.1", "00ffff")
+  palette.press("Cancel")
+  expectColors("Cancel", GREEN .. "181714 +0.91", "5cff5c")
+  expectEqual("Cancel, saved", game.account().ownBeamColor, nil)
+
+  game.clickSquare("Your own color")
+  palette.point(1, 0.5, 0)
+  game.clickSquare("Pink")
+  expectColors("A click beside the palette", "ffcc00, 4fd0ff, 5cff5c, c79bff, ff8ad8 white, 181714 +0.91", "ff8ad8")
+  expectEqual("A click beside the palette, saved", game.account().ownBeamColor, nil)
+
+  -- "Almost black": (0.0784, 0.1176, 0.6275) has a brightness of 0.145, so 0.357 of white comes to it.
+  game.clickSquare("Your own color")
+  palette.point(20 / 255, 30 / 255, 160 / 255)
+  palette.press("Okay")
+  expectColors("Almost black", OWN .. "686ec2 white +0.1", "686ec2")
+  expectEqual("Almost black, saved", game.account().beamColor .. " " .. game.account().ownBeamColor, "own 686ec2")
+  -- It stays in its square after another one was chosen, and the palette begins with it.
+  game.clickSquare("Gold")
+  expectColors("the own one is kept", "ffcc00 white, " .. OTHERS .. "686ec2 +0.1", "ffcc00")
+  game.clickSquare("Your own color")
+  expectEqual("the palette begins with the own color",
+    ("%.3f %.3f %.3f"):format(palette.first.r, palette.first.g, palette.first.b), "0.408 0.431 0.761")
+  expectColors("the own one counts at once", OWN .. "686ec2 white +0.1", "686ec2")
+
+  -- "Close to gray", also while it is only pointed out
+  palette.point(0.75, 0.8, 0.9)
+  expectColors("Close to gray", OWN .. "bfcce6 white +0.1 (" .. GRAY_NOTE .. ")", "bfcce6")
+  palette.press("Okay")
+  expectColors("Close to gray, kept", OWN .. "bfcce6 white +0.1 (" .. GRAY_NOTE .. ")", "bfcce6")
+  game.clickSquare("Pink")
+  expectEqual("Close to gray, but not chosen", game.note(COLOR), "")
+  game.clickSquare("Your own color")
+  palette.press("Okay")
+  game.click(NEAR_BEAM)
+  expectEqual("Close to gray while the switch is off", game.note(COLOR), "")
+  game.click(NEAR_BEAM)
+  local saved = game.leave()
+  expectEqual("after a login", openGatheringPage(saved).readSquares(), OWN .. "bfcce6 white +0.1 (" .. GRAY_NOTE .. ")")
+
+  -- In a fight too: nothing in the palette is protected.
+  game = openColors()
+  game.fire("PLAYER_REGEN_DISABLED")
+  game.options.isInFight = true
+  game.clickSquare("Your own color")
+  game.options.palette.point(1, 0, 0)
+  game.options.palette.press("Okay")
+  -- Red has a brightness of 0.21, so 0.304 of white comes to it.
+  expectEqual("in a fight", game.account().ownBeamColor, "ff4d4d")
+  expectEqual("in a fight, blocked", game.blocked, 0)
+end
+
+-- "The palette does not open", or tells something else than a color. No error, the color stays, and the others work.
+for _, answer in ipairs({ "nothing", "hidden", "odd", "error" }) do
+  for _, isLater in ipairs({ false, true }) do
+    local at = "a palette that answers " .. answer .. (isLater and " later" or "")
+    local game = openColors({ beamColor = "green", ownBeamColor = "686ec2" })
+    local palette = game.options.palette
+    if not isLater then palette.answer = answer end
+    game.clickSquare("Your own color")
+    if isLater then
+      palette.answer = answer
+      palette.point(1, 0, 0)
+      expectEqual(at .. ", saved", game.account().ownBeamColor, "686ec2")
+      palette.press("Cancel")
+    elseif palette.isOpen then
+      palette.press("Cancel")
+    end
+    expectEqual(at, game.readSquares(), "ffcc00, 4fd0ff, 5cff5c white, c79bff, ff8ad8, 686ec2 +0.1")
+    game.clickSquare("Pink")
+    expectEqual(at .. ", another color", game.previewColor(), "ff8ad8")
+  end
+end
+
+-- "Own color" and "Defaults of all pages": gold, and a white plus as at first
+for name, act in pairs({
+  Defaults = function(game)
+    game.pressPage("Defaults", game.options.gatheringPage)
+    game.boxes.BAGGREGATE_GATHERING_DEFAULTS.press("Reset")
+  end,
+  ["All Settings"] = function(game) game.options.resetAll() end,
+}) do
+  local game = openColors({ beamColor = "own", ownBeamColor = "686ec2" })
+  act(game)
+  expectEqual(name .. ", color", game.account().beamColor, nil)
+  expectEqual(name .. ", own color", game.account().ownBeamColor, nil)
+  expectEqual(name .. ", preview", game.previewColor(), "ffcc00")
+  game.click(NEAR_BEAM)
+  expectEqual(name .. ", squares", game.readSquares(), AT_FIRST_COLORS)
 end
 
 -- The switch "Radar" on the page Gathering. With the map of the game in hand, see hasMap of newGame, only where the

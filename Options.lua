@@ -45,6 +45,12 @@ local FULL_TEXT_X, BEAM_HEAD_Y, BEAM_LINE_Y, BEAM_LINE_HEIGHT = 128, 62, 80, 14
 local RAYS_X, RAYS_TEXT_X, RAYS_Y = 172, 188, 134
 local RADAR_SIGN_X, RADAR_TEXT_X, RADAR_HEAD_Y, RADAR_SIGN_SIZE = 362, 384, 28, 0.72 -- the last of that on the radar
 
+-- The squares for the color of the beam: where the first one stands in its row, what answers to a click, and the
+-- square in that, whose edge and whose thin black line lie in each other
+local SQUARES_LEFT, SQUARE_AREA, SQUARE_WIDTH, LINE_IN_SQUARE, COLOR_IN_SQUARE = 238, 28, 24, 20, 18
+local PLUS_LENGTH, PLUS_WIDTH = 8, 2 -- in the last one
+local COLOR_NOTE_LEFT = 418
+
 local ICONS = "Interface\\Icons\\"
 
 -- The slots of the first preview, from the left. isCounted: whether the item belongs to what is pointed at.
@@ -642,14 +648,139 @@ rowPage:HookScript("OnHide", function()
   ns.stopBagWatch(rowPage)
 end)
 
--- The page Gathering from top to bottom
+-- The page Gathering
+
+-- Each color as red, green, blue
+local SQUARE_EDGES = { chosen = { 1, 1, 1 }, chosenGray = { 0.54, 0.54, 0.54 }, pointed = { 0.79, 0.73, 0.56 } }
+local NO_COLOR, BLACK = { 0.094, 0.09, 0.078 }, { 0, 0, 0 } -- the first: of the last square until a color is picked
+
+local function isPart(value) -- of a color
+  return type(value) == "number" and not issecretvalue(value) and value >= 0 and value <= 1
+end
+
+-- Opens the game's palette for a color of the player's own. The game takes a click outside of it as Cancel, before
+-- whatever was clicked hears of it. So nothing here has to end it.
+local function pickBeamColor()
+  local bringBack = ns.noteBeamColor()
+  local function cancel()
+    bringBack()
+    ns.drawOptions()
+  end
+  local function take() -- comes for every color that is pointed out, for the first one too, and with "Okay"
+    local isDone, red, green, blue = pcall(ColorPickerFrame.GetColorRGB, ColorPickerFrame)
+    if isDone and isPart(red) and isPart(green) and isPart(blue) then
+      ns.setBeamColor("own", red, green, blue)
+      ns.drawOptions()
+    end
+  end
+  local red, green, blue = ns.readBeamColor("own")
+  if not red then red, green, blue = ns.readBeamColor(ns.getBeamColor()) end
+  local isOpen = pcall(function()
+    ColorPickerFrame:SetupColorPickerAndShow({ r = red, g = green, b = blue, hasOpacity = false, swatchFunc = take,
+      cancelFunc = cancel })
+  end)
+  if not isOpen then cancel() end
+end
+
+-- Returns one of the squares, with draw, which gets whether it is the chosen one and whether all are gray.
+-- color: from ns.BEAM_COLORS
+local function createSquare(row, color)
+  local square = CreateFrame("Button", nil, row)
+  square:SetSize(SQUARE_AREA, ROW_HEIGHT)
+  square:SetMotionScriptsWhileDisabled(true) -- so that its name can be read while it is gray
+
+  local function addPart(layer, width, height)
+    local part = square:CreateTexture(nil, layer)
+    part:SetSize(width, height)
+    part:SetPoint("CENTER", square, "CENTER", 0, 0)
+    return part
+  end
+  local edge = addPart("BACKGROUND", SQUARE_WIDTH, SQUARE_WIDTH)
+  addPart("BORDER", LINE_IN_SQUARE, LINE_IN_SQUARE):SetColorTexture(0, 0, 0)
+  local inside = addPart("ARTWORK", COLOR_IN_SQUARE, COLOR_IN_SQUARE)
+  local plus = color.key == "own" and { addPart("OVERLAY", PLUS_WIDTH, PLUS_LENGTH),
+    addPart("OVERLAY", PLUS_LENGTH, PLUS_WIDTH) } or {}
+
+  local isPointed, isChosen, isGray = false, false, false
+  local function drawEdge()
+    local tint = isChosen and (isGray and SQUARE_EDGES.chosenGray or SQUARE_EDGES.chosen)
+      or isPointed and not isGray and SQUARE_EDGES.pointed or BLACK
+    edge:SetColorTexture(unpack(tint))
+  end
+  function square.draw(isChosenNow, isGrayNow)
+    isChosen, isGray = isChosenNow, isGrayNow
+    square:SetEnabled(not isGray)
+    drawEdge()
+    local tint = { ns.readBeamColor(color.key) }
+    local hasColor = tint[1] ~= nil
+    if not hasColor then tint = NO_COLOR end
+    local red, green, blue = unpack(tint)
+    if isGray then red, green, blue = 0.21 + red * 0.1, 0.21 + green * 0.1, 0.21 + blue * 0.1 end
+    inside:SetColorTexture(red, green, blue)
+    for _, bar in ipairs(plus) do
+      local brightness = hasColor and 0.1 or isGray and 0.54 or 0.91
+      bar:SetColorTexture(brightness, brightness, brightness)
+    end
+  end
+
+  square:SetScript("OnClick", function()
+    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+    if color.key == "own" then return pickBeamColor() end
+    ns.setBeamColor(color.key)
+    ns.drawOptions()
+  end)
+  square:HookScript("OnEnter", function()
+    isPointed = true
+    drawEdge()
+    row.strip:Show()
+    SettingsTooltip:SetOwner(square, "ANCHOR_TOP")
+    Settings.InitTooltip(color.name)
+    SettingsTooltip:Show()
+  end)
+  local function leave()
+    isPointed = false
+    drawEdge()
+    row.strip:Hide()
+    SettingsTooltip:Hide()
+  end
+  square:HookScript("OnLeave", leave)
+  square:HookScript("OnHide", leave)
+  return square
+end
+
+-- A setting with a square for each color of the beam.
+-- read: returns whether the player cannot choose now. Then the row is gray, but the chosen square still has its edge.
+local function addColors(page, name, explanation, read)
+  local row = addSetting(page, name, explanation, true)
+  local squares = {}
+  for index, color in ipairs(ns.BEAM_COLORS) do
+    squares[index] = createSquare(row, color)
+    squares[index]:SetPoint("TOPLEFT", row, "TOPLEFT", SQUARES_LEFT + (index - 1) * SQUARE_AREA, 0)
+  end
+  local note = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  note:SetPoint("LEFT", row, "LEFT", COLOR_NOTE_LEFT, 0)
+  note:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+  note:SetJustifyH("LEFT")
+
+  table.insert(page.drawers, function()
+    local isGray, chosen = read(), ns.getBeamColor()
+    local tint = isGray and GRAY_FONT_COLOR or NORMAL_FONT_COLOR
+    row.label:SetTextColor(tint.r, tint.g, tint.b)
+    for index, color in ipairs(ns.BEAM_COLORS) do squares[index].draw(color.key == chosen, isGray) end
+    local _, _, _, isNearGray = ns.readBeamColor(chosen)
+    note:SetText(isNearGray and not isGray and "Close to the gray of what is too hard." or "")
+  end)
+end
+
+-- Its rows from top to bottom
 
 local GATHERING_PAGE = "Gathering"
 local gatheringPage = createPage(GATHERING_PAGE, "BAGGREGATE_GATHERING_DEFAULTS",
-  "The beam and the radar are turned off. Your places are kept.",
+  "The beam and the radar are turned off, and the beam is gold again. Your places are kept.",
   function()
     ns.switchNearBeam(false)
     ns.switchRadar(false)
+    ns.setBeamColor()
   end)
 
 -- What the signs of the radar mean, from top to bottom
@@ -659,11 +790,15 @@ local RADAR_SIGNS = {
   { y = 100, hasRing = false, hasDot = true, text = "There now, at a place new to you" },
 }
 
--- What beam and radar look like and what it means. Nothing in it moves or changes.
+-- What beam and radar look like and what it means. Nothing in it moves, and only the color of the beam changes.
 local function addGatheringPreview()
   local box = addWideBox(gatheringPage, BEAM_BOX_HEIGHT)
-  ns.createFullSample(box):SetPoint("CENTER", box, "TOPLEFT", FULL_BEAM_X, -FULL_BEAM_Y)
-  ns.createRaysSample(box):SetPoint("CENTER", box, "TOPLEFT", RAYS_X, -RAYS_Y)
+  local beam, paintBeam = ns.createFullSample(box)
+  beam:SetPoint("CENTER", box, "TOPLEFT", FULL_BEAM_X, -FULL_BEAM_Y)
+  local rays, paintRays = ns.createRaysSample(box)
+  rays:SetPoint("CENTER", box, "TOPLEFT", RAYS_X, -RAYS_Y)
+  table.insert(gatheringPage.drawers, paintBeam)
+  table.insert(gatheringPage.drawers, paintRays)
 
   local function addText(font, x, y, text)
     local fontString = box:CreateFontString(nil, "OVERLAY", font)
@@ -724,6 +859,11 @@ addSwitch(gatheringPage, "Herbs and ore nearby",
     return ns.isNearBeamOn(), NEAR_BEAM_NOTES[state], state == "noSkill"
   end,
   ns.switchNearBeam)
+addColors(gatheringPage, "Beam color",
+  "Changes the color of the beam, its sign and its rays. Gray light with a lock still means that your skill is too "
+    .. "low.\n\n"
+    .. "The last square opens a palette for a color of your own. One that is too dark is made lighter.",
+  function() return not ns.isNearBeamOn() or ns.getNearBeamState() == "noSkill" end)
 addSwitch(gatheringPage, "Radar",
   "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is something "
     .. "that is there now. Up is where your character looks.\n\n"

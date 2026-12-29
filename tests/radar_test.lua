@@ -220,12 +220,15 @@ for _, screen in ipairs({ { 1, 1 }, { 0.64, 1 }, { 768 / 1440, 1 }, { 1, 2 }, { 
   end
 end
 
-do -- A ring with its rays: 32 wide, and eight of them every 45 degrees, each as a black and a white picture
-  local game = openRadar({ places = { { "herb", 176589, 0, -100 } } })
-  local lines = {}
+-- A ring with its rays: 32 wide, and eight of them every 45 degrees, each as a black and a white picture. The color
+-- that the player has chosen for the beam reaches neither them nor the sign.
+for _, saved in ipairs({ {}, { beamColor = "pink" }, { beamColor = "own", ownBeamColor = "00ffff" } }) do
+  local game = openRadar({ places = { { "herb", 176589, 0, -100 } }, saved = saved })
+  local lines, sign = {}, {}
   local middle = 100 * OUTSIDE
   for _, part in ipairs(listSeen(game)) do
     local object = part.object
+    if object.file == CIRCLE and object.layer == "OVERLAY" then table.insert(sign, object.tint) end
     if object.file == RING then
       expectEqual("size of the ring", ("%.1f %.1f"):format(part.width, part.height), "32.0 32.0")
       expectEqual("color of the ring", object.tint, nil) -- it has its own
@@ -246,6 +249,7 @@ do -- A ring with its rays: 32 wide, and eight of them every 45 degrees, each as
     table.insert(expected, ("%03d: 16.0 wide, 24.0 long, 0 0 0 0.5, 1"):format(angle))
   end
   expectEqual("the rays", table.concat(lines, "\n"), table.concat(expected, "\n"))
+  expectEqual("the colors of the sign", table.concat(sign, ", "), "0 0 0 0.75, 1 0.82 0, 0.043 0.039 0.031")
 end
 
 do -- Our parts fade in, and go at once. Nothing makes a sound or says anything.

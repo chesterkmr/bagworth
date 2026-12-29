@@ -753,6 +753,92 @@ do
   expectHeard("an error after a refusal, later", game, false)
 end
 
+-- "The color of the beam". Which parts take it, and which keep their own
+
+-- What stands on the node, as a list with each part and its colors. Takes the color out, and returns how many had it.
+local function listColors(game, color)
+  local parts, colored = {}, 0
+  for index, part in ipairs(game.listSeen()) do
+    local object = part.object
+    local tint = object.tint or object.gradient or object.color or "no tint"
+    if (tint .. " "):find(color .. " ", 1, true) == 1 then
+      tint, colored = "the color" .. tint:sub(#color + 1), colored + 1
+    end
+    parts[index] = ("%s %s %s %s"):format(tostring(object.file or object.atlas or object.text or "strip"), tint,
+      tostring(object.textColor), object.font or "")
+  end
+  return table.concat(parts, "\n"), colored
+end
+local COLORS = {
+  gold = "1 0.82 0", skyBlue = table.concat({ 0x4f / 255, 0xd0 / 255, 1 }, " "),
+  green = table.concat({ 0x5c / 255, 1, 0x5c / 255 }, " "), violet = table.concat({ 0xc7 / 255, 0x9b / 255, 1 }, " "),
+  pink = table.concat({ 1, 0x8a / 255, 0xd8 / 255 }, " "),
+}
+do
+  local RANKS = { [HERBALISM] = { 300, 375 }, [MINING] = { 60, 75 } }
+  local game = start()
+  see(game, LOTUS, RANKS)
+  local asGold, count = listColors(game, COLORS.gold)
+  expectEqual("Nothing chosen: parts with the color, 1 column, 4 rays and 1 ring", count, 6)
+  expectEqual("Nothing chosen, key", game.ns.getBeamColor(), "gold")
+  for _ = 1, 2 do
+    for key, color in pairs(COLORS) do
+      -- "Another color beside a beam": at once, and nothing moves because of it
+      see(game, LOTUS)
+      game.ns.setBeamColor(key)
+      local parts, colored = listColors(game, color)
+      expectEqual(key .. ", all parts", parts, asGold)
+      expectEqual(key .. ", parts with the color", colored, 6)
+      expectEqual(key .. ", nothing moves", readMotion(game), "")
+      expectEqual(key .. ", what is there", read(game), "Black Lotus, 4 rays; Herbalism 300, needs 300, orange")
+      see(game, LOTUS)
+      expectEqual(key .. ", the next beam", (listColors(game, color)), asGold)
+      -- "Too hard": the gray is the same with every color, and the next one that can be gathered has it.
+      expectEqual(key .. ", too hard", see(game, TIN), "Tin Vein; Needs Mining 65, you have 60, gray")
+      expectEqual(key .. ", parts of a gray beam with the color", select(2, listColors(game, color)), 0)
+      game.ns.setBeamColor("pink")
+      expectEqual("chosen beside a gray beam", read(game), "Tin Vein; Needs Mining 65, you have 60, gray")
+      see(game, COPPER)
+      expectEqual("the next one after a gray one", select(2, listColors(game, COLORS.pink)), 2)
+    end
+  end
+
+  -- An own color, and what is not one. A beam that cannot read what is saved is gold.
+  game.ns.setBeamColor("own", 0, 1, 1)
+  see(game, COPPER)
+  expectEqual("an own color", select(2, listColors(game, "0 1 1")), 2)
+  expectEqual("an own color, saved", game.getSaved().ownBeamColor, "00ffff")
+  for _, case in ipairs({
+    { nil }, { "gold" }, { "blue" }, { "" }, { 5 }, { true }, { {} }, { "own", nil }, { "own", "" }, { "own", "4fd0f" },
+    { "own", "4fd0ff0" }, { "own", "4fd0fg" }, { "own", 123456 }, { "own", {} }, { "own", "#4fd0ff" },
+    { "own", "4FD0FF", COLORS.skyBlue }, { "skyBlue", {}, COLORS.skyBlue },
+  }) do
+    local disk = world.newDisk()
+    disk.saved = { nearBeam = true, beamColor = case[1], ownBeamColor = case[2] }
+    local other = login(disk)
+    other.pass(6)
+    local name = ("saved color %s, own one %s"):format(tostring(case[1]), tostring(case[2]))
+    expectEqual(name, see(other, LOTUS), "Black Lotus, 4 rays")
+    expectEqual(name .. ", parts with the color", select(2, listColors(other, case[3] or COLORS.gold)), 6)
+    other.logout()
+    expectEqual(name .. ", is it left alone", type(disk.saved.beamColor), type(case[1]))
+  end
+
+  -- Forgetting: gold, and the own color is gone. Choosing gold keeps it.
+  game.ns.setBeamColor("gold")
+  expectEqual("gold keeps the own color", game.getSaved().ownBeamColor, "00ffff")
+  expectEqual("gold is saved as nothing", game.getSaved().beamColor, nil)
+  game.ns.setBeamColor()
+  expectEqual("forgotten", game.getSaved().ownBeamColor, nil)
+  -- With the switch off and before the first beam it can be chosen too.
+  local early = login(world.newDisk())
+  early.ns.setBeamColor("green")
+  early.pass(6)
+  early.ns.switchNearBeam(true)
+  see(early, COPPER)
+  expectEqual("chosen before the first beam", select(2, listColors(early, COLORS.green)), 2)
+end
+
 do -- The beam takes no mouse, and the text follows the Text Size while it is there.
   local game = start()
   game.pick(MAGEROYAL)
@@ -866,8 +952,9 @@ do
     expectEqual(name .. ", other parts", count, 0)
   end
 
-  local full = game.ns.createFullSample(box)
+  local full, paintFull = game.ns.createFullSample(box)
   full:SetPoint("CENTER", box, "TOPLEFT", 62, -142)
+  paintFull()
   expectParts("full beam on the page", full, { -- the column from 8.6 to 142
     ["Beam 0 0 0 0.55"] = "62.00 75.30 19.78 133.40", ["Beam 1 0.82 0 0.95"] = "62.00 75.30 11.04 133.40",
     ["Beam 1 1 1 0.95"] = "62.00 75.30 4.60 133.40",
@@ -877,8 +964,9 @@ do
     ["Mobile-Mining "] = "62.00 76.00 12.67 12.67",
   })
 
-  local sample = game.ns.createRaysSample(box)
+  local sample, paintSample = game.ns.createRaysSample(box)
   sample:SetPoint("CENTER", box, "TOPLEFT", 172, -134)
+  paintSample()
   local expected = {
     ["TempPortraitAlphaMask 0 0 0 0.75"] = "172.00 134.00 9.98 9.98",
     ["TempPortraitAlphaMask 1 0.82 0"] = "172.00 134.00 9.00 9.00",

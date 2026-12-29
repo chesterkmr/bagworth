@@ -1,6 +1,6 @@
 -- Run from the repo root: luajit tests/beam_rules_test.lua
--- Loads BeamRules.lua the way the game does and checks what the beam says about the skill. Limits, words and colors are
--- written out here from the build-sheet.md of add-skill-to-beam.
+-- Loads BeamRules.lua the way the game does and checks what the beam says about the skill, and how a color that is too
+-- dark is made lighter. Limits, words and colors are written out here from the build-sheet.md of add-skill-to-beam.
 
 local ns = {}
 assert(loadfile("BeamRules.lua"))("Baggregate", ns)
@@ -72,5 +72,43 @@ expectEqual("own skill not known", ns.judgeSkill("ore", 1, nil), nil)
 expectEqual("neither known", ns.judgeSkill("ore", nil, nil), nil)
 expectEqual("the name of the skill in another language", ns.judgeSkill("herb", 70,
   { name = "Kräuterkunde", rank = 65, total = 66, isAtMaximum = false }), "Needs Kräuterkunde 70, you have 66")
+
+-- The colors. brightness = 0.21 red + 0.72 green + 0.07 blue, and none has less than 0.45.
+
+local function getBrightness(red, green, blue) return 0.21 * red + 0.72 * green + 0.07 * blue end
+
+for name, color in pairs({
+  Gold = { 1, 0.82, 0 }, ["Sky blue"] = { 0x4f / 255, 0xd0 / 255, 1 }, Green = { 0x5c / 255, 1, 0x5c / 255 },
+  Violet = { 0xc7 / 255, 0x9b / 255, 1 }, Pink = { 1, 0x8a / 255, 0xd8 / 255 },
+}) do
+  local red, green, blue, isNearGray = ns.fitColor(unpack(color))
+  assert(red == color[1] and green == color[2] and blue == color[3], name .. " is changed")
+  expectEqual(name .. " is close to gray", isNearGray, false)
+end
+for name, case in pairs({
+  black = { 0, 0, 0, isNearGray = true }, ["dark blue"] = { 0.08, 0.12, 0.63, isNearGray = false },
+  ["dark red"] = { 0.5, 0, 0, isNearGray = false }, ["dark gray"] = { 0.3, 0.3, 0.3, isNearGray = true },
+  ["pure blue"] = { 0, 0, 1, isNearGray = false },
+}) do
+  local red, green, blue, isNearGray = ns.fitColor(unpack(case))
+  assert(math.abs(getBrightness(red, green, blue) - 0.45) < 1e-9, name .. " has another brightness than 0.45")
+  assert(red >= case[1] and green >= case[2] and blue >= case[3] and math.max(red, green, blue) <= 1,
+    name .. " got darker, or more than white")
+  expectEqual(name .. " is close to gray", isNearGray, case.isNearGray)
+  -- The kind of color stays: its largest part is still the largest.
+  if case[1] > case[3] then assert(red > blue) elseif case[3] > case[1] then assert(blue > red) end
+end
+expectEqual("black turns into", ("%.2f %.2f %.2f"):format(ns.fitColor(0, 0, 0)), "0.45 0.45 0.45")
+expectEqual("white stays", table.concat({ ns.fitColor(1, 1, 1) }, " ", 1, 3), "1 1 1")
+for _, case in ipairs({ -- the largest part less the smallest: 0.2 is a color, and less than that is close to gray
+  { 0.7, 0.7, 0.7, true }, { 0.75, 0.8, 0.9, true }, { 1, 0.81, 0.81, true }, { 1, 0.79, 0.79, false },
+  { 0.5, 0.75, 0.75, false },
+}) do
+  local _, _, _, isNearGray = ns.fitColor(case[1], case[2], case[3])
+  expectEqual(("%g %g %g is close to gray"):format(unpack(case)), isNearGray, case[4])
+end
+-- At the limit nothing changes, and just below it hardly anything
+local GRAY = { ns.fitColor(0.45, 0.45, 0.45) }
+expectEqual("0.45 stays", GRAY[1] .. " " .. GRAY[2] .. " " .. GRAY[3], "0.45 0.45 0.45")
 
 print("beam_rules_test: ok")

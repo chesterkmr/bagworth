@@ -1,4 +1,5 @@
--- The rules of the light beam: what its second line says about the skill, and whether a node is too hard.
+-- The rules of the light beam: what its second line says about the skill, whether a node is too hard, and which colors
+-- it can have.
 -- Pure Lua: no WoW globals here, so that all of it can be tested outside the game.
 
 local _, ns = ...
@@ -29,4 +30,20 @@ function ns.judgeSkill(kind, needed, skill)
     color = YELLOW
   end
   return ("%s %d, needs %d"):format(skill.name, skill.total, needed), false, color
+end
+
+-- The color. Each part is from 0 to 1.
+
+local LEAST_BRIGHTNESS = 0.45
+local LEAST_COLOR = 0.2 -- below it a color looks like the gray of what is too hard
+
+-- Mixes a color that is too dark with white, just enough for a light.
+-- Returns red, green and blue, and whether the result is close to gray.
+function ns.fitColor(red, green, blue)
+  local brightness = 0.21 * red + 0.72 * green + 0.07 * blue
+  if brightness < LEAST_BRIGHTNESS then
+    local white = (LEAST_BRIGHTNESS - brightness) / (1 - brightness)
+    red, green, blue = red + (1 - red) * white, green + (1 - green) * white, blue + (1 - blue) * white
+  end
+  return red, green, blue, math.max(red, green, blue) - math.min(red, green, blue) < LEAST_COLOR
 end

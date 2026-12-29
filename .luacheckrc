@@ -51,6 +51,7 @@ read_globals = {
   "CANCEL",
   "ChatFrameUtil",
   "ColorManager",
+  "ColorPickerFrame",
   "ContainerFrame1",
   "ContainerFrameCombinedBags",
   "COPPER_PER_GOLD",

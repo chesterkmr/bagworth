@@ -4,6 +4,7 @@
 -- and below the name can stand what the skill means for the node. Also a small beam and the rays as they stand on the
 -- page Gathering of the options, where nothing of them moves, and for the radar its sign and the rays around a place.
 -- What gets a beam and when is decided in NearBeam.lua. This file only asks the game for frames and for the time.
+-- The color of the beam, which the player chooses on that page, is read and written only here.
 --
 -- The full beam hangs on a nameplate of the game. Never ask the plate, the beam on it or any part of the beam for an
 -- edge, a size or a place, because the game raises an error there (see "Nodes and nameplates" in forever-api.md). So
@@ -79,8 +80,48 @@ local ALMOST_NOTHING = 0.01 -- of its height, from which the column grows
 local AT_ONCE = 0.01 -- seconds
 
 local fullBeam -- made when it is needed for the first time
+-- The colors that the player can choose from, in the order of the page. What is saved is the key, and nothing for the
+-- first one, which is the game's gold. "own" is the color that the player has picked, once there is one.
+ns.BEAM_COLORS = {
+  { key = "gold", name = "Gold" }, { key = "skyBlue", name = "Sky blue", digits = "4fd0ff" },
+  { key = "green", name = "Green", digits = "5cff5c" }, { key = "violet", name = "Violet", digits = "c79bff" },
+  { key = "pink", name = "Pink", digits = "ff8ad8" }, { key = "own", name = "Your own color" },
+}
+
 local rulers = {} -- [font] = a text that is never seen, for measuring
 local openedAt -- when the rays of the beam opened last, nil for not yet since the login
+
+-- digits: six of them, as in "4fd0ff", from the list above or saved
+-- Returns red, green and blue, and whether that is close to gray. nil for anything else.
+local function readDigits(digits)
+  if type(digits) ~= "string" then return end
+  local red, green, blue = digits:match("^(%x%x)(%x%x)(%x%x)$")
+  if not red then return end
+  red, green, blue = tonumber(red, 16) / 255, tonumber(green, 16) / 255, tonumber(blue, 16) / 255
+  local _, _, _, isNearGray = ns.fitColor(red, green, blue) -- it is light enough already
+  return red, green, blue, isNearGray
+end
+
+-- key: of a color in the list. Returns red, green and blue, and whether that is close to gray. nil for the player's own
+-- one while there is none, and for a key that is not in the list.
+function ns.readBeamColor(key)
+  if key == "own" then return readDigits(BaggregateDB.ownBeamColor) end
+  if key == "gold" then return NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b, false end
+  for _, color in ipairs(ns.BEAM_COLORS) do
+    if color.key == key then return readDigits(color.digits) end
+  end
+end
+
+-- Returns the key of the color that counts. Whatever was saved and cannot be read counts as gold.
+function ns.getBeamColor()
+  return ns.readBeamColor(BaggregateDB.beamColor) and BaggregateDB.beamColor or "gold"
+end
+
+-- The color that counts, for paintLight
+local function getColor()
+  local red, green, blue = ns.readBeamColor(ns.getBeamColor())
+  return { r = red, g = green, b = blue }
+end
 
 local function createFrame(parent)
   local frame = CreateFrame("Frame", nil, parent)
@@ -179,8 +220,8 @@ local function openStar(star, isAfterFight)
   end
 end
 
--- Returns a sign with the picture of a kind in its field picture and its gold ring in the field ring.
--- sizes: BEAM_SIGN or RADAR_SIGN
+-- Returns a sign with the picture of a kind in its field picture and its ring, which is gold at first, in the field
+-- ring. sizes: BEAM_SIGN or RADAR_SIGN
 local function createSign(parent, sizes)
   local edge, gold, disc, picture = unpack(sizes)
   local sign = createFrame(parent)
@@ -320,7 +361,7 @@ end
 -- Gives light, rays and sign the color of the beam, or the gray of what is too hard.
 local function paintBeam(beam)
   local isTooHard = beam.isTooHard
-  local color = isTooHard and GRAY or NORMAL_FONT_COLOR
+  local color = isTooHard and GRAY or getColor()
   paintLight(beam.column.light, isTooHard and HARD_COLUMN or COLUMN, color)
   paintStar(beam.star, isTooHard and HARD_RAY or RAY, color)
   beam.sign.ring:SetVertexColor(color.r, color.g, color.b)
@@ -386,6 +427,29 @@ function ns.hideFullBeam()
   fullBeam:SetParent(UIParent)
 end
 
+-- Chooses the color of the beam. A beam that is there has it at once. For the page of the options call ns.drawOptions.
+-- key: of a color in the list, or nil for gold, and to forget the player's own color
+-- red, green, blue: only for "own", the color that the player has picked. A dark one is made lighter.
+function ns.setBeamColor(key, red, green, blue)
+  if red then
+    red, green, blue = ns.fitColor(red, green, blue)
+    BaggregateDB.ownBeamColor = ("%02x%02x%02x"):format(red * 255 + 0.5, green * 255 + 0.5, blue * 255 + 0.5)
+  elseif not key then
+    BaggregateDB.ownBeamColor = nil
+  end
+  BaggregateDB.beamColor = key ~= "gold" and key or nil
+  if fullBeam then paintBeam(fullBeam) end
+end
+
+-- Returns a function that brings back what is chosen and what the player's own color is now.
+function ns.noteBeamColor()
+  local key, digits = BaggregateDB.beamColor, BaggregateDB.ownBeamColor
+  return function()
+    BaggregateDB.ownBeamColor = digits
+    ns.setBeamColor(key or "gold")
+  end
+end
+
 -- For the radar. Its parts keep to the level of their parent, as those of the beam do.
 
 -- Returns a sign like that of the beam, and drawKind, which gives it the picture of a kind.
@@ -403,7 +467,8 @@ function ns.createPlaceRays(parent)
   return star
 end
 
--- For the options. Each returns a frame whose middle counts for its place, and neither ever moves nor changes.
+-- For the options. Each returns a frame whose middle counts for its place, and a function that gives it the color of
+-- the beam: it has none before that. Neither ever moves.
 
 -- Not with createFrame: on the level of the box around it, the ground of that box could lie over the sample.
 local function createSample(parent)
@@ -416,7 +481,6 @@ end
 function ns.createFullSample(parent)
   local sample = createSample(parent)
   local column = createColumn(sample)
-  paintLight(column.light, COLUMN, NORMAL_FONT_COLOR)
   column:SetScale(SAMPLE_COLUMN_SCALE)
   column:SetHeight(COLUMN_TOP + COLUMN_FOOT.ore)
   column:SetPoint("BOTTOM", sample, "CENTER", 0, 0)
@@ -424,7 +488,11 @@ function ns.createFullSample(parent)
   sign:SetScale(scale)
   sign:SetPoint("CENTER", sample, "CENTER", 0, SAMPLE_SIGN_ABOVE_FOOT / scale)
   sign.picture:SetAtlas(PICTURES.ore)
-  return sample
+  return sample, function()
+    local color = getColor()
+    paintLight(column.light, COLUMN, color)
+    sign.ring:SetVertexColor(color.r, color.g, color.b)
+  end
 end
 
 -- A small sign with rays on all sides
@@ -433,10 +501,13 @@ function ns.createRaysSample(parent)
   local star = createStar(sample, #ALL_ANGLES, "BACKGROUND", RAY)
   star:SetPoint("CENTER", sample, "CENTER", 0, 0)
   drawStar(star, ALL_ANGLES, SAMPLE_RAY_LENGTH, SAMPLE_RAY_WIDTH, 0)
-  paintStar(star, RAY, NORMAL_FONT_COLOR)
   local sign = createSign(sample, RADAR_SIGN)
   sign:SetPoint("CENTER", sample, "CENTER", 0, 0)
   sign:SetScale(SAMPLE_SIGN_SIZE / RADAR_SIGN[2])
   sign.picture:SetAtlas(PICTURES.herb)
-  return sample
+  return sample, function()
+    local color = getColor()
+    paintStar(star, RAY, color)
+    sign.ring:SetVertexColor(color.r, color.g, color.b)
+  end
 end
