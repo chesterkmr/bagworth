@@ -5,7 +5,7 @@ Remembers where the player has gathered herbs, ore and fish from pools, so that 
 ## ADDED Requirements
 
 ### Requirement: Places come from own gathering
-Every herb and every ore vein that the player gathers in the open world SHALL be remembered with its kind, its name and the spot where the character stood, for all characters of the account, also while both switches are off. It SHALL work in every language of the game. Skinned animals, herbs and ore out of corpses, chests and other objects SHALL NOT be remembered, and nothing in dungeons, raids and battlegrounds.
+Every herb and every ore vein that the player gathers in the open world SHALL be remembered with its kind, its name and the spot where the character stood, for all characters of the account, also while both switches are off. It SHALL work in every language of the game. Gathering SHALL go on to count if the player meanwhile presses another key or clicks another herb, and the game refuses that. Skinned animals, herbs and ore out of corpses, chests and other objects SHALL NOT be remembered, and nothing in dungeons, raids and battlegrounds.
 
 #### Scenario: Switches off
 - **WHEN** both switches are off, and the player picks a Peacebloom
@@ -22,6 +22,14 @@ Every herb and every ore vein that the player gathers in the open world SHALL be
 #### Scenario: Clicking twice
 - **WHEN** the player clicks a herb again while the character is gathering it
 - **THEN** the place is remembered
+
+#### Scenario: Another key meanwhile
+- **WHEN** the player presses the key of a spell while the character is gathering a herb, and the game refuses the spell
+- **THEN** the place is remembered
+
+#### Scenario: Another spell instead
+- **WHEN** the player starts to gather, casts another spell instead and opens a chest
+- **THEN** nothing is remembered
 
 #### Scenario: Skinning
 - **WHEN** the player skins a wolf beside a herb
@@ -62,11 +70,15 @@ Two of one kind and name within 10 yards SHALL be one place. Gathering there aga
 - **THEN** there is still one place, with the new name
 
 ### Requirement: The list has an end and survives damage
-At most 5,000 places SHALL be kept. With one more, the one that was not gathered for the longest time SHALL go. A damaged entry SHALL be dropped without touching the others and without an error.
+At most 5,000 places SHALL be kept. With one more, the one that was not gathered for the longest time SHALL go. A saved list that is longer SHALL be cut at the login in the same way. A damaged entry SHALL be dropped without touching the others and without an error.
 
 #### Scenario: Full list
 - **WHEN** 5,000 places are remembered, and a new one is gathered
 - **THEN** 5,000 are remembered, with the new one
+
+#### Scenario: Too long a list
+- **WHEN** the saved list holds 6,000 places at a login
+- **THEN** the 5,000 that were gathered last are remembered
 
 #### Scenario: Damaged entry
 - **WHEN** one entry of the saved list cannot be read

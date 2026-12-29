@@ -6,7 +6,7 @@ The owner on 2026-12-28: "sometimes its hard to see resources in wow forever, su
 
 ## What Changes
 
-All of it is built, in groups 1 to 10 of the tasks.
+All of it is built, in groups 1 to 11 of the tasks, and reviewed. Only the owner's looks in the game are open.
 
 - **A full beam on the herb or vein right by you,** up to about 15 yards away, also the first of its kind and in every language.
 - **Places are remembered by themselves,** for all characters together, from the first herb on.
@@ -45,7 +45,7 @@ The order in the proposal of `split-sessions-at-dungeons` stays, and **this chan
 
 - New: `Gathering.lua`, `Nodes.lua`, `RadarRules.lua`, `Beams.lua`, `NearBeam.lua`, `RadarMap.lua`, `Radar.lua`, `Bindings.xml`, three pictures in `images/`, `tools/draw_beams.lua`, and the tests for them.
 - Changed: `Options.lua` with a third page, one word in the command in `UI.lua`, `Baggregate.toc`, `.luacheckrc`, `tests/toc_test.lua` and `tests/options_test.lua`.
-- Saved for the account: both switches, the places, and the player's own values of the four settings. For the character: what of the minimap still has to go back.
+- Saved for the account: both switches, the places, the player's own values of the four settings, and that of the setting for a turning minimap. For the character: the player's own zooms of the minimap until they are back, and that the radar was open once.
 - New files need a restart of the game. `/reload` is not enough after this update.
 - CLAUDE.md, the skills, `CREDITS.md` and `openspec/open-points.md`.
 
@@ -55,31 +55,31 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 
 **The radar: what the player loses or is not told**
 
-1. **While the radar is open, there is no minimap in the corner,** so no ground, no roads, and no tooltips on its dots. With it go the coordinates, the eye of the group finder and the buttons that other addons have put around the map. The tooltip of the switch tells of the first two, and nothing of the rest.
-2. **With an addon that keeps the minimap in another place or shape, the radar never opens.** The page says "Waiting. Another addon is using the minimap." The same line stands there if the player has hidden the minimap with the game's own key, because the addon cannot tell the two apart. **If another addon moves or resizes the minimap again at once when the radar takes it, the radar stays closed until the next login or `/reload`,** also if that addon is told to stop meanwhile. If another one takes the minimap while the radar is open, our rings stay for up to a second.
+1. **While the radar is open, there is no minimap in the corner,** so no ground, no roads, and no tooltips on its dots. With it go the coordinates, the eye of the group finder and the buttons that other addons have put around the map. The dial for day and night stays alone in the corner. The tooltip of the switch tells of the minimap, the tooltips, the coordinates and the eye, and nothing of the rest.
+2. **With an addon that keeps the minimap in another place or shape, the radar never opens.** The page says "Waiting. Another addon is using the minimap." The same line stands there if the player has hidden the minimap with the game's own key, because the addon cannot tell the two apart. **If another addon moves or resizes the minimap again at once when the radar takes it, the radar stays closed until the next login or `/reload`,** also if that addon is told to stop meanwhile. Page and chat say that `/reload` helps. If another one takes the minimap while the radar is open, our rings stay for up to a second.
 3. **Parts of other addons that hang on the map without belonging to it** go to the middle of the screen with it and stay visible there. Nothing says so.
 4. **Not every dot is a herb or a vein.** Quests, group members and town services are dots of the game too. Only the colored areas of quests are switched off while the radar is open.
 5. **If another addon had switched these areas off for good, they are on again after the radar was open.** In the game's own menu they cannot be switched off.
-6. **After a crash with the radar open** the minimap is in its corner again, but zoomed out, and the player's own zoom is lost. If it was the session in which the radar was turned on for the first time, the areas of quests are missing on the map until the radar was open once more, or until "Uncheck All" in the game's tracking menu. Nothing says so.
-7. **If the game refuses to move the map at the start of a fight, there is no minimap in that fight.** It is invisible then and lets every click through. By what was measured this happens only if another addon has hung something protected on the map in the meantime. In the same way the small minimap can go on turning until the fight is over, if the button with the name of the zone is protected. Nothing says so.
-8. **After an error in the radar it stays closed until `/reload` or the next login.** Only the game's own window for errors shows it, if the player has that switched on.
-9. **The radar can be closed without page or chat saying why:** while the character is dead, during a loading screen and for 3 seconds after it, in Edit Mode, with the interface for gamepads, with which it never opens, if another addon has hung something protected on the minimap, and if the game has laid another map over it. **If the game does not tell the zone, the key gives a wrong reason:** the line about towns, dungeons and battlegrounds.
+6. **After a crash with the radar open** the minimap is in its corner again, but zoomed out, and the player's own zoom is lost. The areas of quests come back by themselves, but not if it was the very first session with the radar on that character and the radar is off at the next login. Then they are missing on the map until the radar was open once more, or until "Uncheck All" in the game's tracking menu. Nothing says so.
+7. **If the game refuses to move the map at the start of a fight, there is no minimap in that fight.** It is invisible then and lets every click through. By what was measured this happens only if another addon has hung something protected on the map in the meantime. In the same way the small minimap can go on turning until the fight is over, if the button with the name of the zone is protected. If the player logs out in that very fight, and the next character has a turning minimap in a layout of its own in Edit Mode, the map of that one does not turn until its next login. Nothing says so.
+8. **After an error in the radar it stays closed until `/reload` or the next login.** The page says so, and so does the chat after the key or the command. What the error was only the game's own window for errors shows, if the player has that switched on.
+9. **The radar can be closed without page or chat saying why:** while the character is dead, during a loading screen and for 3 seconds after it, in Edit Mode, if another addon has hung something protected on the minimap, and if the game has laid another map over it. **If the game does not tell the zone, the key gives a wrong reason:** the line about towns, dungeons and battlegrounds.
 10. **An empty ring can be wrong.** The place is where the character stood, so a dot can lie a few yards beside the middle of its ring. How far away the game still shows a dot is not known: 186 yards were measured once, and the rings end at 180. Whether something in a cave is a dot while you are outside is not known either.
 11. **No rings nearer than 15 yards,** because there the beam takes over, and not more than 40. Of places within 10 yards of each other only one has a ring.
 12. **The radar tells direction, not way.** Whether a mountain is between you and the dot it does not say, only the game's small arrow for above and below.
 13. **On a flight, a ship or a zeppelin the rings can be missing,** because the game may not tell the place there. The dots stay. On a ship they could also stand wrong. Nobody has recorded it.
 14. **That schools of fish are dots at all with Find Fish is not known.** If they are not, the radar is empty while you track fish. The ring of a pool lies at the shore where you stood.
 15. Only rings of what is tracked are there. The game tracks one kind at a time, so a character with both professions sees herbs or ore.
-16. Between two fights that follow each other closely the radar stays closed. It opens 2 seconds after the last one, and until then the key says that it opens after the fight.
+16. Between two fights that follow each other closely the radar stays closed. It opens 2 seconds after the last one, and until then the key says that it opens after the fight. These 2 seconds count only if the radar was on when the fight ended. Turned on right after a fight in which it was off, it opens at once.
 17. If Edit Mode or another addon changes the setting for a turning minimap while the radar is open, the map stops turning until the radar opens anew. The rings follow that.
 18. If another addon has set the size of the dots, it is that of Edit Mode afterwards. And if the radar opens or closes in the tenth of a second in which the character goes into a cave or out of it, the minimap can have the wrong zoom there afterwards. Nothing says so.
 19. **With version 1.60.2 of the game** nothing of ours should change, by the docs of its test build. One thing can be seen: if the eye of the group finder appears while the radar is open, signs at the edge of the small minimap can stand a little too far inside until `/reload`.
 
 **The places**
 
-20. **Only pools are remembered that you point at with the mouse,** with a fishing pole in hand, and in which you catch within two minutes and ten yards one of 19 things that are typical of pools. The tooltip of "Radar" says to point at a school before fishing in it. It does not say that a pool of another kind is never remembered.
+20. **Only pools are remembered that you point at with the mouse,** with a fishing pole in hand, and in which you catch within two minutes and ten yards one of 19 things that are typical of pools. The tooltip of "Radar" says to point at a school with the pole in hand before fishing in it. It does not say that a pool of another kind is never remembered.
 21. **Now and then something else than a pool is remembered as one,** such as a mailbox on a pier, or the bobber of another player. It cannot be deleted.
-22. **Quest objects that ask for Herbalism or Mining count as herbs and ore.** Corpses do not.
+22. **Quest objects that ask for Herbalism or Mining count as herbs and ore.** Corpses do not. Of two herbs clicked within a quarter of a second only one place is saved, with the name of the second and the number of the first. So rays can be missing or wrong there until one of them is gathered again. Nothing says so.
 23. **At most 5,000 places are kept, for all characters together.** Then the one that was not gathered for the longest time goes. Nothing says so. They take about 2 MB of memory, also with both switches off.
 24. Nothing is remembered in dungeons, raids and battlegrounds.
 25. If the language of the game is changed, a place keeps its old name until something is gathered there again. A pool gets a second place then, because it has no number.
@@ -94,7 +94,7 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 31. If the game does not tell by its cursor what a node is, the first of each kind has no beam. That of a vein comes after its first hit, with the next time that the game picks it.
 32. If a node was picked by the game already when the switch is turned on, the beam comes with the next one.
 33. If another addon changes one of the borrowed settings, its value stays, and the full beam may stop. Only for the Interact Key itself the page has a note. With another addon for the same purpose, such as Lueur or NodeGlint, both draw.
-34. A character without Herbalism and Mining borrows nothing, and neither does anybody with the interface for gamepads. Whether the beam comes there by itself is not known.
+34. A character without Herbalism and Mining borrows nothing. **With the game's interface for gamepads neither the beam nor the radar works,** and the page says so. Whoever turns the beam on, then that interface, and then the beam off there, keeps our four values, with the Interact Key on, until the addon runs without that interface again. Nothing says so.
 
 **The highlight for expensive finds**
 

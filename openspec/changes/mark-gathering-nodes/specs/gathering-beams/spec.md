@@ -33,7 +33,7 @@ With "Herbs and ore nearby" on, a full beam SHALL stand on the herb or ore vein 
 - **AND** if the player has never gathered it, no beam and no error comes
 
 ### Requirement: Moments without a beam
-No beam SHALL be there in a fight, while the character is dead or on a flight, and in a dungeon, a raid or a battleground. After a fight the beam SHALL be back without a click.
+No beam SHALL be there in a fight, while the character is dead, on a flight from its very start on, and in a dungeon, a raid or a battleground. With the game's interface for gamepads there SHALL be none either, whatever the game picks there by itself. After a fight the beam SHALL be back without a click.
 
 #### Scenario: Fight
 - **WHEN** a fight starts while a beam is there
@@ -43,8 +43,16 @@ No beam SHALL be there in a fight, while the character is dead or on a flight, a
 - **WHEN** the player enters a dungeon with the switch on
 - **THEN** no beam comes there
 
+#### Scenario: Flying off beside a herb
+- **WHEN** the character stands beside a herb with the beam on it, talks to a flight master and flies off
+- **THEN** the beam goes at once and does not come during the flight
+
+#### Scenario: Interface for gamepads
+- **WHEN** the switch is on, the player uses the game's interface for gamepads, and the game picks a herb there by itself
+- **THEN** no beam comes
+
 ### Requirement: The Interact Key is borrowed and given back
-While "Herbs and ore nearby" is on, and a character with Herbalism or Mining is played, the game's Interact Key SHALL be on and reach further and to all sides. The player's own values SHALL come back when the switch is turned off, at a logout and at `/reload`. Nothing of this SHALL be changed in a fight. If the player turns the Interact Key off in the game's options, that SHALL count: the switch goes off, and the other settings go back. What the player changes while the addon is disabled SHALL count too.
+While "Herbs and ore nearby" is on, and a character with Herbalism or Mining is played, the game's Interact Key SHALL be on and reach further and to all sides. The player's own values SHALL come back when the switch is turned off, at a logout and at `/reload`. Nothing of this SHALL be changed in a fight. With the game's interface for gamepads nothing SHALL be borrowed, and what is still borrowed when the player changes to it SHALL go back at the latest at the next logout or login without it. If the player turns the Interact Key off in the game's options, that SHALL count: the switch goes off, and the other settings go back. What the player changes while the addon is disabled SHALL count too.
 
 #### Scenario: Turning it off
 - **WHEN** the Interact Key was off before, and the player turns the switch on and off again
@@ -77,6 +85,10 @@ While "Herbs and ore nearby" is on, and a character with Herbalism or Mining is 
 #### Scenario: Another character
 - **WHEN** the switch is on, and the player logs in with a character without Herbalism and Mining
 - **THEN** the Interact Key is as the player had it
+
+#### Scenario: Turned off with the interface for gamepads
+- **WHEN** the switch is on, the player changes to the interface for gamepads, turns the switch off there, and later logs in without that interface
+- **THEN** a few seconds after that login the settings are as the player had them before
 
 ### Requirement: Nodes with a rare find stand out
 A Black Lotus, a Rich Thorium Vein, an Ooze Covered Rich Thorium Vein and a Heavy Thorium Vein SHALL have rays in the full beam, a star of light around the game's icon, so that they can be told from other herbs and veins without color. Column, ring and name SHALL be as without them. Nothing SHALL promise that the find is there: no word and no sound comes with the rays. No addon with prices SHALL be needed for them. If the game does not tell which node it is, it SHALL look like any other.
