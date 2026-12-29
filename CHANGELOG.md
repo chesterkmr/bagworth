@@ -1,3 +1,15 @@
+## v0.0.20-alpha
+
+The light beam now comes at every herb and ore vein from the first time on, if your character has the profession for it. In v0.0.19-alpha it came only at kinds that you had gathered since that update.
+
+- The beam has a new look. It's longer, rises from the foot of the herb or vein, and has a round sign with a leaf or a pick in it and the name above. The ring on the ground is gone.
+- Its lower end may not meet the ground exactly, because the game doesn't tell addons where the ground is.
+- Fixed missing rays at a second kind of Black Lotus and one more kind of Rich Thorium Vein.
+
+Restart the game after the update, because `/reload` isn't enough.
+
+[How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth#report-a-problem).
+
 ## v0.0.19-alpha
 
 New for gathering: a light beam marks the herb or ore vein next to you, and a radar shows what else is around. Both are off until you turn them on, on the new page Gathering in the options. Neither works with the game's interface for gamepads.
@@ -15,8 +27,6 @@ New for gathering: a light beam marks the herb or ore vein next to you, and a ra
 The beam and the radar are new, so please report anything that looks wrong.
 
 Restart the game after the update, because `/reload` isn't enough.
-
-[How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth#report-a-problem).
 
 ## v0.0.18-alpha
 
