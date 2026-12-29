@@ -1,20 +1,20 @@
 ## v0.0.19-alpha
 
-New for gathering: a light beam marks the herb or ore vein right next to you, and a radar shows what else is around. Both are off until you turn them on, on the new page Gathering in the options.
+New for gathering: a light beam marks the herb or ore vein next to you, and a radar shows what else is around. Both are off until you turn them on, on the new page Gathering in the options. Neither works with the game's interface for gamepads.
 
 - "Herbs and ore nearby" puts the beam on one herb or vein at a time, up to about 15 yards away, with its name.
-- Rays around the beam mean that you can get something expensive there, such as an Arcane Crystal, but they're no promise. Black Lotus, Rich Thorium Veins (the ooze covered ones too) and Heavy Thorium Veins have them.
-- The beam turns on the game's Interact Key for every character with Herbalism or Mining. A healing spell without a target can then land on a player near you instead of yourself. Your own settings come back when you turn the beam off.
-- "Radar" shows the game's minimap large and see-through around your character while Find Herbs, Find Minerals or Find Fish is on. Each dot is something that's there now. The dots have no names, so a rare herb at a new place looks like any other until the beam is on it.
-- Gray rings on the radar mark the places where you gathered before. If a ring is empty, there's nothing at the moment.
-- While the radar is open, your minimap isn't in its corner, and the buttons that other addons put around it are gone too. The radar closes by itself in fights, towns and dungeons. If the minimap ever doesn't come back, type `/reload`.
-- With an addon that keeps the minimap somewhere else, the radar doesn't open.
-- `/baggregate radar` also turns the radar on and off, and so does a key if you choose one under Baggregate in the game's Keybindings.
-- Baggregate now remembers where you gather, even with both switches off, and you can't delete these places. To have a school of fish remembered, point at it with your fishing pole in hand before you fish in it.
+- Rays around the beam mean you can get something expensive there, such as an Arcane Crystal, but they're no promise. Black Lotus, Rich Thorium Veins and Heavy Thorium Veins have them.
+- The beam turns on the game's Interact Key for all your characters with Herbalism or Mining. A healing spell without a target can then land on a player near you instead of yourself. Turning the beam off brings your own settings back.
+- "Radar" shows the game's minimap large and see-through around your character while Find Herbs, Find Minerals or Find Fish is on. Each dot is something that's there now. None has a name, so a rare herb at a new place looks like any other until the beam is on it.
+- Gray rings mark where you gathered before. An empty one means nothing is there now.
+- While the radar is open, your minimap isn't in its corner, and neither are its coordinates, the group finder's eye and the buttons of other addons. The radar closes by itself in fights, towns and dungeons.
+- If the minimap ever doesn't come back, type `/reload`. That can also help if an error or another addon has stopped the radar. The radar doesn't open if an addon keeps the minimap elsewhere.
+- You can also turn the radar on and off with `/baggregate radar` or a key, set under Baggregate in the game's Keybindings.
+- Baggregate now remembers where you gather, even with both switches off, and you can't delete these places. To add a school of fish, point at it with your fishing pole in hand before you fish in it.
 
 The beam and the radar are new, so please report anything that looks wrong.
 
-Restart the game after the update, whichever version you come from. `/reload` isn't enough.
+Restart the game after the update, because `/reload` isn't enough.
 
 [How to install](https://github.com/chesterkmr/bagworth#install), and where to [report a problem](https://github.com/chesterkmr/bagworth#report-a-problem).
 

@@ -67,11 +67,11 @@ If you have TradeSkillMaster and its desktop app, the price row and the gold tra
 
 ## Gathering
 
-A light beam and a radar help you find herbs and ore. Each has a switch on the page Gathering in the [options](#options). Both are off at first, and each counts for all your characters.
+A light beam and a radar help you find herbs and ore. Each has a switch on the page Gathering in the [options](#options). Both are off at first, and each counts for all your characters. Neither works with the game's interface for gamepads.
 
 "Herbs and ore nearby" puts the beam on the herb or ore vein right next to you, up to about 15 yards away, with its name. It marks one at a time and only what your professions can gather, even if your skill is still too low for it. There's no beam in fights or dungeons.
 
-The beam turns on the game's Interact Key for every character with Herbalism or Mining. **A healing spell without a target can then land on a player near you instead of yourself.** Your own settings come back when you turn the beam off.
+The beam turns on the game's Interact Key for all your characters with Herbalism or Mining. **A healing spell without a target can then land on a player near you instead of yourself.** Your own settings come back when you turn the beam off.
 
 "Radar" shows the game's minimap large and see-through around your character while Find Herbs, Find Minerals or Find Fish is on. Up is where your character looks.
 
@@ -79,7 +79,9 @@ The beam turns on the game's Interact Key for every character with Herbalism or 
 - A gray ring is a place where you gathered before, from 15 to 180 yards away. If it's empty, there's nothing at the moment.
 - Rays around a beam or a ring mean that you can get something expensive there, such as an Arcane Crystal, but they're no promise. Black Lotus, Rich Thorium Veins (the ooze covered ones too) and Heavy Thorium Veins have them.
 
-While the radar is open, your minimap isn't in its corner, and the buttons that other addons put around it are gone too. The radar closes by itself in fights, towns and dungeons, and opens again afterwards. If the minimap ever doesn't come back, type `/reload`. With an addon that keeps the minimap somewhere else, the radar doesn't open.
+While the radar is open, your minimap isn't in its corner, and neither are its coordinates, the group finder's eye and the buttons of other addons. The radar closes by itself in fights, towns and dungeons, and opens again afterwards.
+
+If the minimap ever doesn't come back, type `/reload`. That can also help if an error or another addon has stopped the radar, and the page Gathering tells you when that's the case. With an addon that keeps the minimap somewhere else, the radar doesn't open.
 
 You can choose a key for the radar under Baggregate in the game's Keybindings. "Close Radar", the button in the empty corner, turns it off until you turn it on again.
 
@@ -102,6 +104,8 @@ Settings under "This Character's Trackers" count only for the character you're p
 3. Start the game. If it's already running, restart it.
 
 To update, replace the old `Baggregate` folder with the new one and restart the game. If `/reload` is enough, the release text says so. Your settings, sessions, histories and gathering places are kept.
+
+Before you remove Baggregate, turn off "Herbs and ore nearby" if you use it. Otherwise the game's Interact Key can stay on after a crash or a logout in a fight.
 
 If the game lists Baggregate as out of date, tick "Load out of date AddOns" in the AddOns list.
 
