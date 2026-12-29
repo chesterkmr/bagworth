@@ -1,8 +1,8 @@
 -- The radar: the game's own minimap, large and without its ground around the character, with rings of ours below its
--- dots at the places where the player gathered before. This file knows when it is open and draws what is ours: two
--- dotted lines for 100 and 200 yards, the sign of what is tracked, the rings, which move in every frame, and a button
--- in the empty corner of the minimap. It also has the switch, for the options, the key and the command, and says in the
--- chat why the radar does not open at once.
+-- dots at the places where the player gathered before, and smaller ones at those that the addon GatherMate2 knows.
+-- This file knows when it is open and draws what is ours: two dotted lines for 100 and 200 yards, the sign of what is
+-- tracked, the rings, which move in every frame, and a button in the empty corner of the minimap. It also has the
+-- switch, for the options, the key and the command, and says in the chat why the radar does not open at once.
 -- What has a ring, where it stands and when the radar may be open is in RadarRules.lua. The minimap itself belongs to
 -- RadarMap.lua, which also brings it home if anything here fails.
 --
@@ -22,6 +22,7 @@ local LINES = { { yards = 100, dots = 28 }, { yards = 200, dots = 56 } }
 local LINE_DOT_EDGE, LINE_DOT = 4.4, 2.4
 local LINE_TEXT = 0.74 -- of its distance from the middle, both to the right and down
 local RING_SIZE = 32 -- of the whole picture
+local MATE_SCALE, MATE_ALPHA = 0.75, 0.7 -- of a ring for a place of GatherMate2
 local SIGN_ABOVE_MIDDLE = 258
 local FADE_SECONDS = 0.2
 
@@ -62,7 +63,9 @@ local loadedAt = NEVER -- when the loading screen will have been gone for long e
 local kinds, firstKind = {}, nil -- what the character tracks, from ns.getTrackedKinds
 local facts = {} -- for RadarRules.lua, filled anew each time
 local lastNote -- what ns.getRadarState said at the last look
+local lastMateState, lastMateCount -- what the note beside the switch says of GatherMate2, as far as it was drawn
 
+local matePlaces = {} -- those of GatherMate2, from the last look: reading them can take too long for a frame
 local rings = {} -- the places that have one, from ns.chooseRings
 local ringFrames = {} -- one for each of them, used again
 local needsRings = false -- whether the places have to be chosen anew
@@ -99,14 +102,18 @@ local function hideRings(first)
 end
 
 local function chooseRings(x, y, continent)
-  ns.chooseRings(ns.getPlaces(), x, y, continent, kinds, rings)
+  ns.chooseRings(ns.getPlaces(), matePlaces, x, y, continent, kinds, rings)
   for index, place in ipairs(rings) do
     local ring = ringFrames[index]
     if not ring then
       ring = ns.createPlaceRing(radar.shapes)
       ringFrames[index] = ring
     end
-    local hasRays = ns.hasRareFind(place.number)
+    local isFromMate = place.mateNumber ~= nil
+    ring.size = isFromMate and MATE_SCALE or 1
+    ring:SetScale(ring.size)
+    ring:SetAlpha(isFromMate and MATE_ALPHA or 1)
+    local hasRays = place.isRare or ns.hasRareFind(place.number)
     if hasRays and not ring.rays then ring.rays = ns.createPlaceRays(ring) end
     if ring.rays then ring.rays:SetShown(hasRays) end
   end
@@ -130,8 +137,10 @@ local function moveRings()
   local cosine, sine = math.cos(direction), math.sin(direction)
   for index, place in ipairs(rings) do
     local right, up = ns.getRingSpot(place, x, y, cosine, sine, radius)
-    if right then ringFrames[index]:SetPoint("CENTER", radar.shapes, "CENTER", right, up) end
-    ringFrames[index]:SetShown(right ~= nil) -- not beyond the edge of the map
+    local ring = ringFrames[index]
+    -- The game counts the distance in the scale of the ring.
+    if right then ring:SetPoint("CENTER", radar.shapes, "CENTER", right / ring.size, up / ring.size) end
+    ring:SetShown(right ~= nil) -- not beyond the edge of the map
   end
 end
 
@@ -224,7 +233,7 @@ local function show()
     radius = newRadius
     drawLines()
   end
-  isTurning, needsRings = isTurningNow, true
+  isTurning, needsRings, matePlaces = isTurningNow, true, ns.getMatePlaces()
   radar.drawKind(firstKind)
   if isNew then
     moveRings() -- otherwise the old ones would be there for one frame
@@ -276,8 +285,10 @@ local function follow()
     close()
   end
   local note = ns.getRadarState() -- once more, because the map can have another owner now
-  if note ~= lastNote then
-    lastNote = note
+  local mateState, mateCount = lastMateState, lastMateCount
+  if radar and radar:IsShown() then mateState, mateCount = ns.getMateState(), #matePlaces end -- or else nobody asks
+  if note ~= lastNote or mateState ~= lastMateState or mateCount ~= lastMateCount then
+    lastNote, lastMateState, lastMateCount = note, mateState, mateCount
     ns.drawOptions()
   end
 end

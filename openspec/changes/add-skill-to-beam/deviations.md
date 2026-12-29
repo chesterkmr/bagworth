@@ -44,3 +44,10 @@ Written by `coder` on 2026-12-29. `planner` works it into the plan, `designer` t
 26. **Decision 16, "if the map is another one".** The last two zones are kept, or a way along their border would read a zone each second. Each has its own minute.
 27. **Decision 15, what counts as an error.** Also an answer of another type than expected, such as a text in place of a number: then nothing of the zone counts, as after an error. A place beyond the edge of the map is left out alone, and that is no error. Neither is it if there is nothing for a zone. An error of the game about the map counts for the five too.
 28. **Decision 14.** `node.mateNumber` is set by `Arrow.lua` right before it looks for the spot, and nothing else asks for it. A node whose name the game hides gets none, so no arrow from GatherMate2.
+
+## Group 6, GatherMate2 on the radar
+
+29. **Decision 18, the order at one spot, spelled out.** A rare find of the player, then one of GatherMate2, then an ordinary place of the player, then one of GatherMate2, and among equals the nearer one. So a rare find of GatherMate2 has no ring beside one of the player. Two rare finds of it beside the same own place, but not beside each other, both have one. An ordinary one of it never has a ring beside a place of the player, also if that has none itself.
+30. **Decision 18, "read inside the choosing".** `Radar.lua` takes the places in its look of each second and hands the list to the frames. So a large zone is never read in a frame.
+31. **Sheet, "anew when that changes".** With the radar open the new zone counts after a second at the latest, and an open page follows. With the radar closed an open page has the number of the zone in which it was drawn last, until it is drawn again.
+32. **The 40 rings with a rare find of GatherMate2** can hold one that is up to 10 yards further away than the last own place: it has the turn of the place beside it.

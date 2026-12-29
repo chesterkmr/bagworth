@@ -786,9 +786,9 @@ local gatheringPage = createPage(GATHERING_PAGE, "BAGGREGATE_GATHERING_DEFAULTS"
 
 -- What the signs of the radar mean, from top to bottom
 local RADAR_SIGNS = {
-  { y = 50, hasRing = true, hasDot = true, text = "There now, where you gathered before" },
+  { y = 50, hasRing = true, hasDot = true, text = "There now, at a known place" },
   { y = 75, hasRing = true, hasDot = false, text = "Nothing there now" },
-  { y = 100, hasRing = false, hasDot = true, text = "There now, at a place new to you" },
+  { y = 100, hasRing = false, hasDot = true, text = "There now, at a new place" },
 }
 
 -- What beam and radar look like and what it means. Nothing in it moves, and only the color of the beam changes.
@@ -836,7 +836,7 @@ local NEAR_BEAM_NOTES = {
   keyOff = "Off, because the Interact Key was turned off.",
 }
 
--- By what ns.getRadarState returns, and "places" for a number
+-- By what ns.getRadarState returns. For the other two, "places" and "noPlaces", see getPlacesNote
 local RADAR_NOTES = {
   noSkill = "Needs Herbalism, Mining or Fishing.",
   broken = AFTER_ERROR,
@@ -844,8 +844,20 @@ local RADAR_NOTES = {
   denied = "Another addon keeps the minimap. Type /reload to try again.",
   foreign = "Waiting. Another addon is using the minimap.",
   notTracking = "Waiting for Find Herbs, Find Minerals or Find Fish.",
-  noPlaces = "No places yet. They come when you gather.",
 }
+
+-- What the note beside "Radar" says of the places. count: how many of the player are remembered
+local function getPlacesNote(count)
+  local mateState = ns.getMateState()
+  local note = count == 1 and "1 place remembered." or count .. " places remembered."
+  if count == 0 then
+    note = mateState and "No places of your own yet." or "No places yet. They come when you gather."
+  end
+  if not mateState then return note end
+  if mateState == "failed" then return note .. " GatherMate2 can't be read." end
+  local mateCount = #ns.getMatePlaces()
+  return ("%s GatherMate2 has %s in this zone."):format(note, mateCount > 0 and mateCount or "none")
+end
 
 -- Whether the rows that belong to the beam are gray: while its switch is off or cannot be used
 local function isWithoutBeam()
@@ -887,13 +899,13 @@ addSwitch(gatheringPage, "Radar",
     .. "that is there now. Up is where your character looks.\n\n"
     .. "Rings are places where you gathered before, up to 180 yards away. To remember a school of fish, point at it "
     .. "with your fishing pole in hand before you fish in it.\n\n"
+    .. "If you have the addon GatherMate2, the places it knows in your zone get smaller rings.\n\n"
     .. "While the radar is open, your minimap is not in its corner, nor are its coordinates and the group finder's "
     .. "eye. The dots have no tooltips. It closes in fights, towns and dungeons.\n\n"
     .. "For a key, look for Baggregate under Keybindings, or type /baggregate radar.",
   function()
     local state, count = ns.getRadarState()
-    local note = RADAR_NOTES[state] or count == 1 and "1 place remembered." or count .. " places remembered."
-    return ns.isRadarOn(), note, state == "noSkill"
+    return ns.isRadarOn(), RADAR_NOTES[state] or getPlacesNote(count), state == "noSkill"
   end,
   ns.switchRadar)
 

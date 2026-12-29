@@ -13,7 +13,9 @@ ns.RADAR_SIZE = 560
 local NEAREST, FARTHEST = 15, 180 -- yards. Nearer the beam takes over, and further nobody has seen a dot of the game
 local MOST_RINGS = 40
 
-local candidates, rareOnes = {}, {} -- filled anew each time, so that no table is left over
+-- The places that can have a ring, and of these the ones with a rare find, each the nearest first: those of the player
+-- and those of GatherMate2. Filled anew each time, so that no table is left over
+local own, ownRare, others, otherRare = {}, {}, {}, {}
 local hereX, hereY -- where the character is, for getDistance
 
 -- Squared, which is enough to compare
@@ -25,11 +27,15 @@ local function isNearer(place, other)
   return getDistance(place) < getDistance(other)
 end
 
-local function isOneSpotWith(place, others)
-  for _, other in ipairs(others) do
-    if ns.isOneSpot(place, other) then return true end
+local function isRare(place)
+  return place.isRare or ns.hasRareFind(place.number)
+end
+
+-- Returns the first one in the list that is at the same spot, nil for none.
+local function findAtSpot(place, list)
+  for _, other in ipairs(list) do
+    if ns.isOneSpot(place, other) then return other end
   end
-  return false
 end
 
 -- Takes everything behind the first ones out of a list.
@@ -37,12 +43,8 @@ local function shorten(list, count)
   for index = #list, count + 1, -1 do list[index] = nil end
 end
 
--- Which places get a ring, the nearest first. places: the list to search, see Gathering.lua
--- x, y, continent: where the character is, as in a place, all nil if the game does not tell
--- kinds: [kind] = true for what is tracked
--- rings: a list that gets the places. It is the same one each time, and what it held before goes.
-function ns.chooseRings(places, x, y, continent, kinds, rings)
-  hereX, hereY = x, y
+-- Fills two of the lists above. places: all of the player, or all of GatherMate2
+local function collect(places, continent, kinds, candidates, rareOnes)
   local found, rare = 0, 0
   for _, place in ipairs(places) do
     if place.continent == continent and kinds[place.kind] then -- no continent, no place
@@ -50,24 +52,61 @@ function ns.chooseRings(places, x, y, continent, kinds, rings)
       if distance >= NEAREST ^ 2 and distance <= FARTHEST ^ 2 then
         found = found + 1
         candidates[found] = place
-        if ns.hasRareFind(place.number) then
-          rare = rare + 1
-          rareOnes[rare] = place
-        end
       end
     end
   end
   shorten(candidates, found)
-  shorten(rareOnes, rare)
   table.sort(candidates, isNearer)
-
-  -- One spot has one ring: for a rare find if there is one, or else for the nearest.
-  shorten(rings, 0)
   for _, place in ipairs(candidates) do
-    if #rings == MOST_RINGS then break end
-    if not isOneSpotWith(place, rings) and (ns.hasRareFind(place.number) or not isOneSpotWith(place, rareOnes)) then
-      table.insert(rings, place)
+    if isRare(place) then
+      rare = rare + 1
+      rareOnes[rare] = place
     end
+  end
+  shorten(rareOnes, rare)
+end
+
+-- Returns a rare find of GatherMate2 that takes the turn of an ordinary place of the player, nil for none. It must not
+-- have a ring beside a rare find of the player, nor beside a ring that is there.
+local function findBetter(place, rings)
+  for _, other in ipairs(otherRare) do
+    if ns.isOneSpot(place, other) and not findAtSpot(other, ownRare) and not findAtSpot(other, rings) then
+      return other
+    end
+  end
+end
+
+-- Which places get a ring. First those of the player, the nearest first, and then those of GatherMate2, until there
+-- are 40. One spot has one ring: for a rare find if there is one, or else for a place of the player, or else for the
+-- nearest.
+-- places: the list of the player to search, see Gathering.lua. matePlaces: from ns.getMatePlaces
+-- x, y, continent: where the character is, as in a place, all nil if the game does not tell
+-- kinds: [kind] = true for what is tracked
+-- rings: a list that gets the places. It is the same one each time, and what it held before goes.
+function ns.chooseRings(places, matePlaces, x, y, continent, kinds, rings)
+  hereX, hereY = x, y
+  collect(places, continent, kinds, own, ownRare)
+  collect(matePlaces, continent, kinds, others, otherRare)
+  shorten(rings, 0)
+  for _, place in ipairs(own) do
+    if #rings == MOST_RINGS then return end
+    if not findAtSpot(place, rings) then
+      if isRare(place) then
+        table.insert(rings, place)
+      elseif not findAtSpot(place, ownRare) then
+        table.insert(rings, findBetter(place, rings) or place)
+      end
+    end
+  end
+  for _, place in ipairs(others) do
+    if #rings == MOST_RINGS then return end
+    local hasBetter
+    if isRare(place) then
+      hasBetter = findAtSpot(place, ownRare)
+    else
+      hasBetter = findAtSpot(place, own) or findAtSpot(place, otherRare)
+    end
+    if not hasBetter and not findAtSpot(place, rings) then table.insert(rings, place) end
   end
 end
 

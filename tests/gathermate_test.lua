@@ -20,7 +20,7 @@ local function start()
   local game = world.login(world.newDisk())
   game.maps[HOME] = { 1, 2000, 1000, 3000, 4500 }
   game.maps[OTHER] = { 0, 500, 500, 1000, 1000 }
-  game.map = HOME
+  game.zoneMap = HOME
   game.mate.zones = {
     [HOME] = {
       ["Herb Gathering"] = { { 0.1, 0.2, LEAF }, { 0.5, 0.5, OTHER_LEAF }, { 0.9, 0.1, LEAF } },
@@ -166,21 +166,21 @@ do
   countReadings()
 
   -- "Another zone": at once. Back and forth along the border reads each of the two once.
-  game.map = OTHER
+  game.zoneMap = OTHER
   expectEqual("another zone", read(game), "ore 9101 -250.0 250.0 0")
   expectEqual("readings in another zone", countReadings(), 1)
   for _ = 1, 10 do
-    game.map = game.map == OTHER and HOME or OTHER
+    game.zoneMap = game.zoneMap == OTHER and HOME or OTHER
     game.pass(1)
-    expectEqual("places along the border", #game.ns.getMatePlaces(), game.map == OTHER and 1 or 5)
+    expectEqual("places along the border", #game.ns.getMatePlaces(), game.zoneMap == OTHER and 1 or 5)
   end
   expectEqual("readings along the border", countReadings(), 0)
   -- A zone of which it knows nothing, one without a place in the world, none at all, and back
-  game.map = 7003
+  game.zoneMap = 7003
   game.maps[7003] = { 1, 0, 0, 100, 100 }
   expectEqual("a zone without places", read(game), "")
   expectEqual("a zone without places, state", game.ns.getMateState(), "works")
-  game.map = HOME
+  game.zoneMap = HOME
   game.pass(60.1)
   game.mate.answers.GetNodesForZone = {}
   expectEqual("a version that answers nothing for a zone without places", read(game), "")
@@ -188,13 +188,13 @@ do
   game.mate.answers.GetNodesForZone = nil
   game.pass(60.1)
   for name, map in pairs({ ["a map without a place in the world"] = 7004, ["no map"] = false }) do
-    game.map = map or nil
+    game.zoneMap = map or nil
     expectEqual(name, read(game), "")
     expectEqual(name .. ", state", game.ns.getMateState(), "works")
   end
-  game.map = HIDDEN_NUMBER
+  game.zoneMap = HIDDEN_NUMBER
   expectEqual("a hidden map", read(game), "")
-  game.map = HOME
+  game.zoneMap = HOME
   expectEqual("back home", #game.ns.getMatePlaces(), 5)
 end
 
@@ -276,7 +276,7 @@ do -- A zone that has worked and then fails has no places any more, and a change
   game.pass(60.1)
   expectEqual("then it fails", read(game), "")
   expectEqual("then it fails, state", game.ns.getMateState(), "failed")
-  game.map = OTHER
+  game.zoneMap = OTHER
   expectEqual("the other zone", read(game), "ore 9101 -250.0 250.0 0")
   expectEqual("the other zone, state", game.ns.getMateState(), "works")
 end
@@ -303,10 +303,10 @@ end
 
 do -- An error of the game about the map of the character
   local game = start()
-  game.map = "error"
+  game.zoneMap = "error"
   expectEqual("the map raises an error", game.ns.getMateState(), "failed")
   expectEqual("the map raises an error, places", read(game), "")
-  game.map = HOME
+  game.zoneMap = HOME
   expectEqual("the map is told again", read(game), ALL)
 end
 
@@ -338,7 +338,7 @@ do
   local turn = 0
   local newTime, newMemory = measure(function() -- three zones in turn, so that none of them is known any more
     turn = turn % 3 + 1
-    game.map = maps[turn]
+    game.zoneMap = maps[turn]
   end)
   local againTime, againMemory = measure(function() game.pass(60.1) end)
   local heldTime, heldMemory = measure(function() end)

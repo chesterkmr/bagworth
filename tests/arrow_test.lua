@@ -306,7 +306,7 @@ local MATE_NUMBERS = { Peacebloom = 9001, ["Wilted Peacebloom"] = 9001, ["Copper
 local function startWithMate(places, character)
   local game = start(nil, character)
   local x, y = game.position.x, game.position.y
-  game.map, game.maps[HOME] = HOME, { game.position.continent, x + 1500, y + 2250, 3000, 4500 }
+  game.zoneMap, game.maps[HOME] = HOME, { game.position.continent, x + 1500, y + 2250, 3000, 4500 }
   game.mate.names = MATE_NUMBERS
   local herbs, veins = {}, {}
   for _, place in ipairs(places) do
@@ -356,11 +356,11 @@ do -- "GatherMate2 is switched off", "Another zone", and a node of which the gam
   pick(game, COPPER)
   expectEqual("GatherMate2 is switched off", readArrow(game), "none")
   game.mate.isLoaded = true
-  game.map = 7002
+  game.zoneMap = 7002
   game.maps[7002] = game.maps[HOME]
   pick(game, COPPER)
   expectEqual("Another zone", readArrow(game), "none")
-  game.map, game.hides = HOME, "name"
+  game.zoneMap, game.hides = HOME, "name"
   pick(game, COPPER)
   expectEqual("the name of the node is hidden", readArrow(game), "none")
   game.hides = nil

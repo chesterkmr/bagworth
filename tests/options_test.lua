@@ -251,6 +251,7 @@ local function newGame(saved, arrival, fields, texts)
     if hasMap then game.onMapSetting(name) end
   end)
   world.addProfessions(game, globals)
+  world.addMate(game, globals)
   if hasMap then
     world.addMap(game, globals, world.newDisk(), uiParent, after)
     game.useSettings(settings)
@@ -1185,9 +1186,9 @@ do
     "up to about 15 yards away.: GameFontHighlightSmall, 128 94",
     "With rays: it can give a rare find, such as an Arcane Crystal.: GameFontHighlightSmall, 188 134",
     "On the radar: GameFontNormal, 384 28",
-    "There now, where you gathered before: GameFontHighlightSmall, 384 50",
+    "There now, at a known place: GameFontHighlightSmall, 384 50",
     "Nothing there now: GameFontHighlightSmall, 384 75",
-    "There now, at a place new to you: GameFontHighlightSmall, 384 100",
+    "There now, at a new place: GameFontHighlightSmall, 384 100",
   }, "\n"))
   expectEqual("the foot of the beam and the middle of the rays", table.concat(frames, ", "), "62 142, 172 134")
 end
@@ -1668,9 +1669,10 @@ local EXPLANATIONS = {
   [RADAR] = "Shows the game's minimap large around your character while you track herbs, minerals or fish. Each dot is "
     .. "something that is there now. Up is where your character looks.\n\nRings are places where you gathered before, "
     .. "up to 180 yards away. To remember a school of fish, point at it with your fishing pole in hand before you fish "
-    .. "in it.\n\nWhile the radar is open, your minimap is not in its corner, nor are its coordinates and the group "
-    .. "finder's eye. The dots have no tooltips. It closes in fights, towns and dungeons.\n\nFor a key, look for "
-    .. "Baggregate under Keybindings, or type /baggregate radar.",
+    .. "in it.\n\nIf you have the addon GatherMate2, the places it knows in your zone get smaller rings.\n\nWhile the "
+    .. "radar is open, your minimap is not in its corner, nor are its coordinates and the group finder's eye. The dots "
+    .. "have no tooltips. It closes in fights, towns and dungeons.\n\nFor a key, look for Baggregate under "
+    .. "Keybindings, or type /baggregate radar.",
 }
 -- What the tooltip of a row says. Both switches for TradeSkillMaster have the same name.
 local function explain(label)
@@ -4076,6 +4078,86 @@ do -- "First day" and the number, with the switch off and without anything of th
     local game = openGatheringPage({ account = { places = newPlaces(count) } })
     expectEqual(count .. " places", game.readBox(RADAR), "off (" .. note .. ")")
   end
+end
+
+-- The same note with the addon GatherMate2, whose places are made up here: "Own places and GatherMate2" and "Only
+-- GatherMate2". Each text letter for letter, and each has room in its row.
+-- counts: how many herbs, veins and schools it knows in the zone
+local function runMate(game, ...)
+  local zone = {}
+  for index, kind in ipairs({ "Herb Gathering", "Mining", "Fishing" }) do
+    zone[kind] = {}
+    for place = 1, (select(index, ...)) do zone[kind][place] = { place / 5000, index / 10, 9001 } end
+  end
+  game.zoneMap, game.maps[7001], game.mate.zones[7001] = 7001, { 1, 0, 0, 3000, 4500 }, zone
+  game.mate.run()
+end
+do
+  local function openWithMate(count, ...)
+    local game = openGatheringPage({ account = { places = newPlaces(count) } })
+    runMate(game, ...)
+    game.ns.drawOptions()
+    return game
+  end
+  for _, case in ipairs({
+    { 41, 60, 30, 6, note = "41 places remembered. GatherMate2 has 96 in this zone." },
+    { 41, 0, 0, 0, note = "41 places remembered. GatherMate2 has none in this zone." },
+    { 1, 1, 0, 0, note = "1 place remembered. GatherMate2 has 1 in this zone." },
+    { 0, 0, 0, 0, note = "No places of your own yet. GatherMate2 has none in this zone." },
+    { 0, 0, 0, 7, note = "No places of your own yet. GatherMate2 has 7 in this zone." },
+    { 5000, 3000, 900, 99, note = "5000 places remembered. GatherMate2 has 3999 in this zone." },
+  }) do
+    local game = openWithMate(unpack(case, 1, 4))
+    expectEqual(case[1] .. " places with GatherMate2", game.readBox(RADAR), "off (" .. case.note .. ")")
+    assert(#case.note * 10 * LETTER_WIDTH <= 359, "no room for the note: " .. case.note)
+    expectEqual(case[1] .. " places with GatherMate2, saved", #(game.account().places or {}), case[1])
+  end
+  for name, change in pairs({
+    ["an error"] = function(mate) mate.fails.GetNodesForZone = true end,
+    ["half an answer"] = function(mate) mate.fails.GetNodesForZone = 2 end,
+    ["another version"] = function(mate) mate.lacks.GetNodesForZone = true end,
+  }) do
+    for count, own in pairs({ [0] = "No places of your own yet.", [41] = "41 places remembered." }) do
+      local game = openGatheringPage({ account = { places = newPlaces(count) } })
+      runMate(game, 3, 3, 3)
+      change(game.mate)
+      game.ns.drawOptions()
+      expectEqual("GatherMate2 with " .. name, game.readBox(RADAR), "off (" .. own .. " GatherMate2 can't be read.)")
+    end
+  end
+  -- Not loaded, or switched off in the game's list of addons: not a word about it
+  local game = openWithMate(41, 3, 3, 3)
+  game.mate.isLoaded = false
+  game.ns.drawOptions()
+  expectEqual("GatherMate2 is switched off", game.readBox(RADAR), "off (41 places remembered.)")
+
+  -- "GatherMate2 and nothing tracked": the notes before it stay alone. Then with the radar open, where an open page
+  -- follows: another zone, and an error
+  game = openRadarPage(41, { radar = true })
+  runMate(game, 60, 30, 6)
+  game.pass(1.1)
+  expectEqual("GatherMate2 and nothing tracked", game.readBox(RADAR), "on (" .. NOT_TRACKING .. ")")
+  expectEqual("GatherMate2 and nothing tracked, questions", next(game.mate.counts), nil)
+  game.track(FIND_HERBS, true)
+  game.pass(1.1)
+  expectMap("GatherMate2 with the radar open", game, true)
+  expectEqual("GatherMate2 with the radar open", game.readBox(RADAR),
+    "on (41 places remembered. GatherMate2 has 96 in this zone.)")
+  game.zoneMap, game.maps[7002] = 7002, game.maps[7001]
+  game.pass(1.1)
+  expectEqual("another zone while the page is open", game.readBox(RADAR),
+    "on (41 places remembered. GatherMate2 has none in this zone.)")
+  game.mate.fails.GetNodesForZone = true
+  game.pass(61)
+  expectMap("An error while the radar is open", game, true)
+  expectEqual("An error while the radar is open", game.readBox(RADAR),
+    "on (41 places remembered. GatherMate2 can't be read.)")
+  -- With the switch of the radar off and the page closed nobody asks it.
+  game = openWithMate(41, 3, 3, 3)
+  game.options.showAnother()
+  game.mate.counts = {}
+  game.pass(130)
+  expectEqual("questions with the page closed", next(game.mate.counts), nil)
 end
 
 do -- a click on the box and on the label: at once, with the sound of a box, and saved

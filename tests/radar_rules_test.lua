@@ -23,9 +23,14 @@ local function newPlace(name, north, west, number, kind, continent)
   return { name = name, x = X + north, y = Y + west, number = number or 1617, kind = kind or "herb",
     continent = continent or 1 }
 end
+-- A place of GatherMate2, whose numbers are its own. Here they are made up.
+local function newMatePlace(name, north, west, isRare, kind, continent)
+  return { name = name, x = X + north, y = Y + west, mateNumber = isRare and 9999 or 9001, isRare = isRare or nil,
+    kind = kind or "herb", continent = continent or 1 }
+end
 local rings = {} -- one table for all of it, as the radar has it
-local function choose(places, kinds)
-  ns.chooseRings(places, X, Y, 1, kinds or HERB, rings)
+local function choose(places, kinds, matePlaces)
+  ns.chooseRings(places, matePlaces or {}, X, Y, 1, kinds or HERB, rings)
   local names = {}
   for index, place in ipairs(rings) do names[index] = place.name end
   return table.concat(names, " ")
@@ -63,6 +68,78 @@ for name, case in pairs({ -- the places, the rings, and what is tracked if it is
   expectEqual(name, choose(case[1], case[3]), case[2])
 end
 
+-- With places of GatherMate2, whose names are capital letters here: first those of the player, then its own, the
+-- nearest first. At one spot a rare find counts, then one of the player, then the nearer one.
+for name, case in pairs({ -- the places of the player, those of GatherMate2, the rings, and what is tracked
+  ["A place of GatherMate2"] = { {}, { newMatePlace("A", 60, 0) }, "A" },
+  ["first all of the player"] = { { newPlace("a", 90, 0), newPlace("b", 0, 70) },
+    { newMatePlace("A", -30, 0), newMatePlace("B", 0, -20) }, "b a B A" },
+  ["Own place and one of GatherMate2"] = { { newPlace("a", 60, 0) }, { newMatePlace("A", 55, 0) }, "a" },
+  ["10 yards apart"] = { { newPlace("a", 60, 0) }, { newMatePlace("A", 50, 0) }, "a" },
+  ["10.1 yards apart"] = { { newPlace("a", 60.1, 0) }, { newMatePlace("A", 50, 0) }, "a A" },
+  ["two of its places at one spot"] = { {}, { newMatePlace("A", 60, 0), newMatePlace("B", 55, 0) }, "B" },
+  ["a rare one of it beside an ordinary one of it"] = { {}, { newMatePlace("A", 50, 0),
+    newMatePlace("B", 55, 0, true) }, "B" },
+  ["two rare ones of it at one spot"] = { {}, { newMatePlace("A", 60, 0, true), newMatePlace("B", 55, 0, true) }, "B" },
+  ["Rare find of GatherMate2 beside an own place"] = { { newPlace("a", 60, 0) }, { newMatePlace("A", 65, 0, true) },
+    "A" },
+  ["it takes the turn of that place"] = { { newPlace("a", 60, 0), newPlace("b", 0, 80), newPlace("c", 0, -40) },
+    { newMatePlace("A", 65, 0, true) }, "c A b" },
+  ["two rare ones of it beside an own place"] = { { newPlace("a", 60, 0) }, { newMatePlace("A", 68, 0, true),
+    newMatePlace("B", 53, 0, true) }, "B A" },
+  ["a rare one of the player beside a rare one of it"] = { { newPlace("a", 60, 0, LOTUS) },
+    { newMatePlace("A", 55, 0, true) }, "a" },
+  ["a rare one of the player beside an ordinary one of it"] = { { newPlace("a", 60, 0, LOTUS) },
+    { newMatePlace("A", 55, 0) }, "a" },
+  -- a at 50, A at 58 and b at 66: A is beside both. b goes before A, and so a keeps its ring.
+  ["a rare one of it between two of the player, one of them rare"] = { { newPlace("a", 50, 0),
+    newPlace("b", 66, 0, LOTUS) }, { newMatePlace("A", 58, 0, true) }, "a b" },
+  ["a rare one of it between two ordinary ones"] = { { newPlace("a", 50, 0), newPlace("b", 66, 0) },
+    { newMatePlace("A", 58, 0, true) }, "A" },
+  -- A takes the turn of a. b is beside B, but that is beside A, which is there already.
+  ["a chain of two rare ones of it"] = { { newPlace("a", 50, 0), newPlace("b", 71, 0) },
+    { newMatePlace("A", 55, 0, true), newMatePlace("B", 64, 0, true) }, "A b" },
+  -- a loses to b, which has a rare find, and A is beside a: none of its places stands beside one of the player.
+  ["one of it beside a place of the player without a ring"] = { { newPlace("a", 58, 0), newPlace("b", 66, 0, LOTUS) },
+    { newMatePlace("A", 50, 0) }, "b" },
+  ["another kind of it"] = { {}, { newMatePlace("A", 60, 0, nil, "ore"), newMatePlace("B", 0, 60, nil, "pool") }, "" },
+  ["two kinds"] = { {}, { newMatePlace("A", 60, 0, nil, "ore"), newMatePlace("B", 0, 50) }, "B A", BOTH },
+  ["a rare one of a kind that is not tracked"] = { { newPlace("a", 60, 0) }, { newMatePlace("A", 60, 0, true, "ore") },
+    "a" },
+  ["another continent"] = { {}, { newMatePlace("A", 60, 0, nil, nil, 0) }, "" },
+  ["too near and too far"] = { {}, { newMatePlace("A", 14.9, 0), newMatePlace("B", 0, 180.1) }, "" },
+}) do
+  expectEqual("with GatherMate2: " .. name, choose(case[1], case[4], case[2]), case[3])
+end
+
+-- "Many own places": 39, 40, 41 and 45 of the player on a circle, one of GatherMate2 nearer, and one with a rare find
+-- beside the nearest or the furthest of the player
+for _, count in ipairs({ 39, 40, 41, 45 }) do
+  local places = {}
+  for index = 1, count do
+    local angle = index * 2 * math.pi / count
+    places[index] = newPlace(tostring(index), math.cos(angle) * (99 + index / 10), math.sin(angle) * (99 + index / 10))
+  end
+  local function beside(index) -- 5 yards further out
+    local place = places[index]
+    local north, west = place.x - X, place.y - Y
+    local yards = math.sqrt(north ^ 2 + west ^ 2)
+    return north * (1 + 5 / yards), west * (1 + 5 / yards)
+  end
+  local near = newMatePlace("N", 30, 0)
+  local text = " " .. choose(places, nil, { near }) .. " "
+  expectEqual(count .. " own places, rings", #rings, 40)
+  expectEqual(count .. " own places, one of GatherMate2", text:find(" N ", 1, true) ~= nil, count == 39)
+  local north, west = beside(1)
+  text = " " .. choose(places, nil, { near, newMatePlace("R", north, west, true) }) .. " "
+  expectEqual(count .. " own places, rings with a rare one", #rings, 40)
+  expectEqual(count .. " own places, the rare one", text:find(" R 2 ", 1, true), 1)
+  expectEqual(count .. " own places, the one beside it", text:find(" 1 ", 1, true), nil)
+  north, west = beside(count)
+  text = " " .. choose(places, nil, { newMatePlace("R", north, west, true) }) .. " "
+  expectEqual(count .. " own places, a rare one beside the last", text:find(" R ", 1, true) ~= nil, count <= 40)
+end
+
 do -- 41 places: the furthest one goes, wherever it stands in the list, and also if it has a rare find
   for _, furthest in ipairs({ 1, 20, 41 }) do
     local places = {}
@@ -84,7 +161,7 @@ do -- What was in the list before goes, and it is still the same table.
   expectEqual("then one", choose({ newPlace("a", 50, 0) }), "a")
   expectEqual("then one, the rest", next(rings, 1), nil)
   -- The game does not tell where the character is.
-  ns.chooseRings({ newPlace("a", 50, 0) }, nil, nil, nil, HERB, rings)
+  ns.chooseRings({ newPlace("a", 50, 0) }, { newMatePlace("A", 0, 50) }, nil, nil, nil, HERB, rings)
   expectEqual("no place of the character", next(rings), nil)
   expectEqual("the same table", rings, same)
 end
@@ -98,14 +175,25 @@ do -- Many random places: every rule, looked at from outside
   local function getYards(place, other)
     return math.sqrt((place.x - (other and other.x or X)) ^ 2 + (place.y - (other and other.y or Y)) ^ 2)
   end
-  local sums = { rings = 0, full = 0, rare = 0 }
-  for run = 1, 300 do
-    local places = {}
+  -- Which of two at one spot goes first: 3 for a rare find of the player, 2 for one of GatherMate2, 1 for an ordinary
+  -- place of the player, 0 for one of GatherMate2
+  local function getRank(place)
+    if place.mateNumber then return place.isRare and 2 or 0 end
+    return place.number == LOTUS and 3 or 1
+  end
+  local sums = { rings = 0, full = 0, rare = 0, mate = 0 }
+  for run = 1, 600 do
+    local places, matePlaces = {}, {}
     for index = 1, pick(run % 3 == 0 and 400 or 40) do
       places[index] = newPlace("p", pick(401) - 201, pick(401) - 201, pick(8) == 1 and LOTUS or 1617,
         pick(4) == 1 and "ore" or "herb", pick(6) == 1 and 0 or 1)
     end
-    choose(places)
+    for index = 1, run % 2 * pick(run % 5 == 0 and 400 or 40) do -- in each second run
+      matePlaces[index] = newMatePlace("P", pick(401) - 201, pick(401) - 201, pick(8) == 1, pick(4) == 1 and "ore" or
+        "herb", pick(6) == 1 and 0 or 1)
+    end
+    choose(places, nil, matePlaces)
+    for _, place in ipairs(matePlaces) do table.insert(places, place) end
     local hasRing, furthest = {}, 0
     for index, ring in ipairs(rings) do
       hasRing[ring] = true
@@ -114,40 +202,59 @@ do -- Many random places: every rule, looked at from outside
     end
     assert(#rings <= 40, "too many rings")
     for _, place in ipairs(places) do
-      local yards, isRare = getYards(place), place.number == LOTUS
+      local yards, isRare = getYards(place), getRank(place) >= 2
       local mayHave = place.kind == "herb" and place.continent == 1 and yards >= 15 and yards <= 180
       if hasRing[place] then
         assert(mayHave, "a ring that may not be there")
         if isRare then sums.rare = sums.rare + 1 end
-      elseif mayHave and not (#rings == 40 and yards >= furthest) then
-        -- Something at the same spot has to go first: a rare find, or else a ring that is nearer.
+        if place.mateNumber then sums.mate = sums.mate + 1 end
+        for _, other in ipairs(places) do -- nothing of a higher rank is at the same spot, unless that has lost too
+          if hasRing[other] and other ~= place then assert(getYards(place, other) > 10) end
+        end
+      -- A ring of GatherMate2 can stand up to 10 yards further out than the place of the player whose turn it took.
+      elseif mayHave
+        and not (#rings == 40 and (place.mateNumber or yards >= furthest - (matePlaces[1] and 10 or 0))) then
+        -- Something at the same spot has to go first: one of a higher rank, or else a ring of the same that is nearer.
         local hasReason = false
         for _, other in ipairs(places) do
-          local goesFirst = other.kind == "herb" and other.continent == 1 and getYards(other) >= 15
+          local isAtSpot = other.kind == "herb" and other.continent == 1 and getYards(other) >= 15
             and getYards(other) <= 180 and other ~= place and getYards(place, other) <= 10
-            and (hasRing[other] and getYards(other) <= yards or not isRare and other.number == LOTUS)
-          hasReason = hasReason or goesFirst
+          if isAtSpot then
+            hasReason = hasReason or getRank(other) > getRank(place) or hasRing[other]
+              and (getYards(other) <= yards or getRank(other) ~= getRank(place))
+          end
         end
         assert(hasReason, "a place without a ring and without a reason")
       end
     end
     sums.rings, sums.full = sums.rings + #rings, sums.full + (#rings == 40 and 1 or 0)
   end
-  assert(sums.rings > 3000 and sums.full > 30 and sums.rare > 300, "the random places have hardly checked anything")
+  assert(sums.rings > 6000 and sums.full > 60 and sums.rare > 600 and sums.mate > 1000,
+    "the random places have hardly checked anything")
 end
 
-do -- Time and memory with 5,000 places, as many as can be in an area where the player gathers a lot
-  local places = {}
+do -- Time and memory with 5,000 places, as many as can be in an area where the player gathers a lot, alone and with
+  -- 3,000 of GatherMate2. Once more with few of the player around, so that its places have to be looked through.
+  local places, matePlaces, few = {}, {}, { newPlace("a", 60, 0) }
   for index = 0, 4999 do
     places[index + 1] = newPlace("p", (index % 71 - 35) * 25, (math.floor(index / 71) - 35) * 25)
   end
-  choose(places)
-  expectEqual("rings of 5,000 places", #rings, 40)
-  local before = os.clock()
-  for _ = 1, 100 do ns.chooseRings(places, X, Y, 1, HERB, rings) end
-  local milliseconds = (os.clock() - before) * 10
-  print(("5,000 places: %.2f ms for the rings"):format(milliseconds))
-  assert(milliseconds < 2, "too slow")
+  for index = 0, 2999 do
+    matePlaces[index + 1] = newMatePlace("P", (index % 55 - 27) * 24 + 7, (math.floor(index / 55) - 27) * 24 + 7,
+      index % 50 == 0)
+  end
+  for name, case in pairs({
+    ["5,000 places"] = { places, {}, 2 }, ["5,000 places and 3,000 of GatherMate2"] = { places, matePlaces, 3 },
+    ["1 place and 3,000 of GatherMate2"] = { few, matePlaces, 3 },
+  }) do
+    choose(case[1], nil, case[2])
+    expectEqual("rings of " .. name, #rings, 40)
+    local before = os.clock()
+    for _ = 1, 100 do ns.chooseRings(case[1], case[2], X, Y, 1, HERB, rings) end
+    local milliseconds = (os.clock() - before) * 10
+    print(("%s: %.2f ms for the rings"):format(name, milliseconds))
+    assert(milliseconds < case[3], "too slow")
+  end
 
   collectgarbage()
   collectgarbage("stop")
@@ -159,7 +266,7 @@ do -- Time and memory with 5,000 places, as many as can be in an area where the 
       sum = sum + (right or 0) + (up or 0)
     end
   end
-  for _ = 1, 10 do ns.chooseRings(places, X, Y, 1, HERB, rings) end
+  for _ = 1, 10 do ns.chooseRings(places, matePlaces, X, Y, 1, HERB, rings) end
   expectEqual("memory that 1,000 frames leave behind", collectgarbage("count") - memory, 0)
   collectgarbage("restart")
 end

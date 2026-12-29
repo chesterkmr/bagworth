@@ -299,8 +299,8 @@ The rules for every addon that ours asks for something. There are two: TradeSkil
 
 - **Its license reserves all rights.** No code of it, no place and no list out of its data ever comes into this repo, not into the tests either. There every place is made up. All that is here is what it takes to ask: three names of functions, its words for the three kinds, and its numbers for four nodes. Do not read its source to build something. Ask `researcher` for the facts.
 - **Nothing of it is saved,** and none of its places counts as one of the player.
-- **It has no switch.** While it runs it helps the arrow, and without it nothing says a word about it.
-- **A zone is read as a whole in one `pcall`,** and a reading that fails gives nothing at all, never half a zone. An answer of another type than expected counts as an error too. It is read once and again after a minute, only if somebody asks, and never in a frame: some thousand places take a few milliseconds. What has not changed keeps its table, so that a second reading leaves hardly anything behind.
+- **It has no switch.** While it runs it helps the arrow and the radar. Without it only two tooltips name it, those of "Arrow to the beam" and "Radar".
+- **A zone is read as a whole in one `pcall`,** and a reading that fails gives nothing at all, never half a zone. An answer of another type than expected counts as an error too. It is read once and again after a minute, only if somebody asks, and never in a frame: some thousand places take a few milliseconds. So `Radar.lua` takes the list in the look of each second and hands that to the frames. What has not changed keeps its table, so that a second reading leaves hardly anything behind.
 - **The TOC names it under `OptionalDeps`,** so the game loads it before ours. `GatherMate.lua` does not depend on that.
 
 ## No compatibility code

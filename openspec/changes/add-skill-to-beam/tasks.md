@@ -54,9 +54,9 @@
 
 ## 6. GatherMate2 on the radar
 
-- [ ] 6.1 `RadarRules.lua`: `ns.chooseRings` with the second list (decision 18). Verify in `tests/radar_rules_test.lua`: with an empty second list the same as before in every case that is there, each scenario of "Rings where the player gathered before", 39, 40 and 41 own places, a rare find on either side and on both, and 5,000 with 3,000 places in less than 3 ms
-- [ ] 6.2 `Radar.lua`: `chooseRings` gives each ring its scale and strength, `moveRings` divides the distance by the scale. Verify in `tests/radar_test.lua`: a ring of GatherMate2 stands exactly where one of an own place would stand, at .75 of its size and .7 of its strength, a frame that was of one kind and then of the other, rays, errors of GatherMate2 while the radar is open, and the long play with it switched on, off and failing
-- [ ] 6.3 `Options.lua`: the note beside "Radar", `RADAR_TIP`, and both new texts of the preview in `RADAR_SIGNS`. Verify in `tests/options_test.lua` "Notes beside the switches", each scenario, each text letter for letter, and that every text fits into its place. Then all checks
+- [x] 6.1 `RadarRules.lua`: `ns.chooseRings` with the second list (decision 18). Verify in `tests/radar_rules_test.lua`: with an empty second list the same as before in every case that is there, each scenario of "Rings where the player gathered before", 39, 40 and 41 own places, a rare find on either side and on both, and 5,000 with 3,000 places in less than 3 ms
+- [x] 6.2 `Radar.lua`: `chooseRings` gives each ring its scale and strength, `moveRings` divides the distance by the scale. Verify in `tests/radar_test.lua`: a ring of GatherMate2 stands exactly where one of an own place would stand, at .75 of its size and .7 of its strength, a frame that was of one kind and then of the other, rays, errors of GatherMate2 while the radar is open, and the long play with it switched on, off and failing
+- [x] 6.3 `Options.lua`: the note beside "Radar", `RADAR_TIP`, and both new texts of the preview in `RADAR_SIGNS`. Verify in `tests/options_test.lua` "Notes beside the switches", each scenario, each text letter for letter, and that every text fits into its place. Then all checks
 
 ## 7. The docs of the project
 

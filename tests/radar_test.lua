@@ -13,8 +13,8 @@ local function expectEqual(name, actual, expected)
 end
 
 local FILES = {
-  "Zones.lua", "Nodes.lua", "Gathering.lua", "RadarRules.lua", "UI.lua", "Signs.lua", "Beams.lua", "RadarMap.lua",
-  "Radar.lua",
+  "Zones.lua", "Nodes.lua", "GatherMate.lua", "Gathering.lua", "RadarRules.lua", "UI.lua", "Signs.lua", "Beams.lua",
+  "RadarMap.lua", "Radar.lua",
 }
 local HERBS, MINERALS, FISH = 2383, 2580, 43308 -- the spells
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -55,6 +55,22 @@ local function openRadar(own)
   game.track(own.spell or HERBS, true)
   game.ns.switchRadar(true)
   return game
+end
+
+-- The addon GatherMate2 with places of its own. All of them and their numbers are made up, see tests/world.lua. The map
+-- around the character is 3,000 yards high and 4,500 wide, and the character stands in its middle.
+-- places: { kind, yards to the north, yards to the west, true for a rare find }
+local function runMate(game, places)
+  local x, y = game.position.x, game.position.y
+  game.zoneMap, game.maps[7001] = 7001, { game.position.continent, x + 1500, y + 2250, 3000, 4500 }
+  local lists = { herb = {}, ore = {}, pool = {} }
+  for _, place in ipairs(places) do
+    local kind, north, west, isRare = unpack(place, 1, 4)
+    table.insert(lists[kind], { 0.5 - west / 4500, 0.5 - north / 3000, isRare and (kind == "herb" and 431 or 215)
+      or 9001 })
+  end
+  game.mate.zones[7001] = { ["Herb Gathering"] = lists.herb, Mining = lists.ore, Fishing = lists.pool }
+  game.mate.run()
 end
 
 -- Another addon shows the minimap large at the top of the screen. Returns what it has found and puts back later.
@@ -252,6 +268,133 @@ for _, saved in ipairs({ {}, { beamColor = "pink" }, { beamColor = "own", ownBea
   expectEqual("the colors of the sign", table.concat(sign, ", "), "0 0 0 0.75, 1 0.82 0, 0.043 0.039 0.031")
 end
 
+-- Rings for the places of GatherMate2: exactly where one of the player would stand, but at 0.75 of the size and 0.7 of
+-- the strength, with their rays if they have a rare find
+do
+  local game = openRadar()
+  runMate(game, { { "herb", 60, 0 }, { "herb", 0, -90, true }, { "ore", -60, 0 }, { "pool", 0, 72 } })
+  game.pass(1.1) -- with the next look
+  expectEqual("the places of GatherMate2, herbs", readRings(game), at(0, 60) .. ", " .. at(90, 0) .. "*")
+  game.direction = math.pi / 2
+  game.drawFrame()
+  expectEqual("they turn with the character", readRings(game), at(0, -90) .. "*, " .. at(60, 0))
+  game.direction = 0
+  game.position.x = game.position.x + 30
+  game.drawFrame()
+  expectEqual("they move with the character", readRings(game), at(0, 30) .. ", " .. at(90, -30) .. "*")
+  game.position.x = game.position.x - 30
+  game.drawFrame()
+  local function readLooks() -- each ring: its size, its strength, and how long and how far out its rays are
+    local looks = {}
+    for _, part in ipairs(listSeen(game)) do
+      if part.object.file == RING then
+        local ring, rays = part.object.parent, ""
+        for _, other in ipairs(listSeen(game)) do
+          if other.object.file == RAY and other.object.parent.parent == ring and other.object.tint == "1 1 1 0.95" then
+            local distance = math.sqrt((other.x - part.x) ^ 2 + (other.y - part.y) ^ 2)
+            rays = (" rays %.1f by %.1f at %.1f"):format(other.width, other.height, distance)
+          end
+        end
+        table.insert(looks, ("%.0f %.0f: %.1f, %g%s"):format(part.x / OUTSIDE, part.y / OUTSIDE, part.width,
+          ring.alpha or 1, rays))
+      end
+    end
+    table.sort(looks)
+    return table.concat(looks, "; ")
+  end
+  expectEqual("how they look", readLooks(), "0 60: 24.0, 0.7; 90 0: 24.0, 0.7 rays 7.5 by 18.0 at 18.0")
+  expectEqual("saved places", next(game.getSaved().places or {}), nil)
+
+  -- The same frames for places of the player, and the other way round
+  local function addOwn(number, north, west)
+    game.ns.addPlace(game.getSaved().places, game.ns.getPlaces(), { kind = "herb", number = number,
+      name = "Own " .. north .. west, x = game.position.x + north, y = game.position.y + west, continent = 1 })
+  end
+  addOwn(1624, 62, 0) -- "Own place and one of GatherMate2"
+  addOwn(1624, 0, -88) -- "Rare find of GatherMate2 beside an own place"
+  addOwn(176589, -80, 0)
+  game.pass(1.1)
+  expectEqual("with places of the player", readLooks(),
+    "0 -80: 32.0, 1 rays 10.0 by 24.0 at 24.0; 0 62: 32.0, 1; 90 0: 24.0, 0.7 rays 7.5 by 18.0 at 18.0")
+  for index = #game.ns.getPlaces(), 1, -1 do table.remove(game.ns.getPlaces(), index) end
+  game.pass(1.1)
+  expectEqual("without them again", readLooks(), "0 60: 24.0, 0.7; 90 0: 24.0, 0.7 rays 7.5 by 18.0 at 18.0")
+
+  -- What is tracked, another zone, and GatherMate2 that does not run any more
+  game.track(HERBS, false)
+  game.track(MINERALS, true)
+  game.pass(0.1)
+  expectEqual("minerals", readRings(game), at(0, -60))
+  game.track(MINERALS, false)
+  game.track(FISH, true)
+  game.pass(0.1)
+  expectEqual("fish", readRings(game), at(-72, 0))
+  game.zoneMap = 7002
+  game.pass(1.1)
+  expectEqual("Another zone", readRings(game), "")
+  game.zoneMap = 7001
+  game.pass(1.1)
+  expectEqual("back in the first one", readRings(game), at(-72, 0))
+  game.mate.isLoaded = false
+  game.pass(1.1)
+  expectEqual("GatherMate2 is gone", readRings(game), "")
+end
+
+do -- It is asked in a look and never in a frame, once in a minute, and not at all while the radar is closed.
+  local game = openRadar()
+  runMate(game, { { "herb", 60, 0 } })
+  game.pass(1.1)
+  expectEqual("readings when it opens", game.mate.counts.GetNodesForZone, 3)
+  game.mate.counts = {}
+  for _ = 1, 100 do
+    game.position.x = game.position.x + 0.1
+    game.drawFrame()
+  end
+  expectEqual("questions in 100 frames", next(game.mate.counts), nil)
+  game.pass(30)
+  expectEqual("questions in half a minute", next(game.mate.counts), nil)
+  game.zoneMap = 7002 -- the character walks into another zone: the frame does not read it, the look does
+  game.maps[7002] = game.maps[7001]
+  game.mate.zones[7002] = game.mate.zones[7001]
+  for _ = 1, 10 do game.drawFrame() end
+  expectEqual("questions of a frame in another zone", next(game.mate.counts), nil)
+  game.pass(1.1)
+  expectEqual("readings of another zone", game.mate.counts.GetNodesForZone, 3)
+  game.ns.switchRadar(false)
+  game.mate.counts = {}
+  game.pass(130)
+  expectEqual("questions while the radar is off", next(game.mate.counts), nil)
+  game.isResting = true
+  game.ns.switchRadar(true)
+  game.pass(130)
+  expectState("in a town", game, "closed")
+  expectEqual("questions while the radar is closed", next(game.mate.counts), nil)
+end
+
+-- "An error while the radar is open": it stays open with the rings of the player, and no error is shown.
+for name, change in pairs({
+  ["an error in the places"] = function(mate) mate.fails.GetNodesForZone = true end,
+  ["Half an answer"] = function(mate) mate.fails.GetNodesForZone = 1 end,
+  ["an error in a spot"] = function(mate) mate.fails.DecodeLoc = true end,
+  ["no global table"] = function(mate) mate.hasNoGlobal = true end,
+  ["another version"] = function(mate) mate.lacks.GetNodesForZone = true end,
+  ["odd spots"] = function(mate) mate.answers.DecodeLoc = { "0.5", {} } end,
+}) do
+  local game = openRadar({ places = { { "herb", 1624, 80, 0 } } })
+  runMate(game, { { "herb", 60, 0 }, { "herb", 0, 72 } })
+  game.pass(1.1)
+  expectEqual(name .. ", before it", readRings(game), at(-72, 0) .. ", " .. at(0, 60) .. ", " .. at(0, 80))
+  change(game.mate)
+  game.mate.zones[7001]["Herb Gathering"][1] = { 0.3, 0.3, 9001 } -- so that a spot has to be asked for
+  for minute = 1, 7 do -- also after five errors
+    game.pass(60)
+    expectState(name .. ", minute " .. minute, game, "open")
+    expectEqual(name .. ", rings in minute " .. minute, readRings(game), at(0, 80))
+    expectEqual(name .. ", state in minute " .. minute, game.ns.getMateState(), "failed")
+  end
+  expectEqual(name .. ", errors that the game has heard of", game.plannedErrors, 0)
+end
+
 do -- Our parts fade in, and go at once. Nothing makes a sound or says anything.
   local game = openRadar()
   local radar = findRadar(game)
@@ -403,7 +546,11 @@ do
     table.insert(places, { "herb", index % 5 == 0 and 176589 or 1624, math.cos(angle) * (30 + 3 * index),
       math.sin(angle) * (30 + 3 * index) })
   end
+  for _ = 1, 10 do table.remove(places) end
   local game = openRadar({ places = places })
+  local matePlaces = {}
+  for index = 1, 30 do table.insert(matePlaces, { "herb", -40 - index * 4.2, index * 12.6 - 180, index % 5 == 0 }) end
+  runMate(game, matePlaces) -- so that both kinds of rings are there
   game.pass(1.1)
   local _, count = readRings(game):gsub("[^,]+", "")
   expectEqual("rings", count, 40)
@@ -1299,6 +1446,7 @@ do
   -- the game leaves it as it is
   local counts = { open = 0, closed = 0, foreign = 0, logins = 0, fights = 0, settled = 0, off = 0, turning = 0,
     owed = 0, left = 0, changes = 0, foundThen = 0 }
+  local mateCounts = { works = 0, failed = 0, none = 0 } -- how GatherMate2 was while the radar was open
   local ZONES = { DUNGEON, RAID, BATTLEGROUND }
 
   for play = 1, 60 do
@@ -1330,6 +1478,7 @@ do
       if isInside then game.goInside(true) end
       if isTracking then game.track(HERBS, true) end
       isEditing, isLoading = false, false
+      if pick(2) == 1 then runMate(game, { { "herb", 60, 0 }, { "herb", 0, -90, true }, { "ore", -60, 0 } }) end
     end
     local function shouldBeOpen()
       return isOn and isTracking and not (isResting or isDead or isEditing or hasGamepad or zone or found or isLoading
@@ -1361,6 +1510,8 @@ do
       elseif isShown(game) then
         expectState(name, game, "open")
         counts.open = counts.open + 1
+        local mateState = game.ns.getMateState() or "none"
+        mateCounts[mateState] = mateCounts[mateState] + 1
       else
         checkHome(name)
         counts.closed = counts.closed + 1
@@ -1500,6 +1651,15 @@ do
         isAway = not isAway
         game.movePart(pins[3], isAway and game.uiParent or game.map.map)
       end,
+      function() -- GatherMate2 fails, lacks something, answers something odd, or works again, or the zone is another
+        local mate = game.mate
+        mate.fails, mate.lacks, mate.answers = {}, {}, {}
+        local way = pick(6)
+        if way == 1 then mate.fails.GetNodesForZone = pick(2) == 1 or 1 end
+        if way == 2 then mate.lacks.DecodeLoc = true end
+        if way == 3 then mate.answers.GetNodesForZone = { {} } end
+        if way == 4 then game.zoneMap = game.zoneMap == 7001 and 7002 or 7001 end
+      end,
     }
     game.stateOf(game.map.zoneText).isProtected = refusesTurning
     for step = 1, 150 do
@@ -1551,6 +1711,9 @@ do
       :format(counts.open, counts.closed, counts.foreign, counts.logins,
       counts.fights, counts.settled, counts.off, counts.turning, counts.owed, counts.left,
       counts.changes, counts.foundThen))
+  assert(mateCounts.works > 300 and mateCounts.failed > 50 and mateCounts.none > 300,
+    ("the long play has hardly played GatherMate2: %d %d %d"):format(mateCounts.works, mateCounts.failed,
+    mateCounts.none))
 end
 
 print("radar_test: ok")

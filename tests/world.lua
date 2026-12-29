@@ -258,7 +258,7 @@ end
 --   lacks: [name of a function] = true for a version without it. hasNoGlobal: true for one without its table
 --   answers: [name of a function] = what it returns instead
 --   counts: [name of a function] = how often it was asked
--- game.map: the number of the map on which the character is, nil for none, HIDDEN_NUMBER or "error"
+-- game.zoneMap: the number of the map on which the character is, nil for none, HIDDEN_NUMBER or "error"
 -- game.maps: [number] = { continent, north, west, height, width }: where its upper left corner is and how large it is
 function world.addMate(game, globals)
   local mate = { zones = {}, hidden = {}, names = {}, fails = {}, lacks = {}, answers = {}, counts = {} }
@@ -323,8 +323,8 @@ function world.addMate(game, globals)
   globals.C_Map = strict("C_Map", {
     GetBestMapForUnit = function(unit)
       assert(unit == "player", "the addon asks for someone else")
-      if rawequal(game.map, "error") then world.raisePlanned("GetBestMapForUnit") end
-      return game.map
+      if rawequal(game.zoneMap, "error") then world.raisePlanned("GetBestMapForUnit") end
+      return game.zoneMap
     end,
     -- The yards grow to the north and to the west, and the map to the right and down. The lower right corner is said to
     -- be wrong on some maps, so it is here.
