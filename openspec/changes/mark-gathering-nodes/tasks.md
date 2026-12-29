@@ -12,7 +12,7 @@
 | 11 README.md and CHANGELOG.md, **Writer** | 10 | |
 | 12 Looks in the game, **Owner** | a release | |
 
-**Ticked tasks stay as they were done.** Where they speak of `BeamHollow`, group 5 takes it out again. Their decisions have the numbers of the present design.
+**Ticked tasks stay as they were done.** Where they speak of `BeamHollow`, group 5 takes it out again. Where they speak of the cursor or of `BeamRing`, the numbers of decision 2 and the look of decision 7 have taken their place in v0.0.20-alpha, after the owner's first look. Their decisions have the numbers of the present design.
 
 **Shared files:** `UI.lua` only in 9.2, one word in the command and the head. `Options.lua` only in 9.1, in the block of the page Gathering and its sizes. `tests/own_frames.lua` only in 9.1, if the page needs it. `Tracker.lua` and `XP.lua` in none.
 
@@ -115,7 +115,7 @@ Only once everything is built. With `/console scriptErrors 1`. The first ones ma
 - [ ] 12.2 **Owner, the minimap comes back:** give the radar a key first. "Open or close the radar" stands in the game's Keybindings under the heading "Baggregate", and the key does that. Zoom the minimap in two steps. Then with the radar open, one after the other: "Close Radar", a fight, a town, a dungeon, Edit Mode, `/reload`, a logout, a logout in the middle of a fight, and the game closed in the task manager. Each time the minimap is in its corner, with its size and mouse. The zoom is yours again each time, except after the task manager
 - [ ] 12.3 **Owner, the rings:** gather some herbs, stay in the area, and come back later. The dots lie in the rings, also while you run and turn, and a ring you have just emptied has no dot
 - [ ] 12.4 **Owner, the mouse:** right-click a herb and an enemy behind the radar, and use an item from the bags right after a fight has begun. No tooltip of the map, no "action blocked"
-- [ ] 12.5 **Owner, the beam:** stand 10 yards from a herb, and run past one at 8 yards. The beam stands on it, behind the game's icon. At a Rich Thorium Vein it has rays, not cut off and turned right, that open once. Send screenshots. If no beam comes at all, type this in front of the herb and send what the chat says: `/run local u,t="softinteract",UIParent:CreateTexture() print(UnitName(u),UnitGUID(u),SetUnitCursorTexture(t,u,nil,true,false),t:GetTextureFileID(),t:GetAtlas())`
+- [ ] 12.5 **Owner, the beam:** go to a herb and to a vein of a kind that you have never gathered, and run past one at 8 yards. The beam is there, its foot at the ground, with one round sign and not two, and the name above that. At a Rich Thorium Vein it has rays, not cut off and turned right, that open once. Send a screenshot of a herb and one of a vein
 - [ ] 12.6 **Owner, on a character that heals:** the first switch on, no target, somebody near. On whom does a heal land? With the switch off again, the Interact Key is as before
 - [ ] 12.7 **Owner, other places:** the radar in a cave, on a flight and on a ship. The rings are right or gone, never beside their dots. Before the flight stand beside a herb with the beam on it, then talk to the flight master and fly off: the beam goes
 - [ ] 12.8 **Owner, places and fish:** mine a vein until it is gone, pick a herb and skin an animal: the number beside "Radar" grows by two. With a fishing pole in hand point at a school and fish in it: one more. With Find Fish: is the school a dot?

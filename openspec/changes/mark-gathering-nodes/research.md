@@ -94,7 +94,7 @@ By `planner`, with the same marks. Nothing was run in the game by us. No code wa
 ## How a herb or a vein is told from other objects
 
 - C, the client's own table [LockType](https://wago.tools/db2/LockType?build=1.60.1.71619): a lock of type 2, Herbalism, has the cursor `GatherHerbs`, and one of type 3, Mining, the cursor `Mine`. So the cursor over a node says its kind, in every language and also for nodes that are new in this client.
-- C [7]: `SetUnitCursorTexture(texture, unit, style, includeLowPriority, preferGamepadIcon)` puts that picture into a texture (`UnitDocumentation.lua:595`, no `Secret` line). The game does it itself for the icon on a nameplate (`Blizzard_NamePlates.lua:202`).
+- C [7]: `SetUnitCursorTexture(texture, unit, style, includeLowPriority, preferGamepadIcon)` puts that picture into a texture (`UnitDocumentation.lua:595`, no `Secret` line). The game does it itself for the icon on a nameplate (`Blizzard_NamePlates.lua:202`). **C, tried by the owner on 2026-12-29 in front of a Copper Vein: it returns true, and `GetTextureFileID()` and `GetAtlas()` of the texture are nil.** So the picture can be shown but not read, and what is said here of telling the kind by it is void.
 - R: reading the picture back works on this client, and it comes as a file number, a path or an atlas (README of `alaz-gtn/FarmGod`, after a correction in the game). NodeGlint (MIT) and more than twenty other addons on GitHub tell the kind that way. **U: on 71619 by us.**
 - C, W `profession.lua:16`, build 70425: the number of an object comes as plain text. `PLAYER_SOFT_INTERACT_CHANGED` told `GameObject-0-6783-1-5-1731-...` for a Copper Vein, and 1731 is its number in the original game too. R: `UnitGUID` gives it as well (GatherLog, FarmGod). C [7]: the docs mark `UnitGUID` as hidden for whoever is not a player (`SecretPredicatesDocumentation.lua:130-133`), so in a fight it may be. W is named under "Loot messages" in `forever-api.md`.
 - C [1]: `UnitExists("softinteract")` is false for an object and true for an NPC, `UnitIsGameObject` is true for an object.
@@ -131,8 +131,8 @@ From `jPee2k/wow-addon__one-key-fishing` (MIT), `docs/research/fishing-pools-res
 
 | Node | Number | Finds |
 |---|---|---|
-| Black Lotus | 176589 | The lotus itself, 13468 |
-| Rich Thorium Vein | 175404 | Arcane Crystal, 12363: 3.3 in 100, of 44,363 |
+| Black Lotus | 176589, and 657409, new in this client and known by its name only | The lotus itself, 13468 |
+| Rich Thorium Vein | 175404, and 176644, known by its name only | Arcane Crystal, 12363: 3.3 in 100, of 44,363 |
 | Ooze Covered Rich Thorium Vein | 177388 | The same. It is counted with the row above |
 | Heavy Thorium Vein, new in this client, Mount Hyjal | 566779 | Fel Crystal, 248819: 2.7 in 100. Torbernite, 248820: 2.2 in 100, of 4,782 |
 | Small Thorium Vein, Ooze Covered Thorium Vein | 324, 150082, 176643, 123848 | **No Arcane Crystal,** in neither collection. The first leaves out what is below 0.2 in 100. In other versions of the game these veins do give it |

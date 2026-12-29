@@ -6,9 +6,9 @@ The owner on 2026-12-28: "sometimes its hard to see resources in wow forever, su
 
 ## What Changes
 
-All of it is built, in groups 1 to 11 of the tasks, and reviewed. Only the owner's looks in the game are open.
+All of it is built, in groups 1 to 11 of the tasks, reviewed, and out since v0.0.19-alpha. After the owner's first look, v0.0.20-alpha knows every herb and vein by its number, and the beam has a new look. The owner's looks in the game are still open.
 
-- **A full beam on the herb or vein right by you,** up to about 15 yards away, also the first of its kind and in every language.
+- **A full beam on the herb or vein right by you,** up to about 15 yards away, also the first of its kind and in every language. It rises from the foot of the node, with a round sign for herb or ore and the name above that.
 - **Places are remembered by themselves,** for all characters together, from the first herb on.
 - **A radar around your character while you track herbs, minerals or fish.** It is the game's own minimap, large, without ground, turning with you, so each dot is something that is there now. It opens and closes by itself.
 - **Rings at the places where you gathered before,** below the dots. A dot in a ring: there now. An empty ring: nothing now. A dot without a ring: new to you.
@@ -91,20 +91,20 @@ Settled without asking, because the owner said on 2026-12-25 "stop asking and ju
 28. **What the player changes in these four settings while the addon is off is lost if the very next session with the addon crashes.** Then the values from before that change come back.
 29. **The full beam also stands on herbs and veins that your skill is too low for.** Nothing says so.
 30. The full beam goes at once and does not fade, because it hangs on a frame that the game takes away.
-31. If the game does not tell by its cursor what a node is, the first of each kind has no beam. That of a vein comes after its first hit, with the next time that the game picks it.
+31. **A herb or vein that a later version of the game adds has no beam the first time,** only after one was gathered. All of version 1.60.1 are known. Nothing says so.
 32. If a node was picked by the game already when the switch is turned on, the beam comes with the next one.
 33. If another addon changes one of the borrowed settings, its value stays, and the full beam may stop. Only for the Interact Key itself the page has a note. With another addon for the same purpose, such as Lueur or NodeGlint, both draw.
 34. A character without Herbalism and Mining borrows nothing. **With the game's interface for gamepads neither the beam nor the radar works,** and the page says so. Whoever turns the beam on, then that interface, and then the beam off there, keeps our four values, with the Interact Key on, until the addon runs without that interface again. Nothing says so.
 
 **The highlight for expensive finds**
 
-35. **Only four kinds of nodes have it:** Black Lotus, Rich Thorium Vein, Ooze Covered Rich Thorium Vein and Heavy Thorium Vein. That the last one gives something expensive is our conclusion. The page does not list them.
+35. **Only four kinds of nodes have it:** Black Lotus, Rich Thorium Vein, Ooze Covered Rich Thorium Vein and Heavy Thorium Vein, the first two with both of their numbers. That the last one gives something expensive is our conclusion, and that the second numbers give the same as the first ones comes from their names. The page does not list them.
 36. **Small Thorium Veins do not have it.** On Forever they give no Arcane Crystals, by two public collections that agree. In other versions of the game they do. Nobody is told.
 37. **Eight other herbs can hold a Black Lotus too since 17 December, in 1 to 3 of 100, and do not have it:** Gromsblood, Golden Sansam, Dreamfoil, Mountain Silversage, Plaguebloom, Icecap, Demonsage and Marefoil. With them almost every herb of a high level would stand out. Nobody is told.
 38. **On the radar only a remembered place can have rays.** All dots of the game look alike. So a Black Lotus that you have never picked is a dot like any other, until you stand beside it and the game picks it.
 39. **Rays say "it can", not "it will".** A Rich Thorium Vein gave an Arcane Crystal in about 3 of 100 loots. Only one line in the preview explains them.
 40. The rays of the beam open at most once a minute and not after a fight. Those of rings never move. There is no sound.
-41. **A node whose number the game hides looks ordinary,** also a Black Lotus. Nothing says so.
+41. **A node whose number the game hides has no beam,** also a Black Lotus. Nothing says so. At a Copper Vein the number was plain.
 42. Prices play no part, also not with TradeSkillMaster. "Valuable" has one meaning in this project, that of the idea `signal-valuable-loot`: a line of loot worth more than an amount that the player has set. Ours is called "rare find". If that idea is built, nothing here has to change.
 
 **How it works**

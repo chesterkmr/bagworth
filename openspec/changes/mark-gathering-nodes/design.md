@@ -2,9 +2,9 @@
 
 See [proposal.md](proposal.md) for the reason. **How everything looks and what it says is settled in [build-sheet.md](build-sheet.md) ("the sheet") and [mockup.html](mockup.html).** Where this plan leaves the sheet, the table "Where this leaves the build sheet" says so. What is known of this client, with sources and marks (C, R, U, O), is in [research.md](research.md) ("research").
 
-**State:** everything is built, and `reviewer` and `bughunter` have checked it on 2026-12-29. What the building and their findings changed is worked into the decisions. The hollow beam was planned and never built. The radar in its place is decisions 10 to 19.
+**State:** everything is built, and `reviewer` and `bughunter` have checked it on 2026-12-29. On the same day the owner tried v0.0.19-alpha in the game: the kind of a node could not be read, and the look of the beam did not fit. Both are changed since v0.0.20-alpha (decisions 2, 7, 8 and 20). The hollow beam was planned and never built. The radar in its place is decisions 10 to 19.
 
-**Nothing in here was run in the game by us.** "Measured" is by the author of NodeRadar, on builds 70450 to 70888.
+**Seen in the game by the owner, on 2026-12-29:** the page, a beam at a Copper Vein, name and number of that vein, both plain, and that the picture of the cursor cannot be read. Nothing else in here was run in the game by us. "Measured" is by the author of NodeRadar, on builds 70450 to 70888.
 
 `Options.lua` holds about 120 of 200 locals, more than any other file.
 
@@ -29,7 +29,7 @@ See [proposal.md](proposal.md) for the reason. **How everything looks and what i
 | File | What it does | Place in the TOC |
 |---|---|---|
 | `Nodes.lua` | The only file that asks the game about nodes, professions, the fishing pole, what is tracked, and the place and direction of the character. Hears what is gathered and saves the places | after `Zones.lua` |
-| `Gathering.lua` | No WoW API: kinds, spells, rare finds, the list of places | after `RowLayout.lua` |
+| `Gathering.lua` | No WoW API: the numbers of all herbs and veins, spells, rare finds, the list of places | after `RowLayout.lua` |
 | `RadarRules.lua` | No WoW API: when the radar may be open, which note and which chat line applies, which places have a ring, and where a ring stands | after `Gathering.lua` |
 | `Beams.lua` | Draws the full beam and its samples for the page, and for the radar the sign of a kind and the rays around a place | after `Signs.lua` |
 | `NearBeam.lua` | The first switch: the borrowed settings and the plate | after `Beams.lua` |
@@ -40,7 +40,9 @@ See [proposal.md](proposal.md) for the reason. **How everything looks and what i
 
 ### What a node is
 
-**2. The kind comes from the picture of the cursor.** `ns.readNode(unit)` lets the game put the picture into a hidden texture (`SetUnitCursorTexture`) and reads it back as file number, path and atlas. A name goes to `ns.getKindByCursor(name)`. If the picture says nothing, the number of the object does, against those that were gathered before. *Rejected:* a list of all nodes by number, which would lack the new ones of this client, and names in all languages, for which no list has a clear license.
+**2. The kind comes from the number of the object.** `ns.readNode(unit)` reads it from `UnitGUID`, and `ns.getNodeKind(number)` in `Gathering.lua` says whether that is a herb or a vein: 101 herbs and 52 veins, all of build 1.60.1. The second way is what was gathered before, for a node that a later version of the game adds. **If the game hides the number, there is no beam.**
+- The numbers are facts from three collections, named in the head of the file: byWulf/wow-should-i-grab, ATTWoWAddon/AllTheThings and Wuild/GatherLite. 24 of the 153 are only in GatherLite, whose own part is under MIT and the whole of it under GPL, because of a navigation that it brings along. 45 herbs, all new in this client, are only in AllTheThings. We take numbers and kinds, no text and no code.
+- *Rejected after it was built:* the picture of the cursor (`SetUnitCursorTexture`). In front of a Copper Vein it returned true, and then file number and atlas of the texture were nil. *Rejected too:* names in all languages, for which no list has a clear license.
 - Professions count by their number, 182 and 186, and by the two that this client has below them, 2944 and 2946. For the radar Fishing comes in: 356 and 2943. `NearBeam.lua` goes on asking for herbs and ore only.
 
 **3. What was gathered is told by two events, in every language.** `UNIT_SPELLCAST_SENT` for "player" says the kind by its spell and the name by its target. `LOOT_READY` within 10 seconds saves the place, with the number of the object as its source.
@@ -71,9 +73,11 @@ See [proposal.md](proposal.md) for the reason. **How everything looks and what i
 - If somebody else changes a borrowed setting, the new value is saved as the player's own. If it is the Interact Key, the switch goes off, and the page says why.
 - A crash in the session in which the switch was turned on leaves no own values. The mark tells, and the game's defaults are set.
 
-**7. The plate.** `NAME_PLATE_UNIT_ADDED` and `_REMOVED` for a unit that `UnitIsGameObject`. One frame of ours moves onto the plate, on the plate's own level and strata (`SetUsingParentLevel`), so below the game's icon and below every window. **Never ask the plate, our frame on it or any part of that for an edge, a size or a place:** the game raises an error. The beam goes at once with its plate. Death, flights and professions are heard while the switch is on. At the start of a flight it goes at `PLAYER_CONTROL_LOST`, without asking `UnitOnTaxi`, because nobody knows whether that tells by then, and `PLAYER_CONTROL_GAINED` brings it back.
+**7. The plate.** `NAME_PLATE_UNIT_ADDED` and `_REMOVED` for a unit that `UnitIsGameObject`. One frame of ours moves onto the plate, on the plate's own level and strata (`SetUsingParentLevel`), so below every window. **Never ask the plate, our frame on it or any part of that for an edge, a size or a place:** the game raises an error. The beam goes at once with its plate. Death, flights and professions are heard while the switch is on. At the start of a flight it goes at `PLAYER_CONTROL_LOST`, without asking `UnitOnTaxi`, because nobody knows whether that tells by then, and `PLAYER_CONTROL_GAINED` brings it back.
+- **The layers decide what lies over the game's icon.** On the same level the first column covered it. Now the column is on `BORDER`, below the layer of the icon, and our sign on `OVERLAY`, above it. The sign is always there and larger than the icon, so the player sees one sign and not two, and `SoftTargetIconInteract` is not asked for.
+- **The lower edge of the plate is not the ground.** It hangs about 10 to 15 units above a vein (screenshot). So the column goes on below it, 100 for ore and 50 for herbs. Sign, rays and name go by the upper edge of the plate. How high that is above the ground is not measured, so neither is how far the sign stands above the foot.
 
-**8. Rare finds: a fixed list of four numbers, `ns.hasRareFind(number)`:** 176589 Black Lotus, 175404 Rich Thorium Vein, 177388 Ooze Covered Rich Thorium Vein, 566779 Heavy Thorium Vein. Sources and chances are in research, "Nodes with something expensive in them". On it belongs what the node is there for, or what everybody gets from about 1 of 10 nodes, if it is a part of the most expensive recipes. *Rejected:* prices from TradeSkillMaster, which not every player has, which need a second list of what each node gives, and with which the same vein would be marked on one day and not on the next. The rule of `signal-valuable-loot`: it is an idea and not built, and it judges things that are looted and have a price. So ours is "rare find" in code and docs, never "valuable".
+**8. Rare finds: a fixed list of six numbers, `ns.hasRareFind(number)`:** 176589 and 657409 Black Lotus, 175404 and 176644 Rich Thorium Vein, 177388 Ooze Covered Rich Thorium Vein, 566779 Heavy Thorium Vein. The second number of the first two is known by its name only: no collection has counted what these give. Sources and chances are in research, "Nodes with something expensive in them". On it belongs what the node is there for, or what everybody gets from about 1 of 10 nodes, if it is a part of the most expensive recipes. *Rejected:* prices from TradeSkillMaster, which not every player has, which need a second list of what each node gives, and with which the same vein would be marked on one day and not on the next. The rule of `signal-valuable-loot`: it is an idea and not built, and it judges things that are looted and have a price. So ours is "rare find" in code and docs, never "valuable".
 
 **9. The rays of the beam** open once, at most once a minute, never after a fight. The time is a local of `Beams.lua`, and `ns.mayRaysOpen` decides. The opening is a `Scale` motion, so the rays also get wider.
 
@@ -178,7 +182,7 @@ A map that becomes protected outside a fight goes back at the next look. The map
 
 ### Pictures and page
 
-**20. The pictures.** `luajit tools/draw_beams.lua write` draws `Beam`, `BeamRing` and `RadarRing`, 64 by 64, in its own colors (sheet). `tests/images_test.lua` compares each file with what the script gives now. `tests/toc_test.lua` knows that `Bindings.xml` is loaded without the TOC and must not stand in it.
+**20. The pictures.** `luajit tools/draw_beams.lua write` draws `Beam` for the column, `BeamRay` for all rays, also those of the radar, and `RadarRing`, 64 by 64, in its own colors (sheet). There is no ring on the ground, because the plate does not tell where that is. `tests/images_test.lua` compares each file with what the script gives now. `tests/toc_test.lua` knows that `Bindings.xml` is loaded without the TOC and must not stand in it.
 
 **21. The page** stands in `Options.lua` like the other two. Ring and dot of the preview come from `Radar.lua`, beam and rays from `Beams.lua`. For a single place the note is "1 place remembered."
 

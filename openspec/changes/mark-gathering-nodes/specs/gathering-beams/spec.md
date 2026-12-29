@@ -5,7 +5,7 @@ Lets players find the herb or ore vein right by them: a light beam stands on the
 ## ADDED Requirements
 
 ### Requirement: Full beam on the herb or vein right by the player
-With "Herbs and ore nearby" on, a full beam SHALL stand on the herb or ore vein that the game's Interact Key would use, up to about 15 yards away, at the height of the plant, with its name. It SHALL come in every language of the game and also for a kind that the player has never gathered. It SHALL come only for what the character's professions gather: herbs with Herbalism, ore with Mining. Nothing of ours SHALL stand on any other object. The beam SHALL NOT take a click: everything behind it can be clicked as without it.
+With "Herbs and ore nearby" on, a full beam SHALL stand on the herb or ore vein that the game's Interact Key would use, up to about 15 yards away. It SHALL rise from the foot of the plant or vein, with one round sign that says herb or ore, and the name above that sign. It SHALL come in every language of the game and also for a kind that the player has never gathered. Only a herb or vein that a later version of the game adds MAY have none until one was gathered. It SHALL come only for what the character's professions gather: herbs with Herbalism, ore with Mining. Nothing of ours SHALL stand on any other object. The beam SHALL NOT take a click: everything behind it can be clicked as without it.
 
 #### Scenario: First herb of its kind
 - **WHEN** a character with Herbalism walks up to a Mageroyal for the first time
@@ -27,8 +27,12 @@ With "Herbs and ore nearby" on, a full beam SHALL stand on the herb or ore vein 
 - **WHEN** the player right-clicks the herb where the beam covers it
 - **THEN** the character gathers it as without the beam
 
-#### Scenario: The game does not tell the kind
-- **WHEN** the game does not tell what kind of object it is, and the player has gathered this kind before
+#### Scenario: Copper Vein, never mined
+- **WHEN** a character with Mining that has never gathered anything walks up to a Copper Vein
+- **THEN** the full beam stands on it from its foot upward, with one sign with a pick and the name "Copper Vein" above it
+
+#### Scenario: A herb that a later version of the game adds
+- **WHEN** the addon does not know a new herb, and the player has gathered one before
 - **THEN** the full beam comes all the same
 - **AND** if the player has never gathered it, no beam and no error comes
 
@@ -91,11 +95,11 @@ While "Herbs and ore nearby" is on, and a character with Herbalism or Mining is 
 - **THEN** a few seconds after that login the settings are as the player had them before
 
 ### Requirement: Nodes with a rare find stand out
-A Black Lotus, a Rich Thorium Vein, an Ooze Covered Rich Thorium Vein and a Heavy Thorium Vein SHALL have rays in the full beam, a star of light around the game's icon, so that they can be told from other herbs and veins without color. Column, ring and name SHALL be as without them. Nothing SHALL promise that the find is there: no word and no sound comes with the rays. No addon with prices SHALL be needed for them. If the game does not tell which node it is, it SHALL look like any other.
+A Black Lotus, a Rich Thorium Vein, an Ooze Covered Rich Thorium Vein and a Heavy Thorium Vein SHALL have rays in the full beam, a star of light around the sign, so that they can be told from other herbs and veins without color. Column, sign and name SHALL be as without them. Nothing SHALL promise that the find is there: no word and no sound comes with the rays. No addon with prices SHALL be needed for them. If the game does not tell which node it is, there SHALL be no beam.
 
 #### Scenario: Rich vein right by the player
 - **WHEN** the game picks a Rich Thorium Vein
-- **THEN** the full beam stands on it, with rays around the game's icon
+- **THEN** the full beam stands on it, with rays around the sign
 
 #### Scenario: Small vein
 - **WHEN** the game picks a Small Thorium Vein
@@ -107,7 +111,7 @@ A Black Lotus, a Rich Thorium Vein, an Ooze Covered Rich Thorium Vein and a Heav
 
 #### Scenario: The game hides which node it is
 - **WHEN** the game picks a Black Lotus and hides which object it is
-- **THEN** the full beam stands on it without rays, and no error comes
+- **THEN** no beam and no error comes
 
 #### Scenario: From a rare node to an ordinary one
 - **WHEN** the beam goes from a Black Lotus to a Dreamfoil
