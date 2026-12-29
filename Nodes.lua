@@ -6,13 +6,6 @@
 
 local _, ns = ...
 
--- The game's files for the cursor over a herb and a vein, by which it can name the picture. The names are those of its
--- table LockType.
-local CURSOR_FILES = {
-  ["Interface\\Cursor\\GatherHerbs"] = "herb", ["Interface\\Cursor\\UnableGatherHerbs"] = "herb",
-  ["Interface\\Cursor\\Mine"] = "ore", ["Interface\\Cursor\\UnableMine"] = "ore",
-}
-
 -- The professions by their numbers in the client's table SkillLine, build 71619: Herbalism, Mining and Fishing, each
 -- with the line that this client has below it. Others read the first number of each. Nobody has recorded that it is
 -- never the second, so both count.
@@ -22,22 +15,6 @@ local KINDS_BY_SKILL = {
 
 -- What the game marks on its minimap, by the spell: Find Herbs and Find Minerals with two ranks each, and Find Fish
 local KINDS_BY_TRACKING = { [2383] = "herb", [8387] = "herb", [2580] = "ore", [8388] = "ore", [43308] = "pool" }
-
--- Takes the picture of the cursor, so that it can be read back. Never seen.
-local holder = CreateFrame("Frame")
-holder:Hide()
-local picture = holder:CreateTexture()
-
--- The game shows a cursor of its own over a herb and over a vein, in every language and also for a kind that is new.
-local function readKind(unit)
-  if not SetUnitCursorTexture(picture, unit, nil, true, false) then return end
-  -- It has told the picture as a number, as a path and as an atlas (reported by others).
-  local fileID = picture:GetTextureFileID()
-  for path, kind in pairs(CURSOR_FILES) do
-    if fileID and fileID == GetFileIDFromPath(path) then return kind end
-  end
-  return ns.getKindByCursor(picture:GetTextureFilePath()) or ns.getKindByCursor(picture:GetAtlas())
-end
 
 -- Whether the value is of this type and the game does not hide it. A hidden one may not even be compared.
 local function isPlain(value, valueType)
@@ -49,15 +26,16 @@ local function read(text)
   if isPlain(text, "string") and text ~= "" then return text end
 end
 
--- [number of an object] = its kind, for those that were gathered before
+-- [number of an object] = its kind, for those that were gathered before. So a node that a later version of the game
+-- adds, and that Gathering.lua does not know, has a beam from the second time on.
 local kindsByNumber = {}
 
 -- unit: of an object of the game, such as "nameplate3"
--- Returns nil if it is no herb and no vein, or the game does not tell. Otherwise { kind, name, hasRareFind }. name is
--- nil if the game hides it. Then it may hide the number of the object too, and the node looks ordinary.
+-- Returns nil if it is no herb and no vein, or the game hides its number. Otherwise { kind, name, hasRareFind }. name
+-- is nil if the game hides that.
 function ns.readNode(unit)
   local number = ns.readObjectID(read(UnitGUID(unit)))
-  local kind = readKind(unit) or kindsByNumber[number] -- if the picture says nothing, what was gathered before does
+  local kind = ns.getNodeKind(number) or kindsByNumber[number]
   if not kind then return end
   return { kind = kind, name = read(UnitName(unit)), hasRareFind = ns.hasRareFind(number) }
 end

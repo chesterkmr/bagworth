@@ -1,8 +1,13 @@
 -- Stand-ins for the world around the character, for the tests of the light beam and of the places where the player has
 -- gathered: the object that the Interact Key would use with its nameplate, the settings of the game that decide about
 -- it, the professions, what is tracked, fights, and what is gathered and looted, and for the radar the minimap with all
--- that hangs on it. They act as it was recorded in the game or as it stands in the client's own code, see research.md
--- of mark-gathering-nodes.
+-- that hangs on it. See research.md of mark-gathering-nodes for where each comes from. Every part says how sure it is:
+--   Seen on 2026-12-29: with this addon in the game.
+--   Measured, recorded: by others in the game.
+--   Not seen in the game: only read, in the client's source, its docs or a wiki, or assumed. Such a stand-in can be
+--     wrong, and then the addon fails although every test passes. One of them said that the picture of the cursor can
+--     be read back. Before a first release each of them needs a line for the chat, see lessons.md of the skill
+--     wow-addon-development.
 -- Stops the test when the addon measures a nameplate or anything on one, writes a field of a plate, hooks it, touches a
 -- value that the game hides, writes another setting than those that it borrows, or a protected one in a fight. What it
 -- may not do with the minimap is above addMinimap.
@@ -43,7 +48,7 @@ local DEFAULTS = {
 world.DEFAULTS = DEFAULTS
 local IS_PROTECTED = { SoftTargetInteract = true, SoftTargetInteractRange = true }
 local IS_READ_ONLY = { SoftTargetIconInteract = true, minimapZoom = true, minimapInsideZoom = true } -- for the addon
--- What the game puts over them with the interface for gamepads: Blizzard_Gamepad/Core.lua:21-31
+-- What the game puts over them with the interface for gamepads: Blizzard_Gamepad/Core.lua:21-31. Not seen in the game
 local GAMEPAD = {
   SoftTargetInteract = "1", SoftTargetIconGameObject = "1", SoftTargetInteractRange = "20",
   SoftTargetInteractArc = "1", SoftTargetIconInteract = "1",
@@ -52,13 +57,10 @@ local GAMEPAD = {
 local NAMES = {}
 for name in pairs(DEFAULTS) do NAMES[name:lower()] = name end
 
-local PLATE_YARDS = 15.4 -- as far as a plate was seen, whatever the settings say
-local PLATE_ALPHA, PLATE_SCALE, PLATE_LEVEL = 0.3, 0.7, 3 -- a plate that comes is faint at first
+local PLATE_YARDS = 15.4 -- as far as a plate was measured, whatever the settings say
+local PLATE_ALPHA, PLATE_SCALE, PLATE_LEVEL = 0.3, 0.7, 3 -- a plate that comes is faint at first (measured)
 world.ICON_LEVEL = PLATE_LEVEL + 1 -- of the game's icon: Blizzard_NamePlates.xml:93, 261, where only the frame of the
 -- unit keeps to the level of its plate
-local FILE_IDS = {
-  GatherHerbs = 101, UnableGatherHerbs = 102, Mine = 103, UnableMine = 104, Mail = 105, Interact = 106,
-}
 
 local function copy(value)
   if type(value) ~= "table" then return value end
@@ -66,6 +68,27 @@ local function copy(value)
   for key, part in pairs(value) do copied[key] = copy(part) end
   return copied
 end
+
+-- All herbs and veins of the client by the number of the object, as they were looked up on 2026-12-29: first those that
+-- several collections have, then those of one. The sources are in the head of Gathering.lua. They are written out here
+-- once more, so that the tests find a number that is missing or wrong there.
+world.NODES = {
+  herb = {
+    1617, 1618, 1619, 1620, 1621, 1622, 1623, 1624, 1628, 2041, 2042, 2043, 2044, 2045, 2046, 2866, 3724, 3725, 3726,
+    3727, 3729, 3730, 142140, 142141, 142142, 142143, 142144, 142145, 176583, 176584, 176586, 176587, 176588, 176589,
+    176636, 176637, 176638, 176639, 176640, 176641, 176642, 180164, 180165, 566786, 566788, 656160, 656161, 657380,
+    657382, 657383, 657384, 657385, 657386, 657387, 657388, 657389, 657390, 657391, 657392, 657393, 657394, 657395,
+    657396, 657397, 657398, 657399, 657400, 657401, 657402, 657403, 657404, 657405, 657406, 657408, 657409, 657410,
+    657411, 657454, 657455, 657456, 657457, 657458, 657459, 657460, 657461, 657462, 657463, 657464, 657465, 657466,
+    657467, 657468, 180166, 180167, 180168, 183046, 439557, 439627, 439762, 439810, 654624,
+  },
+  ore = {
+    324, 1731, 1732, 1733, 1734, 1735, 2040, 2047, 2054, 2055, 3763, 3764, 73940, 73941, 103711, 103713, 105569,
+    123309, 123310, 123848, 150079, 150080, 150081, 150082, 165658, 175404, 176643, 176645, 177388, 181068, 181069,
+    181108, 181109, 562111, 566779, 656332, 656333, 1610, 1667, 2653, 19903, 73939, 103709, 103710, 103712, 103714,
+    176644, 180215, 439558, 439628, 439778, 439815,
+  },
+}
 
 -- What the game keeps from one login to the next.
 -- settings: [name] = value where the player has another than the default
@@ -99,7 +122,8 @@ function world.changeCharacter(disk, name)
 end
 
 -- The settings of the game, for the globals of a test. The event about a change comes while it is written, and can come
--- once more much later.
+-- once more much later (measured). That the game refuses a protected one in a fight is read in its docs, not seen in
+-- the game.
 -- game: needs fire, and gets set, sendLate, readSettings, getSetting, blocked, writes, asked and refuses. It can have
 -- hasGamepad, beforeWrite and callMap. globals: needs InCombatLockdown. onChange: runs after each change, nil for
 -- nothing
@@ -159,8 +183,9 @@ function world.addSettings(game, globals, saved, onChange)
 end
 
 -- The professions, for the globals of a test: two of the first kind and three others, any of which can be missing. The
--- seventh value is the number of the skill. game.skills: list of those numbers, which a test can change.
--- game.fishing: the number of Fishing, 356 if left out, and false for a character without it
+-- seventh value is the number of the skill (seen on 2026-12-29).
+-- game.skills: list of those numbers, which a test can change. game.fishing: the number of Fishing, 356 if left out,
+-- and false for a character without it
 function world.addProfessions(game, globals)
   function globals.GetProfessions()
     return game.skills[1] and 6, game.skills[2] and 7, nil, game.fishing ~= false and 9 or nil, nil
@@ -175,19 +200,20 @@ end
 -- What the places and the rings of the radar need of the game: where the character is and where it looks, its spells,
 -- the loot, what the mouse points at, what is in the main hand, and what is tracked
 local function addGathering(game, globals)
-  -- Where the character is, in yards on a continent. The game gives them as x, y, height and continent, and nothing in
-  -- an instance. game.position: nil if the game does not tell
+  -- Where the character is, in yards on a continent. The game gives them as x, y, height and continent (recorded), and
+  -- nothing in an instance (not seen in the game). game.position: nil if the game does not tell
   game.position = { x = -6846.1, y = -4874.3, continent = 1 }
   function globals.UnitPosition(unit)
     assert(unit == "player")
     if game.position and not game.instance then return game.position.x, game.position.y, 0, game.position.continent end
   end
-  -- game.direction: where it looks, against the clock from north, nil if the game does not tell
+  -- game.direction: where it looks, against the clock from north, nil if the game does not tell. Not seen in the game
   game.direction = 0
   function globals.GetPlayerFacing() return game.direction end
 
   -- What the game can mark on its minimap, a part of about 30 kinds. Each is a spell or a filter, a number of
-  -- Enum.MinimapTrackingFilter (LuaEnum.lua:5630 of the dump, MinimapDocumentation.lua:298-318).
+  -- Enum.MinimapTrackingFilter (LuaEnum.lua:5630 of the dump, MinimapDocumentation.lua:298-318). Not seen in the game:
+  -- the numbers of the spells, that the one that is on says so in active, and the event.
   local tracking = {
     { name = "Auctioneer", type = "other", subType = -1, filterID = 0x1 },
     { name = "Find Fish", type = "spell", spellID = 43308 },
@@ -219,7 +245,7 @@ local function addGathering(game, globals)
   -- Spells. Recorded: all events about one cast have its name, and a spell without a target has none in the event. A
   -- cast that the game refuses because another one is in progress has two in the same moment, that it was sent and that
   -- it has quietly failed. Others that are refused have only the one about that. The game hides the casts of others,
-  -- and those of the player for some spells (docs).
+  -- and those of the player for some spells (docs, not seen in the game).
   local casts = 0
   local function newCast()
     casts = casts + 1
@@ -253,8 +279,8 @@ local function addGathering(game, globals)
   end
   function game.endLine() game.fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", lastCast, lastSpell, "") end
 
-  -- Looting. Recorded: the source of the loot comes seconds after the spell, and LOOT_READY up to twice. The source of
-  -- what was fished is always the bobber.
+  -- Looting. Seen on 2026-12-29: the loot of a vein names the object that it is from. Recorded: that comes seconds
+  -- after the spell, and LOOT_READY up to twice. The source of what was fished is always the bobber.
   local loot
   local function getSlot(slot)
     assert(loot and loot.items[slot], "the addon asks for a slot that has no loot")
@@ -279,7 +305,7 @@ local function addGathering(game, globals)
     loot = nil
   end
 
-  -- What the mouse points at in the world. A text is all that the game tells of a pool. kind: a number of
+  -- What the mouse points at in the world. A text is all that the game tells of a pool (recorded). kind: a number of
   -- Enum.TooltipDataType, 4 for an object if left out
   globals.C_TooltipInfo = strict("C_TooltipInfo", {
     GetWorldCursor = function() return game.pointed end,
@@ -289,7 +315,7 @@ local function addGathering(game, globals)
     game.fire("WORLD_CURSOR_TOOLTIP_UPDATE", text and 1 or 0)
   end
   -- What the character has in its main hand, slot 16: a number of ITEMS, nil for nothing. Fishing poles are weapons of
-  -- their own kind (the client's table Item).
+  -- their own kind (the client's table Item, not seen in the game).
   local ITEMS = { [6256] = { 2, 20 }, [6365] = { 2, 20 }, [2361] = { 2, 5 } }
   globals.INVSLOT_MAINHAND = 16
   globals.GetInventoryItemID = function(unit, slot)
@@ -305,7 +331,10 @@ end
 -- The minimap with all that hangs on it. Read in the client's source, build 71619, below Interface/AddOns/:
 --   MX, MM: Blizzard_Minimap/Mainline/Minimap.xml and .lua. MC: Blizzard_Minimap/Camelot/Minimap.lua
 --   EM: Blizzard_EditMode/Shared/. Docs/: Blizzard_APIDocumentationGenerated/. Dump: the client dump
--- "Measured" is by others in the game, see research.md. "Assumed" stands where nothing was found.
+-- Measured, on an older build (research.md): that at alpha 0 the ground of the map goes and its dots stay, that an
+-- addon may move the map, and what else is marked so below. Not seen in the game, all the rest. Above all: that the
+-- ground is gone while the map is large, that the filter for the areas of quests follows us, and that the player's
+-- rotateMinimap may be changed and given back. "Assumed" stands where not even the client's source says something.
 -- What the addon does wrong goes into game.mistakes and stops the test at the next event, also if the addon catches
 -- the error: it writes a field of a part, hooks it or gives it a script, hides it, gives it another parent or a scale,
 -- changes anything of the cluster, the container or the button with the name of the zone, sets an alpha that is neither
@@ -789,7 +818,8 @@ function world.login(disk, character)
     return getEffectiveScale(self)
   end
 
-  -- Motions. A group runs until its last one has ended. game.pass ends it.
+  -- Motions. A group runs until its last one has ended. game.pass ends it. Not seen in the game: Restart, from where a
+  -- Scale grows, and that a frame keeps the alpha of SetToFinalAlpha.
   local running = {}
   function Own:SetStartDelay(seconds) self.startDelay = seconds end
   function Own:SetEndDelay(seconds) self.endDelay = seconds end
@@ -830,7 +860,9 @@ function world.login(disk, character)
   end
   function game.isRunning(group) return running[group] or false end
 
-  -- Nameplates. The game reuses them, and it gives one to an object only while its settings allow that.
+  -- Nameplates. The game reuses them, and it gives one to an object only while its settings allow that (measured).
+  -- Seen on 2026-12-29: a node has one, and a frame of ours can hang on it with a scale of its own and shows its
+  -- pictures there. Reported by others: it raises an error to measure one.
 
   local plates, tokens = {}, {}
   local function isOnPlate(object)
@@ -861,7 +893,7 @@ function world.login(disk, character)
   end
   for index = 1, 3 do
     local token = "nameplate" .. index
-    -- Its lower edge is where the object stands on the ground. Edges in units of its own scale
+    -- x: its middle. foot: its lower edge. Edges in units of its own scale. How high a plate is nobody has measured.
     local plate = { x = 300 + 200 * index, foot = 250 + 40 * index }
     local members = {
       parent = false, -- in front of the world, not of the interface
@@ -924,7 +956,7 @@ function world.login(disk, character)
     if game.addsFirst then takeOld() end
   end
   -- What the Interact Key would use from now on, nil for nothing.
-  -- object: { name, id, yards, cursor, isPerson, isBehind }. cursor: the name of its picture, as in FILE_IDS
+  -- object: { name, id, yards, isPerson, isBehind }
   function game.pick(object)
     if object then object.yards = object.yards or 10 end
     game.picked = object
@@ -961,7 +993,8 @@ function world.login(disk, character)
     local plate = assert(tokens[unit], "the addon asks about a unit that this test does not know")
     return assert(plate.object, "the addon asks about a unit that is gone")
   end
-  -- Values as the client gives them: type tells what they are, but nothing may touch a hidden one.
+  -- Values as the client gives them: type tells what they are, but nothing may touch a hidden one (docs). Whether the
+  -- game ever hides one of ours is not seen: name and number of a vein were plain on 2026-12-29.
   local function getType(value)
     if rawequal(value, HIDDEN) then return "string" end
     if rawequal(value, HIDDEN_NUMBER) then return "number" end
@@ -1030,15 +1063,16 @@ function world.login(disk, character)
       if game.instance then return unpack(game.instance) end
       return "Kalimdor", "none"
     end,
-    GetRealZoneText = function() return game.zone end,
+    GetRealZoneText = function() return game.zone end, -- seen on 2026-12-29
 
+    -- An object of the game: whether it is one (measured), its name and its number, both as seen on 2026-12-29
     UnitIsGameObject = function(unit) return not objectOf(unit).isPerson end,
     UnitName = function(unit) return hide("name", objectOf(unit).name), nil end,
     UnitGUID = function(unit)
       local object = objectOf(unit)
       if not object.id then return nil end
       local kind = object.isPerson and "Creature" or "GameObject"
-      return hide("number", ("%s-0-6783-1-5-%d-00004D2F6B"):format(kind, object.id))
+      return hide("number", ("%s-0-58908-1-914901-%d-F66730EEB4"):format(kind, object.id))
     end,
     C_NamePlate = strict("C_NamePlate", {
       GetNamePlateForUnit = function(unit)
@@ -1046,32 +1080,8 @@ function world.login(disk, character)
         return not game.hidesPlate and tokens[unit].token and tokens[unit].frame or nil
       end,
     }),
-    -- game.cursorAs: whether the picture can be read back as "number", "path" or "atlas". "nothing": the game sets none
-    SetUnitCursorTexture = function(texture, unit, style, includesLow, prefersGamepad)
-      assert(style == nil and includesLow == true and prefersGamepad == false, "another picture is asked for")
-      assert(not isOnPlate(texture) and not texture:IsVisible(), "the player sees the picture of the cursor")
-      local cursor = objectOf(unit).cursor
-      if not cursor or game.cursorAs == "nothing" then return false end
-      texture:SetTexture("cursor")
-      texture.cursor = cursor
-      return true
-    end,
-    GetFileIDFromPath = function(path)
-      local id = FILE_IDS[path:match("^Interface\\Cursor\\(%a+)$")]
-      return assert(id, "the game has no file " .. path)
-    end,
   }
   for name, value in pairs(tooltipGlobals) do globals[name] = value end
-  -- What the texture shows of the last cursor, until another picture is set
-  local function readCursor(as, get)
-    return function(texture)
-      if texture.file ~= "cursor" then return nil end
-      return (game.cursorAs or "number") == as and get(texture.cursor) or nil
-    end
-  end
-  Own.GetTextureFileID = readCursor("number", function(cursor) return FILE_IDS[cursor] end)
-  Own.GetTextureFilePath = readCursor("path", function(cursor) return "Interface\\Cursor\\" .. cursor .. ".blp" end)
-  Own.GetAtlas = readCursor("atlas", function(cursor) return "Crosshair_" .. cursor .. "_64" end)
   for _, name in ipairs({
     "AUCTION_CATEGORY_WEAPONS", "ARMOR", "BAG_FILTER_CONSUMABLES", "BAG_FILTER_REAGENTS", "AUCTION_CATEGORY_RECIPES",
     "BAG_FILTER_QUEST_ITEMS", "HUD_EDIT_MODE_BAGS_LABEL",

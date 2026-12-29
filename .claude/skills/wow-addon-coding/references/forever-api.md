@@ -217,20 +217,19 @@ Read in the source and the client dump of build 71619. "Measured" is from `githu
 
 ## Nodes and nameplates
 
-"Node" is a herb or an ore vein. Read in the source of build 71619. The rest is from `research.md` of `mark-gathering-nodes`, which marks what was measured by others and what is only reported. Nothing of it was run in the game by us.
+"Node" is a herb or an ore vein. Read in the source of build 71619. The rest is from `research.md` of `mark-gathering-nodes`, which marks what was measured by others and what is only reported. **What has the date 2026-12-29 was read or seen in the game with this addon.**
 
 | Name | Facts | Source |
 |---|---|---|
-| `SetUnitCursorTexture(texture, unit, style, includeLowPriority, preferGamepadIcon)` | Puts the picture of the cursor over that unit into the texture. Returns whether there is one. The game uses it for its own icon on a plate | `Docs/UnitDocumentation.lua:595`; `Blizzard_NamePlates/Blizzard_NamePlates.lua:202` |
-| `texture:GetTextureFileID()`, `GetTextureFilePath()`, `GetAtlas()` | What a texture shows. For the picture of a cursor reported as any of the three | `Docs/SimpleTextureBaseAPIDocumentation.lua:232, 245, 45` |
-| `GetFileIDFromPath(path)` | The number of a file of the game, with or without its ending. A negative one if there is no such file (wiki) | `Docs/ClientDocumentation.lua:29` |
+| `SetUnitCursorTexture(texture, unit, style, includeLowPriority, preferGamepadIcon)` | Puts the picture of the cursor over that unit into the texture. The game uses it for its own icon on a plate. **It shows the picture and does not tell which one it is.** Read on 2026-12-29 in front of a Copper Vein: it returns true, and `GetTextureFileID()` and `GetAtlas()` of the texture are nil. So we don't use it | `Docs/UnitDocumentation.lua:595`; `Blizzard_NamePlates/Blizzard_NamePlates.lua:202` |
 | `UnitIsGameObject(unit)` | True for an object (measured). Inferred: false for a creature, so also for a corpse with herbs or ore | `Docs/UnitDocumentation.lua:1993` |
-| `UnitName(unit)`, `UnitGUID(unit)` | Of an object: its name in the language of the game, and `GameObject-0-6783-1-5-1731-...` with its number in the sixth place. **Both can be hidden, the second also nil:** `type` first, then `issecretvalue` | same file, `:2489, 1241` |
+| `UnitName(unit)`, `UnitGUID(unit)` | Of an object: its name in the language of the game, and its number in the sixth place. Read on 2026-12-29 at a Copper Vein, both plain: `GameObject-0-58908-1-914901-1731-F66730EEB4`. By the docs both can be hidden, the second also nil: `type` first, then `issecretvalue` | same file, `:2489, 1241` |
 | `C_NamePlate.GetNamePlateForUnit(unit)` | The frame of the plate, or nil. Its lower edge is the ground where an object stands (measured) | `Docs/NamePlateDocumentation.lua:11` |
 | `UnitIsDeadOrGhost("player")`, `UnitOnTaxi("player")` | | `Docs/UnitDocumentation.lua:1931, 2570` |
-| `GetProfessions()`, `GetProfessionInfo(profession)` | The first returns up to five values, any of which can be nil. The seventh value of the second is the number of the skill: 182 Herbalism, 186 Mining, 356 Fishing. The table SkillLine of this client has 2944, 2946 and 2943 below them, so we take these too | client dump, `GlobalAPI.lua:5757, 5756`; used in `Blizzard_ProfessionsBook/Camelot/Blizzard_ProfessionsBook.lua:21, 55` |
+| `GetProfessions()`, `GetProfessionInfo(profession)` | The first returns up to five values, any of which can be nil. The seventh value of the second is the number of the skill: 182 Herbalism, 186 Mining, 356 Fishing. Seen to work on 2026-12-29. The table SkillLine of this client has 2944, 2946 and 2943 below them, so we take these too | client dump, `GlobalAPI.lua:5757, 5756`; used in `Blizzard_ProfessionsBook/Camelot/Blizzard_ProfessionsBook.lua:21, 55` |
 
-- **An object has a nameplate only while the Interact Key would use it,** so there is one at a time, up to about 15 yards away, and only with the settings above (measured).
+- **Whether an object is a herb or a vein no function tells.** Its number does, by the list in `Gathering.lua`, which has all of build 1.60.1. For a node that a later version adds there is what was gathered before.
+- **An object has a nameplate only while the Interact Key would use it,** so there is one at a time, up to about 15 yards away, and only with the settings above (measured). That a herb or vein has one was seen on 2026-12-29.
 - **Never measure a plate, a frame that hangs on one or any part of that.** Asking for an edge raises an error (reported). Measure a text on another one that hangs on nothing of the game.
 - **Never write a field of a plate, hook it or give it a script.** `SetParent` and `SetPoint` on a frame of ours write nothing to it.
 - **Levels:** the frame with name and health keeps to the level of its plate, and the icon is one above it (`Blizzard_NamePlates.xml:93, 261`). A child of the plate would be on the level of the icon, and which of the two lies on top is not settled. `frame:SetUsingParentLevel(true)` keeps ours on that of the plate, as the game does with its parts, and then the layers decide (`Docs/SimpleFrameAPIDocumentation.lua:1518`).
@@ -244,7 +243,7 @@ Only `Nodes.lua` asks. Read in the source of build 71619 on 2026-12-28. W is the
 |---|---|---|
 | `frame:RegisterUnitEvent(event, unit)` | Hears the event only for this unit. The game itself listens to the spells of the player like that | `Docs/SimpleFrameAPIDocumentation.lua:1064`; `Blizzard_ChatFrameBase/Shared/CastSequenceManager.lua:134-138` |
 | `GetNumLootItems()`, `GetLootSlotLink(slot)` | The slots of the loot from 1 on, and the link of an item. Inferred: nil for coins | client dump, `GlobalAPI.lua:5674, 5575`. No docs |
-| `GetLootSourceInfo(slot)` | What the loot is from, as the game's own name of it, and how many. More pairs may follow. Recorded for a vein: the object (W 89). For a catch: the bobber, object 35591, also in a pool (P, F) | same file, `:5577`. No docs |
+| `GetLootSourceInfo(slot)` | What the loot is from, as the game's own name of it, and how many. More pairs may follow. Recorded for a vein: the object (W 89), and seen so on 2026-12-29. For a catch: the bobber, object 35591, also in a pool (P, F) | same file, `:5577`. No docs |
 | `IsFishingLoot()` | True for a catch, from a pool or not (P) | same file, `:6071`. No docs; used in `Blizzard_UIPanels_Game/Mainline/LootFrame.lua:138` |
 | `UnitPosition("player")` | x, y, height and the number of the continent, in yards. x grows to the north and y to the west. -6846.10, -4874.30, 0, 1 in Tanaris (F). Nothing in an instance (wiki). On a flight or a ship nobody has recorded it | `Docs/UnitDocumentation.lua:2714` |
 | `GetInventoryItemID("player", INVSLOT_MAINHAND)` | The number of the item, nil for none. The slot is 16 | client dump, `GlobalAPI.lua:5506`; `Blizzard_FrameXMLBase/Constants.lua:151` |
@@ -600,11 +599,10 @@ These old globals are missing from the client dump: `GetItemInfo`, `GetContainer
 - That the game really hides the size of its tooltip after it has shown an enemy in a fight, and that our own windows never get hidden sizes from it. See "Hidden sizes and places" above, and check 5.11 of `name-auction-prices`.
 - That a frame with only `EnableMouseMotion` leaves clicks and drags to the window below it. The rows of the list of loot and all that answers to pointing at "Auction" count on it. See check 5.4 of `name-auction-prices`, and check 10.3 of `extend-gold-tracker`.
 - How far `GetServerTime()`, which we write with `date` in the time of the player's computer, is from the clock at the minimap. That one shows the time of the realm unless the player has changed it (client dump, `CVars.lua:1621`). See check 10.14 of `extend-gold-tracker`.
-- That the picture of the cursor tells a herb from a vein on build 71619, and in which of the three forms. See look 12.5 of `mark-gathering-nodes`.
 - That a frame of ours on a nameplate lies behind the game's icon, with the size and the brightness of the interface. See look 12.5 of `mark-gathering-nodes`.
 - That the game's icon over a herb is the picture `Cursor_GatherHerbs_32`, as the page Gathering shows it, and not that of the other style, `Crosshair_GatherHerbs_32`. See look 12.5 of `mark-gathering-nodes`.
 - That a turned picture is not cut off, and that a frame with turned pictures keeps its shape while a `Scale` motion runs. See look 12.5 of `mark-gathering-nodes`.
-- That the first of the two `LOOT_READY` of a herb already knows the source, and that the source is not hidden. Our code takes the number from the second one too. Without it a place has no number, so no rays from far. See look 12.8 of `mark-gathering-nodes`.
+- That the first of the two `LOOT_READY` of a herb already knows the source. Our code takes the number from the second one too. That a vein names itself as the source, not hidden, was seen on 2026-12-29. See look 12.8 of `mark-gathering-nodes`.
 - That herbs out of a corpse have the creature as their source. If not, they still have spells of their own.
 - That the end of one fishing line comes before the start of the next when the player casts again at once. If not, the bobber could count as a pool. See look 12.8 of `mark-gathering-nodes`.
 - That the ground of the map is gone at alpha 0 while it is large, and that one step of the zoom draws it anew. See look 12.1 of `mark-gathering-nodes`.

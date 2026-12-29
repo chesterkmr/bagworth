@@ -1,14 +1,15 @@
--- What the addon knows about herbs, ore and fishing pools: which picture of the cursor and which spell belongs to
+-- What the addon knows about herbs, ore and fishing pools: the numbers of all herbs and veins, which spell belongs to
 -- which kind, the number in the game's name of an object, which nodes can give a rare find, when the rays of the light
 -- beam may open, what is typical of a pool, and the list of the places where the player has gathered.
 -- "Node" means a herb or a vein that can be gathered. The kinds are "herb" and "ore", and "pool" for a place only.
 -- Pure Lua: no WoW globals here, so that all of it can be tested outside the game.
 --
--- The numbers of nodes are facts, read from two public collections for this client that agree, both under MIT:
--- byWulf/wow-should-i-grab (tools/veins.txt, herbs.txt) and ATTWoWAddon/AllTheThings
--- (.contrib/.db/forever/professions/mining.lua). Those of the items from pools are from the research of another
--- addon, under MIT too: jPee2k/wow-addon__one-key-fishing (docs/research/fishing-pools-research.md, sections 2 and
--- 9.3). No text and no code of them is used here.
+-- The numbers are facts, looked up in public collections, and no text and no code of them is used here:
+-- - Of herbs and veins: byWulf/wow-should-i-grab and ATTWoWAddon/AllTheThings, both under MIT, and Wuild/GatherLite,
+--   whose own part is under MIT (the whole of it is given out under GPL, because of parts of others). None of the
+--   three names another kind for a number of the other two.
+-- - Of the items from pools: the research of jPee2k/wow-addon__one-key-fishing, under MIT
+--   (docs/research/fishing-pools-research.md, sections 2 and 9.3)
 
 local _, ns = ...
 
@@ -24,18 +25,34 @@ ns.GATHER_SPELLS = {
 -- Fishing, one spell for each rank: the same table SpellName
 ns.FISHING_SPELLS = { [7620] = true, [7731] = true, [7732] = true, [18248] = true }
 
--- The pictures of the cursor over a herb and a vein, from the client's table LockType: "unable" is for those that are
--- too far away or too hard.
-local KINDS_BY_CURSOR = { gatherherbs = "herb", unablegatherherbs = "herb", mine = "ore", unablemine = "ore" }
+-- All herbs and veins of this client, build 1.60.1, by the number of the object, looked up on 2026-12-29. One herb or
+-- vein can have several. 694732 is left out: it belongs to a quest and is opened with another spell.
+local NODES = {
+  herb = {
+    1617, 1618, 1619, 1620, 1621, 1622, 1623, 1624, 1628, 2041, 2042, 2043, 2044, 2045, 2046, 2866, 3724, 3725, 3726,
+    3727, 3729, 3730, 142140, 142141, 142142, 142143, 142144, 142145, 176583, 176584, 176586, 176587, 176588, 176589,
+    176636, 176637, 176638, 176639, 176640, 176641, 176642, 180164, 180165, 180166, 180167, 180168, 183046, 439557,
+    439627, 439762, 439810, 566786, 566788, 654624, 656160, 656161, 657380, 657382, 657383, 657384, 657385, 657386,
+    657387, 657388, 657389, 657390, 657391, 657392, 657393, 657394, 657395, 657396, 657397, 657398, 657399, 657400,
+    657401, 657402, 657403, 657404, 657405, 657406, 657408, 657409, 657410, 657411, 657454, 657455, 657456, 657457,
+    657458, 657459, 657460, 657461, 657462, 657463, 657464, 657465, 657466, 657467, 657468,
+  },
+  ore = {
+    324, 1610, 1667, 1731, 1732, 1733, 1734, 1735, 2040, 2047, 2054, 2055, 2653, 3763, 3764, 19903, 73939, 73940,
+    73941, 103709, 103710, 103711, 103712, 103713, 103714, 105569, 123309, 123310, 123848, 150079, 150080, 150081,
+    150082, 165658, 175404, 176643, 176644, 176645, 177388, 180215, 181068, 181069, 181108, 181109, 439558, 439628,
+    439778, 439815, 562111, 566779, 656332, 656333,
+  },
+}
+local kindsByNumber = {}
+for kind, numbers in pairs(NODES) do
+  for _, number in ipairs(numbers) do kindsByNumber[number] = kind end
+end
 
--- name: the path or the atlas of a picture of the cursor, such as "Interface\Cursor\Mine", "Cursor_Mine_64" or
--- "Crosshair_UnableGatherHerbs_32"
--- Returns the kind, nil for any other picture and for no name.
-function ns.getKindByCursor(name)
-  local word = type(name) == "string" and name:lower():match("[^\\/]+$")
-  if not word then return end
-  word = word:gsub("%.blp$", ""):gsub("_%d+$", ""):gsub("^cursor_", ""):gsub("^crosshair_", "")
-  return KINDS_BY_CURSOR[word]
+-- number: from ns.readObjectID, nil if the game does not tell it
+-- Returns "herb" or "ore", and nil for everything else.
+function ns.getNodeKind(number)
+  return kindsByNumber[number]
 end
 
 -- guid: the game's own name of an object, such as "GameObject-0-6783-1-5-1731-00004D2F6B"
@@ -47,9 +64,12 @@ end
 -- The nodes whose find is a part of the most expensive recipes, if the node is there for it or about 1 of 10 gives it.
 -- Small Thorium Veins give no Arcane Crystal on this client. The chances are in research.md of mark-gathering-nodes,
 -- "Nodes with something expensive in them".
+-- 657409 and 176644 are named like the numbers above them, and are from the collections in the head.
 local RARE_FINDS = {
   [176589] = true, -- Black Lotus
+  [657409] = true, -- the same
   [175404] = true, -- Rich Thorium Vein: Arcane Crystal
+  [176644] = true, -- the same
   [177388] = true, -- Ooze Covered Rich Thorium Vein: the same
   [566779] = true, -- Heavy Thorium Vein: Fel Crystal
 }

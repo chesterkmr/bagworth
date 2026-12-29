@@ -1,7 +1,7 @@
 -- Run from the repo root: luajit tests/gathering_test.lua
--- Loads Gathering.lua the way the game does and checks which kind a picture of the cursor and a spell stand for, the
--- number in the game's name of an object, which nodes have a rare find, when their rays may open, and the list of
--- places: what is one place, its limit, and what damage costs.
+-- Loads Gathering.lua the way the game does and checks which objects are herbs and veins, which kind a spell
+-- stands for, the number in the game's name of an object, which nodes have a rare find, when their rays may open, and
+-- the list of places: what is one place, its limit, and what damage costs.
 
 local ns = {}
 assert(loadfile("Gathering.lua"))("Baggregate", ns)
@@ -10,30 +10,23 @@ local function expectEqual(name, actual, expected)
   assert(actual == expected, ("%s: expected %s, got %s"):format(name, tostring(expected), tostring(actual)))
 end
 
--- The picture of the cursor. The names are those of the client dump, AtlasInfo.lua, and of its folder Interface/Cursor.
+-- The herbs and veins by their number: all that were looked up, and nothing else
 
-for word, kind in pairs({ GatherHerbs = "herb", Mine = "ore" }) do
-  for _, prefix in ipairs({ "", "Unable" }) do
-    local name = prefix .. word
-    for _, form in ipairs({
-      "%s", "Cursor_%s_32", "Cursor_%s_128", "Crosshair_%s_64", "Crosshair_%s_96", "Interface\\Cursor\\%s",
-      "Interface/Cursor/%s.blp", "INTERFACE\\CURSOR\\%s.BLP", "interface/cursor/crosshair/%s",
-    }) do
-      local picture = form:format(name)
-      expectEqual(picture, ns.getKindByCursor(picture), kind)
-      expectEqual("small " .. picture, ns.getKindByCursor(picture:lower()), kind)
-    end
+local NODES = dofile("tests/world.lua").NODES
+local known = {}
+for kind, numbers in pairs(NODES) do
+  for _, number in ipairs(numbers) do
+    expectEqual("twice in the list: " .. number, known[number], nil)
+    known[number] = kind
+    expectEqual("node " .. number, ns.getNodeKind(number), kind)
   end
 end
-for _, picture in ipairs({
-  "minecart", "Cursor_Minecart_64", "Interface\\Cursor\\Mail", "Cursor_Mail_64", "Crosshair_Interact_32", "undermine",
-  "Interface\\Cursor\\Mine\\Other", "Treasure_Mine_64", "Cursor_Mine_64_Glow", "Mobile-Mining", "Cursor_UnableMail_64",
-  "GatherHerb", "", "\\", "64", "_64",
-}) do
-  expectEqual("no node: " .. picture, ns.getKindByCursor(picture), nil)
+expectEqual("herbs and veins", #NODES.herb .. " " .. #NODES.ore, "101 52")
+for number = 1, 700000 do
+  if not known[number] and ns.getNodeKind(number) then error("no herb and no vein: " .. number) end
 end
-for _, value in ipairs({ 4675, true, {} }) do expectEqual("no name", ns.getKindByCursor(value), nil) end
-expectEqual("nothing", ns.getKindByCursor(nil), nil)
+expectEqual("the object of a quest", ns.getNodeKind(694732), nil)
+expectEqual("no number", ns.getNodeKind(nil), nil)
 
 -- The spells: 7 for herbs and 8 for ore, and none of a corpse, a chest or the fishing pole
 
@@ -52,7 +45,8 @@ end
 -- The number of an object
 
 for guid, number in pairs({
-  ["GameObject-0-6783-1-5-1731-00004D2F6B"] = 1731, -- as recorded for a Copper Vein
+  ["GameObject-0-58908-1-914901-1731-F66730EEB4"] = 1731, -- of a Copper Vein, seen on 2026-12-29
+  ["GameObject-0-6783-1-5-1731-00004D2F6B"] = 1731, -- of another one, recorded by others
   ["GameObject-0-1-0-0-176589-0000000000"] = 176589,
 }) do
   expectEqual(guid, ns.readObjectID(guid), number)
@@ -67,14 +61,18 @@ end
 for _, value in ipairs({ 1731, true, {} }) do expectEqual("no text", ns.readObjectID(value), nil) end
 expectEqual("nil", ns.readObjectID(nil), nil)
 
--- Rare finds. The numbers are written out here from research.md of mark-gathering-nodes.
+-- Rare finds. The numbers are written out here from research.md of mark-gathering-nodes, the second Black Lotus and the
+-- second Rich Thorium Vein from the collections that Gathering.lua names. Of all other herbs and veins none has one.
 
-for name, number in pairs({
-  ["Black Lotus"] = 176589, ["Rich Thorium Vein"] = 175404, ["Ooze Covered Rich Thorium Vein"] = 177388,
-  ["Heavy Thorium Vein"] = 566779,
-}) do
-  expectEqual(name, ns.hasRareFind(number), true)
+local RARE = {
+  [176589] = "Black Lotus", [657409] = "Black Lotus", [175404] = "Rich Thorium Vein", [176644] = "Rich Thorium Vein",
+  [177388] = "Ooze Covered Rich Thorium Vein", [566779] = "Heavy Thorium Vein",
+}
+for number, name in pairs(RARE) do
+  expectEqual(name .. " " .. number, ns.hasRareFind(number), true)
+  assert(known[number], "a rare find that is no herb and no vein: " .. number)
 end
+for number in pairs(known) do expectEqual("node " .. number, ns.hasRareFind(number), RARE[number] ~= nil) end
 for name, number in pairs({
   ["Small Thorium Vein"] = 324, ["another Small Thorium Vein"] = 150082, ["a third one"] = 176643,
   ["Ooze Covered Thorium Vein"] = 123848, ["Dark Iron Deposit"] = 165658, Demonsage = 566786, Marefoil = 566788,

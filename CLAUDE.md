@@ -66,7 +66,7 @@ For both orders:
 - `ItemTypes.lua`: which of ten types an item has; no WoW API, so it can be tested
 - `GuardList.lua`: the numbers of the items that never count as left over from a quest, and where they come from
 - `RowLayout.lua`: the least distances in the price row and around it, its two rules, where everything in it stands and where it stands beside the bags, and what the coins add to the width of a sum; no WoW API, so it can be tested
-- `Gathering.lua`: what is known of herbs, ore and pools: the kinds, the spells, the four nodes with a rare find, what is typical of a pool, and the list of the places where the player has gathered, with its limit; no WoW API, so it can be tested
+- `Gathering.lua`: what is known of herbs, ore and pools: the numbers of all herbs and veins, the spells, the nodes with a rare find, what is typical of a pool, and the list of the places where the player has gathered, with its limit; no WoW API, so it can be tested
 - `RadarRules.lua`: which places have a ring on the radar and where it stands, when the radar may be open, which note stands beside its switch and which line comes into the chat; no WoW API, so it can be tested
 - `Fonts.xml`: the five fonts of our windows, which take their size from `UI.lua` and not from the game
 - `UI.lua`: what our windows share: their parts, the frame of a window with a list, how wide a sum with coins is and where it hangs, the word "Auction" for the prices from TradeSkillMaster, the credit for them and the tooltips that say what such a price is, where a tooltip hangs on a window, the Text Size, and the places of the trackers, the histories and the list of loot; also the list of the game's bag windows, the saved tables, the lines in the chat after a login and about sessions that were saved at a dungeon, the entry in the game's addon list at the minimap, and the `/baggregate` command
@@ -100,7 +100,7 @@ For both orders:
 - `tests/spacing_test.lua`: checks that nothing in the price row touches: draws it in about 280,000 cases, measures each two parts as the player sees them, also the light strip behind "Auction", and compares them with least distances of its own, with the stand-ins of `tests/own_frames.lua`
 - `tests/window_spacing_test.lua`: checks that nothing touches in the trackers, the histories and the list of loot: draws them in about 19,200 cases and measures each two parts as `tests/spacing_test.lua` does
 - `tests/button_test.lua`: checks the button with the coin: its look, place, clicks and tooltip, also while the game closes and reopens the bags, with the stand-ins of `tests/own_frames.lua`
-- `tests/gathering_test.lua`: checks `Gathering.lua`: the kinds, the rare finds, when rays open, and the list of places with its limit and what damage costs
+- `tests/gathering_test.lua`: checks `Gathering.lua`: which numbers are herbs and veins, the rare finds, when rays open, and the list of places with its limit and what damage costs
 - `tests/places_test.lua`: checks which places `Nodes.lua` saves when the player gathers and fishes, and what it tells the radar, with the stand-ins of `tests/world.lua`
 - `tests/near_beam_test.lua`: checks the light beam: its look, when it is there, and above all that the four borrowed settings are the player's own again after everything that can end a session, with the stand-ins of `tests/world.lua`
 - `tests/radar_rules_test.lua`: checks `RadarRules.lua`: which places have a ring and where, when the radar is open, and which note and which line applies
@@ -119,7 +119,7 @@ For both orders:
 - `tests/xp_history_test.lua`: checks what the XP history shows and compares, where it opens, and deleting, with the stand-ins of `tests/own_frames.lua`
 - `tests/options_test.lua`: checks what our three pages in the options show, save and ask, and the ways to them, and that every place with a price from TradeSkillMaster has the credit, with the stand-ins of `tests/own_frames.lua` and, for the page Gathering, of `tests/world.lua`
 - `tests/own_frames.lua`: the stand-ins that several tests share; also checks every text that the addon draws: none says "TSM", and only the seven lines listed there name TradeSkillMaster; no test of its own
-- `tests/world.lua`: the stand-ins for the world around the character: herbs, veins and nameplates, the borrowed settings, gathering, fishing and tracking, and the minimap with all that hangs on it; stops a test at whatever the addon may not do with them; no test of its own
+- `tests/world.lua`: the stand-ins for the world around the character: herbs, veins and nameplates, the borrowed settings, gathering, fishing and tracking, and the minimap with all that hangs on it; says of each whether it was seen in the game, measured by others or only read; stops a test at whatever the addon may not do with them; no test of its own
 - `page/`: the page on addon sites, comes with the first run of `marketer`: `plan.md`, `curseforge.md` with the text, and `images/`; not in the zip
 - `openspec/open-points.md`: what comes next, known small bugs that were accepted, and what is still open with testers and in the game
 

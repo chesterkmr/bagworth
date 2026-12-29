@@ -14,18 +14,18 @@ end
 
 local HERBALISM, MINING, SKINNING = 182, 186, 393
 
-local MAGEROYAL = { name = "Mageroyal", id = 1624, cursor = "GatherHerbs" }
-local DREAMFOIL = { name = "Dreamfoil", id = 176584, cursor = "GatherHerbs" }
-local LOTUS = { name = "Black Lotus", id = 176589, cursor = "GatherHerbs" }
-local COPPER = { name = "Copper Vein", id = 1731, cursor = "Mine" }
-local RICH_VEIN = { name = "Rich Thorium Vein", id = 175404, cursor = "Mine" }
-local OOZE_VEIN = { name = "Ooze Covered Rich Thorium Vein", id = 177388, cursor = "UnableMine" }
-local HEAVY_VEIN = { name = "Heavy Thorium Vein", id = 566779, cursor = "Mine" }
-local SMALL_VEIN = { name = "Small Thorium Vein", id = 324, cursor = "Mine" }
-local MAILBOX = { name = "Mailbox", id = 142094, cursor = "Mail" }
-local CACTUS = { name = "Prickly Pear Fruit", id = 180, cursor = "Interact" }
-local INNKEEPER = { name = "Innkeeper Grosk", id = 6928, cursor = "Mail", isPerson = true }
-local CORPSE = { name = "War Golem", id = 2751, cursor = "Mine", isPerson = true } -- that can be mined
+local MAGEROYAL = { name = "Mageroyal", id = 1624 }
+local DREAMFOIL = { name = "Dreamfoil", id = 176584 }
+local LOTUS = { name = "Black Lotus", id = 176589 }
+local COPPER = { name = "Copper Vein", id = 1731 }
+local RICH_VEIN = { name = "Rich Thorium Vein", id = 175404 }
+local OOZE_VEIN = { name = "Ooze Covered Rich Thorium Vein", id = 177388 }
+local HEAVY_VEIN = { name = "Heavy Thorium Vein", id = 566779 }
+local SMALL_VEIN = { name = "Small Thorium Vein", id = 324 }
+local MAILBOX = { name = "Mailbox", id = 142094 }
+local CACTUS = { name = "Prickly Pear Fruit", id = 180 }
+local INNKEEPER = { name = "Innkeeper Grosk", id = 6928, isPerson = true }
+local CORPSE = { name = "War Golem", id = 2751, isPerson = true } -- that can be mined
 
 local COLUMN, RING = "Interface\\AddOns\\Baggregate\\images\\Beam", "Interface\\AddOns\\Baggregate\\images\\BeamRing"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -129,24 +129,33 @@ do
   end
 end
 
--- However the game tells the picture of the cursor
-for _, as in ipairs({ "number", "path", "atlas", "nothing" }) do
-  local game = start()
-  game.cursorAs = as
-  for _, case in ipairs({
-    { { name = "Peacebloom", id = 1617, cursor = "GatherHerbs" }, "Peacebloom" },
-    { { name = "Icecap", id = 176587, cursor = "UnableGatherHerbs" }, "Icecap" },
-    { COPPER, "Copper Vein" }, { OOZE_VEIN, "Ooze Covered Rich Thorium Vein, 4 rays" }, { MAILBOX, "none" },
-    { { name = "Door", id = 5 }, "none" }, { CACTUS, "none" },
-  }) do
-    game.pick(case[1])
-    game.pass(1)
-    expectEqual(case[1].name .. ", told as " .. as, read(game), as == "nothing" and "none" or case[2])
+-- Every herb and every vein of the client has its beam from the first time on, for a character that has never gathered
+-- anything, and for nobody without the profession. Six of them have rays.
+do
+  local RARE = { [176589] = true, [657409] = true, [175404] = true, [176644] = true, [177388] = true, [566779] = true }
+  local both, herbalist, miner = start(), start({ skills = { HERBALISM } }), start({ skills = { MINING } })
+  local count, rare = 0, 0
+  for kind, numbers in pairs(world.NODES) do
+    for _, number in ipairs(numbers) do
+      local seen = "Node " .. number .. (RARE[number] and ", 4 rays" or "")
+      for _, case in ipairs({
+        { both, seen }, { herbalist, kind == "herb" and seen or "none" }, { miner, kind == "ore" and seen or "none" },
+      }) do
+        local game = case[1]
+        game.pick({ name = "Node " .. number, id = number })
+        game.pass(1)
+        expectEqual(kind .. " " .. number .. ", never gathered", read(game), case[2])
+        expectEqual(kind .. " " .. number .. ", saved places", game.getSaved().places, nil)
+      end
+      count, rare = count + 1, rare + (RARE[number] and 1 or 0)
+    end
   end
+  expectEqual("herbs and veins", count .. ", " .. rare .. " with rays", "153, 6 with rays")
 end
 
--- The game never tells a picture. Then the numbers of what was gathered before say what is a herb or a vein.
+-- A herb or a vein that a later version of the game adds. The numbers of what was gathered before say what it is.
 do
+  local NEW_HERB, NEW_VEIN = { name = "New Herb", id = 900001 }, { name = "New Vein", id = 900002 }
   local function gather(game, spell, node)
     game.cast(spell, node.name)
     game.loot({ 785 }, ("GameObject-0-6783-1-5-%d-00004D2F6B"):format(node.id), false, true)
@@ -160,43 +169,40 @@ do
   end
   local disk = world.newDisk()
   local game = login(disk)
-  game.cursorAs = "nothing"
   game.pass(6)
   game.ns.switchNearBeam(true)
-  expectEqual("the first Mageroyal", see(game, MAGEROYAL), "none")
-  gather(game, 2366, MAGEROYAL)
-  expectEqual("the second Mageroyal", see(game, MAGEROYAL), "Mageroyal")
-  expectEqual("another herb", see(game, DREAMFOIL), "none")
+  expectEqual("the first new herb", see(game, NEW_HERB), "none")
+  gather(game, 2366, NEW_HERB)
+  expectEqual("the second new herb", see(game, NEW_HERB), "New Herb")
+  expectEqual("another new one", see(game, { name = "New Herb 2", id = 900003 }), "none")
   expectEqual("a mailbox", see(game, MAILBOX), "none")
-  expectEqual("the first rich vein", see(game, RICH_VEIN), "none")
-  gather(game, 2575, RICH_VEIN)
-  expectEqual("the second rich vein", see(game, RICH_VEIN), "Rich Thorium Vein, 4 rays")
+  expectEqual("the first new vein", see(game, NEW_VEIN), "none")
+  gather(game, 2575, NEW_VEIN)
+  expectEqual("the second new vein", see(game, NEW_VEIN), "New Vein")
   game.hides = "name"
-  expectEqual("the third Mageroyal, name hidden", see(game, MAGEROYAL), "no name")
+  expectEqual("the third new herb, name hidden", see(game, NEW_HERB), "no name")
   game.hides = "number"
-  expectEqual("the third Mageroyal, number hidden", see(game, MAGEROYAL), "none")
+  expectEqual("the third new herb, number hidden", see(game, NEW_HERB), "none")
   game.hides = nil
-  expectEqual("a node without a number", see(game, { name = "Mageroyal", cursor = "GatherHerbs" }), "none")
+  expectEqual("a node without a number", see(game, { name = "New Herb" }), "none")
 
   -- The numbers are those of the saved places, so they are there after a login, for each character that can gather it.
   game.logout()
   for _, case in ipairs({
-    { { HERBALISM }, "Mageroyal", "none" }, { { MINING }, "none", "Rich Thorium Vein, 4 rays" },
+    { { HERBALISM }, "New Herb", "none" }, { { MINING }, "none", "New Vein" },
   }) do
     game = login(disk, { skills = case[1] })
-    game.cursorAs = "nothing"
     game.pass(6)
-    expectEqual("a Mageroyal after a login", see(game, MAGEROYAL), case[2])
-    expectEqual("a rich vein after a login", see(game, RICH_VEIN), case[3])
+    expectEqual("a new herb after a login", see(game, NEW_HERB), case[2])
+    expectEqual("a new vein after a login", see(game, NEW_VEIN), case[3])
     game.logout()
   end
 
   -- A place whose number was hidden helps nobody.
   game = start()
-  game.cursorAs = "nothing"
-  game.cast(2366, "Mageroyal")
+  game.cast(2366, "New Herb")
   game.loot({ 785 }, HIDDEN)
-  expectEqual("gathered with a hidden number", see(game, MAGEROYAL), "none")
+  expectEqual("gathered with a hidden number", see(game, NEW_HERB), "none")
 end
 
 -- Only what the professions gather
@@ -226,7 +232,6 @@ do
   -- A damaged place says that a number is a pool.
   disk.saved = { nearBeam = true, places = { "pool,1624,1,1.0,1.0,Mageroyal" } }
   game = login(disk, { skills = {} })
-  game.cursorAs = "nothing"
   game.pass(6)
   game.pick(MAGEROYAL)
   expectEqual("only Fishing, a herb", read(game), "none")
@@ -234,11 +239,11 @@ end
 
 -- What the game hides or does not tell
 do
-  local nameless = { id = 176589, cursor = "GatherHerbs", name = "" }
-  local numberless = { name = "Black Lotus", cursor = "GatherHerbs" }
+  local nameless = { id = 176589, name = "" }
+  local numberless = { name = "Black Lotus" }
   for _, case in ipairs({
-    { "name", LOTUS, "no name, 4 rays" }, { "number", LOTUS, "Black Lotus" }, { "name, number", LOTUS, "no name" },
-    { nil, nameless, "no name, 4 rays" }, { nil, numberless, "Black Lotus" }, { "name, number", MAILBOX, "none" },
+    { "name", LOTUS, "no name, 4 rays" }, { "number", LOTUS, "none" }, { "name, number", LOTUS, "none" },
+    { nil, nameless, "no name, 4 rays" }, { nil, numberless, "none" }, { "name, number", MAILBOX, "none" },
   }) do
     local game = start()
     game.hides = case[1]
@@ -500,14 +505,6 @@ do
   game.pass(1)
   game.pick(LOTUS)
   expectEqual("a rare one after that", read(game), "Black Lotus, 4 rays")
-
-  local hidden = start()
-  hidden.hides = "number"
-  hidden.pick(LOTUS)
-  hidden.pass(1)
-  hidden.hides = nil
-  hidden.pick(RICH_VEIN)
-  expectEqual("a lotus without a number starts no minute", areRaysOpening(hidden), true)
 end
 
 -- What stands on the page of the options: a full beam at 0.7 of its size, and a sign of 9 with 8 rays, 10 long and 3
