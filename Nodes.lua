@@ -13,6 +13,9 @@ local KINDS_BY_SKILL = {
   [182] = "herb", [2944] = "herb", [186] = "ore", [2946] = "ore", [356] = "pool", [2943] = "pool",
 }
 
+-- Of the skills of the character, for the light beam. They have the first number of each kind (recorded by others).
+local SKILL_LINES = { herb = 182, ore = 186 }
+
 -- What the game marks on its minimap, by the spell: Find Herbs and Find Minerals with two ranks each, and Find Fish
 local KINDS_BY_TRACKING = { [2383] = "herb", [8387] = "herb", [2580] = "ore", [8388] = "ore", [43308] = "pool" }
 
@@ -26,18 +29,22 @@ local function read(text)
   if isPlain(text, "string") and text ~= "" then return text end
 end
 
+local function isWhole(value)
+  return isPlain(value, "number") and value % 1 == 0
+end
+
 -- [number of an object] = its kind, for those that were gathered before. So a node that a later version of the game
 -- adds, and that Gathering.lua does not know, has a beam from the second time on.
 local kindsByNumber = {}
 
 -- unit: of an object of the game, such as "nameplate3"
--- Returns nil if it is no herb and no vein, or the game hides its number. Otherwise { kind, name, hasRareFind }. name
--- is nil if the game hides that.
+-- Returns nil if it is no herb and no vein, or the game hides its number. Otherwise { kind, number, name,
+-- hasRareFind }, with the number of the object. name is nil if the game hides that.
 function ns.readNode(unit)
   local number = ns.readObjectID(read(UnitGUID(unit)))
   local kind = ns.getNodeKind(number) or kindsByNumber[number]
   if not kind then return end
-  return { kind = kind, name = read(UnitName(unit)), hasRareFind = ns.hasRareFind(number) }
+  return { kind = kind, number = number, name = read(UnitName(unit)), hasRareFind = ns.hasRareFind(number) }
 end
 
 -- Returns [kind] = true for what the character can gather. Fishing is "pool", which never has a beam.
@@ -49,6 +56,44 @@ function ns.getGatherSkills()
     if kind then skills[kind] = true end
   end
   return skills
+end
+
+-- kind: "herb" or "ore"
+-- Returns { name, rank, total, isAtMaximum }: the word of the client for the skill, the skill without and with its
+-- bonus, and whether it cannot rise before the next rank is learned. nil without this skill, and if one of its values
+-- is missing, hidden or odd.
+function ns.getSkill(kind)
+  local info = C_SkillInfo.GetSkillLineInfoByID(SKILL_LINES[kind])
+  if not isPlain(info, "table") then return end
+  local name, rank, bonus, most = read(info.name), info.rank, info.modifier, info.maxRank
+  if not (name and isWhole(rank) and isWhole(bonus) and isWhole(most)) then return end
+  return { name = name, rank = rank, total = rank + bonus, isAtMaximum = rank >= most }
+end
+
+-- message: a line that the game shows as an error, such as "Requires Herbalism 50"
+-- Returns the name of the skill and the number if it says that one of the character's skills is too low, or else nil.
+-- Some languages turn the two around, as in "%2$d %1$s".
+function ns.readRefusal(message)
+  message = read(message)
+  local words, isTurned = read(ERR_USE_LOCKED_WITH_SPELL_KNOWN_SI), nil
+  if not message or not words then return end
+  -- The first step escapes all signs, which turns "%s" into "%%s" and "%1$s" into "%%1%$s".
+  local pattern = words:gsub("%p", "%%%0"):gsub("%%%%%d*%%?%$?([sd])", function(code)
+    if isTurned == nil then isTurned = code == "d" end
+    return code == "d" and "(%d+)" or "(.+)"
+  end)
+  local first, second = message:match("^" .. pattern .. "$")
+  if isTurned then first, second = second, first end
+  return first, tonumber(second)
+end
+
+-- name: of a node, nil if it is not known
+-- Returns whether the mouse is on something in the world with another name, or on something that cannot be told apart.
+function ns.isPointedAtOther(name)
+  local data = C_TooltipInfo.GetWorldCursor()
+  local line = data and data.lines and data.lines[1]
+  if not line then return false end
+  return name == nil or read(line.leftText) ~= name
 end
 
 -- Returns [kind] = true for what the character tracks, and the first of them, nil for none. The game makes a table for

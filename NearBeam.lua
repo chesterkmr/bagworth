@@ -6,6 +6,9 @@
 -- logout in a fight has left goes back at the next login. Its field isBack is true once nothing of ours was left: what
 -- stands in the settings after that was chosen by the player, also if it is the same as ours, unless our mark in the
 -- range tells of a crash. Write these settings only in borrow and giveBack.
+--
+-- What is added to the beam, such as its second line, comes after it and through help: an error in there ends only
+-- this one addition, and the beam stays as it is without it. Nothing new may stand between a node and its beam.
 
 local _, ns = ...
 
@@ -29,6 +32,11 @@ local isReady = false -- whether the settings may be touched: from some seconds 
 -- the first look after a login, and after something could not be put back
 local state
 local isKeyTurnedOff = false -- whether the switch went off because the player turned the Interact Key off
+
+local broken = {} -- [what is added to the beam] = true after an error in it, until the next login or reload
+local refused = {} -- [number of an object] = the skill that it needs, if only a refusal of the game has told it
+local refusalFrame = CreateFrame("Frame") -- of its own: a name of an event that is wrong must not reach eventFrame
+local unknownNode -- the one with the beam, while nobody knows which skill it needs, nil otherwise
 
 function ns.isNearBeamOn()
   return BaggregateDB.nearBeam == true
@@ -184,17 +192,71 @@ local function mayShow()
   return zone ~= nil and kind == nil -- no dungeon, raid or battleground
 end
 
+-- Runs what is added to the beam. After an error in it that never runs again until the next login or reload.
+-- what: a word for it. Returns false after an error just now.
+local function help(what, act, ...)
+  if broken[what] then return end
+  local isDone, message = pcall(act, ...)
+  if isDone then return true end
+  broken[what] = true
+  geterrorhandler()(message)
+  return false
+end
+
+local function getNeededSkill(node)
+  return ns.getNeededSkill(node.number) or refused[node.number]
+end
+
+local function addSkill(node)
+  local needed = getNeededSkill(node)
+  local skill = needed and ns.getSkill(node.kind)
+  if skill then ns.drawSkill(ns.judgeSkill(node.kind, needed, skill)) end
+end
+
+-- Listens to the refusals of the game only while the beam stands on a node whose skill nobody knows.
+-- node: that of the beam, nil for no beam
+local function watchRefusals(node)
+  unknownNode = node and not getNeededSkill(node) and node or nil
+  if unknownNode then
+    refusalFrame:RegisterEvent("UI_ERROR_MESSAGE")
+  else
+    refusalFrame:UnregisterEvent("UI_ERROR_MESSAGE")
+  end
+end
+
+local function hide()
+  ns.hideFullBeam()
+  help("refusal", watchRefusals)
+end
+
 -- Draws the beam on the object with a nameplate or takes it away.
 -- isAfterFight: true if a fight has just ended, left out otherwise
 local function look(isAfterFight)
   local node = unit and mayShow() and ns.readNode(unit)
   local plate = node and ns.getGatherSkills()[node.kind] and C_NamePlate.GetNamePlateForUnit(unit)
-  if plate then
-    ns.drawFullBeam(plate, node, isAfterFight)
-  else
-    ns.hideFullBeam()
+  if not plate then return hide() end
+  ns.drawFullBeam(plate, node, isAfterFight)
+  if help("skill", addSkill, node) == false then
+    ns.drawFullBeam(plate, node) -- takes away what is half done
+  end
+  help("refusal", watchRefusals, node)
+end
+
+-- The game does not say which node it has refused. So it counts only for one that the mouse can be on, and never in
+-- place of a number that the addon knows.
+local function learn(message)
+  local node = unknownNode
+  local name, needed = ns.readRefusal(message)
+  local skill = needed and ns.getSkill(node.kind)
+  if skill and name == skill.name and needed > skill.total and not ns.isPointedAtOther(node.name) then
+    refused[node.number] = needed
+    look()
   end
 end
+
+refusalFrame:SetScript("OnEvent", function(_, event, _, message)
+  if help("refusal", learn, message) == false then refusalFrame:UnregisterEvent(event) end
+end)
 
 -- The switch "Herbs and ore nearby", for all characters. Works in a fight too: the settings follow after it.
 function ns.switchNearBeam(isOn)
@@ -203,7 +265,7 @@ function ns.switchNearBeam(isOn)
   isFighting = false -- what happens in a fight is heard only while the switch is on. InCombatLockdown tells the rest
   if not isOn then
     unit = nil
-    ns.hideFullBeam()
+    hide()
   end
   listen() -- first, because the plate can come while the settings are written
   follow()
@@ -239,13 +301,13 @@ end
 function handlers.NAME_PLATE_UNIT_REMOVED(removed)
   if removed == unit then
     unit = nil
-    ns.hideFullBeam()
+    hide()
   end
 end
 
 function handlers.PLAYER_REGEN_DISABLED()
   isFighting = true
-  ns.hideFullBeam()
+  hide()
 end
 
 function handlers.PLAYER_REGEN_ENABLED()
@@ -262,7 +324,7 @@ end
 -- At the start of a flight. Whether UnitOnTaxi tells of it by then is not known, so nobody asks. The event below brings
 -- the beam back.
 function handlers.PLAYER_CONTROL_LOST()
-  ns.hideFullBeam()
+  hide()
 end
 
 handlers.CVAR_UPDATE = onSettingChanged

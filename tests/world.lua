@@ -198,6 +198,53 @@ function world.addProfessions(game, globals)
   end
 end
 
+-- An error that a test has ordered. The error handler of the game takes it, and everything else counts as a mistake of
+-- the addon, see addMinimap.
+local PLANNED = "a planned error"
+function world.raisePlanned(name) error(PLANNED .. " in " .. name, 0) end
+
+-- The four ways in which something can answer that nobody has seen in the game. name: of the call
+-- answer: nil for as the docs say, or "nothing", "hidden" or "error". value: what the docs say
+function world.answer(name, answer, value)
+  if answer == "nothing" then return nil end
+  if answer == "error" then world.raisePlanned(name) end
+  if answer == "hidden" then return HIDDEN end
+  return value
+end
+
+-- The skills, for the globals of a test, and the refusals of the game. Measured by others on an older build, see
+-- research.md of add-skill-to-beam. Not seen in the game by us.
+-- game.ranks: [182 or 186] = { rank, most, bonus, name }, nil for a skill that the character does not have. At first
+--   there is none, so that a test sees the beam without its second line.
+-- game.skillAnswer: how the game answers, see world.answer. game.changeSkill: gets the table of an answer, and can
+--   change it
+local function addSkills(game, globals)
+  local WORDS = { [182] = "Herbalism", [186] = "Mining" }
+  game.ranks, game.skillQuestions = {}, 0
+  globals.C_SkillInfo = strict("C_SkillInfo", {
+    GetSkillLineInfoByID = function(id)
+      assert(WORDS[id], "the addon asks for another skill")
+      game.skillQuestions = game.skillQuestions + 1
+      local own = game.ranks[id]
+      local info = own and { skillID = id, name = own[4] or WORDS[id], rank = own[1], maxRank = own[2] or 300,
+        modifier = own[3] or 0, tempPoints = 0 }
+      if info and game.changeSkill then game.changeSkill(info) end
+      return world.answer("GetSkillLineInfoByID", game.skillAnswer, info)
+    end,
+  })
+  function game.learn(id, rank, most, bonus, name) -- the event comes with each point
+    game.ranks[id] = { rank, most, bonus, name }
+    game.fire("SKILL_LINES_CHANGED")
+  end
+  globals.ERR_USE_LOCKED_WITH_SPELL_KNOWN_SI = "Requires %s %d"
+  function game.showError(message) game.fire("UI_ERROR_MESSAGE", 291, message) end
+  -- Whether anything of the addon listens to this event
+  function game.isHeard(event)
+    for _, frame in ipairs(game.created) do if frame.events[event] then return true end end
+    return false
+  end
+end
+
 -- What the places and the rings of the radar need of the game: where the character is and where it looks, its spells,
 -- the loot, what the mouse points at, what is in the main hand, and what is tracked
 local function addGathering(game, globals)
@@ -306,7 +353,8 @@ local function addGathering(game, globals)
     loot = nil
   end
 
-  -- What the mouse points at in the world. A text is all that the game tells of a pool (recorded). kind: a number of
+  -- What the mouse points at in the world. A text is all that the game tells of a pool (recorded). For anything else
+  -- nobody has recorded it. kind: a number of
   -- Enum.TooltipDataType, 4 for an object if left out
   globals.C_TooltipInfo = strict("C_TooltipInfo", {
     GetWorldCursor = function() return game.pointed end,
@@ -350,7 +398,6 @@ end
 local function addMinimap(game, globals, disk, uiParent, after)
   game.mistakes, game.fails, game.hooks = {}, {}, {}
   game.calls, game.raised, game.plannedErrors = 0, 0, 0
-  local PLANNED = "a planned error"
   local function complain(text)
     table.insert(game.mistakes, text)
     error(text, 3)
@@ -809,6 +856,22 @@ function world.login(disk, character)
   function Own:SetIgnoreParentAlpha(ignores) self.ignoresAlpha = ignores end
   function Own:SetIgnoreParentScale(ignores) self.ignoresScale = ignores end
   function Own:SetUsingParentLevel(uses) self.usesParentLevel = uses end
+  -- The parts of the second line of the beam. Not seen in the game: the small arrow behind it. The lock in the sign was
+  -- seen, on gear in the bags. game.partFails: "lock", "arrow" or "line", which raises an error then
+  local setAtlas, setTexture, setText = Own.SetAtlas, Own.SetTexture, Own.SetText
+  function Own:SetText(text)
+    if game.partFails == "line" and self.font == "BaggregateFontHighlight" then world.raisePlanned("SetText") end
+    setText(self, text)
+  end
+  function Own:SetAtlas(atlas)
+    if atlas == "communities-icon-lock" and game.partFails == "lock" then world.raisePlanned("SetAtlas") end
+    setAtlas(self, atlas)
+  end
+  function Own:SetTexture(file)
+    if file:find("PositionArrows") and game.partFails == "arrow" then world.raisePlanned("SetTexture") end
+    setTexture(self, file)
+  end
+  function Own:SetTexCoord(left, right, top, bottom) self.cut = ("%g %g %g %g"):format(left, right, top, bottom) end
   local getFrameLevel, getEffectiveScale = Own.GetFrameLevel, Own.GetEffectiveScale
   function Own:GetFrameLevel()
     if self.usesParentLevel then return self.parent:GetFrameLevel() end
@@ -1092,6 +1155,7 @@ function world.login(disk, character)
   end
 
   world.addProfessions(game, globals)
+  addSkills(game, globals)
   local settings, late = world.addSettings(game, globals, disk.settings, function(name)
     updatePlate()
     game.onMapSetting(name)
@@ -1110,7 +1174,8 @@ function world.login(disk, character)
   local ns = { startPriceRow = doNothing, drawOptions = doNothing }
   game.ns, game.globals = ns, globals
   standIns.loadFiles(game, { files = character.files or {
-    "Zones.lua", "Nodes.lua", "Gathering.lua", "UI.lua", "Signs.lua", "Beams.lua", "NearBeam.lua",
+    "Zones.lua", "Nodes.lua", "Gathering.lua", "BeamRules.lua", "UI.lua", "Signs.lua", "Beams.lua",
+    "NearBeam.lua",
   } }, environment, ns)
   -- The client allows no hidden value as a key, and a plain table would only have nothing for it.
   for _, name in ipairs({ "GATHER_SPELLS", "FISHING_SPELLS", "POOL_ITEMS" }) do

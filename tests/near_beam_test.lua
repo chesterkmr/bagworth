@@ -2,8 +2,8 @@
 -- Loads the files for the full beam with the world of tests/world.lua. Checks what the beam looks like and when it is
 -- there, and above all that the four settings of the game that it borrows are the player's own again after everything
 -- that can end a session.
--- Sizes and strengths are written out here from the build-sheet.md of mark-gathering-nodes and never read from the
--- addon: a wrong number there has to be found here.
+-- Sizes and strengths are written out here from the build-sheet.md of mark-gathering-nodes and of add-skill-to-beam and
+-- never read from the addon: a wrong number there has to be found here.
 
 local world = dofile("tests/world.lua")
 local HIDDEN = world.HIDDEN
@@ -35,24 +35,34 @@ for _, number in ipairs(world.NODES.ore) do IS_ORE[number] = true end
 -- How far the column reaches above and below the lower edge of the plate, in units of a screen 768 high
 local TOP, FOOT_HERB, FOOT_ORE = 190, 50, 100
 
--- What the player sees: "none", or the name and how many rays. The sign is checked against the kind of the node.
--- Stops the test at a beam of which a part is missing.
+local LOCK, POINT = "communities-icon-lock", "Interface\\Minimap\\Minimap-PositionArrows"
+local POINT_COLORS = { ["1 0.5 0.25"] = "orange", ["1 1 0"] = "yellow", ["0.25 0.75 0.25"] = "green" }
+
+-- What the player sees: "none", or the name and how many rays, and if they are there the second line, the color of the
+-- small arrow behind it, and "gray" for the light of what is too hard. The sign is checked against the kind of the node
+-- and the light. Stops the test at a beam of which a part is missing.
 local function read(game)
-  local columns, rays, circles, sign, text = 0, 0, 0, nil, "no name"
+  local columns, rays, circles, isGray, sign, text, line, point = 0, 0, 0, false, nil, "no name", "", ""
   local seen = game.listSeen()
   for _, part in ipairs(seen) do
     local object = part.object
     if object.file == RAY then
       if part.alpha > 0 then rays = rays + 1 end
-    elseif object.file == COLUMN then columns = columns + 1
+    elseif object.file == COLUMN then
+      columns, isGray = columns + 1, isGray or object.tint == "0.7 0.7 0.7 0.7"
     elseif object.file == CIRCLE then circles = circles + 1
-    elseif object.atlas then sign = object.atlas
+    elseif object.file == POINT then point = ", " .. assert(POINT_COLORS[object.tint], object.tint)
+    elseif object.atlas then
+      assert(not sign, "two pictures in the sign")
+      sign = object.atlas
+    elseif object.font == "BaggregateFontHighlight" then line = "; " .. object.text
     elseif object.text then text = object.text end
   end
   if #seen == 0 then return "none" end
-  assert(columns == 3 and circles == 3 and rays % 3 == 0, "a part of the beam is missing")
-  expectEqual("sign", sign, IS_ORE[game.picked.id] and "Mobile-Mining" or "Mobile-Herbalism")
-  return text .. (rays > 0 and ", " .. rays / 3 .. " rays" or "")
+  local lights = isGray and 2 or 3
+  assert(columns == lights and circles == 3 and rays % lights == 0, "a part of the beam is missing")
+  expectEqual("sign", sign, isGray and LOCK or IS_ORE[game.picked.id] and "Mobile-Mining" or "Mobile-Herbalism")
+  return text .. (rays > 0 and ", " .. rays / lights .. " rays" or "") .. line .. point .. (isGray and ", gray" or "")
 end
 
 -- The parts of the beam that move at the moment, and how: the column, sign and name, or the rays
@@ -70,6 +80,7 @@ local function readMotion(game)
   return table.concat(moving, "; ")
 end
 local COMES = "Alpha 0 to 1, 0.3 s after 0, OUT; Scale 1 0.01 to 1 1, 0.3 s after 0, OUT, BOTTOM 0 0"
+local GROWS = "Scale 1 0.01 to 1 1, 0.3 s after 0, OUT, BOTTOM 0 0"
 local RAYS_OPEN = "Scale 0.3 0.3 to 1 1, 0.3 s after 0.15, OUT, CENTER 0 0"
 local function areRaysOpening(game) return readMotion(game):find(RAYS_OPEN, 1, true) ~= nil end
 
@@ -352,16 +363,44 @@ do
 end
 
 -- The look, at each size of the interface and of the text. On any screen the client counts 768 from top to bottom, and
--- 0.5333 is the UI scale at which a point of a screen of 1440 is one unit.
+-- 0.5333 is the UI scale at which a point of a screen of 1440 is one unit. Without a skill it is that of v0.0.20-alpha,
+-- also after a beam that had all of the rest.
+-- needed: 300 for the lotus and 275 for the vein. The longest line is that of a herb that is too hard.
+local LOOKS = {
+  { rank = nil, reads = "" },
+  { rank = { 299 }, line = "Needs Herbalism 300, you have 299", isGray = true, reads = ", gray" },
+  { rank = { 300, 375 }, line = "Herbalism 300, needs 300", color = "1 0.5 0.25", reads = ", orange" },
+  { rank = { 300, 300 }, line = "Herbalism 300, needs 300", reads = "" },
+  { rank = { 300, 375 }, line = "Herbalism 300, needs 300", color = "1 0.5 0.25", reads = ", orange", hides = "name" },
+  { rank = { 299 }, line = "Needs Herbalism 300, you have 299", isGray = true, reads = ", gray", hides = "name" },
+  { rank = { 300, 375 }, line = "Herbalism 300, needs 300", color = "1 0.5 0.25", reads = ", orange",
+    node = OOZE_VEIN }, -- whose name is longer than the line
+}
 for _, uiScale in ipairs({ 1, 0.64, 0.5333, 1.15 }) do
   for _, textScale in ipairs({ 1, 2, 0.8571 }) do
     local game = start({ uiScale = uiScale, textScale = textScale })
-    for index, node in ipairs({ LOTUS, RICH_VEIN, LOTUS }) do -- on each of the three plates, which differ in height
+    for index = 1, 3 * #LOOKS do -- on each of the three plates, which differ in height
+      local look = LOOKS[(index - 1) % #LOOKS + 1]
+      local node = look.node or index % 2 == 1 and LOTUS or RICH_VEIN
+      local line = look.line
+      if line and node ~= LOTUS then
+        line = line:gsub("Herbalism", "Mining"):gsub("300", "275"):gsub("299", "274")
+      end
+      game.ranks = {}
+      if look.rank then
+        for _, id in ipairs({ HERBALISM, MINING }) do
+          local less = id == MINING and 25 or 0
+          game.ranks[id] = { look.rank[1] - less, look.rank[2] and look.rank[2] - less }
+        end
+      end
+      game.hides = look.hides
       game.pick(nil)
       game.pick(node)
       game.pass(1)
-      local name = ("UI scale %g, text %g, %s on plate %d"):format(uiScale, textScale, node.name, index)
-      expectEqual(name, read(game), node.name .. ", 4 rays")
+      local name = ("UI scale %g, text %g, %s on plate %d"):format(uiScale, textScale, node.name, (index - 1) % 3 + 1)
+      if line then name = name .. ", " .. line end
+      expectEqual(name, read(game), (look.hides and "no name" or node.name) .. ", 4 rays"
+        .. (line and "; " .. line or "") .. look.reads)
       local foot = node == LOTUS and FOOT_HERB or FOOT_ORE
 
       local plate = game.getPlate()
@@ -372,28 +411,43 @@ for _, uiScale in ipairs({ 1, 0.64, 0.5333, 1.15 }) do
           middleY - height / 2 })
       end
       -- From below to above. Rays: the foot of each in the middle of the star, the top outward
-      for _, light in ipairs({ { "0 0 0 0.6", 1.8 }, { "1 0.82 0 0.95", 1 }, { "1 1 1 0.95", 0.42 } }) do
+      local rays, columns, ring = { { "0 0 0 0.6", 1.8 }, { "1 0.82 0 0.95", 1 }, { "1 1 1 0.95", 0.42 } },
+        { { "0 0 0 0.55", 43 }, { "1 0.82 0 0.95", 24 }, { "1 1 1 0.95", 10 } }, "1 0.82 0"
+      if look.isGray then
+        rays, columns, ring = { { "0 0 0 0.3", 1.8 }, { "0.7 0.7 0.7 0.85", 1 } },
+          { { "0 0 0 0.3", 43 }, { "0.7 0.7 0.7 0.7", 24 } }, "0.7 0.7 0.7"
+      end
+      for _, light in ipairs(rays) do
         for _, angle in ipairs({ 0, 180, 225, 315 }) do
           local radians = math.rad(angle)
           expect(("ray %d %s"):format(angle, light[1]), x + math.cos(radians) * 23, signY + math.sin(radians) * 23,
             13 * light[2], 46)
         end
       end
-      for _, light in ipairs({ { "0 0 0 0.55", 43 }, { "1 0.82 0 0.95", 24 }, { "1 1 1 0.95", 10 } }) do
+      for _, light in ipairs(columns) do
         expect("column " .. light[1], x, plate.foot + (TOP - foot) / 2, light[2], TOP + foot)
       end
       local textUnit = uiScale -- texts and what is behind them keep to the units of the interface
-      local width = #node.name * 12 * textScale * world.LETTER_WIDTH * textUnit
-      local height = 18 * textScale * textUnit
+      local letter, words = 12 * textScale * world.LETTER_WIDTH * textUnit, not look.hides and node.name
+      local grown = textScale * textUnit
+      local nameWidth, lineWidth = words and #words * letter or 0, line and #line * letter or 0
+      local width = math.max(nameWidth, lineWidth + (look.color and 15 or 0) * grown)
+      local height = (words and line and 34 or 18) * grown
       local middle = signY + 30 / 2 + 6 + height / 2 -- 6 above the gold of the sign, and upward from there
       expect("strip 0 0 0 0.68", x, middle, width, height)
       expect("strip HORIZONTAL 0 0.68", x - width / 2 - 9 * textUnit, middle, 18 * textUnit, height)
       expect("strip HORIZONTAL 0.68 0", x + width / 2 + 9 * textUnit, middle, 18 * textUnit, height)
-      expect("text", x, middle, width, 12 * textScale * textUnit)
+      local top = middle + height / 2
+      if words then expect("text", x, line and top - 9 * grown or middle, nameWidth, 12 * grown) end
+      if line then -- in the middle together with its arrow
+        local y, left = words and top - 25 * grown or middle, x - (lineWidth + (look.color and 15 or 0) * grown) / 2
+        expect("line", left + lineWidth / 2, y, lineWidth, 12 * grown)
+        if look.color then expect("arrow " .. look.color, left + lineWidth + 10 * grown, y, 10 * grown, 10 * grown) end
+      end
       expect("circle 0 0 0 0.75", x, signY, 33.3, 33.3)
-      expect("circle 1 0.82 0", x, signY, 30, 30)
+      expect("circle " .. ring, x, signY, 30, 30)
       expect("circle 0.043 0.039 0.031", x, signY, 25.6, 25.6)
-      expect("picture", x, signY, 19, 19)
+      if look.isGray then expect("lock", x, signY, 13, 16) else expect("picture", x, signY, 19, 19) end
 
       -- What lies over what: all on the level of the plate, so the layers decide, also with the game's icon.
       local LAYERS = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4 }
@@ -404,15 +458,18 @@ for _, uiScale in ipairs({ 1, 0.64, 0.5333, 1.15 }) do
         if object.file == RAY then what = ("ray %.0f %s"):format(math.deg(object.rotation) + 90, object.tint)
         elseif object.file == COLUMN then what = "column " .. object.tint
         elseif object.file == CIRCLE then what = "circle " .. object.tint
-        elseif object.atlas then what = "picture"
-        elseif object.text then what = "text"
+        elseif object.file == POINT then
+          what = "arrow " .. object.tint
+          expectEqual("the half of the picture that points up", object.cut, "0 1 0 0.5")
+        elseif object.atlas then what = object.atlas == LOCK and "lock" or "picture"
+        elseif object.text then what = object.font == "BaggregateFontHighlight" and "line" or "text"
         else what = "strip " .. (object.gradient or object.color) end
         assert(not seen[what], what .. " is there twice")
         part.order = LAYERS[object.layer] * 100 + object.subLevel
         seen[what], count = part, count + 1
         expectEqual(name .. ", " .. what .. ", level", part.level, world.PLATE_LEVEL)
         local icon = LAYERS[world.ICON_LAYER]
-        if what:find("^circle") or what == "picture" then
+        if what:find("^circle") or what == "picture" or what == "lock" then
           assert(LAYERS[object.layer] > icon, name .. ", " .. what .. ": the game's icon may lie over our sign")
         elseif what:find("^column") or what:find("^ray") then
           assert(LAYERS[object.layer] < icon, name .. ", " .. what .. ": may lie over the game's icon")
@@ -433,6 +490,267 @@ for _, uiScale in ipairs({ 1, 0.64, 0.5333, 1.15 }) do
       expectEqual(name .. ", number of parts", count, #expected)
     end
   end
+end
+
+-- The skill at the beam, from the specs of add-skill-to-beam
+
+local SILVERLEAF = { name = "Silverleaf", id = 1617 } -- needs 1
+local REAL_MAGEROYAL = { name = "Mageroyal", id = 1620 } -- 50
+local TIN = { name = "Tin Vein", id = 1732 } -- 65
+local GROWN = { name = "Peacebloom", id = 657382 } -- a second version, whose skill nobody knows
+local GROWN_TOO = { name = "Briarthorn", id = 657385 }
+
+-- What stands on a node. ranks: [182 or 186] = { rank, most, bonus, name }
+local function see(game, node, ranks)
+  if ranks then
+    game.ranks = {} -- a table of its own, because game.learn changes it
+    for id, own in pairs(ranks) do game.ranks[id] = own end
+  end
+  game.pick(nil)
+  game.pick(node)
+  game.pass(1)
+  return read(game)
+end
+
+for _, case in ipairs({
+  { "Copper Vein", COPPER, { [MINING] = { 43, 75 } }, "Copper Vein; Mining 43, needs 1, yellow" },
+  { "A bonus", REAL_MAGEROYAL, { [HERBALISM] = { 45, 75, 5 } }, "Mageroyal; Herbalism 50, needs 50, orange" },
+  { "a bonus below 0", REAL_MAGEROYAL, { [HERBALISM] = { 50, 75, -5 } },
+    "Mageroyal; Needs Herbalism 50, you have 45, gray" },
+  { "A herb whose skill nobody knows", GROWN, { [HERBALISM] = { 43, 75 } }, "Peacebloom" },
+  { "the skill of the other profession", COPPER, { [HERBALISM] = { 43, 75 } }, "Copper Vein" },
+  { "Tin Vein, too early", TIN, { [MINING] = { 38, 75 } }, "Tin Vein; Needs Mining 65, you have 38, gray" },
+  { "Rich Thorium Vein, too early", RICH_VEIN, { [MINING] = { 274, 300 } },
+    "Rich Thorium Vein, 4 rays; Needs Mining 275, you have 274, gray" },
+  { "At the maximum", TIN, { [MINING] = { 75, 75 } }, "Tin Vein; Mining 75, needs 65" },
+  { "Nothing to learn", SILVERLEAF, { [HERBALISM] = { 150, 225 } }, "Silverleaf; Herbalism 150, needs 1" },
+  { "seldom, a herb", SILVERLEAF, { [HERBALISM] = { 66, 75 } }, "Silverleaf; Herbalism 66, needs 1, green" },
+  { "seldom, a vein", COPPER, { [MINING] = { 51, 75 } }, "Copper Vein; Mining 51, needs 1, green" },
+  { "in another language", REAL_MAGEROYAL, { [HERBALISM] = { 49, 75, 0, "Herboristerie" } },
+    "Mageroyal; Needs Herboristerie 50, you have 49, gray" },
+}) do
+  expectEqual(case[1], see(start(), case[2], case[3]), case[4])
+end
+
+do -- From one node to the next, too hard and not, with a line and without one
+  local game = start()
+  game.ranks = { [HERBALISM] = { 60, 75 }, [MINING] = { 60, 75 } }
+  for _ = 1, 2 do
+    for _, case in ipairs({
+      { TIN, "Tin Vein; Needs Mining 65, you have 60, gray" }, { GROWN, "Peacebloom" },
+      { LOTUS, "Black Lotus, 4 rays; Needs Herbalism 300, you have 60, gray" },
+      { COPPER, "Copper Vein; Mining 60, needs 1, green" }, { MAILBOX, "none" },
+      { RICH_VEIN, "Rich Thorium Vein, 4 rays; Needs Mining 275, you have 60, gray" },
+      { REAL_MAGEROYAL, "Mageroyal; Herbalism 60, needs 50, orange" },
+    }) do
+      game.pick(case[1])
+      game.pass(1)
+      expectEqual("from node to node, " .. case[1].name, read(game), case[2])
+    end
+  end
+  -- "The missing point comes": line, light and sign at once, and the column grows once more, but nothing else
+  game.learn(HERBALISM, 49, 75)
+  expectEqual("one point is missing", see(game, REAL_MAGEROYAL), "Mageroyal; Needs Herbalism 50, you have 49, gray")
+  expectEqual("one point is missing, nothing moves", readMotion(game), "")
+  game.fire("SKILL_LINES_CHANGED")
+  expectEqual("the same skill again, nothing moves", readMotion(game), "")
+  game.learn(HERBALISM, 50, 75)
+  expectEqual("the missing point comes", read(game), "Mageroyal; Herbalism 50, needs 50, orange")
+  expectEqual("the light grows once more", readMotion(game), GROWS)
+  game.pass(1)
+  game.learn(HERBALISM, 51, 75)
+  expectEqual("another point", read(game), "Mageroyal; Herbalism 51, needs 50, orange")
+  expectEqual("another point, nothing moves", readMotion(game), "")
+  -- Gray, and then one that is not: that comes as every other.
+  game.pick(TIN)
+  game.pass(1)
+  game.pick(REAL_MAGEROYAL)
+  expectEqual("after a gray one the next one comes", readMotion(game), COMES)
+  -- The Text Size changes while two lines are there.
+  game.setTextScale(2)
+  expectEqual("at 200%", read(game), "Mageroyal; Herbalism 51, needs 50, orange")
+end
+
+-- What the game tells of the skill, each value missing, hidden and of another type: no line, never gray, no error.
+do
+  local game = start()
+  local function ask() -- as a text
+    local skill = game.ns.getSkill("ore")
+    return skill and ("%s %d %d %s"):format(skill.name, skill.rank, skill.total, tostring(skill.isAtMaximum)) or "none"
+  end
+  expectEqual("no profession", ask(), "none")
+  game.ranks = { [HERBALISM] = { 7, 75 }, [MINING] = { 38, 75, 5 } }
+  expectEqual("Mining", ask(), "Mining 38 43 false")
+  expectEqual("Herbalism", game.ns.getSkill("herb").total, 7)
+  game.ranks[MINING][1] = 75
+  expectEqual("Mining at its maximum", ask(), "Mining 75 80 true")
+  game.ranks[MINING][1] = 38
+  local ODD = { name = { "", 38, {} }, rank = { "38", 38.5, 0 / 0, 1 / 0 }, modifier = { "5", 0.5, false },
+    maxRank = { "75", 75.5, true } }
+  for field, values in pairs(ODD) do
+    values[#values + 1] = field == "name" and HIDDEN or world.HIDDEN_NUMBER
+    for index = 0, #values do
+      function game.changeSkill(info) info[field] = values[index] end -- 0: it is missing
+      local name = ("%s of the skill, odd value %d"):format(field, index)
+      expectEqual(name, ask(), "none")
+      expectEqual(name .. ", the beam", see(game, TIN), "Tin Vein")
+    end
+  end
+  game.changeSkill = nil
+  expectEqual("the skill is told again", see(game, TIN), "Tin Vein; Needs Mining 65, you have 43, gray")
+  expectEqual("errors of odd skills", game.raised, 0)
+end
+
+-- "The beam does not depend on its additions". Whatever fails or says nothing, the beam comes, stays and goes as it
+-- did in v0.0.20-alpha. After an error only that addition is missing, until the next login, and the game hears of the
+-- error once.
+for name, case in pairs({
+  ["the skill, nothing"] = { function(game) game.skillAnswer = "nothing" end, errors = 0, isBack = true },
+  ["the skill, hidden"] = { function(game) game.skillAnswer = "hidden" end, errors = 0, isBack = true },
+  ["the skill, an error"] = { function(game) game.skillAnswer = "error" end, errors = 1 },
+  ["the lock, an error"] = { function(game) game.partFails = "lock" end, errors = 1 },
+  ["the small arrow, an error"] = { function(game) game.partFails = "arrow" end, errors = 1 },
+  ["an error when the light is gray already"] = { function(game) game.partFails = "line" end, errors = 1,
+    wasThere = true },
+  ["an error in the first line of all"] = { function(game) game.partFails = "line" end, errors = 1 },
+}) do
+  local ranks = { [HERBALISM] = { 60, 75 }, [MINING] = { 60, 75 } }
+  local game, plain = start(), start() -- the second one knows no skill, as if nothing had been added
+  local TIN_READS = "Tin Vein; Needs Mining 65, you have 60, gray"
+  game.ranks = ranks
+  if case.isBack or case.wasThere then expectEqual(name .. ", before it", see(game, TIN), TIN_READS) end
+  game.pick(nil)
+  case[1](game)
+  local function expectPlain(at, act)
+    act(game)
+    act(plain)
+    expectEqual(name .. ", " .. at, read(game), read(plain))
+    expectEqual(name .. ", " .. at .. ", motion", readMotion(game), readMotion(plain))
+    expectEqual(name .. ", " .. at .. ", parts", #game.listSeen(), #plain.listSeen())
+    if game.isInFight then expectOffPlates(name .. ", " .. at, game) end
+  end
+  for round = 1, 2 do
+    for _, node in ipairs({ TIN, LOTUS, REAL_MAGEROYAL, GROWN, MAILBOX, RICH_VEIN, COPPER }) do
+      expectPlain(node.name .. " comes, round " .. round, function(one) one.pick(node) end)
+      expectPlain(node.name .. " stands, round " .. round, function(one) one.pass(1) end)
+    end
+    expectPlain("a point", function(one) one.fire("SKILL_LINES_CHANGED") end)
+    expectPlain("another Text Size", function(one) one.setTextScale(3 - round) end)
+    expectPlain("a fight", function(one) one.startFight() end)
+    expectPlain("after the fight", function(one) one.endFight() end)
+    expectPlain("gone", function(one) one.pick(nil) end)
+    expectOffPlates(name, game)
+  end
+  expectEqual(name .. ", errors that the game has heard of", game.plannedErrors, case.errors)
+  game.skillAnswer, game.partFails = nil, nil
+  expectEqual(name .. ", once it works again", see(game, TIN), case.isBack and TIN_READS or "Tin Vein")
+  -- The next login has all of it.
+  local disk = world.newDisk()
+  disk.saved = { nearBeam = true }
+  game = login(disk)
+  game.pass(6)
+  expectEqual(name .. ", after a login", see(game, TIN, ranks), TIN_READS)
+end
+
+-- "Learning from a refusal". The event is heard only while the beam stands on a node whose skill nobody knows.
+do
+  local RANKS = { [HERBALISM] = { 20, 75 }, [MINING] = { 20, 75 } }
+  local LEARNED = "Peacebloom; Needs Herbalism 50, you have 20, gray"
+  local function expectHeard(name, game, isHeard)
+    expectEqual(name .. ", is the refusal heard", game.isHeard("UI_ERROR_MESSAGE"), isHeard)
+  end
+  local game = start()
+  expectHeard("nothing near", game, false)
+  expectEqual("Refused, before it", see(game, GROWN, RANKS), "Peacebloom")
+  expectHeard("a second version", game, true)
+  game.showError("Requires Herbalism 50")
+  expectEqual("Refused", read(game), LEARNED)
+  expectEqual("Refused, nothing grows", readMotion(game), "")
+  expectHeard("its skill is known now", game, false)
+  expectEqual("another one of its kind", see(game, { name = "Peacebloom", id = 657382 }), LEARNED)
+  expectEqual("the other second version", see(game, { name = "Peacebloom", id = 657456 }), "Peacebloom")
+  expectEqual("another herb", see(game, GROWN_TOO), "Briarthorn")
+  game.pick(TIN)
+  expectHeard("a node with a number", game, false)
+  for name, act in pairs({
+    ["the node is gone"] = function() game.pick(nil) end, ["a fight"] = function() game.startFight() end,
+    ["taking off"] = function() game.fire("PLAYER_CONTROL_LOST") end,
+    ["the switch goes off"] = function() game.ns.switchNearBeam(false) end,
+  }) do
+    game.pick(nil)
+    game.pick(GROWN_TOO)
+    expectHeard(name .. ", before it", game, true)
+    act()
+    expectHeard(name, game, false)
+    if game.isInFight then game.endFight() end
+    game.ns.switchNearBeam(true)
+  end
+  game.learn(HERBALISM, 50, 75)
+  expectEqual("the skill has come", see(game, GROWN), "Peacebloom; Herbalism 50, needs 50, orange")
+  game.logout()
+  local disk = world.newDisk()
+  disk.saved = game.getSaved()
+  game = login(disk)
+  game.pass(6)
+  expectEqual("after /reload nothing of it is left", see(game, GROWN, RANKS), "Peacebloom")
+
+  -- What counts and what does not. words: of the client, "Requires %s %d" if left out
+  for _, case in ipairs({
+    { "the message in English", "Requires Herbalism 50", isLearned = true },
+    { "German, the parts turned", "50 in Kräuterkunde benötigt", words = "%2$d in %1$s benötigt",
+      skill = "Kräuterkunde", isLearned = true },
+    { "French", "Requiert : Herboristerie (50)", words = "Requiert : %1$s (%2$d)", skill = "Herboristerie",
+      isLearned = true },
+    { "French without numbers in its words", "Requiert Herboristerie 50", words = "Requiert %s %d",
+      skill = "Herboristerie", isLearned = true },
+    { "a refusal without a number", "Requires Herbalism" }, { "another skill", "Requires Mining 50" },
+    { "another message", "You are too far away." }, { "a longer one", "Requires Herbalism 50 now" },
+    { "an empty one", "" }, { "not above the own skill", "Requires Herbalism 20" },
+    { "one above the own skill", "Requires Herbalism 21", isLearned = true, needed = 21 },
+    { "a hidden one", HIDDEN }, { "none", nil }, { "no text", 291 },
+    { "the client has no such words", "Requires Herbalism 50", words = "" },
+    { "the mouse on the same herb", "Requires Herbalism 50", pointed = "Peacebloom", isLearned = true },
+    { "Another plant without a number", "Requires Herbalism 50", pointed = "Briarthorn" },
+    { "the mouse on something hidden", "Requires Herbalism 50", pointed = HIDDEN },
+    { "the mouse on something of which the game says nothing", "Requires Herbalism 50", isEmpty = true,
+      isLearned = true },
+    { "the name of the node is hidden and the mouse on something", "Requires Herbalism 50", pointed = "Peacebloom",
+      hides = "name" },
+    { "the name of the node is hidden", "Requires Herbalism 50", hides = "name", isLearned = true },
+    { "the own skill is not known", "Requires Herbalism 50", hasNoSkill = true },
+  }) do
+    game = start()
+    game.hides = case.hides
+    if case.words then game.globals.ERR_USE_LOCKED_WITH_SPELL_KNOWN_SI = case.words end
+    see(game, GROWN, not case.hasNoSkill and { [HERBALISM] = { 20, 75, 0, case.skill } } or nil)
+    if case.pointed then game.point(case.pointed) end
+    if case.isEmpty then game.pointed = { type = 4, lines = {} } end
+    game.showError(case[2])
+    local before = case.hides and "no name" or "Peacebloom"
+    expectEqual("a refusal: " .. case[1], read(game), case.isLearned and
+      ("%s; Needs %s %d, you have 20, gray"):format(before, case.skill or "Herbalism", case.needed or 50) or before)
+  end
+
+  -- "The plant beside it": a number of our own list is never replaced.
+  game = start()
+  local before = see(game, SILVERLEAF, RANKS)
+  game.showError("Requires Herbalism 50")
+  expectEqual("The plant beside it", read(game), before)
+  expectEqual("The plant beside it, line", before, "Silverleaf; Herbalism 20, needs 1, orange")
+
+  -- An error in here ends only this. The beam stays with its name, and the next one has its line.
+  game = start()
+  see(game, GROWN, RANKS)
+  local cursor = game.globals.C_TooltipInfo
+  game.globals.C_TooltipInfo = { GetWorldCursor = function() world.raisePlanned("GetWorldCursor") end }
+  game.showError("Requires Herbalism 50")
+  expectEqual("an error after a refusal", read(game), "Peacebloom")
+  expectEqual("an error after a refusal, the game hears of it", game.plannedErrors, 1)
+  expectHeard("an error after a refusal", game, false)
+  game.globals.C_TooltipInfo = cursor
+  expectEqual("an error after a refusal, the next node", see(game, TIN), "Tin Vein; Needs Mining 65, you have 20, gray")
+  expectEqual("an error after a refusal, and back", see(game, GROWN), "Peacebloom")
+  expectHeard("an error after a refusal, later", game, false)
 end
 
 do -- The beam takes no mouse, and the text follows the Text Size while it is there.
@@ -598,6 +916,8 @@ do
   game.endFight()
   game.logout()
   expectEqual("switch off, writes", #game.writes, 0)
+  expectEqual("switch off, questions about the skill", game.skillQuestions, 0)
+  expectEqual("switch off, are refusals heard", game.isHeard("UI_ERROR_MESSAGE"), false)
   expectEqual("switch off, questions", table.concat(game.asked, " "), RANGE)
   expectEqual("switch off, beam", read(game), "none")
   expectOffPlates("switch off", game)
@@ -1313,7 +1633,7 @@ do
     seed = (seed * 16807) % 2147483647
     return seed % count + 1
   end
-  local nodes = { MAGEROYAL, LOTUS, COPPER, RICH_VEIN, MAILBOX, INNKEEPER, DREAMFOIL }
+  local nodes = { MAGEROYAL, LOTUS, COPPER, RICH_VEIN, MAILBOX, INNKEEPER, DREAMFOIL, TIN, GROWN, GROWN_TOO }
   for _, own in ipairs(OWN) do
     local name, settings, before = unpack(own)
     local disk = world.newDisk(settings)
@@ -1324,6 +1644,7 @@ do
       game = login(disk, { skills = ({ { HERBALISM }, { SKINNING, MINING }, { SKINNING } })[pick(3)],
         isInFight = pick(4) == 1, hasGamepad = pick(8) == 1 })
       isReady = false
+      game.skillAnswer = ({ "nothing", "hidden" })[pick(6)]
     end
     local acts = {
       function() game.ns.switchNearBeam(true) end,
@@ -1334,6 +1655,12 @@ do
       function() game.pick(nil) end,
       function() game.sendLate() end,
       function() game.fire("SKILL_LINES_CHANGED") end,
+      function() -- a point, a new rank or another bonus
+        local id = pick(2) == 1 and HERBALISM or MINING
+        game.learn(id, pick(300), 75 * pick(4), pick(11) - 6)
+      end,
+      function() game.showError("Requires " .. (pick(2) == 1 and "Herbalism " or "Mining ") .. pick(300)) end,
+      function() if pick(20) == 1 then game.skillAnswer = "error" end end,
       function()
         game.pass(6)
         isReady = true
@@ -1360,10 +1687,77 @@ do
           checks = checks + 1
         end
       end
-      if game.isInFight then expectEqual(name .. ", long play, beam in a fight", read(game), "none") end
+      -- read looks at all parts of the beam. More about the skill is in the next play.
+      local seen, node = read(game), game.picked
+      if game.isInFight then expectEqual(name .. ", long play, beam in a fight", seen, "none") end
+      if seen ~= "none" then
+        assert(seen:find(node.name, 1, true) == 1, name .. ", long play: " .. seen .. " on a " .. node.name)
+        assert(not seen:find(";", 1, true) or game.plannedErrors == 0, "a line after an error")
+      end
+      assert(game.plannedErrors <= 1, "the game heard of an error twice")
     end
     assert(checks > 100, "the long play has hardly checked anything: " .. checks)
   end
+end
+
+-- The same play in two worlds. One knows no skill, so its beam is that of v0.0.20-alpha. The other has skills that rise
+-- and fall, refusals, and calls that say nothing or fail. After each step the beam is there in both or in none, on the
+-- same node, with the same rays, and moves alike, but for the one growth when the missing point comes.
+do
+  local seed = 11
+  local function pick(count)
+    seed = (seed * 16807) % 2147483647
+    return seed % count + 1
+  end
+  local nodes = { REAL_MAGEROYAL, LOTUS, COPPER, RICH_VEIN, MAILBOX, TIN, GROWN, GROWN_TOO }
+  local disks = { world.newDisk(), world.newDisk() }
+  for _, disk in ipairs(disks) do disk.saved = { nearBeam = true } end
+  local games, beams, lines, logins = {}, 0, 0, 0
+  local function enter()
+    for index, disk in ipairs(disks) do
+      games[index] = login(disk)
+      games[index].pass(6)
+    end
+    logins = logins + 1
+  end
+  enter()
+  local acts = {
+    function(game, _, number) game.pick(nodes[number % #nodes + 1]) end,
+    function(game, _, number) game.pick(nodes[number % #nodes + 1]) end,
+    function(game) game.pick(nil) end,
+    function(game, _, number) game.pass(number % 5 / 10) end,
+    function(game) game.fire("SKILL_LINES_CHANGED") end,
+    function(game, isPlain, number)
+      if isPlain then game.fire("SKILL_LINES_CHANGED") return end
+      game.learn(number % 2 == 0 and HERBALISM or MINING, number % 300, 75 * (number % 4 + 1), number % 7 - 3)
+    end,
+    function(game, isPlain, number)
+      if not isPlain then game.showError("Requires Herbalism " .. number % 300) end
+    end,
+    function(game, isPlain, number)
+      if not isPlain then game.skillAnswer = ({ "nothing", "hidden", [10] = "error" })[number % 30] end
+    end,
+    function(game, _, number) game.setTextScale(number % 2 + 1) end,
+    function(game) if game.isInFight then game.endFight() else game.startFight() end end,
+    function(game, _, number)
+      game.fire(number % 2 == 0 and "PLAYER_CONTROL_LOST" or "PLAYER_CONTROL_GAINED")
+    end,
+  }
+  for step = 1, 4000 do
+    local act, number = acts[pick(#acts)], pick(1000000)
+    for index, game in ipairs(games) do act(game, index == 1, number) end
+    local plain, full = read(games[1]), read(games[2])
+    expectEqual("both worlds, step " .. step, full:gsub(";.*$", ""):gsub(", gray$", ""), plain)
+    local motion = readMotion(games[2])
+    assert(motion == readMotion(games[1]) or motion:find(GROWS, 1, true), "another motion in step " .. step)
+    if plain ~= "none" then beams = beams + 1 end
+    if full:find(";", 1, true) then lines = lines + 1 end
+    if step % 200 == 0 then
+      for _, game in ipairs(games) do game.logout() end
+      enter()
+    end
+  end
+  assert(beams > 1000 and lines > 400, ("both worlds have hardly played: %d %d"):format(beams, lines))
 end
 
 -- What the places need of the world acts as recorded.

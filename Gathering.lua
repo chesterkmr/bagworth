@@ -1,6 +1,7 @@
--- What the addon knows about herbs, ore and fishing pools: the numbers of all herbs and veins, which spell belongs to
--- which kind, the number in the game's name of an object, which nodes can give a rare find, when the rays of the light
--- beam may open, what is typical of a pool, and the list of the places where the player has gathered.
+-- What the addon knows about herbs, ore and fishing pools: the numbers of all herbs and veins, the skill that each of
+-- them needs, which spell belongs to which kind, the number in the game's name of an object, which nodes can give a
+-- rare find, when the rays of the light beam may open, what is typical of a pool, and the list of the places where the
+-- player has gathered.
 -- "Node" means a herb or a vein that can be gathered. The kinds are "herb" and "ore", and "pool" for a place only.
 -- Pure Lua: no WoW globals here, so that all of it can be tested outside the game.
 --
@@ -8,6 +9,10 @@
 -- - Of herbs and veins: byWulf/wow-should-i-grab and ATTWoWAddon/AllTheThings, both under MIT, and Wuild/GatherLite,
 --   whose own part is under MIT (the whole of it is given out under GPL, because of parts of others). None of the
 --   three names another kind for a number of the other two.
+-- - Of the skill that a herb or vein needs: the same AllTheThings and GatherLite, Aipickk/HerbalismAssistant,
+--   justinabrahms/GatherReady, Pirson-s-Addons/GatherRadar and Spotnick2/NodeRadar, all under MIT, and
+--   cjber/gathering-guide-forever under GPL-3.0. No two of them disagree. Which has which: research.md of
+--   add-skill-to-beam, "The skill that each node needs".
 -- - Of the items from pools: the research of jPee2k/wow-addon__one-key-fishing, under MIT
 --   (docs/research/fishing-pools-research.md, sections 2 and 9.3)
 
@@ -53,6 +58,54 @@ end
 -- Returns "herb" or "ore", and nil for everything else.
 function ns.getNodeKind(number)
   return kindsByNumber[number]
+end
+
+-- [skill in Herbalism or Mining] = the herbs and veins that need it, looked up on 2026-12-29. The 45 missing ones are
+-- second versions of herbs, from 657380 on: very likely what the Tauren grow with Cultivation. Nobody has a number for
+-- them, so never guess one from the herb that has the same name.
+local NEEDED_SKILLS = {
+  [1] = { 1617, 1618, 1731, 2055, 3724, 3725, 3763, 103713, 103714, 562111, 654624, 656160, 656161, 656332, 656333 },
+  [15] = { 1619, 3726 },
+  [50] = { 1620, 3727 },
+  [65] = { 1610, 1667, 1732, 2054, 3764, 103709, 103711 },
+  [70] = { 1621, 3729 },
+  [75] = { 1733, 2653, 73940, 105569 },
+  [85] = { 2045 },
+  [100] = { 1622, 3730 },
+  [115] = { 1623 },
+  [120] = { 1628 },
+  [125] = { 1624, 1735, 73939, 103710, 103712, 439557, 439558 },
+  [150] = { 2041, 19903 },
+  [155] = { 1734, 73941, 150080, 181109 },
+  [160] = { 2042 },
+  [170] = { 2046 },
+  [175] = { 2040, 123310, 150079, 176645, 439628 },
+  [185] = { 2043 },
+  [195] = { 2044 },
+  [205] = { 2866, 439627 },
+  [210] = { 142140, 180165 },
+  [220] = { 142141, 176642 },
+  [230] = { 2047, 123309, 142142, 150081, 165658, 176636, 180164, 181108 },
+  [235] = { 142143, 183046 },
+  [245] = { 324, 123848, 142144, 150082, 176643, 439778, 439815 },
+  [250] = { 142145, 176637, 439762, 439810 },
+  [260] = { 176583, 176638, 180167 },
+  [270] = { 176584, 176639, 180168 },
+  [275] = { 175404, 176644, 177388, 180215 },
+  [280] = { 176586, 176640, 180166 },
+  [285] = { 176587, 176641 },
+  [290] = { 176588 },
+  [300] = { 176589, 566779, 566786, 566788 },
+  [305] = { 181068, 181069 },
+}
+local neededSkills = {}
+for skill, numbers in pairs(NEEDED_SKILLS) do
+  for _, number in ipairs(numbers) do neededSkills[number] = skill end
+end
+
+-- number: as for ns.getNodeKind. Returns the skill that a herb or a vein needs, nil if it is not known.
+function ns.getNeededSkill(number)
+  return neededSkills[number]
 end
 
 -- guid: the game's own name of an object, such as "GameObject-0-6783-1-5-1731-00004D2F6B"

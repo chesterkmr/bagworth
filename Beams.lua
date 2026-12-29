@@ -1,7 +1,8 @@
 -- Draws the light beam that marks a herb or an ore vein in the world, the full beam: it rises from the foot of the
 -- plant or vein right by the player, with the sign of its kind in it, the name above that, and rays around the sign if
--- it can give a rare find. Also a small beam and the rays as they stand on the page Gathering of the options, where
--- nothing of them moves, and for the radar its sign and the rays around a place.
+-- it can give a rare find. For a node that is too hard for the character all of it is gray, with a lock in the sign,
+-- and below the name can stand what the skill means for the node. Also a small beam and the rays as they stand on the
+-- page Gathering of the options, where nothing of them moves, and for the radar its sign and the rays around a place.
 -- What gets a beam and when is decided in NearBeam.lua. This file only asks the game for frames and for the time.
 --
 -- The full beam hangs on a nameplate of the game. Never ask the plate, the beam on it or any part of the beam for an
@@ -33,21 +34,29 @@ local TEXT_ABOVE_SIGN = 21 -- from the middle of the sign to the strip, which le
 local RAY_LENGTH, RAY_WIDTH = 46, 13
 local RAY_ANGLES = { 0, 180, 225, 315 } -- in degrees, 0 is right and 90 up, where the name is
 local ALL_ANGLES = { 0, 45, 90, 135, 180, 225, 270, 315 }
-local STRIP_HEIGHT, STRIP_ALPHA, STRIP_END = 18, 0.68, 18 -- behind the text. The first grows with it
+local STRIP_ALPHA, STRIP_END = 0.68, 18 -- behind the text
+
+-- The two lines of text, in UI units at a Text Size of 100%. All of them grow with it.
+local ONE_LINE, TWO_LINES = 18, 34 -- the height of the strip
+local NAME_BELOW_TOP, SKILL_BELOW_TOP = 9, 25 -- the middle of each, if both are there. The client hangs a text by that
+local POINT_SIZE, POINT_GAP = 10, 5 -- the small arrow that stands behind the second line
 
 -- The light of a column and of a ray, from below to above. The black below the gold keeps it visible on snow and sky.
-local BLACK, WHITE = { r = 0, g = 0, b = 0 }, { r = 1, g = 1, b = 1 }
--- Where no color stands, it is the game's gold.
+local BLACK, WHITE, GRAY = { r = 0, g = 0, b = 0 }, { r = 1, g = 1, b = 1 }, { r = 0.7, g = 0.7, b = 0.7 }
+-- Where no color stands, it is that of the beam. The second form of each is for what is too hard and has no white.
 local COLUMN = {
   { alpha = 0.55, width = 43, color = BLACK },
   { alpha = 0.95, width = 24 },
   { alpha = 0.95, width = 10, color = WHITE },
 }
+local HARD_COLUMN = { { alpha = 0.3, color = BLACK }, { alpha = 0.7 } }
 local RAY = { -- widths as parts of that of the ray
   { alpha = 0.6, width = 1.8, color = BLACK },
   { alpha = 0.95, width = 1 },
   { alpha = 0.95, width = 0.42, color = WHITE },
 }
+local HARD_RAY = { { alpha = 0.3, color = BLACK }, { alpha = 0.85 } }
+local NO_LIGHT = {}
 
 local PLACE_RAY = { -- around a place on the radar. White, because gold means there that something is there now
   { alpha = 0.5, width = 1.6, color = BLACK },
@@ -56,6 +65,9 @@ local PLACE_RAY = { -- around a place on the radar. White, because gold means th
 local PLACE_RAY_LENGTH, PLACE_RAY_WIDTH, PLACE_RAY_START = 24, 10, 12
 
 local PICTURES = { herb = "Mobile-Herbalism", ore = "Mobile-Mining", pool = "Mobile-Fishing" }
+local LOCK, LOCK_WIDTH, LOCK_HEIGHT = "communities-icon-lock", 13, 16 -- in the sign of what is too hard
+-- The game's small arrows for a height above and below, 16 by 32. The one that points up is the upper half.
+local POINT_FILE = "Interface\\Minimap\\Minimap-PositionArrows"
 
 -- On the page of the options
 local SAMPLE_COLUMN_SCALE, SAMPLE_BEAM_SIGN_SIZE, SAMPLE_SIGN_ABOVE_FOOT = 0.46, 20, 66
@@ -67,7 +79,7 @@ local ALMOST_NOTHING = 0.01 -- of its height, from which the column grows
 local AT_ONCE = 0.01 -- seconds
 
 local fullBeam -- made when it is needed for the first time
-local ruler -- a text that is never seen, for measuring
+local rulers = {} -- [font] = a text that is never seen, for measuring
 local openedAt -- when the rays of the beam opened last, nil for not yet since the login
 
 local function createFrame(parent)
@@ -77,17 +89,27 @@ local function createFrame(parent)
   return frame
 end
 
--- Returns the pictures that lie in each other. lights: COLUMN, RAY or PLACE_RAY
-local function createLight(frame, layer, file, lights)
+-- Returns the pictures that lie in each other, still without a color. count: how many
+local function createLight(frame, layer, file, count)
   local textures = {}
-  for index, light in ipairs(lights) do
-    local color = light.color or NORMAL_FONT_COLOR
-    local texture = frame:CreateTexture(nil, layer, nil, index)
-    texture:SetTexture(file)
-    texture:SetVertexColor(color.r, color.g, color.b, light.alpha)
-    textures[index] = texture
+  for index = 1, count do
+    textures[index] = frame:CreateTexture(nil, layer, nil, index)
+    textures[index]:SetTexture(file)
   end
   return textures
+end
+
+-- textures: from createLight. lights: COLUMN, HARD_COLUMN and the like, for one that stays dark NO_LIGHT
+-- color: for the light that has none of its own
+local function paintLight(textures, lights, color)
+  for index, texture in ipairs(textures) do
+    local light = lights[index]
+    texture:SetShown(light ~= nil)
+    if light then
+      local tint = light.color or color
+      texture:SetVertexColor(tint.r, tint.g, tint.b, light.alpha)
+    end
+  end
 end
 
 local function addMotion(group, kind, seconds, delay)
@@ -98,11 +120,12 @@ local function addMotion(group, kind, seconds, delay)
   return motion
 end
 
--- Returns a frame with rays around its middle. count: how many it can show at most. lights: RAY or PLACE_RAY
+-- Returns a frame with rays around its middle. count: how many it can show at most
+-- lights: RAY or PLACE_RAY, for how many pictures a ray has and how wide each is
 local function createStar(parent, count, layer, lights)
   local star = createFrame(parent)
   star.rays, star.lights = {}, lights
-  for index = 1, count do star.rays[index] = createLight(star, layer, RAY_FILE, lights) end
+  for index = 1, count do star.rays[index] = createLight(star, layer, RAY_FILE, #lights) end
   return star
 end
 
@@ -120,14 +143,14 @@ local function addOpening(star)
   appear:SetToAlpha(1)
 end
 
--- Sets every ray each time, also those that are not needed, because the star may have shown others before.
+-- Gives the rays their places. They are seen once paintStar has given them a color.
 -- angles: list of degrees, 0 is right and 90 up. length: of a ray. width: of the gold or the white in it
 -- start: how far from the middle of the star the rays begin
 local function drawStar(star, angles, length, width, start)
+  star.count = #angles
   for index, ray in ipairs(star.rays) do
     local angle = angles[index] and math.rad(angles[index])
     for layer, texture in ipairs(ray) do
-      texture:SetShown(angle ~= nil)
       if angle then
         -- The foot of the picture lies towards the middle of the star, and its top points outward.
         local distance = start + length / 2
@@ -137,6 +160,12 @@ local function drawStar(star, angles, length, width, start)
       end
     end
   end
+end
+
+-- Sets every ray each time, also those that are not needed, because the star may have shown others before.
+-- lights, color: as for paintLight
+local function paintStar(star, lights, color)
+  for index, ray in ipairs(star.rays) do paintLight(ray, index <= star.count and lights or NO_LIGHT, color) end
 end
 
 -- For a beam that comes. Its rays open once, or are there at once. isAfterFight: see ns.mayRaysOpen
@@ -150,13 +179,14 @@ local function openStar(star, isAfterFight)
   end
 end
 
--- Returns a sign with the picture of a kind in its field picture. sizes: BEAM_SIGN or RADAR_SIGN
+-- Returns a sign with the picture of a kind in its field picture and its gold ring in the field ring.
+-- sizes: BEAM_SIGN or RADAR_SIGN
 local function createSign(parent, sizes)
   local edge, gold, disc, picture = unpack(sizes)
   local sign = createFrame(parent)
   ns.createCircle(sign, "OVERLAY", edge, sign, 1):SetVertexColor(0, 0, 0, 0.75)
-  ns.createCircle(sign, "OVERLAY", gold, sign, 2)
-    :SetVertexColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b)
+  sign.ring = ns.createCircle(sign, "OVERLAY", gold, sign, 2)
+  sign.ring:SetVertexColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b)
   ns.createCircle(sign, "OVERLAY", disc, sign, 3):SetVertexColor(0.043, 0.039, 0.031)
   sign.picture = sign:CreateTexture(nil, "OVERLAY", nil, 4)
   sign.picture:SetSize(picture, picture)
@@ -183,24 +213,54 @@ local function createLabel(parent)
   middle:SetPoint("BOTTOMRIGHT", createEnd("RIGHT", dark, clear), "BOTTOMLEFT", 0, 0)
 
   label.text = label:CreateFontString(nil, "OVERLAY", "BaggregateFontNormal")
-  label.text:SetPoint("CENTER", label, "CENTER", 0, 0)
   return label
 end
 
--- words: nil for no text
-local function drawLabel(label, words)
-  label.words = words
-  label:SetShown(words ~= nil)
-  if words then
-    label.text:SetText(words)
-    label:SetSize(ruler:GetUnboundedStringWidthForText(words) + 2 * STRIP_END, ns.scale(STRIP_HEIGHT))
-  end
+local function createRuler(font)
+  local holder = CreateFrame("Frame", nil, UIParent)
+  holder:Hide()
+  rulers[font] = holder:CreateFontString(nil, "OVERLAY", font)
 end
 
--- Returns the column. The height of the frame is that of the light.
+-- Draws what stands in the fields of the label: name, nil for no name, line, nil for no second line, and pointColor,
+-- the color of the small arrow behind that, nil for no arrow. Without line it needs nothing of addSkillParts.
+local function drawLabel(label)
+  local name, line = label.name, label.line
+  label:SetShown(name ~= nil or line ~= nil)
+  local width = 0
+  if name then
+    label.text:SetText(name)
+    label.text:SetPoint("CENTER", label, line and "TOP" or "CENTER", 0, line and -ns.scale(NAME_BELOW_TOP) or 0)
+    width = rulers.BaggregateFontNormal:GetUnboundedStringWidthForText(name)
+  end
+  label.text:SetShown(name ~= nil)
+  if label.skill then
+    label.skill:SetShown(line ~= nil)
+    label.point:SetShown(line ~= nil and label.pointColor ~= nil)
+  end
+  if line then
+    local side, y = name and "TOP" or "CENTER", name and -ns.scale(SKILL_BELOW_TOP) or 0
+    local lineWidth = rulers.BaggregateFontHighlight:GetUnboundedStringWidthForText(line)
+    local color, room = label.pointColor, 0 -- for the arrow with its gap
+    if color then
+      room = ns.scale(POINT_GAP + POINT_SIZE)
+      label.point:SetVertexColor(color.r, color.g, color.b)
+      label.point:SetSize(ns.scale(POINT_SIZE), ns.scale(POINT_SIZE))
+      label.point:SetPoint("CENTER", label, side, (lineWidth + ns.scale(POINT_GAP)) / 2, y)
+    end
+    label.skill:SetText(line)
+    label.skill:SetPoint("CENTER", label, side, -room / 2, y) -- the middle of the two together is that of the strip
+    width = math.max(width, lineWidth + room)
+  end
+  label:SetSize(width + 2 * STRIP_END, ns.scale(name and line and TWO_LINES or ONE_LINE))
+end
+
+-- Returns the column, with its light in the field light, which has no color yet. The height of the frame is that of
+-- the light.
 local function createColumn(parent)
   local column = createFrame(parent)
-  for index, texture in ipairs(createLight(column, "BORDER", COLUMN_FILE, COLUMN)) do
+  column.light = createLight(column, "BORDER", COLUMN_FILE, #COLUMN)
+  for index, texture in ipairs(column.light) do
     texture:SetWidth(COLUMN[index].width)
     texture:SetPoint("TOP", column, "TOP", 0, 0)
     texture:SetPoint("BOTTOM", column, "BOTTOM", 0, 0)
@@ -235,20 +295,48 @@ local function createFullBeam()
   beam.star:SetPoint("CENTER", beam.head, "CENTER", 0, 0)
   addOpening(beam.star)
 
-  local holder = CreateFrame("Frame", nil, UIParent)
-  holder:Hide()
-  ruler = holder:CreateFontString(nil, "OVERLAY", "BaggregateFontNormal")
-  EventRegistry:RegisterCallback("Baggregate.TextSize", function() drawLabel(beam.label, beam.label.words) end, beam)
+  createRuler("BaggregateFontNormal")
+  EventRegistry:RegisterCallback("Baggregate.TextSize", function() drawLabel(beam.label) end, beam)
   return beam
 end
 
--- Puts the full beam on a node.
+-- What only a beam with a skill line needs. Made at its first one and not with the beam: if something in here raises an
+-- error, the beam must be there without it. The fields are set last, so that none of them is there without the others.
+local function addSkillParts(beam)
+  local lock = beam.sign:CreateTexture(nil, "OVERLAY", nil, 4)
+  lock:Hide() -- first of all, in case that the rest goes wrong
+  lock:SetAtlas(LOCK)
+  lock:SetSize(LOCK_WIDTH, LOCK_HEIGHT)
+  lock:SetPoint("CENTER", beam.sign, "CENTER", 0, 0)
+  local point = beam.label:CreateTexture(nil, "OVERLAY")
+  point:Hide()
+  point:SetTexture(POINT_FILE)
+  point:SetTexCoord(0, 1, 0, 0.5)
+  local skill = beam.label:CreateFontString(nil, "OVERLAY", "BaggregateFontHighlight")
+  createRuler("BaggregateFontHighlight")
+  beam.lock, beam.label.point, beam.label.skill = lock, point, skill
+end
+
+-- Gives light, rays and sign the color of the beam, or the gray of what is too hard.
+local function paintBeam(beam)
+  local isTooHard = beam.isTooHard
+  local color = isTooHard and GRAY or NORMAL_FONT_COLOR
+  paintLight(beam.column.light, isTooHard and HARD_COLUMN or COLUMN, color)
+  paintStar(beam.star, isTooHard and HARD_RAY or RAY, color)
+  beam.sign.ring:SetVertexColor(color.r, color.g, color.b)
+  beam.sign.picture:SetShown(not isTooHard)
+  if beam.lock then beam.lock:SetShown(isTooHard) end
+end
+
+-- Puts the full beam on a node, with its name and in the color of the beam. What the skill means for it comes after
+-- that, with ns.drawSkill: nothing here may need what that one needs.
 -- plate: the game's nameplate of the node. node: what ns.readNode returned. isAfterFight: see ns.mayRaysOpen
 function ns.drawFullBeam(plate, node, isAfterFight)
   fullBeam = fullBeam or createFullBeam()
   local beam = fullBeam
   local isNew = not beam:IsShown() or beam.plate ~= plate
   beam.plate = plate
+  beam.wasTooHard, beam.isTooHard = beam.isTooHard, false
 
   beam:SetParent(plate)
   beam:SetUsingParentLevel(true)
@@ -264,7 +352,9 @@ function ns.drawFullBeam(plate, node, isAfterFight)
   drawStar(beam.star, node.hasRareFind and RAY_ANGLES or {}, RAY_LENGTH, RAY_WIDTH, 0)
   beam.sign.picture:SetAtlas(PICTURES[node.kind])
   beam.label:SetPoint("BOTTOM", beam.head, "CENTER", 0, TEXT_ABOVE_SIGN * factor) -- so a larger text grows upward
-  drawLabel(beam.label, node.name)
+  beam.label.name, beam.label.line, beam.label.pointColor = node.name, nil, nil
+  drawLabel(beam.label)
+  paintBeam(beam)
 
   beam:Show()
   if isNew then
@@ -272,6 +362,19 @@ function ns.drawFullBeam(plate, node, isAfterFight)
     beam.fade:Restart()
     if node.hasRareFind then openStar(beam.star, isAfterFight) end
   end
+end
+
+-- Adds what the skill of the character means for the node, right after ns.drawFullBeam. If this raises an error, call
+-- that one again: it takes everything of this away.
+-- line, isTooHard, pointColor: what ns.judgeSkill returned
+function ns.drawSkill(line, isTooHard, pointColor)
+  local beam = fullBeam
+  if not beam.lock then addSkillParts(beam) end
+  beam.isTooHard = isTooHard
+  beam.label.line, beam.label.pointColor = line, pointColor
+  drawLabel(beam.label)
+  paintBeam(beam)
+  if beam.wasTooHard and not isTooHard then beam.growth:Restart() end -- the missing point has come
 end
 
 -- Takes the full beam away at once, and off the plate, so that nothing of ours stays on what belongs to the game.
@@ -296,6 +399,7 @@ function ns.createPlaceRays(parent)
   local star = createStar(parent, #ALL_ANGLES, "BORDER", PLACE_RAY)
   star:SetPoint("CENTER", parent, "CENTER", 0, 0)
   drawStar(star, ALL_ANGLES, PLACE_RAY_LENGTH, PLACE_RAY_WIDTH, PLACE_RAY_START)
+  paintStar(star, PLACE_RAY, WHITE)
   return star
 end
 
@@ -312,6 +416,7 @@ end
 function ns.createFullSample(parent)
   local sample = createSample(parent)
   local column = createColumn(sample)
+  paintLight(column.light, COLUMN, NORMAL_FONT_COLOR)
   column:SetScale(SAMPLE_COLUMN_SCALE)
   column:SetHeight(COLUMN_TOP + COLUMN_FOOT.ore)
   column:SetPoint("BOTTOM", sample, "CENTER", 0, 0)
@@ -328,6 +433,7 @@ function ns.createRaysSample(parent)
   local star = createStar(sample, #ALL_ANGLES, "BACKGROUND", RAY)
   star:SetPoint("CENTER", sample, "CENTER", 0, 0)
   drawStar(star, ALL_ANGLES, SAMPLE_RAY_LENGTH, SAMPLE_RAY_WIDTH, 0)
+  paintStar(star, RAY, NORMAL_FONT_COLOR)
   local sign = createSign(sample, RADAR_SIGN)
   sign:SetPoint("CENTER", sample, "CENTER", 0, 0)
   sign:SetScale(SAMPLE_SIGN_SIZE / RADAR_SIGN[2])

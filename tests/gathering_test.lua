@@ -1,7 +1,7 @@
 -- Run from the repo root: luajit tests/gathering_test.lua
--- Loads Gathering.lua the way the game does and checks which objects are herbs and veins, which kind a spell
--- stands for, the number in the game's name of an object, which nodes have a rare find, when their rays may open, and
--- the list of places: what is one place, its limit, and what damage costs.
+-- Loads Gathering.lua the way the game does and checks which objects are herbs and veins, which skill each of them
+-- needs, which kind a spell stands for, the number in the game's name of an object, which nodes have a rare find, when
+-- their rays may open, and the list of places: what is one place, its limit, and what damage costs.
 
 local ns = {}
 assert(loadfile("Gathering.lua"))("Baggregate", ns)
@@ -27,6 +27,112 @@ for number = 1, 700000 do
 end
 expectEqual("the object of a quest", ns.getNodeKind(694732), nil)
 expectEqual("no number", ns.getNodeKind(nil), nil)
+
+-- The skill that each of them needs, written out from research.md of add-skill-to-beam: skill, name, numbers
+
+local NEEDED = {
+  { 1, "Chunk of Amber", 656332 },
+  { 1, "Copper Vein", 1731, 2055, 3763, 103713, 103714 },
+  { 1, "Large Chunk of Amber", 656333 },
+  { 1, "Poor Copper Vein", 562111 },
+  { 65, "Incendicite Mineral Vein", 1610, 1667 },
+  { 65, "Tin Vein", 1732, 2054, 3764, 103711 },
+  { 65, "Tin Vein", 103709 },
+  { 75, "Lesser Bloodstone Deposit", 2653 },
+  { 75, "Ooze Covered Silver Vein", 73940 },
+  { 75, "Silver Vein", 1733, 105569 },
+  { 125, "Cold Iron Deposit", 439558 },
+  { 125, "Iron Deposit", 1735 },
+  { 125, "Iron Deposit", 73939, 103710, 103712 },
+  { 150, "Indurium Mineral Vein", 19903 },
+  { 155, "Gold Vein", 1734, 150080, 181109 },
+  { 155, "Ooze Covered Gold Vein", 73941 },
+  { 175, "Fools Gold Vein", 439628 },
+  { 175, "Mithril Deposit", 2040, 150079, 176645 },
+  { 175, "Ooze Covered Mithril Deposit", 123310 },
+  { 230, "Dark Iron Deposit", 165658 },
+  { 230, "Ooze Covered Truesilver Deposit", 123309 },
+  { 230, "Truesilver Deposit", 2047, 150081, 181108 },
+  { 245, "Greater Moonstone Formation", 439815 },
+  { 245, "Ooze Covered Thorium Vein", 123848 },
+  { 245, "Small Thorium Vein", 324, 150082, 176643 },
+  { 245, "Starsilver Vein", 439778 },
+  { 275, "Hakkari Thorium Vein", 180215 },
+  { 275, "Ooze Covered Rich Thorium Vein", 177388 },
+  { 275, "Rich Thorium Vein", 175404 },
+  { 275, "Rich Thorium Vein", 176644 },
+  { 300, "Heavy Thorium Vein", 566779 },
+  { 305, "Large Obsidian Chunk", 181069 },
+  { 305, "Small Obsidian Chunk", 181068 },
+  { 1, "Hyjal Silphium", 654624 },
+  { 1, "Peacebloom", 1618, 3724 },
+  { 1, "Silverleaf", 1617, 3725 },
+  { 1, "Stunted Silverleaf", 656161 },
+  { 1, "Wilted Peacebloom", 656160 },
+  { 15, "Earthroot", 1619, 3726 },
+  { 50, "Mageroyal", 1620, 3727 },
+  { 70, "Briarthorn", 1621, 3729 },
+  { 85, "Stranglekelp", 2045 },
+  { 100, "Bruiseweed", 1622, 3730 },
+  { 115, "Wild Steelbloom", 1623 },
+  { 120, "Grave Moss", 1628 },
+  { 125, "Kingsblood", 1624 },
+  { 125, "Nightmare Moss", 439557 },
+  { 150, "Liferoot", 2041 },
+  { 160, "Fadeleaf", 2042 },
+  { 170, "Goldthorn", 2046 },
+  { 185, "Khadgar's Whisker", 2043 },
+  { 195, "Wintersbite", 2044 },
+  { 205, "Dreamroot", 439627 },
+  { 205, "Firebloom", 2866 },
+  { 210, "Purple Lotus", 142140 },
+  { 210, "Purple Lotus", 180165 },
+  { 220, "Arthas' Tears", 142141, 176642 },
+  { 230, "Sungrass", 142142, 176636 },
+  { 230, "Sungrass", 180164 },
+  { 235, "Blindweed", 142143 },
+  { 235, "Blindweed", 183046 },
+  { 245, "Ghost Mushroom", 142144 },
+  { 250, "Gromsblood", 142145, 176637 },
+  { 250, "Moonroot", 439810 },
+  { 250, "Star Lotus", 439762 },
+  { 260, "Golden Sansam", 176583, 176638 },
+  { 260, "Golden Sansam", 180167 },
+  { 270, "Dreamfoil", 176584, 176639 },
+  { 270, "Dreamfoil", 180168 },
+  { 280, "Mountain Silversage", 176586, 176640 },
+  { 280, "Mountain Silversage", 180166 },
+  { 285, "Sorrowmoss", 176587, 176641 },
+  { 290, "Icecap", 176588 },
+  { 300, "Black Lotus", 176589 },
+  { 300, "Demonsage", 566786 },
+  { 300, "Marefoil", 566788 },
+}
+-- The second versions of herbs, for which nobody has a number
+local NOT_KNOWN = {
+  657380, 657457, 657382, 657456, 657383, 657458, 657384, 657459, 657385, 657460, 657386, 657461, 657387, 657388,
+  657389, 657390, 657391, 657392, 657393, 657394, 657395, 657396, 657397, 657398, 657468, 657399, 657462, 657400,
+  657401, 657402, 657463, 657403, 657464, 657404, 657465, 657405, 657466, 657406, 657408, 657467, 657409, 657410,
+  657411, 657454, 657455,
+}
+local withSkill = 0
+for _, row in ipairs(NEEDED) do
+  for index = 3, #row do
+    local name = row[2] .. " " .. row[index]
+    assert(ns.getNodeKind(row[index]), name .. ": no herb and no vein")
+    expectEqual(name .. ", needed skill", ns.getNeededSkill(row[index]), row[1])
+    withSkill = withSkill + 1
+  end
+end
+for _, number in ipairs(NOT_KNOWN) do
+  expectEqual("a second version " .. number, ns.getNodeKind(number), "herb")
+  expectEqual("the skill of a second version " .. number, ns.getNeededSkill(number), nil)
+end
+expectEqual("nodes with a skill and without one", withSkill .. " " .. #NOT_KNOWN, "108 45")
+local all = 0
+for number = 1, 700000 do if ns.getNeededSkill(number) then all = all + 1 end end
+expectEqual("numbers with a skill", all, 108)
+expectEqual("the skill for no number", ns.getNeededSkill(nil), nil)
 
 -- The spells: 7 for herbs and 8 for ore, and none of a corpse, a chest or the fishing pole
 
