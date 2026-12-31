@@ -1,5 +1,24 @@
 # Baggregate
 
+**Baggregate is now four separate addons and gets no more updates.** You can install each one alone:
+
+- [GoblinHub Bags](https://github.com/chesterkmr/goblinhub-bags) shows the vendor price of everything in your bags, by type and by quality, and puts a small sign on each item.
+- [GoblinHub Gold](https://github.com/chesterkmr/goblinhub-gold) shows how much gold you make per hour, with a loot list and a history of your sessions.
+- [GoblinHub XP](https://github.com/chesterkmr/goblinhub-xp) shows how much XP you make per hour and how long your next level will take at that rate. It has a history too.
+- [GoblinHub Gathering](https://github.com/chesterkmr/goblinhub-gathering) helps you find herbs and ore. A light beam marks the herb or vein right by you, and a radar around your character shows what's further away.
+
+They take nothing over from Baggregate. You start with the default settings and without your old sessions, histories and gathering places.
+
+## Switch to the new addons
+
+Remove Baggregate before you install the new ones. If its light beam is still on when GoblinHub Gathering starts, your own settings for the game's Interact Key can be lost. And if you run GoblinHub Gold or GoblinHub XP beside it, your gold or XP is counted and shown twice.
+
+1. If you use the light beam or the radar, log in with a character that has Herbalism or Mining, and type `/baggregate options` while you're not in a fight. On the page Gathering, untick "Herbs and ore nearby" and "Radar".
+2. Log out, close the game, and delete the folder `Baggregate` from `World of Warcraft/_forever_/Interface/AddOns`.
+3. Install the new addons you want. The page of each has the steps under "Install".
+
+## What Baggregate does
+
 A WoW Forever addon that shows what your bags are worth and how much gold and XP you make per hour. It also helps you find herbs and ore.
 
 - Open your bags, and a row above them adds up the vendor price of everything inside.
@@ -9,7 +28,7 @@ A WoW Forever addon that shows what your bags are worth and how much gold and XP
 - If you have the addon TradeSkillMaster, you also see what your items are worth at the auction house.
 - If you gather, a light beam can mark the herb or ore vein next to you and show whether your skill is high enough, and a radar can show what's around you. Both are off until you turn them on.
 
-Baggregate is still in development. Its own texts are in English, whatever language your game is in.
+Baggregate's own texts are in English, whatever language your game is in.
 
 [Install](#install) · [Commands](#commands) · [Report a problem](#report-a-problem)
 
@@ -109,11 +128,13 @@ Settings under "This Character's Trackers" count only for the character you're p
 
 ## Install
 
+v0.0.21-alpha is the last version of Baggregate. If you're new here, take one of the [new addons](#baggregate) instead.
+
 1. Open the [Releases page](https://github.com/chesterkmr/bagworth/releases). Under Assets of the newest version, download the zip whose name starts with `Baggregate`, not "Source code".
 2. Unzip it into `World of Warcraft/_forever_/Interface/AddOns`, so that `AddOns/Baggregate/Baggregate.toc` exists.
 3. Start the game. If it's already running, restart it.
 
-To update, replace the old `Baggregate` folder with the new one and restart the game. If `/reload` is enough, the release text says so. Your settings, sessions, histories and gathering places are kept.
+To update from an older version, replace the old `Baggregate` folder with the new one and restart the game. Your settings, sessions, histories and gathering places are kept.
 
 Before you remove Baggregate, turn off "Herbs and ore nearby" if you use it. Otherwise the game's Interact Key can stay on after a crash or a logout in a fight.
 
@@ -133,20 +154,7 @@ Baggregate is also in the game's addon list at the minimap. Click it for the gol
 
 ## Report a problem
 
-Open an issue on the [Issues page](https://github.com/chesterkmr/bagworth/issues). Say which version of Baggregate you have, which language your game is in and what you did, and add a screenshot or the text of the Lua error.
-
-If it's about an item, name it and add a screenshot of its tooltip. If the item has a check although a quest still needs it, name the quest too. For loot or XP that was counted wrongly, add a screenshot of its line in the chat. For the radar, say which other addons change your minimap.
-
-## Development
-
-There's no build step. Run the checks from the repo root, on Windows in Git Bash:
-
-```sh
-luacheck .
-(for test in tests/*_test.lua; do luajit "$test" || exit 1; done)
-```
-
-[in-game-test.md](.claude/skills/wow-addon-development/references/in-game-test.md) explains how to run a clone in the game and test it.
+This repo is archived, so you can't open an issue here any more, and problems in Baggregate itself won't be fixed. If something is wrong with one of the new addons, open an issue on its own Issues page: [GoblinHub Bags](https://github.com/chesterkmr/goblinhub-bags/issues), [GoblinHub Gold](https://github.com/chesterkmr/goblinhub-gold/issues), [GoblinHub XP](https://github.com/chesterkmr/goblinhub-xp/issues) or [GoblinHub Gathering](https://github.com/chesterkmr/goblinhub-gathering/issues).
 
 ## License
 
